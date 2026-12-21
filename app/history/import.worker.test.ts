@@ -12,16 +12,31 @@ async function runImport(files: File[]): Promise<ImportMessage[]> {
 	return posted;
 }
 
-const play = (ts: string, track: string) => ({ ts, ms_played: 200_000, master_metadata_track_name: track, master_metadata_album_artist_name: "Band", master_metadata_album_album_name: "LP", reason_end: "trackdone" });
+const play = (ts: string, track: string) => ({
+	ts,
+	ms_played: 200_000,
+	master_metadata_track_name: track,
+	master_metadata_album_artist_name: "Band",
+	master_metadata_album_album_name: "LP",
+	reason_end: "trackdone",
+});
 
 describe("import worker", () => {
 	it("reads the history files out of a zip, skips the rest and reports each file", async () => {
 		const zip = zipSync({
-			"Spotify Extended Streaming History/Streaming_History_Audio_2024.json": strToU8(JSON.stringify([play("2024-01-01T10:00:00Z", "A"), play("2024-01-01T11:00:00Z", "B")])),
+			"Spotify Extended Streaming History/Streaming_History_Audio_2024.json": strToU8(
+				JSON.stringify([play("2024-01-01T10:00:00Z", "A"), play("2024-01-01T11:00:00Z", "B")]),
+			),
 			"Spotify Extended Streaming History/ReadMeFirst.pdf": strToU8("pdf"),
 		});
-		const posted = await runImport([new File([zip], "my_spotify_data.zip"), new File(["not json"], "Streaming_History_Audio_2025.json")]);
-		expect(posted.filter((m) => m.type === "progress").map((m) => m.type === "progress" && m.file)).toEqual(["Streaming_History_Audio_2024.json", "Streaming_History_Audio_2025.json"]);
+		const posted = await runImport([
+			new File([zip], "my_spotify_data.zip"),
+			new File(["not json"], "Streaming_History_Audio_2025.json"),
+		]);
+		expect(posted.filter((m) => m.type === "progress").map((m) => m.type === "progress" && m.file)).toEqual([
+			"Streaming_History_Audio_2024.json",
+			"Streaming_History_Audio_2025.json",
+		]);
 		const done = posted.at(-1);
 		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		expect(done.dataset.ts.length).toBe(2);
@@ -33,8 +48,14 @@ describe("import worker", () => {
 	});
 
 	it("reads extended history before Account data chosen with it, so shared plays keep their details", async () => {
-		const account = new File([JSON.stringify([{ endTime: "2024-01-01 10:00", artistName: "Band", trackName: "A", msPlayed: 200_000 }])], "StreamingHistory_music_0.json");
-		const ext = new File([JSON.stringify([{ ...play("2024-01-01T10:00:30Z", "A"), platform: "Android OS 14" }])], "Streaming_History_Audio_2024.json");
+		const account = new File(
+			[JSON.stringify([{ endTime: "2024-01-01 10:00", artistName: "Band", trackName: "A", msPlayed: 200_000 }])],
+			"StreamingHistory_music_0.json",
+		);
+		const ext = new File(
+			[JSON.stringify([{ ...play("2024-01-01T10:00:30Z", "A"), platform: "Android OS 14" }])],
+			"Streaming_History_Audio_2024.json",
+		);
 		const posted = await runImport([account, ext]);
 		const done = posted.at(-1);
 		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
@@ -43,7 +64,10 @@ describe("import worker", () => {
 			["StreamingHistory_music_0.json", 0, 1],
 		]);
 		expect(done.dataset.platforms[done.dataset.platform[0]]).toBe("Android");
-		expect(done.dataset.sources.map((s) => [s.kind, s.plays])).toEqual([["extended", 1], ["account", 0]]);
+		expect(done.dataset.sources.map((s) => [s.kind, s.plays])).toEqual([
+			["extended", 1],
+			["account", 0],
+		]);
 	});
 
 	it("refuses a zip whose directory claims billions of entries, at once, and imports the other files", async () => {
@@ -72,23 +96,48 @@ describe("import worker", () => {
 		]);
 	});
 
+	it("refuses a plain zip whose end record claims more entries than an export has", async () => {
+		// 22 bytes: just an end record claiming 20,000 entries (no ZIP64), with nothing behind it.
+		const crafted = new Uint8Array(22);
+		const v = new DataView(crafted.buffer);
+		v.setUint32(0, 0x06054b50, true);
+		v.setUint16(8, 20_000, true);
+		v.setUint16(10, 20_000, true);
+		const posted = await runImport([new File([crafted], "my_spotify_data.zip")]);
+		expect(posted.at(-1)).toEqual({
+			type: "error",
+			message: "Nothing was imported. my_spotify_data.zip: Too many files inside to be a Spotify export.",
+		});
+	});
+
 	it("reads at most 500 history files in one import, and says how many it left", async () => {
 		const entries: Record<string, Uint8Array> = {};
-		for (let i = 0; i < 502; i++) entries[`Streaming_History_Audio_${i}.json`] = strToU8(JSON.stringify([play(new Date(Date.UTC(2024, 0, 1, 0, i)).toISOString(), `Song ${i}`)]));
+		for (let i = 0; i < 502; i++)
+			entries[`Streaming_History_Audio_${i}.json`] = strToU8(
+				JSON.stringify([play(new Date(Date.UTC(2024, 0, 1, 0, i)).toISOString(), `Song ${i}`)]),
+			);
 		const posted = await runImport([new File([zipSync(entries, { level: 0 })], "my_spotify_data.zip")]);
 		const done = posted.at(-1);
 		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		expect(done.dataset.ts.length).toBe(500);
-		expect(done.results[0]).toMatchObject({ name: "2 more files", added: 0, error: "Not imported: one import reads up to 500 files" });
+		expect(done.results[0]).toMatchObject({
+			name: "2 more files",
+			added: 0,
+			error: "Not imported: one import reads up to 500 files",
+		});
 	});
 
 	it("says why when nothing could be read", async () => {
 		const posted = await runImport([new File(["not a zip"], "my_spotify_data.zip")]);
-		expect(posted).toEqual([{ type: "error", message: "Nothing was imported. my_spotify_data.zip: Damaged or incomplete zip." }]);
+		expect(posted).toEqual([
+			{ type: "error", message: "Nothing was imported. my_spotify_data.zip: Damaged or incomplete zip." },
+		]);
 	});
 
 	it("says so when nothing in the selection is a streaming history", async () => {
 		const posted = await runImport([new File(["{}"], "YourLibrary.zip.txt")]);
-		expect(posted).toEqual([{ type: "error", message: expect.stringMatching(/^No streaming history files found\. Choose the \.zip/) }]);
+		expect(posted).toEqual([
+			{ type: "error", message: expect.stringMatching(/^No streaming history files found\. Choose the \.zip/) },
+		]);
 	});
 });
