@@ -1185,7 +1185,7 @@ impl Session {
 struct FileName<'a>(&'a Path);
 
 impl rusqlite::ToSql for FileName<'_> {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
+    fn to_sql(&self, assign: rusqlite::types::Assign) -> rusqlite::Result<()> {
         #[cfg(unix)]
         let bytes = {
             use std::os::unix::ffi::OsStrExt;
@@ -1197,9 +1197,7 @@ impl rusqlite::ToSql for FileName<'_> {
             .to_str()
             .ok_or_else(|| rusqlite::Error::InvalidPath(self.0.to_path_buf()))?
             .as_bytes();
-        Ok(rusqlite::types::ToSqlOutput::Borrowed(
-            rusqlite::types::ValueRef::Text(bytes),
-        ))
+        rusqlite::types::ValueRef::Text(bytes).to_sql(assign)
     }
 }
 
