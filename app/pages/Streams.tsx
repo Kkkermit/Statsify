@@ -39,6 +39,7 @@ import {
 	formatDate,
 	formatDuration,
 	formatListening,
+	formatMinutes,
 	formatNumber,
 	formatRelative,
 	formatTime,
@@ -298,7 +299,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 						icon={<Headphones />}
 						value={formatListening(t.ms)}
 						delta={delta(t.ms, p.ms)}
-						sub={pluralize(t.ms / 60_000, "minute")}
+						sub={formatMinutes(t.ms)}
 					/>
 					<StatTile label="Songs" icon={<Music2 />} value={formatNumber(t.songs)} sub="different songs played" />
 					<StatTile

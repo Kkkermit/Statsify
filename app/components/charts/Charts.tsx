@@ -38,7 +38,9 @@ export function StatTile({
 
 /** "▲ 12% vs …"; a change that rounds to 0 % gets no arrow, since it shows no rise or fall. */
 function Delta({ value, label }: { value: number; label: string }) {
-	const pct = Math.round(value * 100);
+	// Half a percent rounds away from zero either way: Math.round alone shows +0.5 % as a rise and
+	// −0.5 % as no change.
+	const pct = Math.sign(value) * Math.round(Math.abs(value * 100));
 	return (
 		<p className="text-sm text-muted">
 			<span className={cn("font-semibold", pct > 0 ? "text-accent-text" : "text-fg")}>

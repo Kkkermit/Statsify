@@ -42,6 +42,16 @@ describe("<EntitySheet />", () => {
 		expect(screen.getByRole("heading", { level: 2, name: artist.name })).toHaveFocus();
 	});
 
+	it("says a song only ever skipped had under a minute of listening, not 0 minutes", async () => {
+		const skipped = entityRows(ds, "track").find((r) => r.ms > 0 && r.ms < 30_000);
+		expect(skipped).toBeDefined();
+		renderWithProviders(<EntitySheet />);
+		act(() => openEntity({ ref: skipped!.ref }));
+		const stats = await screen.findByRole("region", { name: "All-time stats" });
+		expect(stats).toHaveTextContent(/Time listened\s*< 1 min\s*< 1 minute/);
+		expect(stats).not.toHaveTextContent("0 minutes");
+	});
+
 	it("leaves focus to the dialog when it first opens", async () => {
 		const artist = sortEntities(entityRows(ds, "artist"), "streams")[0];
 		renderWithProviders(<EntitySheet />);

@@ -47,6 +47,11 @@ export function formatListening(ms: number): string {
 	return restHours ? `${days} d ${restHours} h` : `${days} d`;
 }
 
+/** The minutes under a formatListening() figure: "1 minute", "1,204 minutes", and "< 1 minute" where it says "< 1 min". */
+export function formatMinutes(ms: number): string {
+	return ms > 0 && ms < 30_000 ? "< 1 minute" : pluralize(ms > 0 ? ms / 60_000 : 0, "minute");
+}
+
 /**
  * Whole percentages of the parts of a total that add up to exactly 100 (largest remainder), for
  * parts shown side by side: rounding each alone turns 87.5 % and 12.5 % into 88 % and 13 %. A tie
@@ -70,6 +75,15 @@ export function wholePercents(values: number[]): number[] {
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
+/** Local calendar days from `a` to `b` (rounded: a day the clocks change is 23 or 25 hours). */
+function calendarDaysBetween(a: number, b: number): number {
+	const day = (t: number) => {
+		const d = new Date(t);
+		return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+	};
+	return Math.round((day(b) - day(a)) / 86_400_000);
+}
+
 /** How long ago something happened. A time ahead of the clock (a device clock running slow) is "now". */
 export function formatRelative(date: Date | number, now = Date.now()): string {
 	const t = typeof date === "number" ? date : date.getTime();
@@ -79,7 +93,8 @@ export function formatRelative(date: Date | number, now = Date.now()): string {
 	if (abs < 60) return rtf.format(diffSec, "second");
 	if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
 	if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
-	if (abs < 86400 * 7) return rtf.format(Math.round(diffSec / 86400), "day");
+	// Days by the calendar: 36 hours before Tuesday 8 AM is Sunday evening, not "yesterday".
+	if (abs < 86400 * 7) return rtf.format(-calendarDaysBetween(t, now), "day");
 	return formatDate(t);
 }
 

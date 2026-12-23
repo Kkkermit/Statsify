@@ -296,6 +296,34 @@ test.describe("the demo", () => {
 		await expect((await table(page, "New artists per month")).getByRole("row")).toHaveCount(1 + 24);
 	});
 
+	test("Import counts the albums All time does, two artists' albums of one name as two", async ({ page }) => {
+		await enterDemo(page, "/top/albums");
+		await showAllTime(page);
+		const albums = page.getByRole("region", { name: "Your albums" });
+		await expect(albums).toContainText(/\d albums played/);
+		const count = /([\d,]+) albums played/.exec(await albums.innerText())?.[1];
+		await expect(page.getByRole("region", { name: "All-time summary" })).toContainText(`· ${count} albums`);
+
+		await page.getByRole("link", { name: "Import history" }).first().click();
+		await expect(page.getByRole("heading", { name: "Your saved history" })).toBeVisible();
+		await expect(page.getByText("Albums", { exact: true }).locator("..")).toHaveText(`Albums${count}`);
+	});
+
+	test("an artist's page ranks your most played by plays, and labels months with their year", async ({ page }) => {
+		await enterDemo(page, "/top/artists");
+		await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
+		const you = page.getByRole("region", { name: "You and The Static Atlas" });
+		const most = you.getByRole("list", { name: "Most played tracks" }).getByRole("listitem");
+		await expect(most.first()).toContainText(/\d plays?$/);
+		const plays = (await most.allInnerTexts()).map((t) => Number(/([\d,]+) plays?$/.exec(t)?.[1].replace(/,/g, "")));
+		expect(plays.length).toBeGreaterThan(1);
+		expect(plays).toEqual([...plays].sort((a, b) => b - a));
+		// Months on an axis that spans years: "Nov ’23", never "Nov 23", which reads as a day.
+		const chart = you.getByRole("region", { name: "Listening over time" });
+		await expect(chart.getByText(/^[A-Z][a-z]{2} ’\d\d$/).first()).toBeVisible();
+		await expect(chart.getByText(/^[A-Z][a-z]{2} \d\d$/)).toHaveCount(0);
+	});
+
 	test("Recently played lists the history's latest streams", async ({ page }) => {
 		await enterDemo(page, "/recent");
 		const latest = page

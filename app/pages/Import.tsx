@@ -7,7 +7,7 @@ import { Dialog, DialogActions } from "../components/ui/Dialog";
 import { Notice } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
 import { downloadText, toCsv } from "../history/csv";
-import { FLAG, hasListening, UNKNOWN, type Dataset } from "../history/dataset";
+import { FLAG, hasListening, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
 import { datasetBytes } from "../history/storage";
 import type { FileResult } from "../history/parse";
 import { kindLabel, sourceSummary } from "../history/parse";
@@ -342,7 +342,8 @@ function historyContents(ds: Dataset): { songs: number; artists: number; albums:
 		if (!usedTracks[i]) return;
 		songs++;
 		artists.add(t.a);
-		if (ds.albums[t.al] !== "Unknown album") albums.add(t.al);
+		// An album and its artist, as in the rankings: two artists' "Greatest Hits" are two albums.
+		if (ds.albums[t.al] !== UNKNOWN_ALBUM) albums.add(t.al * ds.artists.length + t.a);
 		if (t.u) withLinks++;
 	});
 	const kinds = new Set(ds.sources.map((s) => s.kind));
