@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
+import { usePageVisible } from "../lib/hooks";
 import type { PlaybackState } from "../spotify/types";
 import { liveProgress } from "./store";
 
 /**
  * Re-renders when the second on show turns over (not on a fixed timer, which shows "0:42" up to
- * that timer's period late, or renders twice as often to hide it). Nothing runs while paused.
+ * that timer's period late, or renders twice as often to hide it). Nothing runs while paused or
+ * while the window is hidden (in the tray all day): coming back into view re-renders at once.
  */
 export function useProgressTick(state: PlaybackState | null): void {
 	const [, setTick] = useState(0);
+	const visible = usePageVisible();
 	useEffect(() => {
-		if (!state?.isPlaying || !state.item) return;
+		if (!visible || !state?.isPlaying || !state.item) return;
 		const duration = state.item.durationMs;
 		let timer = 0;
 		const next = () => {
@@ -25,5 +28,5 @@ export function useProgressTick(state: PlaybackState | null): void {
 		};
 		next();
 		return () => window.clearTimeout(timer);
-	}, [state]);
+	}, [state, visible]);
 }
