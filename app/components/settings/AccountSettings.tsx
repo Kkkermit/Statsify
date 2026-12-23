@@ -209,6 +209,7 @@ export function AboutSettings() {
 					onClick={() => {
 						queryClient.clear();
 						clearArtCache();
+						void clearLibraryCache();
 						toast("Cache cleared", { tone: "success" });
 					}}
 				>

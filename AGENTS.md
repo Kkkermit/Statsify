@@ -173,8 +173,9 @@ error boundary. `App.tsx` sets up TanStack Query, Framer Motion (globally reduce
 asks), the router, the tooltip layer, the right-click menu and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
 page). A **session boundary** clears the query cache, history, sync status, player, web player
-and artwork session whenever the session changes (status, or `session` in the auth store), so
-one account's data never leaks into another's (or into the demo).
+and artwork session whenever the session changes (status, or `session` in the auth store), and
+the playlists kept on this device when a sign-in ends, so one account's data never leaks into
+another's (or into the demo).
 
 `AppShell` (in `components/layout/`) wires the long-running behaviour: playback polling, history
 loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the detail sheet, the
@@ -236,17 +237,28 @@ on the first F instead, the window would turn solid for full screen before the p
 ### Spotify API client and query layer
 
 - `spotify/client.ts` is a small `fetch` wrapper: bearer token, one forced refresh on 401,
-  `Retry-After` on 429 (capped at 30 s, up to three retries), retries for network errors and 5xx
-  on GETs, a 20 s deadline per request (token requests too: one lost on a dropped connection would
-  otherwise stall every request waiting for it), and typed error codes (`premium_required`,
-  `no_active_device`, `rate_limited`, `restricted`, ...). `collectPages` follows `next` links and reports progress so long playlists
-  render progressively. In demo mode every call is answered by `spotify/demo/api.ts` instead.
+  retries for network errors and 5xx on GETs, a 20 s deadline per request (token requests too: one
+  lost on a dropped connection would otherwise stall every request waiting for it), and typed error
+  codes (`premium_required`, `no_active_device`, `rate_limited`, `restricted`, `bad_request`, ...)
+  that `lib/errors.ts` turns into plain words (Spotify's own wording stays in the developer log).
+  A 429's `Retry-After` (seconds or a date) of up to 30 s holds **every** request of the session
+  until it has passed, since Spotify limits the app as a whole; a longer one fails at once and says
+  how long (`retryAfter`). A request belongs to the session it started in (`RequestOptions.session`,
+  by default `currentSession()`): its retries, and the pages and batches that share it, never go out
+  after a sign-out or account switch (they fail as `AuthError("cancelled")`, which the UI ignores).
+  A GET answered with text where JSON belongs (a Wi-Fi sign-in page, JSON cut off) is retried and
+  then counts as offline, rather than read as an empty list. `collectPages` reads the first page,
+  then, given a total and `concurrency`, asks for the rest by offset a few pages at a time (3 in
+  `endpoints.ts`), adding them in order as they arrive so long lists render as they load; one page
+  failing stops the rest, and a list cut short is never returned as whole. In demo mode every call
+  is answered by `spotify/demo/api.ts` instead.
 - `spotify/endpoints.ts` has one function per endpoint and returns **domain types** via
   `spotify/normalize.ts`, which tolerates missing fields and both pre- and post-2026 response
   shapes. Components never read raw Spotify JSON.
 - `spotify/queries.ts` wraps endpoints in TanStack Query hooks. Keys are scoped by session
   (`demo` / `user`), queries are enabled only with a session, data is fresh for 5 minutes, there is
-  no refetch on focus, and 401/403/404 aren't retried. Queries run even when the browser reports
+  no refetch on focus, and only a lost or timed-out connection is retried, once (the client has
+already retried server errors and waited out what Spotify asked). Queries run even when the browser reports
   being offline (`networkMode: "always"`: the demo needs no network, and a real request fails as
   "You're offline" instead of waiting), and failed ones load again on reconnect. The online state
   starts from `navigator.onLine` (TanStack assumes online and only follows events afterwards, so
@@ -311,8 +323,12 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
 ### Analytics
 
 `analytics/` is pure functions over a dataset or over top lists, with tests. A **stream** is a play
-of 30 s or more (Spotify's threshold). Days and hours are bucketed in the user's local time zone,
-DST-safe. `history.ts` (lifetime totals, streaks, heatmaps, sessions, discovery, records),
+of 30 s or more (Spotify's threshold), and every "plays" figure in Insights (heatmap, calendar,
+devices, countries, years, sessions) counts streams; "Played just once" means exactly one stream.
+Days and hours are bucketed in the user's local time zone, DST-safe, and the cached columns are
+kept per dataset **and** time zone, so a laptop that changes zone re-buckets. A "last N days"
+calendar runs to today, and Overview and Insights move their periods on when the date changes
+(`useDailyNow`), since they can stay open for days in the tray. `history.ts` (lifetime totals, streaks, heatmaps, sessions, discovery, records),
 `streams.ts` (preset and custom periods with buckets that always cover the whole window),
 `entities.ts` (song/artist/album rankings and detail numbers; albums keyed by album and artist),
 `topLists.ts` (insights from Spotify's top lists that need no import; fields Spotify removed yield
@@ -346,11 +362,22 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
 
 - `player/store.ts` is the remote control: playback state, devices, queue and the actions (play,
   pause, next, previous, seek, shuffle, repeat, volume, transfer, play a list). Music always plays
-  in a Spotify app (Spotify Connect), never in Statsify. State is polled every 5 s while visible,
-  3 s while lyrics are on screen and playing (`player/polling.ts`), 30 s when hidden, plus a poll
-  right when the song should end; progress is interpolated in between. After a local change,
-  older polls are ignored, and after a seek, polls still reporting the old position are ignored
-  for 3 s.
+  in a Spotify app (Spotify Connect), never in Statsify. `usePlaybackPolling` (`player/polling.ts`,
+  mounted once in the app shell) polls every 5 s while visible, 3 s while lyrics are on screen and
+  playing, 30 s when hidden, plus once right when the song should end; a poll is skipped while one
+  is still out, and progress is interpolated in between. Views select only what they show (the
+  shell re-renders when playback starts or stops, not on each poll), and the time on show ticks on
+  the second's boundary (`useProgressTick`) and never steps back for a late poll (`shownProgress`;
+  lyrics use `liveProgress`). After a local change, older polls are ignored, and after a seek,
+  polls still reporting the old position are ignored for 3 s. A press acting on a snapshot over
+  10 s old (the tray, a window left hidden) looks again first, waiting at most 1.5 s.
+- Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
+  greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
+  device shows one notice instead of an error per press. Previous starts the song again past 3 s
+  in, or when there's no song before it (Spotify refuses a skip back from a playlist's first song,
+  and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
+  seek is taken back. Moving playback to another device keeps it playing or paused, as Spotify's
+  own device picker does.
 - `player/autostart.ts` (desktop): when a "play something" action finds no device, start Spotify
   hidden (`spotify_launch_hidden`), poll devices every second for up to 25 s (each request raced
   against the deadline), then move playback there. Presses during the wait share it; Spotify isn't
@@ -437,6 +464,21 @@ there's no transform at all, so grids cost no extra compositing layers. Wrap new
 `media/art.ts` fills in covers and artist photos for history items: Development Mode has no batch
 lookups, so it fetches one `/tracks/{id}` (then `/artists/{id}`) at a time, only for rows on
 screen, three requests at once, cached in `ss.art` (capped; misses retried after a week).
+**Playlists kept on this device** (`library/cache.ts`, loaders in `spotify/queries.ts`): the
+user's playlists, each opened playlist and Liked Songs are kept in IndexedDB (`ss.library`), so
+they open at once, after a restart too, while Spotify is asked whether they changed. A playlist is
+checked by its `snapshot_id` (one details request; the songs are downloaded again only when it
+differs), Liked Songs by its count and newest 50 songs, and the playlist list is downloaded again
+in the background; anything is downloaded again after 7 days. Rows are stored compactly (each
+artist and album once per list, the usual song links left out), and at most 25 lists or about
+20 MB are kept, the least recently opened dropped first. One account at a time: another account's
+lists go as soon as `/me` names the new one, and all of them when a signed-in session ends or the
+user erases this device's data; the demo keeps nothing. Everything read back is checked, and a
+damaged list is dropped and downloaded again. A 404 drops the playlist; offline, the kept copy
+shows with a note that it may be out of date (`KeptCopyNotice`). Adding a song, making a
+playlist and liking update the kept copies, and a download that overlaps such a change starts
+again, so a change is never undone by an older download.
+
 `library/shelf.ts` stores the user's own playlist folders and up to four sidebar pins per account,
 because the API doesn't expose Spotify's folders. Pins reorder by dragging (pointer events in
 `components/layout/SidebarPins.tsx`, mouse and pen) or Alt + ↑ / ↓.
@@ -702,7 +744,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   shapes compatibly instead (the store's `merge` validates every field), and give every store
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
   in `lib/releases.testdata.ts`. IndexedDB:
-  `spotify-stats` (history), `ss.lyrics` (lyrics).
+  `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
 - File names must not differ only by case (checked by `scripts/filenames.test.ts`).
 - Use the product name **Statsify** in UI text. The repository is `Kkkermit/Statsify` (it was
@@ -859,9 +901,10 @@ modules that need context are welcome.
   - `app.spec.ts`: demo mode end to end: every route renders without errors, axe-clean, no
     horizontal scroll, at every size; player, library, import, settings and the skip link;
     memory and extreme sizes (desktop project only).
-  - `real.spec.ts`: the signed-in code path against `mock-spotify.ts` (empty accounts, 5xx, 429,
-    offline, expired and revoked tokens, no Premium, hostile names and links, callback replay,
-    corrupt storage, 10,000-track playlists, fixing a wrong Client ID on the web and desktop).
+  - `real.spec.ts`: the signed-in code path against `mock-spotify.ts` (empty accounts, 5xx, 429
+    short and long, offline, a Wi-Fi sign-in page answering instead of Spotify, expired and revoked
+    tokens, no Premium, hostile names and links, callback replay, corrupt storage, 10,000-track
+    playlists and long albums, fixing a wrong Client ID on the web and desktop).
   - `autostart.spec.ts`: starting Spotify hidden, with `fake-desktop.ts` (fake `__TAURI_INTERNALS__`
     bridge that records every command and rejects unknown ones) and `fakeConnect` (devices coming
     online).
@@ -935,14 +978,24 @@ modules that need context are welcome.
     only synced plays exist, and the import summary's wording.
   - `music.spec.ts`: the music pages and the player as people see them: song titles given room
     on a phone, loading shapes where songs and covers arrive, the Now Playing song in view on a
-    laptop, section buttons under their title on a phone, very long names, disabled sliders, and
-    headers that read evenly.
+    laptop, section buttons under their title on a phone, very long names, disabled sliders,
+    headers that read evenly, and the player's controls: Previous at a playlist's first song,
+    controls Spotify refuses greyed out, a restricted device, device changes keeping play or pause,
+    and podcast episodes.
   - `stats.spec.ts`: the stats and history pages at the sizes and in the states where their layout
     gave way: names and figures given room on tablets and 320 px phones (rankings, every play, the
     saved log, the detail sheet), chart labels on one line, month axes, the calendar on a phone,
     the top lists' grid, the import figures, and loading, failing and empty states that say what
     is happening (the listening clock, offline history pages, Insights before the history opens,
     Top genres), shaped like what arrives.
+  - `figures.spec.ts`: every figure the stats pages show for a history worked out by hand (fake
+    desktop database, a fixed clock in London): tiles, tables, plurals and rounding on Overview,
+    Streams, Insights, All time, the detail sheet, Recently played, Top and Import, and the same
+    streams counted alike across pages in the demo.
+  - `playlist-cache.spec.ts`: playlists and Liked Songs kept on this device: opening at once after a
+    restart, a playlist changed, emptied or deleted elsewhere, local and unavailable songs, offline,
+    a 429 mid-download, account switches and sign-outs (mid-download too), two tabs, a damaged or
+    full store, and adds and likes reaching the kept copies.
   - `shell.spec.ts`: the app shell, the pages outside it and shared overlays as laid out: the
     More sheet and menus on short screens, the top bar against the page's edges up to 2560 px,
     slimmer bars at 384 px high, long pin names, Settings rows spaced alike, field errors and
@@ -1136,7 +1189,8 @@ Linux; check again when you touch these paths):
 | JS heap after visiting every page | about 50 MB (an e2e test fails above 120 MB)                                         |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
-| 10,000-track playlist             | about 20 rows in the DOM (virtualised)                                               |
+| 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
+| Unchanged playlist, reopened      | one request (its details); no song pages                                             |
 | Network while idle                | one player poll every 5 s visible, 30 s hidden; history sync every 10 min            |
 | Desktop release binary            | about 6 MB on Linux with Tauri 2.13 (LTO, `opt-level = "s"`, stripped)               |
 | Idle CPU                          | effectively zero once the UI settles; WebGL waves at most 24 fps, paused when hidden |

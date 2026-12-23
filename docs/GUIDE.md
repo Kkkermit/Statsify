@@ -44,6 +44,11 @@ To turn this off: **Settings → Stats & playback → Start Spotify in the backg
 - **Statsify in the tray too:** *Settings → Stats & playback → Keep running in the tray* lets you
   close Statsify's window and keep the play/pause/next controls in the tray. On a Mac it's *Keep
   running in the menu bar*, and the Dock icon brings the window back too.
+- **Previous** goes back a song in the first few seconds of one; later, or on the first song of a
+  playlist, it starts the song again, as in Spotify's own apps.
+- **Greyed-out controls** are ones Spotify won't allow right now: skipping during an ad, shuffle
+  on a podcast, or anything on a device Spotify doesn't let other apps control (some speakers and
+  TVs).
 - **Songs pick up where they stopped:** a song you skipped or that stopped when Spotify closed
   carries on from that point the next time it plays, with a **Start over** button. Turn it off with
   *Settings → Stats & playback → Resume songs where they stopped*.
@@ -173,6 +178,12 @@ seconds to fill in.
   it asks before adding it a second time.
 
 Statsify only adds: it never removes or reorders songs in your playlists, and never deletes one.
+
+**Playlists open at once** after the first time, even after a restart: Statsify keeps the
+playlists and Liked Songs you've opened (up to 25) on your device, shows them straight away, and
+asks Spotify whether they've changed, downloading them again only if they have. Without a
+connection it shows the kept copy with a note that it may be out of date. They're removed when you
+sign out, and **Settings → Data & about → Clear cache** removes them too.
 
 ### Pinned playlists and folders
 
@@ -393,14 +404,17 @@ and signing in (or opening the demo) in one does the same in the others.
 | Spotify's page says *INVALID_CLIENT: Invalid redirect URI* | Your Spotify app's **Redirect URIs** must include the address on the set-up screen (and in **Settings → Account**) exactly: `http://127.0.0.1:43821/callback` for the desktop app. |
 | "Spotify sign-in was cancelled." | Access wasn't approved on Spotify's page. Sign in again when you're ready. |
 | "This sign-in link is invalid or has expired." | The sign-in took too long, or its link was already used. Start it again. |
+| "Your account isn't on this app's user list" | Spotify only lets accounts added under **User Management** in your Spotify app (in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)) use it, up to five. Add yours there, then try again. |
 | "Spotify didn't allow this" | Your Spotify account isn't listed under **User Management** in your Spotify app (add it in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)), or the page is someone else's playlist, which Spotify doesn't share with apps in Development Mode. |
 | "Session expired", or "Your Spotify session expired. Please sign in again." | Spotify ended the sign-in, for example because Statsify's access was removed on Spotify's [Manage apps](https://www.spotify.com/account/apps/) page. Sign in again. |
 | "Your session ended in another Statsify tab." | You signed out in another tab: tabs share one sign-in. |
 | Signed out, with your settings and Client ID gone, after restarting the PC or updating | Windows ended Statsify before its storage was saved. The desktop app now keeps a copy (`app-state.json`, [beside the database](DATABASE.md#where-it-is)) and puts it back when it starts, so this shouldn't happen again. Your history was never lost: it is in its own database, and comes back as soon as you sign in with the same Spotify account. When updating on Windows, leave **Delete the application data** unticked if the old version's uninstaller asks: it erases history and settings. |
 | The desktop icon is blank after an update, until you click it | Windows was still showing the icon it had for the old version. The installer now tells Windows to redraw it. For one left blank by an earlier update, right-click the desktop and choose **Refresh**, or sign out of Windows and back in. |
 | "You're offline" | Statsify can't reach Spotify. Check your connection; pages load again when you're back online. Your saved history, folders and pins still open (once you've been signed in online). |
-| "Spotify asked us to slow down" | Spotify limits how many requests an app makes in a short time. Wait a moment, then choose **Try again**. |
-| Stats or playlists look out of date | Statsify keeps Spotify's answers for a few minutes. **Settings → Data & about → Clear cache** fetches everything again (your history is kept). |
+| "Spotify asked us to slow down" | Spotify limits how many requests an app makes in a short time. Statsify waits on its own when Spotify asks for a short pause; when it asks for longer, the message says how long. Then choose **Try again**. |
+| "Spotify had a problem" | Spotify's servers aren't answering properly. Statsify has already tried again; wait a minute and choose **Try again**. |
+| "You're offline" while you're connected | A Wi-Fi sign-in page (in a hotel or on a train, say) may be answering instead of Spotify. Sign in to the Wi-Fi in your browser, then try again. |
+| Stats or playlists look out of date | Statsify keeps Spotify's answers for a few minutes, and checks kept playlists with Spotify each time you open one. **Settings → Data & about → Clear cache** fetches everything again (your history is kept). |
 | "No streaming history files found" when importing | Choose the `.zip` from Spotify, or the `StreamingHistory` / `Streaming_History_Audio` `.json` files inside it. |
 | "Damaged or incomplete zip" in the import summary | The download didn't finish. Download the file from Spotify's email again. |
 | "Your listening history couldn't be opened, so new plays aren't being saved." | Statsify stops saving rather than risk overwriting your history. Choose **Try again**. If the message says the file is from a newer version of Statsify, update Statsify. |

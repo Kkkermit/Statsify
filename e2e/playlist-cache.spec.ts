@@ -75,6 +75,18 @@ test.describe("kept playlists", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("Clear cache forgets them, so they download again", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		await page.goto("/settings");
+		await page.getByRole("button", { name: "Clear cache" }).click();
+		await expect.poll(() => keptLists(page)).toEqual([]);
+		const from = log.requests.length;
+		await page.goto("/playlist/playlist1");
+		await expect(page.getByRole("row").first()).toBeVisible();
+		expect(songRequests(log, "playlist1", from)).toBeGreaterThan(0);
+	});
+
 	test("changed in Spotify meanwhile: the copy shows, then the new songs replace it whole", async ({ page }) => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page, { oddItems: true });
