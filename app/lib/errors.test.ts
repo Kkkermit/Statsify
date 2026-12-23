@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { AuthError } from "../spotify/auth";
+import { SpotifyError, type SpotifyErrorCode } from "../spotify/client";
+import { errorMessage } from "./errors";
+
+const CODES: SpotifyErrorCode[] = [
+	"unauthorized",
+	"forbidden",
+	"premium_required",
+	"no_active_device",
+	"not_found",
+	"rate_limited",
+	"bad_request",
+	"server",
+	"network",
+	"restricted",
+];
+
+describe("errorMessage", () => {
+	it.each(CODES)("explains %s in its own words, never Spotify's developer wording", (code) => {
+		const { title, detail } = errorMessage(new SpotifyError("Player command failed: Restriction violated", 403, code));
+		expect(title).not.toBe("Something went wrong");
+		expect(detail).not.toMatch(/Player command failed|Restriction violated/);
+		expect(detail).toMatch(/[.!]$/);
+	});
+
+	it("says how long Spotify asked to wait, when it is long enough to matter", () => {
+		const limited = (retryAfter: number | null) => errorMessage(new SpotifyError("API rate limit exceeded", 429, "rate_limited", retryAfter)).detail;
+		expect(limited(null)).toMatch(/wait a moment/i);
+		expect(limited(5)).toMatch(/wait a moment/i);
+		expect(limited(600)).toMatch(/about 10 minutes/);
+		expect(limited(7200)).toMatch(/about 2 hours/);
+	});
+
+	it("explains sign-in problems that reach a view like the API's own", () => {
+		expect(errorMessage(new AuthError("Not signed in", "expired")).title).toBe("Session expired");
+		expect(errorMessage(new AuthError("Can't reach Spotify.", "network")).title).toBe("You're offline");
+	});
+});

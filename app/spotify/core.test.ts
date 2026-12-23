@@ -467,6 +467,25 @@ describe("API client", () => {
 		expect(err.code).toBe(code);
 	});
 
+	it.each([
+		[400, "invalid id", "not_found"],
+		[400, "Invalid base62 id", "not_found"],
+		[400, "Invalid limit", "bad_request"],
+		[405, "Method not allowed", "bad_request"],
+		[503, "Service unavailable", "server"],
+	])("maps %i %s to %s", async (status, message, code) => {
+		signIn();
+		vi.stubGlobal("fetch", vi.fn(async () => json({ error: { status, message } }, { status })));
+		expect(await spotify("/albums/x", { method: "POST" }).catch((e: unknown) => e)).toMatchObject({ status, code });
+	});
+
+	it("a token refresh Spotify fails is Spotify having a problem, not something unexplained", async () => {
+		signIn(-1000);
+		vi.stubGlobal("fetch", vi.fn(async () => json({ error: "server_error" }, { status: 503 })));
+		expect(await spotify("/me").catch((e: unknown) => e)).toMatchObject({ name: "SpotifyError", code: "server" });
+		expect(useAuth.getState().status).toBe("signed-in");
+	});
+
 	it("treats 204 as an empty result", async () => {
 		signIn();
 		vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));

@@ -180,7 +180,7 @@ function saveTokens(tokens: Tokens) {
 export class AuthError extends Error {
 	constructor(
 		message: string,
-		public readonly code: "no_client_id" | "denied" | "state_mismatch" | "exchange_failed" | "expired" | "cancelled" | "network",
+		public readonly code: "no_client_id" | "denied" | "state_mismatch" | "exchange_failed" | "expired" | "cancelled" | "network" | "unavailable",
 	) {
 		super(message);
 		this.name = "AuthError";
@@ -374,7 +374,8 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 			signOut("Your Spotify session expired. Please sign in again.");
 			throw new AuthError("Session expired", "expired");
 		}
-		throw new Error(`Token refresh failed (${response.status})`);
+		// Spotify's accounts service failing (5xx, 429): the sign-in still stands, try again later.
+		throw new AuthError(`Spotify couldn't renew your sign-in just now (${response.status}).`, "unavailable");
 	}
 	const next: Tokens = {
 		accessToken: data.access_token,
