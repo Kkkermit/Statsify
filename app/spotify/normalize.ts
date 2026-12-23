@@ -160,7 +160,7 @@ export function playlistItem(raw: Raw): PlaylistItem | null {
 
 export function recentPlay(raw: Raw): RecentPlay | null {
 	const t = track(raw?.track);
-	if (!t || typeof raw?.played_at !== "string") return null;
+	if (!t || typeof raw?.played_at !== "string" || !Number.isFinite(Date.parse(raw.played_at))) return null;
 	return { playedAt: raw.played_at, track: t };
 }
 
