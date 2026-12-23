@@ -66,6 +66,9 @@ function folderLabel(names: string[]): string {
 	return `In ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ""}`;
 }
 
+/** The playlist's secondary actions, smaller on a phone so they take two short rows, not four tall ones. */
+const SECONDARY = "max-sm:h-9 max-sm:px-3";
+
 export default function Playlist() {
 	const { id } = useParams();
 	// A fresh view per playlist: a search or open panel must not carry over to the next one.
@@ -155,28 +158,32 @@ function PlaylistView({ id }: { id: string | undefined }) {
 				<Button size="lg" variant="outline" icon={<Shuffle aria-hidden className="size-5" />} disabled={!p} onClick={() => p && void playContext(p.uri, { shuffle: true })}>
 					Shuffle
 				</Button>
-				<Button variant="ghost" icon={<ChartColumn aria-hidden className="size-4" />} aria-expanded={showStats} aria-controls="playlist-stats" onClick={() => setShowStats((s) => !s)}>
-					{showStats ? "Hide stats" : "Playlist stats"}
-				</Button>
-				{p && shelf.account ? (
-					<>
-						<Button
-							variant="ghost"
-							icon={pinned ? <PinOff aria-hidden className="size-4" /> : <Pin aria-hidden className="size-4" />}
-							onClick={() => togglePin({ kind: "playlist", playlist: p })}
-						>
-							{pinned ? "Unpin" : "Pin"}
-						</Button>
-						<Button variant="ghost" icon={<FolderPlus aria-hidden className="size-4" />} onClick={() => setFoldering(true)}>
-							{folderLabel(shelf.foldersWith(p.id).map((f) => f.name))}
-						</Button>
-					</>
-				) : null}
-				{p ? (
-					<Button variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(p.uri)}>
-						Open in Spotify
+				{/* On a phone these wrap under Play and Shuffle as compact rows, their icons in line with the page's edge. */}
+				<div className="flex flex-wrap items-center gap-1 max-sm:-ml-3 max-sm:w-full sm:gap-3">
+					<Button variant="ghost" className={SECONDARY} icon={<ChartColumn aria-hidden className="size-4" />} aria-expanded={showStats} aria-controls="playlist-stats" onClick={() => setShowStats((s) => !s)}>
+						{showStats ? "Hide stats" : "Playlist stats"}
 					</Button>
-				) : null}
+					{p && shelf.account ? (
+						<>
+							<Button
+								variant="ghost"
+								className={SECONDARY}
+								icon={pinned ? <PinOff aria-hidden className="size-4" /> : <Pin aria-hidden className="size-4" />}
+								onClick={() => togglePin({ kind: "playlist", playlist: p })}
+							>
+								{pinned ? "Unpin" : "Pin"}
+							</Button>
+							<Button variant="ghost" className={SECONDARY} icon={<FolderPlus aria-hidden className="size-4" />} onClick={() => setFoldering(true)}>
+								{folderLabel(shelf.foldersWith(p.id).map((f) => f.name))}
+							</Button>
+						</>
+					) : null}
+					{p ? (
+						<Button variant="ghost" className={SECONDARY} icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(p.uri)}>
+							Open in Spotify
+						</Button>
+					) : null}
+				</div>
 			</div>
 			<AddToFolderDialog playlist={p ?? null} open={foldering} onClose={() => setFoldering(false)} />
 

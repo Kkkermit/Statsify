@@ -121,6 +121,22 @@ test("on a phone, a See all that wraps under its section's title starts where th
 	expect(Math.abs(text - title.x)).toBeLessThanOrEqual(1);
 });
 
+test("on a phone, a playlist's other actions sit in short rows, their icons in line with the title", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 720 });
+	await seedDemo(page, { motion: "reduced" });
+	await page.goto("/library");
+	await page.locator('main a[href^="/playlist/"]').first().click();
+	const stats = page.getByRole("button", { name: "Playlist stats" });
+	const open = page.getByRole("button", { name: "Open in Spotify" });
+	await expect(open).toBeVisible();
+	const title = await box(page.getByRole("heading", { level: 1 }));
+	const [statsBox, openBox, icon] = await Promise.all([box(stats), box(open), box(stats.locator("svg"))]);
+	expect(Math.abs(icon.x - title.x)).toBeLessThanOrEqual(1);
+	// Four actions in two rows of buttons no taller than they need to be.
+	expect(statsBox.height).toBeLessThanOrEqual(36);
+	expect(openBox.y + openBox.height - statsBox.y).toBeLessThanOrEqual(2 * 36 + 8);
+});
+
 test("Overview's sections sit the same distance below what comes before them", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	await page.goto("/");
