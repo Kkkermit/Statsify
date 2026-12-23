@@ -410,6 +410,8 @@ export async function readList<L extends ListId>(
 	list: L,
 ): Promise<CachedList<ItemsOf<L>> | undefined> {
 	try {
+		// After the changes already asked for (a song just added): never the copy from before them.
+		await queue;
 		const d = await db();
 		await claim(d, account);
 		const key: Key = [account, list];

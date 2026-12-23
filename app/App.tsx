@@ -103,8 +103,10 @@ function useSessionBoundary() {
 			stopWebPlayer();
 			usePlayer.getState().resetAll();
 			resetArtSession();
-			// What this device kept of the account's library goes when its sign-in ends.
-			if (useAuth.getState().status !== "signed-in") void clearLibraryCache();
+			// What this device kept of the account's library goes when its sign-in ends, not while a new
+			// one is under way (desktop): cancelled, the same sign-in carries on.
+			const now = useAuth.getState().status;
+			if (now === "signed-out" || now === "demo") void clearLibraryCache();
 			// The details sheet names songs by their index in this session's history: other songs in the next one.
 			useEntitySheet.getState().close();
 		};
