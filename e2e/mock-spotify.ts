@@ -508,8 +508,8 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 					repeat_state: player.repeat,
 					item: t,
 					context: null,
-					// Spotify has no song before the first of a list (unless repeating it).
 					currently_playing_type: s.episode ? "episode" : "track",
+					// Spotify has no song before the first of a list (unless repeating it).
 					actions: { disallows: { ...(player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {}), ...episode, ...s.disallows } },
 				});
 			}

@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { enterDemo, signOut } from "../spotify/auth";
 import { getMyPlaylists, getPlaylistItems } from "../spotify/endpoints";
 import type { AlbumRef, Playlist, PlaylistItem, Track } from "../spotify/types";
-import { _closeForTests, clearLibraryCache, forgetList, LIMITS, readList, saveList, updateList } from "./cache";
+import {
+	clearLibraryCache,
+	closeLibraryCacheForTests,
+	forgetList,
+	LIMITS,
+	readList,
+	saveList,
+	updateList,
+} from "./cache";
 
 const album: AlbumRef = {
 	id: "al1",
@@ -85,7 +93,7 @@ afterEach(async () => {
 	LIMITS.lists = 25;
 	LIMITS.size = 20_000_000;
 	await clearLibraryCache();
-	await _closeForTests();
+	await closeLibraryCacheForTests();
 	signOut();
 });
 
@@ -187,9 +195,9 @@ describe("the library cache", () => {
 
 	it("holds one account's lists: another account's use empties it", async () => {
 		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist });
-		await _closeForTests();
+		await closeLibraryCacheForTests();
 		expect(await readList("someone-else", "playlist:p1")).toBeUndefined();
-		await _closeForTests();
+		await closeLibraryCacheForTests();
 		expect(await readList("me", "playlist:p1")).toBeUndefined();
 	});
 
@@ -235,7 +243,7 @@ describe("the library cache", () => {
 		put.mockRestore();
 		expect(await readList("me", "liked")).toBeUndefined();
 
-		await _closeForTests();
+		await closeLibraryCacheForTests();
 		vi.spyOn(indexedDB, "open").mockImplementation(() => {
 			throw new DOMException("The operation is insecure.", "SecurityError");
 		});

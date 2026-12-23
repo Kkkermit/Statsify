@@ -2,7 +2,7 @@ import { onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { _closeForTests, clearLibraryCache, readList } from "../library/cache";
+import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../library/cache";
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getMyPlaylists } from "./endpoints";
@@ -112,14 +112,14 @@ const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider 
 /** As after a restart: nothing in memory, the database opened afresh. */
 async function restart() {
 	queryClient.clear();
-	await _closeForTests();
+	await closeLibraryCacheForTests();
 }
 
 describe("lists kept on this device", () => {
 	afterEach(async () => {
 		queryClient.clear();
 		await clearLibraryCache();
-		await _closeForTests();
+		await closeLibraryCacheForTests();
 		vi.unstubAllGlobals();
 	});
 
@@ -290,7 +290,7 @@ describe("lists kept on this device", () => {
 		const me = renderHook(() => useMe(), { wrapper });
 		await waitFor(() => expect(me.result.current.data?.id).toBe("someone-else"));
 		me.unmount();
-		await _closeForTests();
+		await closeLibraryCacheForTests();
 		const { openDB } = await import("idb");
 		const d = await openDB("ss.library", 1);
 		await waitFor(async () => expect(await d.getAllKeys("index")).toEqual([]));

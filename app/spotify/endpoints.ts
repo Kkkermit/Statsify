@@ -206,7 +206,7 @@ export async function getSavedTracks(
 export async function getSavedTracksHead(signal?: AbortSignal): Promise<{ items: SavedTrack[]; total: number | null }> {
 	const page = await spotify<Raw>("/me/tracks", { query: { limit: 50 }, signal });
 	const total = typeof page?.total === "number" && Number.isSafeInteger(page.total) && page.total >= 0 ? page.total : null;
-	return { items: compact((Array.isArray(page?.items) ? page.items : []).map(savedTrack)), total };
+	return { items: compact(entries(page?.items).map(savedTrack)), total };
 }
 
 export async function getSavedAlbums(): Promise<SavedAlbum[]> {

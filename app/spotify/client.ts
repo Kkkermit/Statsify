@@ -73,8 +73,8 @@ function withDeadline(signal: AbortSignal | undefined): { signal: AbortSignal; c
 }
 
 /**
- * The access token. Spotify's accounts service out of reach is a network error like any other,
- * and failing (5xx, 429) is Spotify having a problem, as from the API itself.
+ * The access token. An accounts service out of reach is a network error, and one that fails
+ * (5xx, 429) a server error, as from the API itself.
  */
 async function bearer(forceRefresh = false): Promise<string> {
 	try {
@@ -288,10 +288,9 @@ export interface CollectOptions<T> {
 	max?: number;
 	signal?: AbortSignal;
 	/**
-	 * Pages in flight at once once the first page has said how many items there are. Spotify's
-	 * pages hold 50 at most, so a 10,000-song playlist is 200 requests: one at a time that is a
-	 * minute on a typical connection. A few at a time stays well inside the rate limit (a 429 is
-	 * waited out per request by `spotify`).
+	 * Pages in flight at once, after the first has given the total. Spotify's pages hold 50 at most,
+	 * so a 10,000-song playlist is 200 requests, a minute one at a time; a few at a time stays well
+	 * inside the rate limit.
 	 */
 	concurrency?: number;
 	/** The items so far, in order: long lists (playlists with thousands of tracks) render as they arrive. */
@@ -332,16 +331,20 @@ function splitLink(link: string): [path: string, params: URLSearchParams] {
 	return at === -1 ? [link, new URLSearchParams()] : [link.slice(0, at), new URLSearchParams(link.slice(at + 1))];
 }
 
+/** How far each page's offset moves on: as Spotify's own `next` link does, else by the page's size. */
+function pageStep(first: RawPage<unknown>, nextOffset: number): number {
+	if (Number.isSafeInteger(nextOffset) && nextOffset > 0) return nextOffset;
+	return typeof first.limit === "number" && first.limit > 0 ? first.limit : first.items.length;
+}
+
 /**
  * The pages after `first` up to `end`, asked for by offset a few at a time and added to `items` in
- * order. Offsets step as Spotify's own `next` link does, so pages line up with the ones it would
- * send. Every page stops when the caller does, when one page fails (the list is only any use
- * whole), or when the session it started in ends.
+ * order, lined up with the pages Spotify's `next` links would give. Every page stops when the
+ * caller does, when one page fails (the list is only any use whole), or when the session ends.
  */
 async function collectRest<T>(first: RawPage<T>, items: T[], end: number, session: number, options: CollectOptions<T>): Promise<void> {
 	const [path, params] = splitLink(first.next ?? "");
-	const nextOffset = Number(params.get("offset"));
-	const step = Number.isSafeInteger(nextOffset) && nextOffset > 0 ? nextOffset : typeof first.limit === "number" && first.limit > 0 ? first.limit : first.items.length;
+	const step = pageStep(first, Number(params.get("offset")));
 	const offsets: number[] = [];
 	for (let offset = step; offset < end; offset += step) offsets.push(offset);
 	const pages: (T[] | undefined)[] = new Array(offsets.length);

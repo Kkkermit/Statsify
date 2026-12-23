@@ -1,5 +1,6 @@
 import { AuthError } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
+import { pluralize } from "./format";
 
 const OFFLINE = { title: "You're offline", detail: "Can't reach Spotify. Check your connection and try again." };
 const EXPIRED = { title: "Session expired", detail: "Please sign in again." };
@@ -7,9 +8,7 @@ const EXPIRED = { title: "Session expired", detail: "Please sign in again." };
 /** "about 5 minutes", "about 2 hours": a wait Spotify asked for, in words. */
 function aboutHowLong(seconds: number): string {
 	const minutes = Math.max(1, Math.round(seconds / 60));
-	if (minutes < 90) return `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-	const hours = Math.round(minutes / 60);
-	return `about ${hours} hours`;
+	return `about ${minutes < 90 ? pluralize(minutes, "minute") : pluralize(Math.round(minutes / 60), "hour")}`;
 }
 
 /**

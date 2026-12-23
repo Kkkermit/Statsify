@@ -32,6 +32,25 @@ async function keptLists(page: Page): Promise<string[]> {
 	});
 }
 
+/** The song count kept for a list ("playlist:playlist1", "liked"), or null when none is kept. */
+async function keptTotal(page: Page, list: string): Promise<number | null> {
+	return page.evaluate(async (key) => {
+		if (!(await indexedDB.databases()).some((d) => d.name === "ss.library")) return null;
+		return new Promise<number | null>((resolve) => {
+			const open = indexedDB.open("ss.library");
+			open.onerror = () => resolve(null);
+			open.onsuccess = () => {
+				const d = open.result;
+				const get = d.transaction("index").objectStore("index").get(["me", key]);
+				get.onsuccess = () => {
+					d.close();
+					resolve((get.result as { total?: number } | undefined)?.total ?? null);
+				};
+			};
+		});
+	}, list);
+}
+
 /** Requests to this API path wait until released, as on a slow connection. */
 async function hold(page: Page, pathname: string): Promise<() => void> {
 	let release!: () => void;
@@ -111,7 +130,8 @@ test.describe("kept playlists", () => {
 		await expect(table.getByRole("row").first()).not.toHaveText(firstBefore);
 		// Kept again as it is now: a restart shows the new order straight away.
 		const firstAfter = (await table.getByRole("row").first().textContent()) ?? "";
-		await page.waitForTimeout(300);
+		// Spotify's count, which includes the items that aren't songs.
+		await expect.poll(() => keptTotal(page, "playlist:playlist1")).toBe(50);
 		const holdAgain = await hold(page, "/playlists/playlist1");
 		await page.reload();
 		await expect(table.getByRole("row").first()).toHaveText(firstAfter);
@@ -338,7 +358,8 @@ test.describe("kept playlists", () => {
 		await menu.click();
 		await page.getByRole("menuitem", { name: "Save to Liked Songs" }).click();
 		await expect.poll(() => log.library.length).toBe(1);
-		await page.waitForTimeout(300);
+		await expect.poll(() => keptTotal(page, "liked")).toBe(121);
+		await expect.poll(() => keptTotal(page, "playlist:playlist3")).toBe(9);
 
 		const from = log.requests.length;
 		const releaseSongs = await hold(page, "/playlists/playlist3/items");

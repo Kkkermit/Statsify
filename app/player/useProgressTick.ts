@@ -18,6 +18,7 @@ export function useProgressTick(state: PlaybackState | null): void {
 		const next = () => {
 			const ms = liveProgress(state);
 			if (ms >= duration) return;
+			// Just past the next whole second, so that second is the one this render shows.
 			timer = window.setTimeout(
 				() => {
 					setTick((t) => t + 1);

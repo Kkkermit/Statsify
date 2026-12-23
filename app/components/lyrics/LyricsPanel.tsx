@@ -50,7 +50,7 @@ function PlainLyrics({ lines, variant }: { lines: string[]; variant: "full" | "c
 		return (
 			<div className="lyrics relative">
 				{text}
-				{lines.length > shown.length ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[var(--card)] to-transparent" /> : null}
+				{lines.length > shown.length ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-[var(--card)] to-transparent" /> : null}
 			</div>
 		);
 	// Focusable, as the synced view is, so the keyboard can scroll it where a browser doesn't make

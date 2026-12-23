@@ -112,9 +112,8 @@ function useDesktopIntegration() {
 }
 
 /**
- * The shell's long-running work, in a component of its own that draws nothing: it follows the
- * player state, which is new on every poll, and re-rendering the whole shell (sidebar, bars,
- * dialogs) for each would be work for nothing, all day, in the tray too.
+ * The shell's long-running work, in a component that draws nothing: it follows the player state,
+ * which is new on every poll, and the whole shell shouldn't re-render with it all day in the tray.
  */
 function BackgroundWork() {
 	usePlaybackPolling();

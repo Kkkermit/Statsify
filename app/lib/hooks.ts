@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 /**
- * Re-render every `ms` while `active` (used for progress bars; idle when paused) and the page is
- * visible: hidden or in the tray, nobody sees the clock move, and it catches up on coming back.
+ * Re-render every `ms` while `active` and the page is visible: hidden or in the tray, nobody sees
+ * the clock move, and it catches up on coming back.
  */
 export function useNow(ms: number, active = true): number {
 	const [now, setNow] = useState(() => Date.now());

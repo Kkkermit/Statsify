@@ -1,7 +1,7 @@
 import { CalendarDays, Clock3, Flame, Mic2, Music2, Sparkles, Tags, Upload } from "lucide-react";
 import { useMemo } from "react";
 import { genreBreakdown, recentSummary } from "../analytics/topLists";
-import { hourly, localDay, summary, topArtists as historyTopArtists } from "../analytics/history";
+import { hourly, summary, topArtists as historyTopArtists } from "../analytics/history";
 import { ChartFrame } from "../components/charts/ChartFrame";
 import { ColumnChart, StatTile } from "../components/charts/Charts";
 import { ImportPrompt } from "../components/history/ImportPrompt";
@@ -23,7 +23,7 @@ import {
 	hourLabel,
 	pluralize,
 } from "../lib/format";
-import { useNow } from "../lib/hooks";
+import { useDailyNow, useNow } from "../lib/hooks";
 import { usePlayer } from "../player/store";
 import { useMe, useMyPlaylists, useRecentlyPlayed, useTopArtists, useTopTracks } from "../spotify/queries";
 
@@ -74,7 +74,7 @@ export default function Overview() {
 	// Overview is the page the app opens on and may stay up for days in the tray: the date and the
 	// greeting follow the clock, and the figures are worked out again each day (and on new plays).
 	const now = useNow(60_000);
-	const today = localDay(now);
+	const day = useDailyNow();
 	const hasHistory = Boolean(dataset && dataset.ts.length > 0);
 	// Plays saved from "recently played" don't make a history: keep suggesting the export until it's in
 	// (decided once the saved history has loaded, so the card doesn't flash in and out).
@@ -84,14 +84,12 @@ export default function Overview() {
 	const suggestImport = historyReady && !unreadable && !hasImportedHistory(dataset);
 	const history = useMemo(() => {
 		if (!dataset || !dataset.ts.length) return null;
-		const cur = summary(dataset, { from: now - 30 * DAY }, now);
-		const prev = summary(dataset, { from: now - 60 * DAY, to: now - 30 * DAY }, now);
-		const top = historyTopArtists(dataset, { from: now - 30 * DAY }, "ms", 1)[0];
-		const all = summary(dataset, {}, now);
-		return { cur, prev, top, all, hours: hourly(dataset, { from: now - 90 * DAY }) };
-		// A new day, not every minute's tick, moves the windows on: this is too much work for each minute.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [dataset, today]);
+		const cur = summary(dataset, { from: day - 30 * DAY }, day);
+		const prev = summary(dataset, { from: day - 60 * DAY, to: day - 30 * DAY }, day);
+		const top = historyTopArtists(dataset, { from: day - 30 * DAY }, "ms", 1)[0];
+		const all = summary(dataset, {}, day);
+		return { cur, prev, top, all, hours: hourly(dataset, { from: day - 90 * DAY }) };
+	}, [dataset, day]);
 
 	const recentStats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
 	const topGenre = useMemo(() => (artists.data ? genreBreakdown(artists.data)[0] : undefined), [artists.data]);
