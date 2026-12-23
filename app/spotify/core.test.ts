@@ -683,6 +683,14 @@ describe("normalisers (Spotify 2026 shapes)", () => {
 		expect(N.queue({ queue: "nonsense" })).toEqual({ upcoming: [], currentUri: null });
 	});
 
+	it("keeps the song a relinked one plays in place of, so the player and the queue can be matched", () => {
+		const relinked = { ...rawTrack, id: "t9", uri: "spotify:track:t9", linked_from: { id: "t1", uri: "spotify:track:t1", type: "track" } };
+		expect(N.track(relinked)?.linkedFromUri).toBe("spotify:track:t1");
+		expect(N.track(rawTrack)).not.toHaveProperty("linkedFromUri");
+		expect(N.track({ ...rawTrack, linked_from: { uri: 7 } })).not.toHaveProperty("linkedFromUri");
+		expect(N.queue({ currently_playing: relinked, queue: [] })).toEqual({ upcoming: [], currentUri: "spotify:track:t9", currentLinkedFrom: "spotify:track:t1" });
+	});
+
 	it("tolerates removed fields (popularity, followers, product)", () => {
 		const t = N.track(rawTrack)!;
 		expect(t.popularity).toBeNull();

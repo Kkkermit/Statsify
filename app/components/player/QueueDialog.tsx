@@ -51,7 +51,7 @@ export function QueueDialog() {
 							<TrackList label="Now playing" tracks={[item]} showAlbum={false} onPlay={() => void togglePlay()} />
 						</div>
 						<div className="mt-3">
-							<TransportControls />
+							<TransportControls shortcuts={false} />
 						</div>
 					</section>
 					<section aria-labelledby="queue-next">

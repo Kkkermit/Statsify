@@ -154,6 +154,16 @@ describe("a change Spotify refused", () => {
 		expect(toasts()).toEqual([]);
 	});
 
+	it("takes back a refused pause when Spotify can't be asked what it plays", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.pause).mockRejectedValueOnce(refused());
+		vi.mocked(api.getPlaybackState).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
+		await usePlayer.getState().togglePlay();
+		// What's on show is the press itself, which can't say the press wasn't needed.
+		expect(usePlayer.getState().state?.isPlaying).toBe(true);
+		expect(toasts()).toEqual(["Not available on this device"]);
+	});
+
 	it("still says so when the refusal left things as they were", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		vi.mocked(api.setShuffle).mockRejectedValueOnce(refused());
@@ -241,6 +251,42 @@ describe("controls Spotify refuses", () => {
 		expect(api.next).not.toHaveBeenCalled();
 		expect(api.setShuffle).not.toHaveBeenCalled();
 		expect(api.setRepeat).toHaveBeenCalledWith("off");
+	});
+
+	it("goes back a song where Spotify allows that but not seeking, and says when it allows neither", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { disallows: { seek: true } }) });
+		await usePlayer.getState().previous();
+		expect(api.previous).toHaveBeenCalledTimes(1);
+		expect(api.seek).not.toHaveBeenCalled();
+		// What Spotify says once it has gone back.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000, { disallows: { seek: true, previous: true } }));
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().previous();
+		expect(api.previous).toHaveBeenCalledTimes(1);
+		expect(api.seek).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Spotify doesn't allow going back right now"));
+	});
+
+	it("goes back a song when pressed just after Next, before a look at the player shows the new one", async () => {
+		vi.useFakeTimers();
+		// The first song of a playlist, 30 s in: on show until Spotify is asked again.
+		usePlayer.setState({ state: snapshot(30_000, { disallows: { previous: true } }) });
+		const skip = later();
+		vi.mocked(api.next).mockReturnValueOnce(skip.promise);
+		const next = usePlayer.getState().next();
+		// Even while the skip is still on its way.
+		await usePlayer.getState().previous();
+		skip.resolve();
+		await next;
+		await usePlayer.getState().previous();
+		expect(api.previous).toHaveBeenCalledTimes(2);
+		expect(api.seek).not.toHaveBeenCalled();
+		// Once Spotify has shown the song, its own position counts again.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().previous();
+		expect(api.previous).toHaveBeenCalledTimes(2);
+		expect(api.seek).toHaveBeenCalledWith(0);
 	});
 
 	it("sends nothing to a device Spotify lets no app control", async () => {
@@ -337,6 +383,39 @@ describe("playing from the queue", () => {
 		expect(playing()).toBe(upcoming[1].uri);
 	});
 
+	it("stops for a new list played meanwhile: no more skips after the one out, which goes first", async () => {
+		const skips = heldSkips(4);
+		const jump = usePlayer.getState().playFromQueue(upcoming[3], 3);
+		await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(1));
+		const album = usePlayer.getState().playContext("spotify:album:a");
+		await Promise.resolve();
+		// Sent now, the play could reach Spotify before the skip still out, which would pass its first song.
+		expect(api.play).not.toHaveBeenCalled();
+		skips[0].resolve();
+		await Promise.all([jump, album]);
+		expect(api.next).toHaveBeenCalledTimes(1);
+		expect(api.play).toHaveBeenCalledWith(expect.objectContaining({ contextUri: "spotify:album:a" }));
+		// That list says what plays, not the song the skips were heading for.
+		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Playing"));
+	});
+
+	it("moves on from the song chosen: Next, Previous and a seek wait for the skips to reach it", async () => {
+		const skips = heldSkips(2);
+		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
+		await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(1));
+		const presses = [usePlayer.getState().next(), usePlayer.getState().previous(), usePlayer.getState().seek(60_000)];
+		// The seek shows at once; Spotify hears of it when it plays the song.
+		expect(progress()).toBe(60_000);
+		skips[0].resolve();
+		await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(2));
+		expect(api.previous).not.toHaveBeenCalled();
+		expect(api.seek).not.toHaveBeenCalled();
+		skips[1].resolve();
+		await Promise.all([jump, ...presses]);
+		expect(api.next).toHaveBeenCalledTimes(3);
+		expect(api.seek).toHaveBeenCalledWith(60_000);
+	});
+
 	it("stops at a refusal and shows what Spotify plays after the skips it carried out", async () => {
 		vi.mocked(api.next).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new SpotifyError("Service unavailable", 503, "server"));
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(0, { item: upcoming[0] }));
@@ -424,6 +503,26 @@ describe("polling", () => {
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(20_000));
 		await usePlayer.getState().refresh();
 		expect(shownProgress(state())).toBe(20_000);
+	});
+
+	it("keeps the time on show where it was through a press of shuffle, repeat or volume", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(64_900, { device: PC }));
+		await usePlayer.getState().refresh();
+		await vi.advanceTimersByTimeAsync(5_000);
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(69_600, { device: PC }));
+		await usePlayer.getState().refresh();
+		const shown = () => shownProgress(usePlayer.getState().state);
+		expect(shown()).toBe(69_900);
+		await usePlayer.getState().toggleShuffle();
+		expect(shown()).toBe(69_900);
+		await usePlayer.getState().cycleRepeat();
+		expect(shown()).toBe(69_900);
+		// Taken back too: Spotify refused the change of volume (and hasn't answered the look after it).
+		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+		vi.mocked(api.setVolume).mockRejectedValueOnce(offline());
+		await usePlayer.getState().setVolume(20);
+		expect(shown()).toBe(69_900);
 	});
 
 	it("doesn't show a device playback has just been moved from", async () => {

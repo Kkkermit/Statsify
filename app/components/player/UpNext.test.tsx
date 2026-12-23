@@ -18,10 +18,13 @@ const { getPlaybackState, getQueue } = await import("../../spotify/endpoints");
 beforeEach(() => {
 	enterDemo();
 	resetDemoPlayer();
+	// A test's own answers (a failing queue) stay with that test.
+	vi.mocked(getQueue).mockReset();
 });
 afterEach(() => {
 	usePlayer.getState().resetAll();
 	signOut();
+	vi.useRealTimers();
 });
 
 describe("<UpNext />", () => {
@@ -50,5 +53,38 @@ describe("<UpNext />", () => {
 		expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the queue");
 		await new Promise((resolve) => setTimeout(resolve, 2_500));
 		expect(vi.mocked(getQueue).mock.calls.length - asked).toBe(1);
+	});
+
+	it("shows Spotify's list after a few answers for another song, and asks no more", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		const other = { ...playing.item!, uri: "spotify:track:somethingelse", id: "somethingelse" };
+		vi.useFakeTimers();
+		usePlayer.setState({ state: { ...playing, item: other } });
+		const before = vi.mocked(getQueue).mock.calls.length;
+		renderWithProviders(<UpNext />);
+		await act(() => vi.advanceTimersByTimeAsync(30_000));
+		// Not a moment behind any more: Spotify names the song another way, or the player shown is
+		// behind Spotify's. Its list is what Spotify skips through.
+		expect(screen.getByRole("table", { name: "Up next" })).toBeInTheDocument();
+		const asked = vi.mocked(getQueue).mock.calls.length;
+		expect(asked - before).toBeLessThanOrEqual(6);
+		await act(() => vi.advanceTimersByTimeAsync(30_000));
+		expect(getQueue).toHaveBeenCalledTimes(asked);
+	});
+
+	it("takes a queue that names the song this one was relinked from as its own", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		const relinked = {
+			...playing.item!,
+			uri: "spotify:track:relinked",
+			id: "relinked",
+			linkedFromUri: playing.item!.uri,
+		};
+		usePlayer.setState({ state: { ...playing, item: relinked } });
+		const before = vi.mocked(getQueue).mock.calls.length;
+		renderWithProviders(<UpNext />);
+		expect(await screen.findByRole("table", { name: "Up next" })).toBeInTheDocument();
+		await new Promise((resolve) => setTimeout(resolve, 1_200));
+		expect(vi.mocked(getQueue).mock.calls.length - before).toBe(1);
 	});
 });

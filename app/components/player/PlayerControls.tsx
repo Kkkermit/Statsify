@@ -29,7 +29,16 @@ import { IconButton } from "../ui/Button";
 import { Slider } from "../ui/Controls";
 import { useKeyShortcuts } from "../ui/tips";
 
-export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
+/**
+ * `shortcuts`: whether the app's playback keys work where the controls are. Not in a modal
+ * dialog (the Queue panel), where none of the app's shortcuts do.
+ */
+interface ControlsProps {
+	size?: "md" | "lg";
+	shortcuts?: boolean;
+}
+
+export function PlayPauseButton({ size = "md", shortcuts = true }: ControlsProps) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	// The device only: `disallows` refuses pausing while paused and resuming while playing, and
 	// after a press (which flips the button at once) it is out of date until the next poll.
@@ -37,13 +46,13 @@ export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
 	const toggle = usePlayer((s) => s.togglePlay);
 	const keys = useKeyShortcuts();
 	return (
-		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} disabled={!allowed} onClick={() => void toggle()} aria-keyshortcuts={keys("Space")}>
+		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} disabled={!allowed} onClick={() => void toggle()} aria-keyshortcuts={shortcuts ? keys("Space") : undefined}>
 			{playing ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 translate-x-px fill-current" />}
 		</IconButton>
 	);
 }
 
-export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
+export function TransportControls({ size = "md", shortcuts = true }: ControlsProps) {
 	const shuffle = usePlayer((s) => Boolean(s.state?.shuffle));
 	const repeat = usePlayer((s) => s.state?.repeat ?? "off");
 	// Greyed out where Spotify says it would refuse, as in its own apps (skipping during an ad,
@@ -57,7 +66,8 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 		})),
 	);
 	const p = usePlayer.getState();
-	const keys = useKeyShortcuts();
+	const working = useKeyShortcuts();
+	const keys = (spec: string) => (shortcuts ? working(spec) : undefined);
 	const icon = size === "lg" ? "size-6" : "size-5";
 	return (
 		<div className="flex items-center justify-center gap-1 sm:gap-2">
@@ -74,11 +84,11 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 			>
 				<Shuffle aria-hidden className={icon} />
 			</IconButton>
-			<IconButton label="Previous" size={size} disabled={!can.previous} onClick={() => void p.previous()} aria-keyshortcuts="Shift+ArrowLeft">
+			<IconButton label="Previous" size={size} disabled={!can.previous} onClick={() => void p.previous()} aria-keyshortcuts={keys("Shift+ArrowLeft")}>
 				<SkipBack aria-hidden className={cn(icon, "fill-current")} />
 			</IconButton>
-			<PlayPauseButton size={size} />
-			<IconButton label="Next" size={size} disabled={!can.next} onClick={() => void p.next()} aria-keyshortcuts="Shift+ArrowRight">
+			<PlayPauseButton size={size} shortcuts={shortcuts} />
+			<IconButton label="Next" size={size} disabled={!can.next} onClick={() => void p.next()} aria-keyshortcuts={keys("Shift+ArrowRight")}>
 				<SkipForward aria-hidden className={cn(icon, "fill-current")} />
 			</IconButton>
 			<IconButton

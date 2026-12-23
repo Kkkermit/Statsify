@@ -150,6 +150,36 @@ test.describe("the queue", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[6]);
 	});
 
+	test("a list played while the skips go out starts where it was asked to", async ({ page }) => {
+		const log = await mockSpotify(page);
+		const order = await playPlaylist(page);
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player/next",
+			async (route) => {
+				await new Promise((r) => setTimeout(r, 300));
+				await route.fallback();
+			},
+		);
+		await openQueue(page);
+		await playRow(page, "Up next", 15);
+		await expect.poll(() => skips(log)).toBeGreaterThanOrEqual(1);
+		await page.keyboard.press("Escape");
+		// The playlist again, from its first song, before the sixteen skips are done.
+		await page
+			.getByRole("table", { name: "Tracks in Playlist 1" })
+			.getByRole("button", { name: `Play ${order[0]}`, exact: true })
+			.focus();
+		await page.keyboard.press("Enter");
+		await expect.poll(() => log.playBodies.length).toBe(2);
+		const sent = skips(log);
+		// Long enough for the rest of the skips to have gone out.
+		await page.waitForTimeout(2_000);
+		expect(skips(log)).toBe(sent);
+		await expect(
+			page.getByRole("region", { name: "Player" }).getByText(order[0], { exact: true }).filter({ visible: true }),
+		).toBeVisible();
+	});
+
 	test("a song chosen in Up next picks up where it stopped last time", async ({ page }) => {
 		await page.addInitScript(() => {
 			// "Track 40", the fourth song of the playlist, stopped at 1:30 a while ago.
@@ -203,6 +233,29 @@ test.describe("the queue", () => {
 		await page.keyboard.press("Escape");
 		await expect(dialog).toBeHidden();
 		await expect(button).toBeFocused();
+	});
+
+	test("its controls offer no shortcut keys, which don't work in it", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await playPlaylist(page);
+		const dialog = await openQueue(page);
+		const tip = page.getByRole("tooltip", { includeHidden: true });
+		await dialog.getByRole("button", { name: "Shuffle" }).hover();
+		await expect(tip).toHaveText("Shuffle: off");
+		await dialog.getByRole("button", { name: "Next", exact: true }).hover();
+		await expect(tip).toHaveText("Next");
+		for (const name of ["Shuffle", "Previous", "Pause", "Next", "Repeat"]) {
+			await expect(dialog.getByRole("button", { name, exact: true })).not.toHaveAttribute("aria-keyshortcuts");
+		}
+		// Nor do they work here: the app's shortcuts are off in a dialog.
+		await page.keyboard.press("s");
+		await page.keyboard.press("Shift+ArrowRight");
+		await page.waitForTimeout(500);
+		expect(log.requests.filter((r) => r.method !== "GET" && /shuffle|next/.test(r.path))).toEqual([]);
+		// The player bar's, behind it, still say theirs.
+		await page.keyboard.press("Escape");
+		const bar = page.getByRole("region", { name: "Player" });
+		await expect(bar.getByRole("button", { name: "Next", exact: true })).toHaveAttribute("aria-keyshortcuts", "Shift+ArrowRight");
 	});
 
 	test("focus stays in Up next when the song chosen was far down it", async ({ page }) => {
