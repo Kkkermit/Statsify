@@ -4,6 +4,7 @@ import type { EntityRef } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
+import { useDailyNow } from "../../lib/hooks";
 import { openEntity } from "../history/sheetStore";
 import { Segmented } from "../ui/Controls";
 import { EmptyState } from "../ui/Feedback";
@@ -30,10 +31,10 @@ function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; valu
 
 /** The Listening history tab of Insights: everything from your saved plays, for a chosen period. */
 export function HistoryInsights({ ds }: { ds: Dataset }) {
-	const presets = useMemo(() => H.rangePresets(ds), [ds]);
+	const now = useDailyNow();
+	const presets = useMemo(() => H.rangePresets(ds, now), [ds, now]);
 	const [presetId, setPresetId] = useState("all");
 	const [rankBy, setRankBy] = useState<H.RankBy>("ms");
-	const [now] = useState(() => Date.now());
 	// Controls update instantly; the heavy figures follow in a deferred render.
 	const deferredPresetId = useDeferredValue(presetId);
 	const deferredRankBy = useDeferredValue(rankBy);

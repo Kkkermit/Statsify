@@ -16,6 +16,18 @@ export function useNow(ms: number, active = true): number {
 	return now;
 }
 
+/**
+ * The time, moving on only when the date changes (checked each minute): for figures too heavy to
+ * work out every minute whose windows ("last 30 days") follow the date, on a page that can stay
+ * open for days in the tray.
+ */
+export function useDailyNow(): number {
+	const clock = useNow(60_000);
+	const [now, setNow] = useState(clock);
+	if (new Date(clock).toDateString() !== new Date(now).toDateString()) setNow(clock);
+	return now;
+}
+
 export function useDebounced<T>(value: T, ms = 250): T {
 	const [debounced, setDebounced] = useState(value);
 	useEffect(() => {
