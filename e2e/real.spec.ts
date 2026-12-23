@@ -82,6 +82,19 @@ test.describe("signed in", () => {
 		expect(log.requests.filter((r) => r.path.startsWith("/me/top/artists")).length).toBeGreaterThanOrEqual(3);
 	});
 
+	test("failures read in plain words, not Spotify's developer messages", async ({ page }) => {
+		const errors = trackErrors(page);
+		await mockSpotify(page, { fail: { "/search": 503, "/me/top/tracks": 400 } });
+		await page.goto("/search?q=track");
+		const outage = page.getByRole("alert").filter({ hasText: "Spotify had a problem" });
+		await expect(outage).toContainText("isn't answering properly");
+		await expect(outage).not.toContainText("Something broke");
+		await page.goto("/top/tracks");
+		await expect(page.getByRole("alert").filter({ hasText: "Spotify didn't accept the request" })).toBeVisible();
+		await expect(page.getByText("Something broke")).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
 	test("an expired token is refreshed before use", async ({ page }) => {
 		const log = await mockSpotify(page, { expired: true });
 		await page.goto("/");

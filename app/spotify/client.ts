@@ -15,6 +15,7 @@ export type SpotifyErrorCode =
 	| "no_active_device"
 	| "not_found"
 	| "rate_limited"
+	| "bad_request"
 	| "server"
 	| "network"
 	| "restricted";
@@ -24,6 +25,8 @@ export class SpotifyError extends Error {
 		message: string,
 		public readonly status: number,
 		public readonly code: SpotifyErrorCode,
+		/** For `rate_limited`: how long Spotify asked to wait, in seconds, when it said. */
+		public readonly retryAfter: number | null = null,
 	) {
 		super(message);
 		this.name = "SpotifyError";
@@ -69,12 +72,16 @@ function withDeadline(signal: AbortSignal | undefined): { signal: AbortSignal; c
 	};
 }
 
-/** The access token; Spotify's accounts service being out of reach is a network error like any other. */
+/**
+ * The access token. Spotify's accounts service out of reach is a network error like any other,
+ * and failing (5xx, 429) is Spotify having a problem, as from the API itself.
+ */
 async function bearer(forceRefresh = false): Promise<string> {
 	try {
 		return await getAccessToken(forceRefresh);
 	} catch (err) {
 		if (err instanceof AuthError && err.code === "network") throw new SpotifyError(err.message, 0, "network");
+		if (err instanceof AuthError && err.code === "unavailable") throw new SpotifyError(err.message, 0, "server");
 		throw err;
 	}
 }
@@ -115,12 +122,14 @@ function classify(status: number, reason: string | undefined, message: string): 
 	if (status === 401) return "unauthorized";
 	if (status === 429) return "rate_limited";
 	if (status >= 500) return "server";
+	// Spotify's answer for an id that can't exist (a mistyped or truncated link): not found, as such.
+	if (status === 400 && /invalid (base62 )?id|non existing id/i.test(message)) return "not_found";
 	if (status === 404 && /NO_ACTIVE_DEVICE|no active device/i.test(`${reason} ${message}`)) return "no_active_device";
 	if (status === 404) return "not_found";
 	if (status === 403 && /PREMIUM_REQUIRED|premium/i.test(`${reason} ${message}`)) return "premium_required";
 	if (status === 403 && /restrict/i.test(`${reason} ${message}`)) return "restricted";
 	if (status === 403) return "forbidden";
-	return "server";
+	return "bad_request";
 }
 
 /** JSON when the body is JSON, the text otherwise, undefined when empty. */
@@ -136,7 +145,9 @@ async function readBody(response: Response): Promise<unknown> {
 
 function errorFor(response: Response, body: unknown): SpotifyError {
 	const error = typeof body === "object" && body !== null ? (body as { error?: { message?: unknown; reason?: unknown } }).error : undefined;
-	const message = typeof error?.message === "string" ? error.message : typeof body === "string" && body ? body : response.statusText;
+	// A proxy's or gateway's HTML error page isn't a message: its status says enough.
+	const text = typeof body === "string" && body.length <= 300 && !body.trimStart().startsWith("<") ? body : "";
+	const message = typeof error?.message === "string" ? error.message : text || response.statusText;
 	const reason = typeof error?.reason === "string" ? error.reason : undefined;
 	return new SpotifyError(message || `Spotify error ${response.status}`, response.status, classify(response.status, reason, message));
 }
