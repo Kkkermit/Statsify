@@ -63,6 +63,27 @@ test.describe("instant playlists", () => {
 		expect(log.requests.some((r) => r.method === "POST" && r.path === "/me/playlists")).toBe(false);
 	});
 
+	test("a playlist made whose songs Spotify then refuses says so, opens, and can be saved again", async ({ page }) => {
+		const errors = trackErrors(page);
+		const log = await mockSpotify(page, { scope: "user-top-read playlist-modify-private" });
+		await page.route(/\/v1\/playlists\/made1\/items$/, (route) =>
+			route.request().method() === "POST"
+				? route.fulfill({ status: 503, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ error: { status: 503, message: "Service unavailable" } }) })
+				: route.fallback(),
+		);
+		await page.goto("/streams?range=24h");
+		const group = page.getByRole("group", { name: "Top songs as a playlist" });
+		await expect(group).toBeVisible({ timeout: 20_000 });
+		await group.getByRole("button", { name: /^Save to Spotify/ }).click();
+		await expect(page.getByText(/“Top songs · .+” was created, but its songs couldn't all be added/)).toBeVisible();
+		await expect(page.getByText(/Spotify had a problem\. Its servers aren't answering/)).toBeVisible();
+		await expect(group.getByRole("button", { name: /^Save to Spotify/ })).not.toHaveAttribute("aria-disabled");
+		expect(log.created).toEqual([expect.objectContaining({ id: "made1", uris: [] })]);
+		await page.getByRole("button", { name: "Open", exact: true }).click();
+		await expect(page).toHaveURL(/\/playlist\/made1$/);
+		expect(errors).toEqual([]);
+	});
+
 	test("when Spotify refuses for lack of permission, the same choice appears", async ({ page }) => {
 		await mockSpotify(page, { noPlaylistScope: true });
 		await page.goto("/streams?range=24h");

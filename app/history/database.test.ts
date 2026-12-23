@@ -182,6 +182,8 @@ describe("decodeHistory", () => {
 describe("saving to the database", () => {
 	const base = build(emptyDataset("me"), [{ at: T0, n: 1 }]);
 
+	// The two rewrites of 120,000 plays take about a second alone, and several times that on a
+	// busy machine.
 	it("writes the whole history in staged parts the first time, then only changes", async () => {
 		const big = build(
 			emptyDataset("big"),
@@ -206,7 +208,7 @@ describe("saving to the database", () => {
 		expect(calls[0].cmd).toBe("history_apply");
 		expect(calls[0].args.change).toMatchObject({ replace: false, delete: [], meta: { podcastMs: 0 }, expect: { plays: 120_000, updatedAt: big.updatedAt } });
 		expect((calls[0].args.change as { insert: PlayRow[] }).insert).toHaveLength(1);
-	});
+	}, 20_000);
 
 	it("writes a history that fits in one message in one save, staging nothing", async () => {
 		const exact = build(
@@ -246,7 +248,7 @@ describe("saving to the database", () => {
 		respond = db.respond;
 		await sqliteSave(big, null);
 		expect(db.stored).toEqual(allRows(big));
-	});
+	}, 20_000);
 
 	it("makes a change again on what the database holds when it no longer holds what the change was computed from", async () => {
 		const read = build(emptyDataset("moved"), [{ at: T0, n: 1 }]);
