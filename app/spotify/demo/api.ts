@@ -103,7 +103,11 @@ function setShuffle(p: DemoPlayer, on: boolean) {
 
 function skip(p: DemoPlayer, dir: 1 | -1) {
 	const queued = dir === 1 ? p.userQueue.shift() : undefined;
-	if (queued) p.uris.splice(p.index + 1, 0, queued);
+	if (queued) {
+		// In the list's own order too, after the same song: shuffle off then finds it playing.
+		p.unshuffled?.splice(p.unshuffled.indexOf(p.uris[p.index]) + 1, 0, queued);
+		p.uris.splice(p.index + 1, 0, queued);
+	}
 	let nextIndex = p.index + dir;
 	if (nextIndex >= p.uris.length) {
 		nextIndex = 0;
@@ -269,7 +273,10 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 	}
 	if (path === "/me/player/queue") {
 		const p = getPlayer();
-		const upcoming = [...p.userQueue, ...p.uris.slice(p.index + 1, p.index + 20)].map(trackByUri).filter(Boolean);
+		const after = p.uris.slice(p.index + 1);
+		// On repeat, the list starts again after its last song.
+		const rest = p.repeat === "context" ? [...after, ...p.uris.slice(0, p.index + 1)] : after;
+		const upcoming = [...p.userQueue, ...rest.slice(0, 19)].map(trackByUri).filter(Boolean);
 		return { currently_playing: currentTrack(p), queue: upcoming };
 	}
 	return notFound();

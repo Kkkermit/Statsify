@@ -262,6 +262,55 @@ test.describe("the demo's queue", () => {
 		await expect(page.getByRole("dialog", { name: "Queue" })).toBeHidden();
 	});
 
+	test("shuffle off keeps playing a song from the queue that the list doesn't have", async ({ page }) => {
+		await enterDemo(page, "/top/tracks");
+		await page.getByRole("radio", { name: "Last 4 weeks" }).click();
+		// The demo plays the first 30 of these: the 41st is not among them.
+		const row = page.getByRole("table", { name: "Top tracks" }).getByRole("row").nth(40);
+		const menu = row.getByRole("button", { name: /^More options for/ });
+		const name = ((await menu.getAttribute("aria-label")) ?? "").replace("More options for ", "");
+		const dialog = await openQueue(page);
+		await dialog.getByRole("button", { name: "Shuffle" }).click();
+		await expect(dialog.getByRole("button", { name: "Shuffle" })).toHaveAttribute("aria-pressed", "true");
+		await page.keyboard.press("Escape");
+		await menu.click();
+		await page.getByRole("menuitem", { name: "Add to queue" }).click();
+		await openQueue(page);
+		await dialog.getByRole("button", { name: "Next", exact: true }).click();
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(name);
+		await dialog.getByRole("button", { name: "Shuffle" }).click();
+		await expect(dialog.getByRole("button", { name: "Shuffle" })).toHaveAttribute("aria-pressed", "false");
+		// Spotify changes the order of what follows, never the song playing.
+		await page.waitForTimeout(2_000);
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(name);
+	});
+
+	test("with repeat on, Up next goes back to the start after the last song", async ({ page }) => {
+		await enterDemo(page, "/");
+		// The album of the song playing (its title links there), from its start.
+		await page
+			.getByRole("region", { name: "Player" })
+			.locator('a[href^="/album/"]')
+			.filter({ visible: true })
+			.first()
+			.click();
+		const songs = page.getByRole("main").getByRole("table", { name: /^Tracks on / });
+		await expect(songs.getByRole("row").first()).toBeVisible();
+		const album = await songs
+			.getByRole("row")
+			.evaluateAll((rows) => rows.map((r) => r.querySelector("p")?.textContent?.trim() ?? ""));
+		await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+		const dialog = await openQueue(page);
+		await dialog.getByRole("button", { name: "Repeat" }).click();
+		await expect(dialog.getByRole("button", { name: "Repeat" })).toHaveAttribute("aria-pressed", "true");
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(album[0]);
+		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, album.length - 1))).toEqual(album.slice(1));
+		await playRow(page, "Up next", album.length - 2);
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(album[album.length - 1]);
+		// Next plays the album's first song again: Up next says so.
+		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(album[0]);
+	});
+
 	test("with shuffle on, Up next shows the order the songs play in", async ({ page }) => {
 		await enterDemo(page, "/");
 		const dialog = await openQueue(page);
