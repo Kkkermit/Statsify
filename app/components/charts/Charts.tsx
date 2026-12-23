@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
-import { formatCompact } from "../../lib/format";
+import { formatCompact, wholePercents } from "../../lib/format";
 import { Skeleton } from "../ui/Feedback";
 import { ChartStatus, ChartTooltip } from "./ChartFrame";
 import { COLUMN_GAP, LABEL_CHAR_PX, labelStep, niceTicks } from "./scale";
@@ -29,17 +29,23 @@ export function StatTile({
 			</div>
 			{/* Two lines before an ellipsis: a top artist cut to "The Analog S…" says too little. */}
 			<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{value}</p>
-			{delta ? (
-				<p className="text-sm text-muted">
-					<span className={cn("font-semibold", delta.value >= 0 ? "text-accent-text" : "text-fg")}>
-						{delta.value >= 0 ? "▲" : "▼"} {Math.abs(Math.round(delta.value * 100))}%
-					</span>{" "}
-					{delta.label}
-				</p>
-			) : sub ? (
+			{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
 				<p className="truncate text-sm text-muted">{sub}</p>
 			) : null}
 		</div>
+	);
+}
+
+/** "▲ 12% vs …"; a change that rounds to 0 % gets no arrow, since it shows no rise or fall. */
+function Delta({ value, label }: { value: number; label: string }) {
+	const pct = Math.round(value * 100);
+	return (
+		<p className="text-sm text-muted">
+			<span className={cn("font-semibold", pct > 0 ? "text-accent-text" : "text-fg")}>
+				{pct === 0 ? "0%" : `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)}%`}
+			</span>{" "}
+			{label}
+		</p>
 	);
 }
 
@@ -418,17 +424,18 @@ export function Meter({ value, label, valueText }: { value: number; label: strin
 /** Tall segmented bar for a whole split into a few parts (accent vs neutral). */
 export function SplitBar({ parts, label }: { parts: { label: string; value: number; tone: "accent" | "muted" }[]; label: string }) {
 	const total = parts.reduce((n, p) => n + p.value, 0) || 1;
+	const pct = wholePercents(parts.map((p) => p.value));
 	return (
 		<div>
-			<div role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(", ")}`} className="flex h-7 gap-[2px] overflow-hidden rounded-[4px]">
-				{parts.map((p) =>
+			<div role="img" aria-label={`${label}: ${parts.map((p, i) => `${p.label} ${pct[i]}%`).join(", ")}`} className="flex h-7 gap-[2px] overflow-hidden rounded-[4px]">
+				{parts.map((p, i) =>
 					p.value > 0 ? (
 						<div
 							key={p.label}
 							className={cn("flex items-center px-2 text-xs font-bold", p.tone === "accent" ? "bg-chart text-[var(--chart-ink)]" : "bg-chart-muted text-fg")}
 							style={{ width: `${(p.value / total) * 100}%` }}
 						>
-							{p.value / total >= 0.12 ? `${Math.round((p.value / total) * 100)}%` : ""}
+							{p.value / total >= 0.12 ? `${pct[i]}%` : ""}
 						</div>
 					) : null,
 				)}
