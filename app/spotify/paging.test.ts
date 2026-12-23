@@ -159,6 +159,22 @@ describe("collectPages, a few pages at a time", () => {
 		expect(asked).toBeLessThan(8);
 	});
 
+	it("follows on to songs added while it loads, as next links one by one would", async () => {
+		signIn();
+		let count = 100;
+		const list = pagedList(0, (offset) => {
+			// Added to the end of the playlist once its first page has been read.
+			if (offset === 0) setTimeout(() => (count = 170));
+			const items = Array.from({ length: Math.max(0, Math.min(50, count - offset)) }, (_, i) => offset + i);
+			const next = offset + 50 < count ? `${API}/playlists/p/items?offset=${offset + 50}&limit=50` : null;
+			return new Response(JSON.stringify({ items, total: count, limit: 50, offset, next }), { status: 200 });
+		});
+		const { items, total } = await collectPages<number>("/playlists/p/items?limit=50", { max: 10_000, concurrency: 3 });
+		expect(items).toEqual(Array.from({ length: 170 }, (_, i) => i));
+		expect(total).toBe(170);
+		expect(list.seen).toHaveLength(4);
+	});
+
 	it("follows next links one by one when the first page gives no total", async () => {
 		signIn();
 		const fetchMock = vi

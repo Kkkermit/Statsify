@@ -171,6 +171,10 @@ test.describe("kept playlists", () => {
 		await expect(page.getByRole("row").first()).toBeVisible();
 		const note = page.getByRole("status").filter({ hasText: "Showing the copy saved on this device" });
 		await expect(note).toContainText("You're offline", { timeout: 20_000 });
+		// Try again at the note's far edge, not straight after its words.
+		const noteBox = await note.boundingBox();
+		const retryBox = await note.getByRole("button", { name: "Try again" }).boundingBox();
+		expect(noteBox!.x + noteBox!.width - (retryBox!.x + retryBox!.width)).toBeLessThan(24);
 
 		// Back online: Try again checks it, and the note goes.
 		await page.unroute("https://api.spotify.com/**");
@@ -180,6 +184,54 @@ test.describe("kept playlists", () => {
 		await page.route("https://api.spotify.com/**", (route) => route.abort("internetdisconnected"));
 		await page.goto("/playlist/playlist2");
 		await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible({ timeout: 20_000 });
+	});
+
+	test("Play and Shuffle wait for the whole list, not the songs that have arrived", async ({ page }) => {
+		const errors = trackErrors(page);
+		const log = await mockSpotify(page, { playlistSizes: [300], likedCount: 300 });
+		let release!: () => void;
+		const released = new Promise<void>((r) => (release = r));
+		await page.route(
+			(url) => /^\/v1\/(me\/tracks|playlists\/playlist0\/items)$/.test(url.pathname) && url.searchParams.has("offset"),
+			async (route) => {
+				await released;
+				await route.fallback();
+			},
+		);
+		await page.goto("/library?tab=liked");
+		const main = page.locator("#main");
+		await expect(main.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toBeVisible();
+		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+		await expect(main.getByRole("button", { name: "Shuffle", exact: true })).toBeDisabled();
+		// What the search covers so far isn't all of them.
+		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute(
+			"placeholder",
+			"Search liked songs",
+		);
+
+		// A playlist in its own order plays itself; sorted, Play would play the songs on screen.
+		await page.goto("/playlist/playlist0");
+		await expect(main.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("row").first()).toBeVisible();
+		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+		await page.getByLabel("Sort by").selectOption("title");
+		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+		await expect(main.getByRole("button", { name: "Shuffle", exact: true })).toBeEnabled();
+		release();
+		await expect(page.getByRole("status").filter({ hasText: /^300 tracks$/ })).toBeVisible();
+		await main.getByRole("button", { name: "Play", exact: true }).click();
+		await expect.poll(() => log.playBodies.at(-1)?.uris?.length).toBe(100);
+
+		await page.goto("/library?tab=liked");
+		await expect(page.getByRole("status").filter({ hasText: /^300 songs$/ })).toBeVisible();
+		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute(
+			"placeholder",
+			"Search 300 liked songs",
+		);
+		const before = log.playBodies.length;
+		await main.getByRole("button", { name: "Shuffle", exact: true }).click();
+		await expect.poll(() => log.playBodies.length).toBeGreaterThan(before);
+		expect(log.playBodies.at(-1)?.uris).toHaveLength(100);
+		expect(errors).toEqual([]);
 	});
 
 	test("a long playlist shows its first songs while the rest arrive, through a rate limit, in order", async ({
@@ -202,6 +254,34 @@ test.describe("kept playlists", () => {
 		await page.locator("#main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(table.getByRole("row").last().getByRole("cell").first()).toHaveText("2000");
 		expect(await page.getByRole("row").count()).toBeLessThan(80);
+		expect(errors).toEqual([]);
+	});
+
+	test("a song in focus while a long playlist arrives keeps it as the rest come in", async ({ page }) => {
+		const errors = trackErrors(page);
+		await mockSpotify(page, { playlistSizes: [2_000, 140] });
+		// A long list seen before, as most sessions will have: its code is loaded.
+		await page.goto("/playlist/playlist1");
+		await expect(page.getByRole("status").filter({ hasText: /^140 tracks$/ })).toBeVisible();
+		let release!: () => void;
+		const released = new Promise<void>((r) => (release = r));
+		await page.route(
+			(url) => url.pathname === "/v1/playlists/playlist0/items" && url.searchParams.has("offset"),
+			async (route) => {
+				await released;
+				await route.fallback();
+			},
+		);
+		await page.getByRole("link", { name: "Library" }).first().click();
+		await page.getByRole("link", { name: "Playlist 1", exact: true }).click();
+		const play = page
+			.getByRole("table", { name: "Tracks in Playlist 1" })
+			.getByRole("button", { name: "Play Track 27", exact: true });
+		await expect(play).toBeVisible();
+		await play.focus();
+		release();
+		await expect(page.getByRole("status").filter({ hasText: /^2,000 tracks$/ })).toBeVisible({ timeout: 30_000 });
+		await expect(play).toBeFocused();
 		expect(errors).toEqual([]);
 	});
 
@@ -383,6 +463,36 @@ test.describe("kept playlists", () => {
 		await expect(page.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toContainText(title);
 		await page.waitForTimeout(500);
 		expect(log.requests.slice(from).filter((r) => r.path.startsWith("/me/tracks"))).toHaveLength(1);
+	});
+
+	test("a song unliked while Liked Songs downloads the first time is gone once it has", async ({ page }) => {
+		const errors = trackErrors(page);
+		const log = await mockSpotify(page, { scope: "user-library-modify user-library-read", likedCount: 300 });
+		// The songs after the first 50 are asked for, or answered, only after the change.
+		let release!: () => void;
+		const released = new Promise<void>((r) => (release = r));
+		await page.route(
+			(url) => url.pathname === "/v1/me/tracks" && url.searchParams.has("offset"),
+			async (route) => {
+				await released;
+				await route.fallback();
+			},
+		);
+		await page.goto("/library?tab=liked");
+		const table = page.getByRole("table", { name: "Liked songs" });
+		const menu = table
+			.getByRole("row")
+			.nth(1)
+			.getByRole("button", { name: /^More options for/ });
+		const title = ((await menu.getAttribute("aria-label")) ?? "").replace("More options for ", "");
+		await menu.click();
+		await page.getByRole("menuitem", { name: "Remove from Liked Songs" }).click();
+		await expect.poll(() => log.library.length).toBe(1);
+		release();
+		await expect(page.getByRole("status").filter({ hasText: /^299 songs$/ })).toBeVisible();
+		await expect(table.getByRole("button", { name: `Play ${title}`, exact: true })).toHaveCount(0);
+		await expect.poll(() => keptTotal(page, "liked")).toBe(299);
+		expect(errors).toEqual([]);
 	});
 
 	test("desktop: signing in again for a permission, then cancelling, keeps what this account kept", async ({

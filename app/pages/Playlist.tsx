@@ -103,8 +103,11 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const gone = playlist.error instanceof SpotifyError && playlist.error.status === 404;
 	if (playlist.isError && (!p || gone)) return <Page title="Playlist"><ErrorState pageHeading error={playlist.error} onRetry={() => void playlist.refetch()} /></Page>;
 
+	// In its own order Spotify plays the playlist itself; any other order, or a search, plays the
+	// songs on screen, so Play waits until they have all arrived.
+	const inOrder = sort === "position" && !desc && !query;
 	const playFrom = (startUri?: string) => {
-		if (p && sort === "position" && !desc && !query) void playContext(p.uri, { offsetUri: startUri });
+		if (p && inOrder) void playContext(p.uri, { offsetUri: startUri });
 		else void playTracks(tracks, startUri ? tracks.find((t) => t.uri === startUri) : undefined);
 	};
 
@@ -152,7 +155,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 			</header>
 
 			<div className="mb-6 flex flex-wrap items-center gap-3">
-				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} onClick={() => playFrom()} disabled={!p}>
+				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} onClick={() => playFrom()} disabled={!p || (!inOrder && !complete)}>
 					Play
 				</Button>
 				<Button size="lg" variant="outline" icon={<Shuffle aria-hidden className="size-5" />} disabled={!p} onClick={() => p && void playContext(p.uri, { shuffle: true })}>
@@ -253,6 +256,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 								return addedAt ? formatDate(Date.parse(addedAt)) : "";
 							}}
 							numbering={(i) => (sort === "position" && !desc ? (positions.get(view[i]) ?? i + 1) : i + 1)}
+							total={p?.trackCount ?? items.progress.total}
 						/>
 					) : complete ? (
 						<EmptyState title="No matches">Nothing in this playlist matches “{query}”.</EmptyState>

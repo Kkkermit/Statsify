@@ -191,7 +191,7 @@ Statsify only adds: it never removes or reorders songs in your playlists, and ne
 
 **Playlists open at once** after the first time, even after a restart: Statsify keeps the
 playlists and Liked Songs you've opened (up to 25) on your device, shows them straight away, and
-asks Spotify whether they've changed, downloading them again only if they have. Without a
+asks Spotify whether they've changed, downloading them again only if they have (or once a week). Without a
 connection it shows the kept copy with a note that it may be out of date. They're removed when you
 sign out, and **Settings → Data & about → Clear cache** removes them too.
 

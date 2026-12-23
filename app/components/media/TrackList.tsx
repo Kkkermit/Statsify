@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Skeleton } from "../ui/Feedback";
 import type { Track } from "../../spotify/types";
@@ -9,11 +9,22 @@ const VIRTUALIZE_AFTER = 80;
 /** Rows shown plainly while the virtualiser's code loads: more than a tall window holds. */
 const FIRST_ROWS = 24;
 
+/** Whether the virtualiser has arrived, so a list can render with it without waiting. */
+let virtualReady = false;
+
 /**
  * Loaded with the first long list: most lists (the Overview's, Top's) never need it. If its code
  * can't be fetched, every row renders plainly, slower for a huge list but complete.
  */
-const VirtualRows = lazy(() => import("./VirtualRows").catch(() => ({ default: EveryRow })));
+const VirtualRows = lazy(() =>
+	import("./VirtualRows").then(
+		(module) => {
+			virtualReady = true;
+			return module;
+		},
+		() => ({ default: EveryRow }),
+	),
+);
 
 function EveryRow({ tracks, row }: VirtualRowsProps) {
 	return <>{tracks.map((track, index) => <TrackRow key={index} {...row(track, index)} />)}</>;
@@ -30,6 +41,8 @@ interface TrackListProps {
 	numbering?: (index: number) => number;
 	/** Mark the row of the song playing (false for the queue, where a song can come round again). */
 	markPlaying?: boolean;
+	/** How many songs Spotify says the list holds, which can be more than have arrived so far. */
+	total?: number | null;
 }
 
 /**
@@ -72,10 +85,15 @@ export function TrackListSkeleton({ rows = 8, showAlbum = true }: { rows?: numbe
  */
 export function TrackList(props: TrackListProps) {
 	const { tracks, label } = props;
+	// A list that will be long is virtual from its first rows, so a row in focus or with its menu open
+	// stays put as the rest arrive; but only with the virtualiser already here, as swapping its
+	// stand-in rows for it would lose them just the same.
+	const [early] = useState(() => virtualReady);
+	const virtual = tracks.length > VIRTUALIZE_AFTER || (early && (props.total ?? 0) > VIRTUALIZE_AFTER);
 	return (
 		<div role="table" aria-label={label} aria-rowcount={tracks.length} className="@container">
 			<div role="rowgroup">
-				{tracks.length > VIRTUALIZE_AFTER ? (
+				{virtual ? (
 					<Suspense fallback={<PlainRows {...props} tracks={tracks.slice(0, FIRST_ROWS)} />}>
 						<VirtualRows tracks={tracks} row={(track, index) => rowProps(props, track, index)} />
 					</Suspense>

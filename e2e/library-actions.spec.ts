@@ -165,8 +165,12 @@ test.describe("adding to playlists (demo)", () => {
 		await expect(list.getByRole("button", { name: /^Focus Flow/ })).toBeVisible();
 		// As wide as the rows under it, not a fixed 20rem with a gap beside it.
 		const filter = dialog.getByRole("searchbox", { name: "Filter your playlists" });
-		const [box, rows] = [(await filter.locator("..").boundingBox())!, (await dialog.getByRole("button", { name: "New playlist" }).boundingBox())!];
-		expect(Math.abs(box.width - rows.width)).toBeLessThanOrEqual(20);
+		// Measured once the dialog's layout has settled (its code arrives when it first opens).
+		const gap = async () => {
+			const [box, rows] = [(await filter.locator("..").boundingBox())!, (await dialog.getByRole("button", { name: "New playlist" }).boundingBox())!];
+			return Math.abs(box.width - rows.width);
+		};
+		await expect.poll(gap).toBeLessThanOrEqual(20);
 		// More below: the bottom edge fades, so the list doesn't look like it ends there.
 		const more = () => list.evaluate((el) => (el as HTMLElement).dataset.moreY ?? "none");
 		await expect.poll(more).toBe("end");
