@@ -326,8 +326,8 @@ export async function collectPages<T>(firstPath: string, options: CollectOptions
 		if (page.items.length === 0) break;
 		next = page.next;
 		if (first && next && total !== null && Number.isFinite(max) && (options.concurrency ?? 1) > 1) {
-			await collectRest(page, items, Math.min(total, max), session, options);
-			break;
+			// Then on by next links, should songs have been added meanwhile.
+			next = await collectRest(page, items, Math.min(total, max), session, options);
 		}
 	}
 	return { items: items.slice(0, max), total };
@@ -348,8 +348,9 @@ function pageStep(first: RawPage<unknown>, nextOffset: number): number {
  * The pages after `first` up to `end`, asked for by offset a few at a time and added to `items` in
  * order, lined up with the pages Spotify's `next` links would give. Every page stops when the
  * caller does, when one page fails (the list is only any use whole), or when the session ends.
+ * Resolves with the last page's `next` link: the list may have grown past `end` meanwhile.
  */
-async function collectRest<T>(first: RawPage<T>, items: T[], end: number, session: number, options: CollectOptions<T>): Promise<void> {
+async function collectRest<T>(first: RawPage<T>, items: T[], end: number, session: number, options: CollectOptions<T>): Promise<string | null> {
 	const [path, params] = splitLink(first.next ?? "");
 	const step = pageStep(first, Number(params.get("offset")));
 	const offsets: number[] = [];
@@ -361,6 +362,7 @@ async function collectRest<T>(first: RawPage<T>, items: T[], end: number, sessio
 	else options.signal?.addEventListener("abort", forward, { once: true });
 	let taken = 0;
 	let done = 0;
+	let last: RawPage<T> | undefined;
 	const worker = async () => {
 		while (taken < offsets.length && !stop.signal.aborted) {
 			const index = taken++;
@@ -370,6 +372,7 @@ async function collectRest<T>(first: RawPage<T>, items: T[], end: number, sessio
 			// The answer may arrive after the session has ended: it belongs to the old account.
 			if (currentSession() !== session) throw new AuthError("Session changed", "cancelled");
 			pages[index] = Array.isArray(page?.items) ? page.items : [];
+			if (index === offsets.length - 1) last = page;
 			if (index !== done) continue;
 			while (done < pages.length && pages[done]) {
 				items.push(...(pages[done] as T[]));
@@ -393,4 +396,5 @@ async function collectRest<T>(first: RawPage<T>, items: T[], end: number, sessio
 	}
 	// Stopped between pages: what arrived is only part of the list, and must not pass for all of it.
 	stop.signal.throwIfAborted();
+	return typeof last?.next === "string" && last.items?.length ? last.next : null;
 }

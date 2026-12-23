@@ -119,7 +119,7 @@ export function Notice({
 			)}
 		>
 			{icon ? <span aria-hidden className={cn("mt-0.5 shrink-0 [&_svg]:size-4", tone === "warning" ? "text-warning" : "text-accent-text")}>{icon}</span> : null}
-			<div className="min-w-0 [overflow-wrap:anywhere]">{children}</div>
+			<div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div>
 		</div>
 	);
 }

@@ -268,12 +268,13 @@ function Liked() {
 		<>
 			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
 			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={`Search ${pluralize(tracks.length, "liked song")}`} />
+				{/* While only some songs have arrived, the search covers those, and Play and Shuffle (the whole list) wait. */}
+				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={data ? `Search ${pluralize(tracks.length, "liked song")}` : "Search liked songs"} />
 				<div className="flex gap-2">
-					<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(filtered)}>
+					<Button icon={<Play aria-hidden className="size-4 fill-current" />} disabled={!data} onClick={() => void playTracks(filtered)}>
 						Play
 					</Button>
-					<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} onClick={() => void playTracks(shuffled(filtered))}>
+					<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} disabled={!data} onClick={() => void playTracks(shuffled(filtered))}>
 						Shuffle
 					</Button>
 				</div>
@@ -295,6 +296,7 @@ function Liked() {
 					const at = addedAt.get(t.id);
 					return at ? formatDate(Date.parse(at)) : "";
 				}}
+				total={data?.total ?? progress.total}
 			/>
 		</>
 	);

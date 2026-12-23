@@ -8,7 +8,7 @@ import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../libra
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getMyPlaylists } from "./endpoints";
-import { queryClient, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
+import { likedKey, queryClient, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
 import type { Playlist } from "./types";
 
 afterEach(() => signOut());
@@ -370,6 +370,69 @@ describe("lists kept on this device", () => {
 		await new Promise((r) => setTimeout(r, 50));
 		// The song just added stays on screen: the copy kept from before it isn't Spotify's playlist any more.
 		expect(view.result.current.data).toHaveLength(11);
+		view.unmount();
+	});
+
+	it("leaves out a song unliked here while Liked Songs downloads the first time", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 0, liked: 130 };
+		fakeLibrary(state);
+		// The first page answers at once; the rest wait, so they're read after the change.
+		const inner = globalThis.fetch;
+		let releasePages!: () => void;
+		const pages = new Promise<void>((resolve) => (releasePages = resolve));
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input));
+			if (init?.method === "DELETE" && url.pathname === "/v1/me/library") {
+				// The newest song (t129) goes.
+				state.liked -= 1;
+				return new Response(null, { status: 200 });
+			}
+			if (url.pathname === "/v1/me/tracks" && url.searchParams.has("offset")) await pages;
+			return inner(input, init);
+		});
+		const view = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(view.result.current.progress.rows).toHaveLength(50));
+		const newest = view.result.current.progress.rows[0].track;
+		expect(newest.id).toBe("t129");
+		setLiked(newest, false);
+		await waitFor(() => expect(queryClient.getQueryData(likedKey("user", newest.uri))).toBe(false));
+		await new Promise((r) => setTimeout(r, 20));
+		releasePages();
+		await waitFor(() => expect(view.result.current.data).toBeDefined());
+		expect(view.result.current.data?.total).toBe(129);
+		expect(view.result.current.data?.items.map((s) => s.track.id)).not.toContain("t129");
+		expect(view.result.current.data?.items).toHaveLength(129);
+		view.unmount();
+	});
+
+	it("keeps a song added here to a playlist downloading for the first time", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 140, liked: 0 };
+		fakeLibrary(state);
+		// Its last page answers at once, the one before it only after the song is added.
+		const inner = globalThis.fetch;
+		let releasePage!: () => void;
+		const page = new Promise<void>((resolve) => (releasePage = resolve));
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input));
+			if (init?.method === "POST" && url.pathname === "/v1/playlists/p1/items") {
+				Object.assign(state, { songs: state.songs + 1, snapshot: "s2" });
+				return new Response(JSON.stringify({ snapshot_id: "s2" }), { status: 201 });
+			}
+			if (url.pathname === "/v1/playlists/p1/items" && url.searchParams.get("offset") === "50") await page;
+			return inner(input, init);
+		});
+		const view = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(view.result.current.progress.rows).toHaveLength(50));
+		await new Promise((r) => setTimeout(r, 20));
+		const p1 = { id: "p1", name: "P1", description: "", images: [], owner: { id: "me", name: "Me" }, public: true, collaborative: false, trackCount: 140, uri: "spotify:playlist:p1", snapshotId: "s1" } satisfies Playlist;
+		const song = { ...view.result.current.progress.rows[0].track, id: "t140", uri: "spotify:track:t140", name: "Song 140" };
+		expect(await addToPlaylist(p1, song)).toBe(true);
+		releasePage();
+		await waitFor(() => expect(view.result.current.data).toBeDefined());
+		expect(view.result.current.data).toHaveLength(141);
+		expect(view.result.current.data?.at(-1)?.track.id).toBe("t140");
 		view.unmount();
 	});
 

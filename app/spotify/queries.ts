@@ -107,7 +107,10 @@ export function cacheAccount(scope: Scope = sessionScope(), client: QueryClient 
  * have read it before the change: start it again, or its answer would undo the change on screen.
  */
 export function restartIfLoading(key: readonly unknown[]): void {
-	if (queryClient.getQueryState(key)?.fetchStatus === "fetching") void queryClient.invalidateQueries({ queryKey: key, exact: true }, { cancelRefetch: true });
+	if (queryClient.getQueryState(key)?.fetchStatus !== "fetching") return;
+	// Cancelled first: asked to refetch, TanStack Query only joins a first download, with nothing to show yet.
+	const filters = { queryKey: key, exact: true };
+	void queryClient.cancelQueries(filters).then(() => queryClient.refetchQueries({ ...filters, type: "active" }));
 }
 
 /** Kept lists are downloaded again after this long even when unchanged: covers and names change too. */
