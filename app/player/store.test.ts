@@ -25,7 +25,7 @@ vi.mock("../lib/platform", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { SpotifyError } = await import("../spotify/client");
-const { useAuth } = await import("../spotify/auth");
+const { AuthError, useAuth } = await import("../spotify/auth");
 const { useToasts } = await import("../lib/notify");
 const { liveProgress, shownProgress, usePlayer } = await import("./store");
 
@@ -165,13 +165,20 @@ describe("a change Spotify refused", () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		vi.mocked(api.next).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
 		for (let i = 0; i < 3; i++) await usePlayer.getState().next();
-		expect(toasts()).toEqual(["Spotify couldn't do that"]);
+		expect(toasts()).toEqual(["Spotify had a problem"]);
 	});
 
 	it("says a device has gone offline when playback can't move to it", async () => {
 		vi.mocked(api.transferPlayback).mockRejectedValueOnce(new SpotifyError("Device not found", 404, "not_found"));
 		expect(await usePlayer.getState().transfer("speaker", false, "Kitchen")).toBe(false);
 		expect(toasts()).toEqual(["Kitchen isn't online any more"]);
+	});
+
+	it("says nothing for a command a session change cut short", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.next).mockRejectedValueOnce(new AuthError("Session changed", "cancelled"));
+		await usePlayer.getState().next();
+		expect(toasts()).toEqual([]);
 	});
 
 	it("explains a rate limit in words", async () => {

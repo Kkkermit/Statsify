@@ -107,6 +107,8 @@ export interface MockLog {
 	editLiked: (edit: (uris: string[]) => string[]) => void;
 	/** From now on, `/me` says the tokens belong to this Spotify account. */
 	switchAccount: (id: string) => void;
+	/** Play or pause the fake player behind the app's back, as another device would. */
+	setPlaying: (playing: boolean) => void;
 }
 
 /** Line-synced test lyrics. The fake player starts paused at 0:30, on "Sing it from the top". */
@@ -318,6 +320,10 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		},
 		switchAccount: (id) => {
 			account = id;
+		},
+		setPlaying: (playing) => {
+			setPosition(position());
+			player.playing = playing;
 		},
 	};
 	let account = "me";
