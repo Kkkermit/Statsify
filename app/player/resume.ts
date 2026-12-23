@@ -187,7 +187,13 @@ export function watchPlayback(): () => void {
 		void usePlayer.getState().seek(saved.ms);
 		toast(`Picked up “${next.item.name}” at ${formatDuration(saved.ms)}`, {
 			description: "Where it stopped last time.",
-			action: { label: "Start over", run: () => void usePlayer.getState().seek(0) },
+			action: {
+				label: "Start over",
+				// The toast outlives the song: by then it would start another one over.
+				run: () => {
+					if (usePlayer.getState().state?.item?.uri === nextUri) void usePlayer.getState().seek(0);
+				},
+			},
 		});
 	});
 }

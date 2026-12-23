@@ -110,7 +110,15 @@ test.describe("player", () => {
 		const dialog = page.getByRole("dialog", { name: "Connect to a device" });
 		await expect(dialog.getByRole("button", { name: /living room speaker/i })).toBeVisible();
 		await dialog.getByRole("button", { name: /living room speaker/i }).click();
-		await expect(page.getByText("Playing on Living Room Speaker")).toBeVisible();
+		// The music moves as it is, as with Spotify's own device picker: paused, it stays paused.
+		await expect(page.getByText("Ready to play on Living Room Speaker")).toBeVisible();
+		await expect(page.locator("#main").getByRole("button", { name: "Play", exact: true })).toBeVisible();
+		// Picking the device already playing just closes the dialog.
+		await page.locator("#main").getByRole("button", { name: /living room speaker/i }).click();
+		await dialog.getByRole("button", { name: /living room speaker/i }).click();
+		await expect(dialog).toBeHidden();
+		await page.waitForTimeout(300);
+		expect(await page.getByText("Ready to play on Living Room Speaker").count()).toBe(1);
 	});
 
 	test("track menu opens a 30-second preview", async ({ page }) => {
