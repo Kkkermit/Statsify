@@ -180,6 +180,35 @@ test("All time and a song's details add up the whole history", async ({ page }) 
 	await expect(rows.getByRole("row", { name: "2024 0 1", exact: true })).toBeVisible();
 });
 
+test("a history of podcasts only is shown on Insights, and the song pages say so", async ({ page }) => {
+	await page.clock.setFixedTime(NOW);
+	const desktop = await fakeDesktop(page);
+	const minute = (iso: string) => Date.parse(iso) / 60_000;
+	desktop.history.set("me", [], {
+		sources: [{ kind: "extended", label: "Extended streaming history", plays: 3, importedAt: NOW }],
+		extras: {
+			podcasts: {
+				shows: [{ n: "The Show", k: "podcast" }],
+				plays: [
+					[minute("2024-12-02T08:00:00Z"), 1_800_000, 0],
+					[minute("2025-01-06T08:00:00Z"), 1_200_000, 0],
+				],
+			},
+		},
+	});
+	await mockSpotify(page, { empty: true });
+	await page.goto("/streams");
+	await expect(page.getByText("No songs in your history yet")).toBeVisible();
+	await expect(page.getByRole("link", { name: "Import your Spotify history" })).toHaveCount(0);
+	await page.getByRole("link", { name: "See your podcasts and audiobooks" }).click();
+	const podcasts = page.getByRole("region", { name: "Podcasts & audiobooks" });
+	await expect(podcasts).toContainText("50 min");
+	await expect(podcasts).toContainText("Podcast · 2 episodes");
+	await page.getByRole("link", { name: "Top charts" }).first().click();
+	await page.getByRole("radio", { name: /^All time/ }).click();
+	await expect(page.getByText("No songs in your history yet")).toBeVisible();
+});
+
 test.describe("the demo", () => {
 	test("Streams, All time and Insights count the same streams", async ({ page }) => {
 		await enterDemo(page, "/streams?range=all");

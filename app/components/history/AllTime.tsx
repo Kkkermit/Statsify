@@ -2,7 +2,7 @@ import { CalendarClock, CalendarPlus, Disc3, Headphones, Mic2, Music2, Repeat, S
 import { useMemo } from "react";
 import { entityRows, genreShares, sortEntities } from "../../analytics/entities";
 import * as H from "../../analytics/history";
-import type { Dataset } from "../../history/dataset";
+import { hasListening, type Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
 import { formatAgo, formatCompact, formatDate, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
@@ -14,6 +14,7 @@ import { ButtonLink } from "../ui/Button";
 import { EmptyState, ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Rankings } from "./Rankings";
 import { HistorySkeleton } from "./HistorySkeleton";
+import { OnlyPodcasts } from "./OnlyPodcasts";
 import { HistoryUnavailable } from "./HistoryUnavailable";
 import { useHistoryPhase } from "./useHistoryPhase";
 
@@ -120,6 +121,7 @@ export function AllTime({ kind }: { kind: AllTimeKind }) {
 	if (history.phase === "loading") return <HistorySkeleton />;
 	if (history.phase === "unavailable") return <HistoryUnavailable />;
 	if (!dataset?.ts.length) {
+		if (hasListening(dataset)) return <OnlyPodcasts />;
 		return (
 			<EmptyState
 				icon={kind === "artists" ? <Mic2 /> : kind === "albums" ? <Disc3 /> : <Music2 />}
