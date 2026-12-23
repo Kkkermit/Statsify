@@ -431,6 +431,17 @@ test.describe("Controls Spotify may refuse", () => {
 		await noErrorToast(page);
 	});
 
+	test("the player bar's notice keeps its icon beside its first line on a 320 px phone", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 640 });
+		await mockSpotify(page, { restricted: true });
+		await page.goto("/settings");
+		const notice = player(page).getByRole("status");
+		const text = await notice.getByText(/doesn't let apps control/).boundingBox();
+		const icon = await notice.locator("svg").first().boundingBox();
+		expect(text!.height).toBeGreaterThan(30);
+		expect(Math.abs(icon!.y + icon!.height / 2 - (text!.y + 10))).toBeLessThanOrEqual(3);
+	});
+
 	test("a device Spotify lets no app control says so, and another device can take over", async ({ page }) => {
 		const log = await mockSpotify(page, {
 			restricted: true,

@@ -1,7 +1,7 @@
 import { Crown, ListMusic, LoaderCircle, Maximize2, MicVocal, MonitorSpeaker, WifiOff, X } from "lucide-react";
 import { SPOTIFY_DOWNLOAD_URL } from "../../lib/env";
 import { openExternal } from "../../lib/platform";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { liveProgress, usePlayer } from "../../player/store";
 import { useProgressTick } from "../../player/useProgressTick";
@@ -15,6 +15,23 @@ import { useKeyShortcuts } from "../ui/tips";
 import { DevicesDialog } from "./DevicesDialog";
 import { DeviceIcon, PlayPauseButton, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 
+/** A line of the player bar's banner. The icon stays beside the first line of text when it wraps. */
+function Banner({ role, icon, onDismiss, children }: { role: "status" | "alert"; icon: ReactNode; onDismiss?: () => void; children: ReactNode }) {
+	return (
+		<div role={role} className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
+			<div className="flex min-w-0 flex-1 items-start gap-2">
+				<span className="grid h-5 shrink-0 place-items-center">{icon}</span>
+				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{children}</div>
+			</div>
+			{onDismiss ? (
+				<IconButton label="Dismiss" size="sm" onClick={onDismiss}>
+					<X aria-hidden className="size-4" />
+				</IconButton>
+			) : null}
+		</div>
+	);
+}
+
 function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	const issue = usePlayer((s) => s.issue);
 	const launching = usePlayer((s) => s.launching);
@@ -26,87 +43,69 @@ function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	const [dismissed, setDismissed] = useState<string | null>(null);
 	if (launching) {
 		return (
-			<div role="status" className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
-				<LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-accent-text" />
+			<Banner role="status" icon={<LoaderCircle aria-hidden className="size-4 animate-spin text-accent-text" />}>
 				<span>Starting Spotify in the background… It stays hidden in the tray.</span>
-			</div>
+			</Banner>
 		);
 	}
 	const link = "font-semibold text-fg underline underline-offset-2";
+	const chooseDevice = (label = "Choose a device") => (
+		<button type="button" className={link} onClick={onDevices}>
+			{label}
+		</button>
+	);
+	const openSpotify = (
+		<>
+			<button type="button" className={link} onClick={() => void openApp()}>
+				Open Spotify
+			</button>
+			<span aria-hidden>·</span>
+		</>
+	);
+	const warning = (Icon: typeof MonitorSpeaker) => <Icon aria-hidden className="size-4 text-warning" />;
 	const restrictedKey = restricted ? (restricted.id ?? restricted.name) : null;
 	if (!issue && restricted && restrictedKey !== dismissed) {
 		return (
-			<div role="status" className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
-				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-					<MonitorSpeaker aria-hidden className="size-4 shrink-0 text-warning" />
-					<span>Spotify doesn't let apps control {restricted.name}. Use it there, or play somewhere else.</span>
-					<button type="button" className={link} onClick={onDevices}>
-						Choose a device
-					</button>
-				</div>
-				<IconButton label="Dismiss" size="sm" onClick={() => setDismissed(restrictedKey)}>
-					<X aria-hidden className="size-4" />
-				</IconButton>
-			</div>
+			<Banner role="status" icon={warning(MonitorSpeaker)} onDismiss={() => setDismissed(restrictedKey)}>
+				<span>Spotify doesn't let apps control {restricted.name}. Use it there, or play somewhere else.</span>
+				{chooseDevice()}
+			</Banner>
 		);
 	}
 	if (!issue) return null;
-	const content =
-		issue === "premium" ? (
-			<>
-				<Crown aria-hidden className="size-4 shrink-0 text-warning" />
-				<span>Playback control needs Spotify Premium. You can still preview tracks and open them in Spotify.</span>
-			</>
-		) : issue === "offline" ? (
-			<>
-				<WifiOff aria-hidden className="size-4 shrink-0 text-warning" />
-				<span>Can't reach Spotify. Check your connection.</span>
-			</>
-		) : issue === "no_spotify" ? (
-			<>
-				<MonitorSpeaker aria-hidden className="size-4 shrink-0 text-warning" />
-				<span>Spotify isn't installed on this PC, so there's nothing to play on.</span>
-				<button type="button" className={link} onClick={() => void openExternal(SPOTIFY_DOWNLOAD_URL)}>
-					Get Spotify
-				</button>
-				<span aria-hidden>·</span>
-				<button type="button" className={link} onClick={onDevices}>
-					Choose another device
-				</button>
-			</>
-		) : issue === "spotify_offline" ? (
-			<>
-				<MonitorSpeaker aria-hidden className="size-4 shrink-0 text-warning" />
-				<span>Spotify started but hasn't come online. If it's asking you to sign in, open it once.</span>
-				<button type="button" className={link} onClick={() => void openApp()}>
-					Open Spotify
-				</button>
-				<span aria-hidden>·</span>
-				<button type="button" className={link} onClick={onDevices}>
-					Choose a device
-				</button>
-			</>
-		) : issue === "no_device" ? (
-			<>
-				<MonitorSpeaker aria-hidden className="size-4 shrink-0 text-accent-text" />
-				<span>No active Spotify device.</span>
-				<button type="button" className={link} onClick={() => void openApp()}>
-					Open Spotify
-				</button>
-				<span aria-hidden>·</span>
-				<button type="button" className={link} onClick={onDevices}>
-					Choose a device
-				</button>
-			</>
-		) : null;
-	if (!content) return null;
 	return (
-		<div role="alert" className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
-			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">{content}</div>
-			<IconButton label="Dismiss" size="sm" onClick={clear}>
-				<X aria-hidden className="size-4" />
-			</IconButton>
-		</div>
+		<Banner
+			role="alert"
+			icon={issue === "premium" ? warning(Crown) : issue === "offline" ? warning(WifiOff) : issue === "no_device" ? <MonitorSpeaker aria-hidden className="size-4 text-accent-text" /> : warning(MonitorSpeaker)}
+			onDismiss={clear}
+		>
+			{issue === "premium" ? (
+				<span>Playback control needs Spotify Premium. You can still preview tracks and open them in Spotify.</span>
+			) : issue === "offline" ? (
+				<span>Can't reach Spotify. Check your connection.</span>
+			) : issue === "no_spotify" ? (
+				<>
+					<span>Spotify isn't installed on this PC, so there's nothing to play on.</span>
+					<button type="button" className={link} onClick={() => void openExternal(SPOTIFY_DOWNLOAD_URL)}>
+						Get Spotify
+					</button>
+					<span aria-hidden>·</span>
+					{chooseDevice("Choose another device")}
+				</>
+			) : issue === "spotify_offline" ? (
+				<>
+					<span>Spotify started but hasn't come online. If it's asking you to sign in, open it once.</span>
+					{openSpotify}
+					{chooseDevice()}
+				</>
+			) : (
+				<>
+					<span>No active Spotify device.</span>
+					{openSpotify}
+					{chooseDevice()}
+				</>
+			)}
+		</Banner>
 	);
 }
 
