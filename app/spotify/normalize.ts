@@ -184,6 +184,7 @@ export function playbackState(raw: Raw): PlaybackState | null {
 		repeat,
 		item: track(raw.item),
 		context: raw.context?.uri ? { type: str(raw.context.type), uri: str(raw.context.uri) } : null,
+		...(raw.actions?.disallows?.skipping_prev === true ? { noPrevious: true } : {}),
 		fetchedAt: Date.now(),
 	};
 }

@@ -55,6 +55,9 @@ interface PlayerStore {
 
 const REPEAT_CYCLE: RepeatState[] = ["off", "context", "track"];
 
+/** Past this far into a song, Previous starts it again rather than going back a song. */
+const RESTART_AFTER_MS = 3_000;
+
 let refreshTimers: number[] = [];
 /** Presses that wait for Spotify to start share that start; only the latest one carries on. */
 let launchWaiter = 0;
@@ -265,7 +268,21 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		previous: async () => {
-			await withDevice((deviceId) => api.previous(deviceId), { autostart: true });
+			const s = get().state;
+			// As in Spotify's own apps: a few seconds in, or with no song before this one, Previous
+			// starts the song again (Spotify refuses a skip back from the first song of a playlist).
+			if (s?.item && (s.noPrevious || liveProgress(s) > RESTART_AFTER_MS)) return get().seek(0);
+			await withDevice(
+				async (deviceId) => {
+					try {
+						await api.previous(deviceId);
+					} catch (err) {
+						if (!(err instanceof SpotifyError && err.code === "restricted")) throw err;
+						await api.seek(0);
+					}
+				},
+				{ autostart: true },
+			);
 			scheduleRefresh(get);
 		},
 
