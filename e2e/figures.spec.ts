@@ -206,6 +206,35 @@ test.describe("the demo", () => {
 		await expect(discovery).toContainText("The last 24 months of the period");
 		await expect((await table(page, "New artists per month")).getByRole("row")).toHaveCount(1 + 24);
 	});
+
+	test("Recently played lists the history's latest streams", async ({ page }) => {
+		await enterDemo(page, "/recent");
+		const latest = page
+			.getByRole("table", { name: /^Played / })
+			.first()
+			.getByRole("row")
+			.first();
+		await expect(latest).toBeVisible();
+		const shown = await latest.innerText();
+		await page.getByRole("radio", { name: /^Saved log/ }).click();
+		// The newest play of 30 s or more in the saved log: Spotify lists no shorter ones.
+		const saved = await page
+			.getByRole("table", { name: "Most recent 300 plays in your saved log" })
+			.getByRole("row")
+			.evaluateAll((rows) =>
+				rows
+					.slice(1)
+					.map((r) => Array.from(r.querySelectorAll("td"), (td) => td.innerText))
+					.map(([track, when, listened]) => {
+						const [, m, s] = /(\d+):(\d\d)/.exec(listened) ?? [];
+						return { name: track.split("\n")[0], time: when.split(", ").at(-1), seconds: Number(m) * 60 + Number(s) };
+					})
+					.find((p) => p.seconds >= 30),
+			);
+		expect(saved).toBeTruthy();
+		expect(shown).toContain(saved!.name);
+		expect(shown).toContain(saved!.time);
+	});
 });
 
 const API = "https://api.spotify.com/v1";
