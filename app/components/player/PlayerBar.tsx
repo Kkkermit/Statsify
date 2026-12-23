@@ -20,6 +20,10 @@ function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	const launching = usePlayer((s) => s.launching);
 	const clear = usePlayer((s) => s.clearIssue);
 	const openApp = usePlayer((s) => s.openSpotifyApp);
+	// Spotify takes no commands from any app for some devices (`is_restricted`): every control is
+	// greyed out then, and this says why, once per device.
+	const restricted = usePlayer((s) => (s.state?.device?.isRestricted ? s.state.device : null));
+	const [dismissed, setDismissed] = useState<string | null>(null);
 	if (launching) {
 		return (
 			<div role="status" className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
@@ -28,8 +32,25 @@ function IssueBanner({ onDevices }: { onDevices: () => void }) {
 			</div>
 		);
 	}
-	if (!issue) return null;
 	const link = "font-semibold text-fg underline underline-offset-2";
+	const restrictedKey = restricted ? (restricted.id ?? restricted.name) : null;
+	if (!issue && restricted && restrictedKey !== dismissed) {
+		return (
+			<div role="status" className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
+				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+					<MonitorSpeaker aria-hidden className="size-4 shrink-0 text-warning" />
+					<span>Spotify doesn't let apps control {restricted.name}. Use it there, or play somewhere else.</span>
+					<button type="button" className={link} onClick={onDevices}>
+						Choose a device
+					</button>
+				</div>
+				<IconButton label="Dismiss" size="sm" onClick={() => setDismissed(restrictedKey)}>
+					<X aria-hidden className="size-4" />
+				</IconButton>
+			</div>
+		);
+	}
+	if (!issue) return null;
 	const content =
 		issue === "premium" ? (
 			<>

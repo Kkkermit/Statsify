@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { enterDemo, seedDemo } from "./helpers";
-import { mockSpotify } from "./mock-spotify";
+import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
  * The music pages and the player as people see them: song lists that give titles the room on a
@@ -381,5 +381,79 @@ test.describe("Previous", () => {
 		await expect.poll(() => skipsBack(log)).toBe(1);
 		expect(seeksToStart(log)).toBe(0);
 		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+	});
+});
+
+test.describe("Controls Spotify may refuse", () => {
+	const player = (page: Page) => page.getByRole("region", { name: "Player" });
+	const button = (page: Page, name: string) => player(page).getByRole("button", { name, exact: true });
+	/** No error toast, now or a moment later (a retrying assertion would wait for one to time out). */
+	const noErrorToast = async (page: Page) => {
+		await page.waitForTimeout(300);
+		expect(
+			await page.getByText(/isn't available on this device|Spotify couldn't do that|Something went wrong/i).count(),
+		).toBe(0);
+	};
+	const lastIndex = (log: MockLog, match: (r: MockLog["requests"][number]) => boolean) =>
+		log.requests.findLastIndex(match);
+
+	test("Pause on a song another device has just paused says nothing, and Play then plays", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await page.goto("/");
+		await button(page, "Play").click();
+		await expect(button(page, "Pause")).toBeVisible();
+		// Paused on a phone between two polls: this window still shows it playing.
+		await page.evaluate(() => fetch("https://api.spotify.com/v1/me/player/pause", { method: "PUT" }));
+		await button(page, "Pause").click();
+		// Spotify refuses (it's paused already), and the player looks again.
+		const pauses = () => lastIndex(log, (r) => r.path.startsWith("/me/player/pause"));
+		await expect
+			.poll(() => lastIndex(log, (r) => r.method === "GET" && r.path.startsWith("/me/player?")) > pauses())
+			.toBe(true);
+		await expect(button(page, "Play")).toBeVisible();
+		await noErrorToast(page);
+		await button(page, "Play").click();
+		await expect(button(page, "Pause")).toBeVisible();
+	});
+
+	test("what Spotify disallows (an ad, a podcast) is greyed out, and its key sends nothing", async ({ page }) => {
+		const log = await mockSpotify(page, { disallows: { skipping_next: true, seeking: true, toggling_shuffle: true } });
+		await page.goto("/");
+		await expect(button(page, "Next")).toBeDisabled();
+		await expect(button(page, "Shuffle")).toBeDisabled();
+		await expect(player(page).getByRole("slider", { name: "Seek" })).toBeDisabled();
+		await expect(button(page, "Repeat")).toBeEnabled();
+		await page.keyboard.press("Shift+ArrowRight");
+		await page.keyboard.press("s");
+		await button(page, "Repeat").click();
+		await expect.poll(() => log.requests.some((r) => r.path.startsWith("/me/player/repeat"))).toBe(true);
+		expect(log.requests.filter((r) => /^\/me\/player\/(next|shuffle)/.test(r.path))).toEqual([]);
+		await noErrorToast(page);
+	});
+
+	test("a device Spotify lets no app control says so, and another device can take over", async ({ page }) => {
+		const log = await mockSpotify(page, {
+			restricted: true,
+			devices: [
+				{ id: "d1", name: "Hotel TV", type: "TV", is_active: true },
+				{ id: "d2", name: "Kitchen Speaker", type: "Speaker", is_active: false },
+			],
+		});
+		await page.goto("/");
+		await expect(player(page).getByRole("status")).toHaveText(/Spotify doesn't let apps control Hotel TV/);
+		for (const name of ["Play", "Next", "Previous", "Shuffle", "Repeat"])
+			await expect(button(page, name)).toBeDisabled();
+		await page.keyboard.press("Space");
+		await page.keyboard.press("Shift+ArrowRight");
+		await player(page).getByRole("button", { name: "Choose a device" }).click();
+		await page
+			.getByRole("dialog", { name: "Connect to a device" })
+			.getByRole("button", { name: /Kitchen Speaker/ })
+			.click();
+		await expect(button(page, "Play")).toBeEnabled();
+		await expect(player(page).getByText(/doesn't let apps control/)).toHaveCount(0);
+		const commands = log.requests.filter((r) => r.method !== "GET" && r.path.startsWith("/me/player"));
+		expect(commands.map((r) => `${r.method} ${r.path}`)).toEqual(["PUT /me/player"]);
+		await noErrorToast(page);
 	});
 });

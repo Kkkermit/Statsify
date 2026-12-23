@@ -3,7 +3,7 @@ import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
 import type { Device, PlaybackState, Track } from "../../spotify/types";
-import { DeviceList, ProgressBar, VolumeControl } from "./PlayerControls";
+import { DeviceList, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 
 const device = (over: Partial<Device>): Device => ({
 	id: "d",
@@ -99,5 +99,32 @@ describe("ProgressBar", () => {
 		for (let i = 0; i < 10; i++) act(() => void vi.advanceTimersByTime(500));
 		expect(screen.getByText("0:47")).toBeInTheDocument();
 		expect(renders).toBe(5);
+	});
+});
+
+describe("TransportControls", () => {
+	it("greys out what Spotify refuses now, keeping Previous while it can start the song again", () => {
+		usePlayer.setState({
+			state: playing(5_000, {
+				disallows: { next: true, shuffle: true, repeatContext: true, repeatTrack: true, previous: true },
+			}),
+		});
+		render(<TransportControls />);
+		for (const name of ["Next", "Shuffle", "Repeat"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+	});
+
+	it("greys out everything on a device Spotify lets no app control", () => {
+		usePlayer.setState({ state: playing(5_000, { device: device({ isActive: true, isRestricted: true }) }) });
+		render(
+			<>
+				<TransportControls />
+				<VolumeControl />
+			</>,
+		);
+		for (const name of ["Shuffle", "Previous", "Pause", "Next", "Repeat", "Mute"])
+			expect(screen.getByRole("button", { name })).toBeDisabled();
+		expect(screen.getByRole("slider", { name: "Volume" })).toBeDisabled();
 	});
 });

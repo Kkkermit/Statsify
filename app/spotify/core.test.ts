@@ -631,6 +631,14 @@ describe("normalisers (Spotify 2026 shapes)", () => {
 		expect(ep.artists[0].name).toBe("Show");
 	});
 
+	it("reads what the player refuses from `actions.disallows`, only where Spotify says true", () => {
+		const state = (disallows: unknown) => N.playbackState({ is_playing: true, item: rawTrack, actions: { disallows } });
+		expect(state({ skipping_next: true, seeking: true, toggling_shuffle: false, interrupting_playback: true })?.disallows).toEqual({ next: true, seek: true });
+		expect(state({ resuming: true, skipping_prev: true, toggling_repeat_track: true })?.disallows).toEqual({ resume: true, previous: true, repeatTrack: true });
+		expect(state({})).not.toHaveProperty("disallows");
+		expect(state("all")).not.toHaveProperty("disallows");
+	});
+
 	it("strips HTML from playlist descriptions", () => {
 		expect(N.decodeEntities('Chill &amp; <a href="spotify:x">focus</a> &#x27;n&#x27; study')).toBe("Chill & focus 'n' study");
 	});

@@ -6,11 +6,12 @@
  * State is polled (by the app shell) and progress is interpolated locally between polls.
  */
 import { create } from "zustand";
-import { announce, toast } from "../lib/notify";
+import { errorMessage } from "../lib/errors";
+import { announce, toast, useToasts } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
-import type { Device, PlaybackState, RepeatState, Track } from "../spotify/types";
+import type { Device, PlaybackState, PlayerAction, RepeatState, Track } from "../spotify/types";
 import { queryClient } from "../spotify/queries";
 import { canAutostart, isComputer, startSpotifyHidden, type AutostartOutcome } from "./autostart";
 
@@ -84,6 +85,20 @@ export function setResumeFallback(fn: typeof resumeFallback): void {
 	resumeFallback = fn;
 }
 
+/**
+ * Whether Spotify would accept `action` now: it isn't one Spotify disallows at the moment, and the
+ * device isn't one Spotify lets no app control (`is_restricted`). Without `action`, only the latter.
+ */
+export function canControl(state: PlaybackState | null, action?: PlayerAction): boolean {
+	return !state?.device?.isRestricted && !(action && state?.disallows?.[action]);
+}
+
+/** An error toast, unless the same one is already on screen (a press repeated against an outage). */
+function errorToast(title: string, description?: string): void {
+	if (useToasts.getState().toasts.some((t) => t.title === title && t.description === description)) return;
+	toast(title, { description, tone: "error" });
+}
+
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -97,6 +112,7 @@ function reuseUnchanged(prev: PlaybackState | null, next: PlaybackState | null):
 		item: same(prev.item, next.item) ? prev.item : next.item,
 		device: same(prev.device, next.device) ? prev.device : next.device,
 		context: same(prev.context, next.context) ? prev.context : next.context,
+		...(next.disallows ? { disallows: same(prev.disallows, next.disallows) ? prev.disallows : next.disallows } : {}),
 	};
 }
 
@@ -121,23 +137,31 @@ function pickDevice(devices: Device[], preferredId: string | null): Device | und
 	);
 }
 
+interface CommandOptions {
+	/** It means "play something": the desktop app may start Spotify hidden for it. */
+	autostart?: boolean;
+	/** Whether Spotify's state already is what the command asks for (see `failed`). */
+	already?: (state: PlaybackState | null) => boolean;
+}
+
 export const usePlayer = create<PlayerStore>()((set, get) => {
 	/**
 	 * Run a control call; if Spotify has no active device, pick one and retry once. With
 	 * `autostart` (actions that mean "play something"), the desktop app may start Spotify hidden
 	 * first; pausing, seeking, volume and the like never start it.
 	 */
-	async function withDevice(action: (deviceId?: string | null) => Promise<unknown>, { autostart = false } = {}): Promise<boolean> {
+	async function withDevice(action: (deviceId?: string | null) => Promise<unknown>, { autostart = false, already }: CommandOptions = {}): Promise<boolean> {
 		const gen = generation;
 		lastLocalChange = Date.now();
 		try {
 			await action(undefined);
+			if (gen !== generation) return false;
 			// Polls that started before Spotify applied this change would show the old state.
 			lastLocalChange = Date.now();
-			if (gen === generation) set({ issue: null });
+			set({ issue: null });
 			return true;
 		} catch (err) {
-			if (!(err instanceof SpotifyError && err.code === "no_active_device")) return handleError(err);
+			if (!(err instanceof SpotifyError && err.code === "no_active_device")) return failed(err, gen, already);
 		}
 		const device = await retryTarget(gen, autostart);
 		if (device === null) return false;
@@ -153,8 +177,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			set({ issue: null });
 			return true;
 		} catch (retryErr) {
-			if (gen !== generation) return false;
-			return handleError(retryErr);
+			return failed(retryErr, gen, already);
 		}
 	}
 
@@ -199,26 +222,53 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		}
 	}
 
-	function handleError(err: unknown): false {
+	/**
+	 * A command Spotify refused: say why, and show its real state again. Resolves true when the
+	 * refusal turns out not to matter: Spotify refuses ("Restriction violated") to pause what is
+	 * already paused, which a press on a snapshot a few seconds old can ask for; `already` says
+	 * whether its state is what the command wanted, and then nothing is said.
+	 */
+	async function failed(err: unknown, gen: number, already?: (state: PlaybackState | null) => boolean): Promise<boolean> {
+		if (gen !== generation) return false;
 		// The local change didn't happen, so no poll is too old to show any more.
 		lastLocalChange = 0;
-		if (err instanceof SpotifyError) {
-			if (err.code === "premium_required") set({ issue: "premium" });
-			else if (err.code === "no_active_device") set({ issue: "no_device" });
-			else if (err.code === "restricted") toast("That control isn't available on this device right now.", { tone: "error" });
-			else if (err.code === "network") set({ issue: "offline" });
-			else toast("Spotify couldn't do that", { description: err.message, tone: "error" });
-		} else {
-			toast("Something went wrong", { description: err instanceof Error ? err.message : undefined, tone: "error" });
+		const code = err instanceof SpotifyError ? err.code : null;
+		if (code === "restricted") {
+			await get().refresh();
+			if (gen !== generation) return false;
+			if (already?.(get().state)) return true;
+			// A device that takes no commands at all says so in the player bar, once.
+			if (canControl(get().state)) errorToast("That control isn't available on this device right now.");
+			return false;
 		}
+		if (code === "premium_required") set({ issue: "premium" });
+		else if (code === "no_active_device") set({ issue: "no_device" });
+		else if (code === "network") set({ issue: "offline" });
+		else if (code === "rate_limited" || code === "not_found") {
+			const { title, detail } = errorMessage(err);
+			errorToast(title, detail);
+		} else if (err instanceof SpotifyError) errorToast("Spotify couldn't do that", err.message);
+		else errorToast("Something went wrong", err instanceof Error ? err.message : undefined);
 		void get().refresh();
 		return false;
 	}
 
-	function patch(update: Partial<PlaybackState>) {
+	/**
+	 * Show a change before Spotify confirms it. The returned function takes it back (a refusal),
+	 * unless something has changed those fields since: a newer press, or Spotify's own state.
+	 */
+	function optimistic(update: Partial<PlaybackState>): () => void {
 		lastLocalChange = Date.now();
-		const s = get().state;
-		if (s) set({ state: { ...s, ...update } });
+		const before = get().state;
+		if (!before) return () => undefined;
+		const gen = generation;
+		set({ state: { ...before, ...update } });
+		const keys = Object.keys(update) as (keyof PlaybackState)[];
+		return () => {
+			const now = get().state;
+			if (gen !== generation || !now || keys.some((k) => now[k] !== update[k])) return;
+			set({ state: { ...now, ...Object.fromEntries(keys.map((k) => [k, before[k]])) } });
+		};
 	}
 
 	return {
@@ -276,30 +326,33 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 
 		togglePlay: async () => {
 			const s = get().state;
+			if (!canControl(s)) return;
 			const playing = Boolean(s?.isPlaying);
 			const now = Date.now();
 			const resume = playing ? null : (resumeFallback?.(s) ?? null);
-			if (s) {
-				const progress = resume?.positionMs ?? (playing ? s.progressMs + (now - s.fetchedAt) : s.progressMs);
-				patch({ isPlaying: !playing, progressMs: progress, fetchedAt: now });
-			}
+			const progress = s ? (resume?.positionMs ?? (playing ? liveProgress(s, now) : s.progressMs)) : 0;
+			const undo = optimistic({ isPlaying: !playing, progressMs: progress, fetchedAt: now });
 			// Pausing never starts Spotify; playing may (desktop, nothing to play on).
-			const ok = await withDevice((deviceId) => (playing ? api.pause(deviceId) : api.play({ deviceId, ...resume })), { autostart: !playing });
-			if (!ok && s) patch({ isPlaying: playing });
-			scheduleRefresh(get);
+			const ok = await withDevice((deviceId) => (playing ? api.pause(deviceId) : api.play({ deviceId, ...resume })), {
+				autostart: !playing,
+				// Paused (or playing) already, on another device a moment ago: what was asked for.
+				already: (state) => !resume && Boolean(state?.isPlaying) !== playing,
+			});
+			if (ok) scheduleRefresh(get);
+			else undo();
 		},
 
 		next: async () => {
-			await withDevice((deviceId) => api.next(deviceId), { autostart: true });
-			scheduleRefresh(get);
+			if (!canControl(get().state, "next")) return announce("Spotify doesn't allow skipping right now");
+			if (await withDevice((deviceId) => api.next(deviceId), { autostart: true })) scheduleRefresh(get);
 		},
 
 		previous: async () => {
 			const s = get().state;
 			// As in Spotify's own apps: a few seconds in, or with no song before this one, Previous
 			// starts the song again (Spotify refuses a skip back from the first song of a playlist).
-			if (s?.item && (s.noPrevious || liveProgress(s) > RESTART_AFTER_MS)) return get().seek(0);
-			await withDevice(
+			if (s?.item && (!canControl(s, "previous") || liveProgress(s) > RESTART_AFTER_MS)) return get().seek(0);
+			const ok = await withDevice(
 				async (deviceId) => {
 					try {
 						await api.previous(deviceId);
@@ -310,80 +363,96 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				},
 				{ autostart: true },
 			);
-			scheduleRefresh(get);
+			if (ok) scheduleRefresh(get);
 		},
 
 		seek: async (ms) => {
-			const mine = { ms, at: Date.now(), uri: get().state?.item?.uri ?? null };
+			const s = get().state;
+			if (!canControl(s, "seek")) return announce("Spotify doesn't allow seeking right now");
+			const mine = { ms, at: Date.now(), uri: s?.item?.uri ?? null };
 			pendingSeek = mine;
-			patch({ progressMs: ms, fetchedAt: mine.at });
+			const undo = optimistic({ progressMs: ms, fetchedAt: mine.at });
 			const ok = await withDevice(() => api.seek(ms));
+			if (ok) return scheduleRefresh(get);
 			// Refused: the position Spotify reports is the real one, so stop overriding it.
-			if (!ok && pendingSeek === mine) pendingSeek = null;
-			scheduleRefresh(get);
+			if (pendingSeek === mine) pendingSeek = null;
+			undo();
 		},
 
 		toggleShuffle: async () => {
-			const next = !get().state?.shuffle;
-			patch({ shuffle: next });
-			const ok = await withDevice(() => api.setShuffle(next));
-			if (ok) announce(next ? "Shuffle on" : "Shuffle off");
+			const s = get().state;
+			if (!canControl(s, "shuffle")) return;
+			const next = !s?.shuffle;
+			const undo = optimistic({ shuffle: next });
+			const ok = await withDevice(() => api.setShuffle(next), { already: (state) => state?.shuffle === next });
+			if (!ok) return undo();
+			announce(next ? "Shuffle on" : "Shuffle off");
 			scheduleRefresh(get);
 		},
 
 		cycleRepeat: async () => {
-			const current = get().state?.repeat ?? "off";
-			const next = REPEAT_CYCLE[(REPEAT_CYCLE.indexOf(current) + 1) % REPEAT_CYCLE.length];
-			patch({ repeat: next });
-			const ok = await withDevice(() => api.setRepeat(next));
-			if (ok) announce(next === "off" ? "Repeat off" : next === "track" ? "Repeat one" : "Repeat all");
+			const s = get().state;
+			// Skips a mode Spotify refuses for this item; with neither, repeat can't be changed.
+			const modes = REPEAT_CYCLE.filter((r) => r === "off" || canControl(s, r === "context" ? "repeatContext" : "repeatTrack"));
+			if (modes.length === 1 || !canControl(s)) return;
+			const current = s?.repeat ?? "off";
+			const next = modes[(modes.indexOf(current) + 1) % modes.length];
+			const undo = optimistic({ repeat: next });
+			const ok = await withDevice(() => api.setRepeat(next), { already: (state) => state?.repeat === next });
+			if (!ok) return undo();
+			announce(next === "off" ? "Repeat off" : next === "track" ? "Repeat one" : "Repeat all");
 			scheduleRefresh(get);
 		},
 
 		setVolume: async (percent) => {
 			const s = get().state;
-			if (s?.device) patch({ device: { ...s.device, volumePercent: percent } });
-			await withDevice(() => api.setVolume(percent));
+			if (!canControl(s)) return;
+			const undo = s?.device ? optimistic({ device: { ...s.device, volumePercent: percent } }) : () => undefined;
+			if (!(await withDevice(() => api.setVolume(percent)))) undo();
 		},
 
 		transfer: async (deviceId, playNow = true, name) => {
-			let ok = true;
+			const gen = generation;
+			lastLocalChange = Date.now();
 			try {
 				await api.transferPlayback(deviceId, playNow);
+				if (gen !== generation) return false;
+				lastLocalChange = Date.now();
 				set({ issue: null });
 				const label = name ?? get().devices.find((d) => d.id === deviceId)?.name;
 				if (label) toast(playNow ? `Playing on ${label}` : `Ready to play on ${label}`, { tone: "success" });
+				scheduleRefresh(get);
+				return true;
 			} catch (err) {
-				ok = handleError(err);
+				return failed(err, gen);
+			} finally {
+				invalidate("devices");
 			}
-			scheduleRefresh(get);
-			invalidate("devices");
-			return ok;
 		},
 
 		playTracks: async (tracks, startAt) => {
 			const playable = tracks.filter((t) => t.uri && !t.isLocal);
-			if (!playable.length) return;
+			// Spotify plays no local file through its Web API (a row's Play is disabled for one).
+			if (!playable.length || startAt?.isLocal) return;
 			// The API accepts up to 100 URIs per request; centre the window on the chosen track.
 			const startIndex = startAt ? Math.max(0, playable.findIndex((t) => t.id === startAt.id)) : 0;
 			const windowStart = Math.max(0, Math.min(startIndex - 10, playable.length - 100));
 			const uris = playable.slice(windowStart, windowStart + 100).map((t) => t.uri);
 			const target = startAt?.uri ?? uris[0];
 			const ok = await withDevice((deviceId) => api.play({ deviceId, uris, offset: { uri: target } }), { autostart: true });
-			if (ok) {
-				const t = startAt ?? playable[0];
-				announce(`Playing ${t.name} by ${t.artists[0]?.name ?? "unknown artist"}`);
-			}
+			if (!ok) return;
+			const t = startAt ?? playable[0];
+			announce(`Playing ${t.name} by ${t.artists[0]?.name ?? "unknown artist"}`);
 			scheduleRefresh(get);
 		},
 
 		playContext: async (contextUri, { offsetUri, shuffle } = {}) => {
-			if (shuffle !== undefined) {
-				// Part of "play this", so it may start Spotify; the play below then finds it ready.
-				await withDevice(() => api.setShuffle(shuffle), { autostart: true });
-			}
+			// Part of "play this", so it may start Spotify; the play below then finds it ready. Refused
+			// (no Premium, offline), the play would only be refused again.
+			if (shuffle !== undefined && !(await withDevice(() => api.setShuffle(shuffle), { autostart: true }))) return;
 			const ok = await withDevice((deviceId) => api.play({ deviceId, contextUri, offset: offsetUri ? { uri: offsetUri } : undefined }), { autostart: true });
-			if (ok) announce(shuffle ? "Shuffle playing" : "Playing");
+			if (!ok) return;
+			announce(shuffle ? "Shuffle playing" : "Playing");
 			scheduleRefresh(get);
 		},
 
@@ -391,7 +460,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const valid = uris.filter((u) => /^spotify:track:[A-Za-z0-9]+$/.test(u)).slice(0, 100);
 			if (!valid.length) return;
 			const ok = await withDevice((deviceId) => api.play({ deviceId, uris: valid }), { autostart: true });
-			if (ok && label) announce(`Playing ${label}`);
+			if (!ok) return;
+			if (label) announce(`Playing ${label}`);
 			scheduleRefresh(get);
 		},
 
