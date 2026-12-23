@@ -167,16 +167,21 @@ function SystemTab() {
 	);
 }
 
+/** What a closed panel follows of the log: nothing. */
+const notFollowing = () => () => undefined;
+
 /**
  * Developer log: errors, console, network calls, desktop calls and app events as they happen.
- * Opened from the right-click menu, error toasts, or Ctrl + Shift + L.
+ * Opened from the right-click menu, error toasts, or Ctrl + Shift + L (DevlogLayer).
  */
 export function DevlogPanel() {
-	const { open, tab, hide, setTab, show } = useDevlogUI();
+	const { open, tab, hide, setTab } = useDevlogUI();
 	const [query, setQuery] = useState("");
 	const [paused, setPaused] = useState<readonly LogEntry[] | null>(null);
 	const [limit, setLimit] = useState(PAGE);
-	const version = useSyncExternalStore(subscribeDevlog, devlogVersion, devlogVersion);
+	// Every request the app makes adds an entry: closed, the panel shouldn't sift the whole log
+	// again for each one.
+	const version = useSyncExternalStore(open ? subscribeDevlog : notFollowing, devlogVersion, devlogVersion);
 	const live = getDevlog();
 	const all = paused ?? live;
 	const q = useDeferredValue(query.trim().toLowerCase());
@@ -201,22 +206,6 @@ export function DevlogPanel() {
 		// As above: `version` marks the in-place changes to `all`.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [all, version]);
-
-	// Ctrl + Shift + L anywhere toggles the log; F12 opens the desktop app's developer tools.
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
-				e.preventDefault();
-				if (useDevlogUI.getState().open) hide();
-				else show();
-			} else if (e.key === "F12" && IS_DESKTOP) {
-				e.preventDefault();
-				openDevTools();
-			}
-		};
-		window.addEventListener("keydown", onKey, true);
-		return () => window.removeEventListener("keydown", onKey, true);
-	}, [hide, show]);
 
 	const exportLog = () => {
 		const name = `statsify-log-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.json`;

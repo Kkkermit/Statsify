@@ -47,6 +47,7 @@ export const pages = {
 export const dialogs = {
 	entitySheet: once(() => import("./components/history/EntitySheet")),
 	addToPlaylist: once(() => import("./components/library/AddToPlaylistDialog")),
+	devlog: once(() => import("./components/devlog/DevlogPanel")),
 };
 
 /** Which page a path opens (the same table as the router in App.tsx). */

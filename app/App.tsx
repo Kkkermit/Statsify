@@ -5,7 +5,7 @@ import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "reac
 import { AppShell } from "./components/layout/AppShell";
 import { useMacWindowClose } from "./components/layout/useMacWindowClose";
 import { ContextMenu } from "./components/devlog/ContextMenu";
-import { DevlogPanel } from "./components/devlog/DevlogPanel";
+import { DevlogLayer } from "./components/devlog/DevlogLayer";
 import { TooltipLayer } from "./components/ui/Tooltips";
 import { RootRouteError, RouteError } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
@@ -128,7 +128,7 @@ export default function App() {
 					<RouterProvider router={router} />
 					<TooltipLayer />
 					<ContextMenu />
-					<DevlogPanel />
+					<DevlogLayer />
 				</MotionConfig>
 			</LazyMotion>
 		</QueryClientProvider>
