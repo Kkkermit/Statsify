@@ -28,7 +28,7 @@ let nextId = 1;
 const lifetimes = new Map<number, { ms: number; timer: number | undefined }>();
 let held = false;
 
-export const useToasts = create<ToastStore>()((set) => {
+export const useToasts = create<ToastStore>()((set, get) => {
 	const remove = (id: number) => {
 		window.clearTimeout(lifetimes.get(id)?.timer);
 		lifetimes.delete(id);
@@ -43,6 +43,18 @@ export const useToasts = create<ToastStore>()((set) => {
 	return {
 		toasts: [],
 		push: (t) => {
+			// The same message again (a control pressed twice, a retry that fails the same way) gives
+			// the one showing its full time again instead of stacking a copy over the page.
+			const same = get().toasts.find(
+				(x) => x.tone === t.tone && x.title === t.title && x.description === t.description,
+			);
+			if (same) {
+				set((s) => ({ toasts: s.toasts.map((x) => (x.id === same.id ? { ...t, id: same.id } : x)) }));
+				const life = lifetimes.get(same.id);
+				if (life) life.ms = t.action ? 8000 : 4500;
+				schedule(same.id);
+				return same.id;
+			}
 			const id = nextId++;
 			set((s) => {
 				// The oldest makes room: at most four at a time.

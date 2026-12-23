@@ -35,6 +35,19 @@ describe("toasts", () => {
 		expect(titles()).toEqual([]);
 	});
 
+	it("said again while showing, the one showing restarts its time instead of stacking a copy", () => {
+		const first = toast("Added to the queue");
+		vi.advanceTimersByTime(4_000);
+		const again = toast("Added to the queue");
+		toast("Added to the queue", { description: "Another song" });
+		expect(again).toBe(first);
+		expect(titles()).toEqual(["Added to the queue", "Added to the queue"]);
+		vi.advanceTimersByTime(4_000);
+		expect(titles()).toEqual(["Added to the queue", "Added to the queue"]);
+		vi.advanceTimersByTime(600);
+		expect(titles()).toEqual([]);
+	});
+
 	it("dismissed by hand, never come back", () => {
 		const id = toast("Saved");
 		useToasts.getState().hold(true);
