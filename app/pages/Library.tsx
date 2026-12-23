@@ -15,6 +15,7 @@ import { formatDate, formatNumber, pluralize } from "../lib/format";
 import { useDebounced } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { matchesTrack } from "../lib/search";
+import { shuffled } from "../lib/shuffle";
 import { useShelf, type Folder } from "../library/shelf";
 import { usePinToggle } from "../library/usePinToggle";
 import { usePlayer } from "../player/store";
@@ -272,7 +273,7 @@ function Liked() {
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(filtered)}>
 						Play
 					</Button>
-					<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} onClick={() => void playTracks([...filtered].sort(() => Math.random() - 0.5))}>
+					<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} onClick={() => void playTracks(shuffled(filtered))}>
 						Shuffle
 					</Button>
 				</div>

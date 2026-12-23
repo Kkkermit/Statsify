@@ -54,7 +54,8 @@ or click **Explore the demo** to look around with fictional data first.
 - **Your own history database:** the desktop app keeps every play in a documented SQLite file on
   your computer that you can open, query and back up ([docs/DATABASE.md](docs/DATABASE.md)).
 - **Library:** every playlist, liked song, saved album and followed artist, with search, filters,
-  sorting and per-playlist stats, smooth even with 10,000-track playlists. Group playlists in your
+  sorting and per-playlist stats, smooth even with 10,000-track playlists, which open at once
+  after the first time (kept on your device and checked with Spotify). Group playlists in your
   own folders and pin up to four playlists or folders to the sidebar.
 - **Player:** play, pause, skip, shuffle, repeat, seek, volume, queue and device switching
   (Spotify Connect), 30-second previews, tray controls and keyboard shortcuts. Songs pick up where
@@ -206,7 +207,9 @@ From then on, Statsify adds new plays itself while it's open or in the tray. See
   data folder ([location on each system](docs/DATABASE.md#where-it-is)), and your settings and
   sign-in are in the app's own storage on your computer, with a copy in `app-state.json` in the
   app's data folder. That copy puts them back if Windows shuts down or updates Statsify before the app's
-  storage was saved. In a browser, everything stays in that site's browser storage.
+  storage was saved. The playlists and Liked Songs you open are kept beside them (up to 25, removed
+  when you sign out) so they open at once. In a browser, everything stays in that site's browser
+  storage.
 - **Backing up:** close the app and copy the database file
   ([how](docs/DATABASE.md#backups-and-moving-pcs)), or export your history as CSV from
   **Import history → Export as CSV** (or one period from **Streams → Export CSV**).

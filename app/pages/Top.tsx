@@ -13,6 +13,7 @@ import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
 import { formatDuration, formatPercent, pluralize } from "../lib/format";
 import { useScrollMore } from "../lib/hooks";
+import { shuffled } from "../lib/shuffle";
 import { usePlayer } from "../player/store";
 import { AllTime } from "../components/history/AllTime";
 import { useSettings, type DefaultRange } from "../settings/store";
@@ -115,7 +116,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 				<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(list)}>
 					Play all
 				</Button>
-				<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} onClick={() => void playTracks([...list].sort(() => Math.random() - 0.5))}>
+				<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} onClick={() => void playTracks(shuffled(list))}>
 					Shuffle
 				</Button>
 				{stats ? (

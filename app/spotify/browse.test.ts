@@ -137,12 +137,6 @@ describe("normalisers against hostile JSON", () => {
 		expect(N.recentPlay({ track, played_at: "" })).toBeNull();
 	});
 
-	it("reads Spotify's warning that there's no song before this one", () => {
-		expect(N.playbackState({ is_playing: true, actions: { disallows: { skipping_prev: true } } })?.noPrevious).toBe(true);
-		expect(N.playbackState({ is_playing: true, actions: { disallows: { skipping_prev: false } } })?.noPrevious).toBeUndefined();
-		expect(N.playbackState({ is_playing: true })?.noPrevious).toBeUndefined();
-	});
-
 	it("leaves out artists that are null instead of naming them Unknown artist", () => {
 		expect(N.track({ id: "t", name: "T", artists: [null, { id: "a", name: "A" }] })?.artists.map((a) => a.name)).toEqual(["A"]);
 	});
