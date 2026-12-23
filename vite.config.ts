@@ -71,7 +71,8 @@ export default defineConfig({
 						{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
 						{ name: "router", test: /node_modules[\\/]react-router/ },
 						{ name: "motion", test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)/ },
-						{ name: "query", test: /node_modules[\\/]@tanstack[\\/]/ },
+						// Query only: the list virtualiser (also @tanstack) is for the song-list pages, not start-up.
+						{ name: "query", test: /node_modules[\\/]@tanstack[\\/](query-core|react-query)[\\/]/ },
 					],
 				},
 			},
