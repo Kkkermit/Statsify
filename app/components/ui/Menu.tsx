@@ -37,10 +37,20 @@ export function Menu({
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const [open, setOpen] = useState(false);
+	/**
+	 * Where it is drawn: the page, or the modal dialog its button is in. A modal dialog sits in the
+	 * top layer and makes the rest of the page inert, so a menu outside it would be hidden and dead.
+	 */
+	const [host, setHost] = useState<HTMLElement | null>(null);
 	const [pos, setPos] = useState<{ top: number; left: number; up: boolean; maxHeight?: number }>({ top: 0, left: 0, up: false });
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
 	const id = useId();
+
+	const show = (next: boolean) => {
+		setHost(buttonRef.current?.closest("dialog") ?? document.body);
+		setOpen(next);
+	};
 
 	const close = useCallback((focusButton = true) => {
 		setOpen(false);
@@ -141,12 +151,12 @@ export function Menu({
 				aria-controls={open ? id : undefined}
 				onClick={(e) => {
 					e.stopPropagation();
-					setOpen((o) => !o);
+					show(!open);
 				}}
 				onKeyDown={(e) => {
 					if (e.key === "ArrowDown" && !e.altKey && !e.ctrlKey && !e.metaKey) {
 						e.preventDefault();
-						setOpen(true);
+						show(true);
 					}
 				}}
 				className={
@@ -158,7 +168,7 @@ export function Menu({
 			>
 				{trigger ?? <MoreHorizontal aria-hidden className="size-5" />}
 			</button>
-			{open
+			{open && host
 				? createPortal(
 						<div
 							ref={menuRef}
@@ -190,7 +200,7 @@ export function Menu({
 								</button>
 							))}
 						</div>,
-						document.body,
+						host,
 					)
 				: null}
 		</>
