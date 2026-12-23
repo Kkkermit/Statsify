@@ -1,3 +1,4 @@
+import { currentSession } from "./auth";
 import { collectPages, spotify, SpotifyError } from "./client";
 import * as N from "./normalize";
 import type {
@@ -92,13 +93,14 @@ export async function createPlaylist(name: string, description: string, userId: 
 /** Add tracks to a playlist in order, 100 per request (Spotify's limit), `/items` or the legacy `/tracks`. */
 export async function addPlaylistItems(id: string, uris: string[]): Promise<void> {
 	const safeId = encodeURIComponent(id);
+	const session = currentSession();
 	let path = `/playlists/${safeId}/items`;
 	for (let i = 0; i < uris.length; i += 100) {
 		const body = { uris: uris.slice(i, i + 100) };
-		await spotify(path, { method: "POST", body }).catch((err: unknown) => {
+		await spotify(path, { method: "POST", body, session }).catch((err: unknown) => {
 			if (i === 0 && err instanceof SpotifyError && err.status === 404) {
 				path = `/playlists/${safeId}/tracks`;
-				return spotify(path, { method: "POST", body });
+				return spotify(path, { method: "POST", body, session });
 			}
 			throw err;
 		});
@@ -121,12 +123,14 @@ function batches<T>(items: T[], size: number): T[][] {
  * has the new one, so there is no fallback.
  */
 export async function saveToLibrary(uris: string[]): Promise<void> {
-	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method: "PUT", query: { uris: batch.join(",") } });
+	const session = currentSession();
+	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method: "PUT", query: { uris: batch.join(",") }, session });
 }
 
 /** Remove items from the user's library by URI (the counterpart of `saveToLibrary`). */
 export async function removeFromLibrary(uris: string[]): Promise<void> {
-	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method: "DELETE", query: { uris: batch.join(",") } });
+	const session = currentSession();
+	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method: "DELETE", query: { uris: batch.join(",") }, session });
 }
 
 /** Whether each URI is in the user's library (for a song: in Liked Songs), in the same order. */

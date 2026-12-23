@@ -334,6 +334,30 @@ describe("auth across tabs", () => {
 		expect(JSON.parse(localStorage.getItem("ss.auth") ?? "{}").clientId).toBe(CLIENT_ID);
 	});
 
+	it("a write waiting out a 429 isn't sent with the token of an account that signed in meanwhile", async () => {
+		signedInWith(tokens(1));
+		const fetchMock = vi.fn(async () => {
+			otherTab("ss.auth", tokens(5, "L2"));
+			return new Response("", { status: 429, headers: { "Retry-After": "0" } });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(spotify("/me/library", { method: "PUT", query: { uris: "spotify:track:x" } })).rejects.toMatchObject({ code: "cancelled" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("a list being paged stops when another account signs in, instead of reading that account's pages", async () => {
+		signedInWith(tokens(1));
+		let page = 0;
+		const fetchMock = vi.fn(async () => {
+			otherTab("ss.auth", tokens(5, "L2"));
+			page += 1;
+			return json({ items: [page], next: page < 3 ? `https://api.spotify.com/v1/me/tracks?offset=${page}` : null, total: 3 });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(collectPages("/me/tracks")).rejects.toMatchObject({ code: "cancelled" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
 	it("keeps the sign-in it belongs to through a refresh", async () => {
 		signedInWith(tokens(1, "L1", 0));
 		vi.stubGlobal("fetch", vi.fn(async () => json({ access_token: "access-3", refresh_token: "refresh-3", expires_in: 3600 })));

@@ -50,6 +50,16 @@ afterEach(() => {
 });
 
 describe("the library endpoints (February 2026)", () => {
+	it("stops between batches once the session has ended, rather than saving the rest into the demo", async () => {
+		signIn();
+		const calls = recordFetch(() => {
+			enterDemo();
+			return new Response(null, { status: 200 });
+		});
+		await expect(saveToLibrary(uris(90))).rejects.toMatchObject({ code: "cancelled" });
+		expect(calls).toHaveLength(1);
+	});
+
 	it("saves and removes by URI in the query string, 40 at a time, in order", async () => {
 		signIn();
 		let calls = recordFetch(() => new Response(null, { status: 200 }));
