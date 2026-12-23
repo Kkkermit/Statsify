@@ -63,6 +63,8 @@ export interface Scenario {
 	allowsPreviousAtStart?: boolean;
 	/** The device playing at first is one Spotify lets no app control (`is_restricted`): it refuses every command. */
 	restricted?: boolean;
+	/** What's playing is a podcast episode, which Spotify won't shuffle or repeat. */
+	episode?: boolean;
 	/** More actions the player state says Spotify refuses (`actions.disallows`, e.g. `skipping_next`). */
 	disallows?: Record<string, true>;
 	/** Extra persisted settings (merged over the defaults the harness seeds). */
@@ -263,6 +265,18 @@ function paged(items: Raw[], url: URL, base: string, defLimit = 20) {
 	const next = offset + limit < items.length ? `${API}${base}?limit=${limit}&offset=${offset + limit}` : null;
 	return { items: items.slice(offset, offset + limit), total: items.length, limit, offset, next };
 }
+
+const EPISODE = {
+	type: "episode",
+	id: "episode1",
+	name: "Episode 1: Starting out",
+	uri: "spotify:episode:episode1",
+	duration_ms: 1_800_000,
+	release_date: "2026-11-02",
+	images: [{ url: "https://i.scdn.co/image/show1", width: 640, height: 640 }],
+	show: { id: "show1", name: "The Test Show", uri: "spotify:show:show1", images: [] },
+	external_urls: { spotify: "https://open.spotify.com/episode/episode1" },
+};
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
@@ -478,7 +492,8 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			}
 			if (path === "/me/player") {
 				if (empty || !player.uris.length) return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
-				const t = cat.tracks.find((x) => x.uri === player.uris[player.index]);
+				const t = s.episode ? EPISODE : cat.tracks.find((x) => x.uri === player.uris[player.index]);
+				const episode = s.episode ? { toggling_shuffle: true, toggling_repeat_context: true, toggling_repeat_track: true } : {};
 				return json(route, {
 					device: { ...devices.find((d) => d.id === player.device), is_restricted: player.device === restricted, volume_percent: player.volume, supports_volume: true },
 					is_playing: player.playing,
@@ -488,7 +503,8 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 					item: t,
 					context: null,
 					// Spotify has no song before the first of a list (unless repeating it).
-					actions: { disallows: { ...(player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {}), ...s.disallows } },
+					currently_playing_type: s.episode ? "episode" : "track",
+					actions: { disallows: { ...(player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {}), ...episode, ...s.disallows } },
 				});
 			}
 			if (path === "/me/player/devices") return json(route, { devices: devices.map((d) => ({ ...d, is_restricted: d.id === restricted, volume_percent: 50 })) });

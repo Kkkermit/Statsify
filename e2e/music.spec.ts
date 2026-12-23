@@ -431,6 +431,17 @@ test.describe("Controls Spotify may refuse", () => {
 		await noErrorToast(page);
 	});
 
+	test("a podcast episode can't be shuffled or repeated, and leads to no album or artist page", async ({ page }) => {
+		await mockSpotify(page, { episode: true });
+		await page.goto("/");
+		await expect(button(page, "Shuffle")).toBeDisabled();
+		await expect(button(page, "Repeat")).toBeDisabled();
+		await player(page).getByRole("link", { name: "Episode 1: Starting out" }).click();
+		await expect(page.getByRole("heading", { level: 1, name: "Episode 1: Starting out" })).toBeVisible();
+		await expect(page.locator("#main").getByText("The Test Show")).toBeVisible();
+		await expect(page.getByRole("link", { name: /The Test Show/ })).toHaveCount(0);
+	});
+
 	test("the player bar's notice keeps its icon beside its first line on a 320 px phone", async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await mockSpotify(page, { restricted: true });

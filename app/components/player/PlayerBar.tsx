@@ -166,7 +166,8 @@ export function PlayerBar() {
 									{playing ? <Equalizer className="shrink-0" /> : null}
 									{/* 24 px tall (2 px above and below the text): a target that size needs no spacing
 									    from the artist links under it (WCAG 2.5.8). */}
-									<Link to={track.album.id ? `/album/${track.album.id}` : "/now-playing"} className="truncate py-0.5 hover:underline">
+									{/* A podcast's "album" is its show, which has no page here. */}
+									<Link to={track.album.id && track.kind === "track" ? `/album/${track.album.id}` : "/now-playing"} className="truncate py-0.5 hover:underline">
 										{track.name}
 									</Link>
 								</p>
