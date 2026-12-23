@@ -4,6 +4,7 @@
  */
 import { isDemo } from "../auth";
 import { SpotifyError } from "../client";
+import { shuffled } from "../../lib/shuffle";
 import { randomString } from "../pkce";
 import { demoCatalog, mulberry32 } from "./data";
 
@@ -24,6 +25,8 @@ interface DemoPlayer {
 	uris: string[];
 	index: number;
 	userQueue: string[];
+	/** With shuffle on, the list in its own order (`uris` then holds the shuffled order). */
+	unshuffled: string[] | null;
 }
 
 const DEVICES = [
@@ -56,6 +59,7 @@ function initPlayer(): DemoPlayer {
 		uris,
 		index: 0,
 		userQueue: [],
+		unshuffled: null,
 	};
 }
 
@@ -78,14 +82,29 @@ function setPosition(p: DemoPlayer, ms: number) {
 	p.anchor = Date.now();
 }
 
+/**
+ * Shuffle on or off, as Spotify does it: the song playing stays, and the rest of the list follows
+ * in a shuffled order (the queue shows it), or in its own order again.
+ */
+function setShuffle(p: DemoPlayer, on: boolean) {
+	if (on === p.shuffle) return;
+	p.shuffle = on;
+	const current = p.uris[p.index];
+	if (on) {
+		p.unshuffled = p.uris;
+		p.uris = current ? [current, ...shuffled(p.uris.filter((_, i) => i !== p.index))] : shuffled(p.uris);
+		p.index = 0;
+	} else if (p.unshuffled) {
+		p.uris = p.unshuffled;
+		p.index = Math.max(0, p.uris.indexOf(current ?? ""));
+		p.unshuffled = null;
+	}
+}
+
 function skip(p: DemoPlayer, dir: 1 | -1) {
 	const queued = dir === 1 ? p.userQueue.shift() : undefined;
 	if (queued) p.uris.splice(p.index + 1, 0, queued);
 	let nextIndex = p.index + dir;
-	if (p.shuffle && dir === 1 && p.uris.length > 2) {
-		nextIndex = Math.floor(Math.random() * p.uris.length);
-		if (nextIndex === p.index) nextIndex = (p.index + 1) % p.uris.length;
-	}
 	if (nextIndex >= p.uris.length) {
 		nextIndex = 0;
 		if (p.repeat === "off") p.isPlaying = false;
@@ -270,21 +289,28 @@ function startIndex(p: DemoPlayer, offset: Raw): number {
 	return offset?.uri ? Math.max(0, p.uris.indexOf(offset.uri)) : Number(offset?.position ?? 0);
 }
 
+/** A new list to play, from `offset` or, shuffled without one, from a random song. */
+function load(p: DemoPlayer, uris: string[], offset: Raw) {
+	const shuffle = p.shuffle;
+	p.shuffle = false;
+	p.unshuffled = null;
+	p.uris = uris;
+	p.index = shuffle && !offset ? Math.floor(Math.random() * uris.length) : startIndex(p, offset);
+	setShuffle(p, shuffle);
+}
+
 function play(p: DemoPlayer, b: Raw) {
 	if (b.context_uri) {
 		const ctx = String(b.context_uri);
 		const ids = contextTrackIds(ctx);
 		if (ids.length) {
-			p.uris = ids.map((x) => `spotify:track:${x}`);
+			load(p, ids.map((x) => `spotify:track:${x}`), b.offset);
 			p.contextUri = ctx;
-			p.index = startIndex(p, b.offset);
-			if (p.shuffle && !b.offset) p.index = Math.floor(Math.random() * p.uris.length);
 			setPosition(p, Number(b.position_ms ?? 0));
 		}
 	} else if (Array.isArray(b.uris) && b.uris.length) {
-		p.uris = b.uris;
+		load(p, b.uris, b.offset);
 		p.contextUri = null;
-		p.index = startIndex(p, b.offset);
 		setPosition(p, Number(b.position_ms ?? 0));
 	} else {
 		setPosition(p, position(p));
@@ -314,8 +340,7 @@ function demoCommand(url: URL, path: string, b: Raw): void {
 		case "/me/player/seek":
 			return setPosition(p, Number(url.searchParams.get("position_ms") ?? 0));
 		case "/me/player/shuffle":
-			p.shuffle = url.searchParams.get("state") === "true";
-			return;
+			return setShuffle(p, url.searchParams.get("state") === "true");
 		case "/me/player/repeat": {
 			const s = url.searchParams.get("state");
 			p.repeat = s === "track" || s === "context" ? s : "off";

@@ -94,11 +94,12 @@ export interface TrackRowProps {
 	movement?: number | null;
 	popularity?: boolean;
 	rowIndex?: number;
+	markPlaying?: boolean;
 }
 
 /** One track in a list. The number becomes a play button on hover/focus. */
-export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex }: TrackRowProps) {
-	const current = usePlayer((s) => s.state?.item?.uri === track.uri && Boolean(track.uri));
+export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true }: TrackRowProps) {
+	const current = usePlayer((s) => markPlaying && s.state?.item?.uri === track.uri && Boolean(track.uri));
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const togglePlay = usePlayer((s) => s.togglePlay);
 	const [menuOpen, setMenuOpen] = useState(false);

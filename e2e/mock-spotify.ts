@@ -61,6 +61,8 @@ export interface Scenario {
 	 * refuses it, with 403 "Restriction violated").
 	 */
 	allowsPreviousAtStart?: boolean;
+	/** Skip commands (counted from 1) that Spotify accepts but the player never carries out. */
+	dropsNext?: number[];
 	/** The device playing at first is one Spotify lets no app control (`is_restricted`): it refuses every command. */
 	restricted?: boolean;
 	/** What's playing is a podcast episode, which Spotify won't shuffle or repeat. */
@@ -337,7 +339,21 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 	const remaining429 = new Map(Object.entries(s.rateLimit ?? {}));
 	let tokenCounter = 1;
 	const spentRefreshTokens = new Set<string>();
-	const player = { playing: false, progress: 30_000, at: Date.now(), index: 0, shuffle: false, repeat: "off", volume: 50, device: "d1", uris: cat.playlists[0]?.trackIds.map((i) => cat.tracks[i].uri) ?? [] };
+	const player = {
+		playing: false,
+		progress: 30_000,
+		at: Date.now(),
+		index: 0,
+		shuffle: false,
+		repeat: "off",
+		volume: 50,
+		device: "d1",
+		uris: cat.playlists[0]?.trackIds.map((i) => cat.tracks[i].uri) ?? [],
+		context: null as string | null,
+		/** Songs added with "Add to queue": they play before the rest of the list, in order. */
+		queue: [] as string[],
+	};
+	let nexts = 0;
 	const position = () => (s.clocked && player.playing ? player.progress + (Date.now() - player.at) : player.progress);
 	const setPosition = (ms: number) => {
 		player.progress = ms;
@@ -507,14 +523,20 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 					shuffle_state: player.shuffle,
 					repeat_state: player.repeat,
 					item: t,
-					context: null,
+					context: player.context ? { type: player.context.split(":")[1], uri: player.context } : null,
 					currently_playing_type: s.episode ? "episode" : "track",
 					// Spotify has no song before the first of a list (unless repeating it).
 					actions: { disallows: { ...(player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {}), ...episode, ...s.disallows } },
 				});
 			}
 			if (path === "/me/player/devices") return json(route, { devices: devices.map((d) => ({ ...d, is_restricted: d.id === restricted, volume_percent: 50 })) });
-			if (path === "/me/player/queue") return json(route, { currently_playing: cat.tracks[0], queue: cat.tracks.slice(1, 6) });
+			if (path === "/me/player/queue") {
+				const byUri = (uri: string) => cat.tracks.find((t) => t.uri === uri);
+				const current = player.uris.length ? byUri(player.uris[player.index]) : null;
+				// What Spotify plays next: the songs added to the queue, then the rest of the list.
+				const next = [...player.queue, ...player.uris.slice(player.index + 1)].slice(0, 20).map(byUri);
+				return json(route, { currently_playing: current ?? null, queue: next.filter(Boolean) });
+			}
 			return json(route, { error: { status: 404, message: "Service not found" } }, 404);
 		}
 
@@ -584,6 +606,14 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			if (body.uris) {
 				player.uris = body.uris;
 				player.index = Math.max(0, body.uris.indexOf(body.offset?.uri));
+				player.context = null;
+			} else if (body.context_uri) {
+				const list = cat.playlists.find((p) => p.meta.uri === body.context_uri);
+				if (list) {
+					player.uris = list.trackIds.map((i) => cat.tracks[i].uri);
+					player.index = Math.max(0, player.uris.indexOf(body.offset?.uri));
+					player.context = body.context_uri;
+				}
 			}
 			setPosition(position());
 			player.playing = true;
@@ -591,6 +621,11 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			setPosition(position());
 			player.playing = false;
 		} else if (path === "/me/player/next") {
+			nexts++;
+			if (s.dropsNext?.includes(nexts)) return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
+			// A song from the queue plays next, and the list carries on after it.
+			const queued = player.queue.shift();
+			if (queued) player.uris.splice(player.index + 1, 0, queued);
 			player.index = (player.index + 1) % Math.max(1, player.uris.length);
 			if (s.clocked) setPosition(0);
 		} else if (path === "/me/player/previous") {
@@ -602,6 +637,11 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		else if (path === "/me/player/repeat") player.repeat = url.searchParams.get("state") ?? "off";
 		else if (path === "/me/player/volume") player.volume = Number(url.searchParams.get("volume_percent"));
 		else if (path === "/me/player/seek") setPosition(Number(url.searchParams.get("position_ms")));
+		else if (path === "/me/player/queue" && method === "POST") {
+			const uri = url.searchParams.get("uri") ?? "";
+			if (!cat.tracks.some((t) => t.uri === uri)) return json(route, { error: { status: 400, message: "Invalid track uri" } }, 400);
+			player.queue.push(uri);
+		}
 		return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
 	});
 

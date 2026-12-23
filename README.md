@@ -58,7 +58,9 @@ or click **Explore the demo** to look around with fictional data first.
   after the first time (kept on your device and checked with Spotify). Group playlists in your
   own folders and pin up to four playlists or folders to the sidebar.
 - **Player:** play, pause, skip, shuffle, repeat, seek, volume, queue and device switching
-  (Spotify Connect), 30-second previews, tray controls and keyboard shortcuts. Songs pick up where
+  (Spotify Connect), 30-second previews, tray controls and keyboard shortcuts. The queue shows what
+  plays next and where it's playing from; choose a song there to skip to it, and the playlist
+  plays on after it. Songs pick up where
   they stopped, with a **Start over** button. In the desktop app, Play starts Spotify hidden in the
   tray when there's no Spotify device to play on, so you never need Spotify's window.
 - **Lyrics:** time-synced lyrics that light up word by word, with auto-scroll, click-a-line-to-jump

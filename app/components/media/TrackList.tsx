@@ -28,6 +28,8 @@ interface TrackListProps {
 	movement?: (track: Track) => number | null | undefined;
 	popularity?: boolean;
 	numbering?: (index: number) => number;
+	/** Mark the row of the song playing (false for the queue, where a song can come round again). */
+	markPlaying?: boolean;
 }
 
 /**
@@ -94,6 +96,7 @@ function rowProps(props: TrackListProps, track: Track, index: number): TrackRowP
 		extra: props.extra?.(track, index),
 		movement: props.movement?.(track),
 		popularity: props.popularity,
+		markPlaying: props.markPlaying,
 	};
 }
 

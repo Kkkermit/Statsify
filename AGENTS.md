@@ -383,6 +383,17 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
   seek is taken back. Moving playback to another device keeps it playing or paused, as Spotify's
   own device picker does.
+- **Up next and the queue** (`components/player/UpNext.tsx`, `QueueDialog.tsx`): `UpNext` lists
+  Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first, then the rest of
+  the playlist or album, 20 at most), refetched when the song changes and after Shuffle. Playing a
+  song from it (`playFromQueue`) skips to it, as Spotify's own queue does, so the songs after it
+  and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
+  one at a time, shows the song at once, drops polls until the skips are done, and ignores another
+  press meanwhile. `PlayingFrom` names the context (a playlist of the user's, Liked Songs, the
+  album or artist) without asking Spotify. The player bar's Queue button (tablet and up) opens the
+  Queue panel (song playing, controls, Up next; loaded on first open, `dialogs.queue`); phones
+  use Now Playing's Up next card. The demo shuffles a list once when shuffle is turned on, so its
+  queue shows what Next plays.
 - `player/autostart.ts` (desktop): when a "play something" action finds no device, start Spotify
   hidden (`spotify_launch_hidden`), poll devices every second for up to 25 s (each request raced
   against the deadline), then move playback there. Presses during the wait share it; Spotify isn't
@@ -931,6 +942,10 @@ modules that need context are welcome.
     (also on the landing and set-up pages), Esc leaving full screen alone, ⌘ shortcuts and their
     labels, the red button hiding (in full screen, once out of it) or closing the window by "Keep
     running in the menu bar", no window materials. How the real frame looks needs a Mac.
+  - `queue.spec.ts`: Up next and the Queue panel against a fake queue: playing a song from it skips
+    to it and the playlist plays on, songs added play next, a double-click jumps once, keyboard
+    and axe, links closing the panel, nothing playing, a queue that won't load, a skip that fails
+    partway, Now Playing's card at every size, and the demo's shuffled order.
   - `library-actions.spec.ts`: liking from the player bar and from a song's menu, adding to an
     existing playlist and to a new one, the duplicate question, missing permissions (before
     trying and from Spotify's 403), and that list rows don't each ask Spotify; demo and fake.
