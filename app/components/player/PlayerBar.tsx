@@ -3,6 +3,7 @@ import { SPOTIFY_DOWNLOAD_URL } from "../../lib/env";
 import { openExternal } from "../../lib/platform";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { openQueue } from "../../player/queueView";
 import { shownProgress, usePlayer } from "../../player/store";
 import { useProgressTick } from "../../player/useProgressTick";
 import { Artwork, Equalizer } from "../media/Artwork";
@@ -192,14 +193,9 @@ export function PlayerBar() {
 					<IconButton label="Lyrics" size="sm" aria-pressed={lyrics.on} active={lyrics.on} onClick={lyrics.toggle} data-tip-state={lyrics.on ? "on" : "off"} aria-keyshortcuts={keys("L")}>
 						<MicVocal aria-hidden className="size-4" />
 					</IconButton>
-					<Link
-						to="/now-playing"
-						aria-label="Queue"
-						data-tip="Queue"
-						className="hidden size-8 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-fg lg:grid"
-					>
+					<IconButton label="Queue" size="sm" aria-haspopup="dialog" onClick={openQueue}>
 						<ListMusic aria-hidden className="size-4" />
-					</Link>
+					</IconButton>
 					<IconButton
 						label={device ? `Playing on ${device.name}. Change device` : "Connect to a device"}
 						size="sm"

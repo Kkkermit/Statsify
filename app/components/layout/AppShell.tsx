@@ -8,6 +8,7 @@ import { useInterval, usePageVisible } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
 import { usePlaybackPolling } from "../../player/polling";
+import { closeQueue, openQueue, useQueueView } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { dialogs, once, preloadLikelyPages } from "../../routes";
@@ -146,6 +147,16 @@ function AddToPlaylistOnDemand() {
 	return code ? <code.AddToPlaylistDialog /> : null;
 }
 
+/** The Queue panel, once it has been opened. */
+function QueueOnDemand() {
+	const open = useQueueView((s) => s.open);
+	const code = useOnDemand(dialogs.queue, open, () => {
+		closeQueue();
+		couldNotOpen("the queue", openQueue);
+	});
+	return code ? <code.QueueDialog /> : null;
+}
+
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -198,6 +209,7 @@ export function AppShell() {
 				<ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 				<EntitySheetOnDemand />
 				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}
+				<QueueOnDemand />
 				<AddToPlaylistOnDemand />
 				<ConsentDialog />
 				{immersive ? (

@@ -46,6 +46,12 @@ To turn this off: **Settings → Stats & playback → Start Spotify in the backg
   running in the menu bar*, and the Dock icon brings the window back too.
 - **Previous** goes back a song in the first few seconds of one; later, or on the first song of a
   playlist, it starts the song again, as in Spotify's own apps.
+- **Up next and the queue:** **Queue** in the player bar (on a tablet or computer) shows the song
+  playing, where it's playing from, and what plays next: songs you added with **⋯ → Add to queue**
+  first, then the rest of the playlist or album. Choose a song there to skip straight to it; the
+  playlist carries on after it, as in Spotify. On a phone, **Now playing** has the same Up next
+  list. Each song skipped over this way counts as a skip on your Spotify device, as pressing Next
+  would.
 - **Greyed-out controls** are ones Spotify won't allow right now: skipping during an ad, shuffle
   on a podcast, or anything on a device Spotify doesn't let other apps control (some speakers and
   TVs).
