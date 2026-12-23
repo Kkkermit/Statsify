@@ -466,6 +466,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const ok = await withDevice(() => api.setRepeat(next), { already: (state) => state?.repeat === next });
 			if (!ok) return undo();
 			announce(next === "off" ? "Repeat off" : next === "track" ? "Repeat one" : "Repeat all");
+			// What follows the last song of the list changes.
+			invalidate("queue");
 			scheduleRefresh(get);
 		},
 

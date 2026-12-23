@@ -344,7 +344,7 @@ test.describe("the demo's queue", () => {
 		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(name);
 	});
 
-	test("with repeat on, Up next goes back to the start after the last song", async ({ page }) => {
+	test("at the last song, Up next goes back to the start with repeat on, and ends with it off", async ({ page }) => {
 		await enterDemo(page, "/");
 		// The album of the song playing (its title links there), from its start.
 		await page
@@ -366,8 +366,13 @@ test.describe("the demo's queue", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, album.length - 1))).toEqual(album.slice(1));
 		await playRow(page, "Up next", album.length - 2);
 		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(album[album.length - 1]);
-		// Next plays the album's first song again: Up next says so.
-		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(album[0]);
+		// Next plays the album's first song again: Up next says so, and goes on from there.
+		await expect.poll(() => titles(page, "Up next")).toEqual(album);
+		// And without repeat, nothing follows the last song.
+		await dialog.getByRole("button", { name: "Repeat" }).click();
+		await dialog.getByRole("button", { name: "Repeat one track" }).click();
+		await expect(dialog.getByRole("button", { name: "Repeat" })).toHaveAttribute("aria-pressed", "false");
+		await expect(dialog.getByText("Nothing queued")).toBeVisible();
 	});
 
 	test("with shuffle on, Up next shows the order the songs play in", async ({ page }) => {
