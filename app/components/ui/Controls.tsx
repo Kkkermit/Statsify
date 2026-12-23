@@ -78,7 +78,7 @@ export function Segmented<T extends string>({
 			ref={boxRef}
 			role="radiogroup"
 			aria-label={label}
-			className="inline-flex max-w-full min-w-0 overflow-x-auto rounded-full bg-surface-2 p-1 [scrollbar-width:none]"
+			className="inline-flex max-w-full min-w-0 scroll-px-1 overflow-x-auto rounded-full bg-surface-2 p-1 [scrollbar-width:none]"
 		>
 			{options.map((opt, i) => {
 				const selected = opt.value === value;

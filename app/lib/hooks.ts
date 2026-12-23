@@ -83,8 +83,9 @@ export function useInterval(callback: () => void, ms: number | null): void {
  * For a box that scrolls with its scrollbar hidden: sets `data-more` (sideways) or `data-more-y`
  * on it to "start", "end" or "both" while content is hidden on that side (styles/index.css fades
  * that edge). Sideways, it also scrolls the checked option (or current link) into view whenever
- * `key` changes, so a choice restored from the address is never off-screen. Pass anything that
- * changes with the content as `key` to measure again.
+ * `key` changes, so a choice restored from the address is never off-screen, and brings what takes
+ * keyboard focus into view: Chromium leaves a control tabbed to there mostly hidden when a sliver
+ * of it shows. Pass anything that changes with the content as `key` to measure again.
  */
 export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, axis: "x" | "y" = "x"): void {
 	useEffect(() => {
@@ -100,21 +101,28 @@ export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, 
 			if (more) box.dataset[attr] = more;
 			else delete box.dataset[attr];
 		};
-		const selected = x ? box.querySelector<HTMLElement>('[aria-checked="true"], [aria-current="page"]') : null;
-		if (selected && box.scrollWidth > box.clientWidth) {
+		const reveal = (el: Element | null) => {
+			if (!el || box.scrollWidth <= box.clientWidth) return;
 			const b = box.getBoundingClientRect();
-			const r = selected.getBoundingClientRect();
+			const r = el.getBoundingClientRect();
 			// Leave room for the faded edge, so the choice isn't half hidden under it.
 			if (r.left < b.left) box.scrollLeft -= b.left - r.left + 24;
 			else if (r.right > b.right) box.scrollLeft += r.right - b.right + 24;
-		}
+		};
+		// Keyboard focus only: a press shouldn't slide the row out from under the pointer.
+		const onFocus = (e: FocusEvent) => {
+			if (e.target instanceof Element && e.target.matches(":focus-visible")) reveal(e.target);
+		};
+		if (x) reveal(box.querySelector('[aria-checked="true"], [aria-current="page"]'));
 		update();
 		box.addEventListener("scroll", update, { passive: true });
+		if (x) box.addEventListener("focusin", onFocus);
 		const observer = new ResizeObserver(update);
 		observer.observe(box);
 		for (const child of Array.from(box.children)) observer.observe(child);
 		return () => {
 			box.removeEventListener("scroll", update);
+			box.removeEventListener("focusin", onFocus);
 			observer.disconnect();
 		};
 	}, [ref, key, axis]);

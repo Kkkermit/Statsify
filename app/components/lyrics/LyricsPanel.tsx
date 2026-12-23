@@ -33,20 +33,33 @@ export function LyricsSkeleton({ variant }: { variant: "full" | "card" }) {
 function PlainLyrics({ lines, variant }: { lines: string[]; variant: "full" | "card" }) {
 	const full = variant === "full";
 	const shown = full ? lines : lines.slice(0, 7);
-	return (
-		<div className={cn("lyrics", full ? "lyrics-scroller h-full overflow-y-auto px-4 sm:px-6 lg:px-10" : "relative")}>
-			<div className={cn("mx-auto", full && "max-w-[min(100%,72rem)] pt-10 pb-24")}>
-				{full ? (
-					<p className="mb-6 inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">
-						<AudioLines aria-hidden className="size-4 text-accent-text" />
-						These lyrics aren't synced to the song.
-					</p>
-				) : null}
-				<div className={cn("space-y-1 font-bold text-[var(--lyric-hover)]", full ? "text-2xl leading-snug sm:text-3xl" : "text-lg leading-snug")}>
-					{shown.map((line, i) => (line ? <p key={i}>{line}</p> : <div key={i} aria-hidden className="h-[0.8em]" />))}
-				</div>
+	const text = (
+		<>
+			{full ? (
+				<p className="mb-6 inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1 text-sm text-muted">
+					<AudioLines aria-hidden className="size-4 text-accent-text" />
+					These lyrics aren't synced to the song.
+				</p>
+			) : null}
+			<div className={cn("space-y-1 font-bold text-[var(--lyric-hover)]", full ? "text-2xl leading-snug sm:text-3xl" : "text-lg leading-snug")}>
+				{shown.map((line, i) => (line ? <p key={i}>{line}</p> : <div key={i} aria-hidden className="h-[0.8em]" />))}
 			</div>
-			{!full && lines.length > shown.length ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[var(--card)] to-transparent" /> : null}
+		</>
+	);
+	if (!full)
+		return (
+			<div className="lyrics relative">
+				{text}
+				{lines.length > shown.length ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[var(--card)] to-transparent" /> : null}
+			</div>
+		);
+	// Focusable, as the synced view is, so the keyboard can scroll it where a browser doesn't make
+	// a scrolling area focusable on its own (WebKit).
+	return (
+		<div className="lyrics relative h-full min-h-0">
+			<div tabIndex={0} role="region" aria-label="Lyrics" className="lyrics-scroller h-full overflow-y-auto px-4 sm:px-6 lg:px-10">
+				<div className="mx-auto max-w-[min(100%,72rem)] pt-10 pb-24">{text}</div>
+			</div>
 		</div>
 	);
 }

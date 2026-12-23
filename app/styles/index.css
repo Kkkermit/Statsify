@@ -703,12 +703,31 @@
 		}
 	}
 
-	/* Fade lyrics out under the header and above the player rather than cutting them off. */
+	/* Fade lyrics out under the header and above the player rather than cutting them off. A line
+	   tabbed to stops short of the fades, its focus ring in view. */
 	.lyrics-scroller {
 		mask-image: linear-gradient(to bottom, transparent 0, #000 2.5rem, #000 calc(100% - 4rem), transparent 100%);
+		scroll-padding-block: 2.5rem 4rem;
 	}
 	.lyrics-card-mask {
 		mask-image: linear-gradient(to bottom, transparent 0, #000 1.75rem, #000 calc(100% - 1.75rem), transparent 100%);
+	}
+	/* That fade would hide the scroller's own focus ring at the top and bottom, and the area it
+	   scrolls in clips anything drawn outside it: the box around it draws the ring, inside its edges. */
+	.lyrics-scroller:focus-visible {
+		outline: none;
+	}
+	.lyrics:has(> .lyrics-scroller:focus-visible) {
+		outline: 2px solid var(--accent-text);
+		outline-offset: -2px;
+		border-radius: 6px;
+	}
+	.immersive .lyrics:has(> .lyrics-scroller:focus-visible) {
+		outline-color: var(--text);
+	}
+	[data-theme="contrast"] .lyrics:has(> .lyrics-scroller:focus-visible) {
+		outline-width: 3px;
+		outline-offset: -3px;
 	}
 
 	/* A box that scrolls with its scrollbar hidden (option rows sideways, the sidebar up and down)

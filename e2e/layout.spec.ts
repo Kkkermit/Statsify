@@ -187,3 +187,83 @@ test("on a phone, the lyrics card's links stay on one line each, side by side", 
 	expect(full.height).toBeLessThanOrEqual(24);
 	expect(Math.abs(full.y + full.height / 2 - (fullScreen.y + fullScreen.height / 2))).toBeLessThanOrEqual(1);
 });
+
+/**
+ * The focused control, if something that scrolls (a row that scrolls sideways, the lyrics, the
+ * page itself) clips its focus ring: the ring of the focused element or, where its own would be
+ * hidden, of the nearest box around it that draws one.
+ */
+const clippedRing = (page: Page) =>
+	page.evaluate(() => {
+		const focused = document.activeElement;
+		let el = focused;
+		while (el && getComputedStyle(el).outlineStyle === "none") el = el.parentElement;
+		if (!focused || !el || !document.getElementById("main")?.contains(el)) return null;
+		// Links in a line cut short with "…" show focus by their underline instead.
+		if (getComputedStyle(focused).textDecorationLine.includes("underline")) return null;
+		const s = getComputedStyle(el);
+		const out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+		const r = el.getBoundingClientRect();
+		for (let p = el.parentElement; p; p = p.parentElement) {
+			const ps = getComputedStyle(p);
+			if (ps.overflowX === "visible" && ps.overflowY === "visible") continue;
+			const c = p.getBoundingClientRect();
+			if (
+				r.left - out < c.left - 0.5 ||
+				r.right + out > c.right + 0.5 ||
+				r.top - out < c.top - 0.5 ||
+				r.bottom + out > c.bottom + 0.5
+			)
+				return `${focused.tagName.toLowerCase()} "${(focused.getAttribute("aria-label") ?? focused.textContent ?? "").trim().slice(0, 30)}"`;
+		}
+		return null;
+	});
+
+/** Tab through the first `presses` controls of the page, collecting the clipped rings. */
+async function tabThrough(page: Page, presses: number) {
+	const clipped = new Set<string>();
+	await page.locator("#main").focus();
+	for (let i = 0; i < presses; i++) {
+		await page.keyboard.press("Tab");
+		const found = await clippedRing(page);
+		if (found) clipped.add(found);
+	}
+	return [...clipped];
+}
+
+test.describe("focus rings are whole, wherever a control sits", () => {
+	test("in rows that scroll sideways, on a phone", async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 720 });
+		await seedDemo(page, { motion: "reduced" });
+		await page.goto("/top/tracks");
+		const kinds = page.getByRole("navigation", { name: "Chart type" });
+		await expect(kinds).toBeVisible();
+		expect(await tabThrough(page, 6)).toEqual([]);
+		// Brought into view for the keyboard only: a press on the sliver that shows doesn't slide
+		// the row out from under the pointer.
+		await page.goto("/top/tracks");
+		const link = kinds.getByRole("link", { name: "Genres & eras" });
+		const [row, genres] = await Promise.all([box(kinds), box(link)]);
+		expect(genres.x + genres.width).toBeGreaterThan(row.x + row.width);
+		await page.mouse.move(row.x + row.width - 12, genres.y + genres.height / 2);
+		await page.mouse.down();
+		expect((await box(link)).x).toBe(genres.x);
+		await page.mouse.up();
+		await expect(page).toHaveURL(/\/top\/genres$/);
+		await page.goto("/");
+		await expect(page.getByRole("list", { name: "Top artists this month" }).getByRole("link").first()).toBeVisible();
+		await page.getByRole("region", { name: "Top artists this month" }).getByRole("link", { name: "See all" }).focus();
+		await page.keyboard.press("Tab");
+		expect(await clippedRing(page)).toBeNull();
+	});
+
+	test("at the edge of the page as it scrolls, and in the lyrics", async ({ page }) => {
+		await seedDemo(page, { motion: "reduced" });
+		await page.goto("/streams");
+		await expect(page.getByRole("img", { name: /^Streams per day/ })).toBeVisible();
+		expect(await tabThrough(page, 6)).toEqual([]);
+		await page.goto("/lyrics");
+		await expect(page.getByRole("region", { name: "Lyrics" })).toBeVisible();
+		expect(await tabThrough(page, 10)).toEqual([]);
+	});
+});
