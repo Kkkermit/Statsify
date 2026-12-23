@@ -141,6 +141,18 @@ test("Overview's sections sit the same distance below what comes before them", a
 	expect(new Set(gaps).size).toBe(1);
 });
 
+test("cards with a title keep the same padding from page to page", async ({ page }) => {
+	await seedDemo(page, { motion: "reduced" });
+	const inset = async (path: string, card: Locator) => {
+		await page.goto(path);
+		const [c, title] = await Promise.all([box(card), box(card.getByRole("heading").first())]);
+		return [Math.round(title.x - c.x), Math.round(title.y - c.y)];
+	};
+	const settings = await inset("/settings", page.getByRole("region", { name: "Appearance" }));
+	expect(await inset("/streams", page.getByRole("region", { name: /^Streams · / }))).toEqual(settings);
+	expect(await inset("/now-playing", page.getByRole("region", { name: "Up next" }))).toEqual(settings);
+});
+
 test.describe("settings", () => {
 	test("slider rows read like the other rows: a name, then what it does, at the same sizes", async ({ page }) => {
 		await seedDemo(page, { motion: "reduced" });
