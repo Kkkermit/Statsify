@@ -81,6 +81,11 @@ void main() {
 
 const SPEED: Record<WaveMotion, number> = { flow: 0.09, drift: 0.025, still: 0 };
 const FRAME_MS: Record<WaveMotion, number> = { flow: 1000 / 24, drift: 1000 / 12, still: Infinity };
+/**
+ * A frame due within this long is drawn now: woken by a timer, the next animation frame can fall
+ * just short of the due time, and waking again a few milliseconds later would cost more than it saves.
+ */
+const WAKE_EARLY_MS = 4;
 /** Render at 1/SCALE of the element's size, never more than this many pixels wide. */
 const SCALE = 6;
 const MAX_WIDTH = 360;
@@ -192,6 +197,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 		let last = performance.now();
 		let lastDraw = 0;
 		let raf = 0;
+		let timer = 0;
 		let blending = 0;
 		let stopped = false;
 		let verified = false;
@@ -212,6 +218,16 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 			gl.uniform1f(ctx.gloss, target.current.gloss);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		};
+		// Sleep until the next frame is due rather than wake every display refresh (60 to 144 times
+		// a second) only to skip it: the waves draw at most 24 times a second, all day long.
+		const schedule = (wait: number) => {
+			if (wait <= WAKE_EARLY_MS) raf = requestAnimationFrame(frame);
+			else
+				timer = window.setTimeout(() => {
+					timer = 0;
+					raf = requestAnimationFrame(frame);
+				}, wait - WAKE_EARLY_MS);
+		};
 		const frame = (now: number) => {
 			raf = 0;
 			if (stopped) return;
@@ -229,7 +245,8 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 				}
 			});
 			time += (dt / 1000) * SPEED[m];
-			if (now - lastDraw >= Math.min(FRAME_MS[m], moving ? 1000 / 30 : Infinity) || blending > 0) {
+			const interval = Math.min(FRAME_MS[m], moving ? 1000 / 30 : Infinity);
+			if (now - lastDraw >= interval - WAKE_EARLY_MS || blending > 0) {
 				lastDraw = now;
 				resize();
 				draw();
@@ -249,10 +266,10 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 					}
 				}
 			}
-			if ((m !== "still" || moving) && !document.hidden) raf = requestAnimationFrame(frame);
+			if ((m !== "still" || moving) && !document.hidden) schedule(interval - (now - lastDraw));
 		};
 		const start = () => {
-			if (!raf && !stopped) {
+			if (!raf && !timer && !stopped) {
 				last = performance.now();
 				blending = 1;
 				raf = requestAnimationFrame(frame);
@@ -275,6 +292,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 		return () => {
 			stopped = true;
 			cancelAnimationFrame(raf);
+			window.clearTimeout(timer);
 			kick.current = () => undefined;
 			ro?.disconnect();
 			document.removeEventListener("visibilitychange", onVisible);
