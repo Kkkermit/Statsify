@@ -16,9 +16,9 @@ const device = (over: Partial<Device>): Device => ({
 	...over,
 });
 
-const { setVolume } = usePlayer.getState();
+const { setVolume, seek } = usePlayer.getState();
 afterEach(() => {
-	usePlayer.setState({ state: null, setVolume });
+	usePlayer.setState({ state: null, setVolume, seek });
 	vi.useRealTimers();
 });
 
@@ -99,6 +99,21 @@ describe("ProgressBar", () => {
 		for (let i = 0; i < 10; i++) act(() => void vi.advanceTimersByTime(500));
 		expect(screen.getByText("0:47")).toBeInTheDocument();
 		expect(renders).toBe(5);
+	});
+
+	it("drops a drag let go after its song ended, rather than seeking the next one", () => {
+		const seekMock = vi.fn(() => Promise.resolve());
+		usePlayer.setState({ seek: seekMock, state: playing(150_000, { isPlaying: false }) });
+		render(<ProgressBar />);
+		const slider = screen.getByRole("slider", { name: "Seek" });
+		fireEvent.change(slider, { target: { value: "190000" } });
+		act(() => usePlayer.setState({ state: playing(1_000, { item: song("b") }) }));
+		fireEvent.pointerUp(slider);
+		expect(seekMock).not.toHaveBeenCalled();
+		// The same gesture on the song that is playing is sent.
+		fireEvent.change(slider, { target: { value: "60000" } });
+		fireEvent.pointerUp(slider);
+		expect(seekMock).toHaveBeenCalledWith(60_000);
 	});
 });
 

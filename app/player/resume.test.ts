@@ -81,6 +81,16 @@ describe("resuming", () => {
 		expect(seek).toHaveBeenLastCalledWith(0);
 	});
 
+	it("Start over does nothing once another song is playing", () => {
+		useResume.getState().remember("spotify:track:a", 70_000, 4 * MIN);
+		usePlayer.setState({ state: state(track("a"), 2_000, now) });
+		const startOver = useToasts.getState().toasts.at(-1)!.action!;
+		usePlayer.setState({ state: state(track("b"), 1_000, now + 60_000) });
+		seek.mockClear();
+		startOver.run();
+		expect(seek).not.toHaveBeenCalled();
+	});
+
 	it("forgets songs that finished, barely started, or are already well under way", () => {
 		usePlayer.setState({ state: state(track("a"), 4 * MIN - 5_000, now, false) });
 		usePlayer.setState({ state: state(track("b"), 10_000, now + 1_000, false) });

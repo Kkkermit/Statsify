@@ -16,6 +16,7 @@ export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () =>
 	const devicesQuery = useDevices(open);
 	const devices = devicesQuery.data ?? [];
 	const transfer = usePlayer((s) => s.transfer);
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const openSpotifyApp = usePlayer((s) => s.openSpotifyApp);
 	const startSpotify = usePlayer((s) => s.startSpotify);
 	const launching = usePlayer((s) => s.launching);
@@ -39,7 +40,8 @@ export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () =>
 					<DeviceList
 						devices={devices}
 						onPick={(d) => {
-							if (d.id) void transfer(d.id, true, d.name);
+							// As Spotify's own device picker: the music moves as it is, playing or paused.
+							if (d.id && !d.isActive) void transfer(d.id, playing, d.name);
 							onClose();
 						}}
 					/>

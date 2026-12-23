@@ -105,9 +105,12 @@ export function ProgressBar({ className }: { className?: string }) {
 	const state = usePlayer((s) => s.state);
 	const seek = usePlayer((s) => s.seek);
 	useProgressTick(state);
-	const [dragging, setDragging] = useState<number | null>(null);
+	const uri = state?.item?.uri ?? null;
+	// The song a drag began on: Spotify's seek has no song in it, so a drag let go after that song
+	// ended would move the next one to a point chosen on the last.
+	const [drag, setDrag] = useState<{ ms: number; uri: string | null } | null>(null);
 	const duration = state?.item?.durationMs ?? 0;
-	const progress = dragging ?? liveProgress(state);
+	const progress = drag && drag.uri === uri ? drag.ms : liveProgress(state);
 	return (
 		<div className={cn("flex w-full items-center gap-2 text-xs text-muted tabular-nums", className)}>
 			<span className="w-10 text-right">{formatDuration(progress)}</span>
@@ -118,10 +121,10 @@ export function ProgressBar({ className }: { className?: string }) {
 				step={1000}
 				disabled={!duration || !canControl(state, "seek")}
 				valueText={`${formatDuration(progress)} of ${formatDuration(duration)}`}
-				onChange={(v) => setDragging(v)}
+				onChange={(v) => setDrag((d) => ({ ms: v, uri: d?.uri ?? uri }))}
 				onCommit={(v) => {
-					setDragging(null);
-					void seek(v);
+					setDrag(null);
+					if (!drag || drag.uri === usePlayer.getState().state?.item?.uri) void seek(v);
 				}}
 			/>
 			<span className="w-10">{formatDuration(duration)}</span>
