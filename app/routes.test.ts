@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { once, prefetchOnIntent, prefetchPage, pages, preloadLikelyPages } from "./routes";
+import { once, prefetchFirstPage, prefetchOnIntent, prefetchPage, pages, preloadLikelyPages } from "./routes";
 
 // Which page modules were evaluated, in order. A module's code runs once per test file, so each
 // test below uses pages no other test loads.
@@ -15,6 +15,10 @@ vi.mock("./pages/Top", page("top"));
 vi.mock("./pages/Playlist", page("playlist"));
 vi.mock("./pages/Library", page("library"));
 vi.mock("./pages/Search", page("search"));
+vi.mock("./pages/Landing", page("landing"));
+vi.mock("./pages/Setup", page("setup"));
+vi.mock("./pages/Settings", page("settings"));
+vi.mock("./pages/Callback", page("callback"));
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Loading a module takes real time: wait until `names` have loaded. */
@@ -58,6 +62,16 @@ describe("prefetching a page's code", () => {
 		await loadedSoFar(["library"]);
 		prefetchOnIntent("/search?q=x").onFocus();
 		await loadedSoFar(["library", "search"]);
+	});
+});
+
+describe("the page on screen at start-up", () => {
+	it("is fetched as the app starts: the landing page when signed out, except for set-up", async () => {
+		await prefetchFirstPage("/top/tracks", true);
+		await prefetchFirstPage("/setup", true);
+		await prefetchFirstPage("/settings", false);
+		await prefetchFirstPage("/callback", true);
+		expect(loaded).toEqual(["landing", "setup", "settings", "callback"]);
 	});
 });
 
