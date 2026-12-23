@@ -4,7 +4,7 @@ import { openExternal } from "../../lib/platform";
 import { useState } from "react";
 import { Link } from "react-router";
 import { liveProgress, usePlayer } from "../../player/store";
-import { useNow } from "../../lib/hooks";
+import { useProgressTick } from "../../player/useProgressTick";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { ArtistLinks } from "../media/TrackRow";
 import { LikeButton } from "../library/LibraryActions";
@@ -89,15 +89,28 @@ function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	);
 }
 
+/** The mini player's thin progress line: the only part of the bar that changes every second. */
+function MiniProgress() {
+	const state = usePlayer((s) => s.state);
+	useProgressTick(state);
+	const duration = state?.item?.durationMs ?? 0;
+	const pct = duration ? (liveProgress(state) / duration) * 100 : 0;
+	return (
+		<div aria-hidden className="absolute right-0 bottom-0 left-0 h-0.5 bg-surface-3">
+			<div className="h-0.5 bg-fg" style={{ width: `${pct}%` }} />
+		</div>
+	);
+}
+
 /** Persistent player at the bottom of the window (compact "mini player" on phones). */
 export function PlayerBar() {
-	const state = usePlayer((s) => s.state);
+	// Not the whole snapshot, which is new on every poll: the store keeps these as they were.
+	const track = usePlayer((s) => s.state?.item ?? null);
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	const device = usePlayer((s) => s.state?.device ?? null);
 	const [devicesOpen, setDevicesOpen] = useState(false);
 	const lyrics = useLyricsToggle();
 	const keys = useKeyShortcuts();
-	const track = state?.item ?? null;
-	const now = useNow(1000, Boolean(state?.isPlaying));
-	const pct = track ? (liveProgress(state, now) / Math.max(1, track.durationMs)) * 100 : 0;
 
 	return (
 		<section aria-label="Player" className="chrome relative z-30 border-t border-line">
@@ -118,9 +131,7 @@ export function PlayerBar() {
 					<MonitorSpeaker aria-hidden className="size-4" />
 				</IconButton>
 				<PlayPauseButton />
-				<div aria-hidden className="absolute right-0 bottom-0 left-0 h-0.5 bg-surface-3">
-					<div className="h-0.5 bg-fg" style={{ width: `${pct}%` }} />
-				</div>
+				<MiniProgress />
 			</div>
 
 			<div className="hidden h-[5.5rem] grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 md:grid lg:px-5">
@@ -132,7 +143,7 @@ export function PlayerBar() {
 							</Link>
 							<div className="min-w-0">
 								<p className="flex items-center gap-2 truncate text-sm font-semibold">
-									{state?.isPlaying ? <Equalizer className="shrink-0" /> : null}
+									{playing ? <Equalizer className="shrink-0" /> : null}
 									{/* 24 px tall (2 px above and below the text): a target that size needs no spacing
 									    from the artist links under it (WCAG 2.5.8). */}
 									<Link to={track.album.id ? `/album/${track.album.id}` : "/now-playing"} className="truncate py-0.5 hover:underline">
@@ -169,12 +180,12 @@ export function PlayerBar() {
 						<ListMusic aria-hidden className="size-4" />
 					</Link>
 					<IconButton
-						label={state?.device ? `Playing on ${state.device.name}. Change device` : "Connect to a device"}
+						label={device ? `Playing on ${device.name}. Change device` : "Connect to a device"}
 						size="sm"
-						active={Boolean(state?.device)}
+						active={Boolean(device)}
 						onClick={() => setDevicesOpen(true)}
 					>
-						{state?.device ? <DeviceIcon type={state.device.type} className="size-4" /> : <MonitorSpeaker aria-hidden className="size-4" />}
+						{device ? <DeviceIcon type={device.type} className="size-4" /> : <MonitorSpeaker aria-hidden className="size-4" />}
 					</IconButton>
 					<VolumeControl className="hidden lg:flex" />
 					<IconButton label="Full-screen player" size="sm" onClick={() => void openImmersive()} aria-keyshortcuts={keys("F")}>

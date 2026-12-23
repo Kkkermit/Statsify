@@ -31,6 +31,8 @@ interface PlayerStore {
 	/** The Spotify app is being started in the background (desktop). */
 	launching: boolean;
 	refresh: () => Promise<void>;
+	/** A routine poll: skipped while another look at the player is still waiting for Spotify. */
+	poll: () => Promise<void>;
 	refreshDevices: () => Promise<Device[]>;
 	togglePlay: () => Promise<void>;
 	next: () => Promise<void>;
@@ -67,6 +69,8 @@ let generation = 0;
 let lastLocalChange = 0;
 let pollSeq = 0;
 let lastAppliedPoll = 0;
+/** Polls still waiting for Spotify to answer (this session's). */
+const pollsOut = new Set<number>();
 /**
  * A seek this app just made. Spotify can report the old position for a moment afterwards;
  * for a few seconds, a poll that disagrees keeps our position instead of jumping back.
@@ -78,6 +82,22 @@ const SEEK_SETTLE_MS = 3_000;
 let resumeFallback: ((state: PlaybackState | null) => Omit<api.PlayRequest, "deviceId"> | null) | null = null;
 export function setResumeFallback(fn: typeof resumeFallback): void {
 	resumeFallback = fn;
+}
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A new snapshot with the parts the last one already had (the song, device, context) kept as they
+ * were, so views that show only those don't render again on every poll.
+ */
+function reuseUnchanged(prev: PlaybackState | null, next: PlaybackState | null): PlaybackState | null {
+	if (!prev || !next) return next;
+	return {
+		...next,
+		item: same(prev.item, next.item) ? prev.item : next.item,
+		device: same(prev.device, next.device) ? prev.device : next.device,
+		context: same(prev.context, next.context) ? prev.context : next.context,
+	};
 }
 
 /** Spotify applies a command a moment after accepting it: look again shortly after, twice. */
@@ -215,6 +235,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const gen = generation;
 			const seq = ++pollSeq;
 			const startedAt = Date.now();
+			pollsOut.add(seq);
 			try {
 				const state = await api.getPlaybackState();
 				// Spotify measured the position partway through the request, not when the answer
@@ -232,12 +253,18 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					else pendingSeek = null;
 				}
 				lastAppliedPoll = seq;
-				set({ state, loaded: true, issue: get().issue === "offline" ? null : get().issue });
+				set({ state: reuseUnchanged(get().state, state), loaded: true, issue: get().issue === "offline" ? null : get().issue });
 			} catch (err) {
 				if (gen !== generation) return;
 				set({ loaded: true });
 				if (err instanceof SpotifyError && err.code === "network") set({ issue: "offline" });
+			} finally {
+				pollsOut.delete(seq);
 			}
+		},
+
+		poll: async () => {
+			if (pollsOut.size === 0) await get().refresh();
 		},
 
 		refreshDevices: async () => {
@@ -410,6 +437,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		resetAll: () => {
 			generation++;
 			lastLocalChange = 0;
+			pollsOut.clear();
 			pendingSeek = null;
 			refreshTimers.forEach((t) => window.clearTimeout(t));
 			refreshTimers = [];

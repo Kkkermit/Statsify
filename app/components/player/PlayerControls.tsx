@@ -21,8 +21,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { formatDuration } from "../../lib/format";
-import { useNow } from "../../lib/hooks";
 import { liveProgress, usePlayer } from "../../player/store";
+import { useProgressTick } from "../../player/useProgressTick";
 import type { Device } from "../../spotify/types";
 import { IconButton } from "../ui/Button";
 import { Slider } from "../ui/Controls";
@@ -88,10 +88,10 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 export function ProgressBar({ className }: { className?: string }) {
 	const state = usePlayer((s) => s.state);
 	const seek = usePlayer((s) => s.seek);
-	const now = useNow(500, Boolean(state?.isPlaying));
+	useProgressTick(state);
 	const [dragging, setDragging] = useState<number | null>(null);
 	const duration = state?.item?.durationMs ?? 0;
-	const progress = dragging ?? liveProgress(state, now);
+	const progress = dragging ?? liveProgress(state);
 	return (
 		<div className={cn("flex w-full items-center gap-2 text-xs text-muted tabular-nums", className)}>
 			<span className="w-10 text-right">{formatDuration(progress)}</span>

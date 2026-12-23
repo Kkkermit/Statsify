@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
+import { useInterval, usePageVisible } from "../lib/hooks";
+import { liveProgress, usePlayer } from "./store";
 
 /**
  * Views that need a tighter playback position (lyrics) ask for faster polling while they are
@@ -17,4 +19,39 @@ export function usePollingBoost(active: boolean): void {
 
 export function usePollingBoosted(): boolean {
 	return useBoost((s) => s.count > 0);
+}
+
+/**
+ * Polls playback gently: 5 s while visible (3 s while lyrics are playing), 30 s in the background
+ * or the tray, and once more right when the song should end, so the next one shows promptly.
+ * Mounted once, in the app shell, which it never re-renders: a poll's new snapshot is read
+ * outside React.
+ */
+export function usePlaybackPolling(): void {
+	const visible = usePageVisible();
+	const boosted = usePollingBoosted();
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	useEffect(() => {
+		void usePlayer.getState().poll();
+	}, [visible]);
+	useInterval(() => void usePlayer.getState().poll(), !visible ? 30_000 : boosted && playing ? 3_000 : 5_000);
+	useEffect(() => {
+		let timer = 0;
+		const atSongEnd = () => {
+			window.clearTimeout(timer);
+			const state = usePlayer.getState().state;
+			if (!state?.isPlaying || !state.item) return;
+			const remaining = state.item.durationMs - liveProgress(state);
+			if (remaining <= 0 || remaining > 60_000) return;
+			timer = window.setTimeout(() => void usePlayer.getState().refresh(), remaining + 600);
+		};
+		atSongEnd();
+		const stop = usePlayer.subscribe((s, prev) => {
+			if (s.state !== prev.state) atSongEnd();
+		});
+		return () => {
+			stop();
+			window.clearTimeout(timer);
+		};
+	}, []);
 }

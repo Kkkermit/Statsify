@@ -85,9 +85,9 @@ export default function Immersive() {
 	// Only mounted while a view is open; the fallback covers the render in which it closes.
 	const view = useFullscreen((s) => s.view) ?? "cover";
 	const windowFullscreen = useFullscreen((s) => s.windowFullscreen);
-	const state = usePlayer((s) => s.state);
+	const track = usePlayer((s) => s.state?.item ?? null);
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const loaded = usePlayer((s) => s.loaded);
-	const track = state?.item ?? null;
 	const transparency = useSettings((s) => s.transparency);
 	// See-through, the player has no background of its own: it sits on the window's glass like the
 	// app (tinted by AlbumBackdrop with real artwork colours only), never on the stand-in greens.
@@ -156,7 +156,6 @@ export default function Immersive() {
 		return () => window.removeEventListener("keydown", onKey, true);
 	}, []);
 
-	const playing = Boolean(state?.isPlaying);
 	const lyricsTools = (
 		<Controls idle={idle} className="flex flex-wrap items-center gap-2">
 			<LyricsBadge state={lyrics} />

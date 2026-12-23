@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
-import type { Device, PlaybackState } from "../../spotify/types";
-import { DeviceList, VolumeControl } from "./PlayerControls";
+import type { Device, PlaybackState, Track } from "../../spotify/types";
+import { DeviceList, ProgressBar, VolumeControl } from "./PlayerControls";
 
 const device = (over: Partial<Device>): Device => ({
 	id: "d",
@@ -16,7 +17,24 @@ const device = (over: Partial<Device>): Device => ({
 });
 
 const { setVolume } = usePlayer.getState();
-afterEach(() => usePlayer.setState({ state: null, setVolume }));
+afterEach(() => {
+	usePlayer.setState({ state: null, setVolume });
+	vi.useRealTimers();
+});
+
+const song = (id: string, durationMs = 200_000) =>
+	({ id, uri: `spotify:track:${id}`, name: id, durationMs }) as unknown as Track;
+const playing = (progressMs: number, over: Partial<PlaybackState> = {}): PlaybackState => ({
+	device: device({ isActive: true }),
+	isPlaying: true,
+	progressMs,
+	shuffle: false,
+	repeat: "off",
+	item: song("a"),
+	context: null,
+	fetchedAt: Date.now(),
+	...over,
+});
 
 describe("DeviceList", () => {
 	it("names device types in words, not Spotify's codes", () => {
@@ -61,5 +79,25 @@ describe("VolumeControl", () => {
 		expect(setVolumeMock).toHaveBeenCalledWith(0);
 		expect(screen.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "true");
 		expect(screen.getByRole("slider", { name: "Volume" })).toHaveValue("0");
+	});
+});
+
+describe("ProgressBar", () => {
+	it("turns the second over on time, rendering once a second while playing", () => {
+		vi.useFakeTimers();
+		usePlayer.setState({ state: playing(41_600) });
+		let renders = 0;
+		render(
+			<Profiler id="progress" onRender={() => (renders += 1)}>
+				<ProgressBar />
+			</Profiler>,
+		);
+		expect(screen.getByText("0:41")).toBeInTheDocument();
+		act(() => void vi.advanceTimersByTime(410));
+		expect(screen.getByText("0:42")).toBeInTheDocument();
+		renders = 0;
+		for (let i = 0; i < 10; i++) act(() => void vi.advanceTimersByTime(500));
+		expect(screen.getByText("0:47")).toBeInTheDocument();
+		expect(renders).toBe(5);
 	});
 });

@@ -21,9 +21,20 @@ const { SpotifyError } = await import("../spotify/client");
 const { usePlayer } = await import("./store");
 
 const track = { id: "abc", uri: "spotify:track:abc", name: "Abc", durationMs: 200_000 } as unknown as Track;
-const snapshot = (progressMs: number): PlaybackState => ({ device: null, isPlaying: true, progressMs, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now() });
+const snapshot = (progressMs: number, over: Partial<PlaybackState> = {}): PlaybackState => ({ device: null, isPlaying: true, progressMs, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now(), ...over });
 const PC: Device = { id: "pc", name: "PC", type: "Computer", isActive: false, isRestricted: false, volumePercent: 50, supportsVolume: true };
 const progress = () => usePlayer.getState().state?.progressMs;
+
+/** A promise settled from outside: an answer from Spotify that arrives when the test says. */
+function later<T = void>() {
+	let resolve!: (value: T) => void;
+	let reject!: (err: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -84,5 +95,34 @@ describe("opening the Spotify app", () => {
 		await opening;
 		expect(api.getDevices).toHaveBeenCalledTimes(1);
 		expect(api.transferPlayback).not.toHaveBeenCalled();
+	});
+});
+
+describe("polling", () => {
+	it("skips a routine poll while the last one is still out", async () => {
+		const answer = later<PlaybackState | null>();
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(answer.promise);
+		const first = usePlayer.getState().poll();
+		await usePlayer.getState().poll();
+		expect(api.getPlaybackState).toHaveBeenCalledTimes(1);
+		answer.resolve(snapshot(30_000));
+		await first;
+		await usePlayer.getState().poll();
+		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the song, device and context it already had, so views of them don't render again", async () => {
+		const poll = () => snapshot(30_000, { device: { ...PC, isActive: true }, context: { type: "playlist", uri: "spotify:playlist:p" } });
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(poll()).mockResolvedValueOnce(poll()).mockResolvedValueOnce(snapshot(1_000, { item: { ...track, uri: "spotify:track:next" } }));
+		await usePlayer.getState().refresh();
+		const first = usePlayer.getState().state!;
+		await usePlayer.getState().refresh();
+		const second = usePlayer.getState().state!;
+		expect(second).not.toBe(first);
+		expect(second.item).toBe(first.item);
+		expect(second.device).toBe(first.device);
+		expect(second.context).toBe(first.context);
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state!.item?.uri).toBe("spotify:track:next");
 	});
 });

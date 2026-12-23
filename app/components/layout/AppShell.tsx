@@ -5,7 +5,7 @@ import { syncRecentPlays } from "../../history/sync";
 import { cn } from "../../lib/cn";
 import { useInterval, usePageVisible } from "../../lib/hooks";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
-import { usePollingBoosted } from "../../player/polling";
+import { usePlaybackPolling } from "../../player/polling";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { once, preloadLikelyPages } from "../../routes";
@@ -46,26 +46,6 @@ function usePreloadPlayer() {
 		else window.addEventListener("load", load, { once: true });
 		return () => window.removeEventListener("load", load);
 	}, []);
-}
-
-/** Polls playback gently: 5 s while visible (3 s while lyrics are playing), 30 s in the background. */
-function usePlaybackPolling() {
-	const visible = usePageVisible();
-	const boosted = usePollingBoosted();
-	const refresh = usePlayer((s) => s.refresh);
-	const state = usePlayer((s) => s.state);
-	useEffect(() => {
-		void refresh();
-	}, [refresh, visible]);
-	useInterval(() => void refresh(), !visible ? 30000 : boosted && state?.isPlaying ? 3000 : 5000);
-	// Refresh right when the current track should end, so the next one shows promptly.
-	useEffect(() => {
-		if (!state?.isPlaying || !state.item) return;
-		const remaining = state.item.durationMs - state.progressMs - (Date.now() - state.fetchedAt);
-		if (remaining <= 0 || remaining > 60_000) return;
-		const id = window.setTimeout(() => void refresh(), remaining + 600);
-		return () => window.clearTimeout(id);
-	}, [state, refresh]);
 }
 
 /** How often recently played is saved while the app runs, visible or in the tray. */
