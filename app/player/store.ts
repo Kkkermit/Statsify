@@ -9,7 +9,7 @@ import { create } from "zustand";
 import { errorMessage } from "../lib/errors";
 import { announce, toast, useToasts } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
-import { useAuth } from "../spotify/auth";
+import { AuthError, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
 import type { Device, PlaybackState, PlayerAction, RepeatState, Track } from "../spotify/types";
@@ -256,7 +256,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 	 * whether its state is what the command wanted, and then nothing is said.
 	 */
 	async function failed(err: unknown, gen: number, already?: (state: PlaybackState | null) => boolean): Promise<boolean> {
-		if (gen !== generation) return false;
+		// A command cut short by a sign-out or a switch of account: nothing to say to the next one.
+		if (gen !== generation || (err instanceof AuthError && err.code === "cancelled")) return false;
 		// The local change didn't happen, so no poll is too old to show any more.
 		lastLocalChange = 0;
 		const code = err instanceof SpotifyError ? err.code : null;
@@ -271,11 +272,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		if (code === "premium_required") set({ issue: "premium" });
 		else if (code === "no_active_device") set({ issue: "no_device" });
 		else if (code === "network") set({ issue: "offline" });
-		else if (code === "rate_limited") {
+		else {
 			const { title, detail } = errorMessage(err);
 			errorToast(title, detail);
-		} else if (err instanceof SpotifyError) errorToast("Spotify couldn't do that", err.message);
-		else errorToast("Something went wrong", err instanceof Error ? err.message : undefined);
+		}
 		void get().refresh();
 		return false;
 	}

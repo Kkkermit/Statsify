@@ -353,8 +353,12 @@ test.describe("Previous", () => {
 		await previous(page).click();
 		await expect.poll(() => seeksToStart(log)).toBe(2);
 		expect(skipsBack(log)).toBe(0);
-		await expect(page.getByRole("status").filter({ hasText: /isn't available|couldn't do that/i })).toHaveCount(0);
-		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+		await expect(
+			page.getByRole("status").filter({ hasText: /isn't available|had a problem|didn't allow/i }),
+		).toHaveCount(0);
+		await expect(
+			page.getByText(/isn't available on this device|Spotify had a problem|Spotify didn't allow this/i),
+		).toHaveCount(0);
 	});
 
 	test("starts the song again when Spotify refuses a skip back it didn't warn about", async ({ page }) => {
@@ -368,7 +372,9 @@ test.describe("Previous", () => {
 		await previous(page).click();
 		await expect.poll(() => skipsBack(log)).toBe(1);
 		await expect.poll(() => log.position()).toBe(0);
-		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+		await expect(
+			page.getByText(/isn't available on this device|Spotify had a problem|Spotify didn't allow this/i),
+		).toHaveCount(0);
 	});
 
 	test("goes back a song from the start of the second one", async ({ page }) => {
@@ -380,7 +386,9 @@ test.describe("Previous", () => {
 		await previous(page).click();
 		await expect.poll(() => skipsBack(log)).toBe(1);
 		expect(seeksToStart(log)).toBe(0);
-		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+		await expect(
+			page.getByText(/isn't available on this device|Spotify had a problem|Spotify didn't allow this/i),
+		).toHaveCount(0);
 	});
 });
 
@@ -391,7 +399,11 @@ test.describe("Controls Spotify may refuse", () => {
 	const noErrorToast = async (page: Page) => {
 		await page.waitForTimeout(300);
 		expect(
-			await page.getByText(/isn't available on this device|Spotify couldn't do that|Something went wrong/i).count(),
+			await page
+				.getByText(
+					/isn't available on this device|Spotify had a problem|Spotify didn't allow this|Something went wrong/i,
+				)
+				.count(),
 		).toBe(0);
 	};
 	const lastIndex = (log: MockLog, match: (r: MockLog["requests"][number]) => boolean) =>
@@ -402,8 +414,15 @@ test.describe("Controls Spotify may refuse", () => {
 		await page.goto("/");
 		await button(page, "Play").click();
 		await expect(button(page, "Pause")).toBeVisible();
-		// Paused on a phone between two polls: this window still shows it playing.
-		await page.evaluate(() => fetch("https://api.spotify.com/v1/me/player/pause", { method: "PUT" }));
+		// Paused on a phone a moment before this window's press, between two of its polls.
+		await page.route(
+			"https://api.spotify.com/v1/me/player/pause**",
+			async (route) => {
+				log.setPlaying(false);
+				await route.fallback();
+			},
+			{ times: 1 },
+		);
 		await button(page, "Pause").click();
 		// Spotify refuses (it's paused already), and the player looks again.
 		const pauses = () => lastIndex(log, (r) => r.path.startsWith("/me/player/pause"));
