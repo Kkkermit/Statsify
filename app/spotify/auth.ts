@@ -187,6 +187,11 @@ export class AuthError extends Error {
 	}
 }
 
+/** Whether a failed sign-in may come from a wrong Client ID: not when Spotify failed or was out of reach. */
+export function mayBeClientId(err: unknown): boolean {
+	return !(err instanceof AuthError && (err.code === "network" || err.code === "unavailable"));
+}
+
 async function prepareAuthorizeUrl(id: string, redirectUri: string, state = randomString(32, ALPHANUMERIC)): Promise<string> {
 	const verifier = randomString(64);
 	const pending: PendingLogin = { verifier, state, redirectUri, createdAt: Date.now() };
@@ -241,7 +246,7 @@ async function startLogin(): Promise<void> {
 		// Cancelling (or failing) returns to where the user was: demo stays demo, a signed-in
 		// user switching accounts stays signed in.
 		const restore = previous === "demo" || (previous === "signed-in" && useAuth.getState().tokens) ? previous : "signed-out";
-		useAuth.setState({ status: restore, error: cancelled ? null : err instanceof Error ? err.message : String(err), signInFailed: !cancelled });
+		useAuth.setState({ status: restore, error: cancelled ? null : err instanceof Error ? err.message : String(err), signInFailed: !cancelled && mayBeClientId(err) });
 		// The listener has stopped, so this sign-in can't finish: don't report it as abandoned later.
 		removeKey(PENDING_KEY);
 		// The saved copy may have put back a sign-in while this one waited (read late after a

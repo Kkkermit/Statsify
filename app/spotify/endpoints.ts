@@ -96,10 +96,12 @@ export async function getPlaylistItems(
 	options: { signal?: AbortSignal; onProgress?: OnProgress<PlaylistItem>; max?: number } = {},
 ): Promise<PlaylistItem[]> {
 	const safeId = encodeURIComponent(id);
+	const session = currentSession();
 	const run = async (path: string) => {
 		const rows = normalising(N.playlistItem, options.onProgress);
 		const { items } = await collectPages<Raw>(`${path}?limit=50&additional_types=track,episode`, {
 			signal: options.signal,
+			session,
 			max: options.max ?? 10_000,
 			concurrency: PAGES_AT_ONCE,
 			onPage: rows.onPage,
@@ -172,9 +174,10 @@ export async function removeFromLibrary(uris: string[]): Promise<void> {
 
 /** Whether each URI is in the user's library (for a song: in Liked Songs), in the same order. */
 export async function libraryContains(uris: string[]): Promise<boolean[]> {
+	const session = currentSession();
 	const out: boolean[] = [];
 	for (const batch of batches(uris, LIBRARY_BATCH)) {
-		const answer = await spotify<unknown>("/me/library/contains", { query: { uris: batch.join(",") } });
+		const answer = await spotify<unknown>("/me/library/contains", { query: { uris: batch.join(",") }, session });
 		// One boolean per URI. Anything else is no answer at all: guessing "not saved" would offer
 		// to save a song that may already be there.
 		if (!Array.isArray(answer) || answer.length !== batch.length) throw new Error("Spotify sent an unexpected answer about your library.");
@@ -215,10 +218,11 @@ export async function getSavedAlbums(): Promise<SavedAlbum[]> {
 }
 
 export async function getFollowedArtists(): Promise<Artist[]> {
+	const session = currentSession();
 	const out: Artist[] = [];
 	let after: string | undefined;
 	for (let i = 0; i < 20; i++) {
-		const data = await spotify<Raw>("/me/following", { query: { type: "artist", limit: 50, after } });
+		const data = await spotify<Raw>("/me/following", { query: { type: "artist", limit: 50, after }, session });
 		const page = data?.artists;
 		const items = entries(page?.items);
 		if (!items.length) break;
@@ -239,11 +243,12 @@ export async function getArtist(id: string): Promise<Artist> {
 
 export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
 	const base = `/artists/${encodeURIComponent(id)}/albums?include_groups=album,single`;
+	const session = currentSession();
 	// Development Mode caps this endpoint's page size (20 is refused with "Invalid limit"), so
 	// page through in tens, and in fives if even that is refused.
 	for (const limit of [10, 5]) {
 		try {
-			const { items } = await collectPages<Raw>(`${base}&limit=${limit}`, { max: 50 });
+			const { items } = await collectPages<Raw>(`${base}&limit=${limit}`, { max: 50, session });
 			const albums = new Map<string, AlbumRef>();
 			for (const album of items.map(N.albumRef)) if (album.id && !albums.has(album.id)) albums.set(album.id, album);
 			return [...albums.values()];
@@ -258,17 +263,18 @@ export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
 const ALBUM_TRACKS_MAX = 1000;
 
 export async function getAlbum(id: string): Promise<Album> {
+	const session = currentSession();
 	const raw = await spotify<Raw>(`/albums/${encodeURIComponent(id)}`);
 	const album = N.album(raw);
 	// The album carries its first 50 tracks; the rest are paged from `tracks.next`.
 	const next: unknown = raw?.tracks?.next;
 	if (typeof next === "string" && next && album.tracks.length) {
 		const max = ALBUM_TRACKS_MAX - album.tracks.length;
-		const { items } = await collectPages<Raw>(next, { max }).catch((err: unknown) => {
+		const { items } = await collectPages<Raw>(next, { max, session }).catch((err: unknown) => {
 			// Development Mode refuses larger pages on some endpoints (see getArtistAlbums), and the
 			// link asks for the size the album came with: ask in tens instead.
 			if (!(err instanceof SpotifyError && err.status === 400 && /limit/i.test(err.message))) throw err;
-			return collectPages<Raw>(next.replace(/([?&]limit=)\d+/, "$110"), { max });
+			return collectPages<Raw>(next.replace(/([?&]limit=)\d+/, "$110"), { max, session });
 		});
 		const ref = N.albumRef(raw);
 		album.tracks.push(...compact(items.map((t) => N.track(t, ref))));

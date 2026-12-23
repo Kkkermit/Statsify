@@ -353,6 +353,75 @@ describe("auth across tabs", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
+	it("a request told to wait just as another account signs in gives up at once, and the next account's requests don't wait for it", async () => {
+		signedInWith(tokens(1));
+		const fetchMock = vi
+			.fn()
+			.mockImplementationOnce(async () => {
+				otherTab("ss.auth", tokens(5, "L2"));
+				return new Response("", { status: 429, headers: { "Retry-After": "20" } });
+			})
+			.mockImplementation(async () => json({ ok: true }));
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(within(500, spotify("/me/top/tracks"))).rejects.toMatchObject({ code: "cancelled" });
+		await expect(within(500, spotify("/me"))).resolves.toEqual({ ok: true });
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("a wait Spotify asks of the previous account's request doesn't lift the one it asked of the next account", async () => {
+		vi.useFakeTimers();
+		try {
+			signedInWith(tokens(1));
+			let answerFirst: (response: Response) => void = () => undefined;
+			const fetchMock = vi
+				.fn()
+				.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerFirst = resolve)))
+				.mockImplementationOnce(async () => new Response("", { status: 429, headers: { "Retry-After": "2" } }))
+				.mockImplementation(async () => json({ ok: true }));
+			vi.stubGlobal("fetch", fetchMock);
+			const stale = spotify("/me/top/tracks").catch((e: unknown) => e);
+			await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+			otherTab("ss.auth", tokens(5, "L2"));
+			const held = spotify("/me/top/artists");
+			await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+			answerFirst(new Response("", { status: 429, headers: { "Retry-After": "0" } }));
+			await vi.advanceTimersByTimeAsync(10);
+			const next = spotify("/me");
+			await vi.advanceTimersByTimeAsync(1500);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(600);
+			await expect(Promise.all([held, next])).resolves.toEqual([{ ok: true }, { ok: true }]);
+			expect(await stale).toMatchObject({ code: "cancelled" });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("a 401 answered after another account signed in doesn't refresh that account's token", async () => {
+		signedInWith(tokens(1));
+		const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+			if (String(url).startsWith("https://accounts.spotify.com")) return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
+			otherTab("ss.auth", tokens(5, "L2"));
+			return json({ error: { status: 401, message: "The access token expired" } }, { status: 401 });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(spotify("/me")).rejects.toMatchObject({ code: "cancelled" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(useAuth.getState().tokens?.refreshToken).toBe("refresh-5");
+	});
+
+	it("a read tried again after a dropped connection doesn't refresh the token of an account that signed in meanwhile", async () => {
+		signedInWith(tokens(1));
+		const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+			if (String(url).startsWith("https://accounts.spotify.com")) return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
+			otherTab("ss.auth", tokens(5, "L2", -1000));
+			throw new TypeError("Failed to fetch");
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(spotify("/me")).rejects.toMatchObject({ code: "cancelled" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
 	it("a list being paged stops when another account signs in, instead of reading that account's pages", async () => {
 		signedInWith(tokens(1));
 		let page = 0;

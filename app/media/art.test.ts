@@ -135,3 +135,43 @@ describe("lookups that fail", () => {
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(2));
 	});
 });
+
+describe("lookups waiting their turn", () => {
+	const ids = ["1111111111111111111111", "2222222222222222222222", "3333333333333333333333", "4444444444444444444444"];
+	const row = (id: string) => renderHook(() => useArt({ kind: "track", uri: `spotify:track:${id}` }));
+
+	/** Four rows on screen: three lookups out (answered with `answer`), the fourth waiting. */
+	async function fourRows() {
+		const answers: (() => void)[] = [];
+		vi.mocked(api.getTrack).mockImplementation(() => new Promise<null>((resolve) => answers.push(() => resolve(null))));
+		const rows = ids.map(row);
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(3));
+		return { rows, answer: () => answers.forEach((a) => a()) };
+	}
+
+	/** Another account signs in (in another tab), and the last one's rows go. */
+	async function switchAccounts(rows: { unmount: () => void }[]) {
+		const { followStoredSession } = await import("../spotify/auth");
+		for (const r of rows) r.unmount();
+		localStorage.setItem("ss.auth", JSON.stringify({ accessToken: "b", refreshToken: "rb", expiresAt: Date.now() + 3_600_000, scope: "", login: "other" }));
+		followStoredSession();
+	}
+
+	it("aren't asked for once their session has ended", async () => {
+		const { rows, answer } = await fourRows();
+		await switchAccounts(rows);
+		answer();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(api.getTrack).toHaveBeenCalledTimes(3);
+	});
+
+	it("don't hold up the same picture for the next session's rows", async () => {
+		const { rows, answer } = await fourRows();
+		await switchAccounts(rows);
+		resetArtSession();
+		row(ids[3]);
+		answer();
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
+		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3]);
+	});
+});

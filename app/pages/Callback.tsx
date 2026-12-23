@@ -4,7 +4,7 @@ import { Logo } from "../components/brand/Logo";
 import { ButtonLink } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Feedback";
 import { useDocumentTitle } from "../lib/hooks";
-import { completeLogin } from "../spotify/auth";
+import { completeLogin, mayBeClientId } from "../spotify/auth";
 
 // The authorisation code is single-use; guard against React StrictMode's double effect.
 let handledUrl: string | null = null;
@@ -14,7 +14,7 @@ let inflight: Promise<void> | null = null;
 export default function Callback() {
 	useDocumentTitle("Signing in");
 	const navigate = useNavigate();
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<{ message: string; clientId: boolean } | null>(null);
 
 	useEffect(() => {
 		const url = window.location.href;
@@ -25,7 +25,7 @@ export default function Callback() {
 		let active = true;
 		inflight
 			?.then(() => active && navigate("/", { replace: true }))
-			.catch((err: unknown) => active && setError(err instanceof Error ? err.message : String(err)));
+			.catch((err: unknown) => active && setError({ message: err instanceof Error ? err.message : String(err), clientId: mayBeClientId(err) }));
 		return () => {
 			active = false;
 		};
@@ -39,13 +39,15 @@ export default function Callback() {
 					<>
 						<h1 className="text-2xl font-bold">Sign-in didn't finish</h1>
 						<p role="alert" className="text-muted">
-							{error}
+							{error.message}
 						</p>
 						<div className="flex flex-wrap justify-center gap-3">
 							<ButtonLink to="/">Back to start</ButtonLink>
-							<ButtonLink to="/setup" state={{ editClientId: true }} variant="outline">
-								Check your Client ID
-							</ButtonLink>
+							{error.clientId ? (
+								<ButtonLink to="/setup" state={{ editClientId: true }} variant="outline">
+									Check your Client ID
+								</ButtonLink>
+							) : null}
 						</div>
 					</>
 				) : (

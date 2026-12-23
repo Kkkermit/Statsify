@@ -215,6 +215,8 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 	for (;;) {
 		attempt += 1;
 		await waitForQuiet(session, options.signal);
+		// Before the token: a retry must not refresh the next session's.
+		stillCurrent();
 		const token = await bearer();
 		stillCurrent();
 		let response: Response;
@@ -243,6 +245,9 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		} finally {
 			deadline.clear();
 		}
+		// A refresh, a wait (which would hold the next session's requests) or another try would all
+		// be for a session that has ended.
+		if (!response.ok) stillCurrent();
 
 		if (response.status === 401 && !refreshed) {
 			refreshed = true;
@@ -287,6 +292,8 @@ interface RawPage<T> {
 export interface CollectOptions<T> {
 	max?: number;
 	signal?: AbortSignal;
+	/** The session the list belongs to (see `RequestOptions`): by default, the one it is started in. */
+	session?: number;
 	/**
 	 * Pages in flight at once, after the first has given the total. Spotify's pages hold 50 at most,
 	 * so a 10,000-song playlist is 200 requests, a minute one at a time; a few at a time stays well
@@ -302,7 +309,7 @@ export interface CollectOptions<T> {
  * a bounded list, ask for the rest by offset `concurrency` pages at a time (`collectRest`).
  */
 export async function collectPages<T>(firstPath: string, options: CollectOptions<T> = {}): Promise<{ items: T[]; total: number | null }> {
-	const session = currentSession();
+	const session = options.session ?? currentSession();
 	const max = options.max ?? Number.POSITIVE_INFINITY;
 	const items: T[] = [];
 	let next: string | null = firstPath;

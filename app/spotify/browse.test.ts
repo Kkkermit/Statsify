@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettings } from "../settings/store";
-import { signOut, useAuth } from "./auth";
-import { getAlbum, getFollowedArtists, getRecentlyPlayed, getTopArtists, getTopTracks, search } from "./endpoints";
+import { followStoredSession, signOut, useAuth } from "./auth";
+import {
+	getAlbum,
+	getArtistAlbums,
+	getFollowedArtists,
+	getPlaylistItems,
+	getRecentlyPlayed,
+	getTopArtists,
+	getTopTracks,
+	libraryContains,
+	search,
+} from "./endpoints";
 import * as N from "./normalize";
 
 const json = (body: unknown) =>
@@ -184,5 +194,91 @@ describe("normalisers against hostile JSON", () => {
 		expect(
 			N.track({ id: "t", name: "T", artists: [null, { id: "a", name: "A" }] })?.artists.map((a) => a.name),
 		).toEqual(["A"]);
+	});
+});
+
+describe("a session that ends between one request and the next", () => {
+	/** Another account signs in (in another tab) while the first request is out. */
+	function switchAccounts() {
+		localStorage.setItem(
+			"ss.auth",
+			JSON.stringify({
+				accessToken: "b",
+				refreshToken: "rb",
+				expiresAt: Date.now() + 3_600_000,
+				scope: "",
+				login: "other",
+			}),
+		);
+		followStoredSession();
+	}
+
+	/** Answers the first request (switching accounts as it does), then whatever `by` says. */
+	function firstSwitches(first: () => Response, by: (path: string) => unknown = () => ({ items: [], next: null })) {
+		const tokens: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				tokens.push(String((init?.headers as Record<string, string>)?.Authorization));
+				if (tokens.length === 1) {
+					switchAccounts();
+					return first();
+				}
+				const url = new URL(String(input));
+				return json(by(url.pathname.replace(/^\/v1/, "") + url.search));
+			}),
+		);
+		return tokens;
+	}
+
+	const refused = (status: number, message: string) =>
+		new Response(JSON.stringify({ error: { status, message } }), { status });
+
+	it("asks for no more of an album's tracks under the next account", async () => {
+		const tokens = firstSwitches(() =>
+			json({
+				id: "box",
+				name: "Box set",
+				tracks: { items: [rawTrack(1)], next: "https://api.spotify.com/v1/albums/box/tracks?offset=1&limit=1" },
+			}),
+		);
+		await expect(getAlbum("box")).rejects.toMatchObject({ code: "cancelled" });
+		expect(tokens).toEqual(["Bearer a"]);
+	});
+
+	it("asks for no smaller page of an artist's albums under the next account", async () => {
+		const tokens = firstSwitches(() => refused(400, "Invalid limit"));
+		await expect(getArtistAlbums("a1")).rejects.toMatchObject({ code: "cancelled" });
+		expect(tokens).toEqual(["Bearer a"]);
+	});
+
+	it("asks for no more followed artists under the next account", async () => {
+		const tokens = firstSwitches(() =>
+			json({
+				artists: {
+					items: [{ id: "a1", name: "One" }],
+					next: "https://api.spotify.com/v1/me/following?type=artist&after=a1",
+					cursors: { after: "a1" },
+				},
+			}),
+		);
+		await expect(getFollowedArtists()).rejects.toMatchObject({ code: "cancelled" });
+		expect(tokens).toEqual(["Bearer a"]);
+	});
+
+	it("tries no legacy playlist path under the next account", async () => {
+		const tokens = firstSwitches(() => refused(404, "Service not found"));
+		await expect(getPlaylistItems("p1")).rejects.toMatchObject({ code: "cancelled" });
+		expect(tokens).toEqual(["Bearer a"]);
+	});
+
+	it("checks no further batch of songs under the next account", async () => {
+		const uris = Array.from({ length: 41 }, (_, i) => `spotify:track:t${i}`);
+		const tokens = firstSwitches(
+			() => json(uris.slice(0, 40).map(() => true)),
+			() => [true],
+		);
+		await expect(libraryContains(uris)).rejects.toMatchObject({ code: "cancelled" });
+		expect(tokens).toEqual(["Bearer a"]);
 	});
 });
