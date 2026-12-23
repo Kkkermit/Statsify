@@ -25,23 +25,26 @@ type Raw = any;
 
 const compact = <T>(arr: (T | null | undefined)[]): T[] => arr.filter((x): x is T => x != null);
 
+/** The entries of a list Spotify sent, nulls left out; anything but a list reads as empty. */
+const entries = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter((x) => x != null) : []);
+
 export async function getMe(): Promise<User> {
 	return N.user(await spotify("/me"));
 }
 
 export async function getTopTracks(range: TimeRange): Promise<Track[]> {
 	const data = await spotify<Raw>("/me/top/tracks", { query: { time_range: range, limit: 50 } });
-	return compact((data?.items ?? []).map((t: Raw) => N.track(t)));
+	return compact(entries(data?.items).map((t) => N.track(t)));
 }
 
 export async function getTopArtists(range: TimeRange): Promise<Artist[]> {
 	const data = await spotify<Raw>("/me/top/artists", { query: { time_range: range, limit: 50 } });
-	return (data?.items ?? []).map(N.artist);
+	return entries(data?.items).map(N.artist);
 }
 
 export async function getRecentlyPlayed(): Promise<RecentPlay[]> {
 	const data = await spotify<Raw>("/me/player/recently-played", { query: { limit: 50 } });
-	return compact((data?.items ?? []).map(N.recentPlay));
+	return compact(entries(data?.items).map(N.recentPlay));
 }
 
 export async function getMyPlaylists(): Promise<Playlist[]> {
@@ -172,8 +175,9 @@ export async function getFollowedArtists(): Promise<Artist[]> {
 	for (let i = 0; i < 20; i++) {
 		const data = await spotify<Raw>("/me/following", { query: { type: "artist", limit: 50, after } });
 		const page = data?.artists;
-		if (!page?.items?.length) break;
-		out.push(...page.items.map(N.artist));
+		const items = entries(page?.items);
+		if (!items.length) break;
+		out.push(...items.map(N.artist));
 		after = page.cursors?.after;
 		if (!after || !page.next) break;
 	}
@@ -225,10 +229,10 @@ export async function search(q: string, signal?: AbortSignal): Promise<SearchRes
 	// Development Mode apps are capped at 10 results per type.
 	const data = await spotify<Raw>("/search", { query: { q, type: "track,artist,album,playlist", limit: 10 }, signal });
 	return {
-		tracks: compact((data?.tracks?.items ?? []).map((t: Raw) => N.track(t))),
-		artists: (data?.artists?.items ?? []).filter(Boolean).map(N.artist),
-		albums: (data?.albums?.items ?? []).filter(Boolean).map(N.albumRef),
-		playlists: (data?.playlists?.items ?? []).filter(Boolean).map(N.playlist),
+		tracks: compact(entries(data?.tracks?.items).map((t) => N.track(t))),
+		artists: entries(data?.artists?.items).map(N.artist),
+		albums: entries(data?.albums?.items).map(N.albumRef),
+		playlists: entries(data?.playlists?.items).map(N.playlist),
 	};
 }
 
@@ -239,7 +243,7 @@ export async function getPlaybackState(): Promise<PlaybackState | null> {
 
 export async function getDevices(): Promise<Device[]> {
 	const data = await spotify<Raw>("/me/player/devices");
-	return (data?.devices ?? []).map(N.device);
+	return entries(data?.devices).map(N.device);
 }
 
 export async function getQueue(): Promise<Queue> {

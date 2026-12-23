@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettings } from "../settings/store";
 import { signOut, useAuth } from "./auth";
-import { getAlbum } from "./endpoints";
+import { getAlbum, getFollowedArtists, getRecentlyPlayed, getTopArtists, getTopTracks, search } from "./endpoints";
+import * as N from "./normalize";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
@@ -42,5 +43,76 @@ describe("albums", () => {
 		expect(album.tracks).toHaveLength(80);
 		expect(album.tracks[79]).toMatchObject({ name: "Track 80", trackNumber: 80, album: { id: "box", name: "Box set" } });
 		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("lists Spotify sends with holes in them", () => {
+	it("leaves out null entries and reads anything but a list as empty, in every list", async () => {
+		const mangled = { items: [null, rawTrack(1), null] };
+		answer((path) => {
+			if (path.startsWith("/me/top/artists")) return { items: [null, { id: "a1", name: "One" }] };
+			if (path.startsWith("/me/top/tracks")) return { items: "not a list" };
+			if (path.startsWith("/me/player/recently-played")) return { items: [null, { track: rawTrack(1), played_at: "2026-01-01T00:00:00Z" }] };
+			if (path.startsWith("/me/following")) return { artists: { items: [null, { id: "a2", name: "Two" }], next: null } };
+			return { tracks: mangled, artists: { items: { 0: "x" } }, albums: null, playlists: { items: [null] } };
+		});
+		expect((await getTopArtists("short_term")).map((a) => a.name)).toEqual(["One"]);
+		expect(await getTopTracks("short_term")).toEqual([]);
+		expect(await getRecentlyPlayed()).toHaveLength(1);
+		expect((await getFollowedArtists()).map((a) => a.name)).toEqual(["Two"]);
+		expect(await search("x")).toMatchObject({ tracks: [{ id: "t1" }], artists: [], albums: [], playlists: [] });
+	});
+});
+
+describe("normalisers against hostile JSON", () => {
+	const junk: unknown[] = [null, undefined, 0, -1, Number.NaN, "", "x".repeat(100_000), [], {}, [null], { length: 3 }, true];
+	const nested = (v: unknown) => ({
+		id: v,
+		name: v,
+		uri: v,
+		type: v,
+		images: [v, { url: v, width: v }],
+		artists: [v, { id: v, name: v }],
+		album: v,
+		genres: [v, "rock", "rock"],
+		tracks: { items: [v, {}], total: v },
+		items: v,
+		owner: v,
+		show: v,
+		release_date: v,
+		duration_ms: v,
+		followers: v,
+		played_at: v,
+		track: v,
+		item: v,
+	});
+
+	it("never throws, and gives every field the type the UI expects", () => {
+		for (const v of [...junk, ...junk.map(nested)]) {
+			const t = N.track(v);
+			if (t) {
+				expect(typeof t.name).toBe("string");
+				expect(t.artists.every((a) => typeof a.name === "string")).toBe(true);
+				expect(t.album.images.every((img) => typeof img.url === "string")).toBe(true);
+				expect(Number.isFinite(t.durationMs)).toBe(true);
+			}
+			const a = N.artist(v);
+			expect(a.genres.every((g) => typeof g === "string" && g)).toBe(true);
+			expect(new Set(a.genres).size).toBe(a.genres.length);
+			const al = N.album(v);
+			expect(al.tracks.every((x) => typeof x.id === "string")).toBe(true);
+			expect(al.artists.every((x) => typeof x.name === "string")).toBe(true);
+			expect(typeof N.playlist(v).name).toBe("string");
+			expect(typeof N.user(v).displayName).toBe("string");
+			N.playlistItem(v);
+			N.recentPlay(v);
+			N.device(v);
+			N.playbackState(v);
+			N.queue(v);
+		}
+	});
+
+	it("leaves out artists that are null instead of naming them Unknown artist", () => {
+		expect(N.track({ id: "t", name: "T", artists: [null, { id: "a", name: "A" }] })?.artists.map((a) => a.name)).toEqual(["A"]);
 	});
 });
