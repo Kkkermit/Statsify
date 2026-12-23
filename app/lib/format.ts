@@ -25,23 +25,47 @@ export function formatDuration(ms: number): string {
 	return hours > 0 ? `${hours}:${minutes.toString().padStart(2, "0")}:${ss}` : `${minutes}:${ss}`;
 }
 
-/** Listening time in words: "45 min", "3 h 12 min", "2 d 4 h" */
+/** Listening time in words: "< 1 min", "45 min", "3 h 12 min", "2 d 4 h", "1,204 d" */
 export function formatListening(ms: number): string {
+	if (!(ms > 0)) return "0 min";
 	const minutes = Math.round(ms / 60000);
+	// A 20 s skip is some listening, not none.
+	if (minutes < 1) return "< 1 min";
 	if (minutes < 60) return `${minutes} min`;
 	const hours = Math.floor(minutes / 60);
 	const restMinutes = minutes % 60;
 	if (hours < 48) return restMinutes ? `${hours} h ${restMinutes} min` : `${hours} h`;
-	const days = Math.floor(hours / 24);
+	const days = formatNumber(Math.floor(hours / 24));
 	const restHours = hours % 24;
 	return restHours ? `${days} d ${restHours} h` : `${days} d`;
 }
 
+/**
+ * Whole percentages of the parts of a total that add up to exactly 100 (largest remainder), for
+ * parts shown side by side: rounding each alone turns 87.5 % and 12.5 % into 88 % and 13 %.
+ */
+export function wholePercents(values: number[]): number[] {
+	const parts = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
+	const total = parts.reduce((a, b) => a + b, 0);
+	if (!total) return parts.map(() => 0);
+	const exact = parts.map((v) => (v / total) * 100);
+	const out = exact.map(Math.floor);
+	const order = exact.map((_, i) => i).sort((a, b) => exact[b] - out[b] - (exact[a] - out[a]) || a - b);
+	let left = 100 - out.reduce((a, b) => a + b, 0);
+	for (const i of order) {
+		if (left-- <= 0) break;
+		out[i]++;
+	}
+	return out;
+}
+
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
+/** How long ago something happened. A time ahead of the clock (a device clock running slow) is "now". */
 export function formatRelative(date: Date | number, now = Date.now()): string {
 	const t = typeof date === "number" ? date : date.getTime();
-	const diffSec = Math.round((t - now) / 1000);
+	if (!Number.isFinite(t)) return "";
+	const diffSec = Math.min(0, Math.round((t - now) / 1000));
 	const abs = Math.abs(diffSec);
 	if (abs < 60) return rtf.format(diffSec, "second");
 	if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
@@ -52,6 +76,7 @@ export function formatRelative(date: Date | number, now = Date.now()): string {
 
 /** How long ago, in words that stay useful for old dates: "3 days ago", "5 months ago", "2 years ago". */
 export function formatAgo(t: number, now = Date.now()): string {
+	if (!Number.isFinite(t)) return "";
 	const days = Math.floor((now - t) / 86_400_000);
 	if (days < 7) return formatRelative(t, now);
 	if (days < 60) return rtf.format(-Math.round(days / 7), "week");
@@ -62,7 +87,9 @@ export function formatAgo(t: number, now = Date.now()): string {
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
+/** A date in the user's locale; "" for an invalid one (Intl throws on those, and times come from outside). */
 export function formatDate(date: Date | number, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
+	if (!Number.isFinite(typeof date === "number" ? date : date.getTime())) return "";
 	// Building a formatter is slow next to using one; lists and calendars format hundreds of dates.
 	const key = JSON.stringify(opts);
 	let f = dateFormats.get(key);
@@ -104,8 +131,9 @@ export function greeting(): string {
 	return "Good evening";
 }
 
-export function pluralize(n: number, one: string): string {
-	return `${formatNumber(n)} ${n === 1 ? one : `${one}s`}`;
+/** "1 play", "2 plays", "12.9K plays" (with `formatCompact`). */
+export function pluralize(n: number, one: string, format: (n: number) => string = formatNumber): string {
+	return `${format(n)} ${Math.round(n) === 1 ? one : `${one}s`}`;
 }
 
 export const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

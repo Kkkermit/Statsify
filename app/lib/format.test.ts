@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPeriod } from "./format";
+import { dayLabel, formatAgo, formatCompact, formatDate, formatListening, formatPeriod, formatRelative, pluralize, wholePercents } from "./format";
 
 const local = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
 
@@ -16,5 +16,56 @@ describe("period names", () => {
 		expect(span).toMatch(/2.*–.*29/);
 		expect(formatPeriod({ from: local(2026, 2, 2), to: local(2026, 2, 3) }, "Custom")).not.toContain("–");
 		expect(formatPeriod({}, "All time")).toBe("All time");
+	});
+});
+
+describe("listening time", () => {
+	it("says when there was some listening, however little", () => {
+		expect(formatListening(0)).toBe("0 min");
+		expect(formatListening(20_000)).toBe("< 1 min");
+		expect(formatListening(30_000)).toBe("1 min");
+		expect(formatListening(Number.NaN)).toBe("0 min");
+		expect(formatListening(47 * 3_600_000 + 59 * 60_000)).toBe("47 h 59 min");
+		expect(formatListening(48 * 3_600_000)).toBe("2 d");
+	});
+
+	it("groups the digits of a lifetime's days", () => {
+		expect(formatListening(1_204 * 86_400_000 + 3 * 3_600_000)).toBe(`${(1_204).toLocaleString()} d 3 h`);
+	});
+});
+
+describe("counts in words", () => {
+	it("uses the singular for one only", () => {
+		expect(pluralize(0, "play")).toBe("0 plays");
+		expect(pluralize(1, "play")).toBe("1 play");
+		expect(pluralize(2, "stream")).toBe("2 streams");
+		expect(pluralize(1_000, "minute")).toBe(`${(1_000).toLocaleString()} minutes`);
+		expect(pluralize(12_900, "play", formatCompact)).toBe(`${formatCompact(12_900)} plays`);
+	});
+
+	it("splits a whole into percentages that add up to 100", () => {
+		expect(wholePercents([7, 1])).toEqual([88, 12]);
+		expect(wholePercents([1, 1, 1])).toEqual([34, 33, 33]);
+		expect(wholePercents([1, 0])).toEqual([100, 0]);
+		expect(wholePercents([0, 0])).toEqual([0, 0]);
+		expect(wholePercents([2, 1, 1, 1, 1, 1, 1]).reduce((a, b) => a + b, 0)).toBe(100);
+	});
+});
+
+describe("times from outside", () => {
+	const now = Date.UTC(2026, 5, 1, 12);
+
+	it("calls a time just ahead of the clock 'now', not 'in 5 minutes'", () => {
+		expect(formatRelative(now + 5 * 60_000, now)).toBe(formatRelative(now, now));
+		expect(formatAgo(now + 3_600_000, now)).toBe(formatRelative(now, now));
+		expect(formatRelative(now - 5 * 60_000, now)).toMatch(/5/);
+	});
+
+	it("shows nothing for a time that isn't one, rather than throwing", () => {
+		expect(formatDate(Number.NaN)).toBe("");
+		expect(formatDate(new Date("not a date"))).toBe("");
+		expect(formatRelative(Number.NaN, now)).toBe("");
+		expect(formatAgo(Number.NaN, now)).toBe("");
+		expect(dayLabel(new Date(Number.NaN))).toBe("");
 	});
 });
