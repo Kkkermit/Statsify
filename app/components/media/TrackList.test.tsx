@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enterDemo, signOut } from "../../spotify/auth";
@@ -51,6 +51,7 @@ describe("<TrackList />", () => {
 		renderWithProviders(<Pane tracks={tracks} />);
 		fireEvent.click(screen.getByRole("button", { name: "Open page" }));
 		expect(screen.getByRole("table", { name: "Tracks" })).toHaveAttribute("aria-rowcount", String(tracks.length));
-		expect(observed).toContain(screen.getByTestId("page"));
+		// The virtualiser's code arrives with the first long list.
+		await waitFor(() => expect(observed).toContain(screen.getByTestId("page")));
 	});
 });

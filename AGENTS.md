@@ -1201,7 +1201,7 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 224 KB (React, router, motion and query vendor chunks); pages and dialogs load on demand, prefetched on hover and once when idle; an e2e test fails if opening the Overview takes over 285 KB |
+| Initial JS (gzip)                 | about 225 KB (React, router, motion and query vendor chunks); pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 275 KB with its page and the full-screen player (an e2e test fails above 280 KB) |
 | JS heap after visiting every page | about 10 MB browsing inside the app (an e2e test fails above 120 MB)                  |
 | Playing, window hidden            | no React renders: progress clocks pause while hidden (an e2e test counts the updates) |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
