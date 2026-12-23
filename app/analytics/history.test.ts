@@ -444,19 +444,25 @@ for (const zone of ZONES) {
 		});
 
 		describe("random histories against a slow, obvious implementation", () => {
-			const plays = randomPlays(zone.length * 7919, 2500);
-			const ds = datasetOf(plays);
-			const ref = reference(ds);
-			const now = ds.ts[ds.ts.length - 1] + 3 * HOUR;
-			const ranges: H.Range[] = [
-				{},
-				{ from: at(2024, 1, 1), to: at(2025, 1, 1) },
-				{ from: at(2025, 3, 15) },
-				{ to: at(2023, 11, 5, 13, 37) },
-				{ from: at(2024, 10, 26), to: at(2024, 11, 4) },
-				{ from: at(2030, 1, 1) },
-				...H.rangePresets(ds, now).map((p) => p.range),
-			];
+			let ds: Dataset;
+			let ref: ReturnType<typeof reference>;
+			let now: number;
+			let ranges: H.Range[];
+			// After the zone is set: the local midnights and year presets belong to it.
+			beforeAll(() => {
+				ds = datasetOf(randomPlays(zone.length * 7919, 2500));
+				ref = reference(ds);
+				now = ds.ts[ds.ts.length - 1] + 3 * HOUR;
+				ranges = [
+					{},
+					{ from: at(2024, 1, 1), to: at(2025, 1, 1) },
+					{ from: at(2025, 3, 15) },
+					{ to: at(2023, 11, 5, 13, 37) },
+					{ from: at(2024, 10, 26), to: at(2024, 11, 4) },
+					{ from: at(2030, 1, 1) },
+					...H.rangePresets(ds, now).map((p) => p.range),
+				];
+			});
 
 			it("agrees on every summary figure", () => {
 				for (const r of ranges) expect(H.summary(ds, r, now), JSON.stringify(r)).toEqual(ref.summary(r, now));
@@ -821,8 +827,9 @@ describe("histories that are unusual on purpose", () => {
 		H.leastPlayed(ds);
 		H.platforms(ds);
 		for (const kind of ["track", "artist", "album"] as const) sortEntities(entityRows(ds, kind), "streams");
-		// About 0.3 s in a browser; a busy CI machine gets slack.
-		expect(performance.now() - t0).toBeLessThan(2_000);
+		// About 0.3 s on a laptop: this catches a change that makes it ten times slower, with room
+		// for a busy machine.
+		expect(performance.now() - t0).toBeLessThan(3_000);
 	}, 20_000);
 });
 

@@ -52,7 +52,7 @@ export default function Import() {
 			const { results: res, dataset: ds } = await importFiles(files, owner, setProgress);
 			setResults(res);
 			const added = res.reduce((n, r) => n + r.added, 0);
-			toast(added ? `Imported ${formatNumber(added)} plays` : "No new plays found", { tone: added ? "success" : "info", description: `${formatNumber(ds.ts.length)} plays in your history` });
+			toast(added ? `Imported ${pluralize(added, "play")}` : "No new plays found", { tone: added ? "success" : "info", description: `${pluralize(ds.ts.length, "play")} in your history` });
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			if (message === "Import cancelled.") toast("Import cancelled", { description: "Your history wasn't changed." });
@@ -109,7 +109,7 @@ export default function Import() {
 							<div role="status" aria-live="polite" className="w-full max-w-sm">
 								<p className="font-bold">Reading your history…</p>
 								<p className="mt-1 truncate text-sm text-muted">
-									{progress ? `${progress.file} (${progress.index + 1} of ${progress.count}) · ${formatNumber(progress.plays)} plays so far` : "Preparing…"}
+									{progress ? `${progress.file} (${progress.index + 1} of ${progress.count}) · ${pluralize(progress.plays, "play")} so far` : "Preparing…"}
 								</p>
 								<div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3">
 									<div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress ? ((progress.index + 1) / progress.count) * 100 : 5}%` }} />
@@ -356,8 +356,8 @@ function historyContents(ds: Dataset): { songs: number; artists: number; albums:
 			{ label: "Albums and song links", ok: albums.size > 0, note: albums.size ? `${pct(withLinks, songs)} of songs have a Spotify link (for pictures and playing).` : "Comes with the extended streaming history." },
 			{ label: "Skips, shuffle and offline plays", ok: detailed > 0, note: detailed ? `${pct(detailed, n)} of plays.` : "Comes with the extended streaming history." },
 			{ label: "Devices and countries", ok: withCountry > 0 || detailed > 0, note: detailed || withCountry ? undefined : "Comes with the extended streaming history." },
-			{ label: "Podcasts and audiobooks, per show", ok: Boolean(ds.podcasts?.plays.length), note: ds.podcasts?.plays.length ? `${formatNumber(ds.podcasts.shows.length)} shows and books.` : ds.podcastMs ? "Re-import your export to see them per show." : undefined },
-			{ label: "New plays saved by this app", ok: kinds.has("api"), note: estimated ? `${formatNumber(estimated)} plays; their length is the song's length.` : "Saved while the app runs." },
+			{ label: "Podcasts and audiobooks, per show", ok: Boolean(ds.podcasts?.plays.length), note: ds.podcasts?.plays.length ? (ds.podcasts.shows.length === 1 ? "1 show or book." : `${formatNumber(ds.podcasts.shows.length)} shows and books.`) : ds.podcastMs ? "Re-import your export to see them per show." : undefined },
+			{ label: "New plays saved by this app", ok: kinds.has("api"), note: estimated ? `${pluralize(estimated, "play")}, timed by the song's length.` : "Saved while the app runs." },
 		],
 	};
 }
