@@ -448,6 +448,26 @@ test.describe("pointer", () => {
 		await expect(pin).not.toHaveAttribute("aria-current", "page");
 	});
 
+	test("every control that shows only an icon has a tooltip, and nothing uses title for one", async ({ page }) => {
+		// A tablet's width: the sidebar shows icons only.
+		await page.setViewportSize({ width: 820, height: 1000 });
+		await seedDemo(page);
+		for (const path of ["/", "/top/tracks", "/library", "/now-playing", "/settings"]) {
+			await page.goto(path);
+			await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+			await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+			const missing = await page.evaluate(() =>
+				Array.from(document.querySelectorAll<HTMLElement>("button, a[href], [role=button]"))
+					// Covers and pictures say what they are; the rule is for icons.
+					.filter((el) => el.checkVisibility() && !el.innerText.trim() && !el.querySelector("img"))
+					.filter((el) => !el.closest("[data-tip]") && !(el as HTMLButtonElement).labels?.length)
+					.map((el) => el.getAttribute("aria-label") ?? el.outerHTML.slice(0, 80)),
+			);
+			expect(missing, path).toEqual([]);
+			expect(await page.locator("[title]:not(svg *, iframe)").count(), path).toBe(0);
+		}
+	});
+
 	test("a tooltip stays while the pointer rests on it, and Esc closes it (WCAG 1.4.13)", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/");
