@@ -127,9 +127,15 @@ function isIndexRecord(v: unknown): v is IndexRecord {
 	);
 }
 
+/**
+ * Artwork is on Spotify's https CDNs (or drawn in place, like the demo's): any other link was
+ * written by something other than Statsify, and the list is dropped like any malformed one.
+ */
+const isImageUrl = (v: unknown): v is string => isText(v) && (v.startsWith("https://") || v.startsWith("data:image/"));
+
 function image(raw: unknown): SpotifyImage {
 	const [url, width, height] = check(Array.isArray(raw) && raw.length === 3, raw as unknown[]);
-	return check(isText(url) && optional(width, isCount) && optional(height, isCount), {
+	return check(isImageUrl(url) && optional(width, isCount) && optional(height, isCount), {
 		url,
 		width,
 		height,
@@ -138,7 +144,7 @@ function image(raw: unknown): SpotifyImage {
 
 function isImage(v: unknown): v is SpotifyImage {
 	const i = v as Partial<SpotifyImage> | null;
-	return Boolean(i && isText(i.url) && optional(i.width, isCount) && optional(i.height, isCount));
+	return Boolean(i && isImageUrl(i.url) && optional(i.width, isCount) && optional(i.height, isCount));
 }
 
 /** A playlist as stored: exactly the fields Statsify uses, each of its type. */
@@ -587,6 +593,13 @@ export function clearLibraryCache(): Promise<void> {
 			// Storage unavailable: nothing was kept.
 		}
 	});
+}
+
+/** `clearLibraryCache`, without creating the database where none was made. */
+export async function clearLibraryCacheIfAny(): Promise<void> {
+	const databases = await indexedDB.databases?.().catch(() => undefined);
+	if (databases && !databases.some((d) => d.name === DB_NAME)) return;
+	return clearLibraryCache();
 }
 
 /** Test helper: the next use opens the database afresh, as a new page would. */

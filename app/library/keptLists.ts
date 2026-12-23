@@ -39,3 +39,4 @@ export const updateList: typeof Cache.updateList = ignoring((cache, account, lis
 export const forgetList = ignoring((cache, account: string, list: Cache.ListId) => cache.forgetList(account, list));
 export const keepOnlyAccount = ignoring((cache, account: string) => cache.keepOnlyAccount(account));
 export const clearLibraryCache = ignoring((cache) => cache.clearLibraryCache());
+export const clearLibraryCacheIfAny = ignoring((cache) => cache.clearLibraryCacheIfAny());
