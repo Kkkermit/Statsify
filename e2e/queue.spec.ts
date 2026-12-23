@@ -242,6 +242,19 @@ test.describe("the queue", () => {
 		await expect(page).toHaveURL(/\/playlist\/playlist0$/);
 	});
 
+	test("a link to the page already open puts the queue away too", async ({ page }) => {
+		await mockSpotify(page);
+		await playPlaylist(page);
+		let dialog = await openQueue(page);
+		const artist = dialog.getByRole("table", { name: "Now playing" }).getByRole("link").first();
+		const href = (await artist.getAttribute("href")) ?? "";
+		await dialog.getByRole("button", { name: "Close" }).click();
+		await page.goto(href);
+		dialog = await openQueue(page);
+		await dialog.getByRole("table", { name: "Now playing" }).getByRole("link").first().click();
+		await expect(dialog).toBeHidden();
+	});
+
 	test("with nothing playing, it says so", async ({ page }) => {
 		await mockSpotify(page, { empty: true });
 		await page.goto("/");

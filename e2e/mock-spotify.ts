@@ -61,8 +61,6 @@ export interface Scenario {
 	 * refuses it, with 403 "Restriction violated").
 	 */
 	allowsPreviousAtStart?: boolean;
-	/** Skip commands (counted from 1) that Spotify accepts but the player never carries out. */
-	dropsNext?: number[];
 	/** The device playing at first is one Spotify lets no app control (`is_restricted`): it refuses every command. */
 	restricted?: boolean;
 	/** What's playing is a podcast episode, which Spotify won't shuffle or repeat. */
@@ -353,7 +351,6 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		/** Songs added with "Add to queue": they play before the rest of the list, in order. */
 		queue: [] as string[],
 	};
-	let nexts = 0;
 	const position = () => (s.clocked && player.playing ? player.progress + (Date.now() - player.at) : player.progress);
 	const setPosition = (ms: number) => {
 		player.progress = ms;
@@ -621,8 +618,6 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			setPosition(position());
 			player.playing = false;
 		} else if (path === "/me/player/next") {
-			nexts++;
-			if (s.dropsNext?.includes(nexts)) return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
 			// A song from the queue plays next, and the list carries on after it.
 			const queued = player.queue.shift();
 			if (queued) player.uris.splice(player.index + 1, 0, queued);

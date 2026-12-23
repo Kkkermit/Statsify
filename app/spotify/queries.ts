@@ -209,9 +209,9 @@ async function loadMyPlaylists(scope: Scope, { client, signal }: QueryFunctionCo
 	return playlists;
 }
 
-export function useMyPlaylists() {
+export function useMyPlaylists(wanted = true) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "playlists"], queryFn: (ctx) => loadMyPlaylists(scope, ctx), enabled });
+	return useQuery({ queryKey: [scope, "playlists"], queryFn: (ctx) => loadMyPlaylists(scope, ctx), enabled: enabled && wanted });
 }
 
 export function usePlaylist(id: string | undefined) {
