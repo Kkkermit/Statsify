@@ -6,6 +6,7 @@ import { ChartFrame } from "../components/charts/ChartFrame";
 import { monthTick } from "../components/charts/bucketLabels";
 import { SaveStatus } from "../components/history/SaveStatus";
 import { HistorySkeleton } from "../components/history/HistorySkeleton";
+import { OnlyPodcasts } from "../components/history/OnlyPodcasts";
 import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { EntityArt } from "../components/history/EntitySheet";
 import { openEntity } from "../components/history/sheetStore";
@@ -30,7 +31,7 @@ import {
 } from "../analytics/streams";
 import { toCsv, downloadText } from "../history/csv";
 import type { Range } from "../analytics/history";
-import type { Dataset } from "../history/dataset";
+import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
 import {
@@ -367,6 +368,8 @@ export default function Streams() {
 				<HistorySkeleton />
 			) : history.phase === "unavailable" ? null : dataset && dataset.ts.length > 0 ? (
 				<StreamsView ds={dataset} />
+			) : hasListening(dataset) ? (
+				<OnlyPodcasts />
 			) : (
 				<EmptyState
 					icon={<Disc3 />}
