@@ -120,3 +120,23 @@ test("on a phone, a See all that wraps under its section's title starts where th
 	});
 	expect(Math.abs(text - title.x)).toBeLessThanOrEqual(1);
 });
+
+test("Overview's sections sit the same distance below what comes before them", async ({ page }) => {
+	await seedDemo(page, { motion: "reduced" });
+	await page.goto("/");
+	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("row").first()).toBeVisible();
+	const gaps = await page
+		.locator("#main > div")
+		.first()
+		.evaluate((pageEl) =>
+			["top-tracks", "top-artists", "clock"].map((id) => {
+				const section = document.getElementById(`${id}-heading`)!.closest("section")!;
+				let block: Element = section;
+				while (block.parentElement !== pageEl) block = block.parentElement!;
+				return Math.round(
+					section.getBoundingClientRect().top - block.previousElementSibling!.getBoundingClientRect().bottom,
+				);
+			}),
+		);
+	expect(new Set(gaps).size).toBe(1);
+});
