@@ -111,12 +111,16 @@ export interface PopularityExtremes {
 	least: Track[];
 }
 
-/** Most and least globally popular tracks, when Spotify still provides popularity. */
+/**
+ * Most and least globally popular tracks, when Spotify still provides popularity. With fewer than
+ * twice `limit` rated, each list takes its half, so no song is both a hit and a deep cut.
+ */
 export function popularityExtremes(tracks: Track[], limit = 5): PopularityExtremes | null {
 	const rated = tracks.filter((t) => t.popularity != null);
 	if (rated.length < 5) return null;
 	const sorted = [...rated].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
-	return { most: sorted.slice(0, limit), least: sorted.slice(-limit).reverse() };
+	const most = Math.min(limit, Math.ceil(sorted.length / 2));
+	return { most: sorted.slice(0, most), least: sorted.slice(Math.max(most, sorted.length - limit)).reverse() };
 }
 
 export interface AlbumRank {
