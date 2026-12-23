@@ -89,6 +89,17 @@ let jumpingIn = -1;
 export const UP_NEXT_LENGTH = 20;
 /** Whether a jump through the queue is under way: until it ends, Spotify's queue lags behind what is shown. */
 export const jumpingThroughQueue = () => jumpingIn === generation;
+/** Settles when the latest jump through the queue has. */
+let jumpDone: Promise<unknown> = Promise.resolve();
+/**
+ * Adding to the queue or shuffling changes which songs the skips still to go would pass, and so
+ * where the jump lands: they wait for it. False if the session changed meanwhile.
+ */
+async function waitForJump(): Promise<boolean> {
+	const gen = generation;
+	if (jumpingIn === gen) await jumpDone;
+	return gen === generation;
+}
 /** When the user last changed playback locally; polls started earlier are stale. */
 let lastLocalChange = 0;
 let pollSeq = 0;
@@ -163,12 +174,12 @@ function invalidate(kind: "devices" | "queue"): void {
 }
 
 /** Change the cached queue at once, before Spotify is asked for it again. */
-function updateQueue(change: (upcoming: Track[]) => Track[]): void {
+function updateQueue(currentUri: string, change: (upcoming: Track[]) => Track[]): void {
 	const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "queue";
 	// An answer already on its way predates the change. Cancelling puts the cache back at once (not
 	// when the promise settles), so the change below holds.
 	void queryClient.cancelQueries({ predicate });
-	queryClient.setQueriesData<Queue>({ predicate }, (old) => (old ? { upcoming: change(old.upcoming) } : old));
+	queryClient.setQueriesData<Queue>({ predicate }, (old) => (old ? { upcoming: change(old.upcoming), currentUri } : old));
 }
 
 function pickDevice(devices: Device[], preferredId: string | null): Device | undefined {
@@ -443,6 +454,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		toggleShuffle: async () => {
+			if (jumpingThroughQueue() && !(await waitForJump())) return;
 			const s = get().state;
 			if (!canControl(s, "shuffle")) return;
 			const next = !s?.shuffle;
@@ -539,6 +551,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		addToQueue: async (track) => {
+			if (jumpingThroughQueue() && !(await waitForJump())) return;
 			const ok = await withDevice(() => api.addToQueue(track.uri));
 			if (ok) toast(`Added “${track.name}” to the queue`, { tone: "success" });
 			invalidate("queue");
@@ -552,16 +565,18 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			// The Web API has no "skip to": one skip per song before this one.
 			const skips = position + 1;
 			const takeBack = optimistic({ item: track, progressMs: 0, fetchedAt: Date.now() });
-			updateQueue((upcoming) => upcoming.slice(skips));
+			updateQueue(track.uri, (upcoming) => upcoming.slice(skips));
 			let done = 0;
 			// Polls answered meanwhile are dropped (see refresh): they'd show the songs passed over.
-			const ok = await withDevice(async (deviceId) => {
+			const run = withDevice(async (deviceId) => {
 				// Counted outside, so a retry on another device carries on rather than starts over.
 				for (; done < skips && gen === generation; done++) await api.next(deviceId);
 			}).finally(() => {
 				if (jumpingIn === gen) jumpingIn = -1;
 				invalidate("queue");
 			});
+			jumpDone = run.catch(() => undefined);
+			const ok = await run;
 			if (gen !== generation) return;
 			if (ok) {
 				announce(`Playing ${track.name}`);

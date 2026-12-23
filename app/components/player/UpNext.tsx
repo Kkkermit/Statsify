@@ -21,7 +21,17 @@ export function UpNext() {
 		if (uri && !jumpingThroughQueue()) void refetch();
 	}, [uri, refetch]);
 
-	const upcoming = queue.data?.upcoming.slice(0, UP_NEXT_LENGTH) ?? [];
+	// A queue that follows another song (an answer from before the song changed) would count its
+	// skips from the wrong one: until Spotify answers for this song, it's still loading.
+	const current = queue.data && (queue.data.currentUri === null || queue.data.currentUri === uri);
+	const upcoming = (current && queue.data?.upcoming.slice(0, UP_NEXT_LENGTH)) || [];
+	// Spotify's queue can lag a song change by a moment: ask again until it has caught up.
+	const behind = Boolean(queue.data) && !current && !queue.isFetching;
+	useEffect(() => {
+		if (!behind || jumpingThroughQueue()) return;
+		const id = window.setTimeout(() => void refetch(), 1_000);
+		return () => window.clearTimeout(id);
+	}, [behind, refetch]);
 	// The row's own song object, so a song queued twice plays from the row that was chosen.
 	const play = (track: Track) => {
 		const position = upcoming.indexOf(track);
@@ -38,7 +48,7 @@ export function UpNext() {
 
 	return (
 		<div ref={box} tabIndex={-1} className="rounded-xl">
-			{queue.isPending ? (
+			{queue.isPending || (queue.data && !current && !queue.isError) ? (
 				<TrackListSkeleton rows={5} showAlbum={false} />
 			) : queue.isError ? (
 				<p role="alert" className="text-sm text-muted">
@@ -61,11 +71,10 @@ export function UpNext() {
 }
 
 /** Where the music comes from, when Statsify can name it without asking Spotify. */
-export function PlayingFrom({ state }: { state: PlaybackState }) {
-	const playlists = useMyPlaylists();
-	const context = state.context;
-	if (!context || !state.item) return null;
-	const { item } = state;
+export function PlayingFrom({ context, item }: { context: PlaybackState["context"]; item: Track | null }) {
+	// Only a playlist needs the list of the user's playlists to be named.
+	const playlists = useMyPlaylists(context?.type === "playlist");
+	if (!context || !item) return null;
 	const playlist = context.type === "playlist" ? playlists.data?.find((p) => p.uri === context.uri) : undefined;
 	const artist = context.type === "artist" ? item.artists.find((a) => a.uri === context.uri) : undefined;
 	const from = playlist
