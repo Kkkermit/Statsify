@@ -6,7 +6,8 @@ import { onLateRestore, putBackRestored, restoreKeptState } from "./lib/keptStat
 import { rehydrateStores } from "./lib/storage";
 import { AppErrorBoundary } from "./pages/ErrorPage";
 import { Framed } from "./pages/Framed";
-import { followStoredSession, storedSessionContinues, takeStoredSession } from "./spotify/auth";
+import { prefetchFirstPage } from "./routes";
+import { followStoredSession, storedSessionContinues, takeStoredSession, useAuth } from "./spotify/auth";
 import "./styles/index.css";
 
 /** Inside another page's frame (any origin)? Some sandboxed frames refuse even to compare. */
@@ -28,6 +29,7 @@ if (framed()) {
 } else {
 	// First, so the developer log sees everything from startup on.
 	installDevlog();
+	void prefetchFirstPage(location.pathname, useAuth.getState().status === "signed-out");
 	void start();
 }
 

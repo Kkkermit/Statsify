@@ -67,6 +67,7 @@ const BY_PATH: [RegExp, Loader][] = [
 	[/^\/import$/, pages.importHistory],
 	[/^\/settings$/, pages.settings],
 	[/^\/setup$/, pages.setup],
+	[/^\/callback$/, pages.callback],
 ];
 
 /** Load the code of the page `path` opens, if it isn't here yet. Never rejects. */
@@ -75,6 +76,20 @@ export function prefetchPage(path: string): Promise<void> {
 	const load = BY_PATH.find(([pattern]) => pattern.test(pathname))?.[1];
 	if (!load) return Promise.resolve();
 	return load().then(
+		() => undefined,
+		() => undefined,
+	);
+}
+
+/**
+ * Start fetching the code of the page about to show, as the app starts: it downloads while the
+ * app sets itself up rather than once the first render reaches it, which on a slow phone takes a
+ * good part of a second. Signed out, every page but set-up and the sign-in callback is the landing
+ * page.
+ */
+export function prefetchFirstPage(path: string, signedOut: boolean): Promise<void> {
+	if (!signedOut || path === "/setup" || path === "/callback") return prefetchPage(path);
+	return pages.landing().then(
 		() => undefined,
 		() => undefined,
 	);
