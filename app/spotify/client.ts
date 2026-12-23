@@ -264,6 +264,15 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		}
 		if (response.status === 204 || response.status === 202) return undefined as T;
 		if (!response.ok) throw errorFor(response, body);
+		// Text where JSON belongs: a Wi-Fi sign-in page or a proxy answering instead of Spotify, or
+		// JSON cut off by a dropped connection. Read as data, it would look like an empty library.
+		if (method === "GET" && typeof body === "string") {
+			if (attempt < 3) {
+				await wait(600 * attempt, options.signal);
+				continue;
+			}
+			throw new SpotifyError("Spotify's answer didn't arrive intact.", 0, "network");
+		}
 		return body as T;
 	}
 }
