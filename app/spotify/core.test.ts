@@ -541,6 +541,27 @@ describe("API client", () => {
 		expect(fetchMock.mock.calls[1][0]).toBe("https://api.spotify.com/v1/me/tracks?offset=2");
 	});
 
+	it("doesn't take a web page answering instead of Spotify (a Wi-Fi sign-in page) for data", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn();
+			const portal = () => new Response("<!doctype html><title>Sign in to Wi-Fi</title>", { status: 200, headers: { "Content-Type": "text/html" } });
+			const fetchMock = vi.fn(async () => portal());
+			vi.stubGlobal("fetch", fetchMock);
+			const request = spotify("/me/top/tracks").catch((e: unknown) => e);
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(await request).toMatchObject({ code: "network" });
+			expect(fetchMock).toHaveBeenCalledTimes(3);
+			// JSON cut off mid-way is tried again, and the whole answer is used.
+			fetchMock.mockImplementationOnce(async () => new Response('{"items":[{"id":', { status: 200 })).mockImplementationOnce(async () => json({ items: [] }));
+			const retried = spotify("/me/top/tracks");
+			await vi.advanceTimersByTimeAsync(1000);
+			await expect(retried).resolves.toEqual({ items: [] });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("stops at an empty page even when its next link leads back to itself", async () => {
 		signIn();
 		let calls = 0;

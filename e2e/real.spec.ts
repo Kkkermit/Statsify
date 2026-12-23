@@ -104,6 +104,13 @@ test.describe("signed in", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a Wi-Fi sign-in page answering instead of Spotify reads as offline, not as an empty account", async ({ page }) => {
+		await mockSpotify(page, { portal: true });
+		await page.goto("/top/tracks");
+		await expect(page.getByRole("alert").filter({ hasText: "You're offline" })).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByText(/not enough listening/i)).toHaveCount(0);
+	});
+
 	test("an expired token is refreshed before use", async ({ page }) => {
 		const log = await mockSpotify(page, { expired: true });
 		await page.goto("/");

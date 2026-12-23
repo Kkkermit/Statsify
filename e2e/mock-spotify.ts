@@ -26,6 +26,8 @@ export interface Scenario {
 	rateLimit?: Record<string, number>;
 	/** The Retry-After of those 429s, in seconds (exposed to the page, as CORS allows). */
 	retryAfter?: number;
+	/** A Wi-Fi sign-in page answers every API request instead of Spotify (200, HTML). */
+	portal?: boolean;
 	/** Abort every API request (no network). */
 	offline?: boolean;
 	/** The account has Premium (default true); without it player commands answer 403. */
@@ -334,6 +336,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		const method = req.method();
 		log.requests.push({ method, path: path + url.search, auth: req.headers()["authorization"] ?? null });
 		if (s.offline) return route.abort("internetdisconnected");
+		if (s.portal) return route.fulfill({ status: 200, contentType: "text/html", headers: { "access-control-allow-origin": "*" }, body: "<!doctype html><title>Sign in to the Wi-Fi</title>" });
 		if (s.latency) await new Promise((r) => setTimeout(r, s.latency));
 		if (route.request().headers()["authorization"] === "Bearer access-0" && s.expired) {
 			return json(route, { error: { status: 401, message: "The access token expired" } }, 401);
