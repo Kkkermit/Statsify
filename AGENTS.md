@@ -189,9 +189,14 @@ tried again next time). Links in the sidebar, its pins, the phone tabs and the M
 `prefetchOnIntent(to)`: 60 ms of hover, or keyboard focus, starts loading that page. Two seconds
 after the page on screen has its code and the window has loaded, the next idle moment fetches
 `LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights) side by side, never with
-Save-Data or on 2G. Nothing of this runs before the first paint. The full-screen player's code
-(small, one key away anywhere) is fetched as soon as the window has loaded (`AppShell`): fetched
-on the first F instead, the window would turn solid for full screen before the player could draw.
+Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
+app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once
+the first render reaches it. The full-screen player's code (one key away anywhere, about 16 KB)
+is fetched as soon as the window has loaded (`AppShell`): fetched on the first F instead, the
+window would turn solid for full screen before the player could draw. Dialogs any page can open
+(the details sheet, "Add to playlist": `dialogs` in `routes.ts`) and the developer log's panel
+load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
+once idle; one whose code can't be fetched says so with Try again.
 
 ### Sign-in (OAuth Authorization Code + PKCE)
 
@@ -418,7 +423,8 @@ next view that asks. `usePalette` / `useAlbumColors` put the logo greens in that
 where colour is the point (full-screen player, opaque waves), except while a first cover is still
 being read or the player hasn't answered yet (`waiting`): those views show no waves until the
 colours are known and then fade them in, so the greens never glide into the cover's colours. `AlbumWaves.tsx` renders a domain-warped, lit
-wave field in WebGL at a fraction of the resolution, at most 24 fps, paused when hidden, still for
+wave field in WebGL at a fraction of the resolution, at most 24 fps (asleep on a timer between
+frames, not woken by every animation frame), paused when hidden, still for
 reduced motion or performance mode, with a CSS gradient fallback; its canvas keeps an alpha
 channel, so the compositor still draws the theme's canvas under it and a missing frame is never a
 hole through a solid window to the desktop. `AlbumBackdrop.tsx` puts the
@@ -573,7 +579,8 @@ chooses. **Secrets are masked before recording**: access/refresh tokens, authori
 nested data; the System tab masks the address the same way and shows the home folder as `~`.
 A signed-in session ending (sign-out, expiry, demo) clears the log, since it holds that
 account's API answers. Right-click (or Ctrl + Shift + L) opens it; on desktop, F12 opens the
-WebView inspector (`open_devtools`).
+WebView inspector (`open_devtools`). The panel's code loads when it first opens, and it follows
+the log only while open (`DevlogLayer` keeps the shortcuts).
 
 ### Desktop shell
 
@@ -797,7 +804,10 @@ The code works around these; don't "fix" code that looks odd without checking th
   the page's edges at every width; keep them in step.
 - Rows that scroll sideways with a hidden scrollbar (segmented controls, chip rows) use
   `useScrollMore` (`lib/hooks.ts`): it fades the edge that hides more and keeps the chosen
-  option in view.
+  option, and whatever the keyboard focuses, in view. They keep room for focus rings
+  (`-m-1 p-1`, `scroll-px-1`), and `<main>` has `scroll-py-2`, so a ring at an edge is never cut.
+- Cards with a title use `p-5 sm:p-6`; a section's "See all" link takes `-ml-3`, so wrapped under
+  its title its text starts where the title does (`e2e/layout.spec.ts` measures these rules).
 - Motion: Framer Motion through `LazyMotion` (use `m.` components) or CSS keyframes. Everything
   must respect reduced motion (system or the app setting, `data-motion="reduced"`) and
   performance mode (`data-perf`), which also removes blur, glow (`--accent-glow`) and decorative
@@ -858,7 +868,9 @@ while loading (song lists and card grids use `TrackListSkeleton` and `CardGridSk
 `components/charts/`, the same rows, grid and cards as what arrives, so nothing jumps; a page heading still
 waiting for its name says what's coming to screen readers), `EmptyState` (what's missing and what to do: import history, play something...)
 and `ErrorState` (friendly title and explanation from `lib/errors.ts`, a Retry button). Toasts
-(`lib/notify.ts`) for transient results; error toasts link to the developer log. Features Spotify
+(`lib/notify.ts`) for transient results; error toasts link to the developer log. A toast's title
+names what happened in a few words, without a full stop, and the description explains; the same
+toast again while it shows restarts its timer rather than stacking a copy. Features Spotify
 no longer provides say so instead of showing zeros.
 
 ### Comments
@@ -900,7 +912,7 @@ modules that need context are welcome.
   tests between four jobs with `e2e/shard.ts` (below).
   - `app.spec.ts`: demo mode end to end: every route renders without errors, axe-clean, no
     horizontal scroll, at every size; player, library, import, settings and the skip link;
-    memory and extreme sizes (desktop project only).
+    memory, start-up code and background work budgets, and extreme sizes (desktop project only).
   - `real.spec.ts`: the signed-in code path against `mock-spotify.ts` (empty accounts, 5xx, 429
     short and long, offline, a Wi-Fi sign-in page answering instead of Spotify, expired and revoked
     tokens, no Premium, hostile names and links, callback replay, corrupt storage, 10,000-track
@@ -996,6 +1008,10 @@ modules that need context are welcome.
     restart, a playlist changed, emptied or deleted elsewhere, local and unavailable songs, offline,
     a 429 mid-download, account switches and sign-outs (mid-download too), two tabs, a damaged or
     full store, and adds and likes reaching the kept copies.
+  - `layout.spec.ts`: the alignment rules pages share, measured in pixels: nothing painted past the
+    gutters on a 320 px phone, links and actions in line with their titles, sections and cards
+    spaced and padded alike, settings rows set alike, theme tiles level, chart explanations their
+    card's width, and focus rings whole wherever a control sits.
   - `shell.spec.ts`: the app shell, the pages outside it and shared overlays as laid out: the
     More sheet and menus on short screens, the top bar against the page's edges up to 2560 px,
     slimmer bars at 384 px high, long pin names, Settings rows spaced alike, field errors and
@@ -1185,8 +1201,9 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 180 KB (React, router, motion and query vendor chunks); pages load on demand, prefetched on hover and once when idle |
-| JS heap after visiting every page | about 50 MB (an e2e test fails above 120 MB)                                         |
+| Initial JS (gzip)                 | about 224 KB (React, router, motion and query vendor chunks); pages and dialogs load on demand, prefetched on hover and once when idle; an e2e test fails if opening the Overview takes over 285 KB |
+| JS heap after visiting every page | about 10 MB browsing inside the app (an e2e test fails above 120 MB)                  |
+| Playing, window hidden            | no React renders: progress clocks pause while hidden (an e2e test counts the updates) |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |

@@ -1,6 +1,6 @@
-import { act, render } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useNow } from "./hooks";
+import { useDailyNow, useNow } from "./hooks";
 
 function setVisibility(state: "visible" | "hidden") {
 	Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
@@ -40,4 +40,21 @@ it("ticks only while the page is visible, and catches up when it comes back", as
 	expect(shown).toBe(Date.now());
 	await wait(2_000);
 	expect(renders).toBeGreaterThanOrEqual(hiddenAt + 4);
+});
+
+it("useDailyNow stays put through the day and moves on once the date changes", () => {
+	const start = new Date(2026, 11, 23, 23, 50).getTime();
+	vi.setSystemTime(start);
+	const { result } = renderHook(() => useDailyNow());
+	expect(result.current).toBe(start);
+
+	act(() => vi.advanceTimersByTime(5 * 60_000));
+	expect(result.current).toBe(start);
+
+	act(() => vi.advanceTimersByTime(10 * 60_000));
+	expect(new Date(result.current).getDate()).toBe(24);
+	const nextDay = result.current;
+
+	act(() => vi.advanceTimersByTime(60 * 60_000));
+	expect(result.current).toBe(nextDay);
 });

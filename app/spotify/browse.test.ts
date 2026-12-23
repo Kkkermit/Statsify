@@ -4,7 +4,8 @@ import { signOut, useAuth } from "./auth";
 import { getAlbum, getFollowedArtists, getRecentlyPlayed, getTopArtists, getTopTracks, search } from "./endpoints";
 import * as N from "./normalize";
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown) =>
+	new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
 /** Answers each request by its path and query (relative to the API root). */
 function answer(by: (path: string) => unknown) {
@@ -16,11 +17,23 @@ function answer(by: (path: string) => unknown) {
 	return fetchMock;
 }
 
-const rawTrack = (n: number) => ({ id: `t${n}`, type: "track", name: `Track ${n}`, uri: `spotify:track:t${n}`, duration_ms: 1000, track_number: n, artists: [{ id: "a1", name: "Artist" }] });
+const rawTrack = (n: number) => ({
+	id: `t${n}`,
+	type: "track",
+	name: `Track ${n}`,
+	uri: `spotify:track:t${n}`,
+	duration_ms: 1000,
+	track_number: n,
+	artists: [{ id: "a1", name: "Artist" }],
+});
 
 beforeEach(() => {
 	useSettings.setState({ clientId: "0123456789abcdef0123456789abcdef" });
-	useAuth.setState({ status: "signed-in", tokens: { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" }, error: null });
+	useAuth.setState({
+		status: "signed-in",
+		tokens: { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" },
+		error: null,
+	});
 });
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -36,12 +49,20 @@ describe("albums", () => {
 						id: "box",
 						name: "Box set",
 						images: [],
-						tracks: { items: Array.from({ length: 50 }, (_, i) => rawTrack(i + 1)), next: "https://api.spotify.com/v1/albums/box/tracks?offset=50&limit=50", total: 80 },
+						tracks: {
+							items: Array.from({ length: 50 }, (_, i) => rawTrack(i + 1)),
+							next: "https://api.spotify.com/v1/albums/box/tracks?offset=50&limit=50",
+							total: 80,
+						},
 					},
 		);
 		const album = await getAlbum("box");
 		expect(album.tracks).toHaveLength(80);
-		expect(album.tracks[79]).toMatchObject({ name: "Track 80", trackNumber: 80, album: { id: "box", name: "Box set" } });
+		expect(album.tracks[79]).toMatchObject({
+			name: "Track 80",
+			trackNumber: 80,
+			album: { id: "box", name: "Box set" },
+		});
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 
@@ -56,7 +77,14 @@ describe("albums", () => {
 					return new Response(JSON.stringify({ error: { status: 400, message: "Invalid limit" } }), { status: 400 });
 				}
 				if (url.pathname.endsWith("/tracks")) return json({ items: [rawTrack(51)], next: null });
-				return json({ id: "box", name: "Box set", tracks: { items: Array.from({ length: 50 }, (_, i) => rawTrack(i + 1)), next: "https://api.spotify.com/v1/albums/box/tracks?offset=50&limit=50" } });
+				return json({
+					id: "box",
+					name: "Box set",
+					tracks: {
+						items: Array.from({ length: 50 }, (_, i) => rawTrack(i + 1)),
+						next: "https://api.spotify.com/v1/albums/box/tracks?offset=50&limit=50",
+					},
+				});
 			}),
 		);
 		expect((await getAlbum("box")).tracks).toHaveLength(51);
@@ -70,8 +98,10 @@ describe("lists Spotify sends with holes in them", () => {
 		answer((path) => {
 			if (path.startsWith("/me/top/artists")) return { items: [null, { id: "a1", name: "One" }] };
 			if (path.startsWith("/me/top/tracks")) return { items: "not a list" };
-			if (path.startsWith("/me/player/recently-played")) return { items: [null, { track: rawTrack(1), played_at: "2026-01-01T00:00:00Z" }] };
-			if (path.startsWith("/me/following")) return { artists: { items: [null, { id: "a2", name: "Two" }], next: null } };
+			if (path.startsWith("/me/player/recently-played"))
+				return { items: [null, { track: rawTrack(1), played_at: "2026-01-01T00:00:00Z" }] };
+			if (path.startsWith("/me/following"))
+				return { artists: { items: [null, { id: "a2", name: "Two" }], next: null } };
 			return { tracks: mangled, artists: { items: { 0: "x" } }, albums: null, playlists: { items: [null] } };
 		});
 		expect((await getTopArtists("short_term")).map((a) => a.name)).toEqual(["One"]);
@@ -83,7 +113,20 @@ describe("lists Spotify sends with holes in them", () => {
 });
 
 describe("normalisers against hostile JSON", () => {
-	const junk: unknown[] = [null, undefined, 0, -1, Number.NaN, "", "x".repeat(100_000), [], {}, [null], { length: 3 }, true];
+	const junk: unknown[] = [
+		null,
+		undefined,
+		0,
+		-1,
+		Number.NaN,
+		"",
+		"x".repeat(100_000),
+		[],
+		{},
+		[null],
+		{ length: 3 },
+		true,
+	];
 	const nested = (v: unknown) => ({
 		id: v,
 		name: v,
@@ -138,6 +181,8 @@ describe("normalisers against hostile JSON", () => {
 	});
 
 	it("leaves out artists that are null instead of naming them Unknown artist", () => {
-		expect(N.track({ id: "t", name: "T", artists: [null, { id: "a", name: "A" }] })?.artists.map((a) => a.name)).toEqual(["A"]);
+		expect(
+			N.track({ id: "t", name: "T", artists: [null, { id: "a", name: "A" }] })?.artists.map((a) => a.name),
+		).toEqual(["A"]);
 	});
 });
