@@ -27,13 +27,17 @@ function LyricsCard({ track }: { track: Track }) {
 	if (lyrics.status === "unsupported") return null;
 	return (
 		<section aria-labelledby="lyrics-heading" className="card overflow-hidden p-5 sm:p-6">
+			{/* What kind of lyrics these are goes with the title, so on a phone the two links wrap
+			    together under them rather than one at a time. */}
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 id="lyrics-heading" className="flex items-center gap-2 text-xl font-bold">
-					<MicVocal aria-hidden className="size-5 text-accent-text" /> Lyrics
-				</h2>
 				<div className="flex items-center gap-3">
+					<h2 id="lyrics-heading" className="flex items-center gap-2 text-xl font-bold">
+						<MicVocal aria-hidden className="size-5 text-accent-text" /> Lyrics
+					</h2>
 					<LyricsBadge state={lyrics} />
-					<Link to="/lyrics" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg hover:underline">
+				</div>
+				<div className="flex items-center gap-3">
+					<Link to="/lyrics" className="inline-flex items-center gap-1 text-sm font-semibold whitespace-nowrap text-muted hover:text-fg hover:underline">
 						Full lyrics <ArrowRight aria-hidden className="size-4" />
 					</Link>
 					<IconButton label="Full-screen lyrics" size="sm" onClick={() => void openImmersive("lyrics")}>
