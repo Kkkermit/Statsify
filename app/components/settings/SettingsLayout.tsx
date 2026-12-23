@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 export function SettingsGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
 	const headingId = useId();
 	return (
-		<section aria-labelledby={headingId} className="card p-5 sm:p-7">
+		<section aria-labelledby={headingId} className="card p-5 sm:p-6">
 			<h2 id={headingId} className="text-lg font-bold">
 				{title}
 			</h2>

@@ -19,7 +19,7 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 
 	if (!track) {
 		return (
-			<div className="card relative flex flex-col items-start gap-4 overflow-hidden p-6 sm:flex-row sm:items-center">
+			<div className="card relative flex flex-col items-start gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:p-6">
 				<div aria-hidden className="grid size-16 shrink-0 place-items-center rounded-2xl bg-surface-2 text-accent-text">
 					<Disc3 className="size-8" />
 				</div>
