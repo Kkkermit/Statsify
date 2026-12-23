@@ -149,12 +149,14 @@ describe("liking songs", () => {
 		expect(toasts()).toEqual(["error: Couldn't remove from Liked Songs"]);
 
 		// The message names the change Spotify refused, even if the heart was pressed again since.
+		// (Dismissed first: the same message again would only restart the one showing.)
+		useToasts.getState().dismiss(useToasts.getState().toasts[0].id);
 		setLiked(track, false);
 		setLiked(track, true);
 		await flush();
 		requests[1].answer(fail(500, "Something broke"));
-		await vi.waitFor(() => expect(toasts()).toHaveLength(2));
-		expect(toasts()[1]).toBe("error: Couldn't remove from Liked Songs");
+		await vi.waitFor(() => expect(toasts()).toHaveLength(1));
+		expect(toasts()[0]).toBe("error: Couldn't remove from Liked Songs");
 		expect(cached(track.uri)).toBe(true);
 	});
 
