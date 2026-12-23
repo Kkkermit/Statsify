@@ -11,7 +11,8 @@ import { RootRouteError, RouteError } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
 import { useHistory } from "./history/store";
 import { pages } from "./routes";
-import { clearLibraryCache } from "./library/keptLists";
+import { keptRead, whenKeptRead } from "./lib/keptState";
+import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
 import { resetArtSession } from "./media/art";
 import { resetSyncStatus } from "./history/sync";
 import { usePlayer } from "./player/store";
@@ -95,6 +96,19 @@ const router = createBrowserRouter([
 function useSessionBoundary() {
 	const status = useAuth((s) => s.status);
 	const session = useAuth((s) => s.session);
+	// A sign-out this app never saw (made in another version, or one only the desktop's saved copy
+	// holds) left the account's kept lists behind: once the saved state is in, a start without a
+	// sign-in keeps none.
+	useEffect(() => {
+		let live = true;
+		void whenKeptRead(20_000).then(() => {
+			const now = useAuth.getState().status;
+			if (live && keptRead() && (now === "signed-out" || now === "demo")) void clearLibraryCacheIfAny();
+		});
+		return () => {
+			live = false;
+		};
+	}, []);
 	useEffect(() => {
 		return () => {
 			queryClient.clear();

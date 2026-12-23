@@ -163,6 +163,41 @@ describe("the library cache", () => {
 		close();
 	});
 
+	it("drops a list whose artwork isn't an https link (storage changed behind its back)", async () => {
+		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist });
+		await saveList("me", "playlists", { version: null, total: 1, items: [playlist], playlist: null });
+		const { d, close } = await raw();
+		const record = await d.get("lists", ["me", "playlist:p1"]);
+		const index = await d.get("index", ["me", "playlist:p1"]);
+		const packed = JSON.parse(record.rows);
+		const hostile = { url: "javascript:alert(1)", width: null, height: null };
+		const [first, ...rest] = packed.b;
+		const tampered: { list: "playlist:p1" | "playlists"; record: unknown }[] = [
+			{
+				list: "playlist:p1",
+				record: {
+					...record,
+					rows: JSON.stringify({
+						...packed,
+						b: [[...first.slice(0, 6), [["javascript:alert(1)", 640, 640]], first[7]], ...rest],
+					}),
+				},
+			},
+			{ list: "playlist:p1", record: { ...record, playlist: { ...playlist, images: [hostile] } } },
+			{
+				list: "playlists",
+				record: { v: 1, rows: JSON.stringify([{ ...playlist, images: [hostile] }]), playlist: null },
+			},
+		];
+		for (const { list, record: bad } of tampered) {
+			await d.put("lists", bad, ["me", list]);
+			await d.put("index", index, ["me", list]);
+			await expect(readList("me", list)).resolves.toBeUndefined();
+			expect(await d.get("lists", ["me", list])).toBeUndefined();
+		}
+		close();
+	});
+
 	it("keeps the most recently opened lists within the count", async () => {
 		LIMITS.lists = 3;
 		for (const id of ["a", "b", "c"])

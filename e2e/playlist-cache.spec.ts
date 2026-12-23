@@ -95,6 +95,15 @@ test.describe("kept playlists", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a sign-out this app didn't see (another version's) leaves none once it starts again", async ({ page }) => {
+		await mockSpotify(page);
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		await page.evaluate(() => localStorage.removeItem("ss.auth"));
+		await page.goto("/");
+		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
+		await expect.poll(() => keptLists(page)).toEqual([]);
+	});
+
 	test("Clear cache forgets them, so they download again", async ({ page }) => {
 		const log = await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
