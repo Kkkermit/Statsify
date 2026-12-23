@@ -526,6 +526,7 @@ export function discovery(ds: Dataset, range: Range = {}): DiscoveryPoint[] {
 
 export interface Records {
 	biggestDay: { date: number; ms: number } | null;
+	/** `plays` are its streams, like every "plays" in Insights; `ms` is all of its listening. */
 	longestSession: { start: number; end: number; ms: number; plays: number } | null;
 	obsession: { name: string; artist: string; date: number; plays: number } | null;
 	sessions: number;
@@ -580,7 +581,7 @@ export function records(ds: Dataset, range: Range = {}): Records {
 			sessionPlays = 0;
 		}
 		sessionMs += ms;
-		sessionPlays++;
+		if (ms >= STREAM_MS) sessionPlays++;
 		prevEnd = ts;
 		if (cols.day[i] !== day) {
 			closeDay();
