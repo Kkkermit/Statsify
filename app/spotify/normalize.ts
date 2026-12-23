@@ -145,6 +145,7 @@ export function playlist(raw: Raw): Playlist {
 		collaborative: Boolean(raw?.collaborative),
 		trackCount: num(container?.total),
 		uri: str(raw?.uri),
+		snapshotId: typeof raw?.snapshot_id === "string" && raw.snapshot_id ? raw.snapshot_id : null,
 	};
 }
 

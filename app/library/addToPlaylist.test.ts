@@ -18,6 +18,7 @@ import {
 	PartlyCreatedError,
 	useAddToPlaylist,
 } from "./addToPlaylist";
+import { clearLibraryCache, readList, saveList } from "./cache";
 
 const playlist = (id: string, owner: string, extra: Partial<Playlist> = {}): Playlist => ({
 	id,
@@ -29,6 +30,7 @@ const playlist = (id: string, owner: string, extra: Partial<Playlist> = {}): Pla
 	collaborative: false,
 	trackCount: 3,
 	uri: `spotify:playlist:${id}`,
+	snapshotId: `${id}-1`,
 	...extra,
 });
 
@@ -175,6 +177,37 @@ describe("adding (signed in)", () => {
 		expect(err).toBeInstanceOf(PartlyCreatedError);
 		expect((err as PartlyCreatedError).playlist).toMatchObject({ id: "p9", name: "Road trip" });
 		expect((err as PartlyCreatedError).reason).toMatchObject({ status: 500 });
+	});
+
+	it("adds the song to the copy kept on this device, to be checked again on the next visit", async () => {
+		signIn("");
+		useAuth.setState({ tokens: { ...useAuth.getState().tokens!, account: "me" } });
+		vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ snapshot_id: "s2" }), { status: 201 })));
+		const target = playlist("p1", "me");
+		const song = (id: string): Track => ({
+			id,
+			kind: "track",
+			name: id,
+			uri: `spotify:track:${id}`,
+			durationMs: 1,
+			explicit: false,
+			popularity: null,
+			previewUrl: null,
+			artists: [],
+			album: { id: "", name: "", uri: "", images: [], albumType: "album", releaseDate: null, releaseYear: null, artists: [] },
+			trackNumber: null,
+			isLocal: false,
+			url: "",
+		});
+		await saveList("me", "playlist:p1", { version: "p1-1", total: 1, items: [{ addedAt: null, track: song("t0") }], playlist: target });
+		await saveList("me", "playlists", { version: null, total: 1, items: [target], playlist: null });
+		await expect(addToPlaylist(target, song("t1"))).resolves.toBe(true);
+		await vi.waitFor(async () => expect((await readList("me", "playlist:p1"))?.items.map((i) => i.track.uri)).toEqual(["spotify:track:t0", "spotify:track:t1"]));
+		const kept = await readList("me", "playlist:p1");
+		expect(kept?.version).toBeNull();
+		expect(kept?.playlist?.trackCount).toBe(4);
+		expect((await readList("me", "playlists"))?.items[0].trackCount).toBe(4);
+		await clearLibraryCache();
 	});
 
 	it("drops the result when the session changed while adding", async () => {

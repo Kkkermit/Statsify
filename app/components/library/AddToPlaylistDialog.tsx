@@ -235,7 +235,7 @@ function Picker({ track }: { track: Track }) {
 			{problem ? <Problem>{problem}</Problem> : null}
 			{playlists.isPending || me.isPending ? (
 				<SkeletonRows rows={4} />
-			) : playlists.isError || me.isError ? (
+			) : (playlists.isError && !playlists.data) || me.isError ? (
 				<Problem>
 					{errorMessage(playlists.error ?? me.error).title}. Your playlists couldn't be loaded.{" "}
 					<button

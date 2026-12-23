@@ -5,6 +5,7 @@ import { LIBRARY_SCOPE, signOut, useAuth } from "../spotify/auth";
 import { closeConsent, useConsent } from "../spotify/consent";
 import { likedKey, queryClient } from "../spotify/queries";
 import type { SavedTrack, Track } from "../spotify/types";
+import { clearLibraryCache, readList, saveList } from "./cache";
 import { canLike, setLiked } from "./liked";
 
 const song = (id: string, extra: Partial<Track> = {}): Track => ({
@@ -204,6 +205,25 @@ describe("liking songs", () => {
 		expect(
 			queryClient.getQueryData<{ items: SavedTrack[] }>(["user", "saved-tracks"])!.items.map((s) => s.track.id),
 		).toEqual(["s7"]);
+	});
+
+	it("keeps the copy of Liked Songs kept on this device in step, so it still matches Spotify's", async () => {
+		useAuth.setState({ tokens: { ...useAuth.getState().tokens!, account: "me" } });
+		const requests = controlledFetch();
+		const kept = song("k1");
+		await saveList("me", "liked", { version: null, total: 1, items: [{ addedAt: "2024-01-01T00:00:00Z", track: kept }], playlist: null });
+		const track = song("s9");
+		setLiked(track, true);
+		await flush();
+		requests[0].answer(ok());
+		await vi.waitFor(async () => expect((await readList("me", "liked"))?.items.map((i) => i.track.id)).toEqual(["s9", "k1"]));
+		expect((await readList("me", "liked"))?.total).toBe(2);
+		setLiked(kept, false);
+		await flush();
+		requests[1].answer(ok());
+		await vi.waitFor(async () => expect((await readList("me", "liked"))?.items.map((i) => i.track.id)).toEqual(["s9"]));
+		expect((await readList("me", "liked"))?.total).toBe(1);
+		await clearLibraryCache();
 	});
 
 	it("drops an answer that arrives after the session changed", async () => {

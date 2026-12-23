@@ -6,8 +6,9 @@ import { create } from "zustand";
 import { currentSession, PLAYLIST_SCOPE, PUBLIC_PLAYLIST_SCOPE, useAuth } from "../spotify/auth";
 import { ensureScopes } from "../spotify/consent";
 import * as api from "../spotify/endpoints";
-import { queryClient, sessionScope } from "../spotify/queries";
+import { cacheAccount, queryClient, restartIfLoading, sessionScope } from "../spotify/queries";
 import type { Playlist, PlaylistItem, Track, User } from "../spotify/types";
+import { updateList } from "./cache";
 
 /**
  * Both playlist scopes, asked for together before the dialog opens: which one a playlist needs
@@ -55,15 +56,32 @@ export function knownToContain(playlistId: string, uri: string): boolean | null 
 	return items ? items.some((i) => i.track.uri === uri) : null;
 }
 
-/** Put the change into the cached playlist, its songs and the playlist list, without reloading them. */
-function noteAdded(scope: string, playlistId: string, track: Track) {
+type Scope = ReturnType<typeof sessionScope>;
+
+/**
+ * Put the change into the cached playlist, its songs and the playlist list, in memory and in the
+ * copies kept on this device, without reloading them.
+ */
+function noteAdded(scope: Scope, playlistId: string, track: Track) {
+	const added: PlaylistItem = { addedAt: new Date().toISOString(), track };
 	const bump = (p: Playlist): Playlist =>
 		p.id === playlistId && p.trackCount !== null ? { ...p, trackCount: p.trackCount + 1 } : p;
-	queryClient.setQueryData<PlaylistItem[]>([scope, "playlist-items", playlistId], (old) =>
-		old ? [...old, { addedAt: new Date().toISOString(), track }] : old,
-	);
+	queryClient.setQueryData<PlaylistItem[]>([scope, "playlist-items", playlistId], (old) => (old ? [...old, added] : old));
 	queryClient.setQueryData<Playlist>([scope, "playlist", playlistId], (old) => (old ? bump(old) : old));
 	queryClient.setQueryData<Playlist[]>([scope, "playlists"], (old) => old?.map(bump));
+	restartIfLoading([scope, "playlist-items", playlistId]);
+	const account = cacheAccount(scope);
+	if (!account) return;
+	// Without its version: adding changed the playlist's snapshot, and someone else may have changed
+	// it too, so the next visit shows this copy and checks every song.
+	void updateList(account, `playlist:${playlistId}`, (kept) => ({
+		...kept,
+		version: null,
+		total: kept.total === null ? null : kept.total + 1,
+		items: [...kept.items, added],
+		playlist: kept.playlist && bump(kept.playlist),
+	}));
+	void updateList(account, "playlists", (kept) => ({ ...kept, items: kept.items.map(bump) }));
 }
 
 /**
@@ -90,18 +108,29 @@ export class PartlyCreatedError extends Error {
 	}
 }
 
+/** The new playlist first in the playlist list, in memory and kept on this device, until Spotify's list replaces it. */
+function noteCreated(scope: Scope, made: Playlist) {
+	const first = (list: Playlist[]) => [made, ...list.filter((p) => p.id !== made.id)];
+	queryClient.setQueryData<Playlist[]>([scope, "playlists"], (old) => old && first(old));
+	void queryClient.invalidateQueries({ queryKey: [scope, "playlists"] });
+	const account = cacheAccount(scope);
+	if (account) void updateList(account, "playlists", (kept) => ({ ...kept, items: first(kept.items) }));
+}
+
 /** A new private playlist named `name`, holding the song. Null if the session changed meanwhile. */
 export async function createPlaylistWith(name: string, track: Track, meId: string): Promise<Playlist | null> {
 	const session = currentSession();
 	const scope = sessionScope();
 	const created = await api.createPlaylist(name.trim(), "", meId);
 	if (currentSession() !== session) return null;
+	let made = created;
 	try {
 		await api.addPlaylistItems(created.id, [track.uri]);
+		made = { ...created, trackCount: 1 };
 	} catch (err) {
 		throw new PartlyCreatedError(created, err);
 	} finally {
-		if (currentSession() === session) void queryClient.invalidateQueries({ queryKey: [scope, "playlists"] });
+		if (currentSession() === session) noteCreated(scope, made);
 	}
-	return currentSession() === session ? { ...created, trackCount: 1 } : null;
+	return currentSession() === session ? made : null;
 }

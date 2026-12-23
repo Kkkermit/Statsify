@@ -1,6 +1,7 @@
 import { ChevronLeft, Disc3, Folder as FolderIcon, FolderPlus, Heart, ListMusic, Mic2, Pencil, Pin, PinOff, Play, Search, Shuffle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { AddToFolderDialog, FolderNameDialog, PlaylistCardMenu } from "../components/library/PlaylistFolders";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
@@ -10,7 +11,7 @@ import { Dialog, DialogActions } from "../components/ui/Dialog";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { FilterInput } from "../components/ui/FilterInput";
 import { Page, PageHeader } from "../components/ui/Layout";
-import { formatDate, formatNumber } from "../lib/format";
+import { formatDate, formatNumber, pluralize } from "../lib/format";
 import { useDebounced } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { matchesTrack } from "../lib/search";
@@ -158,26 +159,27 @@ function Playlists() {
 	}, [data, query, sort, owner, me, folder]);
 
 	if (isPending) return <CardGridSkeleton count={12} />;
-	if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />;
+	if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
 	if (!data?.length) return <EmptyState icon={<ListMusic />} title="No playlists yet">Create or follow playlists in Spotify and they'll show up here.</EmptyState>;
 	const inFolder = folder ? data.filter((p) => folder.playlists.includes(p.id)).length : 0;
 
 	return (
 		<>
+			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
 			{folder ? (
 				<FolderHeader folder={folder} count={inFolder} onRename={() => setNaming("rename")} onDelete={() => setDeleting(true)} />
 			) : (
 				<FolderTiles folders={shelf.folders} library={data} onNew={() => setNaming("new")} />
 			)}
 			<div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={folder ? `Search ${inFolder} playlists in ${folder.name}` : `Search ${data.length} playlists`} />
+				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={folder ? `Search ${pluralize(inFolder, "playlist")} in ${folder.name}` : `Search ${pluralize(data.length, "playlist")}`} />
 				<div className="flex flex-wrap gap-2">
 					<Segmented size="sm" label="Owner" value={owner} onChange={setOwner} options={[{ value: "all", label: "All" }, { value: "mine", label: "By you" }, { value: "others", label: "Followed" }]} />
 					<Segmented size="sm" label="Sort playlists" value={sort} onChange={setSort} options={[{ value: "recent", label: folder ? "Added" : "Recent" }, { value: "name", label: "A–Z" }, { value: "size", label: "Size" }]} />
 				</div>
 			</div>
 			<p className="sr-only" role="status">
-				{list.length} playlists shown
+				{pluralize(list.length, "playlist")} shown
 			</p>
 			{list.length ? (
 				<CardGrid>
@@ -188,7 +190,7 @@ function Playlists() {
 							images={p.images}
 							title={p.name}
 							priority={i < 8}
-							subtitle={`${p.trackCount != null ? `${formatNumber(p.trackCount)} tracks · ` : ""}${p.owner.name}`}
+							subtitle={`${p.trackCount != null ? `${pluralize(p.trackCount, "track")} · ` : ""}${p.owner.name}`}
 							onPlay={() => void playContext(p.uri)}
 							menu={<PlaylistCardMenu playlist={p} folder={folder} onAddToFolder={() => setAddTo(p)} />}
 						/>
@@ -240,26 +242,32 @@ function Liked() {
 	const playTracks = usePlayer((s) => s.playTracks);
 	const [q, setQ] = useState("");
 	const query = useDebounced(q, 150).trim();
-	const tracks = useMemo(() => (data?.items ?? []).map((s) => s.track), [data]);
+	// Every song once loaded; until then, those that have arrived.
+	const saved = data?.items ?? progress.rows;
+	const tracks = useMemo(() => saved.map((s) => s.track), [saved]);
 	const filtered = useMemo(() => tracks.filter((t) => matchesTrack(t, query)), [tracks, query]);
-	const addedAt = useMemo(() => new Map((data?.items ?? []).map((s) => [s.track.id, s.addedAt])), [data]);
+	const addedAt = useMemo(() => new Map(saved.map((s) => [s.track.id, s.addedAt])), [saved]);
 
-	if (isPending)
-		return (
+	if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
+	if (!tracks.length)
+		return isPending ? (
 			<div>
 				<p role="status" className="mb-2 px-2 text-sm text-muted">
-					Loading liked songs{progress.total ? ` · ${formatNumber(progress.loaded)} of ${formatNumber(progress.total)}` : "…"}
+					Loading liked songs…
 				</p>
 				<TrackListSkeleton rows={8} />
 			</div>
+		) : (
+			<EmptyState icon={<Heart />} title="No liked songs">Tap the heart on a song, here or in Spotify, to save it.</EmptyState>
 		);
-	if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />;
-	if (!tracks.length) return <EmptyState icon={<Heart />} title="No liked songs">Tap the heart on a song, here or in Spotify, to save it.</EmptyState>;
+	// Spotify's count: past the most Statsify loads, the list holds the newest of them.
+	const total = data?.total ?? null;
 
 	return (
 		<>
+			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
 			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={`Search ${formatNumber(tracks.length)} liked songs`} />
+				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={`Search ${pluralize(tracks.length, "liked song")}`} />
 				<div className="flex gap-2">
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(filtered)}>
 						Play
@@ -270,7 +278,13 @@ function Liked() {
 				</div>
 			</div>
 			<p role="status" className="mb-2 px-2 text-sm text-muted">
-				{query ? `${formatNumber(filtered.length)} of ${formatNumber(tracks.length)} songs` : `${formatNumber(tracks.length)} songs`}
+				{!data
+					? `Loading liked songs · ${formatNumber(progress.loaded)}${progress.total ? ` of ${formatNumber(progress.total)}` : ""}`
+					: query
+						? `${formatNumber(filtered.length)} of ${pluralize(tracks.length, "song")}`
+						: total !== null && total > tracks.length
+							? `Your newest ${formatNumber(tracks.length)} of ${formatNumber(total)} songs`
+							: pluralize(tracks.length, "song")}
 			</p>
 			<TrackList
 				label="Liked songs"

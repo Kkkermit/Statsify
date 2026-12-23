@@ -211,7 +211,7 @@ test.describe("adding to playlists (demo)", () => {
 		await expect(page.getByRole("heading", { level: 1, name: "Road trip" })).toBeVisible();
 		// Exactly: on a phone the "New private playlist, with …" toast is still showing.
 		await expect(page.getByText("Private playlist", { exact: true })).toBeVisible();
-		await expect(page.getByRole("status").filter({ hasText: /tracks$/ })).toHaveText("1 tracks");
+		await expect(page.getByRole("status").filter({ hasText: /tracks?$/ })).toHaveText("1 track");
 	});
 });
 

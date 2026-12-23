@@ -28,6 +28,37 @@ const compact = <T>(arr: (T | null | undefined)[]): T[] => arr.filter((x): x is 
 /** The entries of a list Spotify sent, nulls left out; anything but a list reads as empty. */
 const entries = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter((x) => x != null) : []);
 
+/** Pages of a long list asked for at once (see `collectPages`). */
+const PAGES_AT_ONCE = 3;
+
+/** How far a paged load has got, with the rows so far for views that show them as they arrive. */
+export type OnProgress<R> = (loaded: number, total: number | null, rows: R[]) => void;
+
+/**
+ * Normalises a paged list's raw items as the pages arrive, so the rows shown while it loads and
+ * the finished list are the same work done once.
+ */
+function normalising<R>(normalise: (raw: Raw) => R | null, report: OnProgress<R> | undefined) {
+	const rows: R[] = [];
+	let seen = 0;
+	const take = (raw: readonly Raw[], upTo: number) => {
+		for (; seen < upTo; seen++) {
+			const row = normalise(raw[seen]);
+			if (row) rows.push(row);
+		}
+	};
+	return {
+		onPage: (loaded: number, total: number | null, raw: readonly Raw[]) => {
+			take(raw, loaded);
+			report?.(loaded, total, rows.slice());
+		},
+		finish: (raw: Raw[]) => {
+			take(raw, raw.length);
+			return rows;
+		},
+	};
+}
+
 export async function getMe(): Promise<User> {
 	return N.user(await spotify("/me"));
 }
@@ -47,8 +78,8 @@ export async function getRecentlyPlayed(): Promise<RecentPlay[]> {
 	return compact(entries(data?.items).map(N.recentPlay));
 }
 
-export async function getMyPlaylists(): Promise<Playlist[]> {
-	const { items } = await collectPages<Raw>("/me/playlists?limit=50", { max: 2000 });
+export async function getMyPlaylists(options: { signal?: AbortSignal } = {}): Promise<Playlist[]> {
+	const { items } = await collectPages<Raw>("/me/playlists?limit=50", { max: 2000, concurrency: PAGES_AT_ONCE, signal: options.signal });
 	return items.filter(Boolean).map(N.playlist);
 }
 
@@ -62,20 +93,23 @@ export async function getPlaylist(id: string): Promise<Playlist> {
  */
 export async function getPlaylistItems(
 	id: string,
-	options: { signal?: AbortSignal; onProgress?: (loaded: number, total: number | null) => void; max?: number } = {},
+	options: { signal?: AbortSignal; onProgress?: OnProgress<PlaylistItem>; max?: number } = {},
 ): Promise<PlaylistItem[]> {
 	const safeId = encodeURIComponent(id);
-	const run = (path: string) =>
-		collectPages<Raw>(`${path}?limit=50&additional_types=track,episode`, {
+	const run = async (path: string) => {
+		const rows = normalising(N.playlistItem, options.onProgress);
+		const { items } = await collectPages<Raw>(`${path}?limit=50&additional_types=track,episode`, {
 			signal: options.signal,
 			max: options.max ?? 10_000,
-			onPage: options.onProgress,
+			concurrency: PAGES_AT_ONCE,
+			onPage: rows.onPage,
 		});
-	const { items } = await run(`/playlists/${safeId}/items`).catch((err: unknown) => {
+		return rows.finish(items);
+	};
+	return run(`/playlists/${safeId}/items`).catch((err: unknown) => {
 		if (err instanceof SpotifyError && err.status === 404) return run(`/playlists/${safeId}/tracks`);
 		throw err;
 	});
-	return compact(items.map(N.playlistItem));
 }
 
 /**
@@ -149,23 +183,34 @@ export async function libraryContains(uris: string[]): Promise<boolean[]> {
 	return out;
 }
 
+function savedTrack(raw: Raw): SavedTrack | null {
+	const track = N.track(raw?.track);
+	return track ? { addedAt: typeof raw?.added_at === "string" ? raw.added_at : "", track } : null;
+}
+
+/** Liked Songs, newest first, with Spotify's count (which can exceed `max`). */
 export async function getSavedTracks(
-	options: { max?: number; onProgress?: (loaded: number, total: number | null) => void } = {},
+	options: { max?: number; signal?: AbortSignal; onProgress?: OnProgress<SavedTrack> } = {},
 ): Promise<{ items: SavedTrack[]; total: number | null }> {
-	const { items, total } = await collectPages<Raw>("/me/tracks?limit=50", { max: options.max ?? 10_000, onPage: options.onProgress });
-	return {
-		items: compact(
-			items.map((raw: Raw) => {
-				const t = N.track(raw?.track);
-				return t ? { addedAt: String(raw.added_at ?? ""), track: t } : null;
-			}),
-		),
-		total,
-	};
+	const rows = normalising(savedTrack, options.onProgress);
+	const { items, total } = await collectPages<Raw>("/me/tracks?limit=50", {
+		max: options.max ?? 10_000,
+		signal: options.signal,
+		concurrency: PAGES_AT_ONCE,
+		onPage: rows.onPage,
+	});
+	return { items: rows.finish(items), total };
+}
+
+/** The first page of Liked Songs (the newest 50) and how many there are: enough to tell whether it changed. */
+export async function getSavedTracksHead(signal?: AbortSignal): Promise<{ items: SavedTrack[]; total: number | null }> {
+	const page = await spotify<Raw>("/me/tracks", { query: { limit: 50 }, signal });
+	const total = typeof page?.total === "number" && Number.isSafeInteger(page.total) && page.total >= 0 ? page.total : null;
+	return { items: compact((Array.isArray(page?.items) ? page.items : []).map(savedTrack)), total };
 }
 
 export async function getSavedAlbums(): Promise<SavedAlbum[]> {
-	const { items } = await collectPages<Raw>("/me/albums?limit=50", { max: 1000 });
+	const { items } = await collectPages<Raw>("/me/albums?limit=50", { max: 1000, concurrency: PAGES_AT_ONCE });
 	return items.filter((r: Raw) => r?.album).map((r: Raw) => ({ addedAt: String(r.added_at ?? ""), album: N.albumRef(r.album) }));
 }
 
