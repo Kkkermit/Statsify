@@ -146,6 +146,21 @@ test.describe("the queue", () => {
 		await expect(button).toBeFocused();
 	});
 
+	test("focus stays in Up next when the song chosen was far down it", async ({ page }) => {
+		await mockSpotify(page);
+		await playPlaylist(page);
+		const dialog = await openQueue(page);
+		const before = await titles(page, "Up next");
+		await dialog
+			.getByRole("table", { name: "Up next" })
+			.getByRole("button", { name: `Play ${before[15]}` })
+			.focus();
+		await page.keyboard.press("Enter");
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(before[15]);
+		// Its row is gone (four songs follow it): the next song's takes focus, not the page.
+		await expect(dialog.getByRole("button", { name: `Play ${before[16]}`, exact: true })).toBeFocused();
+	});
+
 	test("a link in it opens the page and puts the queue away", async ({ page }) => {
 		await mockSpotify(page);
 		await playPlaylist(page);
