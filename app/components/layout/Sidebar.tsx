@@ -45,7 +45,7 @@ export function Sidebar() {
 			)}
 		>
 			<div className={cn("flex h-16 shrink-0 items-center gap-2.5 px-4 short:h-12", collapsedSetting ? "lg:justify-center lg:px-0" : "lg:px-5", "justify-center")}>
-				<NavLink to="/" aria-label="Statsify home" className="flex items-center gap-2.5 rounded-lg">
+				<NavLink to="/" aria-label="Statsify home" data-tip={iconOnly ? "Statsify home" : undefined} data-tip-side="right" className="flex items-center gap-2.5 rounded-lg">
 					<Logo className="size-9 transition-transform duration-500 hover:rotate-[8deg]" title={null} />
 					<span className={cn("hidden text-lg font-extrabold tracking-tight", !collapsedSetting && "lg:inline")}>
 						Stats<span className="text-accent-text">ify</span>
