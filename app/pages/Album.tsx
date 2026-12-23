@@ -7,7 +7,7 @@ import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
-import { formatListening, formatReleaseDate } from "../lib/format";
+import { formatListening, formatReleaseDate, pluralize } from "../lib/format";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { useAlbum } from "../spotify/queries";
@@ -59,7 +59,7 @@ export default function Album() {
 									</span>
 								))}
 							</span>
-							{[al.releaseDate ? formatReleaseDate(al.releaseDate) : null, `${al.tracks.length} tracks, ${formatListening(total)}`, al.label || null]
+							{[al.releaseDate ? formatReleaseDate(al.releaseDate) : null, `${pluralize(al.tracks.length, "track")}, ${formatListening(total)}`, al.label || null]
 								.filter((fact): fact is string => Boolean(fact))
 								.map((fact) => (
 									<Fragment key={fact}>

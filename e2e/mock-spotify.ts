@@ -28,6 +28,8 @@ export interface Scenario {
 	retryAfter?: number;
 	/** A Wi-Fi sign-in page answers every API request instead of Spotify (200, HTML). */
 	portal?: boolean;
+	/** Tracks on `album0`, paged 50 at a time as Spotify does (default 12). */
+	albumSize?: number;
 	/** Abort every API request (no network). */
 	offline?: boolean;
 	/** The account has Premium (default true); without it player commands answer 403. */
@@ -391,11 +393,13 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				if (Number(url.searchParams.get("limit") ?? 20) > 10) return json(route, { error: { status: 400, message: "Invalid limit" } }, 400);
 				return json(route, { items: empty ? [] : cat.tracks.filter((t) => t.artists[0].id === seg[1]).slice(0, 5).map((t) => t.album), next: null });
 			}
-			if (seg[0] === "albums" && seg.length === 2) {
+			if (seg[0] === "albums" && (seg.length === 2 || seg[2] === "tracks")) {
 				const t = cat.tracks.find((x) => x.album.id === seg[1]);
 				if (!t) return json(route, { error: { status: 404, message: "Resource not found" } }, 404);
-				const tracksOnAlbum = cat.tracks.filter((x) => x.album.id === seg[1]).slice(0, 12).map(({ album: _a, ...rest }) => rest);
-				return json(route, { ...t.album, tracks: { items: tracksOnAlbum, total: tracksOnAlbum.length } });
+				const onAlbum = seg[1] === "album0" && s.albumSize ? cat.tracks.slice(0, s.albumSize) : cat.tracks.filter((x) => x.album.id === seg[1]).slice(0, 12);
+				const tracksOnAlbum = onAlbum.map(({ album: _a, ...rest }, k) => ({ ...rest, track_number: k + 1 }));
+				const page = paged(tracksOnAlbum, url, `/albums/${seg[1]}/tracks`, 50);
+				return json(route, seg[2] === "tracks" ? page : { ...t.album, total_tracks: tracksOnAlbum.length, tracks: page });
 			}
 			if (path === "/search") {
 				const q = (url.searchParams.get("q") ?? "").toLowerCase();

@@ -205,8 +205,20 @@ export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
 	return [];
 }
 
+/** Most albums fit in one answer; box sets and compilations can run to hundreds of tracks. */
+const ALBUM_TRACKS_MAX = 1000;
+
 export async function getAlbum(id: string): Promise<Album> {
-	return N.album(await spotify(`/albums/${encodeURIComponent(id)}`));
+	const raw = await spotify<Raw>(`/albums/${encodeURIComponent(id)}`);
+	const album = N.album(raw);
+	// The album carries its first 50 tracks; the rest are paged from `tracks.next`.
+	const next: unknown = raw?.tracks?.next;
+	if (typeof next === "string" && next && album.tracks.length) {
+		const { items } = await collectPages<Raw>(next, { max: ALBUM_TRACKS_MAX - album.tracks.length });
+		const ref = N.albumRef(raw);
+		album.tracks.push(...compact(items.map((t) => N.track(t, ref))));
+	}
+	return album;
 }
 
 export async function search(q: string, signal?: AbortSignal): Promise<SearchResults> {
