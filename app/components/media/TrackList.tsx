@@ -1,12 +1,23 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Skeleton } from "../ui/Feedback";
-import { ScrollContext } from "./scroll";
 import type { Track } from "../../spotify/types";
-import { ROW_HEIGHT, TrackRow, type TrackRowProps } from "./TrackRow";
+import type { VirtualRowsProps } from "./VirtualRows";
+import { TrackRow, type TrackRowProps } from "./TrackRow";
 
 const VIRTUALIZE_AFTER = 80;
+/** Rows shown plainly while the virtualiser's code loads: more than a tall window holds. */
+const FIRST_ROWS = 24;
+
+/**
+ * Loaded with the first long list: most lists (the Overview's, Top's) never need it. If its code
+ * can't be fetched, every row renders plainly, slower for a huge list but complete.
+ */
+const VirtualRows = lazy(() => import("./VirtualRows").catch(() => ({ default: EveryRow })));
+
+function EveryRow({ tracks, row }: VirtualRowsProps) {
+	return <>{tracks.map((track, index) => <TrackRow key={index} {...row(track, index)} />)}</>;
+}
 
 interface TrackListProps {
 	tracks: Track[];
@@ -61,7 +72,15 @@ export function TrackList(props: TrackListProps) {
 	const { tracks, label } = props;
 	return (
 		<div role="table" aria-label={label} aria-rowcount={tracks.length} className="@container">
-			<div role="rowgroup">{tracks.length > VIRTUALIZE_AFTER ? <VirtualRows {...props} /> : <PlainRows {...props} />}</div>
+			<div role="rowgroup">
+				{tracks.length > VIRTUALIZE_AFTER ? (
+					<Suspense fallback={<PlainRows {...props} tracks={tracks.slice(0, FIRST_ROWS)} />}>
+						<VirtualRows tracks={tracks} row={(track, index) => rowProps(props, track, index)} />
+					</Suspense>
+				) : (
+					<PlainRows {...props} />
+				)}
+			</div>
 		</div>
 	);
 }
@@ -87,54 +106,5 @@ function PlainRows(props: TrackListProps) {
 				<TrackRow key={index} {...rowProps(props, track, index)} />
 			))}
 		</>
-	);
-}
-
-function VirtualRows(props: TrackListProps) {
-	const scrollRef = useContext(ScrollContext);
-	const listRef = useRef<HTMLDivElement>(null);
-	const [margin, setMargin] = useState(0);
-
-	useLayoutEffect(() => {
-		const el = listRef.current;
-		const scroller = scrollRef?.current;
-		if (!el || !scroller) return;
-		const measure = () => {
-			const offset = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-			setMargin((m) => (Math.abs(m - offset) > 1 ? offset : m));
-		};
-		measure();
-		const ro = new ResizeObserver(measure);
-		ro.observe(scroller);
-		// The page too: anything above the list growing or shrinking (a stats panel, a header
-		// image) moves where the list starts, and the virtualiser must know.
-		if (scroller.firstElementChild) ro.observe(scroller.firstElementChild);
-		return () => ro.disconnect();
-	}, [scrollRef]);
-
-	// eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual is designed to be called every render
-	const virtualizer = useVirtualizer({
-		count: props.tracks.length,
-		getScrollElement: () => scrollRef?.current ?? null,
-		estimateSize: () => ROW_HEIGHT,
-		overscan: 8,
-		scrollMargin: margin,
-	});
-
-	return (
-		<div ref={listRef} style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-			{virtualizer.getVirtualItems().map((item) => {
-				const track = props.tracks[item.index];
-				return (
-					<div
-						key={item.key}
-						role="presentation"
-						style={{ position: "absolute", top: 0, left: 0, right: 0, height: ROW_HEIGHT, transform: `translateY(${item.start - margin}px)` }}
-					>
-						<TrackRow {...rowProps(props, track, item.index)} rowIndex={item.index + 1} />
-					</div>
-				);
-			})}
-		</div>
 	);
 }

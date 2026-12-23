@@ -272,9 +272,9 @@ test("starts with only the code its first page needs", async ({ page, browserNam
 	const loaded = await Promise.all(scripts);
 	const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 	console.log(`JavaScript to open the overview: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-	// 279 KB in December 2026, the full-screen player's code (fetched once the window has loaded)
+	// 275 KB in December 2026, the full-screen player's code (fetched once the window has loaded)
 	// included. Code that only some pages or dialogs need belongs with them, not in start-up.
-	expect(kb, loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n")).toBeLessThan(285);
+	expect(kb, loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n")).toBeLessThan(280);
 });
 
 test.describe("extreme screen sizes", () => {
