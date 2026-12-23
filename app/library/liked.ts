@@ -10,7 +10,7 @@ import { askConsent, ensureScopes, isMissingScope } from "../spotify/consent";
 import * as api from "../spotify/endpoints";
 import { cacheAccount, likedKey, queryClient, restartIfLoading, sessionScope, useIsLiked } from "../spotify/queries";
 import type { SavedTrack, Track } from "../spotify/types";
-import { updateList } from "./cache";
+import { updateList } from "./keptLists";
 
 /** Songs only: podcast episodes are saved elsewhere ("Your Episodes"), and local files can't be. */
 export const canLike = (track: Track | null | undefined): track is Track =>

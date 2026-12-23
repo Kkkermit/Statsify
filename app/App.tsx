@@ -11,7 +11,7 @@ import { RootRouteError, RouteError } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
 import { useHistory } from "./history/store";
 import { pages } from "./routes";
-import { clearLibraryCache } from "./library/cache";
+import { clearLibraryCache } from "./library/keptLists";
 import { resetArtSession } from "./media/art";
 import { resetSyncStatus } from "./history/sync";
 import { usePlayer } from "./player/store";
