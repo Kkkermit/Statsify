@@ -61,6 +61,30 @@ describe("top-list insights", () => {
 		expect(ex.least[0].popularity).toBe(10);
 	});
 
+	it("never puts a song among both the most and the least popular", () => {
+		const six = popularityExtremes([90, 80, 70, 30, 20, 10].map((p, i) => track(String(i), { popularity: p })))!;
+		expect(six.most.map((t) => t.popularity)).toEqual([90, 80, 70]);
+		expect(six.least.map((t) => t.popularity)).toEqual([10, 20, 30]);
+		const twelve = popularityExtremes(Array.from({ length: 12 }, (_, i) => track(String(i), { popularity: 100 - i })))!;
+		expect(twelve.most.map((t) => t.popularity)).toEqual([100, 99, 98, 97, 96]);
+		expect(twelve.least.map((t) => t.popularity)).toEqual([89, 90, 91, 92, 93]);
+	});
+
+	it("weights genres by artist rank, exactly", () => {
+		// Weights 1, 1/√2 and 1/√3; "rock" has the first and third.
+		const g = genreBreakdown([artist("x", ["rock"]), artist("y", ["pop"]), artist("z", ["rock"])]);
+		const total = 1 + 1 / Math.SQRT2 + 1 / Math.sqrt(3);
+		expect(g.map((r) => r.name)).toEqual(["rock", "pop"]);
+		expect(g[0].weight).toBeCloseTo((1 + 1 / Math.sqrt(3)) / total);
+		expect(g[0].count).toBe(2);
+		expect(g[1].weight).toBeCloseTo(1 / Math.SQRT2 / total);
+	});
+
+	it("averages lengths and release years over the tracks that have them", () => {
+		const s = trackStats([track("1", { durationMs: 100_000, year: 1990 }), track("2", { durationMs: 200_000, year: 2001 }), track("3", { durationMs: 300_000 })]);
+		expect(s).toMatchObject({ count: 3, avgDurationMs: 200_000, totalDurationMs: 600_000, avgReleaseYear: 1996 });
+	});
+
 	it("measures explicit share and artist variety", () => {
 		const s = trackStats([track("1", { explicit: true, artist: "a" }), track("2", { artist: "a" }), track("3", { artist: "b" }), track("4", { artist: "c" })]);
 		expect(s.explicitShare).toBe(0.25);
