@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useSettings } from "../settings/store";
+import { signOut, useAuth } from "./auth";
+import { collectPages } from "./client";
+
+const API = "https://api.spotify.com/v1";
+
+function signIn() {
+	useSettings.setState({ clientId: "0123456789abcdef0123456789abcdef" });
+	useAuth.setState({
+		status: "signed-in",
+		tokens: { accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Date.now() + 3_600_000, scope: "" },
+		error: null,
+	});
+}
+
+/**
+ * A fake paged endpoint of `count` numbered items, 50 a page as Spotify sends them. `answer` can
+ * replace an answer (by offset); later pages answer sooner, so they arrive out of order.
+ */
+function pagedList(count: number, answer: (offset: number) => Response | undefined = () => undefined) {
+	const seen: string[] = [];
+	let inFlight = 0;
+	let mostInFlight = 0;
+	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+		const url = new URL(String(input));
+		seen.push(url.pathname + url.search);
+		const offset = Number(url.searchParams.get("offset") ?? 0);
+		const limit = Number(url.searchParams.get("limit") ?? 20);
+		inFlight++;
+		mostInFlight = Math.max(mostInFlight, inFlight);
+		await new Promise((r) => setTimeout(r, Math.max(1, 30 - offset / 50)));
+		inFlight--;
+		const replaced = answer(offset);
+		if (replaced) return replaced;
+		const items = Array.from({ length: Math.max(0, Math.min(limit, count - offset)) }, (_, i) => offset + i);
+		const next =
+			offset + limit < count
+				? `${API}${url.pathname.replace("/v1", "")}?offset=${offset + limit}&limit=${limit}&additional_types=track,episode`
+				: null;
+		return new Response(JSON.stringify({ items, total: count, limit, offset, next }), {
+			status: 200,
+			headers: { "Content-Type": "application/json" },
+		});
+	});
+	vi.stubGlobal("fetch", fetchMock);
+	return { seen, fetchMock, mostInFlight: () => mostInFlight };
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	signOut();
+});
+
+describe("collectPages, a few pages at a time", () => {
+	it("asks for the rest by offset once the first page gives the total, and reports it in order", async () => {
+		signIn();
+		const list = pagedList(1_030);
+		const reports: number[][] = [];
+		const { items, total } = await collectPages<number>("/playlists/p/items?limit=50&additional_types=track,episode", {
+			max: 10_000,
+			concurrency: 3,
+			onPage: (loaded, _total, so) => reports.push([loaded, so.length, so[so.length - 1]]),
+		});
+		expect(items).toEqual(Array.from({ length: 1_030 }, (_, i) => i));
+		expect(total).toBe(1_030);
+		expect(list.seen).toHaveLength(21);
+		expect(list.mostInFlight()).toBe(3);
+		// Every page once, each asking for what Spotify's own next link asks for.
+		const offsets = list.seen.slice(1).map((p) => Number(new URL(p, API).searchParams.get("offset")));
+		expect([...offsets].sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => (i + 1) * 50));
+		expect(
+			list.seen.slice(1).every((p) => new URL(p, API).searchParams.get("additional_types") === "track,episode"),
+		).toBe(true);
+		// Shown in order: each report is a longer run from the start, ending where it says.
+		for (const [loaded, length, last] of reports) {
+			expect(length).toBe(loaded);
+			expect(last).toBe(loaded - 1);
+		}
+		expect(reports.map(([loaded]) => loaded)).toEqual([...reports.map(([loaded]) => loaded)].sort((a, b) => a - b));
+		expect(reports.at(-1)?.[0]).toBe(1_030);
+	});
+
+	it("stops at the most it was asked for", async () => {
+		signIn();
+		const list = pagedList(20_000);
+		const { items, total } = await collectPages<number>("/me/tracks?limit=50", { max: 120, concurrency: 3 });
+		expect(items).toHaveLength(120);
+		expect(total).toBe(20_000);
+		expect(list.seen).toHaveLength(3);
+	});
+
+	it("waits out a rate limit in the middle and still gets every page", async () => {
+		signIn();
+		let limited = 0;
+		pagedList(400, (offset) => {
+			if (offset !== 150 || limited++) return undefined;
+			return new Response(JSON.stringify({ error: { status: 429, message: "API rate limit exceeded" } }), {
+				status: 429,
+				headers: { "Retry-After": "0" },
+			});
+		});
+		const { items } = await collectPages<number>("/me/tracks?limit=50", { max: 10_000, concurrency: 3 });
+		expect(items).toEqual(Array.from({ length: 400 }, (_, i) => i));
+		expect(limited).toBe(2);
+	});
+
+	it("gives up on the whole list when a page fails, without asking for more", async () => {
+		signIn();
+		const list = pagedList(2_000, (offset) =>
+			offset === 100
+				? new Response(JSON.stringify({ error: { status: 403, message: "Forbidden" } }), { status: 403 })
+				: undefined,
+		);
+		await expect(collectPages("/me/tracks?limit=50", { max: 10_000, concurrency: 3 })).rejects.toMatchObject({
+			status: 403,
+		});
+		const asked = list.seen.length;
+		await new Promise((r) => setTimeout(r, 100));
+		expect(list.seen.length).toBe(asked);
+		expect(asked).toBeLessThan(10);
+	});
+
+	it("stops every page when the caller does", async () => {
+		signIn();
+		const list = pagedList(2_000);
+		const controller = new AbortController();
+		const loading = collectPages("/me/tracks?limit=50", {
+			max: 10_000,
+			concurrency: 3,
+			signal: controller.signal,
+			onPage: (loaded) => loaded >= 150 && controller.abort(),
+		});
+		await expect(loading).rejects.toBeDefined();
+		const asked = list.seen.length;
+		await new Promise((r) => setTimeout(r, 100));
+		expect(list.seen.length).toBe(asked);
+	});
+
+	it("sends no page after the session it started in ends", async () => {
+		signIn();
+		const list = pagedList(2_000);
+		let switched = false;
+		const loading = collectPages("/me/tracks?limit=50", {
+			max: 10_000,
+			concurrency: 3,
+			onPage: (loaded) => {
+				if (loaded > 50 && !switched) {
+					switched = true;
+					signOut();
+					signIn();
+				}
+			},
+		});
+		await expect(loading).rejects.toMatchObject({ name: "AuthError", code: "cancelled" });
+		const asked = list.seen.length;
+		await new Promise((r) => setTimeout(r, 100));
+		expect(list.seen.length).toBe(asked);
+		expect(asked).toBeLessThan(8);
+	});
+
+	it("follows next links one by one when the first page gives no total", async () => {
+		signIn();
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(new Response(JSON.stringify({ items: [1, 2], next: `${API}/me/following?after=2` })))
+			.mockResolvedValueOnce(new Response(JSON.stringify({ items: [3], next: null })));
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(collectPages("/me/following", { max: 100, concurrency: 3 })).resolves.toEqual({
+			items: [1, 2, 3],
+			total: null,
+		});
+		expect(String(fetchMock.mock.calls[1][0])).toBe(`${API}/me/following?after=2`);
+	});
+});

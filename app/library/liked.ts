@@ -8,8 +8,9 @@ import { toast } from "../lib/notify";
 import { currentSession, LIBRARY_SCOPE } from "../spotify/auth";
 import { askConsent, ensureScopes, isMissingScope } from "../spotify/consent";
 import * as api from "../spotify/endpoints";
-import { likedKey, queryClient, sessionScope, useIsLiked } from "../spotify/queries";
+import { cacheAccount, likedKey, queryClient, restartIfLoading, sessionScope, useIsLiked } from "../spotify/queries";
 import type { SavedTrack, Track } from "../spotify/types";
+import { updateList } from "./cache";
 
 /** Songs only: podcast episodes are saved elsewhere ("Your Episodes"), and local files can't be. */
 export const canLike = (track: Track | null | undefined): track is Track =>
@@ -40,16 +41,25 @@ function show(sync: Sync, liked: boolean) {
 	});
 }
 
-/** The Library's Liked Songs list (if loaded) follows without downloading it all again. */
+/** `list` with the song first (liked) or without it, and its count to match. */
+function withLike<L extends { items: { track: Track }[]; total: number | null }>(list: L, track: Track, liked: boolean, entry: L["items"][number]): L {
+	const rest = list.items.filter((s) => s.track.uri !== track.uri);
+	if (!liked && rest.length === list.items.length) return list;
+	const items = liked ? [entry, ...rest] : rest;
+	return { ...list, items, total: list.total === null ? null : Math.max(0, list.total + items.length - list.items.length) };
+}
+
+/**
+ * The Library's Liked Songs list follows without downloading it all again: in memory if loaded,
+ * and the copy kept on this device, which then still matches Spotify's newest songs and count.
+ */
 function updateLikedList(sync: Sync, liked: boolean) {
 	const { track } = sync;
-	queryClient.setQueryData<{ items: SavedTrack[]; total: number | null }>([sync.scope, "saved-tracks"], (old) => {
-		if (!old) return old;
-		const rest = old.items.filter((s) => s.track.uri !== track.uri);
-		if (!liked && rest.length === old.items.length) return old;
-		const items = liked ? [{ addedAt: new Date().toISOString(), track }, ...rest] : rest;
-		return { items, total: old.total === null ? null : Math.max(0, old.total + items.length - old.items.length) };
-	});
+	const entry = { addedAt: new Date().toISOString(), track };
+	queryClient.setQueryData<{ items: SavedTrack[]; total: number | null }>([sync.scope, "saved-tracks"], (old) => old && withLike(old, track, liked, entry));
+	restartIfLoading([sync.scope, "saved-tracks"]);
+	const account = cacheAccount(sync.scope);
+	if (account) void updateList(account, "liked", (kept) => withLike(kept, track, liked, entry));
 }
 
 async function run(sync: Sync): Promise<void> {

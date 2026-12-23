@@ -2,10 +2,11 @@ import { onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enterDemo, signOut } from "./auth";
+import { _closeForTests, clearLibraryCache, readList } from "../library/cache";
+import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getMyPlaylists } from "./endpoints";
-import { queryClient, usePlaylistItems } from "./queries";
+import { queryClient, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
 
 afterEach(() => signOut());
 
@@ -56,5 +57,254 @@ describe("usePlaylistItems", () => {
 		expect(result.current.isPending).toBe(true);
 		expect(result.current.progress).toMatchObject({ loaded: 0, total: null });
 		client.clear();
+	});
+});
+
+/**
+ * A fake of the playlist and library endpoints: playlist `p1` with `songs` songs at `snapshot`,
+ * and Liked Songs. `hold` keeps answers to a path waiting until it is let go.
+ */
+function fakeLibrary(state: { snapshot: string; songs: number; liked: number; gone?: boolean; offline?: boolean; me?: string }) {
+	const asked: string[] = [];
+	const held = new Map<string, () => void>();
+	const holding = new Set<string>();
+	const track = (i: number) => ({ id: `t${i}`, type: "track", name: `Song ${i}`, uri: `spotify:track:t${i}`, duration_ms: 1000, artists: [{ id: "a", name: "A", uri: "spotify:artist:a" }], album: { id: "al", name: "Al", uri: "spotify:album:al", images: [] } });
+	const page = (all: unknown[], url: URL, base: string) => {
+		const limit = Number(url.searchParams.get("limit") ?? 20);
+		const offset = Number(url.searchParams.get("offset") ?? 0);
+		return { items: all.slice(offset, offset + limit), total: all.length, limit, offset, next: offset + limit < all.length ? `https://api.spotify.com/v1${base}?offset=${offset + limit}&limit=${limit}` : null };
+	};
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			const path = url.pathname.replace("/v1", "");
+			asked.push(path);
+			const hold = [...holding].find((h) => path.startsWith(h));
+			if (hold) await new Promise<void>((resolve) => held.set(hold, resolve));
+			if (state.offline) throw new TypeError("Failed to fetch");
+			const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+			if (state.gone && path.startsWith("/playlists/p1")) return json({ error: { status: 404, message: "Not found" } }, 404);
+			if (path === "/me") return json({ id: state.me ?? "me", display_name: "Me" });
+			if (path === "/playlists/p1") return json({ id: "p1", name: "P1", owner: { id: "me" }, snapshot_id: state.snapshot, items: { total: state.songs } });
+			if (path === "/playlists/p1/items") return json(page(Array.from({ length: state.songs }, (_, i) => ({ added_at: "2024-01-01T00:00:00Z", item: track(i) })), url, path));
+			if (path === "/me/tracks") return json(page(Array.from({ length: state.liked }, (_, i) => ({ added_at: "2024-01-01T00:00:00Z", track: track(state.liked - 1 - i) })), url, path));
+			return json({ error: { status: 404, message: "Not found" } }, 404);
+		}),
+	);
+	return {
+		asked,
+		hold: (path: string) => holding.add(path),
+		release: (path: string) => {
+			holding.delete(path);
+			held.get(path)?.();
+		},
+		reset: () => (asked.length = 0),
+	};
+}
+
+function signedInAs(account: string) {
+	useAuth.setState({ status: "signed-in", tokens: { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "", account }, error: null, session: currentSession() });
+}
+
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+
+/** As after a restart: nothing in memory, the database opened afresh. */
+async function restart() {
+	queryClient.clear();
+	await _closeForTests();
+}
+
+describe("lists kept on this device", () => {
+	afterEach(async () => {
+		queryClient.clear();
+		await clearLibraryCache();
+		await _closeForTests();
+		vi.unstubAllGlobals();
+	});
+
+	it("opens a kept playlist at once and, unchanged, downloads none of its songs", async () => {
+		signedInAs("me");
+		const spotify = fakeLibrary({ snapshot: "s1", songs: 120, liked: 0 });
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(120));
+		expect(spotify.asked.filter((p) => p.endsWith("/items"))).toHaveLength(3);
+		first.unmount();
+		await waitFor(async () => expect((await readList("me", "playlist:p1"))?.version).toBe("s1"));
+
+		await restart();
+		spotify.reset();
+		spotify.hold("/playlists/p1");
+		const again = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		// The kept songs while Spotify is still being asked.
+		await waitFor(() => expect(again.result.current.data).toHaveLength(120));
+		expect(again.result.current.isFetching).toBe(true);
+		spotify.release("/playlists/p1");
+		await waitFor(() => expect(again.result.current.isFetching).toBe(false));
+		expect(spotify.asked).toEqual(["/playlists/p1"]);
+		again.unmount();
+	});
+
+	it("downloads a kept playlist again after a week, even unchanged", async () => {
+		signedInAs("me");
+		const spotify = fakeLibrary({ snapshot: "s1", songs: 10, liked: 0 });
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(10));
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeDefined());
+		await restart();
+		const { openDB } = await import("idb");
+		const d = await openDB("ss.library", 1);
+		const index = await d.get("index", ["me", "playlist:p1"]);
+		await d.put("index", { ...index, savedAt: Date.now() - 8 * 86_400_000 }, ["me", "playlist:p1"]);
+		d.close();
+
+		spotify.reset();
+		const again = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(spotify.asked).toContain("/playlists/p1/items"));
+		await waitFor(() => expect(again.result.current.isFetching).toBe(false));
+		await waitFor(async () => expect((await readList("me", "playlist:p1"))?.savedAt).toBeGreaterThan(Date.now() - 60_000));
+		again.unmount();
+	});
+
+	it("swaps in a changed playlist whole, and keeps the new one", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 60, liked: 0 };
+		const spotify = fakeLibrary(state);
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(60));
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeDefined());
+
+		await restart();
+		Object.assign(state, { snapshot: "s2", songs: 70 });
+		spotify.hold("/playlists/p1/items");
+		const seen: number[] = [];
+		const again = renderHook(() => {
+			const items = usePlaylistItems("p1");
+			if (items.data) seen.push(items.data.length);
+			return items;
+		}, { wrapper });
+		await waitFor(() => expect(again.result.current.data).toHaveLength(60));
+		// The kept copy stays whole while the new one downloads: never part of either.
+		expect(again.result.current.progress.rows).toEqual([]);
+		spotify.release("/playlists/p1/items");
+		await waitFor(() => expect(again.result.current.data).toHaveLength(70));
+		expect(new Set(seen)).toEqual(new Set([60, 70]));
+		await waitFor(async () => expect((await readList("me", "playlist:p1"))?.version).toBe("s2"));
+		again.unmount();
+	});
+
+	it("drops the kept copy of a playlist Spotify no longer has", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 10, liked: 0, gone: false };
+		fakeLibrary(state);
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(10));
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeDefined());
+
+		await restart();
+		state.gone = true;
+		const again = renderHook(() => usePlaylist("p1"), { wrapper });
+		await waitFor(() => expect(again.result.current.isError).toBe(true));
+		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeUndefined());
+		again.unmount();
+	});
+
+	it("keeps showing the kept copy when Spotify can't be reached, with the error", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 10, liked: 0, offline: false };
+		fakeLibrary(state);
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(10));
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeDefined());
+
+		await restart();
+		state.offline = true;
+		const again = renderHook(() => ({ items: usePlaylistItems("p1"), playlist: usePlaylist("p1") }), { wrapper });
+		await waitFor(() => expect(again.result.current.items.isError).toBe(true), { timeout: 15_000 });
+		expect(again.result.current.items.data).toHaveLength(10);
+		expect(again.result.current.playlist.data?.name).toBe("P1");
+		again.unmount();
+	}, 20_000);
+
+	it("keeps nothing for a session that ended while it downloaded", async () => {
+		signedInAs("me");
+		const spotify = fakeLibrary({ snapshot: "s1", songs: 10, liked: 0 });
+		spotify.hold("/playlists/p1/items");
+		const view = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(spotify.asked).toContain("/playlists/p1/items"));
+		signedInAs("someone-else");
+		useAuth.setState({ session: currentSession() });
+		signOut();
+		signedInAs("me");
+		spotify.release("/playlists/p1/items");
+		await new Promise((r) => setTimeout(r, 50));
+		expect(await readList("me", "playlist:p1")).toBeUndefined();
+		view.unmount();
+	});
+
+	it("checks Liked Songs by its newest songs and count, and downloads it only when they changed", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 0, liked: 130 };
+		const spotify = fakeLibrary(state);
+		const first = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(first.result.current.data?.items).toHaveLength(130));
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "liked")).toBeDefined());
+
+		await restart();
+		spotify.reset();
+		const same = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(same.result.current.isFetching).toBe(false));
+		expect(same.result.current.data?.items).toHaveLength(130);
+		expect(spotify.asked).toEqual(["/me/tracks"]);
+		same.unmount();
+
+		await restart();
+		spotify.reset();
+		// A song liked in Spotify's app comes first.
+		state.liked = 131;
+		const changed = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(changed.result.current.data?.items).toHaveLength(131));
+		expect(changed.result.current.data?.items[0].track.id).toBe("t130");
+		changed.unmount();
+	});
+
+	it("drops another account's lists as soon as Spotify says who is signed in", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 10, liked: 0, me: "me" };
+		fakeLibrary(state);
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(10));
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeDefined());
+
+		// Someone else signs in: until Spotify says who, nothing kept is read; then the first one's goes.
+		await restart();
+		signOut();
+		useAuth.setState({ status: "signed-in", tokens: { accessToken: "b", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" }, error: null });
+		state.me = "someone-else";
+		const me = renderHook(() => useMe(), { wrapper });
+		await waitFor(() => expect(me.result.current.data?.id).toBe("someone-else"));
+		me.unmount();
+		await _closeForTests();
+		const { openDB } = await import("idb");
+		const d = await openDB("ss.library", 1);
+		await waitFor(async () => expect(await d.getAllKeys("index")).toEqual([]));
+		d.close();
+	});
+
+	it("keeps nothing of the demo", async () => {
+		enterDemo();
+		const view = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(view.result.current.data?.items.length).toBeGreaterThan(0), { timeout: 5_000 });
+		view.unmount();
+		const { openDB } = await import("idb");
+		const d = await openDB("ss.library", 1, { upgrade: (db) => ["lists", "index"].forEach((s) => db.objectStoreNames.contains(s) || db.createObjectStore(s)) });
+		expect(await d.count("lists")).toBe(0);
+		d.close();
 	});
 });

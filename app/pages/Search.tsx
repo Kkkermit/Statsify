@@ -96,7 +96,7 @@ export default function Search() {
 								<Button size="sm" variant="outline" icon={<Heart aria-hidden className="size-4" />} onClick={() => setIncludeLiked(true)}>
 									Include liked songs
 								</Button>
-							) : liked.isFetching ? (
+							) : liked.isFetching && !liked.data ? (
 								<span role="status" className="text-sm text-muted">
 									Loading liked songs {liked.progress.total ? `${formatNumber(liked.progress.loaded)}/${formatNumber(liked.progress.total)}` : ""}
 								</span>

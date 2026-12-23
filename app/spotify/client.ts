@@ -281,31 +281,106 @@ interface RawPage<T> {
 	items: T[];
 	next: string | null;
 	total?: number;
+	limit?: number;
+}
+
+export interface CollectOptions<T> {
+	max?: number;
+	signal?: AbortSignal;
+	/**
+	 * Pages in flight at once once the first page has said how many items there are. Spotify's
+	 * pages hold 50 at most, so a 10,000-song playlist is 200 requests: one at a time that is a
+	 * minute on a typical connection. A few at a time stays well inside the rate limit (a 429 is
+	 * waited out per request by `spotify`).
+	 */
+	concurrency?: number;
+	/** The items so far, in order: long lists (playlists with thousands of tracks) render as they arrive. */
+	onPage?: (itemsSoFar: number, total: number | null, items: readonly T[]) => void;
 }
 
 /**
- * Follow `next` links until `max` items are collected. `onPage` lets long lists
- * (playlists with thousands of tracks) render progressively.
+ * Follow `next` links until `max` items are collected, or, once the first page gives the total of
+ * a bounded list, ask for the rest by offset `concurrency` pages at a time (`collectRest`).
  */
-export async function collectPages<T>(
-	firstPath: string,
-	options: { max?: number; signal?: AbortSignal; onPage?: (itemsSoFar: number, total: number | null) => void } = {},
-): Promise<{ items: T[]; total: number | null }> {
-	const max = options.max ?? Number.POSITIVE_INFINITY;
+export async function collectPages<T>(firstPath: string, options: CollectOptions<T> = {}): Promise<{ items: T[]; total: number | null }> {
 	const session = currentSession();
+	const max = options.max ?? Number.POSITIVE_INFINITY;
 	const items: T[] = [];
 	let next: string | null = firstPath;
 	let total: number | null = null;
 	while (next && items.length < max) {
 		const page: RawPage<T> | undefined = await spotify<RawPage<T>>(next, { signal: options.signal, session });
 		if (!page || !Array.isArray(page.items)) break;
+		const first = items.length === 0;
 		items.push(...page.items);
 		total = typeof page.total === "number" ? page.total : total;
-		options.onPage?.(items.length, total);
+		options.onPage?.(items.length, total, items);
 		// An empty page is the end, whatever `next` says: a `next` that leads back to itself
 		// (or on forever) would otherwise keep requesting pages without end.
 		if (page.items.length === 0) break;
 		next = page.next;
+		if (first && next && total !== null && Number.isFinite(max) && (options.concurrency ?? 1) > 1) {
+			await collectRest(page, items, Math.min(total, max), session, options);
+			break;
+		}
 	}
 	return { items: items.slice(0, max), total };
+}
+
+function splitLink(link: string): [path: string, params: URLSearchParams] {
+	const at = link.indexOf("?");
+	return at === -1 ? [link, new URLSearchParams()] : [link.slice(0, at), new URLSearchParams(link.slice(at + 1))];
+}
+
+/**
+ * The pages after `first` up to `end`, asked for by offset a few at a time and added to `items` in
+ * order. Offsets step as Spotify's own `next` link does, so pages line up with the ones it would
+ * send. Every page stops when the caller does, when one page fails (the list is only any use
+ * whole), or when the session it started in ends.
+ */
+async function collectRest<T>(first: RawPage<T>, items: T[], end: number, session: number, options: CollectOptions<T>): Promise<void> {
+	const [path, params] = splitLink(first.next ?? "");
+	const nextOffset = Number(params.get("offset"));
+	const step = Number.isSafeInteger(nextOffset) && nextOffset > 0 ? nextOffset : typeof first.limit === "number" && first.limit > 0 ? first.limit : first.items.length;
+	const offsets: number[] = [];
+	for (let offset = step; offset < end; offset += step) offsets.push(offset);
+	const pages: (T[] | undefined)[] = new Array(offsets.length);
+	const stop = new AbortController();
+	const forward = () => stop.abort(options.signal?.reason);
+	if (options.signal?.aborted) forward();
+	else options.signal?.addEventListener("abort", forward, { once: true });
+	let taken = 0;
+	let done = 0;
+	const worker = async () => {
+		while (taken < offsets.length && !stop.signal.aborted) {
+			const index = taken++;
+			params.set("offset", String(offsets[index]));
+			params.set("limit", String(step));
+			const page = await spotify<RawPage<T> | undefined>(`${path}?${params}`, { signal: stop.signal, session });
+			// The answer may arrive after the session has ended: it belongs to the old account.
+			if (currentSession() !== session) throw new AuthError("Session changed", "cancelled");
+			pages[index] = Array.isArray(page?.items) ? page.items : [];
+			if (index !== done) continue;
+			while (done < pages.length && pages[done]) {
+				items.push(...(pages[done] as T[]));
+				pages[done] = undefined;
+				done++;
+			}
+			options.onPage?.(Math.min(items.length, end), first.total ?? null, items);
+		}
+	};
+	try {
+		await Promise.all(
+			Array.from({ length: Math.min(options.concurrency ?? 1, offsets.length) }, () =>
+				worker().catch((err: unknown) => {
+					stop.abort(err);
+					throw err;
+				}),
+			),
+		);
+	} finally {
+		options.signal?.removeEventListener("abort", forward);
+	}
+	// Stopped between pages: what arrived is only part of the list, and must not pass for all of it.
+	stop.signal.throwIfAborted();
 }

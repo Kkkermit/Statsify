@@ -39,6 +39,23 @@ test.describe("signed in", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("one song is a track, not tracks", async ({ page }) => {
+		await mockSpotify(page, { playlistSizes: [1, 2], likedCount: 1 });
+		await page.goto("/library?tab=liked");
+		await expect(page.getByRole("status").filter({ hasText: /^1 song$/ })).toBeVisible();
+		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute("placeholder", "Search 1 liked song");
+		await page.goto("/library");
+		await expect(page.getByText("1 track · Test User", { exact: true })).toBeVisible();
+		await page.getByRole("searchbox", { name: "Filter playlists" }).fill("Playlist 1");
+		await expect(page.getByRole("status").filter({ hasText: /^1 playlist shown$/ })).toBeAttached();
+		await page.getByRole("link", { name: "Playlist 1", exact: true }).click();
+		await expect(page.getByRole("status").filter({ hasText: /^1 track$/ })).toBeVisible();
+		await expect(page.getByText("1 track", { exact: true }).first()).toBeVisible();
+		await page.getByRole("button", { name: "Playlist stats" }).click();
+		await expect(page.getByRole("region", { name: "Most featured artists" })).toContainText("1 track");
+		await expect(page.getByText("Stats cover the one track")).toBeVisible();
+	});
+
 	test("falls back to the legacy playlist tracks endpoint", async ({ page }) => {
 		const log = await mockSpotify(page, { legacyPlaylistEndpoint: true });
 		await page.goto("/playlist/playlist1");
@@ -519,7 +536,8 @@ test.describe("stress", () => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { playlistSizes: [10_000, 20] });
 		await page.goto("/playlist/playlist0");
-		await expect(page.getByText("10,000 tracks", { exact: true })).toBeVisible({ timeout: 60_000 });
+		// The header has the count at once; the list says it when every song has arrived.
+		await expect(page.getByRole("status").filter({ hasText: /^10,000 tracks$/ })).toBeVisible({ timeout: 60_000 });
 		expect(await page.getByRole("row").count()).toBeLessThan(80);
 		const main = page.locator("#main");
 		for (let i = 0; i < 6; i++) await main.evaluate((el) => el.scrollBy(0, 4000));

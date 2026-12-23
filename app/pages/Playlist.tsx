@@ -12,7 +12,7 @@ import { Badge, Select } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
-import { formatDate, formatDuration, formatListening, formatNumber, formatPercent } from "../lib/format";
+import { formatDate, formatDuration, formatListening, formatNumber, formatPercent, pluralize } from "../lib/format";
 import { useDebounced } from "../lib/hooks";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
@@ -21,6 +21,8 @@ import { usePlaylist, usePlaylistItems } from "../spotify/queries";
 import type { PlaylistItem } from "../spotify/types";
 import { FilterInput } from "../components/ui/FilterInput";
 import { AddToFolderDialog } from "../components/library/PlaylistFolders";
+import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
+import { SpotifyError } from "../spotify/client";
 import { useShelf } from "../library/shelf";
 import { usePinToggle } from "../library/usePinToggle";
 import { matchesTrack } from "../lib/search";
@@ -84,14 +86,19 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const togglePin = usePinToggle();
 	const query = useDebounced(q, 120).trim();
 
-	const all = useMemo(() => items.data ?? [], [items.data]);
+	// Every song once loaded; until then, those that have arrived (a long playlist's first pages).
+	const all = items.data ?? items.progress.rows;
+	const complete = items.data !== undefined;
 	const view = useMemo(() => sortItems(all.filter((i) => matchesTrack(i.track, query)), sort, desc), [all, query, sort, desc]);
 	const tracks = useMemo(() => view.map((i) => i.track), [view]);
+	const positions = useMemo(() => new Map(all.map((item, i) => [item, i + 1])), [all]);
 	const totalMs = useMemo(() => all.reduce((n, i) => n + i.track.durationMs, 0), [all]);
 	const p = playlist.data;
 	const pinned = p ? shelf.isPinned({ kind: "playlist", id: p.id }) : false;
 
-	if (playlist.isError) return <Page title="Playlist"><ErrorState pageHeading error={playlist.error} onRetry={() => void playlist.refetch()} /></Page>;
+	// A copy kept on this device still shows when Spotify can't be reached, not when it says the playlist is gone.
+	const gone = playlist.error instanceof SpotifyError && playlist.error.status === 404;
+	if (playlist.isError && (!p || gone)) return <Page title="Playlist"><ErrorState pageHeading error={playlist.error} onRetry={() => void playlist.refetch()} /></Page>;
 
 	const playFrom = (startUri?: string) => {
 		if (p && sort === "position" && !desc && !query) void playContext(p.uri, { offsetUri: startUri });
@@ -125,13 +132,13 @@ function PlaylistView({ id }: { id: string | undefined }) {
 							<>
 								<span className="font-semibold text-fg">{p.owner.name}</span>
 								<span aria-hidden>·</span>
-								<span>{formatNumber(p.trackCount ?? all.length)} tracks</span>
+								<span>{pluralize(p.trackCount ?? all.length, "track")}</span>
 							</>
 						) : (
 							// Not "0 tracks" while the playlist is still on its way.
 							<Skeleton className="h-4 w-40" />
 						)}
-						{all.length ? (
+						{complete && all.length ? (
 							<>
 								<span aria-hidden>·</span>
 								<span>{formatListening(totalMs)}</span>
@@ -175,7 +182,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 
 			{showStats ? (
 				<div id="playlist-stats" className="mb-8 animate-rise">
-					{all.length ? <PlaylistStats items={all} /> : <SkeletonRows rows={3} />}
+					{complete && all.length ? <PlaylistStats items={all} /> : complete ? <p className="text-sm text-muted">This playlist has no songs to count.</p> : <SkeletonRows rows={3} />}
 				</div>
 			) : null}
 
@@ -198,21 +205,36 @@ function PlaylistView({ id }: { id: string | undefined }) {
 				</div>
 			</div>
 
-			{items.isPending ? (
-				<div>
-					<p role="status" className="mb-2 px-2 text-sm text-muted">
-						Loading tracks{items.progress.total ? ` · ${formatNumber(items.progress.loaded)} of ${formatNumber(items.progress.total)}` : "…"}
-					</p>
-					<TrackListSkeleton rows={8} />
-				</div>
-			) : items.isError ? (
+			{items.isError && !complete ? (
 				<ErrorState error={items.error} onRetry={() => void items.refetch()} />
 			) : !all.length ? (
-				<EmptyState icon={<ListMusic />} title="This playlist is empty" />
+				items.isPending ? (
+					<div>
+						<p role="status" className="mb-2 px-2 text-sm text-muted">
+							Loading tracks…
+						</p>
+						<TrackListSkeleton rows={8} />
+					</div>
+				) : (
+					<EmptyState icon={<ListMusic />} title="This playlist is empty" />
+				)
 			) : (
 				<>
+					{items.isError ? (
+						<KeptCopyNotice
+							error={items.error}
+							onRetry={() => {
+								void playlist.refetch();
+								void items.refetch();
+							}}
+						/>
+					) : null}
 					<p role="status" className="mb-2 px-2 text-sm text-muted">
-						{query ? `${formatNumber(view.length)} of ${formatNumber(all.length)} tracks match “${query}”` : `${formatNumber(all.length)} tracks`}
+						{!complete
+							? `Loading tracks · ${formatNumber(items.progress.loaded)}${items.progress.total ? ` of ${formatNumber(items.progress.total)}` : ""}`
+							: query
+								? `${formatNumber(view.length)} of ${pluralize(all.length, "track")} match “${query}”`
+								: pluralize(all.length, "track")}
 					</p>
 					{view.length ? (
 						<TrackList
@@ -223,11 +245,11 @@ function PlaylistView({ id }: { id: string | undefined }) {
 								const addedAt = view[i]?.addedAt;
 								return addedAt ? formatDate(Date.parse(addedAt)) : "";
 							}}
-							numbering={(i) => (sort === "position" && !desc ? all.indexOf(view[i]) + 1 : i + 1)}
+							numbering={(i) => (sort === "position" && !desc ? (positions.get(view[i]) ?? i + 1) : i + 1)}
 						/>
-					) : (
+					) : complete ? (
 						<EmptyState title="No matches">Nothing in this playlist matches “{query}”.</EmptyState>
-					)}
+					) : null}
 				</>
 			)}
 		</Page>
@@ -275,10 +297,10 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 			</div>
 			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
 				<ChartFrame title="Most featured artists" table={{ columns: ["Artist", "Tracks"], rows: artists.map((a) => [a.name, a.count]) }}>
-					<BarList label="Most featured artists" items={artists.map((a) => ({ key: a.name, label: a.name, value: a.count, display: `${a.count} tracks`, href: a.id ? `/artist/${a.id}` : undefined }))} />
+					<BarList label="Most featured artists" items={artists.map((a) => ({ key: a.name, label: a.name, value: a.count, display: pluralize(a.count, "track"), href: a.id ? `/artist/${a.id}` : undefined }))} />
 				</ChartFrame>
 				<ChartFrame title="Release decades" table={{ columns: ["Decade", "Tracks"], rows: eras.map((d) => [d.label, d.count]) }}>
-					{eras.length ? <ColumnChart label="Tracks by release decade" formatValue={(v) => `${v} tracks`} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} /> : <p className="text-sm text-muted">No release dates.</p>}
+					{eras.length ? <ColumnChart label="Tracks by release decade" formatValue={(v) => pluralize(v, "track")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} /> : <p className="text-sm text-muted">No release dates.</p>}
 					<div className="mt-6 space-y-4">
 						<Meter label="Explicit" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
 						{stats.avgPopularity != null ? <Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} /> : null}
@@ -290,7 +312,7 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 					</ChartFrame>
 				) : null}
 			</div>
-			<Badge className="justify-self-start">Stats cover all {formatNumber(items.length)} tracks</Badge>
+			<Badge className="justify-self-start">{items.length === 1 ? "Stats cover the one track" : `Stats cover all ${formatNumber(items.length)} tracks`}</Badge>
 		</div>
 	);
 }

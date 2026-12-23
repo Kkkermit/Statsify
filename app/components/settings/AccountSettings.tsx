@@ -4,6 +4,7 @@ import { useHistory } from "../../history/store";
 import { DESKTOP_REDIRECT_URI, envClientId, isValidClientId, REPO_URL, webRedirectUri } from "../../lib/env";
 import { toast } from "../../lib/notify";
 import { appInfo, IS_DESKTOP, openExternal } from "../../lib/platform";
+import { clearLibraryCache } from "../../library/cache";
 import { clearLyricsCache } from "../../lyrics/cache";
 import { clearArtCache } from "../../media/art";
 import { useSettings } from "../../settings/store";
@@ -123,7 +124,7 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			// The history is stored under the account id Spotify reports. Until it has (offline, say),
 			// there is nothing loaded to erase, and saying it was erased would be untrue.
 			if (!useHistory.getState().owner) throw new Error("Statsify hasn't loaded this account's history yet: Spotify hasn't said who you are. Check your connection and try again.");
-			await Promise.all([useHistory.getState().clear(), clearLyricsCache()]);
+			await Promise.all([useHistory.getState().clear(), clearLyricsCache(), clearLibraryCache()]);
 		} catch (err) {
 			// Nothing is signed out: the person asked for the data to go first, and it hasn't.
 			setFailed(err instanceof Error ? err.message : String(err));

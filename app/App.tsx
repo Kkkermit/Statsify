@@ -11,6 +11,7 @@ import { RootRouteError, RouteError } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
 import { useHistory } from "./history/store";
 import { pages } from "./routes";
+import { clearLibraryCache } from "./library/cache";
 import { resetArtSession } from "./media/art";
 import { resetSyncStatus } from "./history/sync";
 import { usePlayer } from "./player/store";
@@ -102,6 +103,8 @@ function useSessionBoundary() {
 			stopWebPlayer();
 			usePlayer.getState().resetAll();
 			resetArtSession();
+			// What this device kept of the account's library goes when its sign-in ends.
+			if (useAuth.getState().status !== "signed-in") void clearLibraryCache();
 			// The details sheet names songs by their index in this session's history: other songs in the next one.
 			useEntitySheet.getState().close();
 		};

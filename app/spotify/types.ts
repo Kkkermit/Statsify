@@ -73,6 +73,8 @@ export interface Playlist {
 	collaborative: boolean;
 	trackCount: number | null;
 	uri: string;
+	/** Changes whenever the playlist does (songs added, removed or moved, details edited). */
+	snapshotId: string | null;
 }
 
 export interface PlaylistItem {

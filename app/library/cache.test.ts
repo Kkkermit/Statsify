@@ -1,0 +1,247 @@
+import { openDB } from "idb";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { enterDemo, signOut } from "../spotify/auth";
+import { getMyPlaylists, getPlaylistItems } from "../spotify/endpoints";
+import type { AlbumRef, Playlist, PlaylistItem, Track } from "../spotify/types";
+import { _closeForTests, clearLibraryCache, forgetList, LIMITS, readList, saveList, updateList } from "./cache";
+
+const album: AlbumRef = {
+	id: "al1",
+	name: "Album",
+	uri: "spotify:album:al1",
+	images: [
+		{ url: "https://i.scdn.co/image/a-640", width: 640, height: 640 },
+		{ url: "https://i.scdn.co/image/a-64", width: null, height: null },
+	],
+	albumType: "album",
+	releaseDate: "1999-03-04",
+	releaseYear: 1999,
+	artists: [{ id: "a1", name: "Artist", uri: "spotify:artist:a1" }],
+};
+
+const song = (id: string, extra: Partial<Track> = {}): Track => ({
+	id,
+	kind: "track",
+	name: `Song ${id}`,
+	uri: `spotify:track:${id}`,
+	durationMs: 180_000,
+	explicit: false,
+	popularity: null,
+	previewUrl: null,
+	artists: [{ id: "a1", name: "Artist", uri: "spotify:artist:a1" }],
+	album,
+	trackNumber: 3,
+	isLocal: false,
+	url: `https://open.spotify.com/track/${id}`,
+	...extra,
+});
+
+const items: PlaylistItem[] = [
+	{ addedAt: "2024-01-01T00:00:00Z", track: song("t1", { explicit: true, popularity: 71 }) },
+	{ addedAt: null, track: song("t2", { artists: [], previewUrl: "https://p.scdn.co/mp3-preview/x" }) },
+	// A local file: no id of Spotify's, its own URI, no album.
+	{
+		addedAt: "2024-01-02T00:00:00Z",
+		track: song("local:spotify:local:A:B:Song:180", {
+			uri: "spotify:local:A:B:Song:180",
+			url: "",
+			isLocal: true,
+			album: { ...album, id: "", uri: "", images: [], artists: [], releaseDate: null, releaseYear: null },
+		}),
+	},
+	{
+		addedAt: "2024-01-03T00:00:00Z",
+		track: song("e1", {
+			kind: "episode",
+			uri: "spotify:episode:e1",
+			url: "https://open.spotify.com/episode/e1",
+			trackNumber: null,
+			album: { ...album, albumType: "show" },
+		}),
+	},
+	// A relinked song: its URI isn't the one its id would give.
+	{ addedAt: "2024-01-04T00:00:00Z", track: song("t3", { uri: "spotify:track:other" }) },
+];
+
+const playlist: Playlist = {
+	id: "p1",
+	name: "Road trip",
+	description: "",
+	images: [],
+	owner: { id: "me", name: "Me" },
+	public: false,
+	collaborative: false,
+	trackCount: items.length,
+	uri: "spotify:playlist:p1",
+	snapshotId: "snap-1",
+};
+
+async function raw() {
+	const d = await openDB("ss.library", 1);
+	return { d, close: () => d.close() };
+}
+
+afterEach(async () => {
+	LIMITS.lists = 25;
+	LIMITS.size = 20_000_000;
+	await clearLibraryCache();
+	await _closeForTests();
+	signOut();
+});
+
+describe("the library cache", () => {
+	it("gives back exactly the songs and playlist it kept", async () => {
+		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist });
+		const kept = await readList("me", "playlist:p1");
+		expect(kept).toMatchObject({ version: "snap-1", total: 5, playlist });
+		expect(kept?.items).toEqual(items);
+		expect(kept?.savedAt).toBeGreaterThan(Date.now() - 5_000);
+	});
+
+	it("keeps the playlist list, and nothing of a list it never kept", async () => {
+		await saveList("me", "playlists", { version: null, total: 1, items: [playlist], playlist: null });
+		expect((await readList("me", "playlists"))?.items).toEqual([playlist]);
+		expect(await readList("me", "liked")).toBeUndefined();
+	});
+
+	it("stores a long playlist compactly: each artist and album once, usual links left out", async () => {
+		enterDemo();
+		const [big] = (await getMyPlaylists()).sort((a, b) => (b.trackCount ?? 0) - (a.trackCount ?? 0));
+		const songs = await getPlaylistItems(big.id);
+		await saveList("me", `playlist:${big.id}`, { version: "s", total: songs.length, items: songs, playlist: big });
+		const { d, close } = await raw();
+		const index = await d.get("index", ["me", `playlist:${big.id}`]);
+		close();
+		const perSong = index.size / songs.length;
+		// The songs as the app holds them in memory take several times as much as JSON.
+		expect(perSong).toBeLessThan(JSON.stringify(songs).length / songs.length / 2);
+		expect((await readList("me", `playlist:${big.id}`))?.items).toEqual(songs);
+	});
+
+	it("drops anything malformed instead of using it, and never throws", async () => {
+		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist });
+		const { d, close } = await raw();
+		const record = await d.get("lists", ["me", "playlist:p1"]);
+		const index = await d.get("index", ["me", "playlist:p1"]);
+		const packed = JSON.parse(record.rows);
+		const damaged: unknown[] = [
+			"not json",
+			JSON.stringify(null),
+			JSON.stringify({ ...packed, t: [[0, "t1"]] }),
+			JSON.stringify({ ...packed, t: packed.t.map((row: unknown[]) => row.map((v, i) => (i === 10 ? 99 : v))) }),
+			JSON.stringify({ ...packed, a: [["a1", 5, "x"]] }),
+			JSON.stringify({ ...packed, b: [[...packed.b[0].slice(0, 6), [["x"]], []]] }),
+			JSON.stringify({ ...packed, t: packed.t.map((row: unknown[]) => row.map((v, i) => (i === 5 ? -1 : v))) }),
+		];
+		const records: unknown[] = [
+			...damaged.map((rows) => ({ ...record, rows })),
+			{ ...record, v: 2 },
+			{ ...record, playlist: { id: 1 } },
+			"garbage",
+			null,
+		];
+		for (const bad of records) {
+			await d.put("lists", bad, ["me", "playlist:p1"]);
+			await d.put("index", index, ["me", "playlist:p1"]);
+			await expect(readList("me", "playlist:p1")).resolves.toBeUndefined();
+			expect(await d.get("lists", ["me", "playlist:p1"])).toBeUndefined();
+		}
+		for (const bad of [{ ...index, size: -1 }, { ...index, version: 5 }, "garbage"]) {
+			await d.put("lists", record, ["me", "playlist:p1"]);
+			await d.put("index", bad, ["me", "playlist:p1"]);
+			await expect(readList("me", "playlist:p1")).resolves.toBeUndefined();
+			expect(await d.get("index", ["me", "playlist:p1"])).toBeUndefined();
+		}
+		close();
+	});
+
+	it("keeps the most recently opened lists within the count", async () => {
+		LIMITS.lists = 3;
+		for (const id of ["a", "b", "c"])
+			await saveList("me", `playlist:${id}`, { version: id, total: 1, items: items.slice(0, 1), playlist: null });
+		// Opening "a" makes "b" the least recently used.
+		await vi.waitFor(async () => expect(await readList("me", "playlist:a")).toBeDefined());
+		await new Promise((r) => setTimeout(r, 5));
+		await saveList("me", "playlist:d", { version: "d", total: 1, items: items.slice(0, 1), playlist: null });
+		expect(await readList("me", "playlist:b")).toBeUndefined();
+		for (const id of ["a", "c", "d"]) expect(await readList("me", `playlist:${id}`), id).toBeDefined();
+	});
+
+	it("keeps within the size budget, never dropping the list just saved", async () => {
+		const many = Array.from({ length: 200 }, (_, i) => ({ addedAt: null, track: song(`s${i}`) }));
+		await saveList("me", "playlist:a", { version: "a", total: 200, items: many, playlist: null });
+		const { d, close } = await raw();
+		const size = (await d.get("index", ["me", "playlist:a"])).size;
+		close();
+		LIMITS.size = size * 2.5;
+		await saveList("me", "playlist:b", { version: "b", total: 200, items: many, playlist: null });
+		await saveList("me", "playlist:c", { version: "c", total: 200, items: many, playlist: null });
+		expect(await readList("me", "playlist:a")).toBeUndefined();
+		expect(await readList("me", "playlist:b")).toBeDefined();
+		expect(await readList("me", "playlist:c")).toBeDefined();
+		// A list that would take more than half the budget isn't kept at all.
+		LIMITS.size = size;
+		await saveList("me", "playlist:c", { version: "c2", total: 200, items: many, playlist: null });
+		expect(await readList("me", "playlist:c")).toBeUndefined();
+	});
+
+	it("holds one account's lists: another account's use empties it", async () => {
+		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist });
+		await _closeForTests();
+		expect(await readList("someone-else", "playlist:p1")).toBeUndefined();
+		await _closeForTests();
+		expect(await readList("me", "playlist:p1")).toBeUndefined();
+	});
+
+	it("applies changes made here one after another, none lost", async () => {
+		await saveList("me", "liked", { version: null, total: 0, items: [], playlist: null });
+		await Promise.all(
+			["x", "y", "z"].map((id) =>
+				updateList("me", "liked", (kept) => ({
+					...kept,
+					total: (kept.total ?? 0) + 1,
+					items: [{ addedAt: null, track: song(id) }, ...kept.items],
+				})),
+			),
+		);
+		const kept = await readList("me", "liked");
+		expect(kept?.items.map((i) => i.track.id)).toEqual(["z", "y", "x"]);
+		expect(kept?.total).toBe(3);
+		// Nothing kept: nothing to change.
+		await updateList("me", "playlist:none", (k) => k);
+		expect(await readList("me", "playlist:none")).toBeUndefined();
+		await updateList("me", "liked", () => null);
+		expect(await readList("me", "liked")).toBeUndefined();
+	});
+
+	it("forgets one list, or all of them", async () => {
+		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist });
+		await saveList("me", "liked", { version: null, total: 5, items, playlist: null });
+		await forgetList("me", "playlist:p1");
+		expect(await readList("me", "playlist:p1")).toBeUndefined();
+		expect(await readList("me", "liked")).toBeDefined();
+		await clearLibraryCache();
+		expect(await readList("me", "liked")).toBeUndefined();
+	});
+
+	it("makes room when storage is full, and works on without storage", async () => {
+		await saveList("me", "liked", { version: null, total: 5, items, playlist: null });
+		const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+			throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+		});
+		await expect(
+			saveList("me", "playlist:p1", { version: "snap-1", total: 5, items, playlist }),
+		).resolves.toBeUndefined();
+		put.mockRestore();
+		expect(await readList("me", "liked")).toBeUndefined();
+
+		await _closeForTests();
+		vi.spyOn(indexedDB, "open").mockImplementation(() => {
+			throw new DOMException("The operation is insecure.", "SecurityError");
+		});
+		await expect(saveList("me", "liked", { version: null, total: 5, items, playlist: null })).resolves.toBeUndefined();
+		await expect(readList("me", "liked")).resolves.toBeUndefined();
+		await expect(updateList("me", "liked", (k) => k)).resolves.toBeUndefined();
+		await expect(clearLibraryCache()).resolves.toBeUndefined();
+	});
+});

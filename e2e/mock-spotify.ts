@@ -30,6 +30,8 @@ export interface Scenario {
 	portal?: boolean;
 	/** Tracks on `album0`, paged 50 at a time as Spotify does (default 12). */
 	albumSize?: number;
+	/** Respond 429 (Retry-After: 1) to these requests (counted from 1) to a path prefix, and to no others. */
+	rateLimitAt?: Record<string, number[]>;
 	/** Abort every API request (no network). */
 	offline?: boolean;
 	/** The account has Premium (default true); without it player commands answer 403. */
@@ -44,8 +46,8 @@ export interface Scenario {
 	refresh?: "ok" | "revoked" | "rotating";
 	/** Stored access token is already expired at start. */
 	expired?: boolean;
-	/** Extra latency for API responses (ms). */
-	latency?: number;
+	/** Extra latency for API responses (ms), or a range each response picks from at random. */
+	latency?: number | [number, number];
 	/** What LRCLIB returns for every track. */
 	lyrics?: "word" | "line" | "plain" | "instrumental" | "missing" | "hostile";
 	/** LRCLIB answers 500 this many times before answering normally. */
@@ -69,6 +71,10 @@ export interface Scenario {
 	noLibraryScope?: boolean;
 	/** Two more playlists: one someone else owns, and one they share as a collaborative playlist. */
 	sharedPlaylists?: boolean;
+	/** How many songs Liked Songs starts with (default 120). */
+	likedCount?: number;
+	/** Every tenth playlist item is a local file, and every tenth (offset by five) unavailable (null). */
+	oddItems?: boolean;
 }
 
 export interface MockLog {
@@ -84,6 +90,17 @@ export interface MockLog {
 	library: { method: string; uris: string[] }[];
 	/** The fake player's position right now (ms). */
 	position: () => number;
+	/**
+	 * Change a playlist as someone would in the Spotify app (its snapshot changes): `edit` gets its
+	 * song indexes into the catalogue, to change in place. Returns false for an unknown playlist.
+	 */
+	editPlaylist: (id: string, edit: (trackIds: number[]) => void) => boolean;
+	/** Delete a playlist (it answers 404 from now on). */
+	deletePlaylist: (id: string) => void;
+	/** Like or unlike songs as someone would in the Spotify app. */
+	editLiked: (edit: (uris: string[]) => string[]) => void;
+	/** From now on, `/me` says the tokens belong to this Spotify account. */
+	switchAccount: (id: string) => void;
 }
 
 /** Line-synced test lyrics. The fake player starts paused at 0:30, on "Sing it from the top". */
@@ -200,7 +217,7 @@ function makeCatalog(s: Scenario) {
 			collaborative: false,
 			public: true,
 			uri: `spotify:playlist:playlist${i}`,
-			snapshot_id: "snap",
+			snapshot_id: `playlist${i}-1`,
 			images: img(`playlist${i}`),
 			owner: { id: "me", display_name: "Test User" },
 			items: { total: size },
@@ -219,7 +236,7 @@ function makeCatalog(s: Scenario) {
 					collaborative,
 					public: !collaborative,
 					uri: `spotify:playlist:${id}`,
-					snapshot_id: "snap",
+					snapshot_id: `${id}-1`,
 					images: img(id),
 					owner: { id: "friend", display_name: "A Friend" },
 					items: { total: 5 },
@@ -252,9 +269,43 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<MockLog> {
 	const s: Scenario = { premium: true, refresh: "ok", ...scenario };
 	const cat = makeCatalog(s);
-	const log: MockLog = { requests: [], tokenRequests: [], playBodies: [], lyricsRequests: [], created: [], added: [], library: [], position: () => position() };
-	/** Liked Songs, newest first: the first 120 songs of the catalogue to begin with. */
-	let liked = s.empty ? [] : Array.from({ length: 120 }, (_, i) => ({ uri: cat.tracks[i].uri, added_at: new Date(Date.UTC(2024, 0, 1) - i * 3_600_000).toISOString() }));
+	/** A playlist's snapshot changes with every change to it, as Spotify's does. */
+	const changed = (meta: Raw) => {
+		const [id, n] = String(meta.snapshot_id).split(/-(?=\d+$)/);
+		meta.snapshot_id = `${id}-${Number(n) + 1}`;
+	};
+	const log: MockLog = {
+		requests: [],
+		tokenRequests: [],
+		playBodies: [],
+		lyricsRequests: [],
+		created: [],
+		added: [],
+		library: [],
+		position: () => position(),
+		editPlaylist: (id, edit) => {
+			const p = cat.playlists.find((x) => x.meta.id === id);
+			if (!p) return false;
+			edit(p.trackIds);
+			p.meta.items = { total: p.trackIds.length };
+			changed(p.meta);
+			return true;
+		},
+		deletePlaylist: (id) => {
+			cat.playlists = cat.playlists.filter((x) => x.meta.id !== id);
+		},
+		editLiked: (edit) => {
+			const before = new Map(liked.map((l) => [l.uri, l.added_at]));
+			liked = edit(liked.map((l) => l.uri)).map((uri) => ({ uri, added_at: before.get(uri) ?? new Date().toISOString() }));
+		},
+		switchAccount: (id) => {
+			account = id;
+		},
+	};
+	let account = "me";
+	const asked = new Map<string, number>();
+	/** Liked Songs, newest first: the first songs of the catalogue to begin with. */
+	let liked = s.empty ? [] : Array.from({ length: s.likedCount ?? 120 }, (_, i) => ({ uri: cat.tracks[i].uri, added_at: new Date(Date.UTC(2024, 0, 1) - i * 3_600_000).toISOString() }));
 	const trackByUri = (uri: string) => {
 		const m = /^spotify:track:track(\d+)$/.exec(uri);
 		return m ? cat.tracks[Number(m[1])] : undefined;
@@ -339,7 +390,8 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		log.requests.push({ method, path: path + url.search, auth: req.headers()["authorization"] ?? null });
 		if (s.offline) return route.abort("internetdisconnected");
 		if (s.portal) return route.fulfill({ status: 200, contentType: "text/html", headers: { "access-control-allow-origin": "*" }, body: "<!doctype html><title>Sign in to the Wi-Fi</title>" });
-		if (s.latency) await new Promise((r) => setTimeout(r, s.latency));
+		const latency = Array.isArray(s.latency) ? s.latency[0] + Math.random() * (s.latency[1] - s.latency[0]) : s.latency;
+		if (latency) await new Promise((r) => setTimeout(r, latency));
 		if (route.request().headers()["authorization"] === "Bearer access-0" && s.expired) {
 			return json(route, { error: { status: 401, message: "The access token expired" } }, 401);
 		}
@@ -349,6 +401,12 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				return json(route, { error: { status: 429, message: "API rate limit exceeded" } }, 429, { "retry-after": String(s.retryAfter ?? 1), "access-control-expose-headers": "retry-after" });
 			}
 		}
+		for (const [prefix, which] of Object.entries(s.rateLimitAt ?? {})) {
+			if (!path.startsWith(prefix)) continue;
+			const n = (asked.get(prefix) ?? 0) + 1;
+			asked.set(prefix, n);
+			if (which.includes(n)) return json(route, { error: { status: 429, message: "API rate limit exceeded" } }, 429, { "retry-after": "1" });
+		}
 		for (const [prefix, status] of Object.entries(s.fail ?? {})) {
 			if (path.startsWith(prefix)) return json(route, { error: { status, message: status === 403 ? "Forbidden" : "Something broke" } }, status);
 		}
@@ -357,7 +415,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		const track = (i: number) => cat.tracks[i];
 
 		if (method === "GET") {
-			if (path === "/me") return json(route, { id: "me", display_name: s.hostile ? HOSTILE[0] : "Test User", images: img("me"), external_urls: { spotify: "https://open.spotify.com/user/me" } });
+			if (path === "/me") return json(route, { id: account, display_name: s.hostile ? HOSTILE[0] : "Test User", images: img("me"), external_urls: { spotify: "https://open.spotify.com/user/me" } });
 			if (path === "/me/top/tracks") return json(route, { items: empty ? [] : cat.tracks.slice(0, Number(url.searchParams.get("limit") ?? 20)) });
 			if (path === "/me/top/artists") return json(route, { items: empty ? [] : cat.artists.slice(0, Math.min(40, Number(url.searchParams.get("limit") ?? 20))) });
 			if (path === "/me/player/recently-played") {
@@ -373,7 +431,9 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				if (s.legacyPlaylistEndpoint && seg[2] === "items") return json(route, { error: { status: 404, message: "Service not found" } }, 404);
 				const p = cat.playlists.find((x) => x.meta.id === seg[1]);
 				if (!p) return json(route, { error: { status: 404, message: "Resource not found" } }, 404);
-				const items = p.trackIds.map((i, k) => ({ added_at: new Date(Date.UTC(2020, 0, 1) + k * 86_400_000).toISOString(), [seg[2] === "items" ? "item" : "track"]: track(i) }));
+				const local = (i: number) => ({ id: null, type: "track", name: `Local song ${i}`, uri: `spotify:local:Artist:Album:Local+song+${i}:200`, duration_ms: 200_000, is_local: true, artists: [{ id: null, name: "Local artist", uri: null }], album: { id: null, name: "Local album", images: [] } });
+				const entry = (i: number, k: number) => (!s.oddItems ? track(i) : k % 10 === 9 ? local(k) : k % 10 === 4 ? null : track(i));
+				const items = p.trackIds.map((i, k) => ({ added_at: new Date(Date.UTC(2020, 0, 1) + k * 86_400_000).toISOString(), [seg[2] === "items" ? "item" : "track"]: entry(i, k) }));
 				return json(route, paged(items, url, `/playlists/${seg[1]}/${seg[2]}`, 100));
 			}
 			if (path === "/me/tracks") return json(route, paged(liked.map((l) => ({ added_at: l.added_at, track: trackByUri(l.uri) })), url, "/me/tracks"));
@@ -472,7 +532,8 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				if (t) p.trackIds.push(cat.tracks.indexOf(t));
 			}
 			p.meta.items = { total: p.trackIds.length };
-			return json(route, { snapshot_id: "s3" }, 201);
+			changed(p.meta);
+			return json(route, { snapshot_id: p.meta.snapshot_id }, 201);
 		}
 
 		// Player mutations
