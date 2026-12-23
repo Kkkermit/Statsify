@@ -11,7 +11,7 @@
  * Nothing here is personal: the cache holds public catalogue picture links.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { useAuth } from "../spotify/auth";
+import { AuthError, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
 import type { SpotifyImage } from "../spotify/types";
@@ -109,7 +109,10 @@ let cache: Cache = emptyCache();
 let loaded = false;
 let version = 0;
 const listeners = new Set<() => void>();
-/** Lookups that failed for a reason other than "not found" this session; not retried until restart. */
+/**
+ * Lookups that failed for a reason other than "not found" this session; asked again only once the
+ * connection comes back (a lookup that failed offline would otherwise stay blank until a restart).
+ */
 const failed = new Set<string>();
 const queued = new Set<string>();
 const queue: (() => Promise<void>)[] = [];
@@ -150,6 +153,15 @@ function save() {
 	} catch {
 		/* storage full: the pictures are simply fetched again next time */
 	}
+}
+
+if (typeof window !== "undefined") {
+	window.addEventListener("online", () => {
+		if (!failed.size) return;
+		failed.clear();
+		version++;
+		listeners.forEach((l) => l());
+	});
 }
 
 /** A new session (sign-in, sign-out, demo): read the cache again for whoever is now using the app. */
@@ -203,6 +215,8 @@ function enqueue(key: string, job: () => Promise<void>) {
 		try {
 			await job();
 		} catch (err) {
+			// A lookup cut short by the end of its session failed for nobody: the next one asks again.
+			if (err instanceof AuthError) return;
 			if (!(err instanceof SpotifyError && (err.status === 404 || err.status === 400))) failed.add(key);
 		} finally {
 			queued.delete(key);

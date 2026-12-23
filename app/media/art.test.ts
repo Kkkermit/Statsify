@@ -110,3 +110,28 @@ describe("the saved picture cache", () => {
 		expect(({} as Record<string, unknown>).artistP).toBeUndefined();
 	});
 });
+
+describe("lookups that fail", () => {
+	const subject = { kind: "track", uri: `spotify:track:${TRACK}` } as const;
+
+	it("ask again once the connection is back, not before", async () => {
+		const { SpotifyError } = await import("../spotify/client");
+		vi.mocked(api.getTrack).mockRejectedValueOnce(new SpotifyError("Can't reach Spotify.", 0, "network"));
+		const { rerender } = renderHook(() => useArt(subject));
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(1));
+		rerender();
+		expect(api.getTrack).toHaveBeenCalledTimes(1);
+		window.dispatchEvent(new Event("online"));
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(2));
+	});
+
+	it("cut short by a new session, aren't counted against the next one", async () => {
+		const { AuthError } = await import("../spotify/auth");
+		vi.mocked(api.getTrack).mockRejectedValueOnce(new AuthError("Session changed", "cancelled"));
+		const first = renderHook(() => useArt(subject));
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(1));
+		first.unmount();
+		renderHook(() => useArt(subject));
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(2));
+	});
+});
