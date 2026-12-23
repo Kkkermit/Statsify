@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
 import { seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
@@ -380,5 +381,33 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	await nav.getByRole("link", { name: "Insights" }).hover();
 	await page.waitForTimeout(300);
 	expect(fetched.filter((name, i) => fetched.indexOf(name) !== i)).toEqual([]);
+	expect(errors).toEqual([]);
+});
+
+test("the tray's Play/Pause after a while in the tray does what is heard, not what was last shown", async ({ page }) => {
+	const errors = trackErrors(page);
+	await page.clock.install();
+	const desktop = await fakeDesktop(page);
+	const log = await mockSpotify(page);
+	await page.goto("/");
+	const player = page.getByRole("region", { name: "Player" });
+	await player.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	await page.clock.runFor(2_000);
+	const looks = () => log.requests.filter((r) => r.method === "GET" && r.path.startsWith("/me/player?")).length;
+	const before = looks();
+	// Into the tray: the window is hidden and polls every 30 s. It looks once on the way.
+	await page.evaluate(() => {
+		Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	await expect.poll(looks).toBe(before + 1);
+	// Paused on a phone; the tray is used 15 s later.
+	await page.evaluate(() => fetch("https://api.spotify.com/v1/me/player/pause", { method: "PUT" }));
+	await page.clock.runFor(15_000);
+	await expect.poll(async () => (await desktop.calls()).some((c) => c.cmd === "plugin:event|listen" && (c.args as { event: string }).event === "tray-action")).toBe(true);
+	await desktop.emit("tray-action", "play-pause");
+	await expect.poll(() => log.requests.filter((r) => r.path.startsWith("/me/player/play")).length).toBe(2);
+	expect(log.requests.filter((r) => r.path.startsWith("/me/player/pause")).length).toBe(1);
 	expect(errors).toEqual([]);
 });
