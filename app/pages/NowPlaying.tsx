@@ -131,12 +131,15 @@ export default function NowPlaying() {
 					<p className="mt-2 max-w-xl text-lg text-muted [overflow-wrap:anywhere] [&>span]:whitespace-normal">
 						<ArtistLinks track={track} />
 					</p>
-					{track.album.id ? (
+					{/* A podcast's "album" is its show, named above already; a local file's has no page. */}
+					{track.kind === "episode" ? null : track.album.id ? (
 						<Link to={`/album/${track.album.id}`} className="mt-1 max-w-xl text-sm text-subtle [overflow-wrap:anywhere] hover:text-fg hover:underline">
 							{track.album.name}
 							{track.album.releaseYear ? ` · ${track.album.releaseYear}` : ""}
 						</Link>
-					) : null}
+					) : (
+						<p className="mt-1 max-w-xl text-sm text-subtle [overflow-wrap:anywhere]">{track.album.name}</p>
+					)}
 					<div className="mt-4 flex flex-wrap items-center justify-center gap-2">
 						<LikeButton track={track} size="md" />
 						<AddToPlaylistButton track={track} />
