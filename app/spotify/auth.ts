@@ -323,6 +323,10 @@ export async function completeLogin(callbackUrl: string): Promise<void> {
 		{ grant_type: "authorization_code", code, redirect_uri: pending.redirectUri, client_id: id, code_verifier: pending.verifier },
 		"Can't reach Spotify. Check your connection and try again.",
 	);
+	// Spotify's accounts service failing is no sign of a wrong Client ID or redirect URI.
+	if (response.status >= 500 || response.status === 429) {
+		throw new AuthError("Spotify couldn't finish signing you in just now. Please try again in a moment.", "unavailable");
+	}
 	if (!response.ok || typeof data.access_token !== "string" || typeof data.refresh_token !== "string") {
 		throw new AuthError(
 			typeof data.error_description === "string" && data.error_description.length < 200
