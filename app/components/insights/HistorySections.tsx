@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { findEntity, type EntityRef, type EntityRow } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
-import { formatCompact, formatDate, formatListening, formatNumber, formatPercent, hourLabel, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
+import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
@@ -27,7 +27,7 @@ export function SummarySection({ s }: { s: H.Summary }) {
 					label="Total listening time"
 					icon={<Clock3 />}
 					value={formatListening(s.totalMs)}
-					sub={`${pluralize(s.totalMs / 60_000, "minute")} · ${pluralize(s.totalMs / 3_600_000, "hour")}`}
+					sub={`${formatMinutes(s.totalMs)} · ${pluralize(s.totalMs / 3_600_000, "hour")}`}
 				/>
 				<StatTile label="Plays" icon={<Music2 />} value={formatCompact(s.streams)} sub="Played for 30 s or more" />
 				<StatTile
@@ -385,7 +385,8 @@ export function DiscoverySection({ points: all }: { points: H.DiscoveryPoint[] }
 					]),
 				}}
 			>
-				{points.length ? (
+				{/* Quiet months are in the points as zeros: a chart of nothing but those has nothing to show. */}
+				{points.some((d) => d.newArtists > 0) ? (
 					<ColumnChart
 						label="New artists per month"
 						formatValue={(v) => pluralize(v, "new artist")}
@@ -399,7 +400,7 @@ export function DiscoverySection({ points: all }: { points: H.DiscoveryPoint[] }
 						}))}
 					/>
 				) : (
-					<p className="text-sm text-muted">No discoveries in this period.</p>
+					<p className="text-sm text-muted">{all.length > points.length ? "No new artists in these months." : "No new artists in this period."}</p>
 				)}
 			</ChartFrame>
 		</Section>
@@ -556,7 +557,7 @@ export function PodcastsSection({ podcasts, periodLabel }: { podcasts: H.Podcast
 	return (
 		<Section id="podcasts" title="Podcasts & audiobooks" description={`${periodLabel}. Kept apart from your music stats.`}>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-3">
-				<StatTile label="Time listened" icon={<Podcast />} value={formatListening(podcasts.ms)} sub={pluralize(podcasts.ms / 60_000, "minute")} />
+				<StatTile label="Time listened" icon={<Podcast />} value={formatListening(podcasts.ms)} sub={formatMinutes(podcasts.ms)} />
 				<StatTile label="Episodes and chapters" icon={<Headphones />} value={formatCompact(podcasts.plays)} />
 				<StatTile
 					label="Shows and books"

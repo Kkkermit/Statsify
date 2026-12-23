@@ -4,7 +4,7 @@ import { entityRows, genreShares, sortEntities } from "../../analytics/entities"
 import * as H from "../../analytics/history";
 import { hasListening, type Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
-import { formatAgo, formatCompact, formatDate, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
+import { formatAgo, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { useArtistGenres } from "../../media/art";
 import { useTopArtists } from "../../spotify/queries";
@@ -48,7 +48,7 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 			</p>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
 				<StatTile label="Streams" icon={<Repeat />} value={formatNumber(s.streams)} sub={`${pluralize(s.plays, "play")} in all`} />
-				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={pluralize(s.totalMs / 60_000, "minute")} />
+				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} />
 				<StatTile label="Songs" icon={<Music2 />} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
 				<StatTile label="Days listened" icon={<CalendarPlus />} value={formatNumber(s.activeDays)} sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`} />
 				<StatTile label="First listen" icon={<CalendarPlus />} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} />

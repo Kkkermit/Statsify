@@ -3,15 +3,24 @@ import { Database, LoaderCircle, RefreshCw } from "lucide-react";
 import { useHistory } from "../../history/store";
 import { storageInfo } from "../../history/storage";
 import { syncRecentPlays, useSyncStatus } from "../../history/sync";
+import { errorMessage } from "../../lib/errors";
 import { formatNumber, formatRelative } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { toast } from "../../lib/notify";
+import { SpotifyError } from "../../spotify/client";
 import { Button } from "../ui/Button";
 import { HistoryUnavailable } from "./HistoryUnavailable";
 
 function formatBytes(n: number): string {
 	if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
 	return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Why the last sync saved nothing: this device's own words for a failed save, the app's for Spotify's refusals. */
+function failure(error: unknown, saveFailed: boolean): string {
+	if (saveFailed) return `Couldn't save new plays: ${error instanceof Error ? error.message : String(error)}`;
+	if (error instanceof SpotifyError && error.code === "network") return "Couldn't reach Spotify to save new plays.";
+	return `New plays weren't saved: ${errorMessage(error).title}.`;
 }
 
 /**
@@ -44,7 +53,8 @@ export function SaveStatus() {
 				tone: "success",
 			});
 		} catch (err) {
-			toast("Couldn't save new plays", { description: err instanceof Error ? err.message : undefined, tone: "error" });
+			const { title, detail } = errorMessage(err);
+			toast(useSyncStatus.getState().saveFailed ? "Couldn't save new plays" : title, { description: detail, tone: "error" });
 		}
 	};
 
@@ -69,10 +79,8 @@ export function SaveStatus() {
 					<>
 						<LoaderCircle aria-hidden className="size-4 animate-spin" /> Saving new plays…
 					</>
-				) : sync.error ? (
-					<span className="text-warning">
-						{sync.saveFailed ? `Couldn't save new plays: ${sync.error}` : "Couldn't reach Spotify to save new plays."}
-					</span>
+				) : sync.error != null ? (
+					<span className="text-warning">{failure(sync.error, sync.saveFailed)}</span>
 				) : sync.lastSync ? (
 					<>New plays saved {formatRelative(sync.lastSync, now)}</>
 				) : null}

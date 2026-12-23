@@ -139,6 +139,10 @@ songs, artists or albums ranked any way you like, or your genres by listening ti
 listening per year. **Streams** has an **All time** range too. Make it the default in **Settings →
 Stats & playback → Default time range**.
 
+A **stream** is a play of 30 seconds or more, as Spotify counts them, and the "plays" in
+**Insights** (the heatmap, calendar, devices, countries and sessions) are streams too: skips don't
+count.
+
 Genres come from Spotify, which tags artists rather than songs: Statsify looks up your 50
 most-played artists (a few at a time, remembered on this PC), so the first visit can take a few
 seconds to fill in.

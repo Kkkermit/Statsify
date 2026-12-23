@@ -17,7 +17,7 @@ import { entityDetail, type EntityDetail, type EntityRef, type EntityRow } from 
 import type { Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
 import { cn } from "../../lib/cn";
-import { formatAgo, formatDate, formatDuration, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
+import { formatAgo, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { openExternal } from "../../lib/platform";
 import { trackIdOf, useArt, useKnownIds } from "../../media/art";
@@ -216,7 +216,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 					icon={<Headphones />}
 					label="Time listened"
 					value={formatListening(all.ms)}
-					sub={pluralize(all.ms / 60_000, "minute")}
+					sub={formatMinutes(all.ms)}
 				/>
 				<Stat
 					icon={<Hash />}

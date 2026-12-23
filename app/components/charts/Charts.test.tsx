@@ -173,5 +173,10 @@ describe("<StatTile />", () => {
 		expect(screen.queryByText(/[▲▼]/)).toBeNull();
 		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.5, label: "vs the period before" }} />);
 		expect(screen.getByText("▼ 50%")).toBeInTheDocument();
+		// Half a percent counts as a change both ways.
+		rerender(<StatTile label="Streams" value="12" delta={{ value: 0.005, label: "vs the period before" }} />);
+		expect(screen.getByText("▲ 1%")).toBeInTheDocument();
+		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.005, label: "vs the period before" }} />);
+		expect(screen.getByText("▼ 1%")).toBeInTheDocument();
 	});
 });

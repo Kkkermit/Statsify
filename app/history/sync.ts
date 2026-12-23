@@ -47,7 +47,8 @@ export interface SyncStatus {
 	/** New plays found by the last sync. */
 	lastAdded: number;
 	syncing: boolean;
-	error: string | null;
+	/** What the last sync threw (for the UI to word), or null when it worked. */
+	error: unknown;
 	/** The error came from saving the plays (the database), not from asking Spotify for them. */
 	saveFailed: boolean;
 }
@@ -97,7 +98,7 @@ async function runSync(owner: string, session: number): Promise<number> {
 		return added;
 	} catch (err) {
 		if (err instanceof StaleSessionError) return 0;
-		if (historySession() === session) useSyncStatus.setState({ error: err instanceof Error ? err.message : String(err), saveFailed: saving });
+		if (historySession() === session) useSyncStatus.setState({ error: err, saveFailed: saving });
 		throw err;
 	} finally {
 		if (historySession() === session) useSyncStatus.setState({ syncing: false });

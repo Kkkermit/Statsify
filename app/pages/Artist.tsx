@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import { findEntity } from "../analytics/entities";
 import { artistHistory } from "../analytics/history";
 import { openEntity } from "../components/history/sheetStore";
+import { monthTick } from "../components/charts/bucketLabels";
 import { ChartFrame } from "../components/charts/ChartFrame";
 import { AreaChart, BarList, StatTile } from "../components/charts/Charts";
 import { Artwork } from "../components/media/Artwork";
@@ -137,11 +138,11 @@ export default function Artist() {
 					<div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
 						{history.series.length > 1 ? (
 							<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
-								<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={(t) => formatDate(t, { month: "short", year: "2-digit" })} formatValue={(v) => `${Math.round(v)} min`} height={200} />
+								<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
 							</ChartFrame>
 						) : null}
 						<ChartFrame title="Your most played">
-							<BarList label="Most played tracks" items={history.tracks.map((t) => ({ key: t.name, label: t.name, value: t.ms, display: pluralize(t.plays, "play") }))} />
+							<BarList label="Most played tracks" items={history.tracks.map((t) => ({ key: t.name, label: t.name, value: t.plays, display: pluralize(t.plays, "play") }))} />
 						</ChartFrame>
 					</div>
 				</Section>

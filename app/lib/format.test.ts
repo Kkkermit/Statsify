@@ -6,6 +6,7 @@ import {
 	formatCompact,
 	formatDate,
 	formatListening,
+	formatMinutes,
 	formatPeriod,
 	formatRelative,
 	pluralize,
@@ -40,6 +41,14 @@ describe("listening time", () => {
 		expect(formatListening(48 * 3_600_000)).toBe("2 d");
 	});
 
+	it("says the minutes under it the same way", () => {
+		expect(formatMinutes(0)).toBe("0 minutes");
+		expect(formatMinutes(Number.NaN)).toBe("0 minutes");
+		expect(formatMinutes(20_000)).toBe("< 1 minute");
+		expect(formatMinutes(30_000)).toBe("1 minute");
+		expect(formatMinutes(90 * 60_000)).toBe("90 minutes");
+	});
+
 	it("groups the digits of a lifetime's days", () => {
 		expect(formatListening(1_204 * 86_400_000 + 3 * 3_600_000)).toBe(`${(1_204).toLocaleString()} d 3 h`);
 	});
@@ -68,6 +77,17 @@ describe("counts in words", () => {
 		expect(wholePercents([1, 0])).toEqual([100, 0]);
 		expect(wholePercents([0, 0])).toEqual([0, 0]);
 		expect(wholePercents([2, 1, 1, 1, 1, 1, 1]).reduce((a, b) => a + b, 0)).toBe(100);
+	});
+});
+
+describe("how long ago", () => {
+	it("counts days by the calendar: Sunday evening is two days before Tuesday morning, not yesterday", () => {
+		const tuesday = new Date(2026, 5, 2, 8).getTime();
+		const days = (n: number) => new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-n, "day");
+		expect(formatRelative(new Date(2026, 4, 31, 20).getTime(), tuesday)).toBe(days(2));
+		expect(formatRelative(new Date(2026, 5, 1, 7).getTime(), tuesday)).toBe(days(1));
+		expect(formatRelative(new Date(2026, 4, 27, 9).getTime(), tuesday)).toBe(days(6));
+		expect(formatAgo(new Date(2026, 4, 31, 20).getTime(), tuesday)).toBe(days(2));
 	});
 });
 
