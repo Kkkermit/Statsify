@@ -123,6 +123,8 @@ export interface PlaybackState {
 	repeat: RepeatState;
 	item: Track | null;
 	context: { type: string; uri: string } | null;
+	/** Spotify says there's nothing before this song (the first of a playlist, repeat off). */
+	noPrevious?: boolean;
 	/** Epoch ms when this snapshot was taken, for local progress interpolation. */
 	fetchedAt: number;
 }

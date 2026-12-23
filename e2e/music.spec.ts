@@ -332,3 +332,54 @@ test("the player bar's song name is a 24 px target, clear of the artist under it
 	// The artist link is smaller than 24 px: a 24 px circle on its centre must not reach the name.
 	expect(a.y + a.height / 2 - 12).toBeGreaterThanOrEqual(n.y + n.height);
 });
+
+test.describe("Previous", () => {
+	const previous = (page: Page) =>
+		page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Previous", exact: true });
+	const skipsBack = (log: Awaited<ReturnType<typeof mockSpotify>>) =>
+		log.requests.filter((r) => r.method === "POST" && r.path.startsWith("/me/player/previous")).length;
+	const seeksToStart = (log: Awaited<ReturnType<typeof mockSpotify>>) =>
+		log.requests.filter((r) => r.method === "PUT" && r.path.startsWith("/me/player/seek?position_ms=0")).length;
+
+	test("starts the first song of a playlist again instead of failing, a second in or thirty", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await page.goto("/");
+		await expect(page.getByRole("region", { name: "Player" }).getByText("0:30", { exact: true })).toBeVisible();
+		// 30 s in: back to the start, as Spotify's apps do, without asking Spotify for a song before.
+		await previous(page).click();
+		await expect.poll(() => log.position()).toBe(0);
+		expect(skipsBack(log)).toBe(0);
+		// At the start of the first song: Spotify says there's none before it, so it starts again.
+		await previous(page).click();
+		await expect.poll(() => seeksToStart(log)).toBe(2);
+		expect(skipsBack(log)).toBe(0);
+		await expect(page.getByRole("status").filter({ hasText: /isn't available|couldn't do that/i })).toHaveCount(0);
+		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+	});
+
+	test("starts the song again when Spotify refuses a skip back it didn't warn about", async ({ page }) => {
+		const log = await mockSpotify(page, { allowsPreviousAtStart: true });
+		await page.goto("/");
+		await expect(page.getByRole("region", { name: "Player" }).getByText("0:30", { exact: true })).toBeVisible();
+		await page.evaluate(() => fetch("https://api.spotify.com/v1/me/player/seek?position_ms=1000", { method: "PUT" }));
+		await expect.poll(() => log.position()).toBe(1000);
+		await page.reload();
+		await expect(page.getByRole("region", { name: "Player" }).getByText("0:01", { exact: true })).toBeVisible();
+		await previous(page).click();
+		await expect.poll(() => skipsBack(log)).toBe(1);
+		await expect.poll(() => log.position()).toBe(0);
+		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+	});
+
+	test("goes back a song from the start of the second one", async ({ page }) => {
+		const log = await mockSpotify(page, { clocked: true });
+		await page.goto("/");
+		const player = page.getByRole("region", { name: "Player" });
+		await player.getByRole("button", { name: "Next", exact: true }).click();
+		await expect(player.getByText("0:00", { exact: true })).toBeVisible();
+		await previous(page).click();
+		await expect.poll(() => skipsBack(log)).toBe(1);
+		expect(seeksToStart(log)).toBe(0);
+		await expect(page.getByText(/isn't available on this device|Spotify couldn't do that/i)).toHaveCount(0);
+	});
+});

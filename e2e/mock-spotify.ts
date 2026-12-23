@@ -48,6 +48,11 @@ export interface Scenario {
 	lyricsBusy?: number;
 	/** The playback position advances in real time while playing. */
 	clocked?: boolean;
+	/**
+	 * At the first song, the player state doesn't say Spotify will refuse a skip back (it still
+	 * refuses it, with 403 "Restriction violated").
+	 */
+	allowsPreviousAtStart?: boolean;
 	/** Extra persisted settings (merged over the defaults the harness seeds). */
 	settings?: Record<string, unknown>;
 	/** Scopes the stored sign-in was granted ("" means not recorded, as for older sign-ins). */
@@ -408,7 +413,8 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 					repeat_state: player.repeat,
 					item: t,
 					context: null,
-					actions: { disallows: {} },
+					// Spotify has no song before the first of a list (unless repeating it).
+					actions: { disallows: player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {} },
 				});
 			}
 			if (path === "/me/player/devices") return json(route, { devices: devices.map((d) => ({ ...d, is_restricted: false, volume_percent: 50 })) });
@@ -486,6 +492,9 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			player.index = (player.index + 1) % Math.max(1, player.uris.length);
 			if (s.clocked) setPosition(0);
 		} else if (path === "/me/player/previous") {
+			if (player.index === 0 && player.repeat === "off") {
+				return json(route, { error: { status: 403, message: "Player command failed: Restriction violated", reason: "UNKNOWN" } }, 403);
+			}
 			player.index = Math.max(0, player.index - 1);
 			if (s.clocked) setPosition(0);
 		}

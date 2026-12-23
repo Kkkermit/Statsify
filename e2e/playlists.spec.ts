@@ -73,7 +73,9 @@ test.describe("instant playlists", () => {
 
 test.describe("lyrics timing per song", () => {
 	test("a nudge belongs to its song; other songs keep the default", async ({ page }) => {
-		await mockSpotify(page, { lyrics: "word" });
+		// Clocked, so Next starts the next song at 0:00 and Previous goes back a song rather
+		// than starting this one again.
+		await mockSpotify(page, { lyrics: "word", clocked: true });
 		await page.goto("/lyrics");
 		const timing = page.getByRole("group", { name: "Lyrics timing" });
 		await expect(timing).toContainText("In time");
