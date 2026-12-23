@@ -87,6 +87,8 @@ let generation = 0;
 let jumpingIn = -1;
 /** Songs of the queue shown and playable: Spotify lists at most 20. */
 export const UP_NEXT_LENGTH = 20;
+/** Whether a jump through the queue is under way: until it ends, Spotify's queue lags behind what is shown. */
+export const jumpingThroughQueue = () => jumpingIn === generation;
 /** When the user last changed playback locally; polls started earlier are stale. */
 let lastLocalChange = 0;
 let pollSeq = 0;
@@ -162,7 +164,11 @@ function invalidate(kind: "devices" | "queue"): void {
 
 /** Change the cached queue at once, before Spotify is asked for it again. */
 function updateQueue(change: (upcoming: Track[]) => Track[]): void {
-	queryClient.setQueriesData<Queue>({ predicate: (q) => q.queryKey[1] === "queue" }, (old) => (old ? { upcoming: change(old.upcoming) } : old));
+	const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "queue";
+	// An answer already on its way predates the change. Cancelling puts the cache back at once (not
+	// when the promise settles), so the change below holds.
+	void queryClient.cancelQueries({ predicate });
+	queryClient.setQueriesData<Queue>({ predicate }, (old) => (old ? { upcoming: change(old.upcoming) } : old));
 }
 
 function pickDevice(devices: Device[], preferredId: string | null): Device | undefined {
