@@ -209,6 +209,17 @@ test("a history of podcasts only is shown on Insights, and the song pages say so
 	await expect(page.getByText("No songs in your history yet")).toBeVisible();
 });
 
+test("Overview left open over midnight moves on to the new day", async ({ page }) => {
+	await page.clock.install({ time: new Date("2025-12-31T23:58:00Z") });
+	await enterDemo(page, "/");
+	const heading = page.getByRole("heading", { level: 1 });
+	await expect(page.getByText("Wednesday, December 31", { exact: true })).toBeVisible();
+	await expect(heading).toHaveText(/^Good evening/);
+	await page.clock.runFor(3 * 60_000);
+	await expect(page.getByText("Thursday, January 1", { exact: true })).toBeVisible();
+	await expect(heading).toHaveText(/^Up late/);
+});
+
 test.describe("the demo", () => {
 	test("Streams, All time and Insights count the same streams", async ({ page }) => {
 		await enterDemo(page, "/streams?range=all");

@@ -132,8 +132,8 @@ export function dayLabel(date: Date): string {
 	return formatDate(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
-export function greeting(): string {
-	const h = new Date().getHours();
+export function greeting(now = Date.now()): string {
+	const h = new Date(now).getHours();
 	if (h < 5) return "Up late";
 	if (h < 12) return "Good morning";
 	if (h < 18) return "Good afternoon";
