@@ -158,7 +158,7 @@ describe("a change Spotify refused", () => {
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
 		await usePlayer.getState().toggleShuffle();
 		expect(usePlayer.getState().state?.shuffle).toBe(false);
-		expect(toasts()).toEqual(["That control isn't available on this device right now."]);
+		expect(toasts()).toEqual(["Not available on this device"]);
 	});
 
 	it("shows one toast for the same failure, however often it's pressed", async () => {

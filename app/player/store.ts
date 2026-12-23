@@ -7,7 +7,7 @@
  */
 import { create } from "zustand";
 import { errorMessage } from "../lib/errors";
-import { announce, toast, useToasts } from "../lib/notify";
+import { announce, toast } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { AuthError, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
@@ -118,12 +118,6 @@ useAuth.subscribe((s, prev) => {
  */
 export function canControl(state: PlaybackState | null, action?: PlayerAction): boolean {
 	return !state?.device?.isRestricted && !(action && state?.disallows?.[action]);
-}
-
-/** An error toast, unless the same one is already on screen (a press repeated against an outage). */
-function errorToast(title: string, description?: string): void {
-	if (useToasts.getState().toasts.some((t) => t.title === title && t.description === description)) return;
-	toast(title, { description, tone: "error" });
 }
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -266,7 +260,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (gen !== generation) return false;
 			if (already?.(get().state)) return true;
 			// A device that takes no commands at all says so in the player bar, once.
-			if (canControl(get().state)) errorToast("That control isn't available on this device right now.");
+			if (canControl(get().state)) toast("Not available on this device", { description: "Spotify doesn't allow that control there right now.", tone: "error" });
 			return false;
 		}
 		if (code === "premium_required") set({ issue: "premium" });
@@ -274,7 +268,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		else if (code === "network") set({ issue: "offline" });
 		else {
 			const { title, detail } = errorMessage(err);
-			errorToast(title, detail);
+			toast(title, { description: detail, tone: "error" });
 		}
 		void get().refresh();
 		return false;
@@ -473,7 +467,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				// Picked from a list a moment old: the device has gone offline since.
 				if (err instanceof SpotifyError && err.code === "not_found" && gen === generation) {
 					lastLocalChange = 0;
-					errorToast(`${label ?? "That device"} isn't online any more`, "Open Spotify on it, or choose another device.");
+					toast(`${label ?? "That device"} isn't online any more`, { description: "Open Spotify on it, or choose another device.", tone: "error" });
 					return false;
 				}
 				return failed(err, gen);

@@ -31,8 +31,8 @@ import { useKeyShortcuts } from "../ui/tips";
 
 export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
-	// Spotify disallows resuming while playing and pausing while paused; a press flips the button at
-	// once, but that list only with the next poll, so only the device is checked here.
+	// The device only: `disallows` refuses pausing while paused and resuming while playing, and
+	// after a press (which flips the button at once) it is out of date until the next poll.
 	const allowed = usePlayer((s) => canControl(s.state));
 	const toggle = usePlayer((s) => s.togglePlay);
 	const keys = useKeyShortcuts();
@@ -46,8 +46,8 @@ export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
 export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 	const shuffle = usePlayer((s) => Boolean(s.state?.shuffle));
 	const repeat = usePlayer((s) => s.state?.repeat ?? "off");
-	// Greyed out where Spotify says it would refuse, as its own apps do: skipping during an ad,
-	// shuffle and repeat on a podcast. Previous then starts the song again, which needs a seek.
+	// Greyed out where Spotify says it would refuse, as in its own apps (skipping during an ad,
+	// shuffle and repeat on a podcast). Previous can still start the song again, which is a seek.
 	const can = usePlayer(
 		useShallow((s) => ({
 			shuffle: canControl(s.state, "shuffle"),
@@ -106,8 +106,8 @@ export function ProgressBar({ className }: { className?: string }) {
 	const seek = usePlayer((s) => s.seek);
 	useProgressTick(state);
 	const uri = state?.item?.uri ?? null;
-	// The song a drag began on: Spotify's seek has no song in it, so a drag let go after that song
-	// ended would move the next one to a point chosen on the last.
+	// The song a drag began on: Spotify's seek names no song, so a drag let go after that song
+	// ended would seek the next one.
 	const [drag, setDrag] = useState<{ ms: number; uri: string | null } | null>(null);
 	const duration = state?.item?.durationMs ?? 0;
 	const progress = drag && drag.uri === uri ? drag.ms : shownProgress(state);

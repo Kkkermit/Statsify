@@ -357,7 +357,7 @@ test.describe("Previous", () => {
 			page.getByRole("status").filter({ hasText: /isn't available|had a problem|didn't allow/i }),
 		).toHaveCount(0);
 		await expect(
-			page.getByText(/isn't available on this device|Spotify had a problem|Spotify didn't allow this/i),
+			page.getByText(/Not available on this device|Spotify had a problem|Spotify didn't allow this/i),
 		).toHaveCount(0);
 	});
 
@@ -373,7 +373,7 @@ test.describe("Previous", () => {
 		await expect.poll(() => skipsBack(log)).toBe(1);
 		await expect.poll(() => log.position()).toBe(0);
 		await expect(
-			page.getByText(/isn't available on this device|Spotify had a problem|Spotify didn't allow this/i),
+			page.getByText(/Not available on this device|Spotify had a problem|Spotify didn't allow this/i),
 		).toHaveCount(0);
 	});
 
@@ -387,7 +387,7 @@ test.describe("Previous", () => {
 		await expect.poll(() => skipsBack(log)).toBe(1);
 		expect(seeksToStart(log)).toBe(0);
 		await expect(
-			page.getByText(/isn't available on this device|Spotify had a problem|Spotify didn't allow this/i),
+			page.getByText(/Not available on this device|Spotify had a problem|Spotify didn't allow this/i),
 		).toHaveCount(0);
 	});
 });
@@ -401,7 +401,7 @@ test.describe("Controls Spotify may refuse", () => {
 		expect(
 			await page
 				.getByText(
-					/isn't available on this device|Spotify had a problem|Spotify didn't allow this|Something went wrong/i,
+					/Not available on this device|Spotify had a problem|Spotify didn't allow this|Something went wrong/i,
 				)
 				.count(),
 		).toBe(0);

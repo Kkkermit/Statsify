@@ -87,7 +87,7 @@ test("Streams adds up a period's plays, and says one minute, not one minutes", a
 	const errors = trackErrors(page);
 	await open(page, "/streams?range=custom&from=2025-01-06&to=2025-01-09");
 	const totals = page.getByRole("region", { name: "Totals" });
-	// Five streams over four days is 1.25 a day: rounded to a whole number it read "1".
+	// Five streams over four days is 1.25 a day: shown to a tenth, not rounded down to 1.
 	await expect(totals).toHaveText(/Streams\s*5\s*1\.3 a day on average/);
 	await expect(totals).toHaveText(/Time listened\s*12 min\s*12 minutes/);
 	await expect(totals).toHaveText(/Songs\s*4\s*different songs played/);

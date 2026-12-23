@@ -3,13 +3,12 @@
  * open at once, after a restart too, while Spotify is asked whether they changed (the loaders in
  * `spotify/queries.ts` decide that).
  *
- * IndexedDB, because a 10,000-song playlist is a few MB: far past what localStorage holds. One
+ * IndexedDB, because a 10,000-song playlist is a few MB, far past what localStorage holds. One
  * account's lists at a time: using another account's empties it first, and the session boundary
- * empties it when a signed-in session ends. Kept small: only the fields the UI uses, each artist
- * and album stored once per list, song links that follow Spotify's pattern left out, and at most
- * LIMITS.lists lists or LIMITS.size, the least recently opened dropped first. Storage can hold anything
- * (older versions, damage, edits): everything read is checked, and a malformed list is dropped and
- * downloaded again. Best-effort throughout: without storage, lists load from Spotify as before.
+ * empties it when a signed-in session ends. Compact: only the fields the UI uses, each artist and
+ * album once per list, and at most LIMITS.lists lists or LIMITS.size, the least recently opened
+ * dropped first. Everything read is checked, and a malformed list is dropped and downloaded again.
+ * Best-effort: without storage, lists load from Spotify.
  */
 import { openDB, type IDBPDatabase } from "idb";
 import type { AlbumRef, ArtistRef, Playlist, PlaylistItem, SpotifyImage, Track } from "../spotify/types";
@@ -143,7 +142,7 @@ function isImage(v: unknown): v is SpotifyImage {
 }
 
 /** A playlist as stored: exactly the fields Statsify uses, each of its type. */
-export function isPlaylist(v: unknown): v is Playlist {
+function isPlaylist(v: unknown): v is Playlist {
 	const p = v as Partial<Playlist> | null;
 	return Boolean(
 		p &&
@@ -589,7 +588,7 @@ export function clearLibraryCache(): Promise<void> {
 }
 
 /** Test helper: the next use opens the database afresh, as a new page would. */
-export async function _closeForTests(): Promise<void> {
+export async function closeLibraryCacheForTests(): Promise<void> {
 	await queue;
 	const open = dbPromise;
 	dbPromise = null;

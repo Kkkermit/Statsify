@@ -167,7 +167,7 @@ function SystemTab() {
 	);
 }
 
-/** What a closed panel follows of the log: nothing. */
+/** A subscription to nothing, for the panel while it's closed. */
 const notFollowing = () => () => undefined;
 
 /**

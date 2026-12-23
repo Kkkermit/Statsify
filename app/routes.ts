@@ -70,29 +70,29 @@ const BY_PATH: [RegExp, Loader][] = [
 	[/^\/callback$/, pages.callback],
 ];
 
-/** Load the code of the page `path` opens, if it isn't here yet. Never rejects. */
-export function prefetchPage(path: string): Promise<void> {
-	const pathname = path.split(/[?#]/)[0];
-	const load = BY_PATH.find(([pattern]) => pattern.test(pathname))?.[1];
-	if (!load) return Promise.resolve();
+/** Fetch code ahead of time. Never rejects: a failed load is tried again when it's needed. */
+function quietly(load: () => Promise<unknown>): Promise<void> {
 	return load().then(
 		() => undefined,
 		() => undefined,
 	);
 }
 
+/** Load the code of the page `path` opens, if it isn't here yet. Never rejects. */
+export function prefetchPage(path: string): Promise<void> {
+	const pathname = path.split(/[?#]/)[0];
+	const load = BY_PATH.find(([pattern]) => pattern.test(pathname))?.[1];
+	return load ? quietly(load) : Promise.resolve();
+}
+
 /**
- * Start fetching the code of the page about to show, as the app starts: it downloads while the
- * app sets itself up rather than once the first render reaches it, which on a slow phone takes a
- * good part of a second. Signed out, every page but set-up and the sign-in callback is the landing
- * page.
+ * Start fetching the first page's code as the app starts, while it sets itself up, rather than
+ * once the first render reaches it (a good part of a second on a slow phone). Signed out, every
+ * page but set-up and the sign-in callback is the landing page.
  */
 export function prefetchFirstPage(path: string, signedOut: boolean): Promise<void> {
 	if (!signedOut || path === "/setup" || path === "/callback") return prefetchPage(path);
-	return pages.landing().then(
-		() => undefined,
-		() => undefined,
-	);
+	return quietly(pages.landing);
 }
 
 /** A pointer passing over a link on its way somewhere else isn't intent; resting on it this long is. */
@@ -159,7 +159,7 @@ export function preloadLikelyPages(
 	let idle = 0;
 	const run = () => {
 		for (const path of next) if (path !== current) void prefetch(path);
-		for (const load of also) void load().catch(() => undefined);
+		for (const load of also) void quietly(load);
 	};
 	const start = () => {
 		if (stopped) return;

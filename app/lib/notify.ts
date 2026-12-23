@@ -27,6 +27,8 @@ let nextId = 1;
 /** How long each toast stays, and its pending removal (none while held). */
 const lifetimes = new Map<number, { ms: number; timer: number | undefined }>();
 let held = false;
+/** A toast with a button stays longer: there's something to do, not just to read. */
+const lifetimeOf = (t: Omit<Toast, "id">) => (t.action ? 8000 : 4500);
 
 export const useToasts = create<ToastStore>()((set, get) => {
 	const remove = (id: number) => {
@@ -51,7 +53,7 @@ export const useToasts = create<ToastStore>()((set, get) => {
 			if (same) {
 				set((s) => ({ toasts: s.toasts.map((x) => (x.id === same.id ? { ...t, id: same.id } : x)) }));
 				const life = lifetimes.get(same.id);
-				if (life) life.ms = t.action ? 8000 : 4500;
+				if (life) life.ms = lifetimeOf(t);
 				schedule(same.id);
 				return same.id;
 			}
@@ -64,7 +66,7 @@ export const useToasts = create<ToastStore>()((set, get) => {
 				}
 				return { toasts: [...s.toasts.slice(-3), { ...t, id }] };
 			});
-			lifetimes.set(id, { ms: t.action ? 8000 : 4500, timer: undefined });
+			lifetimes.set(id, { ms: lifetimeOf(t), timer: undefined });
 			schedule(id);
 			return id;
 		},
