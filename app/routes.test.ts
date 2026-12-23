@@ -84,7 +84,7 @@ describe("preloading the likely next pages", () => {
 	};
 
 	it("waits for the page on screen and start-up to settle, then fetches the others once idle", async () => {
-		preloadLikelyPages("/top/tracks", ["/top", "/library", "/search"], prefetch);
+		preloadLikelyPages("/top/tracks", { next: ["/top", "/library", "/search"], prefetch });
 		expect(asked.map((a) => a.path)).toEqual(["/top/tracks"]);
 		await finish("/top/tracks");
 		await vi.advanceTimersByTimeAsync(1_900);
@@ -97,15 +97,25 @@ describe("preloading the likely next pages", () => {
 		expect(asked.map((a) => a.path)).toEqual(["/top/tracks", "/top", "/library", "/search"]);
 	});
 
+	it("fetches the dialogs' code with them, and a failed fetch is no error", async () => {
+		const dialog = vi.fn().mockRejectedValue(new Error("offline"));
+		preloadLikelyPages("/", { next: ["/top"], prefetch, also: [dialog] });
+		await finish("/");
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(dialog).not.toHaveBeenCalled();
+		idle[0]();
+		expect(dialog).toHaveBeenCalledOnce();
+	});
+
 	it("stops when asked", async () => {
-		const stop = preloadLikelyPages("/", ["/top", "/library"], prefetch);
+		const stop = preloadLikelyPages("/", { next: ["/top", "/library"], prefetch });
 		await finish("/");
 		await vi.advanceTimersByTimeAsync(2_000);
 		stop();
 		idle[0]();
 		await vi.advanceTimersByTimeAsync(5_000);
 		expect(asked.map((a) => a.path)).toEqual(["/"]);
-		const stopEarly = preloadLikelyPages("/", ["/top"], prefetch);
+		const stopEarly = preloadLikelyPages("/", { next: ["/top"], prefetch });
 		await finish("/");
 		stopEarly();
 		await vi.advanceTimersByTimeAsync(5_000);
@@ -114,7 +124,7 @@ describe("preloading the likely next pages", () => {
 
 	it("guesses nothing when the person saves data", () => {
 		Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
-		preloadLikelyPages("/", ["/top"], prefetch);
+		preloadLikelyPages("/", { next: ["/top"], prefetch });
 		expect(asked).toEqual([]);
 	});
 });

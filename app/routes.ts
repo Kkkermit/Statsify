@@ -40,6 +40,15 @@ export const pages = {
 	notFound: once(() => import("./pages/NotFound")),
 };
 
+/**
+ * Dialogs any page can open, not needed to start: each is fetched the first time it opens
+ * (useOnDemand), or with the likely next pages once the app is idle, so it's usually here by then.
+ */
+export const dialogs = {
+	entitySheet: once(() => import("./components/history/EntitySheet")),
+	addToPlaylist: once(() => import("./components/library/AddToPlaylistDialog")),
+};
+
 /** Which page a path opens (the same table as the router in App.tsx). */
 const BY_PATH: [RegExp, Loader][] = [
 	[/^\/$/, pages.overview],
@@ -115,9 +124,17 @@ const SETTLE_MS = 2_000;
  * Once the page on screen has its code, the window has loaded and start-up work has settled,
  * fetch the likely next pages when the browser is next idle, so they never compete with what's on
  * screen or delay the first paint. They load side by side: one after another, the last could still
- * be on its way when someone opens it on a slow connection. Returns a function that stops it.
+ * be on its way when someone opens it on a slow connection. `also` loads other code then too (the
+ * dialogs any page can open). Returns a function that stops it.
  */
-export function preloadLikelyPages(current: string, next: readonly string[] = LIKELY_NEXT, prefetch: (path: string) => Promise<void> = prefetchPage): () => void {
+export function preloadLikelyPages(
+	current: string,
+	{
+		next = LIKELY_NEXT,
+		prefetch = prefetchPage,
+		also = [],
+	}: { next?: readonly string[]; prefetch?: (path: string) => Promise<void>; also?: readonly (() => Promise<unknown>)[] } = {},
+): () => void {
 	if (frugal()) return () => undefined;
 	let stopped = false;
 	// Safari has no requestIdleCallback: the settle timer alone stands in.
@@ -126,6 +143,7 @@ export function preloadLikelyPages(current: string, next: readonly string[] = LI
 	let idle = 0;
 	const run = () => {
 		for (const path of next) if (path !== current) void prefetch(path);
+		for (const load of also) void load().catch(() => undefined);
 	};
 	const start = () => {
 		if (stopped) return;
