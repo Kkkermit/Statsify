@@ -233,11 +233,12 @@ for (const zone of ZONES) {
 				expect(r.biggestDay).toEqual({ date: at(2025, 1, 6), ms: 330_000 });
 				// 08:15 and 08:20; 23:59 and 00:01; 18:00 to 18:06.
 				expect(r.sessions).toBe(3);
+				// Three plays, but the last (29.999 s) isn't a stream.
 				expect(r.longestSession).toEqual({
 					start: at(2025, 1, 9, 17, 56, 40),
 					end: at(2025, 1, 9, 18, 6),
 					ms: 259_999,
-					plays: 3,
+					plays: 2,
 				});
 				expect(r.avgSessionMs).toBeCloseTo(709_999 / 3);
 				// Every song was streamed at most once a day: the first one found keeps the record.
@@ -1080,8 +1081,8 @@ function reference(ds: Dataset) {
 			if (cur && p.ts - p.ms - cur.end <= 30 * MIN) {
 				cur.end = p.ts;
 				cur.ms += p.ms;
-				cur.plays++;
-			} else sessions.push({ start: p.ts - p.ms, end: p.ts, ms: p.ms, plays: 1 });
+				if (isStream(p)) cur.plays++;
+			} else sessions.push({ start: p.ts - p.ms, end: p.ts, ms: p.ms, plays: isStream(p) ? 1 : 0 });
 		}
 		const longest = sessions.reduce((best, s) => (s.ms > best.ms ? s : best), sessions[0]);
 		return {
