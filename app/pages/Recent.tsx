@@ -10,7 +10,7 @@ import { Page, PageHeader } from "../components/ui/Layout";
 import { openEntity } from "../components/history/sheetStore";
 import { FLAG } from "../history/dataset";
 import { useHistory } from "../history/store";
-import { dayLabel, formatDuration, formatListening, formatTime } from "../lib/format";
+import { dayLabel, formatDuration, formatListening, formatTime, pluralize } from "../lib/format";
 import { usePlayer } from "../player/store";
 import { useRecentlyPlayed } from "../spotify/queries";
 import type { RecentPlay } from "../spotify/types";
@@ -97,7 +97,7 @@ export default function Recent() {
 					<>
 						{stats ? (
 							<div className="mb-8 grid grid-cols-1 gap-4 xs:grid-cols-3">
-								<StatTile label="Listening time" value={formatListening(stats.totalMs)} sub={`${stats.plays} plays`} />
+								<StatTile label="Listening time" value={formatListening(stats.totalMs)} sub={pluralize(stats.plays, "play")} />
 								<StatTile label="Artists" value={stats.uniqueArtists} sub="Different artists" />
 								<StatTile label="Covers" value={formatListening(stats.spanMs)} sub="From first to last play" />
 							</div>
@@ -108,7 +108,7 @@ export default function Recent() {
 									<h2 className="mb-2 flex items-baseline justify-between gap-3 px-2 text-lg font-bold">
 										{g.label}
 										<span className="text-sm font-medium text-muted">
-											{g.plays.length} plays · {formatListening(g.ms)}
+											{pluralize(g.plays.length, "play")} · {formatListening(g.ms)}
 										</span>
 									</h2>
 									<TrackList

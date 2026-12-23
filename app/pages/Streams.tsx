@@ -34,6 +34,7 @@ import type { Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
 import {
+	formatAverage,
 	formatDate,
 	formatDuration,
 	formatListening,
@@ -183,9 +184,11 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const customFrom = fromDateInput(params.get("from"));
 	const customTo = fromDateInput(params.get("to"));
 	// "Now" moves on every minute and whenever new plays are saved, so the last 24 hours stays current.
+	// It is never before the latest play: a device clock running slow would leave out the song
+	// Spotify says just ended.
 	const [tick, setTick] = useState(() => Date.now());
 	useInterval(() => setTick(Date.now()), 60_000);
-	const now = Math.max(tick, ds.updatedAt);
+	const now = Math.max(tick, ds.updatedAt, ds.ts.length ? ds.ts[ds.ts.length - 1] + 1 : 0);
 	// The play log starts over (first page only) whenever the range changes.
 	const rangeKey = `${rangeId}|${customFrom}|${customTo}`;
 
@@ -287,14 +290,14 @@ function StreamsView({ ds }: { ds: Dataset }) {
 						icon={<Activity />}
 						value={formatNumber(t.streams)}
 						delta={delta(t.streams, p.streams)}
-						sub={`${formatNumber(t.streams / days)} a day on average`}
+						sub={`${formatAverage(t.streams / days)} a day on average`}
 					/>
 					<StatTile
 						label="Time listened"
 						icon={<Headphones />}
 						value={formatListening(t.ms)}
 						delta={delta(t.ms, p.ms)}
-						sub={`${formatNumber(t.ms / 60_000)} minutes`}
+						sub={pluralize(t.ms / 60_000, "minute")}
 					/>
 					<StatTile label="Songs" icon={<Music2 />} value={formatNumber(t.songs)} sub="different songs played" />
 					<StatTile

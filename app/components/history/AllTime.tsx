@@ -46,9 +46,9 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 				Everything from your first listen on <span className="font-semibold text-fg">{formatDate(s.firstTs, { day: "numeric", month: "long", year: "numeric" })}</span> ({formatAgo(s.firstTs, now)}) to your latest, {formatAgo(s.lastTs, now)}.
 			</p>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
-				<StatTile label="Streams" icon={<Repeat />} value={formatNumber(s.streams)} sub={`${formatNumber(s.plays)} plays in all`} />
-				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={`${formatNumber(Math.round(s.totalMs / 60_000))} minutes`} />
-				<StatTile label="Songs" icon={<Music2 />} value={formatCompact(s.uniqueTracks)} sub={`${formatCompact(s.uniqueArtists)} artists · ${formatCompact(s.uniqueAlbums)} albums`} />
+				<StatTile label="Streams" icon={<Repeat />} value={formatNumber(s.streams)} sub={`${pluralize(s.plays, "play")} in all`} />
+				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={pluralize(s.totalMs / 60_000, "minute")} />
+				<StatTile label="Songs" icon={<Music2 />} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
 				<StatTile label="Days listened" icon={<CalendarPlus />} value={formatNumber(s.activeDays)} sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`} />
 				<StatTile label="First listen" icon={<CalendarPlus />} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} />
 				<StatTile label="Latest listen" icon={<CalendarClock />} value={formatDate(s.lastTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.lastTs, now)} />
@@ -81,7 +81,7 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 							items={genres.genres.map((g) => ({
 								key: g.name,
 								label: g.name,
-								sublabel: `${pluralize(g.artists, "artist")} · ${formatNumber(g.streams)} streams`,
+								sublabel: `${pluralize(g.artists, "artist")} · ${pluralize(g.streams, "stream")}`,
 								value: g.ms,
 								display: formatListening(g.ms),
 							}))}
@@ -98,11 +98,11 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 					</EmptyState>
 				)}
 			</ChartFrame>
-			<ChartFrame title="Listening per year" description="Streams each year since your first listen" table={{ columns: ["Year", "Hours", "Plays"], rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]) }}>
+			<ChartFrame title="Listening per year" description="Listening time each year since your first listen" table={{ columns: ["Year", "Hours", "Plays"], rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]) }}>
 				<ColumnChart
 					label="Listening per year"
 					formatValue={(v) => formatListening(v)}
-					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${formatNumber(y.plays)} plays` }))}
+					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${pluralize(y.plays, "play")}` }))}
 				/>
 			</ChartFrame>
 		</div>

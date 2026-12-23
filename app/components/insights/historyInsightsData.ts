@@ -53,7 +53,7 @@ export function historyInsights(ds: Dataset, range: H.Range, rankBy: H.RankBy, n
 		},
 		platforms: H.platforms(ds, range),
 		countries: H.countries(ds, range),
-		discovery: H.discovery(ds, range).slice(-24),
+		discovery: H.discovery(ds, range),
 		records: H.records(ds, range),
 		years: H.years(ds),
 		habits: { completed, skipped, shuffle, detailed, offline },

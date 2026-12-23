@@ -1,0 +1,271 @@
+/**
+ * The figures the stats pages show, for a small history worked out by hand: what a person reads on
+ * Streams, Insights, Overview, All time, a song's details, Recently played and Top charts, down to
+ * rounding, units and "1 play" rather than "1 plays". The history sits in the fake desktop's
+ * database, the clock is fixed and the browser is in London, so every figure below is exact.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
+import type { PlayRow } from "./fake-history";
+import { enterDemo, settled, trackErrors } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
+
+/** Friday 10 January 2025, noon in London (GMT, so UTC times below are London times). */
+const NOW = Date.UTC(2025, 0, 10, 12);
+const SKIPPED = 1;
+
+const play = (
+	when: string,
+	ms: number,
+	name: string,
+	artist: string,
+	album: string,
+	device: [string, string] | null = ["iOS", "GB"],
+	flags = 0,
+): PlayRow => [
+	Date.parse(when),
+	ms,
+	name,
+	artist,
+	album,
+	`spotify:track:${name.toLowerCase()}`,
+	flags,
+	device?.[0] ?? null,
+	device?.[1] ?? null,
+	null,
+	null,
+];
+
+/*
+ * Nine plays, seven of them streams (30 s or more), 16 min 10 s in all:
+ *   Mon 6 Jan 2025  08:15 Morning  3:20          08:20 Morning  0:10 skipped    23:59 Late  2:00
+ *   Tue 7 Jan       00:01 Late     2:00 (began on Monday: counted on Tuesday, when it ended)
+ *   Thu 9 Jan       18:00 Morning  3:20 Android  18:05 Other    0:30 Android    18:06 Short 0:29.999 (Account data)
+ *   Thu 5 Dec 2024  Old    1:00
+ *   Tue 5 Sep 2023  Older  3:20
+ */
+const HISTORY: PlayRow[] = [
+	play("2023-09-05T10:00:00Z", 200_000, "Older", "E", "W"),
+	play("2024-12-05T10:00:00Z", 60_000, "Old", "D", "Z"),
+	play("2025-01-06T08:15:00Z", 200_000, "Morning", "A", "X"),
+	play("2025-01-06T08:20:00Z", 10_000, "Morning", "A", "X", ["iOS", "GB"], SKIPPED),
+	play("2025-01-06T23:59:00Z", 120_000, "Late", "B", "Y"),
+	play("2025-01-07T00:01:00Z", 120_000, "Late", "B", "Y"),
+	play("2025-01-09T18:00:00Z", 200_000, "Morning", "A", "X", ["Android", "ES"]),
+	play("2025-01-09T18:05:00Z", 30_000, "Other", "A", "X", ["Android", "ES"]),
+	play("2025-01-09T18:06:00Z", 29_999, "Short", "C", "Unknown album", null),
+];
+
+test.use({ timezoneId: "Europe/London", locale: "en-US" });
+
+async function open(page: Page, path: string, history = HISTORY) {
+	await page.clock.setFixedTime(NOW);
+	await fakeDesktop(page, { history: { me: history } });
+	await mockSpotify(page, { empty: true });
+	await page.goto(path);
+	await settled(page);
+}
+
+/** A chart card's table: shown with its Table button. */
+async function table(page: Page, chart: string) {
+	const frame = page.getByRole("region", { name: chart, exact: true });
+	await frame.getByRole("button", { name: "Table" }).click();
+	return frame.getByRole("table", { name: chart });
+}
+
+test("Streams adds up a period's plays, and says one minute, not one minutes", async ({ page }) => {
+	const errors = trackErrors(page);
+	await open(page, "/streams?range=custom&from=2025-01-06&to=2025-01-09");
+	const totals = page.getByRole("region", { name: "Totals" });
+	// Five streams over four days is 1.25 a day: rounded to a whole number it read "1".
+	await expect(totals).toHaveText(/Streams\s*5\s*1\.3 a day on average/);
+	await expect(totals).toHaveText(/Time listened\s*12 min\s*12 minutes/);
+	await expect(totals).toHaveText(/Songs\s*4\s*different songs played/);
+	await expect(totals).toHaveText(/Artists\s*3\s*1 skip in this period/);
+
+	const days = await table(page, "Streams · Jan 6, 2025 – Jan 9, 2025");
+	await expect(days.getByRole("row")).toHaveCount(5);
+	for (const row of ["Mon, Jan 6 2 6 min", "Tue, Jan 7 1 2 min", "Wed, Jan 8 0 0 min", "Thu, Jan 9 2 4 min"]) {
+		await expect(days.getByRole("row", { name: row, exact: true })).toBeVisible();
+	}
+	await expect(page.getByRole("region", { name: "Every play" })).toContainText("7 plays, newest first");
+	await expect(page.getByRole("region", { name: "Your songs" })).toContainText("4 songs played");
+
+	await page.goto("/streams?range=custom&from=2024-12-05&to=2024-12-05");
+	await expect(totals).toHaveText(/Time listened\s*1 min\s*1 minute(?!s)/);
+	await expect(totals).toHaveText(/Streams\s*1\s*1 a day on average/);
+	expect(errors).toEqual([]);
+});
+
+test("a play a few minutes ahead of a slow clock is the latest play, not left out", async ({ page }) => {
+	await open(page, "/streams?range=24h", [...HISTORY, play("2025-01-10T12:04:00Z", 200_000, "Ahead", "F", "V")]);
+	const plays = page.getByRole("region", { name: "Every play" });
+	await expect(plays.getByRole("listitem").first()).toContainText("Ahead");
+	await expect(plays.getByRole("listitem").first().locator("time:visible")).toHaveText("now");
+	// Thursday's 18:00 and 18:05, and this one.
+	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*3/);
+});
+
+test("Insights and Overview work out the same plays", async ({ page }) => {
+	const errors = trackErrors(page);
+	await open(page, "/insights");
+	const summary = page.getByRole("region", { name: "Summary" });
+	await expect(summary).toHaveText(/Total listening time\s*16 min\s*16 minutes · 0 hours/);
+	await expect(summary).toHaveText(/Plays\s*7\s*Played for 30 s or more/);
+	await expect(summary).toHaveText(/Active days\s*5/);
+	await expect(summary).toHaveText(/Different tracks\s*6/);
+	await expect(summary).toHaveText(/Longest streak\s*2 days\s*From Jan 6, 2025/);
+	// Eight plays say whether they were skipped (the Account data one doesn't); one was.
+	await expect(summary).toHaveText(/Skip rate\s*13%/);
+	await expect(page.getByRole("img", { name: "Completed vs skipped: Completed 87%, Skipped 13%" })).toBeVisible();
+
+	// The calendar and the devices count streams, like every other "plays" here.
+	const calendar = await table(page, "Listening calendar");
+	await expect(calendar.getByRole("row", { name: "Mon, Jan 6, 2025 6 2", exact: true })).toBeVisible();
+	const devices = await table(page, "Devices");
+	await expect(devices.getByRole("row", { name: "iOS 12 5", exact: true })).toBeVisible();
+	await expect(devices.getByRole("row", { name: "Android 4 2", exact: true })).toBeVisible();
+
+	const records = page.getByRole("region", { name: "Records" });
+	await expect(records).toContainText("Longest session4 min2 plays on Jan 9, 2025");
+	await expect(records).toContainText("Biggest day6 minMonday, January 6, 2025");
+
+	// Every month from the first discovery to the last, quiet ones as zero.
+	const discovery = await table(page, "New artists per month");
+	await expect(discovery.getByRole("row")).toHaveCount(1 + 17);
+	await expect(discovery.getByRole("row", { name: "Oct 2023 0 0", exact: true })).toBeVisible();
+	await expect(discovery.getByRole("row", { name: "Jan 2025 3 4", exact: true })).toBeVisible();
+
+	// Short was never streamed (29.999 s), so it wasn't played once; nor was its artist.
+	const once = page.getByRole("region", { name: "Played just once" });
+	await expect(once).toContainText("2 artists heard just once");
+	await expect(once.getByRole("listitem")).toHaveText([/^Other/, /^Old/, /^Older/]);
+	await expect(
+		page.getByRole("region", { name: "Top tracks", exact: true }).getByRole("listitem").filter({ hasText: "Short" }),
+	).toContainText("< 1 min");
+	await expect(
+		page.getByRole("region", { name: "Listening per year" }).getByText("1 play", { exact: true }),
+	).toHaveCount(2);
+
+	await page.getByRole("link", { name: "Overview" }).first().click();
+	const stats = page.getByRole("region", { name: "Key stats" });
+	await expect(stats).toHaveText(/Listening time · 30 days\s*12 min\s*▲ 1083% vs previous 30 days/);
+	await expect(stats).toHaveText(/Plays · 30 days\s*5\s*▲ 400% vs previous 30 days/);
+	await expect(stats).toHaveText(/Top artist · 30 days\s*A\s*7 min/);
+	await expect(stats).toHaveText(/Listening streak\s*1 day\s*Best: 2 days/);
+	expect(errors).toEqual([]);
+});
+
+test("All time and a song's details add up the whole history", async ({ page }) => {
+	await open(page, "/top/tracks");
+	await page.getByRole("radio", { name: /^All time/ }).click();
+	const summary = page.getByRole("region", { name: "All-time summary" });
+	await expect(summary).toHaveText(/Streams\s*7\s*9 plays in all/);
+	await expect(summary).toHaveText(/Time listened\s*16 min\s*16 minutes/);
+	await expect(summary).toHaveText(/Songs\s*6\s*5 artists · 4 albums/);
+	await expect(summary).toHaveText(/First listen\s*Sep 5, 2023/);
+	await expect(summary).toHaveText(/Latest listen\s*Jan 9, 2025\s*18 hours ago/);
+
+	await page.getByRole("button", { name: /^Old, D:/ }).click();
+	const sheet = page.getByRole("dialog", { name: "Old" });
+	await expect(sheet.getByRole("region", { name: "All-time stats" })).toHaveText(
+		/Time listened\s*1 min\s*1 minute(?!s)/,
+	);
+	await sheet.getByRole("button", { name: "Close" }).click();
+
+	await page.getByRole("link", { name: /Genres/ }).click();
+	const years = page.getByRole("region", { name: "Listening per year" });
+	await expect(years).toContainText("Listening time each year since your first listen");
+	const rows = await table(page, "Listening per year");
+	await expect(rows.getByRole("row", { name: "2024 0 1", exact: true })).toBeVisible();
+});
+
+test.describe("the demo", () => {
+	test("Streams, All time and Insights count the same streams", async ({ page }) => {
+		await enterDemo(page, "/streams?range=all");
+		await settled(page);
+		const totals = await page.getByRole("region", { name: "Totals" }).innerText();
+		const streams = Number(/^Streams\s+([\d,]+)$/m.exec(totals)?.[1].replace(/,/g, ""));
+		expect(streams).toBeGreaterThan(1_000);
+
+		await page.getByRole("link", { name: "Top charts" }).first().click();
+		await page.getByRole("radio", { name: /^All time/ }).click();
+		await expect(page.getByRole("region", { name: "All-time summary" })).toHaveText(
+			new RegExp(`Streams\\s*${streams.toLocaleString("en-US")}`),
+		);
+
+		await page.getByRole("link", { name: "Insights" }).first().click();
+		await settled(page);
+		const years = await table(page, "Listening per year");
+		const perYear = await years
+			.getByRole("row")
+			.evaluateAll((rows) => rows.slice(1).map((r) => Number(r.lastElementChild?.textContent)));
+		expect(perYear.reduce((a, b) => a + b, 0)).toBe(streams);
+		// Three years of discoveries: the chart says it shows the latest two.
+		const discovery = page.getByRole("region", { name: "New artists per month", exact: true });
+		await expect(discovery).toContainText("The last 24 months of the period");
+		await expect((await table(page, "New artists per month")).getByRole("row")).toHaveCount(1 + 24);
+	});
+});
+
+const API = "https://api.spotify.com/v1";
+
+/** A song as Spotify's API sends it. */
+const rawTrack = (id: string, name: string, duration: number, year: number) => ({
+	id,
+	type: "track",
+	name,
+	uri: `spotify:track:${id}`,
+	duration_ms: duration,
+	explicit: false,
+	is_local: false,
+	artists: [{ id: "solo", name: "Solo", uri: "spotify:artist:solo" }],
+	album: {
+		id: `${id}-album`,
+		type: "album",
+		album_type: "album",
+		name: `${name} LP`,
+		uri: `spotify:album:${id}-album`,
+		release_date: `${year}-03-01`,
+		images: [],
+		artists: [{ id: "solo", name: "Solo", uri: "spotify:artist:solo" }],
+	},
+	external_urls: { spotify: `https://open.spotify.com/track/${id}` },
+});
+
+test("Recently played keeps Spotify's order and times, and says one play", async ({ page }) => {
+	await page.clock.setFixedTime(NOW);
+	await mockSpotify(page);
+	const items = [
+		// Two minutes ahead: Spotify's clock against a slow one here.
+		{ track: rawTrack("t1", "First", 200_000, 2001), played_at: new Date(NOW + 2 * 60_000).toISOString() },
+		{ track: rawTrack("t2", "Second", 180_000, 2001), played_at: new Date(NOW - 60 * 60_000).toISOString() },
+		{ track: rawTrack("t3", "Third", 240_000, 1999), played_at: "2025-01-09T23:30:00.000Z" },
+	];
+	await page.route(`${API}/me/player/recently-played**`, (route) => route.fulfill({ json: { items, next: null } }));
+	await page.route(`${API}/me/top/tracks**`, (route) =>
+		route.fulfill({ json: { items: [items[0].track], next: null, total: 1 } }),
+	);
+	await page.goto("/recent");
+	await expect(page.getByRole("main")).toContainText("Listening time10 min3 plays");
+	const today = page.getByRole("region", { name: "Today" });
+	await expect(today.getByRole("heading")).toHaveText(/Today\s*2 plays · 6 min/);
+	await expect(today.getByRole("row")).toHaveText([/First.*12:02 PM/, /Second.*11:00 AM/]);
+	const yesterday = page.getByRole("region", { name: "Yesterday" });
+	await expect(yesterday.getByRole("heading")).toHaveText(/Yesterday\s*1 play · 4 min/);
+	await expect(yesterday.getByRole("row")).toHaveText([/Third.*11:30 PM/]);
+
+	await page.getByRole("link", { name: "Overview" }).first().click();
+	await expect(page.getByRole("table", { name: "Recently played" }).getByRole("row").first()).toContainText("now");
+
+	await page.getByRole("link", { name: "Top charts" }).first().click();
+	await expect(page.getByText("1 track · 1 artist · 3:20 total")).toBeVisible();
+	await page.getByRole("link", { name: /Genres/ }).click();
+	await expect(
+		page.getByRole("img", { name: /^Top tracks by release decade\. Highest: 2000s with 1 track\./ }),
+	).toBeVisible();
+	await expect(page.getByRole("meter", { name: "Artist variety" })).toHaveAttribute(
+		"aria-valuetext",
+		"1 artist in 1 track",
+	);
+});
