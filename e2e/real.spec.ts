@@ -82,6 +82,15 @@ test.describe("signed in", () => {
 		expect(log.requests.filter((r) => r.path.startsWith("/me/top/artists")).length).toBeGreaterThanOrEqual(3);
 	});
 
+	test("asked to wait longer than it's worth, a view says for how long instead of asking again", async ({ page }) => {
+		const log = await mockSpotify(page, { rateLimit: { "/me/top/artists": 10 }, retryAfter: 600 });
+		await page.goto("/top/artists");
+		const alert = page.getByRole("alert").filter({ hasText: "Spotify asked us to slow down" });
+		await expect(alert).toContainText("about 10 minutes");
+		await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+		expect(log.requests.filter((r) => r.path.startsWith("/me/top/artists"))).toHaveLength(1);
+	});
+
 	test("failures read in plain words, not Spotify's developer messages", async ({ page }) => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { fail: { "/search": 503, "/me/top/tracks": 400 } });

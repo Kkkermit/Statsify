@@ -403,6 +403,40 @@ describe("API client", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
+	it("says how long Spotify asked to wait, as seconds or a date", async () => {
+		signIn();
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 429, headers: { "Retry-After": "7200" } })));
+		expect(await spotify("/me").catch((e: unknown) => e)).toMatchObject({ code: "rate_limited", retryAfter: 7200 });
+		const inAnHour = new Date(Date.now() + 3_600_000).toUTCString();
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 429, headers: { "Retry-After": inAnHour } })));
+		const err = (await spotify("/me").catch((e: unknown) => e)) as SpotifyError;
+		expect(err.retryAfter).toBeGreaterThan(3500);
+		expect(err.retryAfter).toBeLessThanOrEqual(3600);
+	});
+
+	it("holds every request while Spotify asks one to wait, rather than letting each run into a 429", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn();
+			const fetchMock = vi
+				.fn()
+				.mockResolvedValueOnce(new Response("", { status: 429, headers: { "Retry-After": "2" } }))
+				.mockImplementation(async () => json({ ok: true }));
+			vi.stubGlobal("fetch", fetchMock);
+			const first = spotify("/me/top/tracks");
+			await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+			await vi.advanceTimersByTimeAsync(10);
+			const second = spotify("/me/top/artists");
+			await vi.advanceTimersByTimeAsync(1500);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(600);
+			await expect(Promise.all([first, second])).resolves.toEqual([{ ok: true }, { ok: true }]);
+			expect(fetchMock).toHaveBeenCalledTimes(3);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("stops waiting to retry as soon as the request is aborted", async () => {
 		signIn();
 		const fetchMock = vi.fn(async () => new Response("", { status: 429, headers: { "Retry-After": "20" } }));

@@ -86,6 +86,36 @@ async function bearer(forceRefresh = false): Promise<string> {
 	}
 }
 
+/**
+ * Seconds to wait from a Retry-After header (seconds or an HTTP date), 1 without one: the header
+ * is only readable where Spotify exposes it to the page (CORS).
+ */
+function retryAfterSeconds(response: Response): number {
+	const header = response.headers.get("Retry-After")?.trim();
+	if (!header) return 1;
+	const seconds = Number(header);
+	if (Number.isFinite(seconds)) return Math.max(0, seconds);
+	const date = Date.parse(header);
+	return Number.isFinite(date) ? Math.max(0, (date - Date.now()) / 1000) : 1;
+}
+
+/**
+ * The end of the last short Retry-After, in the session it was given in. Spotify limits the whole
+ * app, not one request: while it waits, so does every other request, instead of each one running
+ * into its own 429 (which only stretches the limit out).
+ */
+let quiet = { until: 0, session: -1 };
+
+function holdRequests(seconds: number, session: number) {
+	const until = Date.now() + seconds * 1000;
+	quiet = { until: quiet.session === session ? Math.max(quiet.until, until) : until, session };
+}
+
+async function waitForQuiet(session: number, signal?: AbortSignal): Promise<void> {
+	const ms = quiet.session === session ? quiet.until - Date.now() : 0;
+	if (ms > 0) await wait(ms, signal);
+}
+
 /** Wait before a retry, giving up as soon as the request is aborted. */
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
 	return new Promise((resolve, reject) => {
@@ -143,13 +173,13 @@ async function readBody(response: Response): Promise<unknown> {
 	}
 }
 
-function errorFor(response: Response, body: unknown): SpotifyError {
+function errorFor(response: Response, body: unknown, retryAfter: number | null = null): SpotifyError {
 	const error = typeof body === "object" && body !== null ? (body as { error?: { message?: unknown; reason?: unknown } }).error : undefined;
 	// A proxy's or gateway's HTML error page isn't a message: its status says enough.
 	const text = typeof body === "string" && body.length <= 300 && !body.trimStart().startsWith("<") ? body : "";
 	const message = typeof error?.message === "string" ? error.message : text || response.statusText;
 	const reason = typeof error?.reason === "string" ? error.reason : undefined;
-	return new SpotifyError(message || `Spotify error ${response.status}`, response.status, classify(response.status, reason, message));
+	return new SpotifyError(message || `Spotify error ${response.status}`, response.status, classify(response.status, reason, message), retryAfter);
 }
 
 /** Demo answers never touch the network, so they are logged here for the developer log. */
@@ -184,6 +214,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 	let refreshed = false;
 	for (;;) {
 		attempt += 1;
+		await waitForQuiet(session, options.signal);
 		const token = await bearer();
 		stillCurrent();
 		let response: Response;
@@ -218,13 +249,13 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 			await bearer(true);
 			continue;
 		}
-		if (response.status === 429 && attempt < 4) {
-			const retryAfter = Number(response.headers.get("Retry-After") ?? "1");
-			const seconds = Number.isFinite(retryAfter) ? Math.max(0, retryAfter) : 1;
-			if (seconds <= MAX_RETRY_AFTER_S) {
-				await wait(seconds * 1000, options.signal);
+		if (response.status === 429) {
+			const seconds = retryAfterSeconds(response);
+			if (attempt < 4 && seconds <= MAX_RETRY_AFTER_S) {
+				holdRequests(seconds, session);
 				continue;
 			}
+			throw errorFor(response, body, seconds);
 		}
 		// Only reads are retried: a write may have been applied before the server failed.
 		if (response.status >= 500 && method === "GET" && attempt < 3) {
