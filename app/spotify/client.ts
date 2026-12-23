@@ -4,7 +4,7 @@
  * explain. In demo mode every call is answered by the local mock API instead of the network.
  */
 import { log } from "../lib/devlog";
-import { AuthError, getAccessToken, isDemo } from "./auth";
+import { AuthError, currentSession, getAccessToken, isDemo } from "./auth";
 
 const API_BASE = "https://api.spotify.com/v1";
 
@@ -35,6 +35,11 @@ export interface RequestOptions {
 	query?: Record<string, string | number | boolean | undefined | null>;
 	body?: unknown;
 	signal?: AbortSignal;
+	/**
+	 * The session (`currentSession()`) the request belongs to, when it is one of several (pages,
+	 * batches): none goes out once that session has ended. By default, the one it is made in.
+	 */
+	session?: number;
 }
 
 /** Longest Retry-After worth waiting out; asked to wait longer, the request fails instead. */
@@ -155,6 +160,13 @@ async function demoCall<T>(path: string, method: string, body: unknown): Promise
 export async function spotify<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
 	const fullPath = buildPath(path, options.query);
 	const method = options.method ?? "GET";
+	const session = options.session ?? currentSession();
+	// Nothing goes out once its session has ended (a retry, the next page or batch): under the
+	// next account's token, or in the demo, a write would land there.
+	const stillCurrent = () => {
+		if (currentSession() !== session) throw new AuthError("Session changed", "cancelled");
+	};
+	stillCurrent();
 	if (isDemo()) return demoCall<T>(fullPath, method, options.body);
 
 	let attempt = 0;
@@ -162,6 +174,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 	for (;;) {
 		attempt += 1;
 		const token = await bearer();
+		stillCurrent();
 		let response: Response;
 		let body: unknown;
 		const deadline = withDeadline(options.signal);
@@ -228,11 +241,12 @@ export async function collectPages<T>(
 	options: { max?: number; signal?: AbortSignal; onPage?: (itemsSoFar: number, total: number | null) => void } = {},
 ): Promise<{ items: T[]; total: number | null }> {
 	const max = options.max ?? Number.POSITIVE_INFINITY;
+	const session = currentSession();
 	const items: T[] = [];
 	let next: string | null = firstPath;
 	let total: number | null = null;
 	while (next && items.length < max) {
-		const page: RawPage<T> | undefined = await spotify<RawPage<T>>(next, { signal: options.signal });
+		const page: RawPage<T> | undefined = await spotify<RawPage<T>>(next, { signal: options.signal, session });
 		if (!page || !Array.isArray(page.items)) break;
 		items.push(...page.items);
 		total = typeof page.total === "number" ? page.total : total;

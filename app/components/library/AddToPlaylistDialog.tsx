@@ -14,6 +14,7 @@ import {
 	PartlyCreatedError,
 	useAddToPlaylist,
 } from "../../library/addToPlaylist";
+import { currentSession } from "../../spotify/auth";
 import { askConsent, isMissingScope } from "../../spotify/consent";
 import { getMe } from "../../spotify/endpoints";
 import { useMe, useMyPlaylists } from "../../spotify/queries";
@@ -106,7 +107,9 @@ function Picker({ track }: { track: Track }) {
 		setView({ kind: "list" });
 	};
 
-	const failed = (err: unknown, what: string) => {
+	const failed = (err: unknown, what: string, session: number) => {
+		// Another account signed in meanwhile (in another tab): this one's failure is no news to it.
+		if (currentSession() !== session) return;
 		if (isMissingScope(err)) {
 			if (open.current) closeAddToPlaylist();
 			askConsent("add");
@@ -118,6 +121,7 @@ function Picker({ track }: { track: Track }) {
 	};
 
 	const add = async (playlist: Playlist) => {
+		const session = currentSession();
 		setBusy(playlist.id);
 		setProblem(null);
 		try {
@@ -130,7 +134,7 @@ function Picker({ track }: { track: Track }) {
 			});
 		} catch (err) {
 			back(playlist.id);
-			failed(err, `Couldn't add the song to “${playlist.name}”.`);
+			failed(err, `Couldn't add the song to “${playlist.name}”.`, session);
 		} finally {
 			setBusy(null);
 		}
@@ -143,6 +147,7 @@ function Picker({ track }: { track: Track }) {
 	};
 
 	const create = async (name: string) => {
+		const session = currentSession();
 		setBusy("new");
 		setProblem(null);
 		try {
@@ -156,7 +161,7 @@ function Picker({ track }: { track: Track }) {
 				action: { label: "Open", run: () => navigate(`/playlist/${made.id}`) },
 			});
 		} catch (err) {
-			if (err instanceof PartlyCreatedError) {
+			if (err instanceof PartlyCreatedError && currentSession() === session) {
 				const made = err.playlist;
 				if (open.current) closeAddToPlaylist();
 				const { title, detail } = errorMessage(err.reason);
@@ -165,7 +170,7 @@ function Picker({ track }: { track: Track }) {
 					description: `${title}. ${detail}`,
 					action: { label: "Open", run: () => navigate(`/playlist/${made.id}`) },
 				});
-			} else failed(err, "Couldn't create the playlist.");
+			} else failed(err, "Couldn't create the playlist.", session);
 		} finally {
 			setBusy(null);
 		}
