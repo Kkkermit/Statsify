@@ -195,7 +195,7 @@ export default function Overview() {
 
 			{/* Two lists side by side once the page has room for both: a container query, so a larger
 			    interface size (it scales the content, not the window) gets one column. */}
-			<div className="@container mt-2">
+			<div className="@container">
 				<div className="grid grid-cols-1 gap-x-10 @min-[58rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
 					<Section
 						className="!mt-10 lg:!mt-12"
