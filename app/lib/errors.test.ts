@@ -25,7 +25,8 @@ describe("errorMessage", () => {
 	});
 
 	it("says how long Spotify asked to wait, when it is long enough to matter", () => {
-		const limited = (retryAfter: number | null) => errorMessage(new SpotifyError("API rate limit exceeded", 429, "rate_limited", retryAfter)).detail;
+		const limited = (retryAfter: number | null) =>
+			errorMessage(new SpotifyError("API rate limit exceeded", 429, "rate_limited", retryAfter)).detail;
 		expect(limited(null)).toMatch(/wait a moment/i);
 		expect(limited(5)).toMatch(/wait a moment/i);
 		expect(limited(600)).toMatch(/about 10 minutes/);
@@ -33,7 +34,9 @@ describe("errorMessage", () => {
 	});
 
 	it("tells an account missing from the app's user list how to add it", () => {
-		const { title, detail } = errorMessage(new SpotifyError("User not registered in the Developer Dashboard", 403, "forbidden"));
+		const { title, detail } = errorMessage(
+			new SpotifyError("User not registered in the Developer Dashboard", 403, "forbidden"),
+		);
 		expect(title).toMatch(/user list/);
 		expect(detail).toMatch(/User Management/);
 	});

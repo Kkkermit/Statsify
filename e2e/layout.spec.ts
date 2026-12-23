@@ -121,7 +121,9 @@ test("on a phone, a See all that wraps under its section's title starts where th
 	expect(Math.abs(text - title.x)).toBeLessThanOrEqual(1);
 });
 
-test("on a phone, a playlist's other actions sit in short rows, their icons in line with the title", async ({ page }) => {
+test("on a phone, a playlist's other actions sit in short rows, their icons in line with the title", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 375, height: 720 });
 	await seedDemo(page, { motion: "reduced" });
 	await page.goto("/library");
