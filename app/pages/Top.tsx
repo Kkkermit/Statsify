@@ -11,7 +11,7 @@ import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Notice, Skeleton } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
-import { formatDuration, formatNumber, formatPercent } from "../lib/format";
+import { formatDuration, formatPercent, pluralize } from "../lib/format";
 import { useScrollMore } from "../lib/hooks";
 import { usePlayer } from "../player/store";
 import { AllTime } from "../components/history/AllTime";
@@ -120,7 +120,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 				</Button>
 				{stats ? (
 					<p className="text-sm text-muted">
-						{list.length} tracks · {formatNumber(stats.uniqueArtists)} artists · {formatDuration(stats.totalDurationMs)} total
+						{pluralize(list.length, "track")} · {pluralize(stats.uniqueArtists, "artist")} · {formatDuration(stats.totalDurationMs)} total
 					</p>
 				) : null}
 			</div>
@@ -236,7 +236,7 @@ function TopGenres({ range }: { range: TimeRange }) {
 			<div className="grid grid-cols-1 content-start gap-6">
 				<ChartFrame title="Release decades" description="When your top tracks were released" table={eras.length ? { columns: ["Decade", "Tracks"], rows: eras.map((d) => [d.label, d.count]) } : undefined}>
 					{eras.length ? (
-						<ColumnChart label="Top tracks by release decade" formatValue={(v) => `${v} tracks`} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
+						<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "track")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
 					) : (
 						<p className="text-sm text-muted">No release dates available.</p>
 					)}
@@ -248,7 +248,7 @@ function TopGenres({ range }: { range: TimeRange }) {
 						<div className="card p-5 sm:col-span-2">
 							<div className="space-y-5">
 								<Meter label="Explicit tracks" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
-								<Meter label="Artist variety" value={stats.diversity} valueText={`${stats.uniqueArtists} artists in ${stats.count} tracks`} />
+								<Meter label="Artist variety" value={stats.diversity} valueText={`${pluralize(stats.uniqueArtists, "artist")} in ${pluralize(stats.count, "track")}`} />
 								{stats.avgPopularity != null ? (
 									<Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} />
 								) : (

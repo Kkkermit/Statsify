@@ -216,7 +216,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 					icon={<Headphones />}
 					label="Time listened"
 					value={formatListening(all.ms)}
-					sub={`${formatNumber(all.ms / 60_000)} minutes`}
+					sub={pluralize(all.ms / 60_000, "minute")}
 				/>
 				<Stat
 					icon={<Hash />}

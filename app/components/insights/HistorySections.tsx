@@ -27,7 +27,7 @@ export function SummarySection({ s }: { s: H.Summary }) {
 					label="Total listening time"
 					icon={<Clock3 />}
 					value={formatListening(s.totalMs)}
-					sub={`${formatNumber(Math.round(s.totalMs / 60000))} minutes · ${formatNumber(Math.round(s.totalMs / 3_600_000))} hours`}
+					sub={`${pluralize(s.totalMs / 60_000, "minute")} · ${pluralize(s.totalMs / 3_600_000, "hour")}`}
 				/>
 				<StatTile label="Plays" icon={<Music2 />} value={formatCompact(s.streams)} sub="Played for 30 s or more" />
 				<StatTile
@@ -237,7 +237,7 @@ export function RecordsSection({ records: r }: { records: H.Records }) {
 					icon={<Timer />}
 					label="Longest session"
 					value={r.longestSession ? formatListening(r.longestSession.ms) : "–"}
-					sub={r.longestSession ? `${r.longestSession.plays} tracks on ${formatDate(r.longestSession.start)}` : ""}
+					sub={r.longestSession ? `${pluralize(r.longestSession.plays, "play")} on ${formatDate(r.longestSession.start)}` : ""}
 				/>
 				<RecordCard
 					icon={<Repeat />}
@@ -366,11 +366,16 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 	);
 }
 
-export function DiscoverySection({ points }: { points: H.DiscoveryPoint[] }) {
+/** Months the discovery chart has room for; longer periods show their latest. */
+const DISCOVERY_MONTHS = 24;
+
+export function DiscoverySection({ points: all }: { points: H.DiscoveryPoint[] }) {
+	const points = all.slice(-DISCOVERY_MONTHS);
 	return (
 		<Section id="discovery" title="Discovery" description="New artists you heard for the first time each month">
 			<ChartFrame
 				title="New artists per month"
+				description={all.length > points.length ? `The last ${DISCOVERY_MONTHS} months of the period` : undefined}
 				table={{
 					columns: ["Month", "New artists", "New tracks"],
 					rows: points.map((d) => [
@@ -532,7 +537,7 @@ export function YearsSection({ years, podcastMs }: { years: H.YearRow[]; podcast
 						.map((y) => ({
 							key: String(y.year),
 							label: String(y.year),
-							sublabel: `${formatCompact(y.plays)} plays`,
+							sublabel: pluralize(y.plays, "play", formatCompact),
 							value: y.ms,
 							display: formatListening(y.ms),
 						}))}
@@ -551,7 +556,7 @@ export function PodcastsSection({ podcasts, periodLabel }: { podcasts: H.Podcast
 	return (
 		<Section id="podcasts" title="Podcasts & audiobooks" description={`${periodLabel}. Kept apart from your music stats.`}>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-3">
-				<StatTile label="Time listened" icon={<Podcast />} value={formatListening(podcasts.ms)} sub={`${formatNumber(Math.round(podcasts.ms / 60_000))} minutes`} />
+				<StatTile label="Time listened" icon={<Podcast />} value={formatListening(podcasts.ms)} sub={pluralize(podcasts.ms / 60_000, "minute")} />
 				<StatTile label="Episodes and chapters" icon={<Headphones />} value={formatCompact(podcasts.plays)} />
 				<StatTile
 					label="Shows and books"
