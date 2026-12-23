@@ -27,7 +27,7 @@ const api = await import("../spotify/endpoints");
 const { SpotifyError } = await import("../spotify/client");
 const { useAuth } = await import("../spotify/auth");
 const { useToasts } = await import("../lib/notify");
-const { usePlayer } = await import("./store");
+const { liveProgress, shownProgress, usePlayer } = await import("./store");
 
 const track = { id: "abc", uri: "spotify:track:abc", name: "Abc", durationMs: 200_000 } as unknown as Track;
 const snapshot = (progressMs: number, over: Partial<PlaybackState> = {}): PlaybackState => ({ device: null, isPlaying: true, progressMs, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now(), ...over });
@@ -273,6 +273,25 @@ describe("polling", () => {
 		expect(second.context).toBe(first.context);
 		await usePlayer.getState().refresh();
 		expect(usePlayer.getState().state!.item?.uri).toBe("spotify:track:next");
+	});
+
+	it("doesn't step the time on show back for a poll a moment behind it, only for a real move", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(64_900));
+		await usePlayer.getState().refresh();
+		await vi.advanceTimersByTimeAsync(5_000);
+		// Spotify reports 1:09.6 where the time on show says 1:09.9.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(69_600));
+		await usePlayer.getState().refresh();
+		const state = () => usePlayer.getState().state;
+		expect(shownProgress(state())).toBe(69_900);
+		expect(liveProgress(state())).toBe(69_600);
+		// Caught up: the song's own position again.
+		expect(shownProgress(state(), Date.now() + 500)).toBe(70_100);
+		// Moved back on another device: shown at once.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(20_000));
+		await usePlayer.getState().refresh();
+		expect(shownProgress(state())).toBe(20_000);
 	});
 
 	it("doesn't show a device playback has just been moved from", async () => {

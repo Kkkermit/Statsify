@@ -3,7 +3,7 @@ import { SPOTIFY_DOWNLOAD_URL } from "../../lib/env";
 import { openExternal } from "../../lib/platform";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { liveProgress, usePlayer } from "../../player/store";
+import { shownProgress, usePlayer } from "../../player/store";
 import { useProgressTick } from "../../player/useProgressTick";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { ArtistLinks } from "../media/TrackRow";
@@ -114,7 +114,7 @@ function MiniProgress() {
 	const state = usePlayer((s) => s.state);
 	useProgressTick(state);
 	const duration = state?.item?.durationMs ?? 0;
-	const pct = duration ? (liveProgress(state) / duration) * 100 : 0;
+	const pct = duration ? (shownProgress(state) / duration) * 100 : 0;
 	return (
 		<div aria-hidden className="absolute right-0 bottom-0 left-0 h-0.5 bg-surface-3">
 			<div className="h-0.5 bg-fg" style={{ width: `${pct}%` }} />
