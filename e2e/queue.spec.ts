@@ -103,6 +103,31 @@ test.describe("the queue", () => {
 		expect(await titles(page, "Up next").then((t) => t[0])).toBe(order[3]);
 	});
 
+	test("a double-click on a song's number in Up next plays that song", async ({ page }) => {
+		const log = await mockSpotify(page);
+		const order = await playPlaylist(page);
+		const dialog = await openQueue(page);
+		// The pointer on it, for a click as a person makes it: down, then up.
+		await dialog
+			.getByRole("table", { name: "Up next" })
+			.getByRole("button", { name: `Play ${order[1]}`, exact: true })
+			.hover();
+		await page.mouse.down();
+		await page.mouse.up();
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(order[1]);
+		// Spotify has carried out the skip once Up next is asked for again.
+		const asked = () => log.requests.map((r) => `${r.method} ${r.path}`);
+		await expect
+			.poll(() => asked().lastIndexOf("GET /me/player/queue"))
+			.toBeGreaterThan(asked().indexOf("POST /me/player/next"));
+		// Then the second click of the double-click: the button there now plays the next song.
+		await page.mouse.down({ clickCount: 2 });
+		await page.mouse.up({ clickCount: 2 });
+		await page.waitForTimeout(800);
+		expect(skips(log)).toBe(1);
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(order[1]);
+	});
+
 	test("while the skips go out, Up next lists what follows the chosen song", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);

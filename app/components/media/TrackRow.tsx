@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Pause, Play, Sparkles } from "lucide-react";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { formatDuration } from "../../lib/format";
@@ -106,12 +106,17 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 	const menuItems = useTrackMenuItems(track, menuOpen);
 	const hasHistory = useHistory((s) => Boolean(s.dataset?.ts.length));
 	const isCurrentPlaying = current && playing;
+	const playButton = useRef<HTMLButtonElement>(null);
 
 	return (
 		<div
 			role="row"
 			aria-rowindex={rowIndex}
-			onDoubleClick={() => onPlay(track)}
+			// A double-click on the Play button is one press, which its first click made: a second
+			// would play the song again, or in Up next, the song after it.
+			onDoubleClick={(e) => {
+				if (!playButton.current?.contains(e.target as Node)) onPlay(track);
+			}}
 			className={cn(
 				"group grid h-16 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
 				showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
@@ -126,10 +131,15 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 					<Movement value={movement} />
 				</span>
 				<button
+					ref={playButton}
 					type="button"
 					aria-label={isCurrentPlaying ? `Pause ${track.name}` : `Play ${track.name}`}
 					data-tip={isCurrentPlaying ? "Pause" : "Play"}
-					onClick={() => (current ? void togglePlay() : onPlay(track))}
+					onClick={(e) => {
+						if (e.detail > 1) return;
+						if (current) void togglePlay();
+						else onPlay(track);
+					}}
 					disabled={track.isLocal}
 					className="absolute inset-0 grid place-items-center rounded-full text-fg opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
 				>
