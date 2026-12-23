@@ -89,6 +89,13 @@ const pollsOut = new Set<number>();
  */
 let pendingSeek: { ms: number; at: number; uri: string | null } | null = null;
 const SEEK_SETTLE_MS = 3_000;
+/**
+ * Spotify reports a playing song's position a moment late, so a poll can put it a few hundred
+ * milliseconds behind what is on show; the time would step back a second now and then. Less
+ * than this behind, the time on show holds (`shownProgress`) until the song catches up.
+ */
+const HOLD_MS = 1_000;
+const held = new WeakMap<PlaybackState, number>();
 
 /** Set by resume.ts: what to play when Play is pressed with nothing (or a fresh start) loaded. */
 let resumeFallback: ((state: PlaybackState | null) => Omit<api.PlayRequest, "deviceId"> | null) | null = null;
@@ -332,7 +339,14 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				}
 				lastAppliedPoll = seq;
 				lastPollAt = Date.now();
-				set({ state: reuseUnchanged(get().state, state), loaded: true, issue: get().issue === "offline" ? null : get().issue });
+				const shown = get().state;
+				const next = reuseUnchanged(shown, state);
+				if (shown?.isPlaying && next?.isPlaying && shown.item?.uri === next.item?.uri) {
+					const before = shownProgress(shown, lastPollAt);
+					const after = liveProgress(next, lastPollAt);
+					if (before > after && before - after < HOLD_MS) held.set(next, before);
+				}
+				set({ state: next, loaded: true, issue: get().issue === "offline" ? null : get().issue });
 			} catch (err) {
 				if (gen !== generation) return;
 				set({ loaded: true });
@@ -560,4 +574,11 @@ export function liveProgress(state: PlaybackState | null, now = Date.now()): num
 	if (!state) return 0;
 	const elapsed = state.isPlaying ? Math.max(0, now - state.fetchedAt) : 0;
 	return Math.min(state.progressMs + elapsed, state.item?.durationMs ?? Number.POSITIVE_INFINITY);
+}
+
+/** The position to show: `liveProgress`, never a moment behind what was on show (see HOLD_MS). */
+export function shownProgress(state: PlaybackState | null, now = Date.now()): number {
+	const live = liveProgress(state, now);
+	const hold = state ? held.get(state) : undefined;
+	return hold !== undefined && hold > live ? hold : live;
 }

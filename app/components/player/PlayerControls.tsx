@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "../../lib/cn";
 import { formatDuration } from "../../lib/format";
-import { canControl, liveProgress, usePlayer } from "../../player/store";
+import { canControl, shownProgress, usePlayer } from "../../player/store";
 import { useProgressTick } from "../../player/useProgressTick";
 import type { Device } from "../../spotify/types";
 import { IconButton } from "../ui/Button";
@@ -110,7 +110,7 @@ export function ProgressBar({ className }: { className?: string }) {
 	// ended would move the next one to a point chosen on the last.
 	const [drag, setDrag] = useState<{ ms: number; uri: string | null } | null>(null);
 	const duration = state?.item?.durationMs ?? 0;
-	const progress = drag && drag.uri === uri ? drag.ms : liveProgress(state);
+	const progress = drag && drag.uri === uri ? drag.ms : shownProgress(state);
 	return (
 		<div className={cn("flex w-full items-center gap-2 text-xs text-muted tabular-nums", className)}>
 			<span className="w-10 text-right">{formatDuration(progress)}</span>
