@@ -2,11 +2,13 @@ import { onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { addToPlaylist } from "../library/addToPlaylist";
 import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../library/cache";
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getMyPlaylists } from "./endpoints";
 import { queryClient, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
+import type { Playlist } from "./types";
 
 afterEach(() => signOut());
 
@@ -295,6 +297,46 @@ describe("lists kept on this device", () => {
 		const d = await openDB("ss.library", 1);
 		await waitFor(async () => expect(await d.getAllKeys("index")).toEqual([]));
 		d.close();
+	});
+
+	it("keeps a song added here while Spotify is still asked whether the kept playlist changed", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 10, liked: 0 };
+		fakeLibrary(state);
+		const first = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(first.result.current.data).toHaveLength(10));
+		first.unmount();
+		await waitFor(async () => expect((await readList("me", "playlist:p1"))?.version).toBe("s1"));
+
+		await restart();
+		// Spotify answers the playlist's details as they are when asked, but slowly; adding a song
+		// changes the playlist (and its snapshot) meanwhile.
+		const inner = globalThis.fetch;
+		let answerDetails!: () => void;
+		const slow = new Promise<void>((resolve) => (answerDetails = resolve));
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const path = new URL(String(input)).pathname;
+			if (init?.method === "POST" && path === "/v1/playlists/p1/items") {
+				Object.assign(state, { songs: state.songs + 1, snapshot: "s2" });
+				return new Response(JSON.stringify({ snapshot_id: "s2" }), { status: 201 });
+			}
+			const answer = inner(input, init);
+			if (path === "/v1/playlists/p1") await slow;
+			return answer;
+		});
+		const view = renderHook(() => usePlaylistItems("p1"), { wrapper });
+		await waitFor(() => expect(view.result.current.data).toHaveLength(10));
+		expect(view.result.current.isFetching).toBe(true);
+
+		const song = view.result.current.data![3].track;
+		const p1 = { id: "p1", name: "P1", description: "", images: [], owner: { id: "me", name: "Me" }, public: true, collaborative: false, trackCount: 10, uri: "spotify:playlist:p1", snapshotId: "s1" } satisfies Playlist;
+		expect(await addToPlaylist(p1, song)).toBe(true);
+		answerDetails();
+		await waitFor(() => expect(view.result.current.isFetching).toBe(false));
+		await new Promise((r) => setTimeout(r, 50));
+		// The song just added stays on screen: the copy kept from before it isn't Spotify's playlist any more.
+		expect(view.result.current.data).toHaveLength(11);
+		view.unmount();
 	});
 
 	it("keeps nothing of the demo", async () => {

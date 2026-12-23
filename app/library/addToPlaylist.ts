@@ -69,19 +69,21 @@ function noteAdded(scope: Scope, playlistId: string, track: Track) {
 	queryClient.setQueryData<PlaylistItem[]>([scope, "playlist-items", playlistId], (old) => (old ? [...old, added] : old));
 	queryClient.setQueryData<Playlist>([scope, "playlist", playlistId], (old) => (old ? bump(old) : old));
 	queryClient.setQueryData<Playlist[]>([scope, "playlists"], (old) => old?.map(bump));
-	restartIfLoading([scope, "playlist-items", playlistId]);
 	const account = cacheAccount(scope);
-	if (!account) return;
-	// Without its version: adding changed the playlist's snapshot, and someone else may have changed
-	// it too, so the next visit shows this copy and checks every song.
-	void updateList(account, `playlist:${playlistId}`, (kept) => ({
-		...kept,
-		version: null,
-		total: kept.total === null ? null : kept.total + 1,
-		items: [...kept.items, added],
-		playlist: kept.playlist && bump(kept.playlist),
-	}));
-	void updateList(account, "playlists", (kept) => ({ ...kept, items: kept.items.map(bump) }));
+	if (account) {
+		// Without its version: adding changed the playlist's snapshot, and someone else may have changed
+		// it too, so the next visit shows this copy and checks every song.
+		void updateList(account, `playlist:${playlistId}`, (kept) => ({
+			...kept,
+			version: null,
+			total: kept.total === null ? null : kept.total + 1,
+			items: [...kept.items, added],
+			playlist: kept.playlist && bump(kept.playlist),
+		}));
+		void updateList(account, "playlists", (kept) => ({ ...kept, items: kept.items.map(bump) }));
+	}
+	// After the kept copy's change is queued: the download started again reads it, not the old one.
+	restartIfLoading([scope, "playlist-items", playlistId]);
 }
 
 /**

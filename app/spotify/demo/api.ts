@@ -2,6 +2,7 @@
  * Local mock of the Spotify Web API used by demo mode (and the end-to-end tests).
  * Responses use Spotify's raw JSON shapes (2026 variants) so the real normalisers run.
  */
+import { isDemo } from "../auth";
 import { SpotifyError } from "../client";
 import { randomString } from "../pkce";
 import { demoCatalog, mulberry32 } from "./data";
@@ -136,6 +137,8 @@ function stripAlbum(album: Raw) {
  */
 async function recentlyPlayed(limit: number) {
 	const { useHistory } = await import("../../history/store");
+	// Loading the demo history makes it the store's: never once the demo has ended meanwhile.
+	if (!isDemo()) return madeUpRecentlyPlayed(limit);
 	await useHistory.getState().load("demo");
 	const ds = useHistory.getState().dataset;
 	if (ds?.owner !== "demo") return madeUpRecentlyPlayed(limit);

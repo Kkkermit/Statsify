@@ -5,7 +5,16 @@
  */
 import type * as Cache from "./cache";
 
-const load = () => import("./cache");
+let loading: Promise<typeof Cache> | null = null;
+/**
+ * One promise for every caller, so calls reach the cache in the order they were made: a write
+ * queued before a read (a song added, then the playlist read again) stays ahead of it.
+ */
+const load = () =>
+	(loading ??= import("./cache").catch((err: unknown) => {
+		loading = null;
+		throw err;
+	}));
 
 export const readList: typeof Cache.readList = (account, list) =>
 	load().then(

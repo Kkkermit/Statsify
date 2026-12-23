@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 import { trackErrors } from "./helpers";
 
@@ -373,6 +374,29 @@ test.describe("kept playlists", () => {
 		await expect(page.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toContainText(title);
 		await page.waitForTimeout(500);
 		expect(log.requests.slice(from).filter((r) => r.path.startsWith("/me/tracks"))).toHaveLength(1);
+	});
+
+	test("desktop: signing in again for a permission, then cancelling, keeps what this account kept", async ({
+		page,
+	}) => {
+		await fakeDesktop(page);
+		await mockSpotify(page, { scope: "user-library-read user-top-read playlist-modify-private" });
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		await page.goto("/now-playing");
+		const heart = page.locator("#main").getByRole("button", { name: "Like", exact: true });
+		await expect(heart).not.toHaveAttribute("aria-busy", "true");
+		await heart.click();
+		await page
+			.getByRole("dialog", { name: "Allow Statsify to like songs" })
+			.getByRole("button", { name: "Sign in again" })
+			.click();
+		const waiting = page.getByRole("status").filter({ hasText: "Finish signing in" });
+		await waiting.getByRole("button", { name: "Cancel" }).click();
+		// Still signed in as the same account, with the same sign-in: its playlist opens from what was kept.
+		await expect(waiting).toBeHidden();
+		await expect(page.getByRole("link", { name: "Library" }).first()).toBeVisible();
+		await page.waitForTimeout(500);
+		expect(await keptLists(page)).toContain("me:playlist:playlist1");
 	});
 
 	test("the playlist grid opens at once after a restart", async ({ page }) => {

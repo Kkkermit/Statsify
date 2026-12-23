@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { usePlayer } from "../../player/store";
 import { enterDemo, signOut } from "../auth";
 import * as api from "../endpoints";
-import { resetDemoPlayer } from "./api";
+import { useHistory } from "../../history/store";
+import { demoRequest, resetDemoPlayer } from "./api";
 
 beforeEach(() => {
 	enterDemo();
@@ -20,6 +21,15 @@ describe("demo mode (mock Spotify API)", () => {
 		const big = playlists.reduce((a, b) => ((a.trackCount ?? 0) > (b.trackCount ?? 0) ? a : b));
 		const items = await api.getPlaylistItems(big.id);
 		expect(items.length).toBe(big.trackCount);
+	});
+
+	it("never makes the demo history the store's once the demo has ended", async () => {
+		useHistory.getState().reset();
+		// A Recently played request still answering when another tab signs in.
+		const answer = demoRequest<{ items: unknown[] }>("/me/player/recently-played?limit=50", "GET");
+		signOut();
+		expect((await answer).items.length).toBeGreaterThan(0);
+		expect(useHistory.getState().dataset?.owner).not.toBe("demo");
 	});
 
 	it("drives the player: play, next, shuffle, repeat, seek", async () => {

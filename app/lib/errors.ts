@@ -30,7 +30,7 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 				};
 			case "forbidden":
 				// Development Mode refuses every request from an account the app's owner hasn't added.
-				if (/not registered/i.test(error.message)) {
+				if (/not (be )?registered/i.test(error.message)) {
 					return {
 						title: "Your account isn't on this app's user list",
 						detail:
