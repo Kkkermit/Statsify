@@ -116,7 +116,7 @@ function Picker({ track }: { track: Track }) {
 			return;
 		}
 		const { title, detail } = errorMessage(err);
-		if (open.current) setProblem(`${what} ${title}. ${detail}`);
+		if (open.current) setProblem(`${what}. ${title}. ${detail}`);
 		else toast(what, { tone: "error", description: `${track.name}: ${title}. ${detail}` });
 	};
 

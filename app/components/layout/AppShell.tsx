@@ -113,8 +113,8 @@ function useDesktopIntegration() {
 }
 
 /**
- * The shell's long-running work, in a component that draws nothing: it follows the player state,
- * which is new on every poll, and the whole shell shouldn't re-render with it all day in the tray.
+ * The shell's long-running work, in a component that draws nothing: it follows the song and
+ * whether it plays, and the whole shell shouldn't re-render with them all day in the tray.
  */
 function BackgroundWork() {
 	usePlaybackPolling();
@@ -208,8 +208,8 @@ export function AppShell() {
 				<LiveAnnouncer />
 				<ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 				<EntitySheetOnDemand />
-				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}
 				<QueueOnDemand />
+				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}
 				<AddToPlaylistOnDemand />
 				<ConsentDialog />
 				{immersive ? (

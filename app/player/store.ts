@@ -532,11 +532,15 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		playContext: async (contextUri, { offsetUri, shuffle } = {}) => {
+			// What plays now (a podcast) may refuse shuffle, which the list will take once it plays.
+			const s = get().state;
+			const afterwards = shuffle !== undefined && canControl(s) && !canControl(s, "shuffle");
 			// Part of "play this", so it may start Spotify; the play below then finds it ready. Refused
 			// (no Premium, offline), the play would only be refused again.
-			if (shuffle !== undefined && !(await withDevice(() => api.setShuffle(shuffle), { autostart: true }))) return;
+			if (shuffle !== undefined && !afterwards && !(await withDevice(() => api.setShuffle(shuffle), { autostart: true }))) return;
 			const ok = await withDevice((deviceId) => api.play({ deviceId, contextUri, offset: offsetUri ? { uri: offsetUri } : undefined }), { autostart: true });
 			if (!ok) return;
+			if (afterwards) await withDevice(() => api.setShuffle(shuffle));
 			announce(shuffle ? "Shuffle playing" : "Playing");
 			scheduleRefresh(get);
 		},

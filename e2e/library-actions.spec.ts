@@ -328,6 +328,27 @@ test.describe("signed in", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("an add that fails says so in the open dialog, in sentences", async ({ page }) => {
+		await mockSpotify(page, { scope: ALL_SCOPES });
+		await page.route(/\/v1\/playlists\/[^/]+\/items$/, (route) =>
+			route.request().method() === "POST"
+				? route.fulfill({
+						status: 500,
+						contentType: "application/json",
+						headers: { "access-control-allow-origin": "*" },
+						body: JSON.stringify({ error: { status: 500, message: "Something broke" } }),
+					})
+				: route.fallback(),
+		);
+		await page.goto("/now-playing");
+		await page.getByRole("button", { name: "Add to playlist" }).click();
+		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		await dialog.getByRole("list", { name: "Your playlists" }).getByRole("button", { name: /^Playlist 3/ }).click();
+		await expect(dialog.getByRole("alert")).toHaveText(
+			"Couldn't add the song to “Playlist 3”. Spotify had a problem. Its servers aren't answering properly right now. Try again in a minute.",
+		);
+	});
+
 	test("a sign-in from before these features asks to sign in again, and sends nothing", async ({ page }) => {
 		const log = await mockSpotify(page, { scope: "user-library-read user-top-read playlist-modify-private" });
 		await page.goto("/now-playing");

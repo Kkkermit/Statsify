@@ -3,6 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addToPlaylist } from "../library/addToPlaylist";
+import { setLiked } from "../library/liked";
 import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../library/cache";
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
@@ -273,6 +274,39 @@ describe("lists kept on this device", () => {
 		await waitFor(() => expect(changed.result.current.data?.items).toHaveLength(131));
 		expect(changed.result.current.data?.items[0].track.id).toBe("t130");
 		changed.unmount();
+	});
+
+	it("checks Liked Songs against a kept copy that already has a song liked here meanwhile", async () => {
+		signedInAs("me");
+		const state = { snapshot: "s1", songs: 0, liked: 130 };
+		const spotify = fakeLibrary(state);
+		const first = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(first.result.current.data?.items).toHaveLength(130));
+		const song = { ...first.result.current.data!.items[0].track, id: "t130", name: "Song 130", uri: "spotify:track:t130" };
+		first.unmount();
+		await waitFor(async () => expect(await readList("me", "liked")).toBeDefined());
+
+		await restart();
+		const inner = globalThis.fetch;
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (init?.method !== "PUT") return inner(input, init);
+			state.liked++;
+			return new Response(null, { status: 200 });
+		});
+		spotify.reset();
+		spotify.hold("/me/tracks");
+		const view = renderHook(() => useSavedTracks(), { wrapper });
+		await waitFor(() => expect(view.result.current.data?.items).toHaveLength(130));
+		setLiked(song, true);
+		// Liked, and the check under way started again: it reads the kept copy with the like in it.
+		await waitFor(() => expect(spotify.asked).toEqual(["/me/tracks", "/me/tracks"]));
+		spotify.release("/me/tracks");
+		await waitFor(() => expect(view.result.current.isFetching).toBe(false));
+		expect(view.result.current.data?.items).toHaveLength(131);
+		expect(view.result.current.data?.items[0].track.id).toBe("t130");
+		// Spotify's newest songs and count match it: nothing more to download.
+		expect(spotify.asked).toEqual(["/me/tracks", "/me/tracks"]);
+		view.unmount();
 	});
 
 	it("drops another account's lists as soon as Spotify says who is signed in", async () => {
