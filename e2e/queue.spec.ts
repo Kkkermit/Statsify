@@ -150,6 +150,40 @@ test.describe("the queue", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[6]);
 	});
 
+	test("a song chosen in Up next picks up where it stopped last time", async ({ page }) => {
+		await page.addInitScript(() => {
+			// "Track 40", the fourth song of the playlist, stopped at 1:30 a while ago.
+			const songs = { "spotify:track:track39": { ms: 90_000, at: Date.now() - 3_600_000 } };
+			localStorage.setItem("ss.resume", JSON.stringify({ state: { songs, last: null }, version: 0 }));
+		});
+		const log = await mockSpotify(page, { clocked: true });
+		const order = await playPlaylist(page);
+		expect(order[3]).toBe("Track 40");
+		const player = page.getByRole("region", { name: "Player" });
+		await expect(player.getByRole("button", { name: "Pause", exact: true }).filter({ visible: true })).toBeVisible();
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player/next",
+			async (route) => {
+				await new Promise((r) => setTimeout(r, 200));
+				await route.fallback();
+			},
+		);
+		const dialog = await openQueue(page);
+		await playRow(page, "Up next", 2);
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(order[3]);
+		await expect(page.getByText(`Picked up “${order[3]}” at 1:30`)).toBeVisible();
+		// Spotify plays it from there: the seek went to it, after the skips, not to a song passed over.
+		await expect.poll(() => skips(log)).toBe(3);
+		await expect.poll(() => log.position()).toBeGreaterThanOrEqual(90_000);
+		const sent = log.requests.filter((r) => r.method !== "GET").map((r) => r.path.split("?")[0]);
+		expect(sent.slice(sent.lastIndexOf("/me/player/play") + 1)).toEqual([
+			"/me/player/next",
+			"/me/player/next",
+			"/me/player/next",
+			"/me/player/seek",
+		]);
+	});
+
 	test("works by keyboard, says what it is, and gives focus back when it closes", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);

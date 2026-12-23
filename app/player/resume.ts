@@ -21,7 +21,7 @@ import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
 import type { PlaybackState } from "../spotify/types";
 import type { PlayRequest } from "../spotify/endpoints";
-import { liveProgress, setResumeFallback, usePlayer } from "./store";
+import { jumpingThroughQueue, liveProgress, setResumeFallback, usePlayer } from "./store";
 
 const EDGE_MS = 20_000;
 const KEEP_MS = 14 * 86_400_000;
@@ -154,6 +154,8 @@ setResumeFallback((state) => {
 /** Watch playback: remember where songs stop, and resume them. Returns a stop function. */
 export function watchPlayback(): () => void {
 	let lastSaved = 0;
+	/** A song chosen in Up next: shown at once, it starts when the skips through the queue reach it. */
+	let jumpedTo: string | null = null;
 	return usePlayer.subscribe((state, prevState) => {
 		const next = state.state;
 		const prev = prevState.state;
@@ -179,7 +181,13 @@ export function watchPlayback(): () => void {
 
 		// A song starting from the top that stopped partway last time: jump back there.
 		if (!enabled || !next?.item || !isSong(nextUri) || !next.isPlaying) return;
-		if (nextUri === prevUri && prev?.isPlaying) return;
+		// A seek now would move the song Spotify still plays, one the skips pass over.
+		if (jumpingThroughQueue()) {
+			if (nextUri !== prevUri) jumpedTo = nextUri;
+			return;
+		}
+		if (nextUri === prevUri && prev?.isPlaying && nextUri !== jumpedTo) return;
+		jumpedTo = null;
 		const saved = r.songs[nextUri];
 		if (!saved) return;
 		if (liveProgress(next) > FRESH_START_MS || !unfinished(saved.ms, next.item.durationMs)) return;
