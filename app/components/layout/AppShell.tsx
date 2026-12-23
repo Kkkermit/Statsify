@@ -110,23 +110,33 @@ function useDesktopIntegration() {
 	}, []);
 }
 
+/**
+ * The shell's long-running work, in a component of its own that draws nothing: it follows the
+ * player state, which is new on every poll, and re-rendering the whole shell (sidebar, bars,
+ * dialogs) for each would be work for nothing, all day, in the tray too.
+ */
+function BackgroundWork() {
+	usePlaybackPolling();
+	useHistorySync();
+	useDesktopIntegration();
+	useResumePlayback();
+	return null;
+}
+
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
 	// Once the page on screen is ready and the app is idle, fetch the code of the likely next ones.
 	useEffect(() => preloadLikelyPages(window.location.pathname), []);
 	usePreloadPlayer();
-	usePlaybackPolling();
-	useHistorySync();
-	useDesktopIntegration();
 	useShortcuts(() => setShortcutsOpen(true));
-	useResumePlayback();
 	useDevlogWatchers();
 	useRouteFocus(scrollRef);
 	const immersive = useFullscreen((s) => s.view !== null);
 
 	return (
 		<ScrollContext.Provider value={scrollRef}>
+			<BackgroundWork />
 			<div className="relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] md:[--player-h:5.5rem]">
 				<a href="#main" className="sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink">
 					Skip to content
