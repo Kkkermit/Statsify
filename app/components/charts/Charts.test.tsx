@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AreaChart, BarList, ColumnChart } from "./Charts";
+import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "./Charts";
 
 const points = Array.from({ length: 12 }, (_, i) => ({ t: Date.UTC(2026, i, 1), v: i * 2 }));
 
@@ -142,5 +142,35 @@ describe("<ColumnChart /> labels", () => {
 		act(() => resized.forEach((cb) => cb()));
 		expect(labels().length).toBeLessThan(days.length);
 		expect(labels()[0]).toBe("Nov 25");
+	});
+});
+
+describe("<SplitBar />", () => {
+	it("gives parts percentages that add up to 100", () => {
+		// 7 of 8 is 87.5 % and 1 of 8 is 12.5 %: rounded alone, 88 % and 13 %.
+		render(
+			<SplitBar
+				label="Completed vs skipped"
+				parts={[
+					{ label: "Completed", value: 7, tone: "accent" },
+					{ label: "Skipped", value: 1, tone: "muted" },
+				]}
+			/>,
+		);
+		expect(screen.getByRole("img", { name: "Completed vs skipped: Completed 88%, Skipped 12%" })).toBeInTheDocument();
+		expect(screen.getByText("88%")).toBeInTheDocument();
+		expect(screen.getByText("12%")).toBeInTheDocument();
+	});
+});
+
+describe("<StatTile />", () => {
+	it("shows a rise or fall with an arrow, and a change that rounds to nothing without one", () => {
+		const { rerender } = render(<StatTile label="Streams" value="12" delta={{ value: 0.254, label: "vs the period before" }} />);
+		expect(screen.getByText("▲ 25%")).toBeInTheDocument();
+		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.004, label: "vs the period before" }} />);
+		expect(screen.getByText("0%")).toBeInTheDocument();
+		expect(screen.queryByText(/[▲▼]/)).toBeNull();
+		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.5, label: "vs the period before" }} />);
+		expect(screen.getByText("▼ 50%")).toBeInTheDocument();
 	});
 });
