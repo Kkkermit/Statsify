@@ -28,12 +28,12 @@ export function ChartFrame({
 	const [showTable, setShowTable] = useState(false);
 	return (
 		<section className={cn("card flex min-w-0 flex-col p-5 sm:p-6", className)} aria-label={title}>
-			<div className="mb-5 flex items-start justify-between gap-3">
-				<div className="min-w-0">
-					<h3 className="font-bold text-fg">{title}</h3>
-					{description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
-				</div>
-				<div className="flex shrink-0 items-center gap-1">
+			{/* The Table button sits beside the title alone: beside the description as well, it would
+			    squeeze it into a narrow column on a phone. Its negative margin keeps it from making
+			    the title's line taller. */}
+			<div className="mb-5">
+				<div className="flex items-start justify-between gap-3">
+					<h3 className="min-w-0 font-bold text-fg">{title}</h3>
 					{table ? (
 						// A toggle keeps its name: "Table, pressed" means the table is showing. Renaming it
 						// to "Chart" while pressed would tell a screen reader the opposite.
@@ -42,13 +42,14 @@ export function ChartFrame({
 							aria-pressed={showTable}
 							onClick={() => setShowTable((v) => !v)}
 							data-tip={showTable ? "Back to the chart" : "Show as table"}
-							className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg"
+							className="-my-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg"
 						>
 							{showTable ? <ChartColumn aria-hidden className="size-3.5" /> : <Table2 aria-hidden className="size-3.5" />}
 							Table
 						</button>
 					) : null}
 				</div>
+				{description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
 			</div>
 			{showTable && table ? <DataTable table={table} caption={title} /> : <div className="min-w-0 flex-1">{children}</div>}
 		</section>

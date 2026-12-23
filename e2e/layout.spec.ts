@@ -188,6 +188,24 @@ test("on a phone, the lyrics card's links stay on one line each, side by side", 
 	expect(Math.abs(full.y + full.height / 2 - (fullScreen.y + fullScreen.height / 2))).toBeLessThanOrEqual(1);
 });
 
+test("on a phone, a chart's explanation takes the card's width, not a column beside its Table button", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await seedDemo(page, { motion: "reduced" });
+	await page.goto("/streams");
+	const chart = page.getByRole("region", { name: /^Streams · / });
+	const [title, table, explanation] = await Promise.all([
+		box(chart.getByRole("heading", { level: 3 })),
+		box(chart.getByRole("button", { name: "Table" })),
+		box(chart.getByText(/^Per day\. A stream is a play of 30 seconds or more/)),
+	]);
+	expect(explanation.y).toBeGreaterThanOrEqual(title.y + title.height);
+	expect(explanation.x + explanation.width).toBeGreaterThan(table.x + table.width - 1);
+	// The button doesn't push the explanation down: it sits on the title's line.
+	expect(Math.abs(table.y + table.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(1);
+});
+
 /**
  * The focused control, if something that scrolls (a row that scrolls sideways, the lyrics, the
  * page itself) clips its focus ring: the ring of the focused element or, where its own would be
