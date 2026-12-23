@@ -57,9 +57,10 @@ function updateLikedList(sync: Sync, liked: boolean) {
 	const { track } = sync;
 	const entry = { addedAt: new Date().toISOString(), track };
 	queryClient.setQueryData<{ items: SavedTrack[]; total: number | null }>([sync.scope, "saved-tracks"], (old) => old && withLike(old, track, liked, entry));
-	restartIfLoading([sync.scope, "saved-tracks"]);
 	const account = cacheAccount(sync.scope);
 	if (account) void updateList(account, "liked", (kept) => withLike(kept, track, liked, entry));
+	// After the kept copy's change is queued: the check started again reads it, not the old one.
+	restartIfLoading([sync.scope, "saved-tracks"]);
 }
 
 async function run(sync: Sync): Promise<void> {

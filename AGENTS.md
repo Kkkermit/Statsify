@@ -194,7 +194,8 @@ app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts 
 the first render reaches it. The full-screen player's code (one key away anywhere, about 16 KB)
 is fetched as soon as the window has loaded (`AppShell`): fetched on the first F instead, the
 window would turn solid for full screen before the player could draw. Dialogs any page can open
-(the details sheet, "Add to playlist": `dialogs` in `routes.ts`) and the developer log's panel
+(the details sheet, "Add to playlist", the Queue panel: `dialogs` in `routes.ts`) and the
+developer log's panel
 load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
 once idle; one whose code can't be fetched says so with Try again.
 
@@ -247,8 +248,8 @@ once idle; one whose code can't be fetched says so with Try again.
   codes (`premium_required`, `no_active_device`, `rate_limited`, `restricted`, `bad_request`, ...)
   that `lib/errors.ts` turns into plain words (Spotify's own wording stays in the developer log).
   A 429's `Retry-After` (seconds or a date) of up to 30 s holds **every** request of the session
-  until it has passed, since Spotify limits the app as a whole; a longer one fails at once and says
-  how long (`retryAfter`). A request belongs to the session it started in (`RequestOptions.session`,
+  until it has passed, since Spotify limits the app as a whole; a longer one fails at once
+  (`retryAfter`), and from a minute up the message says how long. A request belongs to the session it started in (`RequestOptions.session`,
   by default `currentSession()`): its retries, and the pages and batches that share it, never go out
   after a sign-out or account switch (they fail as `AuthError("cancelled")`, which the UI ignores).
   A GET answered with text where JSON belongs (a Wi-Fi sign-in page, JSON cut off) is retried and
@@ -262,8 +263,9 @@ once idle; one whose code can't be fetched says so with Try again.
   shapes. Components never read raw Spotify JSON.
 - `spotify/queries.ts` wraps endpoints in TanStack Query hooks. Keys are scoped by session
   (`demo` / `user`), queries are enabled only with a session, data is fresh for 5 minutes, there is
-  no refetch on focus, and only a lost or timed-out connection is retried, once (the client has
-already retried server errors and waited out what Spotify asked). Queries run even when the browser reports
+  no refetch on focus, and only a failure that isn't an HTTP refusal (a lost or timed-out
+  connection, text where JSON belongs, the accounts service failing) is retried, once: the client
+  has already retried reads that met server errors and waited out what Spotify asked. Queries run even when the browser reports
   being offline (`networkMode: "always"`: the demo needs no network, and a real request fails as
   "You're offline" instead of waiting), and failed ones load again on reconnect. The online state
   starts from `navigator.onLine` (TanStack assumes online and only follows events afterwards, so
@@ -371,11 +373,13 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   mounted once in the app shell) polls every 5 s while visible, 3 s while lyrics are on screen and
   playing, 30 s when hidden, plus once right when the song should end; a poll is skipped while one
   is still out, and progress is interpolated in between. Views select only what they show (the
-  shell re-renders when playback starts or stops, not on each poll), and the time on show ticks on
-  the second's boundary (`useProgressTick`) and never steps back for a late poll (`shownProgress`;
-  lyrics use `liveProgress`). After a local change, older polls are ignored, and after a seek,
-  polls still reporting the old position are ignored for 3 s. A press acting on a snapshot over
-  10 s old (the tray, a window left hidden) looks again first, waiting at most 1.5 s.
+  shell's `BackgroundWork` takes each poll; the shell itself doesn't re-render for it), and the
+  time on show ticks on the second's boundary (`useProgressTick`) and holds rather than step back
+  for a poll less than a second behind (`shownProgress`, `HOLD_MS`; lyrics use `liveProgress`). After a local change, older polls are ignored, and after a seek,
+  polls still reporting the old position are ignored for 3 s. Play/Pause, Next or Previous acting
+  on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
+  1.5 s. Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
+  first and shuffles it after.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
   greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
   device shows one notice instead of an error per press. Previous starts the song again past 3 s
@@ -385,7 +389,7 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   own device picker does.
 - **Up next and the queue** (`components/player/UpNext.tsx`, `QueueDialog.tsx`): `UpNext` lists
   Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first, then the rest of
-  the playlist or album, 20 at most), refetched when the song changes and after Shuffle. Playing a
+  the playlist or album, 20 at most), refetched when the song changes and after Shuffle or Repeat. Playing a
   song from it (`playFromQueue`) skips to it, as Spotify's own queue does, so the songs after it
   and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
   one at a time, shows the song at once, drops polls until the skips are done, and ignores another
@@ -1222,7 +1226,7 @@ Linux; check again when you touch these paths):
 | --------------------------------- | ------------------------------------------------------------------------------------ |
 | Initial JS (gzip)                 | about 225 KB (React, router, motion and query vendor chunks); pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 275 KB with its page and the full-screen player (an e2e test fails above 280 KB) |
 | JS heap after visiting every page | about 10 MB browsing inside the app (an e2e test fails above 120 MB)                  |
-| Playing, window hidden            | no React renders: progress clocks pause while hidden (an e2e test counts the updates) |
+| Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders (an e2e test counts the updates) |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |

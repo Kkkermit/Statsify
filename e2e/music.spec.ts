@@ -450,6 +450,34 @@ test.describe("Controls Spotify may refuse", () => {
 		await noErrorToast(page);
 	});
 
+	test("Shuffle on a playlist plays it shuffled while a podcast that can't be shuffled plays", async ({ page }) => {
+		const log = await mockSpotify(page, { disallows: { toggling_shuffle: true } });
+		// Spotify refuses to shuffle the episode playing; the playlist, once it plays, can be.
+		let podcast = true;
+		await page.route(/\/v1\/me\/player\/(shuffle|play)\b/, (route) => {
+			if (/\/player\/play\b/.test(route.request().url())) podcast = false;
+			else if (podcast) {
+				return route.fulfill({
+					status: 403,
+					contentType: "application/json",
+					headers: { "access-control-allow-origin": "*" },
+					body: JSON.stringify({ error: { status: 403, message: "Player command failed: Restriction violated" } }),
+				});
+			}
+			return route.fallback();
+		});
+		await page.goto("/playlist/playlist1");
+		await page.locator("#main").getByRole("button", { name: "Shuffle", exact: true }).click();
+		await expect
+			.poll(() => log.playBodies)
+			.toEqual([expect.objectContaining({ context_uri: "spotify:playlist:playlist1" })]);
+		const play = lastIndex(log, (r) => r.path.startsWith("/me/player/play"));
+		await expect
+			.poll(() => lastIndex(log, (r) => r.path.startsWith("/me/player/shuffle?state=true")))
+			.toBeGreaterThan(play);
+		await noErrorToast(page);
+	});
+
 	test("a podcast episode can't be shuffled or repeated, and leads to no album or artist page", async ({ page }) => {
 		await mockSpotify(page, { episode: true });
 		await page.goto("/");
