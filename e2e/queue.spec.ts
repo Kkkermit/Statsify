@@ -235,6 +235,18 @@ test.describe("Up next on Now playing", () => {
 });
 
 test.describe("the demo's queue", () => {
+	test("an ended session takes its queue with it", async ({ page, context }) => {
+		await enterDemo(page, "/");
+		await openQueue(page);
+		// The demo ends in another tab, and this one follows it.
+		const other = await context.newPage();
+		await other.goto("/");
+		await other.evaluate(() => localStorage.removeItem("ss.demo"));
+		await page.getByRole("button", { name: "Try the demo" }).click();
+		await expect(page.getByRole("region", { name: "Player" })).toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Queue" })).toBeHidden();
+	});
+
 	test("with shuffle on, Up next shows the order the songs play in", async ({ page }) => {
 		await enterDemo(page, "/");
 		const dialog = await openQueue(page);
