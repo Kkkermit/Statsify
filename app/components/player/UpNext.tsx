@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { jumpingThroughQueue, UP_NEXT_LENGTH, usePlayer } from "../../player/store";
 import { useMyPlaylists, useQueue } from "../../spotify/queries";
-import type { PlaybackState } from "../../spotify/types";
+import type { PlaybackState, Track } from "../../spotify/types";
 import { TrackList, TrackListSkeleton } from "../media/TrackList";
 
 /**
@@ -14,38 +14,49 @@ export function UpNext() {
 	const playFromQueue = usePlayer((s) => s.playFromQueue);
 	const queue = useQueue(Boolean(uri));
 	const refetch = queue.refetch;
+	const box = useRef<HTMLDivElement>(null);
 	// Spotify's queue moves on with every song. A jump shows its song before the skips reach it, and
 	// asks again when they have.
 	useEffect(() => {
 		if (uri && !jumpingThroughQueue()) void refetch();
 	}, [uri, refetch]);
 
-	if (queue.isPending) return <TrackListSkeleton rows={5} showAlbum={false} />;
-	if (queue.isError) {
-		return (
-			<p role="alert" className="text-sm text-muted">
-				Couldn't load the queue right now.{" "}
-				<button
-					type="button"
-					className="font-semibold text-fg underline underline-offset-2"
-					onClick={() => void refetch()}
-				>
-					Try again
-				</button>
-			</p>
-		);
-	}
-	const upcoming = queue.data.upcoming.slice(0, UP_NEXT_LENGTH);
-	if (!upcoming.length) return <p className="text-sm text-muted">Nothing queued. Add songs from any song's ⋯ menu.</p>;
+	const upcoming = queue.data?.upcoming.slice(0, UP_NEXT_LENGTH) ?? [];
+	// The row's own song object, so a song queued twice plays from the row that was chosen.
+	const play = (track: Track) => {
+		const position = upcoming.indexOf(track);
+		const ignored = jumpingThroughQueue();
+		void playFromQueue(track, position);
+		if (ignored || !jumpingThroughQueue()) return;
+		// Rows are kept by place, so a row past those left after the skips goes, and focus would go
+		// with it (out of the Queue panel, even): the song after the chosen one takes it, or the list.
+		const rows = Array.from(box.current?.querySelectorAll('[role="row"]') ?? []);
+		const left = upcoming.length - position - 1;
+		if (rows.findIndex((row) => row.contains(document.activeElement)) < left) return;
+		(left ? rows[0]?.querySelector<HTMLElement>("button:not(:disabled)") : box.current)?.focus();
+	};
+
 	return (
-		<TrackList
-			label="Up next"
-			tracks={upcoming}
-			showAlbum={false}
-			markPlaying={false}
-			// The row's own song object, so a song queued twice plays from the row that was chosen.
-			onPlay={(track) => void playFromQueue(track, upcoming.indexOf(track))}
-		/>
+		<div ref={box} tabIndex={-1} className="rounded-xl">
+			{queue.isPending ? (
+				<TrackListSkeleton rows={5} showAlbum={false} />
+			) : queue.isError ? (
+				<p role="alert" className="text-sm text-muted">
+					Couldn't load the queue right now.{" "}
+					<button
+						type="button"
+						className="font-semibold text-fg underline underline-offset-2"
+						onClick={() => void refetch()}
+					>
+						Try again
+					</button>
+				</p>
+			) : upcoming.length ? (
+				<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} onPlay={play} />
+			) : (
+				<p className="text-sm text-muted">Nothing queued. Add songs from any song's ⋯ menu.</p>
+			)}
+		</div>
 	);
 }
 
