@@ -66,6 +66,16 @@ async function open(page: Page, path: string, history = HISTORY) {
 	await settled(page);
 }
 
+/** Top charts' "All time", once the page is there to take the click. */
+async function showAllTime(page: Page) {
+	await expect(page.getByRole("heading", { level: 1, name: /^Your top/ })).toBeVisible();
+	const radio = page.getByRole("radio", { name: /^All time/ });
+	await expect(async () => {
+		await radio.click();
+		await expect(radio).toBeChecked({ timeout: 1_000 });
+	}).toPass();
+}
+
 /** A chart card's table: shown with its Table button. */
 async function table(page: Page, chart: string) {
 	const frame = page.getByRole("region", { name: chart, exact: true });
@@ -158,7 +168,7 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 
 test("All time and a song's details add up the whole history", async ({ page }) => {
 	await open(page, "/top/tracks");
-	await page.getByRole("radio", { name: /^All time/ }).click();
+	await showAllTime(page);
 	const summary = page.getByRole("region", { name: "All-time summary" });
 	await expect(summary).toHaveText(/Streams\s*7\s*9 plays in all/);
 	await expect(summary).toHaveText(/Time listened\s*16 min\s*16 minutes/);
@@ -205,8 +215,47 @@ test("a history of podcasts only is shown on Insights, and the song pages say so
 	await expect(podcasts).toContainText("50 min");
 	await expect(podcasts).toContainText("Podcast · 2 episodes");
 	await page.getByRole("link", { name: "Top charts" }).first().click();
-	await page.getByRole("radio", { name: /^All time/ }).click();
+	await showAllTime(page);
 	await expect(page.getByText("No songs in your history yet")).toBeVisible();
+});
+
+test("importing one play and one episode says one play and one show", async ({ page }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const record = {
+		ts: "2024-03-01T12:00:00Z",
+		ms_played: 180_000,
+		platform: "Windows 10",
+		conn_country: "GB",
+		reason_end: "trackdone",
+		skipped: null,
+		shuffle: false,
+		offline: false,
+	};
+	const file = [
+		{
+			...record,
+			master_metadata_track_name: "Only Song",
+			master_metadata_album_artist_name: "Solo",
+			master_metadata_album_album_name: "LP",
+			spotify_track_uri: "spotify:track:only",
+		},
+		{
+			...record,
+			ts: "2024-03-01T13:00:00Z",
+			episode_name: "Episode 1",
+			episode_show_name: "The Show",
+			spotify_episode_uri: "spotify:episode:one",
+		},
+	];
+	await page.locator('input[type="file"]').setInputFiles({
+		name: "Streaming_History_Audio_2024.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(JSON.stringify(file)),
+	});
+	await expect(page.getByText("Imported 1 play", { exact: true })).toBeVisible();
+	await expect(page.getByText("1 play in your history", { exact: true })).toBeVisible();
+	await expect(page.getByText("1 show or book.", { exact: true })).toBeVisible();
 });
 
 test("Overview left open over midnight moves on to the new day", async ({ page }) => {
@@ -229,7 +278,7 @@ test.describe("the demo", () => {
 		expect(streams).toBeGreaterThan(1_000);
 
 		await page.getByRole("link", { name: "Top charts" }).first().click();
-		await page.getByRole("radio", { name: /^All time/ }).click();
+		await showAllTime(page);
 		await expect(page.getByRole("region", { name: "All-time summary" })).toHaveText(
 			new RegExp(`Streams\\s*${streams.toLocaleString("en-US")}`),
 		);
