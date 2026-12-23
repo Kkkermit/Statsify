@@ -174,3 +174,16 @@ test.describe("settings", () => {
 		expect(new Set(tops).size).toBe(1);
 	});
 });
+
+test("on a phone, the lyrics card's links stay on one line each, side by side", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await seedDemo(page, { motion: "reduced" });
+	await page.goto("/now-playing");
+	const card = page.getByRole("region", { name: "Lyrics" });
+	const [full, fullScreen] = await Promise.all([
+		box(card.getByRole("link", { name: "Full lyrics" })),
+		box(card.getByRole("button", { name: "Full-screen lyrics" })),
+	]);
+	expect(full.height).toBeLessThanOrEqual(24);
+	expect(Math.abs(full.y + full.height / 2 - (fullScreen.y + fullScreen.height / 2))).toBeLessThanOrEqual(1);
+});
