@@ -350,6 +350,21 @@ test("search opened while the next page is still downloading keeps the focus", a
 	await expect(page.locator("#global-search")).toHaveValue("dream");
 });
 
+test("the first page shows as its code arrives, not once the spinner has had 300 ms", async ({ page }) => {
+	// The page's code arrives a moment after the shell has drawn its spinner.
+	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
+		await pause(150);
+		await route.fallback();
+	});
+	await page.clock.install();
+	await seedDemo(page);
+	await page.goto("/settings");
+	await expect(page.getByRole("status").filter({ hasText: "Loading page" })).toBeVisible();
+	// From here time stands still: a reveal put off until a timer fires would never come.
+	await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+});
+
 test("page code arrives ahead of the click: likely pages while idle, others on hover, each once", async ({ page }) => {
 	const errors = trackErrors(page);
 	// Chunks are named after their module plus an 8-character hash: /assets/Recent-a1b2c3d4.js. The

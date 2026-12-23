@@ -25,7 +25,13 @@ afterEach(() => {
 	usePlayer.getState().resetAll();
 	signOut();
 	vi.useRealTimers();
+	setVisibility("visible");
 });
+
+function setVisibility(state: "visible" | "hidden") {
+	Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+	document.dispatchEvent(new Event("visibilitychange"));
+}
 
 describe("<UpNext />", () => {
 	it("lists no queue that follows another song: each row's place would count skips from the wrong one", async () => {
@@ -49,7 +55,9 @@ describe("<UpNext />", () => {
 		expect(await screen.findByRole("table", { name: "Up next" })).toBeInTheDocument();
 		vi.mocked(getQueue).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
 		const asked = vi.mocked(getQueue).mock.calls.length;
-		act(() => usePlayer.setState({ state: { ...playing, item: { ...playing.item!, uri: "spotify:track:next", id: "next" } } }));
+		act(() =>
+			usePlayer.setState({ state: { ...playing, item: { ...playing.item!, uri: "spotify:track:next", id: "next" } } }),
+		);
 		expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the queue");
 		await new Promise((resolve) => setTimeout(resolve, 2_500));
 		expect(vi.mocked(getQueue).mock.calls.length - asked).toBe(1);
@@ -70,6 +78,24 @@ describe("<UpNext />", () => {
 		expect(asked - before).toBeLessThanOrEqual(6);
 		await act(() => vi.advanceTimersByTimeAsync(30_000));
 		expect(getQueue).toHaveBeenCalledTimes(asked);
+	});
+
+	it("asks nothing while the window is hidden, and asks again when it shows", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		const other = { ...playing.item!, uri: "spotify:track:somethingelse", id: "somethingelse" };
+		vi.useFakeTimers();
+		usePlayer.setState({ state: { ...playing, item: other } });
+		renderWithProviders(<UpNext />);
+		await act(() => vi.advanceTimersByTimeAsync(100));
+		act(() => setVisibility("hidden"));
+		const before = vi.mocked(getQueue).mock.calls.length;
+		// Hidden, the song changes and Spotify's queue is out of step: nothing is asked.
+		act(() => usePlayer.setState({ state: playing }));
+		await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+		expect(getQueue).toHaveBeenCalledTimes(before);
+		act(() => setVisibility("visible"));
+		await act(() => vi.advanceTimersByTimeAsync(100));
+		expect(vi.mocked(getQueue).mock.calls.length).toBeGreaterThan(before);
 	});
 
 	it("takes a queue that names the song this one was relinked from as its own", async () => {

@@ -230,7 +230,8 @@ test("stays light on memory after browsing every page", async ({ page, browserNa
 	await cdp.send("HeapProfiler.collectGarbage");
 	const heapMb = (await cdp.send("Runtime.getHeapUsage")).usedSize / 1_048_576;
 	console.log(`JS heap after full tour: ${heapMb.toFixed(1)} MB`);
-	expect(heapMb).toBeLessThan(120);
+	// 10 MB in December 2026 (1.2.5 too), counted after garbage collection: three times that is a leak.
+	expect(heapMb).toBeLessThan(30);
 });
 
 test("rests while hidden, even with music playing", async ({ page }, info) => {
@@ -251,9 +252,9 @@ test("rests while hidden, even with music playing", async ({ page }, info) => {
 	});
 	for (let minute = 0; minute < 10; minute++) await page.clock.runFor(60_000);
 	const ticks = await page.evaluate(() => (window as unknown as { ticks: { count: number } }).ticks.count);
-	// The position moves when a poll brings a new one (every 30 s hidden), not every second for
-	// nobody to see: 600 updates in these ten minutes, all day long in the tray.
-	expect(ticks).toBeLessThan(100);
+	// The position moves when a poll brings a new one (every 30 s hidden: about 20 in these ten
+	// minutes), not every second for nobody to see: 600, all day long in the tray.
+	expect(ticks).toBeLessThan(40);
 });
 
 test("starts with only the code its first page needs", async ({ page, browserName }, info) => {
@@ -272,9 +273,37 @@ test("starts with only the code its first page needs", async ({ page, browserNam
 	const loaded = await Promise.all(scripts);
 	const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 	console.log(`JavaScript to open the overview: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-	// 275 KB in December 2026, the full-screen player's code (fetched once the window has loaded)
-	// included. Code that only some pages or dialogs need belongs with them, not in start-up.
-	expect(kb, loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n")).toBeLessThan(280);
+	// 269 KB in 25 files in December 2026, the full-screen player's code (fetched once the window
+	// has loaded) included. Code that only some pages or dialogs need belongs with them, not in
+	// start-up; what every page needs comes in one file, not a round trip per sliver of it.
+	const files = loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n");
+	expect(kb, files).toBeLessThan(275);
+	expect(loaded.length, files).toBeLessThanOrEqual(30);
+});
+
+test("brings the details sheet's code when one opens, not with the pages that list songs", async ({ page }, info) => {
+	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+	const scripts: string[] = [];
+	page.on("response", (response) => {
+		if (response.url().endsWith(".js")) scripts.push(response.url().replace(/.*\//, ""));
+	});
+	const sheet = () => scripts.filter((file) => file.startsWith("EntitySheet-"));
+	await enterDemo(page, "/insights");
+	await expect(page.getByRole("heading", { level: 1, name: /insights/i })).toBeVisible();
+	await settled(page);
+	await page.evaluate(() => {
+		history.pushState(null, "", "/streams");
+		dispatchEvent(new PopStateEvent("popstate"));
+	});
+	const songs = page.getByRole("region", { name: "Your songs" });
+	await expect(songs.locator("[data-row-button]").first()).toBeVisible();
+	await settled(page);
+	expect(sheet()).toEqual([]);
+
+	await songs.locator("[data-row-button]").first().click();
+	await expect(page.getByRole("dialog").getByRole("region", { name: "All-time stats" })).toBeVisible();
+	expect(sheet()).toHaveLength(1);
 });
 
 test.describe("extreme screen sizes", () => {

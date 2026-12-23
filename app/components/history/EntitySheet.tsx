@@ -16,7 +16,6 @@ import { Link } from "react-router";
 import { entityDetail, type EntityDetail, type EntityRef, type EntityRow } from "../../analytics/entities";
 import type { Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
-import { cn } from "../../lib/cn";
 import { formatAgo, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { openExternal } from "../../lib/platform";
@@ -28,17 +27,10 @@ import { BarList, ColumnChart } from "../charts/Charts";
 import { Artwork } from "../media/Artwork";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { EntityArt } from "./EntityArt";
 import { useEntitySheet, type SheetEntry } from "./sheetStore";
 
 const KIND_LABEL = { track: "Song", artist: "Artist", album: "Album" } as const;
-
-/** Small picture for a row inside the sheet (or any history list). */
-export function EntityArt({ row, size = 40, className = "size-10 rounded-md" }: { row: Pick<EntityRow, "ref" | "uri" | "image" | "name">; size?: number; className?: string }) {
-	const images = useArt(row.ref.kind === "artist" ? { kind: "artist", name: row.name, uri: row.uri } : { kind: row.ref.kind, uri: row.uri, image: row.image });
-	// Artists are round: drop any corner class meant for covers.
-	const classes = row.ref.kind === "artist" ? className.replace(/\brounded-\S+/g, "") : className;
-	return <Artwork images={images} size={size} round={row.ref.kind === "artist"} className={cn("shrink-0", classes)} />;
-}
 
 function Stat({
 	icon,

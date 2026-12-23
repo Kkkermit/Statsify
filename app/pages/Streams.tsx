@@ -8,7 +8,7 @@ import { SaveStatus } from "../components/history/SaveStatus";
 import { HistorySkeleton } from "../components/history/HistorySkeleton";
 import { OnlyPodcasts } from "../components/history/OnlyPodcasts";
 import { useHistoryPhase } from "../components/history/useHistoryPhase";
-import { EntityArt } from "../components/history/EntitySheet";
+import { EntityArt } from "../components/history/EntityArt";
 import { openEntity } from "../components/history/sheetStore";
 import { Rankings } from "../components/history/Rankings";
 import { Button, ButtonLink } from "../components/ui/Button";

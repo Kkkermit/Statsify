@@ -9,7 +9,7 @@ import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
 import { CalendarHeatmap, WeekHeatmap } from "../charts/Heatmaps";
-import { EntityArt } from "../history/EntitySheet";
+import { EntityArt } from "../history/EntityArt";
 import { openEntity } from "../history/sheetStore";
 import { Segmented } from "../ui/Controls";
 import { Notice } from "../ui/Feedback";
