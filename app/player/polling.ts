@@ -24,8 +24,8 @@ export function usePollingBoosted(): boolean {
 /**
  * Polls playback gently: 5 s while visible (3 s while lyrics are playing), 30 s in the background
  * or the tray, and once more right when the song should end, so the next one shows promptly.
- * Mounted once, in the app shell, which it never re-renders: a poll's new snapshot is read
- * outside React.
+ * Mounted once, in the app shell, which it re-renders only when playback starts or stops: each
+ * poll's new snapshot is read outside React.
  */
 export function usePlaybackPolling(): void {
 	const visible = usePageVisible();

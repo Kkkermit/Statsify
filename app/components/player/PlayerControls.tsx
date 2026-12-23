@@ -31,8 +31,8 @@ import { useKeyShortcuts } from "../ui/tips";
 
 export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
-	// Pausing and resuming are refused (`disallows`) only as the state they'd change to: that follows
-	// a press at once here, while Spotify's list waits for the next poll. So only the device counts.
+	// Spotify disallows resuming while playing and pausing while paused; a press flips the button at
+	// once, but that list only with the next poll, so only the device is checked here.
 	const allowed = usePlayer((s) => canControl(s.state));
 	const toggle = usePlayer((s) => s.togglePlay);
 	const keys = useKeyShortcuts();
