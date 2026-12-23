@@ -7,6 +7,7 @@ import { useSettings } from "../../settings/store";
 import { WINDOW_FULLSCREEN_KEYS } from "../../visuals/fullscreen";
 import { Kbd } from "../ui/Controls";
 import { Dialog } from "../ui/Dialog";
+import { cn } from "../../lib/cn";
 import { useTopDialog } from "../ui/openDialogs";
 import { keyLabel, MOD_KEY } from "../ui/tips";
 
@@ -60,7 +61,12 @@ export function Toasts() {
 			onBlur={(e) => {
 				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold(e.currentTarget.matches(":hover"));
 			}}
-			className="pointer-events-none fixed top-4 right-4 left-4 z-[80] flex flex-col items-center gap-2 sm:left-auto sm:items-end"
+			// Over an open dialog they rise from the bottom: at the top they'd cover its title and Close,
+			// which on a tablet or phone fill the top of the screen.
+			className={cn(
+				"pointer-events-none fixed right-4 left-4 z-[80] flex flex-col items-center gap-2 sm:left-auto sm:items-end",
+				dialog ? "bottom-4" : "top-4",
+			)}
 		>
 			<AnimatePresence initial={false}>
 				{toasts.map((t) => (
@@ -68,7 +74,7 @@ export function Toasts() {
 						key={t.id}
 						data-toast={t.id}
 						onPointerMove={() => hold(true)}
-						initial={{ opacity: 0, y: -12, scale: 0.97 }}
+						initial={{ opacity: 0, y: dialog ? 12 : -12, scale: 0.97 }}
 						animate={{ opacity: 1, y: 0, scale: 1 }}
 						exit={{ opacity: 0, scale: 0.95 }}
 						transition={{ duration: 0.2 }}

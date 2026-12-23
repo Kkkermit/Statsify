@@ -4,7 +4,7 @@ import { closeQueue, useQueueView } from "../../player/queueView";
 import { usePlayer } from "../../player/store";
 import { TrackList } from "../media/TrackList";
 import { Dialog } from "../ui/Dialog";
-import { Spinner } from "../ui/Feedback";
+import { ErrorState, Spinner } from "../ui/Feedback";
 import { TransportControls } from "./PlayerControls";
 import { IN_PADDING, PlayingFrom, UpNext } from "./UpNext";
 
@@ -18,6 +18,8 @@ export function QueueDialog() {
 	const item = usePlayer((s) => s.state?.item ?? null);
 	const context = usePlayer((s) => s.state?.context ?? null);
 	const loaded = usePlayer((s) => s.loaded);
+	const failure = usePlayer((s) => s.error);
+	const refresh = usePlayer((s) => s.refresh);
 	const togglePlay = usePlayer((s) => s.togglePlay);
 	// A link in it (an artist, the playlist, a song menu's "Go to album") opens a page behind it, so
 	// the queue makes way once the app has moved: every move has a new key, even to the page already
@@ -66,6 +68,9 @@ export function QueueDialog() {
 				<div className="grid h-40 place-items-center">
 					<Spinner label="Checking your player" />
 				</div>
+			) : failure ? (
+				// Spotify didn't say what's playing: "Nothing is playing" would be a guess too.
+				<ErrorState error={failure} onRetry={() => void refresh()} />
 			) : (
 				<p className="text-sm text-muted">Nothing is playing. Play something, and what comes next shows here.</p>
 			)}

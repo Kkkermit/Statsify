@@ -41,6 +41,8 @@ interface TrackListProps {
 	numbering?: (index: number) => number;
 	/** Mark the row of the song playing (false for the queue, where a song can come round again). */
 	markPlaying?: boolean;
+	/** A tap anywhere on a row plays it (Up next). */
+	tapToPlay?: boolean;
 	/** How many songs Spotify says the list holds, which can be more than have arrived so far. */
 	total?: number | null;
 }
@@ -115,6 +117,7 @@ function rowProps(props: TrackListProps, track: Track, index: number): TrackRowP
 		movement: props.movement?.(track),
 		popularity: props.popularity,
 		markPlaying: props.markPlaying,
+		tapToPlay: props.tapToPlay,
 	};
 }
 

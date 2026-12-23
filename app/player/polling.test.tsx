@@ -37,6 +37,27 @@ describe("usePlaybackPolling", () => {
 		expect(renders).toBe(before);
 	});
 
+	it("looks now on the way into the tray and back, even with a routine look still out", () => {
+		const polled = vi.fn(async () => undefined);
+		const refreshed = vi.fn(async () => undefined);
+		usePlayer.setState({ poll: polled, refresh: refreshed, state: snapshot(0) });
+		render(<Shell />);
+		// The first look as the app starts.
+		expect(polled).toHaveBeenCalledTimes(1);
+		// A routine look skips while one is out, and one started before a press is dropped.
+		for (const state of ["hidden", "visible"]) {
+			Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+			act(() => void document.dispatchEvent(new Event("visibilitychange")));
+		}
+		expect(refreshed).toHaveBeenCalledTimes(2);
+		expect(polled).toHaveBeenCalledTimes(1);
+
+		function Shell() {
+			usePlaybackPolling();
+			return null;
+		}
+	});
+
 	it("looks again right when the song should end", () => {
 		vi.useFakeTimers();
 		const refreshed = vi.fn(async () => undefined);

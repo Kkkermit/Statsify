@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { useInterval, usePageVisible } from "../lib/hooks";
 import { liveProgress, usePlayer } from "./store";
@@ -31,8 +31,13 @@ export function usePlaybackPolling(): void {
 	const visible = usePageVisible();
 	const boosted = usePollingBoosted();
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	const started = useRef(false);
 	useEffect(() => {
-		void usePlayer.getState().poll();
+		// The first look as the app starts. On the way into the tray or back, a look now even with a
+		// routine one out: that one may have started before a press and be dropped (see refresh).
+		if (started.current) void usePlayer.getState().refresh();
+		else void usePlayer.getState().poll();
+		started.current = true;
 	}, [visible]);
 	useInterval(() => void usePlayer.getState().poll(), !visible ? 30_000 : boosted && playing ? 3_000 : 5_000);
 	useEffect(() => {

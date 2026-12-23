@@ -255,7 +255,10 @@ test.describe("the queue", () => {
 		// The player bar's, behind it, still say theirs.
 		await page.keyboard.press("Escape");
 		const bar = page.getByRole("region", { name: "Player" });
-		await expect(bar.getByRole("button", { name: "Next", exact: true })).toHaveAttribute("aria-keyshortcuts", "Shift+ArrowRight");
+		await expect(bar.getByRole("button", { name: "Next", exact: true })).toHaveAttribute(
+			"aria-keyshortcuts",
+			"Shift+ArrowRight",
+		);
 	});
 
 	test("focus stays in Up next when the song chosen was far down it", async ({ page }) => {
@@ -284,6 +287,21 @@ test.describe("the queue", () => {
 		await menu.getByRole("menuitem", { name: "Add to queue" }).click();
 		await expect(dialog.getByText(`Added “${order[3]}” to the queue`)).toBeVisible();
 		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[3]);
+	});
+
+	test("focus stays with the song whose menu added it to the queue, as the rows move down", async ({ page }) => {
+		await mockSpotify(page);
+		const order = await playPlaylist(page);
+		const dialog = await openQueue(page);
+		const more = (name: string) => dialog.getByRole("button", { name: `More options for ${name}`, exact: true });
+		await more(order[3]).focus();
+		await page.keyboard.press("Enter");
+		await page.getByRole("menuitem", { name: "Add to queue" }).click();
+		// The song added plays first: every row of the list moves down one.
+		await expect
+			.poll(() => titles(page, "Up next").then((t) => t.slice(0, 5)))
+			.toEqual([order[3], ...order.slice(1, 5)]);
+		await expect(more(order[3]).nth(1)).toBeFocused();
 	});
 
 	test("a link in it opens the page and puts the queue away", async ({ page }) => {
@@ -415,7 +433,74 @@ test.describe("the queue", () => {
 	});
 });
 
+test.describe("the Queue panel with its neighbours", () => {
+	test("a toast over it leaves its Close button free, on a tablet", async ({ page }) => {
+		await page.setViewportSize({ width: 820, height: 1180 });
+		await mockSpotify(page);
+		await playPlaylist(page);
+		const dialog = await openQueue(page);
+		const row = dialog.getByRole("table", { name: "Up next" }).getByRole("row").nth(1);
+		await row.getByRole("button", { name: /^More options for/ }).click();
+		await page.getByRole("menuitem", { name: "Add to queue" }).click();
+		const toast = page.locator("[data-toast]").filter({ hasText: "to the queue" });
+		await expect(toast).toBeVisible();
+		const [t, close] = [
+			(await toast.boundingBox())!,
+			(await dialog.getByRole("button", { name: "Close" }).boundingBox())!,
+		];
+		const overlaps =
+			t.x < close.x + close.width &&
+			close.x < t.x + t.width &&
+			t.y < close.y + close.height &&
+			close.y < t.y + t.height;
+		expect(overlaps).toBe(false);
+		await dialog.getByRole("button", { name: "Close" }).click();
+		await expect(dialog).toBeHidden();
+	});
+
+	test("says what went wrong when Spotify won't say what's playing", async ({ page }) => {
+		await mockSpotify(page);
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player",
+			(route) =>
+				route.request().method() === "GET"
+					? route.fulfill({
+							status: 503,
+							contentType: "application/json",
+							headers: { "access-control-allow-origin": "*" },
+							body: JSON.stringify({ error: { status: 503, message: "Service unavailable" } }),
+						})
+					: route.fallback(),
+		);
+		await page.goto("/");
+		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+		const dialog = page.getByRole("dialog", { name: "Queue" });
+		await expect(dialog.getByRole("alert")).toContainText("Spotify had a problem");
+		await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
+		await expect(dialog).not.toContainText("Nothing is playing");
+	});
+});
+
 test.describe("Up next on Now playing", () => {
+	test("[all sizes] a tap anywhere on a song plays it, as it did before", async ({ page }) => {
+		const log = await mockSpotify(page);
+		const order = await playPlaylist(page);
+		await page.goto("/now-playing");
+		const row = page
+			.getByRole("region", { name: "Up next" })
+			.getByRole("table", { name: "Up next" })
+			.getByRole("row")
+			.nth(1);
+		await expect(row).toContainText(order[2]);
+		// On the cover, away from the number (its Play button), the links and the menu.
+		await row
+			.getByRole("cell")
+			.nth(1)
+			.click({ position: { x: 20, y: 20 } });
+		await expect(page.getByRole("heading", { level: 1, name: order[2] })).toBeVisible();
+		await expect.poll(() => skips(log)).toBe(2);
+	});
+
 	test("[all sizes] plays a song by skipping to it, and the playlist plays on", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);
