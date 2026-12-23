@@ -47,10 +47,12 @@ function LyricsCard({ track }: { track: Track }) {
 }
 
 export default function NowPlaying() {
-	const state = usePlayer((s) => s.state);
+	const track = usePlayer((s) => s.state?.item);
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	const context = usePlayer((s) => s.state?.context);
+	const device = usePlayer((s) => s.state?.device);
 	const loaded = usePlayer((s) => s.loaded);
 	const playTracks = usePlayer((s) => s.playTracks);
-	const track = state?.item;
 	const queue = useQueue(Boolean(track));
 	const top = useTopTracks("short_term");
 	const preview = usePreview((s) => s.open);
@@ -118,9 +120,9 @@ export default function NowPlaying() {
 					{/* Muted, not the eyebrow's subtle grey: the cover's shadow reaches this line, and on
 					    Light that takes subtle text under 4.5:1. */}
 					<p className="eyebrow mt-8 flex items-center gap-2 text-muted">
-						{state?.isPlaying ? <Equalizer /> : null}
-						{state?.isPlaying ? "Playing" : "Paused"}
-						{state?.context ? <span className="font-medium tracking-normal normal-case">· from {state.context.type}</span> : null}
+						{playing ? <Equalizer /> : null}
+						{playing ? "Playing" : "Paused"}
+						{context ? <span className="font-medium tracking-normal normal-case">· from {context.type}</span> : null}
 					</p>
 					<h1 tabIndex={-1} data-page-heading className="mt-3 max-w-xl text-3xl font-extrabold tracking-tight text-balance outline-none sm:text-4xl">
 						{track.name}
@@ -145,8 +147,8 @@ export default function NowPlaying() {
 						<TransportControls size="lg" />
 						<div className="flex flex-wrap items-center justify-center gap-2 pt-2">
 							<VolumeControl />
-							<Button variant="ghost" size="sm" icon={state?.device ? <DeviceIcon type={state.device.type} className="size-4" /> : <MonitorSpeaker aria-hidden className="size-4" />} onClick={() => setDevicesOpen(true)}>
-								{state?.device?.name ?? "Choose device"}
+							<Button variant="ghost" size="sm" icon={device ? <DeviceIcon type={device.type} className="size-4" /> : <MonitorSpeaker aria-hidden className="size-4" />} onClick={() => setDevicesOpen(true)}>
+								{device?.name ?? "Choose device"}
 							</Button>
 							<Button variant="ghost" size="sm" icon={<Maximize2 aria-hidden className="size-4" />} onClick={() => void openImmersive()} aria-keyshortcuts={keys("F")}>
 								Full-screen player

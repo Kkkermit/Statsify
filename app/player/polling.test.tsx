@@ -1,0 +1,55 @@
+import { act, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PlaybackState, Track } from "../spotify/types";
+import { usePlaybackPolling } from "./polling";
+import { usePlayer } from "./store";
+
+const track = { id: "a", uri: "spotify:track:a", name: "A", durationMs: 200_000 } as unknown as Track;
+const snapshot = (progressMs: number): PlaybackState => ({
+	device: null,
+	isPlaying: true,
+	progressMs,
+	shuffle: false,
+	repeat: "off",
+	item: track,
+	context: null,
+	fetchedAt: Date.now(),
+});
+
+const { poll, refresh } = usePlayer.getState();
+afterEach(() => {
+	usePlayer.setState({ state: null, poll, refresh });
+	vi.useRealTimers();
+});
+
+describe("usePlaybackPolling", () => {
+	it("doesn't re-render the app shell for each poll's new snapshot", () => {
+		usePlayer.setState({ poll: vi.fn(async () => undefined), state: snapshot(0) });
+		let renders = 0;
+		function Shell() {
+			renders += 1;
+			usePlaybackPolling();
+			return null;
+		}
+		render(<Shell />);
+		const before = renders;
+		for (let i = 1; i <= 5; i++) act(() => usePlayer.setState({ state: snapshot(i * 5_000) }));
+		expect(renders).toBe(before);
+	});
+
+	it("looks again right when the song should end", () => {
+		vi.useFakeTimers();
+		const refreshed = vi.fn(async () => undefined);
+		usePlayer.setState({ poll: vi.fn(async () => undefined), refresh: refreshed, state: snapshot(190_000) });
+		render(<Shell />);
+		vi.advanceTimersByTime(10_500);
+		expect(refreshed).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(200);
+		expect(refreshed).toHaveBeenCalledTimes(1);
+
+		function Shell() {
+			usePlaybackPolling();
+			return null;
+		}
+	});
+});

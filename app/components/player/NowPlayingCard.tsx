@@ -11,10 +11,11 @@ import { ProgressBar, TransportControls } from "./PlayerControls";
 
 /** Hero card on the Overview: what's playing right now, with full controls. */
 export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] }) {
-	const state = usePlayer((s) => s.state);
+	const track = usePlayer((s) => s.state?.item);
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	const device = usePlayer((s) => s.state?.device);
 	const loaded = usePlayer((s) => s.loaded);
 	const playTracks = usePlayer((s) => s.playTracks);
-	const track = state?.item;
 
 	if (!track) {
 		return (
@@ -48,9 +49,9 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 				{/* Centred under the centred cover on a phone, like the Now Playing page; beside it, from the left. */}
 				<div className="min-w-0 flex-1 text-center sm:text-left">
 					<p className="eyebrow flex items-center justify-center gap-2 sm:justify-start">
-						{state?.isPlaying ? <Equalizer /> : null}
-						{state?.isPlaying ? "Now playing" : "Paused"}
-						{state?.device ? <span className="font-medium tracking-normal normal-case">· on {state.device.name}</span> : null}
+						{playing ? <Equalizer /> : null}
+						{playing ? "Now playing" : "Paused"}
+						{device ? <span className="font-medium tracking-normal normal-case">· on {device.name}</span> : null}
 					</p>
 					<div className="mt-2 flex min-w-0 items-center justify-center gap-2 sm:justify-start">
 						<h2 className="min-w-0 truncate text-2xl font-extrabold tracking-tight sm:text-3xl">{track.name}</h2>

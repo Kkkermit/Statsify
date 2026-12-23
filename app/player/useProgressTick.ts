@@ -1,0 +1,29 @@
+import { useEffect, useState } from "react";
+import type { PlaybackState } from "../spotify/types";
+import { liveProgress } from "./store";
+
+/**
+ * Re-renders when the second on show turns over (not on a fixed timer, which shows "0:42" up to
+ * that timer's period late, or renders twice as often to hide it). Nothing runs while paused.
+ */
+export function useProgressTick(state: PlaybackState | null): void {
+	const [, setTick] = useState(0);
+	useEffect(() => {
+		if (!state?.isPlaying || !state.item) return;
+		const duration = state.item.durationMs;
+		let timer = 0;
+		const next = () => {
+			const ms = liveProgress(state);
+			if (ms >= duration) return;
+			timer = window.setTimeout(
+				() => {
+					setTick((t) => t + 1);
+					next();
+				},
+				1_005 - (ms % 1_000),
+			);
+		};
+		next();
+		return () => window.clearTimeout(timer);
+	}, [state]);
+}
