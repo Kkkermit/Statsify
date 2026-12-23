@@ -38,11 +38,14 @@ function artistRef(raw: Raw): ArtistRef {
 	return { id: str(raw?.id), name: str(raw?.name, "Unknown artist"), uri: str(raw?.uri) };
 }
 
+/** A list of artists; a null entry is no artist rather than an "Unknown artist". */
+const artistRefs = (raw: Raw): ArtistRef[] => (Array.isArray(raw) ? raw.filter((a) => a && typeof a === "object").map(artistRef) : []);
+
 export function artist(raw: Raw): Artist {
 	return {
 		...artistRef(raw),
 		images: images(raw?.images),
-		genres: Array.isArray(raw?.genres) ? raw.genres.filter((g: unknown) => typeof g === "string") : [],
+		genres: Array.isArray(raw?.genres) ? [...new Set<string>(raw.genres.filter((g: unknown) => typeof g === "string" && g))] : [],
 		followers: num(raw?.followers?.total),
 	};
 }
@@ -62,7 +65,7 @@ export function albumRef(raw: Raw): AlbumRef {
 		albumType: str(raw?.album_type, "album"),
 		releaseDate: typeof raw?.release_date === "string" ? raw.release_date : null,
 		releaseYear: releaseYear(raw?.release_date),
-		artists: Array.isArray(raw?.artists) ? raw.artists.map(artistRef) : [],
+		artists: artistRefs(raw?.artists),
 	};
 }
 
@@ -107,7 +110,7 @@ export function track(raw: Raw, albumFallback?: AlbumRef): Track | null {
 		explicit: Boolean(raw.explicit),
 		popularity: num(raw.popularity),
 		previewUrl: typeof raw.preview_url === "string" ? raw.preview_url : null,
-		artists: Array.isArray(raw.artists) ? raw.artists.map(artistRef) : [],
+		artists: artistRefs(raw.artists),
 		album: raw.album ? albumRef(raw.album) : (albumFallback ?? albumRef({})),
 		trackNumber: num(raw.track_number),
 		isLocal,
