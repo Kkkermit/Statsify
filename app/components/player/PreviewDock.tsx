@@ -20,8 +20,13 @@ export function PreviewDock() {
 	const volume = useSettings((s) => s.previewVolume);
 	const startedAt = usePreview((s) => s.startedAt);
 	const audioRef = useRef<HTMLAudioElement>(null);
-	const now = useNow(500, Boolean(track && demo));
+	const now = useNow(1000, Boolean(track && demo));
 	const remaining = Math.max(0, Math.min(30, 30 - Math.floor((now - startedAt) / 1000)));
+
+	// The demo's silent preview ends like a real one (the audio's onEnded), and its clock with it.
+	useEffect(() => {
+		if (demo && track && remaining === 0) close();
+	}, [demo, track, remaining, close]);
 
 	useEffect(() => {
 		if (audioRef.current) audioRef.current.volume = volume;
