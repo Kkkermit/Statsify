@@ -30,6 +30,14 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 							: "Too many requests in a short time. Wait a moment, then retry.",
 				};
 			case "forbidden":
+				// Development Mode refuses every request from an account the app's owner hasn't added.
+				if (/not registered/i.test(error.message)) {
+					return {
+						title: "Your account isn't on this app's user list",
+						detail:
+							"Spotify only lets accounts added under User Management in your Spotify app's dashboard use it (up to five). Add yours there, then try again.",
+					};
+				}
 				return {
 					title: "Spotify didn't allow this",
 					detail:

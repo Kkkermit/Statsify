@@ -32,6 +32,12 @@ describe("errorMessage", () => {
 		expect(limited(7200)).toMatch(/about 2 hours/);
 	});
 
+	it("tells an account missing from the app's user list how to add it", () => {
+		const { title, detail } = errorMessage(new SpotifyError("User not registered in the Developer Dashboard", 403, "forbidden"));
+		expect(title).toMatch(/user list/);
+		expect(detail).toMatch(/User Management/);
+	});
+
 	it("explains sign-in problems that reach a view like the API's own", () => {
 		expect(errorMessage(new AuthError("Not signed in", "expired")).title).toBe("Session expired");
 		expect(errorMessage(new AuthError("Can't reach Spotify.", "network")).title).toBe("You're offline");
