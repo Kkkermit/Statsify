@@ -44,6 +44,24 @@ describe("albums", () => {
 		expect(album.tracks[79]).toMatchObject({ name: "Track 80", trackNumber: 80, album: { id: "box", name: "Box set" } });
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
+
+	it("asks for the rest in tens when Spotify refuses the page size of its own link", async () => {
+		const asked: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = new URL(String(input));
+				asked.push(url.search);
+				if (url.pathname.endsWith("/tracks") && url.searchParams.get("limit") !== "10") {
+					return new Response(JSON.stringify({ error: { status: 400, message: "Invalid limit" } }), { status: 400 });
+				}
+				if (url.pathname.endsWith("/tracks")) return json({ items: [rawTrack(51)], next: null });
+				return json({ id: "box", name: "Box set", tracks: { items: Array.from({ length: 50 }, (_, i) => rawTrack(i + 1)), next: "https://api.spotify.com/v1/albums/box/tracks?offset=50&limit=50" } });
+			}),
+		);
+		expect((await getAlbum("box")).tracks).toHaveLength(51);
+		expect(asked).toEqual(["", "?offset=50&limit=50", "?offset=50&limit=10"]);
+	});
 });
 
 describe("lists Spotify sends with holes in them", () => {

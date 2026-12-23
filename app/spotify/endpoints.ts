@@ -218,7 +218,13 @@ export async function getAlbum(id: string): Promise<Album> {
 	// The album carries its first 50 tracks; the rest are paged from `tracks.next`.
 	const next: unknown = raw?.tracks?.next;
 	if (typeof next === "string" && next && album.tracks.length) {
-		const { items } = await collectPages<Raw>(next, { max: ALBUM_TRACKS_MAX - album.tracks.length });
+		const max = ALBUM_TRACKS_MAX - album.tracks.length;
+		const { items } = await collectPages<Raw>(next, { max }).catch((err: unknown) => {
+			// Development Mode refuses larger pages on some endpoints (see getArtistAlbums), and the
+			// link asks for the size the album came with: ask in tens instead.
+			if (!(err instanceof SpotifyError && err.status === 400 && /limit/i.test(err.message))) throw err;
+			return collectPages<Raw>(next.replace(/([?&]limit=)\d+/, "$110"), { max });
+		});
 		const ref = N.albumRef(raw);
 		album.tracks.push(...compact(items.map((t) => N.track(t, ref))));
 	}
