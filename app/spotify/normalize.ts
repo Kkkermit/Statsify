@@ -116,6 +116,7 @@ export function track(raw: Raw, albumFallback?: AlbumRef): Track | null {
 		trackNumber: num(raw.track_number),
 		isLocal,
 		url: str(raw.external_urls?.spotify, raw.id ? `https://open.spotify.com/track/${raw.id}` : ""),
+		...(raw.linked_from && typeof raw.linked_from.uri === "string" && raw.linked_from.uri ? { linkedFromUri: raw.linked_from.uri } : {}),
 	};
 }
 
@@ -223,7 +224,8 @@ export function queue(raw: Raw): Queue {
 		if (!t) break;
 		upcoming.push(t);
 	}
-	return { upcoming, currentUri: track(raw?.currently_playing)?.uri || null };
+	const current = track(raw?.currently_playing);
+	return { upcoming, currentUri: current?.uri || null, ...(current?.linkedFromUri ? { currentLinkedFrom: current.linkedFromUri } : {}) };
 }
 
 const ENTITY_MAP: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#x27;": "'", "&#39;": "'", "&lt;": "<", "&gt;": ">", "&#x2F;": "/" };

@@ -55,6 +55,11 @@ export interface Track {
 	trackNumber: number | null;
 	isLocal: boolean;
 	url: string;
+	/**
+	 * The song this one plays in place of: Spotify relinks a song not available in the account's
+	 * country to a copy that is, and names the original (`linked_from`).
+	 */
+	linkedFromUri?: string;
 }
 
 export interface User {
@@ -140,6 +145,8 @@ export interface Queue {
 	upcoming: Track[];
 	/** The song the queue follows (Spotify's `currently_playing`): Up next is after it. */
 	currentUri: string | null;
+	/** The song that one was relinked from, if it was. */
+	currentLinkedFrom?: string;
 }
 
 export interface SearchResults {

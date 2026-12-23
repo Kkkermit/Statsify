@@ -394,6 +394,20 @@ test.describe("Previous", () => {
 		).toHaveCount(0);
 	});
 
+	test("goes back a song when pressed just after Next, before the player shows the next one", async ({ page }) => {
+		const log = await mockSpotify(page, { clocked: true, latency: 300 });
+		await page.goto("/");
+		const player = page.getByRole("region", { name: "Player" });
+		await player.getByRole("button", { name: "Play", exact: true }).click();
+		// Half a minute into the first song, which stays on show until Spotify is asked again.
+		await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+		await player.getByRole("button", { name: "Next", exact: true }).click();
+		await expect.poll(() => log.requests.filter((r) => r.path.startsWith("/me/player/next")).length).toBe(1);
+		await previous(page).click();
+		await expect.poll(() => skipsBack(log)).toBe(1);
+		expect(seeksToStart(log)).toBe(0);
+	});
+
 	test("goes back a song from the start of the second one", async ({ page }) => {
 		const log = await mockSpotify(page, { clocked: true });
 		await page.goto("/");
