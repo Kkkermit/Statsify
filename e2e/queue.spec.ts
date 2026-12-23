@@ -322,6 +322,18 @@ test.describe("Up next on Now playing", () => {
 });
 
 test.describe("the demo's queue", () => {
+	test("a preview from a song's menu puts the queue away, to play in its dock", async ({ page }) => {
+		await enterDemo(page, "/");
+		const dialog = await openQueue(page);
+		const name = (await titles(page, "Up next"))[1];
+		await dialog.getByRole("button", { name: `More options for ${name}`, exact: true }).click();
+		await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole("complementary", { name: `Preview: ${name}` })).toBeVisible();
+		await page.getByRole("button", { name: "Close preview" }).click();
+		await expect(page.getByRole("complementary", { name: `Preview: ${name}` })).toBeHidden();
+	});
+
 	test("an ended session takes its queue with it", async ({ page, context }) => {
 		await enterDemo(page, "/");
 		await openQueue(page);
