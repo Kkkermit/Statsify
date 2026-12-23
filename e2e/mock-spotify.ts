@@ -61,6 +61,10 @@ export interface Scenario {
 	 * refuses it, with 403 "Restriction violated").
 	 */
 	allowsPreviousAtStart?: boolean;
+	/** The device playing at first is one Spotify lets no app control (`is_restricted`): it refuses every command. */
+	restricted?: boolean;
+	/** More actions the player state says Spotify refuses (`actions.disallows`, e.g. `skipping_next`). */
+	disallows?: Record<string, true>;
 	/** Extra persisted settings (merged over the defaults the harness seeds). */
 	settings?: Record<string, unknown>;
 	/** Scopes the stored sign-in was granted ("" means not recorded, as for older sign-ins). */
@@ -320,6 +324,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		player.at = Date.now();
 	};
 	const devices = s.devices ?? [{ id: "d1", name: "Test PC", type: "Computer", is_active: true }];
+	const restricted = s.restricted ? player.device : null;
 
 	await page.addInitScript(
 		({ clientId, expired, settings, scope }) => {
@@ -475,7 +480,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				if (empty || !player.uris.length) return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
 				const t = cat.tracks.find((x) => x.uri === player.uris[player.index]);
 				return json(route, {
-					device: { ...devices.find((d) => d.id === player.device), is_restricted: false, volume_percent: player.volume, supports_volume: true },
+					device: { ...devices.find((d) => d.id === player.device), is_restricted: player.device === restricted, volume_percent: player.volume, supports_volume: true },
 					is_playing: player.playing,
 					progress_ms: Math.min(position(), t?.duration_ms ?? Number.POSITIVE_INFINITY),
 					shuffle_state: player.shuffle,
@@ -483,10 +488,10 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 					item: t,
 					context: null,
 					// Spotify has no song before the first of a list (unless repeating it).
-					actions: { disallows: player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {} },
+					actions: { disallows: { ...(player.index === 0 && player.repeat === "off" && !s.allowsPreviousAtStart ? { skipping_prev: true } : {}), ...s.disallows } },
 				});
 			}
-			if (path === "/me/player/devices") return json(route, { devices: devices.map((d) => ({ ...d, is_restricted: false, volume_percent: 50 })) });
+			if (path === "/me/player/devices") return json(route, { devices: devices.map((d) => ({ ...d, is_restricted: d.id === restricted, volume_percent: 50 })) });
 			if (path === "/me/player/queue") return json(route, { currently_playing: cat.tracks[0], queue: cat.tracks.slice(1, 6) });
 			return json(route, { error: { status: 404, message: "Service not found" } }, 404);
 		}
@@ -546,6 +551,11 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
 		}
 		if (!active) return json(route, { error: { status: 404, message: "Player command failed: No active device found", reason: "NO_ACTIVE_DEVICE" } }, 404);
+		// Spotify's answer to a command it won't carry out: on a restricted device, and pausing what
+		// is already paused.
+		const refuse = () => json(route, { error: { status: 403, message: "Player command failed: Restriction violated", reason: "UNKNOWN" } }, 403);
+		if ((url.searchParams.get("device_id") ?? player.device) === restricted) return refuse();
+		if (path === "/me/player/pause" && !player.playing) return refuse();
 		if (path === "/me/player/play") {
 			const body = req.postData() ? req.postDataJSON() : {};
 			log.playBodies.push(body);
@@ -562,9 +572,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			player.index = (player.index + 1) % Math.max(1, player.uris.length);
 			if (s.clocked) setPosition(0);
 		} else if (path === "/me/player/previous") {
-			if (player.index === 0 && player.repeat === "off") {
-				return json(route, { error: { status: 403, message: "Player command failed: Restriction violated", reason: "UNKNOWN" } }, 403);
-			}
+			if (player.index === 0 && player.repeat === "off") return refuse();
 			player.index = Math.max(0, player.index - 1);
 			if (s.clocked) setPosition(0);
 		}

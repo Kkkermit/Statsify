@@ -9,6 +9,13 @@ vi.mock("../spotify/endpoints", async (original) => ({
 	getDevices: vi.fn(async () => []),
 	transferPlayback: vi.fn(async () => {}),
 	seek: vi.fn(async () => {}),
+	play: vi.fn(async () => {}),
+	pause: vi.fn(async () => {}),
+	next: vi.fn(async () => {}),
+	previous: vi.fn(async () => {}),
+	setShuffle: vi.fn(async () => {}),
+	setRepeat: vi.fn(async () => {}),
+	setVolume: vi.fn(async () => {}),
 }));
 
 vi.mock("../lib/platform", async (original) => ({
@@ -18,12 +25,16 @@ vi.mock("../lib/platform", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { SpotifyError } = await import("../spotify/client");
+const { useToasts } = await import("../lib/notify");
 const { usePlayer } = await import("./store");
 
 const track = { id: "abc", uri: "spotify:track:abc", name: "Abc", durationMs: 200_000 } as unknown as Track;
 const snapshot = (progressMs: number, over: Partial<PlaybackState> = {}): PlaybackState => ({ device: null, isPlaying: true, progressMs, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now(), ...over });
 const PC: Device = { id: "pc", name: "PC", type: "Computer", isActive: false, isRestricted: false, volumePercent: 50, supportsVolume: true };
 const progress = () => usePlayer.getState().state?.progressMs;
+const toasts = () => useToasts.getState().toasts.map((t) => t.title);
+const offline = () => new SpotifyError("Can't reach Spotify.", 0, "network");
+const refused = () => new SpotifyError("Player command failed: Restriction violated", 403, "restricted");
 
 /** A promise settled from outside: an answer from Spotify that arrives when the test says. */
 function later<T = void>() {
@@ -44,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	usePlayer.getState().resetAll();
+	useToasts.setState({ toasts: [] });
 	vi.useRealTimers();
 });
 
@@ -98,6 +110,95 @@ describe("opening the Spotify app", () => {
 	});
 });
 
+describe("a change Spotify refused", () => {
+	it("is taken back when Spotify can't be reached: shuffle, repeat, volume and a seek", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true } }) });
+		vi.mocked(api.setShuffle).mockRejectedValueOnce(offline());
+		vi.mocked(api.setRepeat).mockRejectedValueOnce(offline());
+		vi.mocked(api.setVolume).mockRejectedValueOnce(offline());
+		vi.mocked(api.seek).mockRejectedValueOnce(offline());
+		vi.mocked(api.getPlaybackState).mockRejectedValue(offline());
+		const p = usePlayer.getState();
+		await p.toggleShuffle();
+		await p.cycleRepeat();
+		await p.setVolume(90);
+		await p.seek(150_000);
+		const state = usePlayer.getState().state!;
+		expect({ shuffle: state.shuffle, repeat: state.repeat, volume: state.device?.volumePercent }).toEqual({ shuffle: false, repeat: "off", volume: 50 });
+		expect(state.progressMs).toBeLessThan(40_000);
+		expect(usePlayer.getState().issue).toBe("offline");
+	});
+
+	it("keeps a newer press that went through", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		const first = later();
+		vi.mocked(api.setShuffle).mockReturnValueOnce(first.promise);
+		vi.mocked(api.getPlaybackState).mockRejectedValue(offline());
+		const on = usePlayer.getState().toggleShuffle();
+		await usePlayer.getState().toggleShuffle();
+		first.reject(offline());
+		await on;
+		expect(usePlayer.getState().state?.shuffle).toBe(false);
+		expect(api.setShuffle).toHaveBeenLastCalledWith(false);
+	});
+
+	it("says nothing when Spotify refused to pause what another device had already paused", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.pause).mockRejectedValueOnce(refused());
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000, { isPlaying: false }));
+		await usePlayer.getState().togglePlay();
+		expect(usePlayer.getState().state?.isPlaying).toBe(false);
+		expect(toasts()).toEqual([]);
+	});
+
+	it("still says so when the refusal left things as they were", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.setShuffle).mockRejectedValueOnce(refused());
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
+		await usePlayer.getState().toggleShuffle();
+		expect(usePlayer.getState().state?.shuffle).toBe(false);
+		expect(toasts()).toEqual(["That control isn't available on this device right now."]);
+	});
+
+	it("shows one toast for the same failure, however often it's pressed", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.next).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
+		for (let i = 0; i < 3; i++) await usePlayer.getState().next();
+		expect(toasts()).toEqual(["Spotify couldn't do that"]);
+	});
+
+	it("explains a rate limit in words", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.next).mockRejectedValueOnce(new SpotifyError("API rate limit exceeded", 429, "rate_limited"));
+		await usePlayer.getState().next();
+		expect(toasts()).toEqual(["Spotify asked us to slow down"]);
+	});
+});
+
+describe("controls Spotify refuses", () => {
+	it("sends nothing for what Spotify disallows now, and repeat skips a mode it refuses", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { disallows: { next: true, shuffle: true, repeatTrack: true }, repeat: "context" }) });
+		const p = usePlayer.getState();
+		await p.next();
+		await p.toggleShuffle();
+		await p.cycleRepeat();
+		expect(api.next).not.toHaveBeenCalled();
+		expect(api.setShuffle).not.toHaveBeenCalled();
+		expect(api.setRepeat).toHaveBeenCalledWith("off");
+	});
+
+	it("sends nothing to a device Spotify lets no app control", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true, isRestricted: true } }) });
+		const p = usePlayer.getState();
+		await p.togglePlay();
+		await p.next();
+		await p.previous();
+		await p.setVolume(10);
+		for (const call of [api.pause, api.next, api.previous, api.seek, api.setVolume]) expect(call).not.toHaveBeenCalled();
+		expect(toasts()).toEqual([]);
+	});
+});
+
 describe("polling", () => {
 	it("skips a routine poll while the last one is still out", async () => {
 		const answer = later<PlaybackState | null>();
@@ -119,10 +220,24 @@ describe("polling", () => {
 		await usePlayer.getState().refresh();
 		const second = usePlayer.getState().state!;
 		expect(second).not.toBe(first);
+		expect([second.item, second.device, second.context]).toEqual([first.item, first.device, first.context]);
 		expect(second.item).toBe(first.item);
 		expect(second.device).toBe(first.device);
 		expect(second.context).toBe(first.context);
 		await usePlayer.getState().refresh();
 		expect(usePlayer.getState().state!.item?.uri).toBe("spotify:track:next");
+	});
+
+	it("doesn't show a device playback has just been moved from", async () => {
+		vi.useFakeTimers();
+		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true } }) });
+		const old = later<PlaybackState | null>();
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(old.promise);
+		const poll = usePlayer.getState().refresh();
+		await vi.advanceTimersByTimeAsync(100);
+		await usePlayer.getState().transfer("speaker", false, "Speaker");
+		old.resolve(snapshot(31_000, { device: { ...PC, isActive: true } }));
+		await poll;
+		expect(usePlayer.getState().state?.progressMs).toBe(30_000);
 	});
 });

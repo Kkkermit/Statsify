@@ -10,6 +10,7 @@ import type {
 	ArtistRef,
 	Device,
 	PlaybackState,
+	PlayerAction,
 	Playlist,
 	PlaylistItem,
 	Queue,
@@ -177,6 +178,26 @@ export function device(raw: Raw): Device {
 	};
 }
 
+const DISALLOWS: Record<string, PlayerAction> = {
+	pausing: "pause",
+	resuming: "resume",
+	seeking: "seek",
+	skipping_next: "next",
+	skipping_prev: "previous",
+	toggling_shuffle: "shuffle",
+	toggling_repeat_context: "repeatContext",
+	toggling_repeat_track: "repeatTrack",
+	transferring_playback: "transfer",
+};
+
+/** Spotify lists only the actions it refuses, each `true`; nothing refused leaves the field out. */
+function disallows(raw: Raw): Pick<PlaybackState, "disallows"> {
+	if (!raw || typeof raw !== "object") return {};
+	const refused: Partial<Record<PlayerAction, true>> = {};
+	for (const [key, action] of Object.entries(DISALLOWS)) if (raw[key] === true) refused[action] = true;
+	return Object.keys(refused).length ? { disallows: refused } : {};
+}
+
 export function playbackState(raw: Raw): PlaybackState | null {
 	if (!raw || typeof raw !== "object") return null;
 	const repeat: RepeatState = raw.repeat_state === "track" || raw.repeat_state === "context" ? raw.repeat_state : "off";
@@ -188,7 +209,7 @@ export function playbackState(raw: Raw): PlaybackState | null {
 		repeat,
 		item: track(raw.item),
 		context: raw.context?.uri ? { type: str(raw.context.type), uri: str(raw.context.uri) } : null,
-		...(raw.actions?.disallows?.skipping_prev === true ? { noPrevious: true } : {}),
+		...disallows(raw.actions?.disallows),
 		fetchedAt: Date.now(),
 	};
 }

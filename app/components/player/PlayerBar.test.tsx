@@ -80,4 +80,13 @@ describe("PlayerBar", () => {
 			act(() => usePlayer.setState({ state: { ...first, progressMs: 30_000 + i * 5_000, fetchedAt: Date.now() } }));
 		expect(artwork.renders).toBe(renders);
 	});
+
+	it("says why nothing can be controlled on a restricted device, and offers another", () => {
+		usePlayer.setState({ state: playing({ device: { ...device, name: "Hotel TV", isRestricted: true } }) });
+		renderBar();
+		expect(screen.getByRole("status")).toHaveTextContent("Spotify doesn't let apps control Hotel TV.");
+		expect(screen.getByRole("button", { name: "Choose a device" })).toBeEnabled();
+		act(() => screen.getByRole("button", { name: "Dismiss" }).click());
+		expect(screen.queryByText(/doesn't let apps control/)).toBeNull();
+	});
 });

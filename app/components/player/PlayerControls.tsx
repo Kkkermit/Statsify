@@ -19,9 +19,10 @@ import {
 	Gamepad2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { cn } from "../../lib/cn";
 import { formatDuration } from "../../lib/format";
-import { liveProgress, usePlayer } from "../../player/store";
+import { canControl, liveProgress, usePlayer } from "../../player/store";
 import { useProgressTick } from "../../player/useProgressTick";
 import type { Device } from "../../spotify/types";
 import { IconButton } from "../ui/Button";
@@ -30,10 +31,13 @@ import { useKeyShortcuts } from "../ui/tips";
 
 export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	// Pausing and resuming are refused (`disallows`) only as the state they'd change to: that follows
+	// a press at once here, while Spotify's list waits for the next poll. So only the device counts.
+	const allowed = usePlayer((s) => canControl(s.state));
 	const toggle = usePlayer((s) => s.togglePlay);
 	const keys = useKeyShortcuts();
 	return (
-		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} onClick={() => void toggle()} aria-keyshortcuts={keys("Space")}>
+		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} disabled={!allowed} onClick={() => void toggle()} aria-keyshortcuts={keys("Space")}>
 			{playing ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 translate-x-px fill-current" />}
 		</IconButton>
 	);
@@ -42,6 +46,16 @@ export function PlayPauseButton({ size = "md" }: { size?: "md" | "lg" }) {
 export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 	const shuffle = usePlayer((s) => Boolean(s.state?.shuffle));
 	const repeat = usePlayer((s) => s.state?.repeat ?? "off");
+	// Greyed out where Spotify says it would refuse, as its own apps do: skipping during an ad,
+	// shuffle and repeat on a podcast. Previous then starts the song again, which needs a seek.
+	const can = usePlayer(
+		useShallow((s) => ({
+			shuffle: canControl(s.state, "shuffle"),
+			previous: canControl(s.state, "previous") || canControl(s.state, "seek"),
+			next: canControl(s.state, "next"),
+			repeat: canControl(s.state, "repeatContext") || canControl(s.state, "repeatTrack"),
+		})),
+	);
 	const p = usePlayer.getState();
 	const keys = useKeyShortcuts();
 	const icon = size === "lg" ? "size-6" : "size-5";
@@ -54,16 +68,17 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 				aria-pressed={shuffle}
 				active={shuffle}
 				size={size}
+				disabled={!can.shuffle}
 				onClick={() => void p.toggleShuffle()}
 				aria-keyshortcuts={keys("S")}
 			>
 				<Shuffle aria-hidden className={icon} />
 			</IconButton>
-			<IconButton label="Previous" size={size} onClick={() => void p.previous()} aria-keyshortcuts="Shift+ArrowLeft">
+			<IconButton label="Previous" size={size} disabled={!can.previous} onClick={() => void p.previous()} aria-keyshortcuts="Shift+ArrowLeft">
 				<SkipBack aria-hidden className={cn(icon, "fill-current")} />
 			</IconButton>
 			<PlayPauseButton size={size} />
-			<IconButton label="Next" size={size} onClick={() => void p.next()} aria-keyshortcuts="Shift+ArrowRight">
+			<IconButton label="Next" size={size} disabled={!can.next} onClick={() => void p.next()} aria-keyshortcuts="Shift+ArrowRight">
 				<SkipForward aria-hidden className={cn(icon, "fill-current")} />
 			</IconButton>
 			<IconButton
@@ -75,6 +90,7 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 				aria-pressed={repeat !== "off"}
 				active={repeat !== "off"}
 				size={size}
+				disabled={!can.repeat}
 				onClick={() => void p.cycleRepeat()}
 				aria-keyshortcuts={keys("R")}
 			>
@@ -100,7 +116,7 @@ export function ProgressBar({ className }: { className?: string }) {
 				value={Math.min(progress, duration)}
 				max={Math.max(1, duration)}
 				step={1000}
-				disabled={!duration}
+				disabled={!duration || !canControl(state, "seek")}
 				valueText={`${formatDuration(progress)} of ${formatDuration(duration)}`}
 				onChange={(v) => setDragging(v)}
 				onCommit={(v) => {
@@ -122,7 +138,7 @@ export function VolumeControl({ className }: { className?: string }) {
 	useEffect(() => {
 		if (volume > 0) lastNonZero.current = volume;
 	}, [volume]);
-	const supported = device?.supportsVolume !== false && device?.volumePercent != null;
+	const supported = device?.supportsVolume !== false && device?.volumePercent != null && !device.isRestricted;
 	const Icon = volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 	return (
 		<div className={cn("flex items-center gap-1", className)}>

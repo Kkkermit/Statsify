@@ -125,11 +125,16 @@ export interface PlaybackState {
 	repeat: RepeatState;
 	item: Track | null;
 	context: { type: string; uri: string } | null;
-	/** Spotify says there's nothing before this song (the first of a playlist, repeat off). */
-	noPrevious?: boolean;
+	/**
+	 * Controls Spotify says it would refuse right now (its `actions.disallows`): skipping during an
+	 * ad, shuffle on a podcast, going back from the first song of a list. Absent means none.
+	 */
+	disallows?: Partial<Record<PlayerAction, true>>;
 	/** Epoch ms when this snapshot was taken, for local progress interpolation. */
 	fetchedAt: number;
 }
+
+export type PlayerAction = "pause" | "resume" | "seek" | "next" | "previous" | "shuffle" | "repeatContext" | "repeatTrack" | "transfer";
 
 export interface Queue {
 	upcoming: Track[];
