@@ -147,7 +147,8 @@ describe("<ColumnChart /> labels", () => {
 
 describe("<SplitBar />", () => {
 	it("gives parts percentages that add up to 100", () => {
-		// 7 of 8 is 87.5 % and 1 of 8 is 12.5 %: rounded alone, 88 % and 13 %.
+		// 7 of 8 is 87.5 % and 1 of 8 is 12.5 %: rounded alone, 88 % and 13 % (101 %). The small
+		// part keeps the 13 % it has on its own, as the skip rate beside it.
 		render(
 			<SplitBar
 				label="Completed vs skipped"
@@ -157,9 +158,9 @@ describe("<SplitBar />", () => {
 				]}
 			/>,
 		);
-		expect(screen.getByRole("img", { name: "Completed vs skipped: Completed 88%, Skipped 12%" })).toBeInTheDocument();
-		expect(screen.getByText("88%")).toBeInTheDocument();
-		expect(screen.getByText("12%")).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Completed vs skipped: Completed 87%, Skipped 13%" })).toBeInTheDocument();
+		expect(screen.getByText("87%")).toBeInTheDocument();
+		expect(screen.getByText("13%")).toBeInTheDocument();
 	});
 });
 

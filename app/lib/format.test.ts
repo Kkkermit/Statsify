@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, formatAgo, formatCompact, formatDate, formatListening, formatPeriod, formatRelative, pluralize, wholePercents } from "./format";
+import {
+	dayLabel,
+	formatAgo,
+	formatAverage,
+	formatCompact,
+	formatDate,
+	formatListening,
+	formatPeriod,
+	formatRelative,
+	pluralize,
+	wholePercents,
+} from "./format";
 
 const local = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
 
@@ -43,8 +54,16 @@ describe("counts in words", () => {
 		expect(pluralize(12_900, "play", formatCompact)).toBe(`${formatCompact(12_900)} plays`);
 	});
 
+	it("keeps a tenth in small averages, where rounding would hide it", () => {
+		expect(formatAverage(0.4)).toBe("0.4");
+		expect(formatAverage(1.25)).toBe("1.3");
+		expect(formatAverage(3)).toBe("3");
+		expect(formatAverage(12.6)).toBe("13");
+	});
+
 	it("splits a whole into percentages that add up to 100", () => {
-		expect(wholePercents([7, 1])).toEqual([88, 12]);
+		expect(wholePercents([7, 1])).toEqual([87, 13]);
+		expect(wholePercents([199, 1])).toEqual([99, 1]);
 		expect(wholePercents([1, 1, 1])).toEqual([34, 33, 33]);
 		expect(wholePercents([1, 0])).toEqual([100, 0]);
 		expect(wholePercents([0, 0])).toEqual([0, 0]);
