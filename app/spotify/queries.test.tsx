@@ -10,11 +10,16 @@ import { queryClient, usePlaylistItems } from "./queries";
 afterEach(() => signOut());
 
 describe("queryClient", () => {
-	it("doesn't retry a rate-limited request the client already gave up on", () => {
+	it("doesn't retry what the client already gave up on, only a lost connection", () => {
 		const retry = queryClient.getDefaultOptions().queries?.retry;
 		if (typeof retry !== "function") throw new Error("expected a retry function");
 		expect(retry(0, new SpotifyError("API rate limit exceeded", 429, "rate_limited"))).toBe(false);
-		expect(retry(0, new SpotifyError("Bad gateway", 502, "server"))).toBe(true);
+		// The client asked three times already: another three would only double the wait for the error.
+		expect(retry(0, new SpotifyError("Bad gateway", 502, "server"))).toBe(false);
+		expect(retry(0, new SpotifyError("Invalid limit", 400, "bad_request"))).toBe(false);
+		// A deadline that passed isn't retried by the client.
+		expect(retry(0, new SpotifyError("Can't reach Spotify.", 0, "network"))).toBe(true);
+		expect(retry(1, new SpotifyError("Can't reach Spotify.", 0, "network"))).toBe(false);
 	});
 
 	it("still asks while the browser says it's offline (the demo needs no network), and asks again when it's back", async () => {

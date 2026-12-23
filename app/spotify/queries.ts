@@ -19,8 +19,10 @@ export const queryClient = new QueryClient({
 			networkMode: "always",
 			refetchOnReconnect: true,
 			retry: (failureCount, error) => {
-				// The client already waited out any Retry-After it could; asking again sooner won't help.
-				if (error instanceof SpotifyError && [401, 403, 404, 429].includes(error.status)) return false;
+				// Asking again won't change a refusal, the client already waited out any Retry-After it
+				// could, and it already tried a server error three times. A dropped or timed-out
+				// connection is worth one more go.
+				if (error instanceof SpotifyError && error.status >= 400) return false;
 				return failureCount < 1;
 			},
 		},
