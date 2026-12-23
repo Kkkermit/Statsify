@@ -53,7 +53,7 @@ export default function Top() {
 				description={allTime ? "Every listen since your first, from your listening history" : `Ranked by Spotify from your listening · ${rangeLabel.toLowerCase()}`}
 				actions={<Segmented label="Time range" value={range} onChange={setRange} options={RANGE_OPTIONS} />}
 			>
-				<nav ref={kindsRef} aria-label="Chart type" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
+				<nav ref={kindsRef} aria-label="Chart type" className="-m-1 flex scroll-px-1 gap-1 overflow-x-auto p-1 [scrollbar-width:none]">
 					{KINDS.map(({ id, label, icon: Icon }) => (
 						<NavLink
 							key={id}
