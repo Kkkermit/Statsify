@@ -324,7 +324,7 @@ test.describe("signed in", () => {
 		await list.getByRole("button", { name: /^Playlist 3/ }).click();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toBeHidden();
-		await expect(page.getByText("Couldn't add the song to “Playlist 3”.")).toBeVisible();
+		await expect(page.getByText("Couldn't add the song to “Playlist 3”")).toBeVisible();
 		expect(errors).toEqual([]);
 	});
 

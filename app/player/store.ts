@@ -538,7 +538,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					return;
 				}
 			}
-			if (!IS_DESKTOP) toast("Open Spotify on any device, then try again.");
+			if (!IS_DESKTOP) toast("No Spotify device to play on", { description: "Open Spotify on any device, then try again." });
 		},
 
 		startSpotify: async () => {

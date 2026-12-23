@@ -134,7 +134,7 @@ function Picker({ track }: { track: Track }) {
 			});
 		} catch (err) {
 			back(playlist.id);
-			failed(err, `Couldn't add the song to “${playlist.name}”.`, session);
+			failed(err, `Couldn't add the song to “${playlist.name}”`, session);
 		} finally {
 			setBusy(null);
 		}
@@ -170,7 +170,7 @@ function Picker({ track }: { track: Track }) {
 					description: `${title}. ${detail}`,
 					action: { label: "Open", run: () => navigate(`/playlist/${made.id}`) },
 				});
-			} else failed(err, "Couldn't create the playlist.", session);
+			} else failed(err, "Couldn't create the playlist", session);
 		} finally {
 			setBusy(null);
 		}
