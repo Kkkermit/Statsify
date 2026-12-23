@@ -4,7 +4,7 @@ import { useHistory } from "../../history/store";
 import { DESKTOP_REDIRECT_URI, envClientId, isValidClientId, REPO_URL, webRedirectUri } from "../../lib/env";
 import { toast } from "../../lib/notify";
 import { appInfo, IS_DESKTOP, openExternal } from "../../lib/platform";
-import { clearLibraryCache } from "../../library/cache";
+import { clearLibraryCache } from "../../library/keptLists";
 import { clearLyricsCache } from "../../lyrics/cache";
 import { clearArtCache } from "../../media/art";
 import { useSettings } from "../../settings/store";

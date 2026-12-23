@@ -8,7 +8,7 @@ import { ensureScopes } from "../spotify/consent";
 import * as api from "../spotify/endpoints";
 import { cacheAccount, queryClient, restartIfLoading, sessionScope } from "../spotify/queries";
 import type { Playlist, PlaylistItem, Track, User } from "../spotify/types";
-import { updateList } from "./cache";
+import { updateList } from "./keptLists";
 
 /**
  * Both playlist scopes, asked for together before the dialog opens: which one a playlist needs
