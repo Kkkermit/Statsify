@@ -112,10 +112,11 @@ describe("detail view", () => {
 describe("heatmap and calendar", () => {
 	const ds = dataset();
 
-	it("counts plays per weekday and hour, and how many of each weekday the range covers", () => {
+	it("counts streams per weekday and hour, and how many of each weekday the range covers", () => {
 		const h = heatmapDetail(ds);
 		const total = h.plays.flat().reduce((a, b) => a + b, 0);
-		expect(total).toBe(7);
+		// Seven plays, but the 10 s skip isn't a stream.
+		expect(total).toBe(6);
 		// Day 0 is a Monday at noon.
 		expect(h.plays[0][12]).toBeGreaterThanOrEqual(1);
 		expect(h.weekdayCount.reduce((a, b) => a + b, 0)).toBe(13);

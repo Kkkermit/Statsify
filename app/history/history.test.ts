@@ -1,5 +1,5 @@
 import { zipSync, strToU8 } from "fflate";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as H from "../analytics/history";
 import type { RecentPlay, Track } from "../spotify/types";
 import { DatasetBuilder, emptyDataset, FLAG, hasImportedHistory, hasListening, lowerBound, rangeIndices, sanitizePodcasts } from "./dataset";
@@ -278,6 +278,13 @@ describe("dataset", () => {
 });
 
 describe("analytics", () => {
+	// The plays below are written in UTC and the expected days and streaks follow from that.
+	beforeAll(() => {
+		vi.stubEnv("TZ", "UTC");
+	});
+	afterAll(() => {
+		vi.unstubAllEnvs();
+	});
 	const ds = build([
 		extended("2024-01-01T10:03:00Z", "Alpha", "Band", 180_000),
 		extended("2024-01-01T10:06:00Z", "Alpha", "Band", 180_000),
@@ -331,7 +338,8 @@ describe("analytics", () => {
 	it("finds devices, countries, one-play tracks and skips", () => {
 		expect(H.platforms(ds).map((p) => p.name)).toEqual(["Windows", "Android"]);
 		expect(H.countries(ds).map((c) => c.name).sort()).toEqual(["ES", "GB"]);
-		expect(H.leastPlayed(ds).map((t) => t.name).sort()).toEqual(["Beta", "Delta"]);
+		// Beta's only play was a 10 s skip: never streamed, so not "played once".
+		expect(H.leastPlayed(ds).map((t) => t.name).sort()).toEqual(["Delta"]);
 		expect(H.mostSkipped(ds, {}, 1)[0]).toMatchObject({ name: "Beta", rate: 1 });
 	});
 

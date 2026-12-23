@@ -27,6 +27,7 @@ export function historyInsights(ds: Dataset, range: H.Range, rankBy: H.RankBy, n
 	const by = rankBy === "ms" ? "ms" : "streams";
 	const trackRows = sortEntities(entityRows(ds, "track", range), by);
 	const skips = H.mostSkipped(ds, range, 4, PLAYLIST_SIZE);
+	const forgotten = H.forgottenFavourites(ds, now, 120, PLAYLIST_SIZE);
 	const uriOf = (name: string, artist: string) => {
 		const ref = findEntity(ds, "track", name, artist);
 		return ref?.kind === "track" ? ds.tracks[ref.track].u : null;
@@ -36,18 +37,18 @@ export function historyInsights(ds: Dataset, range: H.Range, rankBy: H.RankBy, n
 		series: H.timeSeries(ds, range, bucket),
 		bucket,
 		heat: H.heatmapDetail(ds, range),
-		calendar: H.calendarDays(ds, range),
+		calendar: H.calendarDays(ds, range, now),
 		artists: sortEntities(entityRows(ds, "artist", range), by).slice(0, 10),
 		tracks: trackRows.slice(0, 10),
 		albums: sortEntities(entityRows(ds, "album", range), by).slice(0, 10),
 		least: H.leastPlayed(ds, range, 12),
 		oneHitArtists: H.oneHitArtistsCount(ds, range),
-		forgotten: H.forgottenFavourites(ds, now, 120, 10),
+		forgotten: forgotten.slice(0, 10),
 		skips: skips.slice(0, 15),
 		// Longer lists than shown, for playing or saving as a playlist.
 		playlists: {
 			top: trackRows.slice(0, PLAYLIST_SIZE).map((r) => r.uri),
-			forgotten: H.forgottenFavourites(ds, now, 120, PLAYLIST_SIZE).map((t) => t.uri),
+			forgotten: forgotten.map((t) => t.uri),
 			skipped: skips.map((t) => uriOf(t.name, t.artist)),
 		},
 		platforms: H.platforms(ds, range),
