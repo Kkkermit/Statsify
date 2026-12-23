@@ -138,6 +138,8 @@ export type PlayerAction = "pause" | "resume" | "seek" | "next" | "previous" | "
 
 export interface Queue {
 	upcoming: Track[];
+	/** The song the queue follows (Spotify's `currently_playing`): Up next is after it. */
+	currentUri: string | null;
 }
 
 export interface SearchResults {

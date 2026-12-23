@@ -215,7 +215,15 @@ export function playbackState(raw: Raw): PlaybackState | null {
 }
 
 export function queue(raw: Raw): Queue {
-	return { upcoming: Array.isArray(raw?.queue) ? raw.queue.map((t: Raw) => track(t)).filter(isTrack) : [] };
+	const upcoming: Track[] = [];
+	// A song's place counts the skips to it: past an entry that can't be read, every place would
+	// be one off, so the list stops there.
+	for (const entry of Array.isArray(raw?.queue) ? raw.queue : []) {
+		const t = track(entry);
+		if (!t) break;
+		upcoming.push(t);
+	}
+	return { upcoming, currentUri: track(raw?.currently_playing)?.uri || null };
 }
 
 const ENTITY_MAP: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#x27;": "'", "&#39;": "'", "&lt;": "<", "&gt;": ">", "&#x2F;": "/" };

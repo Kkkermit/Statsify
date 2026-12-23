@@ -606,6 +606,14 @@ describe("normalisers (Spotify 2026 shapes)", () => {
 		album: { id: "al1", name: "Album", release_date: "1999-03-04", images: [{ url: "x", width: 64, height: 64 }] },
 	};
 
+	it("lists the queue up to an entry it can't read, so each song's place still counts the skips to it", () => {
+		const second = { ...rawTrack, id: "t2", uri: "spotify:track:t2" };
+		const q = N.queue({ currently_playing: rawTrack, queue: [second, null, rawTrack] });
+		expect(q.upcoming.map((t) => t.uri)).toEqual(["spotify:track:t2"]);
+		expect(q.currentUri).toBe("spotify:track:t1");
+		expect(N.queue({ queue: "nonsense" })).toEqual({ upcoming: [], currentUri: null });
+	});
+
 	it("tolerates removed fields (popularity, followers, product)", () => {
 		const t = N.track(rawTrack)!;
 		expect(t.popularity).toBeNull();

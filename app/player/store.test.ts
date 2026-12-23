@@ -16,6 +16,7 @@ vi.mock("../spotify/endpoints", async (original) => ({
 	setShuffle: vi.fn(async () => {}),
 	setRepeat: vi.fn(async () => {}),
 	setVolume: vi.fn(async () => {}),
+	addToQueue: vi.fn(async () => {}),
 }));
 
 vi.mock("../lib/platform", async (original) => ({
@@ -311,6 +312,19 @@ describe("playing from the queue", () => {
 		await usePlayer.getState().playFromQueue(upcoming[0], 0);
 		expect(api.next).toHaveBeenCalledTimes(1);
 		expect(playing()).toBe(upcoming[0].uri);
+	});
+
+	it("adds to the queue only once a jump is done: a song added before would move where it lands", async () => {
+		const skips = heldSkips(2);
+		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
+		const added = usePlayer.getState().addToQueue(song(9));
+		for (let i = 0; i < 2; i++) {
+			await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(i + 1));
+			expect(api.addToQueue).not.toHaveBeenCalled();
+			skips[i].resolve();
+		}
+		await Promise.all([jump, added]);
+		expect(api.addToQueue).toHaveBeenCalledWith(song(9).uri);
 	});
 
 	it("ignores another press while a jump is under way, which would count from the wrong song", async () => {
