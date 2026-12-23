@@ -121,6 +121,18 @@ test.describe("signed in", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a search whose library couldn't be read says so, rather than that nothing in it matches", async ({ page }) => {
+		await mockSpotify(page, { fail: { "/me/top/tracks": 403, "/me/player/recently-played": 403 } });
+		await page.goto("/search?q=zzzz");
+		const library = page.getByRole("region", { name: "In your library" });
+		const alert = library.getByRole("alert");
+		await expect(alert).toContainText("Spotify didn't allow this");
+		await expect(library.getByText("Nothing in your library matches")).toHaveCount(0);
+		await alert.getByRole("button", { name: "Try again" }).click();
+		await expect(alert).toBeVisible();
+		await expect(page.getByRole("region", { name: "On Spotify" }).getByText("No results for “zzzz”")).toBeVisible();
+	});
+
 	test("a Wi-Fi sign-in page answering instead of Spotify reads as offline, not as an empty account", async ({ page }) => {
 		await mockSpotify(page, { portal: true });
 		await page.goto("/top/tracks");
@@ -474,6 +486,39 @@ test.describe("a wrong Client ID", () => {
 		await expect(clientIdField(page)).toBeFocused();
 		await expect(clientIdField(page)).toHaveValue(RIGHT_ID);
 		expect(await desktop.unknown()).toEqual([]);
+	});
+
+	test("Spotify's sign-in service failing isn't blamed on the Client ID, on the web or the desktop", async ({ page, context }) => {
+		const failing = (target: Page) =>
+			target.route("https://accounts.spotify.com/api/token", (route) =>
+				route.fulfill({ status: 503, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ error: "server_error" }) }),
+			);
+		await signedOutWithWrongId(page);
+		await failing(page);
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("pending")) return;
+			sessionStorage.setItem("pending", "1");
+			localStorage.setItem("ss.auth.pending", JSON.stringify({ verifier: "v".repeat(64), state: "s1", redirectUri: `${location.origin}/callback`, createdAt: Date.now() }));
+		});
+		await page.goto("/callback?code=c1&state=s1");
+		await expect(page.getByRole("alert")).toContainText("couldn't finish signing you in just now");
+		await expect(page.getByRole("link", { name: "Back to start" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Check your Client ID" })).toHaveCount(0);
+
+		const app = await context.newPage();
+		const desktop = await fakeDesktop(app);
+		await signedOutWithWrongId(app);
+		await failing(app);
+		await app.goto("/");
+		await app.getByRole("button", { name: "Connect Spotify" }).click();
+		await expect.poll(async () => (await desktop.calls()).filter((c) => c.cmd === "plugin:opener|open_url").length).toBe(1);
+		const opened = (await desktop.calls()).find((c) => c.cmd === "plugin:opener|open_url");
+		const state = new URL((opened?.args as { url: string }).url).searchParams.get("state");
+		await desktop.emit("oauth-callback", { url: `http://127.0.0.1:43821/callback?code=c2&state=${state}` });
+		const alert = app.getByRole("alert").filter({ hasText: "couldn't finish signing you in just now" });
+		await expect(alert).toBeVisible();
+		await expect(alert).not.toContainText("INVALID_CLIENT");
+		await expect(alert.getByRole("button", { name: "Check your Client ID" })).toHaveCount(0);
 	});
 
 	test("desktop: Cancel stops waiting quietly and puts focus back on Connect Spotify", async ({ page }) => {

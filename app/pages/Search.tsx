@@ -37,6 +37,8 @@ export default function Search() {
 	const s3 = useTopTracks("long_term");
 	const recent = useRecentlyPlayed();
 	const liked = useSavedTracks(includeLiked);
+	const sources = [s1, s2, s3, recent, playlists, liked];
+	const unread = sources.find((query) => query.isError);
 
 	const local = useMemo(() => {
 		if (term.length < 2) return { tracks: [] as Track[], playlists: [] as Playlist[] };
@@ -122,6 +124,9 @@ export default function Search() {
 						) : [s1, s2, s3, recent, playlists].some((query) => query.isPending) ? (
 							// Not "nothing matches" before your library has even arrived.
 							<TrackListSkeleton rows={3} />
+						) : unread ? (
+							// Nor when part of it couldn't be read.
+							<ErrorState error={unread.error} onRetry={() => sources.forEach((query) => query.isError && void query.refetch())} />
 						) : (
 							<EmptyState icon={<Library />} title="Nothing in your library matches" className="py-8" />
 						)}

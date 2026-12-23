@@ -409,6 +409,7 @@ and signing in (or opening the demo) in one does the same in the others.
 | Spotify's page says *INVALID_CLIENT: Invalid client* | Spotify doesn't know the Client ID you entered. See [Changing your Client ID](#changing-your-client-id). |
 | Spotify's page says *INVALID_CLIENT: Invalid redirect URI* | Your Spotify app's **Redirect URIs** must include the address on the set-up screen (and in **Settings → Account**) exactly: `http://127.0.0.1:43821/callback` for the desktop app. |
 | "Spotify sign-in was cancelled." | Access wasn't approved on Spotify's page. Sign in again when you're ready. |
+| "Spotify couldn't finish signing you in just now." | Spotify's sign-in service failed or couldn't be reached; your Client ID is fine. Try again in a moment. |
 | "This sign-in link is invalid or has expired." | The sign-in took too long, or its link was already used. Start it again. |
 | "Your account isn't on this app's user list" | Spotify only lets accounts added under **User Management** in your Spotify app (in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)) use it, up to five. Add yours there, then try again. |
 | "Spotify didn't allow this" | Your Spotify account isn't listed under **User Management** in your Spotify app (add it in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)), or the page is someone else's playlist, which Spotify doesn't share with apps in Development Mode. |

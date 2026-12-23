@@ -11,7 +11,7 @@
  * Nothing here is personal: the cache holds public catalogue picture links.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { AuthError, useAuth } from "../spotify/auth";
+import { AuthError, currentSession, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
 import type { SpotifyImage } from "../spotify/types";
@@ -170,6 +170,9 @@ export function resetArtSession(): void {
 	cache = emptyCache();
 	loaded = false;
 	failed.clear();
+	// Lookups still waiting were for the last session's rows; the next session's rows ask afresh.
+	queue.length = 0;
+	queued.clear();
 	version++;
 	listeners.forEach((l) => l());
 }
@@ -211,8 +214,11 @@ export function trackIdOf(uri: string | null | undefined): string | null {
 function enqueue(key: string, job: () => Promise<void>) {
 	if (queued.has(key) || failed.has(key)) return;
 	queued.add(key);
+	const session = currentSession();
 	queue.push(async () => {
 		try {
+			// Asked for by a session that has ended: under the next one's token, it's nobody's.
+			if (currentSession() !== session) return;
 			await job();
 		} catch (err) {
 			// A lookup cut short by the end of its session failed for nobody: the next one asks again.

@@ -31,8 +31,10 @@ export function UpNext() {
 	// skips from the wrong one: until Spotify answers for this song, it's still loading.
 	const current = queue.data && (queue.data.currentUri === null || queue.data.currentUri === uri);
 	const upcoming = (current && queue.data?.upcoming.slice(0, UP_NEXT_LENGTH)) || [];
-	// Spotify's queue can lag a song change by a moment: ask again until it has caught up.
-	const behind = Boolean(queue.data) && !current && !queue.isFetching;
+	// Spotify's queue can lag a song change by a moment: ask again until it has caught up. Not after
+	// a failure, which says so with a Try again: asked every second, a refusal (a rate limit, even)
+	// would go on as long as the panel is open.
+	const behind = Boolean(queue.data) && !current && !queue.isFetching && !queue.isError;
 	useEffect(() => {
 		if (!behind || jumpingThroughQueue()) return;
 		const id = window.setTimeout(() => void refetch(), 1_000);
