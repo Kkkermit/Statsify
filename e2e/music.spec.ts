@@ -33,6 +33,23 @@ test("a song list as wide as a phone gives the title the room the length took", 
 	await expect(row.getByText(/^\d+:\d\d$/)).toBeVisible();
 });
 
+test("Up next on a phone gives the titles the room of the card's sides, its songs in line with its title", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await enterDemo(page, "/now-playing");
+	const card = page.getByRole("region", { name: "Up next" });
+	const row = card.getByRole("table", { name: "Up next" }).getByRole("row").first();
+	await expect(row).toBeVisible();
+	// In the card's padding as well, the title cell has more than the 120 px that cut most titles
+	// to six letters, and the songs start where the card's title does.
+	const cell = await row.getByRole("cell").first().boundingBox();
+	const title = await row.getByRole("cell").nth(1).boundingBox();
+	const heading = await card.getByRole("heading", { name: "Up next" }).boundingBox();
+	expect(title!.width).toBeGreaterThanOrEqual(135);
+	expect(Math.abs(cell!.x - heading!.x)).toBeLessThanOrEqual(1);
+});
+
 test("a page still loading says what's coming in its heading, which focus lands on", async ({ page }) => {
 	await mockSpotify(page, { latency: 2_500 });
 	for (const [path, loading, name] of [

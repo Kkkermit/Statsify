@@ -4,8 +4,9 @@ import { closeQueue, useQueueView } from "../../player/queueView";
 import { usePlayer } from "../../player/store";
 import { TrackList } from "../media/TrackList";
 import { Dialog } from "../ui/Dialog";
+import { Spinner } from "../ui/Feedback";
 import { TransportControls } from "./PlayerControls";
-import { PlayingFrom, UpNext } from "./UpNext";
+import { IN_PADDING, PlayingFrom, UpNext } from "./UpNext";
 
 /**
  * The queue, from the player bar: the song playing, where it's from, and what plays next, with
@@ -16,16 +17,18 @@ export function QueueDialog() {
 	// The song and where it's from, not the whole state: that's a new object on every poll.
 	const item = usePlayer((s) => s.state?.item ?? null);
 	const context = usePlayer((s) => s.state?.context ?? null);
+	const loaded = usePlayer((s) => s.loaded);
 	const togglePlay = usePlayer((s) => s.togglePlay);
-	// A link in it (an artist, the playlist) opens a page behind it, so the queue makes way: on the
-	// click, and on any change of page (a song menu's "Go to album").
-	const { pathname, search } = useLocation();
-	const at = `${pathname}${search}`;
-	const openedAt = useRef(at);
+	// A link in it (an artist, the playlist, a song menu's "Go to album") opens a page behind it, so
+	// the queue makes way once the app has moved: every move has a new key, even to the page already
+	// open. Closing it on the click instead would take the link away before the router handled it,
+	// and the browser would load the whole app again.
+	const { key } = useLocation();
+	const openedAt = useRef(key);
 	useEffect(() => {
-		if (open && openedAt.current !== at) closeQueue();
-		openedAt.current = at;
-	}, [open, at]);
+		if (open && openedAt.current !== key) closeQueue();
+		openedAt.current = key;
+	}, [open, key]);
 
 	return (
 		<Dialog
@@ -36,9 +39,7 @@ export function QueueDialog() {
 			className="!w-[min(36rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
 		>
 			{item ? (
-				// Notices clicks on the links inside (Enter on a link is a click too), in the capture phase:
-				// artist links stop theirs from bubbling. It handles nothing itself.
-				<div className="space-y-6" onClickCapture={(e) => (e.target as Element).closest("a[href]") && closeQueue()}>
+				<div className="space-y-6">
 					<section aria-labelledby="queue-now">
 						<div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
 							<h3 id="queue-now" className="eyebrow">
@@ -46,7 +47,9 @@ export function QueueDialog() {
 							</h3>
 							<PlayingFrom context={context} item={item} />
 						</div>
-						<TrackList label="Now playing" tracks={[item]} showAlbum={false} onPlay={() => void togglePlay()} />
+						<div className={IN_PADDING}>
+							<TrackList label="Now playing" tracks={[item]} showAlbum={false} onPlay={() => void togglePlay()} />
+						</div>
 						<div className="mt-3">
 							<TransportControls />
 						</div>
@@ -57,6 +60,11 @@ export function QueueDialog() {
 						</h3>
 						<UpNext />
 					</section>
+				</div>
+			) : !loaded ? (
+				// The first poll hasn't answered yet: "Nothing is playing" would be a guess.
+				<div className="grid h-40 place-items-center">
+					<Spinner label="Checking your player" />
 				</div>
 			) : (
 				<p className="text-sm text-muted">Nothing is playing. Play something, and what comes next shows here.</p>

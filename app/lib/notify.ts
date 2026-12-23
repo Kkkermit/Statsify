@@ -9,6 +9,8 @@ export interface Toast {
 	description?: string;
 	tone: ToastTone;
 	action?: { label: string; run: () => void };
+	/** How many times it was said again while showing: the words are put back each time, to be read out. */
+	said?: number;
 }
 
 interface ToastStore {
@@ -51,7 +53,7 @@ export const useToasts = create<ToastStore>()((set, get) => {
 				(x) => x.tone === t.tone && x.title === t.title && x.description === t.description,
 			);
 			if (same) {
-				set((s) => ({ toasts: s.toasts.map((x) => (x.id === same.id ? { ...t, id: same.id } : x)) }));
+				set((s) => ({ toasts: s.toasts.map((x) => (x.id === same.id ? { ...t, id: same.id, said: (x.said ?? 0) + 1 } : x)) }));
 				const life = lifetimes.get(same.id);
 				if (life) life.ms = lifetimeOf(t);
 				schedule(same.id);

@@ -34,6 +34,27 @@ describe("Toasts", () => {
 		expect(error.closest("p")).toHaveTextContent("Error: Couldn't save");
 	});
 
+	it("said again while showing, are read out again without showing a copy", () => {
+		render(<Toasts />);
+		act(() => {
+			toast("You're offline", { tone: "error" });
+		});
+		const region = liveRegionsAround(screen.getByText("You're offline"))[0];
+		const watch = new MutationObserver(() => undefined);
+		watch.observe(region, { childList: true, subtree: true });
+		act(() => {
+			toast("You're offline", { tone: "error" });
+		});
+		const added = watch
+			.takeRecords()
+			.flatMap((r) => Array.from(r.addedNodes, (n) => n.textContent ?? ""))
+			.join(" ");
+		watch.disconnect();
+		expect(screen.getAllByText("You're offline")).toHaveLength(1);
+		// The live region reads out what is added to it ("additions"): the words have to be added again.
+		expect(added).toContain("Error: You're offline");
+	});
+
 	it("show inside an open dialog, where they can be seen and heard, and leave it with the dialog", () => {
 		function Page({ open }: { open: boolean }) {
 			return (

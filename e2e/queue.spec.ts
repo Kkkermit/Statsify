@@ -255,6 +255,53 @@ test.describe("the queue", () => {
 		await expect(dialog).toBeHidden();
 	});
 
+	test("a link in it moves within the app, and focus goes where the page is", async ({ page }) => {
+		await mockSpotify(page);
+		await playPlaylist(page);
+		let loads = 0;
+		page.on("load", () => loads++);
+		// To the page already open, by keyboard: focus goes back to the Queue button.
+		const button = page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" });
+		await button.focus();
+		await page.keyboard.press("Enter");
+		const dialog = page.getByRole("dialog", { name: "Queue" });
+		await dialog.getByRole("link", { name: "Playlist 1" }).focus();
+		await page.keyboard.press("Enter");
+		await expect(dialog).toBeHidden();
+		await expect(button).toBeFocused();
+		// To another page: its heading takes focus, as after any move to a page.
+		await openQueue(page);
+		const artist = dialog.getByRole("table", { name: "Up next" }).getByRole("link").first();
+		const name = (await artist.textContent()) ?? "";
+		await artist.click();
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeFocused();
+		// Never by loading the app again, which starts everything over.
+		expect(loads).toBe(0);
+	});
+
+	test("opened before the player has answered, it waits for it instead of saying nothing is playing", async ({
+		page,
+	}) => {
+		await mockSpotify(page);
+		let release!: () => void;
+		const answered = new Promise<void>((r) => (release = r));
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player",
+			async (route) => {
+				await answered;
+				await route.fallback();
+			},
+		);
+		await page.goto("/");
+		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+		const dialog = page.getByRole("dialog", { name: "Queue" });
+		await expect(dialog.getByRole("status").filter({ hasText: "Checking your player" })).toBeVisible();
+		await expect(dialog).not.toContainText("Nothing is playing");
+		release();
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText("Track 1");
+	});
+
 	test("with nothing playing, it says so", async ({ page }) => {
 		await mockSpotify(page, { empty: true });
 		await page.goto("/");
