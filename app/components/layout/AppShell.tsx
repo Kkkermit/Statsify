@@ -2,21 +2,22 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
+import { closeAddToPlaylist, openAddToPlaylist, useAddToPlaylist } from "../../library/addToPlaylist";
 import { cn } from "../../lib/cn";
 import { useInterval, usePageVisible } from "../../lib/hooks";
+import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
 import { usePlaybackPolling } from "../../player/polling";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
-import { once, preloadLikelyPages } from "../../routes";
+import { dialogs, once, preloadLikelyPages } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
 import { useFullscreen } from "../../visuals/fullscreen";
 import { ConsentDialog } from "../auth/ConsentDialog";
 import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
-import { EntitySheet } from "../history/EntitySheet";
-import { AddToPlaylistDialog } from "../library/AddToPlaylistDialog";
+import { useEntitySheet } from "../history/sheetStore";
 import { ScrollContext } from "../media/scroll";
 import { PlayerBar } from "../player/PlayerBar";
 import { PreviewDock } from "../player/PreviewDock";
@@ -123,11 +124,34 @@ function BackgroundWork() {
 	return null;
 }
 
+/** The song, artist or album sheet, once one has been opened. */
+function EntitySheetOnDemand() {
+	const open = useEntitySheet((s) => s.stack.length > 0);
+	const code = useOnDemand(dialogs.entitySheet, open, () => {
+		const { stack, close, open: reopen } = useEntitySheet.getState();
+		const entry = stack[stack.length - 1];
+		close();
+		if (entry) couldNotOpen("the details", () => reopen(entry));
+	});
+	return code ? <code.EntitySheet /> : null;
+}
+
+/** The "Add to playlist" dialog, once it has been opened. */
+function AddToPlaylistOnDemand() {
+	const open = useAddToPlaylist((s) => s.track !== null);
+	const code = useOnDemand(dialogs.addToPlaylist, open, () => {
+		const track = useAddToPlaylist.getState().track;
+		closeAddToPlaylist();
+		if (track) couldNotOpen("“Add to playlist”", () => openAddToPlaylist(track));
+	});
+	return code ? <code.AddToPlaylistDialog /> : null;
+}
+
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
 	// Once the page on screen is ready and the app is idle, fetch the code of the likely next ones.
-	useEffect(() => preloadLikelyPages(window.location.pathname), []);
+	useEffect(() => preloadLikelyPages(window.location.pathname, { also: Object.values(dialogs) }), []);
 	usePreloadPlayer();
 	useShortcuts(() => setShortcutsOpen(true));
 	useDevlogWatchers();
@@ -173,9 +197,9 @@ export function AppShell() {
 				<Toasts />
 				<LiveAnnouncer />
 				<ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-				<EntitySheet />
+				<EntitySheetOnDemand />
 				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}
-				<AddToPlaylistDialog />
+				<AddToPlaylistOnDemand />
 				<ConsentDialog />
 				{immersive ? (
 					<Suspense fallback={null}>
