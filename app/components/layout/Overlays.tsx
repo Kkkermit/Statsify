@@ -86,11 +86,15 @@ export function Toasts() {
 						</span>
 						{/* Toasts quote names from Spotify, which can be one long word. */}
 						<div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-							<p className="text-sm font-semibold text-fg">
-								{t.tone === "error" ? <span className="sr-only">Error: </span> : null}
-								{t.title}
-							</p>
-							{t.description ? <p className="mt-0.5 text-sm text-muted">{t.description}</p> : null}
+							{/* Said again, its words are put back (a new key): the live region reads out
+							    additions only, and the same toast showing longer would say nothing. */}
+							<div key={t.said ?? 0}>
+								<p className="text-sm font-semibold text-fg">
+									{t.tone === "error" ? <span className="sr-only">Error: </span> : null}
+									{t.title}
+								</p>
+								{t.description ? <p className="mt-0.5 text-sm text-muted">{t.description}</p> : null}
+							</div>
 							{t.action ? (
 								<button
 									type="button"

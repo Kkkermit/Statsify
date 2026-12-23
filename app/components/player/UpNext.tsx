@@ -6,6 +6,12 @@ import type { PlaybackState, Track } from "../../spotify/types";
 import { TrackList, TrackListSkeleton } from "../media/TrackList";
 
 /**
+ * Song rows reach into the padding of the card or panel they're in, as lists in dialogs do: their
+ * own padding then lines them up with its title, and a phone's narrow card leaves titles more room.
+ */
+export const IN_PADDING = "-mx-2";
+
+/**
  * What plays next: Spotify's queue, the songs added to it first, then the rest of the playlist or
  * album. Playing one skips to it, so what comes after it plays on as before.
  */
@@ -49,7 +55,9 @@ export function UpNext() {
 	return (
 		<div ref={box} tabIndex={-1} className="rounded-xl">
 			{queue.isPending || (queue.data && !current && !queue.isError) ? (
-				<TrackListSkeleton rows={5} showAlbum={false} />
+				<div className={IN_PADDING}>
+					<TrackListSkeleton rows={5} showAlbum={false} />
+				</div>
 			) : queue.isError ? (
 				<p role="alert" className="text-sm text-muted">
 					Couldn't load the queue right now.{" "}
@@ -62,7 +70,9 @@ export function UpNext() {
 					</button>
 				</p>
 			) : upcoming.length ? (
-				<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} onPlay={play} />
+				<div className={IN_PADDING}>
+					<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} onPlay={play} />
+				</div>
 			) : (
 				<p className="text-sm text-muted">Nothing queued. Add songs from any song's ⋯ menu.</p>
 			)}
