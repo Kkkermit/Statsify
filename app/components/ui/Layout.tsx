@@ -66,7 +66,8 @@ export function Section({
 		<section aria-labelledby={headingId} className={cn("mt-10 first:mt-0 lg:mt-12", className)}>
 			{/* The action goes under the title when the title and its description, each on one line,
 			    don't fit beside it (a phone), rather than squeezing them into a narrow column. A short
-			    title keeps its "See all" beside it. */}
+			    title keeps its "See all" beside it. The link's padding only widens its target, so
+			    wrapped under the title its text starts where the title does. */}
 			<div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 				<div className="min-w-0 flex-auto">
 					<h2 id={headingId} className="text-xl font-bold tracking-tight sm:text-2xl">
@@ -77,7 +78,7 @@ export function Section({
 				{isSectionLink(action) ? (
 					<Link
 						to={action.to}
-						className="group inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:text-fg"
+						className="group -ml-3 inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:text-fg"
 					>
 						{action.label}
 						<ChevronRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />

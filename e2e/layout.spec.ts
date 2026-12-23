@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedDemo } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
@@ -7,6 +7,12 @@ import { mockSpotify } from "./mock-spotify";
  * gutters, a heading's link lines up with the heading, sections and rows of a kind are spaced
  * and set alike, tiles in a row start level, and no focus ring is cut off.
  */
+
+const box = async (locator: Locator) => {
+	const b = await locator.boundingBox();
+	if (!b) throw new Error("not on screen");
+	return b;
+};
 
 /**
  * Everything the page paints (text, images, icons, fields, boxes with a fill or border) that
@@ -96,4 +102,21 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 			await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 			await expect.poll(() => pastGutters(page)).toEqual([]);
 		});
+});
+
+test("on a phone, a See all that wraps under its section's title starts where the title does", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 720 });
+	await seedDemo(page, { motion: "reduced" });
+	await page.goto("/");
+	const section = page.getByRole("region", { name: "Top tracks this month" });
+	const link = section.getByRole("link", { name: "See all" });
+	const [title, linkBox] = await Promise.all([box(section.getByRole("heading", { level: 2 })), box(link)]);
+	expect(linkBox.y).toBeGreaterThan(title.y + title.height);
+	// Its text, not its padding, which only widens the target.
+	const text = await link.evaluate((el) => {
+		const range = document.createRange();
+		range.selectNodeContents(el.firstChild!);
+		return range.getBoundingClientRect().left;
+	});
+	expect(Math.abs(text - title.x)).toBeLessThanOrEqual(1);
 });
