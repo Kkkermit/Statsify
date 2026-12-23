@@ -167,7 +167,8 @@ export default function Search() {
 								) : null}
 							</div>
 						) : (
-							<EmptyState icon={<ListMusic />} title={`No results for “${term}”`}>
+							// It quotes what was typed, which may be one long word.
+							<EmptyState icon={<ListMusic />} title={`No results for “${term}”`} className="[overflow-wrap:anywhere]">
 								Check the spelling or try fewer words.
 							</EmptyState>
 						)}

@@ -314,6 +314,11 @@ test.describe("hostile data", () => {
 		const toast = page.getByText(`Added to “${"W".repeat(100)}”`);
 		await expect(toast).toBeVisible();
 		expect(await toast.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+		// So does a search for one long word that Spotify finds nothing for.
+		await page.goto("/search");
+		await page.getByRole("searchbox", { name: "Search" }).fill("x".repeat(120));
+		await expect(page.getByText(/^No results for/)).toBeVisible();
+		expect(await sideways(), "search").toBeLessThanOrEqual(1);
 		expect(errors).toEqual([]);
 		await context.close();
 	});
