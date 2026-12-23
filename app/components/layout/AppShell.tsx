@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
@@ -11,7 +11,7 @@ import { usePlaybackPolling } from "../../player/polling";
 import { closeQueue, openQueue, useQueueView } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
-import { dialogs, once, preloadLikelyPages } from "../../routes";
+import { dialogs, once, prefetchPage, preloadLikelyPages } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
@@ -48,6 +48,26 @@ function usePreloadPlayer() {
 		else window.addEventListener("load", load, { once: true });
 		return () => window.removeEventListener("load", load);
 	}, []);
+}
+
+/**
+ * The spinner while a page's code loads. React reveals a page that suspended no sooner than 300 ms
+ * after its spinner appeared unless the shell renders again (it throttles Suspense reveals), and
+ * nothing re-renders the shell by itself: it does once the code is here, so the page shows at once.
+ */
+function PageLoading({ onLoaded }: { onLoaded: () => void }) {
+	useEffect(() => {
+		let live = true;
+		void prefetchPage(window.location.pathname).then(() => live && onLoaded());
+		return () => {
+			live = false;
+		};
+	}, [onLoaded]);
+	return (
+		<div className="grid h-[60vh] place-items-center">
+			<Spinner label="Loading page" />
+		</div>
+	);
 }
 
 /** How often recently played is saved while the app runs, visible or in the tray. */
@@ -160,6 +180,7 @@ function QueueOnDemand() {
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
+	const [, showPage] = useReducer((n: number) => n + 1, 0);
 	// Once the page on screen is ready and the app is idle, fetch the code of the likely next ones.
 	useEffect(() => preloadLikelyPages(window.location.pathname, { also: Object.values(dialogs) }), []);
 	usePreloadPlayer();
@@ -188,13 +209,7 @@ export function AppShell() {
 							{/* A scrollbar's room kept always, as the top bar keeps it: pages line up with the bar, scrolling or not.
 							    Scroll padding: a control tabbed to at the top or bottom edge stops short of it, with its focus ring in view. */}
 							<main ref={scrollRef} id="main" tabIndex={-1} className="relative min-h-0 flex-1 scroll-py-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus:outline-none">
-								<Suspense
-									fallback={
-										<div className="grid h-[60vh] place-items-center">
-											<Spinner label="Loading page" />
-										</div>
-									}
-								>
+								<Suspense fallback={<PageLoading onLoaded={showPage} />}>
 									<Outlet />
 								</Suspense>
 							</main>

@@ -19,7 +19,7 @@ import { anyVersion, appStorage, followOtherTabs } from "../../lib/storage";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Button } from "../ui/Button";
 import { Segmented, Select } from "../ui/Controls";
-import { EntityArt } from "./EntitySheet";
+import { EntityArt } from "./EntityArt";
 import { openEntity } from "./sheetStore";
 
 const KIND_LABEL: Record<EntityKind, string> = { track: "Songs", artist: "Artists", album: "Albums" };

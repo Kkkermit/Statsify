@@ -73,6 +73,10 @@ export default defineConfig({
 						{ name: "motion", test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)/ },
 						// Query only: the list virtualiser (also @tanstack) is for the song-list pages, not start-up.
 						{ name: "query", test: /node_modules[\\/]@tanstack[\\/](query-core|react-query)[\\/]/ },
+						// The rest of the code every page starts with, in one file: split by which lazy chunks
+						// also use it, it came as a dozen small ones (a 0.1 KB one too), a round trip each on
+						// a slow connection without HTTP/2.
+						{ name: "app", tags: ["$initial"] },
 					],
 				},
 			},

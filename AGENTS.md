@@ -935,7 +935,9 @@ modules that need context are welcome.
   tests between four jobs with `e2e/shard.ts` (below).
   - `app.spec.ts`: demo mode end to end: every route renders without errors, axe-clean, no
     horizontal scroll, at every size; player, library, import, settings and the skip link;
-    memory, start-up code and background work budgets, and extreme sizes (desktop project only).
+    memory, start-up code and background work budgets, the details sheet's code left out of the
+    pages that open it, the first page shown as soon as its code arrives, and extreme sizes
+    (desktop project only).
   - `real.spec.ts`: the signed-in code path against `mock-spotify.ts` (empty accounts, 5xx, 429
     short and long, offline, a Wi-Fi sign-in page answering instead of Spotify, expired and revoked
     tokens, no Premium, hostile names and links, callback replay, corrupt storage, 10,000-track
@@ -1229,8 +1231,8 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 225 KB (React, router, motion and query vendor chunks); pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 275 KB with its page and the full-screen player (an e2e test fails above 280 KB) |
-| JS heap after visiting every page | about 10 MB browsing inside the app (an e2e test fails above 120 MB)                  |
+| Initial JS (gzip)                 | about 231 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 269 KB in 25 files with its page and the full-screen player (an e2e test fails above 275 KB or 30 files) |
+| JS heap after visiting every page | about 10 MB after garbage collection, browsing inside the app (an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders (an e2e test counts the updates) |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { usePageVisible } from "../../lib/hooks";
 import { jumpingThroughQueue, UP_NEXT_LENGTH, usePlayer } from "../../player/store";
 import { useMyPlaylists, useQueue } from "../../spotify/queries";
 import type { PlaybackState, Track } from "../../spotify/types";
@@ -25,11 +26,13 @@ export function UpNext() {
 	const queue = useQueue(Boolean(uri));
 	const refetch = queue.refetch;
 	const box = useRef<HTMLDivElement>(null);
+	// Nothing is asked while the window is hidden (in the tray all day): once when it shows again.
+	const visible = usePageVisible();
 	// Spotify's queue moves on with every song. A jump shows its song before the skips reach it, and
 	// asks again when they have.
 	useEffect(() => {
-		if (uri && !jumpingThroughQueue()) void refetch();
-	}, [uri, refetch]);
+		if (uri && visible && !jumpingThroughQueue()) void refetch();
+	}, [uri, visible, refetch]);
 
 	// A queue that follows another song (an answer from before the song changed) would count its
 	// skips from the wrong one: until Spotify answers for this song, it's still loading.
@@ -50,13 +53,13 @@ export function UpNext() {
 	const upcoming = (current && data?.upcoming.slice(0, UP_NEXT_LENGTH)) || [];
 	const behind = Boolean(data) && !current && !queue.isFetching && !queue.isError;
 	useEffect(() => {
-		if (!behind || jumpingThroughQueue()) return;
+		if (!behind || !visible || jumpingThroughQueue()) return;
 		const id = window.setTimeout(() => {
 			setAsked({ uri, times: tries + 1 });
 			void refetch();
 		}, 1_000);
 		return () => window.clearTimeout(id);
-	}, [behind, tries, uri, refetch]);
+	}, [behind, visible, tries, uri, refetch]);
 	// Rows are kept by place, so when Spotify's answer moves the songs (one added to the queue ahead
 	// of them, from a row's menu), the control in focus would name another song: it follows its own,
 	// to the nearest row with it. Gone from the list, focus stays put, as in every list.
