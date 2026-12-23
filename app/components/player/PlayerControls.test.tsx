@@ -125,9 +125,10 @@ describe("TransportControls", () => {
 			}),
 		});
 		render(<TransportControls />);
-		for (const name of ["Next", "Shuffle", "Repeat"]) expect(screen.getByRole("button", { name })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
-		expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+		// aria-disabled rather than disabled, which would throw keyboard focus off them.
+		for (const name of ["Next", "Shuffle", "Repeat"]) expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+		expect(screen.getByRole("button", { name: "Previous" })).not.toHaveAttribute("aria-disabled");
+		expect(screen.getByRole("button", { name: "Pause" })).not.toHaveAttribute("aria-disabled");
 	});
 
 	it("greys out everything on a device Spotify lets no app control", () => {
@@ -138,8 +139,9 @@ describe("TransportControls", () => {
 				<VolumeControl />
 			</>,
 		);
-		for (const name of ["Shuffle", "Previous", "Pause", "Next", "Repeat", "Mute"])
-			expect(screen.getByRole("button", { name })).toBeDisabled();
+		for (const name of ["Shuffle", "Previous", "Pause", "Next", "Repeat"])
+			expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+		expect(screen.getByRole("button", { name: "Mute" })).toBeDisabled();
 		expect(screen.getByRole("slider", { name: "Volume" })).toBeDisabled();
 	});
 });

@@ -118,6 +118,40 @@ test("Now Playing shows the song's name and heart without scrolling on a laptop 
 	await expect.poll(async () => (await main.getByRole("img", { name: /cover$/ }).boundingBox())?.width).toBe(448);
 });
 
+test.describe("Now Playing with no song to show", () => {
+	test("nothing playing: the page's heading names it, and focus lands on it", async ({ page }) => {
+		await mockSpotify(page, { empty: true });
+		await page.goto("/");
+		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Now playing" }).click();
+		await expect(page.getByText("Nothing is playing")).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Now playing");
+		await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+	});
+
+	test("a player Spotify won't show says so, with Try again, rather than that nothing plays", async ({ page }) => {
+		await mockSpotify(page);
+		let refused = true;
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player",
+			(route) =>
+				refused
+					? route.fulfill({
+							status: 403,
+							headers: { "access-control-allow-origin": "*" },
+							json: { error: { status: 403, message: "Forbidden" } },
+						})
+					: route.fallback(),
+		);
+		await page.goto("/now-playing");
+		const heading = page.getByRole("heading", { level: 1 });
+		await expect(page.getByRole("alert").filter({ has: heading })).toBeVisible();
+		await expect(page.getByText("Nothing is playing")).toHaveCount(0);
+		refused = false;
+		await page.getByRole("button", { name: "Try again" }).click();
+		await expect(page.getByRole("heading", { level: 1, name: "Track 1" })).toBeVisible();
+	});
+});
+
 test("on a phone a section's button goes under its title instead of squeezing it", async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 667 });
 	await enterDemo(page, "/search?q=the");
@@ -507,6 +541,51 @@ test.describe("Controls Spotify may refuse", () => {
 			.poll(() => lastIndex(log, (r) => r.path.startsWith("/me/player/shuffle?state=true")))
 			.toBeGreaterThan(play);
 		await noErrorToast(page);
+	});
+
+	test("a control Spotify stops allowing keeps keyboard focus, and says why when pressed", async ({ page }) => {
+		await page.clock.install();
+		const log = await mockSpotify(page);
+		// The last song of an album, which Spotify then says it can't skip from.
+		let refused = false;
+		const song = {
+			type: "track",
+			id: "track0",
+			name: "Track 1",
+			uri: "spotify:track:track0",
+			duration_ms: 200_000,
+			artists: [{ id: "artist0", name: "Artist 1", uri: "spotify:artist:artist0" }],
+			album: { id: "album0", name: "Album 1", uri: "spotify:album:album0", images: [] },
+		};
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player",
+			(route) =>
+				route.request().method() !== "GET"
+					? route.fallback()
+					: route.fulfill({
+							headers: { "access-control-allow-origin": "*" },
+							json: {
+								device: { id: "d1", name: "Test PC", type: "Computer", is_active: true, is_restricted: false, volume_percent: 50, supports_volume: true },
+								is_playing: false,
+								progress_ms: 30_000,
+								shuffle_state: false,
+								repeat_state: "off",
+								item: song,
+								context: null,
+								actions: { disallows: refused ? { skipping_next: true } : {} },
+							},
+						}),
+		);
+		await page.goto("/");
+		await expect(player(page).getByText("Track 1", { exact: true }).filter({ visible: true })).toBeVisible();
+		await button(page, "Next").focus();
+		refused = true;
+		await page.clock.runFor(5_000);
+		await expect(button(page, "Next")).toBeDisabled();
+		await expect(button(page, "Next")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page.getByText("Spotify doesn't allow skipping right now")).toBeAttached();
+		expect(log.requests.filter((r) => r.path.startsWith("/me/player/next"))).toEqual([]);
 	});
 
 	test("a podcast episode can't be shuffled or repeated, and leads to no album or artist page", async ({ page }) => {

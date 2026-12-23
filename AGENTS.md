@@ -380,7 +380,11 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   polls still reporting the old position are ignored for 3 s. Play/Pause, Next or Previous acting
   on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
   1.5 s. Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
-  first and shuffles it after.
+  first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
+  goes back a song (the position on show is the old song's). A failed look at the player is kept
+  (`error`), so Now Playing and the Queue panel show it with Try again rather than "Nothing is
+  playing". Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
+  keeps focus.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
   greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
   device shows one notice instead of an error per press. Previous starts the song again past 3 s

@@ -95,10 +95,12 @@ export interface TrackRowProps {
 	popularity?: boolean;
 	rowIndex?: number;
 	markPlaying?: boolean;
+	/** A tap or click anywhere on the row plays it (Up next), not only its Play button. */
+	tapToPlay?: boolean;
 }
 
 /** One track in a list. The number becomes a play button on hover/focus. */
-export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true }: TrackRowProps) {
+export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true, tapToPlay = false }: TrackRowProps) {
 	const current = usePlayer((s) => markPlaying && s.state?.item?.uri === track.uri && Boolean(track.uri));
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const togglePlay = usePlayer((s) => s.togglePlay);
@@ -115,10 +117,20 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			// A double-click on the Play button is one press, which its first click made: a second
 			// would play the song again, or in Up next, the song after it.
 			onDoubleClick={(e) => {
-				if (!playButton.current?.contains(e.target as Node)) onPlay(track);
+				if (!tapToPlay && !playButton.current?.contains(e.target as Node)) onPlay(track);
 			}}
+			// Its links, buttons and menu keep their own jobs; a second click of a double-click is
+			// the same press.
+			onClick={
+				tapToPlay
+					? (e) => {
+							if (e.detail <= 1 && !(e.target as Element).closest("button, a, input, [role='menuitem']")) onPlay(track);
+						}
+					: undefined
+			}
 			className={cn(
 				"group grid h-16 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
+				tapToPlay && "cursor-pointer",
 				showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
 				extra !== undefined && showAlbum && "@4xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_8rem_auto]",
 				extra !== undefined && !showAlbum && "@lg:grid-cols-[2.5rem_minmax(0,1fr)_8rem_auto]",

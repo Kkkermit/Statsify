@@ -46,7 +46,7 @@ export function PlayPauseButton({ size = "md", shortcuts = true }: ControlsProps
 	const toggle = usePlayer((s) => s.togglePlay);
 	const keys = useKeyShortcuts();
 	return (
-		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} disabled={!allowed} onClick={() => void toggle()} aria-keyshortcuts={shortcuts ? keys("Space") : undefined}>
+		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} aria-disabled={!allowed || undefined} onClick={() => void toggle()} aria-keyshortcuts={shortcuts ? keys("Space") : undefined}>
 			{playing ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 translate-x-px fill-current" />}
 		</IconButton>
 	);
@@ -57,6 +57,8 @@ export function TransportControls({ size = "md", shortcuts = true }: ControlsPro
 	const repeat = usePlayer((s) => s.state?.repeat ?? "off");
 	// Greyed out where Spotify says it would refuse, as in its own apps (skipping during an ad,
 	// shuffle and repeat on a podcast). Previous can still start the song again, which is a seek.
+	// `aria-disabled`, not `disabled`: Spotify can start refusing one with focus on it (the last song
+	// of a list), and a disabled button drops focus. A press then sends nothing (see the store).
 	const can = usePlayer(
 		useShallow((s) => ({
 			shuffle: canControl(s.state, "shuffle"),
@@ -78,17 +80,17 @@ export function TransportControls({ size = "md", shortcuts = true }: ControlsPro
 				aria-pressed={shuffle}
 				active={shuffle}
 				size={size}
-				disabled={!can.shuffle}
+				aria-disabled={!can.shuffle || undefined}
 				onClick={() => void p.toggleShuffle()}
 				aria-keyshortcuts={keys("S")}
 			>
 				<Shuffle aria-hidden className={icon} />
 			</IconButton>
-			<IconButton label="Previous" size={size} disabled={!can.previous} onClick={() => void p.previous()} aria-keyshortcuts={keys("Shift+ArrowLeft")}>
+			<IconButton label="Previous" size={size} aria-disabled={!can.previous || undefined} onClick={() => void p.previous()} aria-keyshortcuts={keys("Shift+ArrowLeft")}>
 				<SkipBack aria-hidden className={cn(icon, "fill-current")} />
 			</IconButton>
 			<PlayPauseButton size={size} shortcuts={shortcuts} />
-			<IconButton label="Next" size={size} disabled={!can.next} onClick={() => void p.next()} aria-keyshortcuts={keys("Shift+ArrowRight")}>
+			<IconButton label="Next" size={size} aria-disabled={!can.next || undefined} onClick={() => void p.next()} aria-keyshortcuts={keys("Shift+ArrowRight")}>
 				<SkipForward aria-hidden className={cn(icon, "fill-current")} />
 			</IconButton>
 			<IconButton
@@ -100,7 +102,7 @@ export function TransportControls({ size = "md", shortcuts = true }: ControlsPro
 				aria-pressed={repeat !== "off"}
 				active={repeat !== "off"}
 				size={size}
-				disabled={!can.repeat}
+				aria-disabled={!can.repeat || undefined}
 				onClick={() => void p.cycleRepeat()}
 				aria-keyshortcuts={keys("R")}
 			>

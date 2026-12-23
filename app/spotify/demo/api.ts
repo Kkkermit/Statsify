@@ -456,13 +456,26 @@ function addDemoItems(id: string, b: Raw): Raw {
 	return { snapshot_id: `${id}-${p.trackIds.length}` };
 }
 
+/** Settles when the last command sent has been carried out. */
+let lastCommand: Promise<unknown> = Promise.resolve();
+
 export async function demoRequest<T>(fullPath: string, method: string, body?: unknown): Promise<T> {
-	await latency();
 	const url = new URL(fullPath, "https://demo.local/v1");
 	const path = url.pathname.replace(/^\/v1/, "");
 	const seg = path.split("/").filter(Boolean);
-	if (method === "GET" && path === "/me/player/recently-played") return (await recentlyPlayed(Number(url.searchParams.get("limit") ?? 20))) as T;
-	if (method === "GET") return demoGet(url, path, seg) as T;
+	if (method === "GET") {
+		await latency();
+		if (path === "/me/player/recently-played") return (await recentlyPlayed(Number(url.searchParams.get("limit") ?? 20))) as T;
+		return demoGet(url, path, seg) as T;
+	}
+	// Carried out in the order sent, as by a device: Repeat pressed twice in quick succession ends
+	// where the second press put it.
+	const turn = lastCommand.then(() => latency()).then(() => command<T>(url, path, seg, method, body));
+	lastCommand = turn.catch(() => undefined);
+	return turn;
+}
+
+function command<T>(url: URL, path: string, seg: string[], method: string, body?: unknown): T {
 	const b: Raw = body ?? {};
 	if (method === "POST" && path === "/me/playlists") return createDemoPlaylist(b) as T;
 	if (method === "POST" && seg[0] === "playlists" && seg.length === 3 && (seg[2] === "items" || seg[2] === "tracks")) return addDemoItems(seg[1], b) as T;

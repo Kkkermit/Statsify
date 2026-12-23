@@ -32,6 +32,8 @@ interface PlayerStore {
 	webPlayerError: string | null;
 	/** The Spotify app is being started in the background (desktop). */
 	launching: boolean;
+	/** Why the last look at the player failed, until one succeeds. */
+	error: unknown;
 	refresh: () => Promise<void>;
 	/** A routine poll: skipped while another look at the player is still waiting for Spotify. */
 	poll: () => Promise<void>;
@@ -375,6 +377,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		webPlayerStatus: "off",
 		webPlayerError: null,
 		launching: false,
+		error: null,
 
 		refresh: async () => {
 			const gen = generation;
@@ -406,10 +409,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					const after = liveProgress(next, lastPollAt);
 					if (before > after && before - after < HOLD_MS) held.set(next, before);
 				}
-				set({ state: next, loaded: true, issue: get().issue === "offline" ? null : get().issue });
+				set({ state: next, loaded: true, error: null, issue: get().issue === "offline" ? null : get().issue });
 			} catch (err) {
 				if (gen !== generation) return;
-				set({ loaded: true });
+				set({ loaded: true, error: err });
 				if (err instanceof SpotifyError && err.code === "network") set({ issue: "offline" });
 			} finally {
 				pollsOut.delete(seq);
@@ -682,7 +685,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			pollBeforeSkip = -1;
 			refreshTimers.forEach((t) => window.clearTimeout(t));
 			refreshTimers = [];
-			set({ state: null, devices: [], issue: null, loaded: false, webDeviceId: null, webPlayerStatus: "off", webPlayerError: null, launching: false });
+			set({ state: null, devices: [], issue: null, loaded: false, webDeviceId: null, webPlayerStatus: "off", webPlayerError: null, launching: false, error: null });
 		},
 	};
 });

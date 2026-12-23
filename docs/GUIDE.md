@@ -44,8 +44,9 @@ To turn this off: **Settings → Stats & playback → Start Spotify in the backg
 - **Statsify in the tray too:** *Settings → Stats & playback → Keep running in the tray* lets you
   close Statsify's window and keep the play/pause/next controls in the tray. On a Mac it's *Keep
   running in the menu bar*, and the Dock icon brings the window back too.
-- **Previous** goes back a song in the first few seconds of one; later, or on the first song of a
-  playlist, it starts the song again, as in Spotify's own apps.
+- **Previous** goes back a song in the first few seconds of one (a song you skipped partway picks
+  up where it stopped, with **Start over**); later, or on the first song of a playlist, it starts
+  the song again, as in Spotify's own apps.
 - **Up next and the queue:** **Queue** in the player bar (on a tablet or computer) shows the song
   playing, where it's playing from, and what plays next: songs you added with **⋯ → Add to queue**
   first, then the rest of the playlist or album. Choose a song there to skip straight to it; the

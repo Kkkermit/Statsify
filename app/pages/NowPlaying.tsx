@@ -10,7 +10,7 @@ import { DevicesDialog } from "../components/player/DevicesDialog";
 import { PlayingFrom, UpNext } from "../components/player/UpNext";
 import { DeviceIcon, ProgressBar, TransportControls, VolumeControl } from "../components/player/PlayerControls";
 import { Button, IconButton } from "../components/ui/Button";
-import { EmptyState, Spinner } from "../components/ui/Feedback";
+import { EmptyState, ErrorState, Spinner } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
 import { useKeyShortcuts } from "../components/ui/tips";
 import { useLyrics } from "../lyrics/useLyrics";
@@ -56,6 +56,8 @@ export default function NowPlaying() {
 	const context = usePlayer((s) => s.state?.context);
 	const device = usePlayer((s) => s.state?.device);
 	const loaded = usePlayer((s) => s.loaded);
+	const failure = usePlayer((s) => s.error);
+	const refresh = usePlayer((s) => s.refresh);
 	const playTracks = usePlayer((s) => s.playTracks);
 	const top = useTopTracks("short_term");
 	const preview = usePreview((s) => s.open);
@@ -75,9 +77,21 @@ export default function NowPlaying() {
 		);
 	}
 
+	// Spotify didn't say what's playing: "Nothing is playing" would be a guess too.
+	if (!track && failure) {
+		return (
+			<Page title="Now playing">
+				<ErrorState pageHeading error={failure} onRetry={() => void refresh()} />
+			</Page>
+		);
+	}
+
 	if (!track) {
 		return (
 			<Page title="Now playing">
+				<h1 tabIndex={-1} data-page-heading className="sr-only">
+					Now playing
+				</h1>
 				<EmptyState
 					icon={<Disc3 />}
 					title="Nothing is playing"

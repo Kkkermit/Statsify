@@ -76,7 +76,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 			aria-label={label}
 			data-tip={label}
 			className={cn(
-				"relative inline-grid place-items-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-90 disabled:opacity-40 disabled:active:scale-100",
+				"relative inline-grid place-items-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-90 disabled:opacity-40 disabled:active:scale-100 aria-disabled:opacity-40 aria-disabled:active:scale-100",
 				iconSizes[size],
 				tone === "solid"
 					? "bg-fg text-canvas hover:scale-105"

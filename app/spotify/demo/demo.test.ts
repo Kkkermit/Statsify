@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
 import { enterDemo, signOut } from "../auth";
 import * as api from "../endpoints";
@@ -54,6 +54,15 @@ describe("demo mode (mock Spotify API)", () => {
 		await p.seek(30_000);
 		await usePlayer.getState().refresh();
 		expect(usePlayer.getState().state!.progressMs).toBeGreaterThanOrEqual(30_000);
+	});
+
+	it("carries out commands in the order they were sent, however long each takes to arrive", async () => {
+		// Repeat pressed twice in quick succession, to one track and then off; the first command
+		// is the slower on its way.
+		vi.spyOn(Math, "random").mockReturnValueOnce(1).mockReturnValueOnce(0);
+		await Promise.all([demoRequest("/me/player/repeat?state=track", "PUT"), demoRequest("/me/player/repeat?state=off", "PUT")]);
+		vi.restoreAllMocks();
+		expect((await api.getPlaybackState())?.repeat).toBe("off");
 	});
 
 	it("plays a whole playlist context from a chosen track", async () => {

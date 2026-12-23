@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { jumpingThroughQueue, UP_NEXT_LENGTH, usePlayer } from "../../player/store";
 import { useMyPlaylists, useQueue } from "../../spotify/queries";
@@ -57,6 +57,18 @@ export function UpNext() {
 		}, 1_000);
 		return () => window.clearTimeout(id);
 	}, [behind, tries, uri, refetch]);
+	// Rows are kept by place, so when Spotify's answer moves the songs (one added to the queue ahead
+	// of them, from a row's menu), the control in focus would name another song: it follows its own,
+	// to the nearest row with it. Gone from the list, focus stays put, as in every list.
+	const focused = useRef<Focused | null>(null);
+	useLayoutEffect(() => {
+		const active = document.activeElement;
+		if (!box.current || !active || !box.current.contains(active)) return;
+		// A jump moves focus itself (see play).
+		const moved = jumpingThroughQueue() ? undefined : ownRow(box.current, active, focused.current);
+		if (moved) return moved.focus();
+		focused.current = describe(box.current, active);
+	}, [data]);
 	// The row's own song object, so a song queued twice plays from the row that was chosen.
 	const play = (track: Track) => {
 		const position = upcoming.indexOf(track);
@@ -72,7 +84,12 @@ export function UpNext() {
 	};
 
 	return (
-		<div ref={box} tabIndex={-1} className="rounded-xl">
+		<div
+			ref={box}
+			tabIndex={-1}
+			className="rounded-xl"
+			onFocus={(e) => (focused.current = describe(e.currentTarget, e.target))}
+		>
 			{queue.isPending || (data && !current && !queue.isError) ? (
 				<div className={IN_PADDING}>
 					<TrackListSkeleton rows={5} showAlbum={false} />
@@ -90,13 +107,37 @@ export function UpNext() {
 				</p>
 			) : upcoming.length ? (
 				<div className={IN_PADDING}>
-					<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} onPlay={play} />
+					<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} tapToPlay onPlay={play} />
 				</div>
 			) : (
 				<p className="text-sm text-muted">Nothing queued. Add songs from any song's ⋯ menu.</p>
 			)}
 		</div>
 	);
+}
+
+/** A control in focus in Up next: its name (which names its song) and its row. */
+interface Focused {
+	label: string;
+	row: number;
+}
+
+const rowOf = (box: Element, el: Element) =>
+	Array.from(box.querySelectorAll('[role="row"]')).findIndex((row) => row.contains(el));
+
+function describe(box: Element, el: Element): Focused | null {
+	const label = el.getAttribute("aria-label");
+	return label ? { label, row: rowOf(box, el) } : null;
+}
+
+/** The control that was in focus, on the row nearest its old one, if its song has moved. */
+function ownRow(box: Element, active: Element, last: Focused | null): HTMLElement | undefined {
+	if (!last || active.getAttribute("aria-label") === last.label) return undefined;
+	const distance = (el: Element) => Math.abs(rowOf(box, el) - last.row);
+	const same = Array.from(box.querySelectorAll<HTMLElement>("[aria-label]")).filter(
+		(el) => el.getAttribute("aria-label") === last.label,
+	);
+	return same.sort((a, b) => distance(a) - distance(b) || rowOf(box, b) - rowOf(box, a))[0];
 }
 
 /** Where the music comes from, when Statsify can name it without asking Spotify. */

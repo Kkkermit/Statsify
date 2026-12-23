@@ -390,11 +390,15 @@ test("the tray's Play/Pause after a while in the tray does what is heard, not wh
 	const desktop = await fakeDesktop(page);
 	const log = await mockSpotify(page);
 	await page.goto("/");
+	const looks = () => log.requests.filter((r) => r.method === "GET" && r.path.startsWith("/me/player?")).length;
+	// One look at the player as the app starts.
+	await expect.poll(looks).toBe(1);
 	const player = page.getByRole("region", { name: "Player" });
 	await player.getByRole("button", { name: "Play", exact: true }).click();
 	await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 	await page.clock.runFor(2_000);
-	const looks = () => log.requests.filter((r) => r.method === "GET" && r.path.startsWith("/me/player?")).length;
+	// And two to see the press took, both on their way before the window hides.
+	await expect.poll(looks).toBe(3);
 	const before = looks();
 	// Into the tray: the window is hidden and polls every 30 s. It looks once on the way.
 	await page.evaluate(() => {
