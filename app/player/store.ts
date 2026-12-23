@@ -9,6 +9,7 @@ import { create } from "zustand";
 import { errorMessage } from "../lib/errors";
 import { announce, toast, useToasts } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
+import { useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
 import type { Device, PlaybackState, PlayerAction, RepeatState, Track } from "../spotify/types";
@@ -61,15 +62,25 @@ const REPEAT_CYCLE: RepeatState[] = ["off", "context", "track"];
 /** Past this far into a song, Previous starts it again rather than going back a song. */
 const RESTART_AFTER_MS = 3_000;
 
+/**
+ * A snapshot older than this (the window has been in the tray, polled every 30 s) is looked at
+ * again before a press that depends on it: Play/Pause there must do what is heard, not what was.
+ */
+const STALE_MS = 10_000;
+/** How long such a press waits for that look before it acts on what it has. */
+const FRESHEN_WAIT_MS = 1_500;
+
 let refreshTimers: number[] = [];
 /** Presses that wait for Spotify to start share that start; only the latest one carries on. */
 let launchWaiter = 0;
-/** Bumped by resetAll (session change): results from an older session are dropped. */
+/** Bumped on every change of session: results from an older session are dropped. */
 let generation = 0;
 /** When the user last changed playback locally; polls started earlier are stale. */
 let lastLocalChange = 0;
 let pollSeq = 0;
 let lastAppliedPoll = 0;
+/** When a poll's answer was last shown. */
+let lastPollAt = 0;
 /** Polls still waiting for Spotify to answer (this session's). */
 const pollsOut = new Set<number>();
 /**
@@ -84,6 +95,15 @@ let resumeFallback: ((state: PlaybackState | null) => Omit<api.PlayRequest, "dev
 export function setResumeFallback(fn: typeof resumeFallback): void {
 	resumeFallback = fn;
 }
+
+/**
+ * The auth store's session changes as soon as someone signs out or in; the reset of this store
+ * follows a render later. Counting it here drops a command's late result (or its error toast) at
+ * once, not after the next account's first poll.
+ */
+useAuth.subscribe((s, prev) => {
+	if (s.session !== prev.session) generation++;
+});
 
 /**
  * Whether Spotify would accept `action` now: it isn't one Spotify disallows at the moment, and the
@@ -271,6 +291,14 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		};
 	}
 
+	/** Look at the player again first if what it shows is out of date (see STALE_MS), unless offline. */
+	async function freshen(): Promise<void> {
+		if (!get().loaded || get().issue === "offline" || Date.now() - lastPollAt < STALE_MS) return;
+		let timer = 0;
+		await Promise.race([get().refresh(), new Promise<void>((resolve) => (timer = window.setTimeout(resolve, FRESHEN_WAIT_MS)))]);
+		window.clearTimeout(timer);
+	}
+
 	return {
 		state: null,
 		devices: [],
@@ -303,6 +331,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					else pendingSeek = null;
 				}
 				lastAppliedPoll = seq;
+				lastPollAt = Date.now();
 				set({ state: reuseUnchanged(get().state, state), loaded: true, issue: get().issue === "offline" ? null : get().issue });
 			} catch (err) {
 				if (gen !== generation) return;
@@ -325,6 +354,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		togglePlay: async () => {
+			await freshen();
 			const s = get().state;
 			if (!canControl(s)) return;
 			const playing = Boolean(s?.isPlaying);
@@ -343,11 +373,13 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		next: async () => {
+			await freshen();
 			if (!canControl(get().state, "next")) return announce("Spotify doesn't allow skipping right now");
 			if (await withDevice((deviceId) => api.next(deviceId), { autostart: true })) scheduleRefresh(get);
 		},
 
 		previous: async () => {
+			await freshen();
 			const s = get().state;
 			// As in Spotify's own apps: a few seconds in, or with no song before this one, Previous
 			// starts the song again (Spotify refuses a skip back from the first song of a playlist).
@@ -507,6 +539,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		resetAll: () => {
 			generation++;
 			lastLocalChange = 0;
+			lastPollAt = 0;
 			pollsOut.clear();
 			pendingSeek = null;
 			refreshTimers.forEach((t) => window.clearTimeout(t));

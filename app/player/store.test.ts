@@ -25,6 +25,7 @@ vi.mock("../lib/platform", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { SpotifyError } = await import("../spotify/client");
+const { useAuth } = await import("../spotify/auth");
 const { useToasts } = await import("../lib/notify");
 const { usePlayer } = await import("./store");
 
@@ -172,6 +173,46 @@ describe("a change Spotify refused", () => {
 		vi.mocked(api.next).mockRejectedValueOnce(new SpotifyError("API rate limit exceeded", 429, "rate_limited"));
 		await usePlayer.getState().next();
 		expect(toasts()).toEqual(["Spotify asked us to slow down"]);
+	});
+});
+
+describe("a session change while a command is out", () => {
+	it("drops its refusal: no toast, and the next account's player is left alone", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		const answer = later();
+		vi.mocked(api.setShuffle).mockReturnValueOnce(answer.promise);
+		const pressed = usePlayer.getState().toggleShuffle();
+		// Signed out: the auth store moves on at once; this store is reset a render later.
+		useAuth.setState({ session: useAuth.getState().session + 1 });
+		usePlayer.setState({ state: snapshot(5_000, { shuffle: true }) });
+		answer.reject(new SpotifyError("Service unavailable", 503, "server"));
+		await pressed;
+		expect(toasts()).toEqual([]);
+		expect(usePlayer.getState().state?.shuffle).toBe(true);
+		expect(api.getPlaybackState).not.toHaveBeenCalled();
+	});
+});
+
+describe("a press on a view that is out of date", () => {
+	it("looks at the player again first when the last look is old (the tray)", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
+		await usePlayer.getState().refresh();
+		// Paused on a phone; the window, in the tray, polls every 30 s.
+		await vi.advanceTimersByTimeAsync(15_000);
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000, { isPlaying: false }));
+		await usePlayer.getState().togglePlay();
+		expect(api.pause).not.toHaveBeenCalled();
+		expect(api.play).toHaveBeenCalledTimes(1);
+		expect(usePlayer.getState().state?.isPlaying).toBe(true);
+	});
+
+	it("doesn't wait for that look when the view is current", async () => {
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().togglePlay();
+		expect(api.getPlaybackState).toHaveBeenCalledTimes(1);
+		expect(api.pause).toHaveBeenCalledTimes(1);
 	});
 });
 
