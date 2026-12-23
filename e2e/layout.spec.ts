@@ -161,4 +161,16 @@ test.describe("settings", () => {
 		// The explanation sits under the name, above the slider, as it does in every other row.
 		expect(hint.y).toBeLessThan((await box(page.getByRole("slider", { name: "Interface size" }))).y);
 	});
+
+	test("on a phone, theme previews in a row start level however long their names", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 720 });
+		await seedDemo(page, { motion: "reduced" });
+		await page.goto("/settings");
+		const themes = page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio");
+		await expect(themes).toHaveCount(6);
+		const tops = await themes.evaluateAll((els) =>
+			els.map((el) => Math.round(el.firstElementChild!.getBoundingClientRect().top - el.getBoundingClientRect().top)),
+		);
+		expect(new Set(tops).size).toBe(1);
+	});
 });

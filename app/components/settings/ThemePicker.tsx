@@ -42,7 +42,7 @@ export function ThemePicker() {
 							tabIndex={selected ? 0 : -1}
 							onClick={() => set("theme", t.id)}
 							className={cn(
-								"group relative rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5",
+								"group relative flex flex-col rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5",
 								selected ? "border-accent-text ring-2 ring-accent/40" : "border-line-strong hover:border-fg",
 							)}
 						>
