@@ -6,7 +6,7 @@ import { storageInfo } from "../../history/storage";
 import { useHistory } from "../../history/store";
 import { cn } from "../../lib/cn";
 import { clearDevlog, devlogVersion, getDevlog, redactUrl, subscribeDevlog, useDevlogUI, withoutHome, type DevlogTab, type LogEntry, type LogKind } from "../../lib/devlog";
-import { formatNumber } from "../../lib/format";
+import { formatNumber, pluralize } from "../../lib/format";
 import { appInfo, IS_DESKTOP } from "../../lib/platform";
 import { openDevTools } from "./devtools";
 import { usePlayer } from "../../player/store";
@@ -124,7 +124,7 @@ function useSystemInfo() {
 				Online: String(navigator.onLine),
 				"JS memory": mem ? `${Math.round(mem.usedJSHeapSize / 1_048_576)} MB` : "n/a",
 				"Browser storage": estimate?.usage != null ? `${Math.round(estimate.usage / 1_048_576)} MB used` : "n/a",
-				"History database": storage ? `${withoutHome(storage.path)} ·${formatNumber(storage.plays)} plays · ${Math.round(storage.bytes / 1024)} KB` : IS_DESKTOP ? "unavailable" : "browser storage",
+				"History database": storage ? `${withoutHome(storage.path)} · ${pluralize(storage.plays, "play")} · ${Math.round(storage.bytes / 1024)} KB` : IS_DESKTOP ? "unavailable" : "browser storage",
 			});
 		})();
 		return () => {
@@ -133,7 +133,7 @@ function useSystemInfo() {
 	}, []);
 	const live: Record<string, string> = {
 		Session: auth,
-		"Listening history": dataset ? `${historyStatus} · ${formatNumber(dataset.ts.length)} plays · ${dataset.sources.map((s) => s.kind).join(", ") || "no sources"}${dataset.podcasts ? ` · ${dataset.podcasts.plays.length} podcast plays` : ""}` : historyStatus,
+		"Listening history": dataset ? `${historyStatus} · ${pluralize(dataset.ts.length, "play")} · ${dataset.sources.map((s) => s.kind).join(", ") || "no sources"}${dataset.podcasts ? ` · ${pluralize(dataset.podcasts.plays.length, "podcast play")}` : ""}` : historyStatus,
 		// The device's kind, not its name: devices are named after their owners ("Sam's iPhone").
 		Player: playerState ? `${playerState.isPlaying ? "playing" : "paused"} · ${playerState.item?.name ?? "nothing"} · ${playerState.device ? `on a ${playerState.device.type.toLowerCase()}` : "no device"}` : loaded ? "nothing playing" : "not loaded",
 		"Player problem": issue ?? "none",
