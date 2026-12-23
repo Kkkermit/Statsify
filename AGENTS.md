@@ -389,7 +389,10 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   song from it (`playFromQueue`) skips to it, as Spotify's own queue does, so the songs after it
   and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
   one at a time, shows the song at once, drops polls until the skips are done, and ignores another
-  press meanwhile. `PlayingFrom` names the context (a playlist of the user's, Liked Songs, the
+  press meanwhile; a queue Spotify answered for another song (`Queue.currentUri`) shows as loading
+  until it catches up, and adding to the queue or shuffling waits for a jump. A row's Play button
+  ignores the second click of a double-click (the row's double-click plays it once). `PlayingFrom`
+  names the context (a playlist of the user's, Liked Songs, the
   album or artist) without asking Spotify. The player bar's Queue button (tablet and up) opens the
   Queue panel (song playing, controls, Up next; loaded on first open, `dialogs.queue`); phones
   use Now Playing's Up next card. The demo shuffles a list once when shuffle is turned on, so its
@@ -853,8 +856,8 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   hovered or focused, and sit in one polite live region (no live roles of their own).
 - **Modal dialogs** (`ui/Dialog.tsx`, the only way to open one) sit in the browser's top layer and
   make the rest of the page inert: app-wide layers draw inside the open dialog meanwhile (toasts
-  through `useTopDialog()` in `ui/openDialogs.ts`, tooltips inside their control's dialog, the
-  right-click menu). Use the same for any new layer; a portal to `document.body` would be hidden
+  through `useTopDialog()` in `ui/openDialogs.ts`, tooltips and `Menu` popovers inside their
+  control's dialog, the right-click menu). Use the same for any new layer; a portal to `document.body` would be hidden
   under the dialog. A dialog's buttons go in `DialogActions` (they wrap on a 320 px phone, with
   the same space above them in every dialog); a field that should have focus when its dialog
   opens takes `data-autofocus` (React's `autoFocus` runs before the dialog opens, and opening
@@ -943,9 +946,10 @@ modules that need context are welcome.
     labels, the red button hiding (in full screen, once out of it) or closing the window by "Keep
     running in the menu bar", no window materials. How the real frame looks needs a Mac.
   - `queue.spec.ts`: Up next and the Queue panel against a fake queue: playing a song from it skips
-    to it and the playlist plays on, songs added play next, a double-click jumps once, keyboard
-    and axe, links closing the panel, nothing playing, a queue that won't load, a skip that fails
-    partway, Now Playing's card at every size, and the demo's shuffled order.
+    to it and the playlist plays on, songs added play next, a double-click jumps once, song menus
+    and previews from the panel, focus kept in it, keyboard and axe, links closing the panel,
+    session changes, nothing playing, a queue that won't load, a skip that fails partway, Now
+    Playing's card at every size, and the demo's shuffled order.
   - `library-actions.spec.ts`: liking from the player bar and from a song's menu, adding to an
     existing playlist and to a new one, the duplicate question, missing permissions (before
     trying and from Spotify's 403), and that list rows don't each ask Spotify; demo and fake.

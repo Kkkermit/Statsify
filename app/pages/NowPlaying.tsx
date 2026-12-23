@@ -52,7 +52,6 @@ function LyricsCard({ track }: { track: Track }) {
 
 export default function NowPlaying() {
 	const track = usePlayer((s) => s.state?.item);
-	const state = usePlayer((s) => s.state);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const context = usePlayer((s) => s.state?.context);
 	const device = usePlayer((s) => s.state?.device);
@@ -174,7 +173,7 @@ export default function NowPlaying() {
 						<h2 id="queue-heading" className="flex items-center gap-2 text-xl font-bold">
 							<ListMusic aria-hidden className="size-5 text-accent-text" /> Up next
 						</h2>
-						{state ? <PlayingFrom state={state} /> : null}
+						<PlayingFrom context={context ?? null} item={track ?? null} />
 					</div>
 					<div className="mt-4">
 						<UpNext />
