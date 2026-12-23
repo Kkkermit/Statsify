@@ -129,7 +129,27 @@ function stripAlbum(album: Raw) {
 	return rest;
 }
 
-function recentlyPlayed(limit: number) {
+/**
+ * The demo history's latest plays of 30 s or more (those are the plays Spotify lists), newest
+ * first, so Recently played agrees with Streams, Insights and the saved log. Made-up plays stand in
+ * only if that history can't be had.
+ */
+async function recentlyPlayed(limit: number) {
+	const { useHistory } = await import("../../history/store");
+	await useHistory.getState().load("demo");
+	const ds = useHistory.getState().dataset;
+	if (ds?.owner !== "demo") return madeUpRecentlyPlayed(limit);
+	const items: Raw[] = [];
+	for (let i = ds.ts.length - 1; i >= 0 && items.length < limit; i--) {
+		if (ds.ms[i] < 30_000) continue;
+		const id = ds.tracks[ds.track[i]].u?.split(":")[2];
+		const track = id ? trackById(id) : undefined;
+		if (track) items.push({ track, played_at: new Date(ds.ts[i]).toISOString(), context: null });
+	}
+	return { items, next: null, cursors: { after: String(Date.now()) } };
+}
+
+function madeUpRecentlyPlayed(limit: number) {
 	const cat = demoCatalog();
 	const rng = mulberry32(Math.floor(Date.now() / 3_600_000));
 	const pool = cat.top.short_term.tracks.slice(0, 40).concat(cat.top.medium_term.tracks.slice(0, 20));
@@ -160,7 +180,6 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 		if (path.endsWith("tracks")) return { items: cat.top[range].tracks.slice(0, limit).map(trackById) };
 		return { items: cat.top[range].artists.slice(0, limit).map(artistById) };
 	}
-	if (path === "/me/player/recently-played") return recentlyPlayed(Number(url.searchParams.get("limit") ?? 20));
 	if (path === "/me/playlists") return page(cat.playlists.map((p) => p.meta), url, "/me/playlists");
 	if (seg[0] === "playlists" && seg.length === 2) return playlistById(seg[1]).meta;
 	if (seg[0] === "playlists" && (seg[2] === "items" || seg[2] === "tracks")) {
@@ -407,6 +426,7 @@ export async function demoRequest<T>(fullPath: string, method: string, body?: un
 	const url = new URL(fullPath, "https://demo.local/v1");
 	const path = url.pathname.replace(/^\/v1/, "");
 	const seg = path.split("/").filter(Boolean);
+	if (method === "GET" && path === "/me/player/recently-played") return (await recentlyPlayed(Number(url.searchParams.get("limit") ?? 20))) as T;
 	if (method === "GET") return demoGet(url, path, seg) as T;
 	const b: Raw = body ?? {};
 	if (method === "POST" && path === "/me/playlists") return createDemoPlaylist(b) as T;
