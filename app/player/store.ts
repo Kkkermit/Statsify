@@ -264,7 +264,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		if (code === "premium_required") set({ issue: "premium" });
 		else if (code === "no_active_device") set({ issue: "no_device" });
 		else if (code === "network") set({ issue: "offline" });
-		else if (code === "rate_limited" || code === "not_found") {
+		else if (code === "rate_limited") {
 			const { title, detail } = errorMessage(err);
 			errorToast(title, detail);
 		} else if (err instanceof SpotifyError) errorToast("Spotify couldn't do that", err.message);
@@ -446,16 +446,22 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		transfer: async (deviceId, playNow = true, name) => {
 			const gen = generation;
 			lastLocalChange = Date.now();
+			const label = name ?? get().devices.find((d) => d.id === deviceId)?.name;
 			try {
 				await api.transferPlayback(deviceId, playNow);
 				if (gen !== generation) return false;
 				lastLocalChange = Date.now();
 				set({ issue: null });
-				const label = name ?? get().devices.find((d) => d.id === deviceId)?.name;
 				if (label) toast(playNow ? `Playing on ${label}` : `Ready to play on ${label}`, { tone: "success" });
 				scheduleRefresh(get);
 				return true;
 			} catch (err) {
+				// Picked from a list a moment old: the device has gone offline since.
+				if (err instanceof SpotifyError && err.code === "not_found" && gen === generation) {
+					lastLocalChange = 0;
+					errorToast(`${label ?? "That device"} isn't online any more`, "Open Spotify on it, or choose another device.");
+					return false;
+				}
 				return failed(err, gen);
 			} finally {
 				invalidate("devices");

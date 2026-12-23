@@ -168,6 +168,12 @@ describe("a change Spotify refused", () => {
 		expect(toasts()).toEqual(["Spotify couldn't do that"]);
 	});
 
+	it("says a device has gone offline when playback can't move to it", async () => {
+		vi.mocked(api.transferPlayback).mockRejectedValueOnce(new SpotifyError("Device not found", 404, "not_found"));
+		expect(await usePlayer.getState().transfer("speaker", false, "Kitchen")).toBe(false);
+		expect(toasts()).toEqual(["Kitchen isn't online any more"]);
+	});
+
 	it("explains a rate limit in words", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		vi.mocked(api.next).mockRejectedValueOnce(new SpotifyError("API rate limit exceeded", 429, "rate_limited"));
