@@ -96,7 +96,7 @@ test.describe("signed in", () => {
 		await mockSpotify(page, { fail: { "/search": 503, "/me/top/tracks": 400 } });
 		await page.goto("/search?q=track");
 		const outage = page.getByRole("alert").filter({ hasText: "Spotify had a problem" });
-		await expect(outage).toContainText("isn't answering properly");
+		await expect(outage).toContainText("aren't answering properly");
 		await expect(outage).not.toContainText("Something broke");
 		await page.goto("/top/tracks");
 		await expect(page.getByRole("alert").filter({ hasText: "Spotify didn't accept the request" })).toBeVisible();

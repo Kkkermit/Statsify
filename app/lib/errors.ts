@@ -54,9 +54,9 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 			case "unauthorized":
 				return EXPIRED;
 			case "bad_request":
-				return { title: "Spotify didn't accept the request", detail: "Spotify may have changed what apps can ask for. Try again later." };
+				return { title: "Spotify didn't accept the request", detail: "It may have changed what apps can ask for. Try again later." };
 			case "server":
-				return { title: "Spotify had a problem", detail: "Spotify isn't answering properly right now. Try again in a minute." };
+				return { title: "Spotify had a problem", detail: "Its servers aren't answering properly right now. Try again in a minute." };
 		}
 	}
 	if (error instanceof AuthError && error.code === "network") return OFFLINE;
