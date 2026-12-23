@@ -6,6 +6,13 @@ export function formatNumber(n: number): string {
 	return numberFmt.format(Math.round(n));
 }
 
+const averageFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+/** An average: "0.4", "3.5", "12". A tenth matters below 10, where rounding hides it ("0 a day"). */
+export function formatAverage(n: number): string {
+	return Math.abs(n) < 10 ? averageFmt.format(n) : formatNumber(n);
+}
+
 /** 1,284 / 12.9K / 4.2M — compact above 10,000 so stat tiles stay short. */
 export function formatCompact(n: number): string {
 	return Math.abs(n) < 10_000 ? formatNumber(n) : compactFmt.format(n);
@@ -42,7 +49,9 @@ export function formatListening(ms: number): string {
 
 /**
  * Whole percentages of the parts of a total that add up to exactly 100 (largest remainder), for
- * parts shown side by side: rounding each alone turns 87.5 % and 12.5 % into 88 % and 13 %.
+ * parts shown side by side: rounding each alone turns 87.5 % and 12.5 % into 88 % and 13 %. A tie
+ * goes to the smaller part, which rounding down would distort most (and which keeps the figure it
+ * has when shown alone, as a skip rate is).
  */
 export function wholePercents(values: number[]): number[] {
 	const parts = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
@@ -50,7 +59,7 @@ export function wholePercents(values: number[]): number[] {
 	if (!total) return parts.map(() => 0);
 	const exact = parts.map((v) => (v / total) * 100);
 	const out = exact.map(Math.floor);
-	const order = exact.map((_, i) => i).sort((a, b) => exact[b] - out[b] - (exact[a] - out[a]) || a - b);
+	const order = exact.map((_, i) => i).sort((a, b) => exact[b] - out[b] - (exact[a] - out[a]) || parts[a] - parts[b] || a - b);
 	let left = 100 - out.reduce((a, b) => a + b, 0);
 	for (const i of order) {
 		if (left-- <= 0) break;
