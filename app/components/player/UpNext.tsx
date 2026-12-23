@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router";
-import { UP_NEXT_LENGTH, usePlayer } from "../../player/store";
+import { jumpingThroughQueue, UP_NEXT_LENGTH, usePlayer } from "../../player/store";
 import { useMyPlaylists, useQueue } from "../../spotify/queries";
 import type { PlaybackState } from "../../spotify/types";
 import { TrackList, TrackListSkeleton } from "../media/TrackList";
@@ -14,9 +14,10 @@ export function UpNext() {
 	const playFromQueue = usePlayer((s) => s.playFromQueue);
 	const queue = useQueue(Boolean(uri));
 	const refetch = queue.refetch;
-	// Spotify's queue moves on with every song.
+	// Spotify's queue moves on with every song. A jump shows its song before the skips reach it, and
+	// asks again when they have.
 	useEffect(() => {
-		if (uri) void refetch();
+		if (uri && !jumpingThroughQueue()) void refetch();
 	}, [uri, refetch]);
 
 	if (queue.isPending) return <TrackListSkeleton rows={5} showAlbum={false} />;

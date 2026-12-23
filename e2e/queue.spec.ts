@@ -103,6 +103,28 @@ test.describe("the queue", () => {
 		expect(await titles(page, "Up next").then((t) => t[0])).toBe(order[3]);
 	});
 
+	test("while the skips go out, Up next lists what follows the chosen song", async ({ page }) => {
+		const log = await mockSpotify(page);
+		const order = await playPlaylist(page);
+		// Spotify answers each skip a moment later, as over a real connection.
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player/next",
+			async (route) => {
+				await new Promise((r) => setTimeout(r, 400));
+				await route.fallback();
+			},
+		);
+		const dialog = await openQueue(page);
+		await playRow(page, "Up next", 4);
+		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(order[5]);
+		// Partway through the five skips, Up next still starts after the chosen song.
+		await expect.poll(() => skips(log)).toBeGreaterThanOrEqual(2);
+		expect(skips(log)).toBeLessThan(5);
+		expect((await titles(page, "Up next")).slice(0, 2)).toEqual(order.slice(6, 8));
+		await expect.poll(() => skips(log)).toBe(5);
+		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[6]);
+	});
+
 	test("works by keyboard, says what it is, and gives focus back when it closes", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);

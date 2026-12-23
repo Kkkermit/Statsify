@@ -296,6 +296,17 @@ describe("playing from the queue", () => {
 		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Playing Queued 3"));
 	});
 
+	it("keeps what follows the song when Spotify's answer for the queue was already on its way", async () => {
+		const answer = later<{ upcoming: Track[] }>();
+		const asked = queryClient.fetchQuery({ queryKey: queueKey, queryFn: () => answer.promise, staleTime: 0 });
+		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
+		// Asked before the skips: the songs passed over are still to come there.
+		answer.resolve({ upcoming });
+		await asked.catch(() => undefined);
+		expect(queued()).toEqual(["Queued 3", "Queued 4"]);
+		await jump;
+	});
+
 	it("skips once for the first song in Up next", async () => {
 		await usePlayer.getState().playFromQueue(upcoming[0], 0);
 		expect(api.next).toHaveBeenCalledTimes(1);
