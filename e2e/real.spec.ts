@@ -111,6 +111,17 @@ test.describe("signed in", () => {
 		await expect(page.getByText(/not enough listening/i)).toHaveCount(0);
 	});
 
+	test("an album longer than one page lists every track, and a one-track single says so", async ({ page, context }) => {
+		const log = await mockSpotify(page, { albumSize: 80 });
+		await page.goto("/album/album0");
+		await expect(page.getByText(/^80 tracks, /)).toBeVisible();
+		expect(log.requests.filter((r) => r.path.startsWith("/albums/album0/tracks"))).toHaveLength(1);
+		const single = await context.newPage();
+		await mockSpotify(single, { albumSize: 1 });
+		await single.goto("/album/album0");
+		await expect(single.getByText(/^1 track, /)).toBeVisible();
+	});
+
 	test("an expired token is refreshed before use", async ({ page }) => {
 		const log = await mockSpotify(page, { expired: true });
 		await page.goto("/");
