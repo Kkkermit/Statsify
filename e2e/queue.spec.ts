@@ -220,6 +220,19 @@ test.describe("the queue", () => {
 		await expect(dialog.getByRole("button", { name: `Play ${before[16]}`, exact: true })).toBeFocused();
 	});
 
+	test("a song's More options menu opens in it and works", async ({ page }) => {
+		await mockSpotify(page);
+		const order = await playPlaylist(page);
+		const dialog = await openQueue(page);
+		await dialog.getByRole("button", { name: `More options for ${order[3]}`, exact: true }).click();
+		const menu = page.getByRole("menu", { name: `More options for ${order[3]}` });
+		await expect(menu.getByRole("menuitem").first()).toBeFocused();
+		await noSeriousA11y(page, "song menu in the queue");
+		await menu.getByRole("menuitem", { name: "Add to queue" }).click();
+		await expect(dialog.getByText(`Added “${order[3]}” to the queue`)).toBeVisible();
+		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[3]);
+	});
+
 	test("a link in it opens the page and puts the queue away", async ({ page }) => {
 		await mockSpotify(page);
 		await playPlaylist(page);
