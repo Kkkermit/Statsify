@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { enterDemo, noSeriousA11y, settled } from "./helpers";
 
@@ -215,16 +216,65 @@ test("stays light on memory after browsing every page", async ({ page, browserNa
 	// The heap doesn't depend on the window's size: once is enough.
 	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
 	await enterDemo(page, "/");
-	for (const [path] of ROUTES) {
-		await page.goto(path);
-		await page.waitForLoadState("networkidle");
+	await settled(page);
+	// Inside the app, as people browse: whatever a page leaves behind adds up.
+	for (const [path, heading] of ROUTES) {
+		await page.evaluate((to) => {
+			history.pushState(null, "", to);
+			dispatchEvent(new PopStateEvent("popstate"));
+		}, path);
+		await expect(page.getByRole("heading", { level: 1, name: heading }).first()).toBeAttached();
+		await settled(page);
 	}
-	const heapMb = await page.evaluate(() => {
-		const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
-		return mem ? mem.usedJSHeapSize / 1_048_576 : 0;
-	});
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("HeapProfiler.collectGarbage");
+	const heapMb = (await cdp.send("Runtime.getHeapUsage")).usedSize / 1_048_576;
 	console.log(`JS heap after full tour: ${heapMb.toFixed(1)} MB`);
 	expect(heapMb).toBeLessThan(120);
+});
+
+test("rests while hidden, even with music playing", async ({ page }, info) => {
+	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	// Time flows as usual until the test runs ten minutes of it at once.
+	await page.clock.install();
+	await enterDemo(page, "/");
+	const player = page.getByRole("region", { name: "Player" });
+	await player.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	await player.getByRole("slider", { name: "Seek" }).evaluate((seek) => {
+		const ticks = { count: 0 };
+		(window as unknown as { ticks: typeof ticks }).ticks = ticks;
+		new MutationObserver((records) => (ticks.count += records.length)).observe(seek, { attributeFilter: ["aria-valuetext"] });
+		Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+		Object.defineProperty(document, "hidden", { value: true, configurable: true });
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	for (let minute = 0; minute < 10; minute++) await page.clock.runFor(60_000);
+	const ticks = await page.evaluate(() => (window as unknown as { ticks: { count: number } }).ticks.count);
+	// The position moves when a poll brings a new one (every 30 s hidden), not every second for
+	// nobody to see: 600 updates in these ten minutes, all day long in the tray.
+	expect(ticks).toBeLessThan(100);
+});
+
+test("starts with only the code its first page needs", async ({ page, browserName }, info) => {
+	test.skip(browserName !== "chromium");
+	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	// As someone saving data: nothing is fetched ahead for later, so what loads is what starting takes.
+	await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+	const scripts: Promise<[string, number]>[] = [];
+	page.on("response", (response) => {
+		if (response.url().endsWith(".js")) scripts.push(response.body().then((body) => [response.url().replace(/.*\//, ""), gzipSync(body).length]));
+	});
+	await enterDemo(page, "/");
+	await expect(page.getByRole("heading", { level: 1, name: ROUTES[0][1] })).toBeVisible();
+	await page.waitForLoadState("networkidle");
+	await settled(page);
+	const loaded = await Promise.all(scripts);
+	const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
+	console.log(`JavaScript to open the overview: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
+	// 279 KB in December 2026, the full-screen player's code (fetched once the window has loaded)
+	// included. Code that only some pages or dialogs need belongs with them, not in start-up.
+	expect(kb, loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n")).toBeLessThan(285);
 });
 
 test.describe("extreme screen sizes", () => {
