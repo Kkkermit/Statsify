@@ -150,6 +150,14 @@ describe("auth", () => {
 		expect(useAuth.getState().tokens?.accessToken).toBe("A");
 	});
 
+	it("blames Spotify, not the Client ID, when its sign-in service fails the exchange", async () => {
+		pend("s1");
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })));
+		const err = (await completeLogin("http://127.0.0.1:5173/callback?code=abc&state=s1").catch((e: unknown) => e)) as Error;
+		expect(err).toMatchObject({ code: "unavailable" });
+		expect(err.message).not.toMatch(/Client ID/);
+	});
+
 	it("shares one refresh between concurrent callers", async () => {
 		signIn(10_000); // inside the 60 s refresh window
 		const fetchMock = vi.fn(async () => json({ access_token: "fresh", expires_in: 3600 }));
