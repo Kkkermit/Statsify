@@ -140,3 +140,25 @@ test("Overview's sections sit the same distance below what comes before them", a
 		);
 	expect(new Set(gaps).size).toBe(1);
 });
+
+test.describe("settings", () => {
+	test("slider rows read like the other rows: a name, then what it does, at the same sizes", async ({ page }) => {
+		await seedDemo(page, { motion: "reduced" });
+		await page.goto("/settings");
+		const group = page.getByRole("region", { name: "Appearance" });
+		const lineOf = (text: string) => group.getByText(text, { exact: true });
+		const [sliderName, switchName] = await Promise.all([
+			box(lineOf("Interface size")),
+			box(lineOf("Frosted glass blur")),
+		]);
+		expect(sliderName.height).toBe(switchName.height);
+		const [hint, description] = await Promise.all([
+			box(group.getByText(/^Makes text, artwork and controls bigger or smaller/)),
+			box(group.getByText("Blurs what's behind panels. Uses a little more GPU.")),
+		]);
+		// One line each at this width, so the heights are the line heights.
+		expect(hint.height).toBe(description.height);
+		// The explanation sits under the name, above the slider, as it does in every other row.
+		expect(hint.y).toBeLessThan((await box(page.getByRole("slider", { name: "Interface size" }))).y);
+	});
+});

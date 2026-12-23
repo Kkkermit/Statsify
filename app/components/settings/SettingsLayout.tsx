@@ -29,19 +29,19 @@ export function SettingRow({ label, description, children }: { label: string; de
 	);
 }
 
-/** A slider with its name and current value above it, and an optional hint below. */
+/** A slider under its name, current value and explanation, set like the other rows. */
 export function SliderSetting({ label, value, action, hint, children }: { label: string; value: ReactNode; action?: ReactNode; hint?: ReactNode; children: ReactNode }) {
 	return (
 		<div className="py-4">
-			<div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
-				<span className="font-medium">{label}</span>
-				<span className="flex items-baseline gap-3">
+			<div className="flex items-baseline justify-between gap-3">
+				<p className="font-medium">{label}</p>
+				<span className="flex items-baseline gap-3 text-sm">
 					<span className="text-muted tabular-nums">{value}</span>
 					{action}
 				</span>
 			</div>
-			{children}
-			{hint ? <p className="mt-2 text-xs text-subtle">{hint}</p> : null}
+			{hint ? <p className="mt-0.5 text-sm text-muted">{hint}</p> : null}
+			<div className="mt-3">{children}</div>
 		</div>
 	);
 }
