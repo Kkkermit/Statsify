@@ -24,6 +24,8 @@ export interface Scenario {
 	fail?: Record<string, number>;
 	/** Respond 429 (Retry-After: 1) this many times before succeeding, per path prefix. */
 	rateLimit?: Record<string, number>;
+	/** The Retry-After of those 429s, in seconds (exposed to the page, as CORS allows). */
+	retryAfter?: number;
 	/** Abort every API request (no network). */
 	offline?: boolean;
 	/** The account has Premium (default true); without it player commands answer 403. */
@@ -339,7 +341,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		for (const [prefix, count] of remaining429) {
 			if (path.startsWith(prefix) && count > 0) {
 				remaining429.set(prefix, count - 1);
-				return json(route, { error: { status: 429, message: "API rate limit exceeded" } }, 429, { "retry-after": "1" });
+				return json(route, { error: { status: 429, message: "API rate limit exceeded" } }, 429, { "retry-after": String(s.retryAfter ?? 1), "access-control-expose-headers": "retry-after" });
 			}
 		}
 		for (const [prefix, status] of Object.entries(s.fail ?? {})) {
