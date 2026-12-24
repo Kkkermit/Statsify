@@ -103,10 +103,11 @@ index.html           entry page; its inline script applies the saved theme befor
 | `visuals/`    | Album-colour palette extraction, the WebGL wave background, the app-wide backdrop, window full screen and the immersive player state, the Windows window material (policy and controller)                                                                                                                                                                                                                                 |
 | `settings/`   | The persisted settings store (validated and migrated), applying settings to `<html>`, the accent-colour token engine, per-playlist sort preferences                                                                                                                                                                                                                                                                        |
 | `library/`    | Your own playlist folders and sidebar pins (kept locally per account); liking songs (`liked.ts`) and adding them to playlists (`addToPlaylist.ts`) in your Spotify library                                                                                                                                                                                                                                                 |
+| `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
 | `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, `cn`                                                                                                                                                                              |
-| `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                                          |
-| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
+| `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
+| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
 
 Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
@@ -551,6 +552,48 @@ every scope). Instant playlists, liking and adding all go through it; use it for
 Statsify only ever appends to existing playlists: it never removes, reorders or renames anything
 in them, and never deletes a playlist.
 
+### New releases
+
+`/releases` (`pages/Releases.tsx`, `components/releases/`, G then N) shows the albums and singles
+of the last 7, 14, 30 or 90 days from the user's artists, by week (from Monday), filtered by kind;
+each card plays the album (`playContext`) and links its artists, and its date is a `<time>`.
+`ReleasesWidget` shows the newest few for the Overview, and `ReleasesBadge` (`releasesBadge` for a
+nav entry) the count of releases new since the user last looked, as part of the link's name ("New
+releases, 3 new"), a dot while the sidebar shows icons only. The code (`releases/`) loads with the
+page, the widget, or two minutes after start-up (`releases/later.ts`, the only part start-up holds).
+
+- **Artists** (`artists.ts`): the playlists kept on this device (`library/keptArtists.ts` reads the
+  cache's database directly: no request), the user's own and collaborative playlists that aren't
+  kept (at most 40, their first 200 songs, read again when the snapshot changes or weekly), the
+  followed artists and the top artists over 6 months and a year (from TanStack Query's cache when
+  there). One point a song, ten for following, five for a top artist; the top 150 are checked.
+- **Requests** (`spotify/releaseEndpoints.ts`, apart from `endpoints.ts` so start-up doesn't
+  carry them): one page each, `before` running right before it goes out. `getArtistLatest` asks
+  `/artists/{id}/albums?include_groups=album,single&limit=10` (5 once 10 is refused) and, only when
+  that page holds no single and there are more, once more for singles.
+- **Pacing** (`scan.ts`, tested with fake timers): one request at a time, at least a second
+  apart, only while the window is visible; at most 600 per account in any 24 hours (the times are
+  kept, so reloads count); each artist again after a day; a 429 pauses everything for
+  max(Retry-After, 60 s) (`retryRateLimit: false` makes the client fail at once instead of waiting
+  itself); three failures in a row stop it; a new session aborts it. The cheap sources and their
+  artists come first, so results show in seconds, then the playlists not read yet. One scan at a
+  time across tabs (a Web Lock per account). The demo isn't paced: its answers cost nothing.
+- **When:** when the page or widget is on screen and what's kept is a day old; on Check now
+  (everything again, a 15-minute cool-down); and in the background at an idle moment two minutes
+  after start-up or a new session, then hourly, only for an account that has opened New releases
+  (`ss.releases-seen` has it) and while "Check once a day" is on.
+- **New** (`releases.ts`): an album or a single (EPs are singles), out by today, dated to the day
+  or, for this month, to the month; no compilations or appearances; one of each by id, then by
+  main artist, normalised name and kind; kept 120 days. A release is unseen when it was found after
+  the account's `ss.releases-seen` time; on an artist's first check its releases count as found
+  when they came out.
+- **Storage** (`db.ts`): IndexedDB `ss.releases` (stores `artists`, `playlists`, `meta`), one account
+  at a time (another account's use empties it first), everything read checked, nothing written
+  once the session has ended; the demo keeps it in memory. It's deleted with the library cache
+  (`clearLibraryCache`: a sign-in ending, Erase, Clear cache).
+- **Choices** (`prefs.ts`): the period, kinds and the daily check, held in memory until the layout
+  store (`settings/layout.ts`) takes them.
+
 ### Settings and theming
 
 - `settings/store.ts`: one persisted Zustand store (`ss.settings`, versioned). Every field is
@@ -773,7 +816,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   for Development Mode apps (Statsify reads Liked Songs with `GET /me/tracks`). Saving needs
   `user-library-modify`; checking, `user-library-read`.
 - **Smaller pages:** `/artists/{id}/albums` refuses `limit` above 10 (paged in tens, then fives);
-  search returns at most 10 results per type.
+  search returns at most 10 results per type. That list holds an artist's albums before their
+  singles, so New releases asks once more for singles when a page of albums hides them.
 - **History limits:** no total-listening-time endpoint, and "recently played" returns only the
   last 50 plays without play duration. Hence the export import, periodic sync, and the
   "estimated length" flag for recorded plays.
@@ -810,7 +854,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   shapes compatibly instead (the store's `merge` validates every field), and give every store
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
   in `lib/releases.testdata.ts`. IndexedDB:
-  `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device).
+  `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device),
+  `ss.releases` (New releases).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
 - File names must not differ only by case (checked by `scripts/filenames.test.ts`).
 - Use the product name **Statsify** in UI text. The repository is `Kkkermit/Statsify` (it was
@@ -958,8 +1003,8 @@ modules that need context are welcome.
 - **Vitest** (`npm test`): jsdom, `scripts/setupTests.ts`, mocks restored after each test.
   Analytics, parsers, the dataset, diffs and storage (with fake IndexedDB and a fake IPC bridge),
   auth, the client, normalisers, settings and accent maths, lyrics parsing and the clock, the
-  player's autostart and resume logic (fake timers), the developer log's redaction, and key
-  components. Prefer testing pure functions directly.
+  player's autostart and resume logic (fake timers), New releases' rules and paced scan (fake
+  timers), the developer log's redaction, and key components. Prefer testing pure functions directly.
 - **Playwright** (`npm run e2e`): builds the app and serves it on `127.0.0.1:4173`; three projects:
   `desktop` (1366 × 768), `tablet` (820 × 1180, touch) and `phone` (Pixel 7).
   `playwright.config.ts` gives tablet and phone `app.spec.ts` and, from the other specs, only the
@@ -1074,6 +1119,11 @@ modules that need context are welcome.
     restart, a playlist changed, emptied or deleted elsewhere, local and unavailable songs, offline,
     a 429 mid-download, account switches and sign-outs (mid-download too), two tabs, a damaged or
     full store, and adds and likes reaching the kept copies.
+  - `releases.spec.ts`: New releases in the demo (the weeks, axe and fitting the screen at every
+    size, filters, Play and the artist link, the New marks until seen) and against the fake
+    (`artistCount`, `releases` and `MockLog.artistAlbums` in `mock-spotify.ts`): one request a
+    second and at most two per artist, none again after a reload, none while hidden, a 429 waited
+    out, an artist that couldn't be checked and Try again, no artists, another account and sign-out.
   - `layout.spec.ts`: the alignment rules pages share, measured in pixels: nothing painted past the
     gutters on a 320 px phone, links and actions in line with their titles, sections and cards
     spaced and padded alike, settings rows set alike, theme tiles level, chart explanations their
@@ -1274,7 +1324,7 @@ Linux; check again when you touch these paths):
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
-| Network while idle                | one player poll every 5 s visible, 30 s hidden; history sync every 10 min            |
+| Network while idle                | one player poll every 5 s visible, 30 s hidden; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
 | Desktop release binary            | about 6 MB on Linux with Tauri 2.13 (LTO, `opt-level = "s"`, stripped)               |
 | Idle CPU                          | effectively zero once the UI settles; WebGL waves at most 24 fps, paused when hidden |
 

@@ -7,6 +7,7 @@ import { SpotifyError } from "../client";
 import { shuffled } from "../../lib/shuffle";
 import { randomString } from "../pkce";
 import { demoCatalog, mulberry32 } from "./data";
+import type { DemoReleases } from "./releases";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mock raw Spotify JSON, read by the real normalisers
 type Raw = any;
@@ -37,9 +38,19 @@ const DEVICES = [
 
 let player: DemoPlayer | null = null;
 
+/** The demo's new releases (`releases.ts`), once an artist's releases have been asked for. */
+let releases: DemoReleases | null = null;
+
+const loadReleases = () => import("./releases").then((m) => ((releases = m.demoReleases()), m));
+
 function trackById(id: string): Raw | undefined {
-	return demoCatalog().tracks.find((t) => t.id === id);
+	return demoCatalog().tracks.find((t) => t.id === id) ?? releases?.tracks.find((t) => t.id === id);
 }
+
+function albumById(id: string): Raw | undefined {
+	return demoCatalog().albums.find((a) => a.id === id) ?? releases?.albums.find((a) => a.id === id);
+}
+
 function trackByUri(uri: string): Raw | undefined {
 	return trackById(uri.split(":").pop() ?? "");
 }
@@ -230,12 +241,8 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 	if (path === "/me/library/contains") return libraryUris(url).map(inLibrary);
 	if (seg[0] === "tracks" && seg.length === 2) return trackById(seg[1]) ?? notFound();
 	if (seg[0] === "artists" && seg.length === 2) return artistById(seg[1]) ?? notFound();
-	if (seg[0] === "artists" && seg[2] === "albums") {
-		const items = cat.albums.filter((a) => a.artists[0].id === seg[1]).map(stripAlbum);
-		return { items, total: items.length, next: null };
-	}
 	if (seg[0] === "albums" && seg.length === 2) {
-		const a = cat.albums.find((x) => x.id === seg[1]) ?? notFound();
+		const a = albumById(seg[1]) ?? notFound();
 		const tracks = (a._trackIds as string[]).map((id) => {
 			const { album: _album, ...rest } = trackById(id);
 			return rest;
@@ -287,7 +294,7 @@ function contextTrackIds(ctx: string): string[] {
 	const cat = demoCatalog();
 	const id = ctx.split(":").pop();
 	if (ctx.includes(":playlist:")) return cat.playlists.find((x) => x.meta.id === id)?.trackIds ?? [];
-	if (ctx.includes(":album:")) return cat.albums.find((x) => x.id === id)?._trackIds ?? [];
+	if (ctx.includes(":album:")) return albumById(id ?? "")?._trackIds ?? [];
 	if (ctx.includes(":artist:")) return cat.tracks.filter((t) => t.artists[0].id === id).map((t) => t.id);
 	return [];
 }
@@ -463,7 +470,11 @@ export async function demoRequest<T>(fullPath: string, method: string, body?: un
 	const url = new URL(fullPath, "https://demo.local/v1");
 	const path = url.pathname.replace(/^\/v1/, "");
 	const seg = path.split("/").filter(Boolean);
+	// An artist's releases, an album or playing one: the new releases may be asked for (a page reloaded on one).
+	const extra = seg[0] === "albums" || seg[2] === "albums" || path === "/me/player/play" ? await loadReleases() : null;
 	if (method === "GET") {
+		// At once: New releases asks for dozens of artists one after another, and paces only real requests.
+		if (extra && seg[0] === "artists") return extra.artistAlbums(url, seg[1]) as T;
 		await latency();
 		if (path === "/me/player/recently-played") return (await recentlyPlayed(Number(url.searchParams.get("limit") ?? 20))) as T;
 		return demoGet(url, path, seg) as T;

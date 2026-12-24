@@ -65,6 +65,8 @@ or click **Explore the demo** to look around with fictional data first.
   tray when there's no Spotify device to play on, so you never need Spotify's window.
 - **Lyrics:** time-synced lyrics that light up word by word, with auto-scroll, click-a-line-to-jump
   and a timing nudge remembered per song. Press <kbd>L</kbd> or the microphone button.
+- **New releases:** the latest albums and singles from the artists in your playlists, the artists
+  you follow and your top artists, checked gently in the background and marked when they're new.
 - **Instant playlists:** play your top songs of any period, your forgotten favourites or your most
   skipped, or save them to Spotify as a private playlist.
 - **Liked Songs and playlists:** like a song with the heart, or add any song to one of your

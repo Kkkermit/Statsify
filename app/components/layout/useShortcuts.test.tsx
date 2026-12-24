@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Platform from "../../lib/platform";
 import { usePlayer } from "../../player/store";
+import { useSettings } from "../../settings/store";
 import { useFullscreen } from "../../visuals/fullscreen";
 import { useShortcuts } from "./useShortcuts";
 
@@ -60,6 +61,32 @@ describe("Space", () => {
 			expect(event).toBe(true);
 		}
 		expect(togglePlay).not.toHaveBeenCalled();
+	});
+});
+
+describe("G then a letter", () => {
+	function Where() {
+		return <p data-testid="where">{useLocation().pathname}</p>;
+	}
+	beforeEach(() => {
+		render(
+			<MemoryRouter>
+				<Shell />
+				<Where />
+			</MemoryRouter>,
+		);
+	});
+	afterEach(() => useSettings.setState({ singleKeyShortcuts: true }));
+
+	it("goes to New releases with N, unless single-key shortcuts are off", () => {
+		useSettings.setState({ singleKeyShortcuts: false });
+		fireEvent.keyDown(document.body, { key: "g" });
+		fireEvent.keyDown(document.body, { key: "n" });
+		expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+		useSettings.setState({ singleKeyShortcuts: true });
+		fireEvent.keyDown(document.body, { key: "g" });
+		fireEvent.keyDown(document.body, { key: "n" });
+		expect(screen.getByTestId("where")).toHaveTextContent("/releases");
 	});
 });
 

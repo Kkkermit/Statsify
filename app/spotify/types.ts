@@ -34,6 +34,13 @@ export interface AlbumRef {
 	artists: ArtistRef[];
 }
 
+/** An album or single as an artist's list of releases gives it (`/artists/{id}/albums`). */
+export interface ArtistAlbum extends AlbumRef {
+	/** Why it's in the artist's list ("album", "single", "compilation", "appears_on"), when Spotify says. */
+	group: string | null;
+	totalTracks: number | null;
+}
+
 export interface Album extends AlbumRef {
 	label: string | null;
 	tracks: Track[];

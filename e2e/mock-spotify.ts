@@ -81,6 +81,23 @@ export interface Scenario {
 	likedCount?: number;
 	/** Every tenth playlist item is a local file, and every tenth (offset by five) unavailable (null). */
 	oddItems?: boolean;
+	/** Artists in the catalogue (default 40). Fewer make New releases' paced scans short. */
+	artistCount?: number;
+	/** What `/artists/{id}/albums` answers, for New releases. */
+	releases?: {
+		/** Raw albums and singles by artist id, for the account "me" only (another account has none). */
+		byArtist?: Record<string, Raw[]>;
+		/** Answer artists' releases with this status... */
+		status?: 429 | 500;
+		/** ...for these artists only (default: every one)... */
+		failFor?: string[];
+		/** ...this many times (default: every time). */
+		times?: number;
+		/** The Retry-After of the 429, in seconds (default 1). */
+		retryAfter?: number;
+		/** Page sizes above this are refused with "Invalid limit", as Development Mode does (default 10). */
+		limitCap?: number;
+	};
 }
 
 export interface MockLog {
@@ -109,6 +126,8 @@ export interface MockLog {
 	switchAccount: (id: string) => void;
 	/** Play or pause the fake player behind the app's back, as another device would. */
 	setPlaying: (playing: boolean) => void;
+	/** Every request for an artist's releases: which artist, when (ms), and the groups asked for. */
+	artistAlbums: { id: string; at: number; groups: string }[];
 }
 
 /** Line-synced test lyrics. The fake player starts paused at 0:30, on "Sing it from the top". */
@@ -179,7 +198,7 @@ function img(id: string) {
 
 function makeCatalog(s: Scenario) {
 	const name = (base: string, i: number) => (s.hostile ? `${HOSTILE[i % HOSTILE.length]} ${base}` : `${base} ${i + 1}`);
-	const artists = Array.from({ length: 40 }, (_, i) => ({
+	const artists = Array.from({ length: s.artistCount ?? 40 }, (_, i) => ({
 		id: `artist${i}`,
 		type: "artist",
 		name: name("Artist", i),
@@ -325,7 +344,9 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			setPosition(position());
 			player.playing = playing;
 		},
+		artistAlbums: [],
 	};
+	let releaseFailures = s.releases?.times ?? Number.POSITIVE_INFINITY;
 	let account = "me";
 	const asked = new Map<string, number>();
 	/** Liked Songs, newest first: the first songs of the catalogue to begin with. */
@@ -487,9 +508,25 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				return a ? json(route, a) : json(route, { error: { status: 404, message: "Resource not found" } }, 404);
 			}
 			if (seg[0] === "artists" && seg[2] === "albums") {
+				const groups = url.searchParams.get("include_groups") ?? "album,single,compilation,appears_on";
+				log.artistAlbums.push({ id: seg[1], at: Date.now(), groups });
+				const r = s.releases;
+				if (r?.status && (!r.failFor || r.failFor.includes(seg[1])) && releaseFailures > 0) {
+					releaseFailures -= 1;
+					const message = r.status === 429 ? "API rate limit exceeded" : "Something broke";
+					return json(route, { error: { status: r.status, message } }, r.status, r.status === 429 ? { "retry-after": String(r.retryAfter ?? 1), "access-control-expose-headers": "retry-after" } : {});
+				}
 				// Like Spotify's Development Mode: page sizes over 10 are refused.
-				if (Number(url.searchParams.get("limit") ?? 20) > 10) return json(route, { error: { status: 400, message: "Invalid limit" } }, 400);
-				return json(route, { items: empty ? [] : cat.tracks.filter((t) => t.artists[0].id === seg[1]).slice(0, 5).map((t) => t.album), next: null });
+				const limit = Number(url.searchParams.get("limit") ?? 20);
+				if (limit > (r?.limitCap ?? 10)) return json(route, { error: { status: 400, message: "Invalid limit" } }, 400);
+				const own = cat.tracks.filter((t) => t.artists[0].id === seg[1]).slice(0, 5).map((t) => ({ ...t.album, album_group: "album" }));
+				const fresh = account === "me" ? (r?.byArtist?.[seg[1]] ?? []) : [];
+				// Spotify's order: albums, then singles, each newest first.
+				const all = (empty ? [] : [...fresh, ...own])
+					.filter((a) => groups.split(",").includes(a.album_group ?? a.album_type))
+					.sort((a, b) => Number((a.album_group ?? a.album_type) !== "album") - Number((b.album_group ?? b.album_type) !== "album") || String(b.release_date).localeCompare(String(a.release_date)));
+				const page = paged(all, url, `/artists/${seg[1]}/albums`, 20);
+				return json(route, { ...page, next: page.next && `${page.next}&include_groups=${encodeURIComponent(groups)}` });
 			}
 			if (seg[0] === "albums" && (seg.length === 2 || seg[2] === "tracks")) {
 				const t = cat.tracks.find((x) => x.album.id === seg[1]);

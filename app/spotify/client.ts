@@ -43,6 +43,11 @@ export interface RequestOptions {
 	 * batches): none goes out once that session has ended. By default, the one it is made in.
 	 */
 	session?: number;
+	/**
+	 * False for background work that paces itself and waits far longer than Spotify asks after a
+	 * 429: the request then fails at once, with the wait, instead of waiting it out to try again.
+	 */
+	retryRateLimit?: boolean;
 }
 
 /** Longest Retry-After worth waiting out; asked to wait longer, the request fails instead. */
@@ -256,7 +261,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		}
 		if (response.status === 429) {
 			const seconds = retryAfterSeconds(response);
-			if (attempt < 4 && seconds <= MAX_RETRY_AFTER_S) {
+			if (attempt < 4 && seconds <= MAX_RETRY_AFTER_S && options.retryRateLimit !== false) {
 				holdRequests(seconds, session);
 				continue;
 			}

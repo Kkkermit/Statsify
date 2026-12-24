@@ -11,6 +11,7 @@ import { usePlaybackPolling } from "../../player/polling";
 import { closeQueue, openQueue, useQueueView } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
+import { checkReleasesLater } from "../../releases/later";
 import { dialogs, once, prefetchPage, preloadLikelyPages } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { useAccountId } from "../../spotify/queries";
@@ -141,6 +142,7 @@ function BackgroundWork() {
 	useHistorySync();
 	useDesktopIntegration();
 	useResumePlayback();
+	useEffect(checkReleasesLater, []);
 	return null;
 }
 

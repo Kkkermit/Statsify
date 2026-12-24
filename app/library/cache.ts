@@ -583,11 +583,16 @@ async function clearLibraryCacheNow(): Promise<void> {
 	await Promise.all([tx.objectStore(LISTS).clear(), tx.objectStore(INDEX).clear(), tx.done]);
 }
 
-/** Forget every kept list (signing out, erasing this device's data). */
+/**
+ * Forget every kept list (signing out, erasing this device's data), and New releases' kept
+ * artists (`releases/db.ts`), which come from them.
+ */
 export function clearLibraryCache(): Promise<void> {
 	owner = null;
 	return serially(async () => {
 		try {
+			// Blocked by a connection the releases code has open: it closes when asked, and the deletion goes on.
+			indexedDB.deleteDatabase("ss.releases");
 			await clearLibraryCacheNow();
 		} catch {
 			// Storage unavailable: nothing was kept.
