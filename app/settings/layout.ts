@@ -1,0 +1,238 @@
+/**
+ * How Statsify is laid out on this device: the Overview's widgets, the sidebar and the phone tabs,
+ * the page the app opens on (start.ts), and other pages' sections, song lists, card pages and New
+ * releases' preferences (pageOptions.ts). One persisted store, `ss.layout`, kept per device rather
+ * than per account (only an item start page names the account it belongs to).
+ *
+ * It is a key of its own, not part of `ss.settings`: 1.3.0 rewrites settings without the fields it
+ * doesn't know, so a layout kept there would be lost going back to 1.3.0 and forward again. A
+ * missing key means the layout Statsify always had, so nothing needs migrating.
+ *
+ * This is the part start-up needs, kept small: the Overview's widgets are checked as the store
+ * loads, and the sidebar reads its order safely as stored (`useNavPrefs`). Every other part is kept
+ * as stored and checked where it's read, by code that loads with what reads it.
+ */
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { MOBILE_TABS, NAV } from "../components/layout/nav";
+import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
+import type { TimeRange } from "../spotify/types";
+
+export const WIDGET_TYPES = [
+	"now-playing",
+	"key-stats",
+	"top-tracks",
+	"recent",
+	"top-artists",
+	"listening-clock",
+	"new-releases",
+	"pinned",
+	"playlist",
+	"this-week",
+	"on-this-day",
+	"top-genres",
+	"top-albums",
+	"quick-links",
+] as const;
+export type WidgetType = (typeof WIDGET_TYPES)[number];
+
+/** Types the Overview can hold more than once (with other options); any other type, once. */
+export const REPEATABLE_WIDGETS: readonly WidgetType[] = ["top-tracks", "top-artists", "playlist", "top-albums"];
+export const MAX_WIDGETS = 16;
+
+export type WidgetOptions = {
+	range?: TimeRange;
+	rows?: 6 | 10;
+	playlistId?: string;
+	playlistName?: string;
+};
+
+export interface WidgetInstance {
+	/** `^[a-z0-9-]{1,24}$`; a default widget's id is its type. */
+	id: string;
+	type: WidgetType;
+	width: "full" | "half";
+	/**
+	 * As stored: read them with `widgetOptions(widget)` (widgetOptions.ts), which keeps only those
+	 * of the right kind for the widget's type. None means the widget's defaults (4 weeks, 6 rows).
+	 */
+	options: Readonly<Record<string, unknown>>;
+}
+
+/** The pages Statsify can open on (`START_PATHS` in start.ts). */
+export type StartPath =
+	"/" | "/top/tracks" | "/streams" | "/recent" | "/insights" | "/library" | "/search" | "/now-playing" | "/releases";
+export type StartItemKind = "playlist" | "album" | "artist" | "folder";
+/** Where Statsify opens: a page, or one playlist, album, artist or folder of one account (`demo`, or `user:<id>`). */
+export type StartPage =
+	{ kind: "page"; path: StartPath } | { kind: StartItemKind; id: string; name: string; account: string };
+
+/** Pages whose sections can be put in another order and hidden. */
+export type SectionsPage = "insights" | "now-playing" | "artist";
+export interface SectionPrefs {
+	order: string[];
+	hidden: string[];
+}
+
+export interface SongListOptions {
+	density: "comfortable" | "compact";
+	album: boolean;
+	added: boolean;
+	duration: boolean;
+}
+
+export type CardsPage = "library" | "top" | "releases";
+export interface CardOptions {
+	view: "grid" | "list";
+	size: "small" | "large";
+}
+
+export interface NavPrefs {
+	/** Every sidebar path, in order (each keeps to its group). */
+	order: string[];
+	/** Paths left out of the sidebar and the More sheet; never Settings. */
+	hidden: string[];
+	/** The phone's four tabs, beside More. */
+	tabs: string[];
+}
+
+export interface ReleasesPrefs {
+	days: 7 | 14 | 30 | 90;
+	kinds: "all" | "albums" | "singles";
+	/** Check once a day in the background (only for accounts that have opened New releases). */
+	background: boolean;
+}
+
+/** The whole layout, every part checked (`sanitizeLayout` in pageOptions.ts). */
+export interface Layout {
+	/** The Overview, in reading order. */
+	overview: WidgetInstance[];
+	sections: Partial<Record<SectionsPage, SectionPrefs>>;
+	songs: SongListOptions;
+	cards: Partial<Record<CardsPage, CardOptions>>;
+	nav: NavPrefs;
+	releases: ReleasesPrefs;
+	start: StartPage;
+}
+
+/** The store: the Overview's widgets, checked; the other parts as stored (a plain object, or nothing), checked as they're read. */
+export type LayoutState = Pick<Layout, "overview"> & {
+	nav?: unknown;
+	start?: unknown;
+	sections?: unknown;
+	songs?: unknown;
+	cards?: unknown;
+	releases?: unknown;
+};
+
+const widget = (type: WidgetType, width: WidgetInstance["width"] = "full"): WidgetInstance => ({
+	id: type,
+	type,
+	width,
+	options: {},
+});
+
+/** Today's Overview, as it always was (Top tracks and Top artists over 4 weeks, 6 rows: their defaults). */
+export const DEFAULT_OVERVIEW: readonly WidgetInstance[] = [
+	widget("now-playing"),
+	widget("key-stats"),
+	widget("top-tracks", "half"),
+	widget("recent", "half"),
+	widget("top-artists"),
+	widget("listening-clock"),
+];
+/** A copy of the default Overview, to keep. */
+export const defaultOverview = (): WidgetInstance[] => DEFAULT_OVERVIEW.map((w) => ({ ...w }));
+
+const ID = /^[a-z0-9-]{1,24}$/;
+type Raw = Record<string, unknown>;
+/** `v` if it's a plain object; otherwise nothing. */
+export const record = (v: unknown): Raw | undefined =>
+	v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : undefined;
+
+/**
+ * The Overview's widgets: known types with well-formed ids, no id twice, a type twice only if it
+ * may be, at most 16 (their options as stored, for `widgetOptions`). Not a list: the default. A
+ * list where nothing could be used (it held only junk) gets the default too; an empty one stays
+ * empty, as someone chose.
+ */
+export function sanitizeOverview(raw: unknown): WidgetInstance[] {
+	if (!Array.isArray(raw)) return defaultOverview();
+	const out: WidgetInstance[] = [];
+	for (const item of raw.slice(0, 64)) {
+		const { id, type, width, options } = record(item) ?? {};
+		if (
+			out.length < MAX_WIDGETS &&
+			typeof id === "string" &&
+			ID.test(id) &&
+			WIDGET_TYPES.includes(type as WidgetType) &&
+			!out.some((w) => w.id === id || (w.type === type && !REPEATABLE_WIDGETS.includes(w.type)))
+		)
+			out.push({
+				id,
+				type: type as WidgetType,
+				width: width === "half" ? "half" : "full",
+				options: { ...record(options) },
+			});
+	}
+	return raw.length && !out.length ? defaultOverview() : out;
+}
+
+export const useLayout = create<LayoutState>()(
+	persist((): LayoutState => ({ overview: defaultOverview() }), {
+		name: "ss.layout",
+		version: 1,
+		migrate: anyVersion,
+		storage: createJSONStorage(() => appStorage),
+		// Only the Overview is checked here; every other part is checked by what reads it.
+		merge: (persisted, current) => ({
+			...current,
+			...record(persisted),
+			overview: sanitizeOverview(record(persisted)?.overview),
+		}),
+	}),
+);
+followOtherTabs(useLayout);
+
+/** Change part of the layout; every change is saved as it happens. */
+export function setLayout(patch: Partial<LayoutState>): void {
+	useLayout.setState(patch);
+}
+
+/** The Overview's widgets in reading order, for the page to render (`overviewRows` pairs the half-width ones). */
+export const useOverviewWidgets = (): WidgetInstance[] => useLayout((s) => s.overview);
+export const setOverviewWidgets = (overview: WidgetInstance[]): void =>
+	setLayout({ overview: sanitizeOverview(overview) });
+
+/**
+ * Rows of the Overview: half-width widgets pair up in order, and one without a partner spans its
+ * row. Never `grid-auto-flow: dense` or CSS `order`, so what is read first is what is seen first.
+ */
+export function overviewRows<T extends Pick<WidgetInstance, "width">>(widgets: readonly T[]): T[][] {
+	const rows: T[][] = [];
+	for (const w of widgets) {
+		const last = rows.at(-1);
+		if (w.width === "half" && last?.length === 1 && last[0].width === "half") last.push(w);
+		else rows.push([w]);
+	}
+	return rows;
+}
+
+const NAV_PATHS = NAV.map((n) => n.to);
+const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+
+/**
+ * The sidebar's order and hidden pages, and the phone's tabs, read safely as stored: the sidebar
+ * (`arrangeNav`) only compares what it holds with its own paths, and tabs are four different pages
+ * of the sidebar's or the default four. Settings › Layout checks and writes them (`setNavPrefs`).
+ */
+export function useNavPrefs(): NavPrefs {
+	const nav = record(useLayout((s) => s.nav));
+	const tabs = list(nav?.tabs);
+	return {
+		order: list(nav?.order),
+		hidden: list(nav?.hidden),
+		tabs:
+			tabs.length === 4 && new Set(tabs).size === 4 && tabs.every((p) => NAV_PATHS.includes(p)) ? tabs : MOBILE_TABS,
+	};
+}
