@@ -1,12 +1,8 @@
 import { Bug, CircleAlert, House, RotateCcw, WifiOff } from "lucide-react";
-import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
+import { Component, useEffect, type ErrorInfo, type MouseEvent, type ReactNode } from "react";
 import { devlog, openDevlog } from "../lib/devlog";
+import { isChunkError } from "../lib/errors";
 import { isRouteErrorResponse, useRouteError } from "react-router";
-
-function isChunkError(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error ?? "");
-	return /dynamically imported module|Importing a module script failed|Loading chunk|error loading dynamically/i.test(message);
-}
 
 function describe(error: unknown): { title: string; detail: string; chunk: boolean; notFound: boolean } {
 	if (isRouteErrorResponse(error) && error.status === 404) {
@@ -26,6 +22,18 @@ function describe(error: unknown): { title: string; detail: string; chunk: boole
 		chunk: false,
 		notFound: false,
 	};
+}
+
+/**
+ * Load the app afresh on the Overview itself. A plain load of its address opens the start page when
+ * one is set (startRoute.ts), which may be the page that failed: an address with a key of its own
+ * isn't a page load's first, as after following the Overview link.
+ */
+function openOverview(e: MouseEvent) {
+	if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+	e.preventDefault();
+	window.history.pushState({ key: "overview", idx: 0 }, "", "/");
+	window.location.reload();
 }
 
 /** Friendly, self-contained error screen (no data fetching, so it can't fail itself). */
@@ -55,7 +63,7 @@ function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean
 							<RotateCcw aria-hidden className="size-4" /> Reload
 						</button>
 					) : null}
-					<a href="/" className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold hover:bg-surface-2">
+					<a href="/" onClick={openOverview} className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold hover:bg-surface-2">
 						<House aria-hidden className="size-4" /> Go to overview
 					</a>
 					{!info.notFound ? (

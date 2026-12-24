@@ -68,6 +68,20 @@ test.describe("the start page", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("when the start page can't load, Go to overview opens the Overview, not the start page again", async ({
+		page,
+	}) => {
+		await seedDemo(page);
+		await seed(page, { start: { kind: "page", path: "/library" } });
+		await page.route(/\/assets\/Library-[\w-]+\.js$/, (route) => route.abort());
+		await page.goto("/");
+		await expect(page).toHaveURL(/\/library$/);
+		await expect(page.getByRole("heading", { level: 1, name: "This page couldn't load" })).toBeVisible();
+		await page.getByRole("link", { name: "Go to overview" }).click();
+		await expect(overview(page)).toBeVisible();
+		await expect(page).toHaveURL(/:\d+\/$/);
+	});
+
 	test("a playlist, an album and an artist from their ⋯ menus, and a folder from its pin", async ({ page }) => {
 		const errors = trackErrors(page);
 		await seedDemo(page);

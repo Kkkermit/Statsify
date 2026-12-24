@@ -32,7 +32,7 @@ export function useOnDemand<T>(load: () => Promise<T>, wanted: boolean, onFailed
 export function couldNotOpen(what: string, retry: () => void): void {
 	toast(`Couldn't open ${what}`, {
 		tone: "error",
-		description: "Part of the app couldn't be downloaded. Check your connection, then try again.",
+		description: "Part of the app couldn't be downloaded. Check your connection, then try again. If the app was just updated, reload it.",
 		action: { label: "Try again", run: retry },
 	});
 }

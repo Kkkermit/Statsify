@@ -448,9 +448,9 @@ phone's).
   playlist, an album or an artist, choose **Open Statsify here** in the **⋯** menu next to **Open in
   Spotify** on its page; for a pinned playlist or folder, in its **⋯** menu in the sidebar. The same
   menu then says **Stop opening Statsify here**, which goes back to the Overview.
-  - Statsify opens there when it starts (or when you reload it at the Overview's address). The
-    logo and the **Overview** link always go to the Overview, and a link or bookmark to another
-    page opens that page.
+  - Statsify opens there when it starts (in a browser, when you open its address). The logo and the
+    **Overview** link always go to the Overview, reloading stays on the page you're on, and a link
+    or bookmark to another page opens that page.
   - A playlist, album, artist or folder belongs to the account it was chosen in: signed in as
     someone else (or in the demo), and just after signing in, Statsify opens on the Overview.
   - If the item has gone (a playlist or folder deleted), Statsify opens on the Overview from then

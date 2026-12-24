@@ -113,6 +113,33 @@ test.describe("customise mode", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("Customise chosen, then another page before its code arrived: the Overview isn't in customise mode on return", async ({
+		page,
+	}) => {
+		await seedDemo(page);
+		let arrive = () => undefined as void;
+		const slow = new Promise<void>((resolve) => (arrive = resolve));
+		await page.route(/\/assets\/editor-[\w-]+\.js$/, async (route) => {
+			await slow;
+			await route.continue();
+		});
+		await page.goto("/");
+		await page.getByRole("button", { name: "Customise", exact: true }).click();
+		const nav = page.getByRole("navigation", { name: "Main" });
+		await nav.getByRole("link", { name: "Library", exact: true }).click();
+		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+		const arrived = page.waitForResponse(/\/assets\/editor-/);
+		arrive();
+		await (await arrived).finished();
+		await nav.getByRole("link", { name: "Overview", exact: true }).click();
+		const customise = page.getByRole("button", { name: "Customise", exact: true });
+		await expect(customise).toHaveAttribute("aria-pressed", "false");
+		await expect(page.getByRole("region", { name: "Customising Overview" })).toHaveCount(0);
+		// Chosen again, it opens as ever.
+		await customise.click();
+		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
+	});
+
 	test("Esc in full screen on the Windows app leaves customise mode, and the window stays full screen", async ({
 		page,
 	}) => {

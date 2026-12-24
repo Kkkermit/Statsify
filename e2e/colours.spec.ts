@@ -199,6 +199,21 @@ test.describe("background tint", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a tint whose code can't be downloaded says so, and shows once it can", async ({ page }) => {
+		await seedDemo(page);
+		const code = /\/assets\/tint-[\w-]+\.js$/;
+		await page.route(code, (route) => route.abort());
+		await page.goto("/settings");
+		const tint = page.getByRole("radiogroup", { name: "Background tint" });
+		await tint.getByRole("radio", { name: "Your colour" }).click();
+		const toast = page.locator("[data-toast]").filter({ hasText: "Couldn't open the background tint" });
+		await expect(toast).toBeVisible();
+		expect(await cssVar(page, "--bg")).toBe("");
+		await page.unroute(code);
+		await toast.getByRole("button", { name: "Try again" }).click();
+		await expect.poll(() => cssVar(page, "--bg")).toMatch(/^#[0-9a-f]{6}$/);
+	});
+
 	test("album colours and the tint are there on the first frame after a reload", async ({ page }) => {
 		await seedDemo(page);
 		await seedColours(page, { accentFrom: "album", tint: "album", tintStrength: 3 });
