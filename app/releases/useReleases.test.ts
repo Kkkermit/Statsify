@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { enterDemo, signOut } from "../spotify/auth";
-import { setReleasesPrefs, DEFAULT_RELEASES_PREFS } from "./prefs";
+import { DEFAULT_RELEASES, setReleasesPrefs } from "../settings/pageOptions";
 import { markSeen, seenAt } from "./seen";
 import { useReleasesSummary } from "./summary";
 import {
@@ -30,7 +30,7 @@ beforeAll(async () => {
 beforeEach(() => {
 	vi.useFakeTimers({ now: NOW, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 	localStorage.clear();
-	setReleasesPrefs(DEFAULT_RELEASES_PREFS);
+	setReleasesPrefs(DEFAULT_RELEASES);
 	resetReleasesForTests();
 	enterDemo();
 });

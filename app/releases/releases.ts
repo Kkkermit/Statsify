@@ -3,6 +3,7 @@
  * functions over the artists' lists the scan brings back (`scan.ts`). Days are local calendar
  * days, DST-safe, as in the rest of the app.
  */
+import type { ReleasesPrefs } from "../settings/layout";
 import type { ArtistAlbum, ArtistRef, SpotifyImage } from "../spotify/types";
 
 export type ReleaseKind = "album" | "single";
@@ -28,11 +29,6 @@ export interface Release {
 
 /** How long a release is kept after it came out. */
 export const KEEP_DAYS = 120;
-
-/** The periods to show, in days. */
-export const PERIODS = [7, 14, 30, 90] as const;
-export type Period = (typeof PERIODS)[number];
-export type KindFilter = "all" | "albums" | "singles";
 
 /** Local midnight `days` calendar days after `t`'s day (negative: before). */
 export function dayOffset(t: number, days: number): number {
@@ -162,12 +158,12 @@ export function isWithin(release: Release, days: number, now: number): boolean {
 	return release.day >= dayOffset(startOfDay(now), -days) && release.day <= now;
 }
 
-export function matchesKind(release: Release, kinds: KindFilter): boolean {
+export function matchesKind(release: Release, kinds: ReleasesPrefs["kinds"]): boolean {
 	return kinds === "all" || (kinds === "albums" ? release.kind === "album" : release.kind === "single");
 }
 
 /** The releases to show for a period and kind, newest first (as `dedupe` leaves them). */
-export function visibleReleases(releases: readonly Release[], days: number, kinds: KindFilter, now: number): Release[] {
+export function visibleReleases(releases: readonly Release[], days: number, kinds: ReleasesPrefs["kinds"], now: number): Release[] {
 	return releases.filter((r) => isWithin(r, days, now) && matchesKind(r, kinds));
 }
 

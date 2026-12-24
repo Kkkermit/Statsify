@@ -287,7 +287,7 @@ const setVisible = (page: Page, visible: boolean) =>
  * extra widgets, New releases' page, its scan and the demo's releases, the menu of View options
  * (its pages bring it) and the full-screen player's lyrics. `tint` too, unless a tint is on.
  */
-const LATER = ["editor", "extraWidgets", "Releases", "ReleaseCard", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu", "LyricsPanel"];
+const LATER = ["editor", "extraWidgets", "Releases", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu", "LyricsPanel"];
 
 test("stays light on memory after browsing every page, the Overview with every widget", async ({ page, browser, browserName }, info) => {
 	test.skip(browserName !== "chromium");

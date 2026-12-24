@@ -88,6 +88,15 @@ test.describe("in the demo", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("Play on a small card leaves most of the cover to open the release [all sizes]", async ({ page }) => {
+		await enterDemo(page, "/releases");
+		await main(page).getByRole("button", { name: "View options" }).click();
+		await page.getByRole("menuitemradio", { name: "Small" }).click();
+		const play = (await cards(page).first().boundingBox())!;
+		const cover = (await main(page).locator("img").first().boundingBox())!;
+		expect(play.width).toBeLessThanOrEqual(cover.width * 0.4);
+	});
+
 	test("filters by kind and period", async ({ page }) => {
 		await enterDemo(page, "/releases");
 		await expect(cards(page)).toHaveCount(8);
