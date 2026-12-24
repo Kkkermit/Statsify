@@ -175,9 +175,10 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 error boundary. `App.tsx` sets up TanStack Query, Framer Motion (globally reduced when the user
 asks), the router, the tooltip layer, the right-click menu and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
-page). A **session boundary** clears the query cache, history, sync status and player whenever
-the session changes (status, or `session` in the auth store), and the playlists kept on this
-device when a sign-in ends, so one account's data never leaks into another's (or into the demo).
+page). A **session boundary** clears the query cache, history, sync status and player, and closes
+the details sheet, a 30-second preview and the full-screen player, whenever the session changes
+(status, or `session` in the auth store), and clears the playlists kept on this device when a
+sign-in ends, so one account's data never leaks into another's (or into the demo).
 Modules that start-up doesn't load follow the auth store themselves instead (the history pictures
 in `media/art.ts`, the web player, the "sign in again" prompt), so the boundary doesn't bring them
 in.

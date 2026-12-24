@@ -164,6 +164,29 @@ test("two tabs refreshing at the same moment both stay signed in, though Spotify
 	await expect.poll(() => tabs[0].evaluate(() => JSON.parse(localStorage.getItem("ss.auth") ?? "{}").refreshToken)).toBe("refresh-new");
 });
 
+test("a preview and the full-screen player left open don't carry over into the next session", async ({ context }) => {
+	const page = await context.newPage();
+	await mockSpotify(page);
+	await page.goto("/playlist/playlist0");
+	await page.getByRole("button", { name: /^More options for Track/ }).first().click();
+	await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
+	const preview = page.getByRole("complementary", { name: /^Preview: Track/ });
+	await expect(preview).toBeVisible();
+	await page.keyboard.press("f");
+	await expect(page.getByRole("dialog", { name: /^Full-screen/ })).toBeVisible();
+	// The session ends under them: signed out in another tab.
+	const other = await context.newPage();
+	await other.goto("/setup");
+	await other.evaluate(() => localStorage.removeItem("ss.auth"));
+	const demo = page.getByRole("button", { name: "Explore the demo" });
+	await expect(demo).toBeVisible();
+	await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+	await demo.click();
+	await expect(page.getByRole("heading", { level: 1, name: /Demo$/ })).toBeVisible();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(preview).toHaveCount(0);
+});
+
 test("two tabs: a sign-in as someone else in one closes the other's song details", async ({ context }) => {
 	const a = await context.newPage();
 	const b = await context.newPage();
