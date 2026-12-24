@@ -20,7 +20,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSettings } from "../../settings/store";
-import { placeTip, tipKeys, tipRepeatsName, type TipSide } from "./tips";
+import { placeTip, TIP_FOLLOW, tipKeys, tipRepeatsName, type TipSide } from "./tips";
 
 const SHOW_DELAY = 350;
 /** Moving to another control within this time shows its tip straight away. */
@@ -165,9 +165,10 @@ export function TooltipLayer() {
 			hide();
 		};
 		// A showing tip follows its element (keyboard focus scrolls it into view just after its tip
-		// appears) and goes once the element leaves the window. One still waiting to show stays: a
-		// scroll that brings a control under the pointer shouldn't cancel it, and one that moves the
-		// control away sends pointerout, which does.
+		// appears; a reordered item moves without a scroll and sends TIP_FOLLOW) and goes once the
+		// element leaves the window. One still waiting to show stays: a scroll that brings a control
+		// under the pointer shouldn't cancel it, and one that moves the control away sends
+		// pointerout, which does.
 		let frame = 0;
 		const onScroll = () => {
 			if (!shown.current || frame) return;
@@ -185,6 +186,7 @@ export function TooltipLayer() {
 		document.addEventListener("focusout", hide, true);
 		document.addEventListener("keydown", onKey, true);
 		window.addEventListener("scroll", onScroll, true);
+		window.addEventListener(TIP_FOLLOW, onScroll);
 		window.addEventListener("resize", hide);
 		window.addEventListener("blur", hide);
 		return () => {
@@ -198,6 +200,7 @@ export function TooltipLayer() {
 			document.removeEventListener("focusout", hide, true);
 			document.removeEventListener("keydown", onKey, true);
 			window.removeEventListener("scroll", onScroll, true);
+			window.removeEventListener(TIP_FOLLOW, onScroll);
 			window.removeEventListener("resize", hide);
 			window.removeEventListener("blur", hide);
 		};

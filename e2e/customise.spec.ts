@@ -214,7 +214,10 @@ test.describe("customise mode", () => {
 		await fromMenu(page, "Key stats", "Remove");
 		await fromMenu(page, "Now playing", "Remove");
 		await bar(page).getByRole("button", { name: "Add widget" }).click();
-		await page.getByRole("dialog", { name: "Add widget" }).getByRole("button", { name: "Key stats", exact: true }).click();
+		await page
+			.getByRole("dialog", { name: "Add widget" })
+			.getByRole("button", { name: "Key stats", exact: true })
+			.click();
 		await expect
 			.poll(() => frames(page))
 			.toEqual(["Top tracks", "Recently played", "Top artists", "Listening clock", "Key stats"]);
@@ -333,6 +336,30 @@ test.describe("Settings › Layout", () => {
 		await expect(page).toHaveURL(/\/$/);
 		await expect(widgets(page)).toBeVisible();
 		expect(errors).toEqual([]);
+	});
+
+	test("a pin whose id the start page can't take doesn't claim Statsify will open there", async ({ page }) => {
+		await seedDemo(page);
+		await page.addInitScript(() => {
+			if (localStorage.getItem("ss.playlist-shelf")) return;
+			// A folder kept by an older version or an edited file, with an id Statsify doesn't make.
+			const shelf = {
+				pins: [{ kind: "folder", id: "old_folder-1" }],
+				folders: [{ id: "old_folder-1", name: "Evenings", playlists: [] }],
+				labels: {},
+			};
+			localStorage.setItem("ss.playlist-shelf", JSON.stringify({ state: { byAccount: { demo: shelf } }, version: 1 }));
+		});
+		await page.goto("/library");
+		const pinned = page.getByRole("list", { name: "Pinned" });
+		await pinned.getByRole("button", { name: "Options for Evenings" }).click();
+		await page.getByRole("menuitem", { name: "Open Statsify here" }).click();
+		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify can't open on Evenings" })).toBeVisible();
+		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify will open on" })).toHaveCount(0);
+		const start = await page.evaluate(
+			() => (JSON.parse(localStorage.getItem("ss.layout") ?? "{}") as { state?: { start?: unknown } }).state?.start,
+		);
+		expect(start ?? { kind: "page", path: "/" }).toMatchObject({ kind: "page", path: "/" });
 	});
 
 	test("a pin's menu makes Statsify open there, and says so", async ({ page }) => {

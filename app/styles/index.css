@@ -885,6 +885,27 @@ html:has(#main) {
 	.chrome {
 		border: 1px solid CanvasText;
 	}
+
+	/* A contrast theme paints a switch's knob and track the same Canvas colour, which hides
+	   whether it's on: the knob in the text colour, and on, a Highlight track. */
+	[role="switch"] {
+		forced-color-adjust: none;
+		background-color: Canvas;
+		border-color: CanvasText;
+	}
+	[role="switch"][aria-checked="true"] {
+		background-color: Highlight;
+		border-color: Highlight;
+	}
+	[role="switch"] > span {
+		background-color: CanvasText;
+	}
+	[role="switch"][aria-checked="true"] > span {
+		background-color: HighlightText;
+	}
+	[role="switch"]:focus-visible {
+		outline-color: CanvasText;
+	}
 }
 
 /* Dragging the desktop app's custom title bar mustn't select its text. */

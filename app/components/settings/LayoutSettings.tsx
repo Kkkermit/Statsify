@@ -1,7 +1,8 @@
 import { LayoutDashboard } from "lucide-react";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import { useLocation } from "react-router";
 import { cn } from "../../lib/cn";
+import { announce } from "../../lib/notify";
 import type { StartPath } from "../../settings/layout";
 import { setStart, START_PATHS, useStart } from "../../settings/start";
 import { defaultNav, setNavPrefs, useCheckedNav } from "../../settings/pageOptions";
@@ -29,6 +30,15 @@ const prefetchCustomise = () => void loadCustomise().catch(() => undefined);
 
 const resetLink = "text-xs font-semibold text-accent-text hover:underline";
 
+/**
+ * A Reset button goes once there's nothing left to reset: focus moves to the name of what it reset
+ * rather than falling to the page's body (WCAG 2.4.3), and the reset is said.
+ */
+function afterReset(label: RefObject<HTMLElement | null>, message: string) {
+	announce(message);
+	requestAnimationFrame(() => label.current?.focus());
+}
+
 /** Settings › Layout: the Overview, the page Statsify opens on, the sidebar's pages and the phone's tabs. */
 export function LayoutSettings() {
 	const start = useStart();
@@ -36,6 +46,8 @@ export function LayoutSettings() {
 	const { hash } = useLocation();
 	const sidebarId = useId();
 	const tabsId = useId();
+	const sidebarRef = useRef<HTMLParagraphElement>(null);
+	const tabsRef = useRef<HTMLParagraphElement>(null);
 	const defaults = defaultNav();
 
 	// Linked to (`/settings#layout`, "Choose another" when a start page has gone): once the page has
@@ -108,14 +120,17 @@ export function LayoutSettings() {
 			</SettingRow>
 			<div className="py-4">
 				<div className="flex items-baseline justify-between gap-3">
-					<p id={sidebarId} className="font-medium">
+					<p ref={sidebarRef} id={sidebarId} tabIndex={-1} className="font-medium">
 						Sidebar
 					</p>
 					{!same(nav.order, defaults.order) || nav.hidden.length ? (
 						<button
 							type="button"
 							className={resetLink}
-							onClick={() => setNavPrefs({ order: defaults.order, hidden: [] })}
+							onClick={() => {
+								setNavPrefs({ order: defaults.order, hidden: [] });
+								afterReset(sidebarRef, "Sidebar reset to default");
+							}}
 						>
 							Reset sidebar
 						</button>
@@ -174,11 +189,18 @@ export function LayoutSettings() {
 			</div>
 			<div className="py-4">
 				<div className="flex items-baseline justify-between gap-3">
-					<p id={tabsId} className="font-medium">
+					<p ref={tabsRef} id={tabsId} tabIndex={-1} className="font-medium">
 						Phone tabs
 					</p>
 					{!same(nav.tabs, defaults.tabs) ? (
-						<button type="button" className={resetLink} onClick={() => setNavPrefs({ tabs: defaults.tabs })}>
+						<button
+							type="button"
+							className={resetLink}
+							onClick={() => {
+								setNavPrefs({ tabs: defaults.tabs });
+								afterReset(tabsRef, "Phone tabs reset to default");
+							}}
+						>
 							Reset tabs
 						</button>
 					) : null}

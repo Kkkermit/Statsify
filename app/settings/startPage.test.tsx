@@ -6,7 +6,15 @@ import type { StartPage } from "./layout";
 const TOKENS = { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" };
 
 /** A page load: what storage holds, then the app's modules read it as they load (a fresh copy of each). */
-async function load({ start, demo = true, account }: { start?: StartPage | Record<string, unknown>; demo?: boolean; account?: string }) {
+async function load({
+	start,
+	demo = true,
+	account,
+}: {
+	start?: StartPage | Record<string, unknown>;
+	demo?: boolean;
+	account?: string;
+}) {
 	localStorage.clear();
 	if (start) localStorage.setItem("ss.layout", JSON.stringify({ state: { start }, version: 1 }));
 	if (demo) localStorage.setItem("ss.demo", "true");
@@ -47,7 +55,9 @@ describe("resolveStartPath", () => {
 	it("opens a folder this account still has; one gone opens the Overview", async () => {
 		const app = await load({ start: item("folder", "f1") });
 		expect(app.resolveStartPath()).toBe("/");
-		app.useShelfStore.setState({ byAccount: { demo: { pins: [], folders: [{ id: "f1", name: "Chill", playlists: [] }], labels: {} } } });
+		app.useShelfStore.setState({
+			byAccount: { demo: { pins: [], folders: [{ id: "f1", name: "Chill", playlists: [] }], labels: {} } },
+		});
 		expect(app.resolveStartPath()).toBe("/library?folder=f1");
 	});
 

@@ -6,6 +6,7 @@
  * and where focus goes. Most sessions never reorder anything, so none of it loads at start-up.
  */
 import { announce } from "../../lib/notify";
+import { TIP_FOLLOW } from "../ui/tips";
 import type { Press, Reorder } from "./useReorder";
 
 /** How far the pointer must move before a press becomes a drag (a click otherwise). */
@@ -80,8 +81,17 @@ export function moveTo(r: Reorder, key: string, to: number | "up" | "down", focu
 	place(r, key, from, index);
 	announce(`Moved ${nameOf(key)} to position ${index + 1} of ${keys.length}`);
 	requestAnimationFrame(() => {
-		if (keep?.isConnected) keep.focus();
-		else itemFor(r.listRef.current, key)?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
+		const control = keep?.isConnected
+			? keep
+			: itemFor(r.listRef.current, key)?.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+		if (!control) return;
+		control.focus({ preventScroll: true });
+		// A control that kept focus as its item moved isn't scrolled to (it was focused already), so
+		// one moved down past the window's edge would be out of sight. "nearest" goes by the list's
+		// scroll padding, which keeps it clear of the sticky customise bar (WCAG 2.4.11). Its tooltip
+		// moves with it.
+		control.scrollIntoView({ block: "nearest" });
+		window.dispatchEvent(new Event(TIP_FOLLOW));
 	});
 }
 
