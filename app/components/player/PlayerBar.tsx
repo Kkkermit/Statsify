@@ -129,6 +129,7 @@ export function PlayerBar() {
 	const track = usePlayer((s) => s.state?.item ?? null);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const device = usePlayer((s) => s.state?.device ?? null);
+	const nothing = usePlayer((s) => (s.error ? "Couldn't check your player" : "Nothing playing"));
 	const [devicesOpen, setDevicesOpen] = useState(false);
 	const lyrics = useLyricsToggle();
 	const keys = useKeyShortcuts();
@@ -140,7 +141,7 @@ export function PlayerBar() {
 				<Link to="/now-playing" className="flex min-w-0 flex-1 items-center gap-3">
 					<Artwork images={track?.album.images} size={44} className="size-11" />
 					<div className="min-w-0">
-						<p className="truncate text-sm font-semibold">{track?.name ?? "Nothing playing"}</p>
+						<p className="truncate text-sm font-semibold">{track?.name ?? nothing}</p>
 						<p className="truncate text-xs text-muted">{track ? track.artists.map((a) => a.name).join(", ") : "Pick something to play"}</p>
 						<span className="sr-only">, open player</span>
 					</div>
@@ -180,7 +181,7 @@ export function PlayerBar() {
 							<LikeButton track={track} />
 						</>
 					) : (
-						<p className="text-sm text-muted">Nothing playing. Pick a track, playlist or album.</p>
+						<p className="text-sm text-muted">{nothing}. Pick a track, playlist or album.</p>
 					)}
 				</div>
 

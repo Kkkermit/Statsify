@@ -39,8 +39,8 @@ export default function Callback() {
 			<div className="flex max-w-md flex-col items-center gap-5 text-center">
 				<Logo animated={!error} className="size-20" />
 				{error?.spent && signedIn ? (
-					// Back from the app leads to Spotify's page, which sends the browser here again, and two
-					// tabs can both be signing in: nothing failed, and there's nothing to try again or check.
+					// Back from the app leads to Spotify's page, which sends the browser here again (or another
+					// tab has signed in): there's nothing to try again or check.
 					<>
 						<h1 className="text-2xl font-bold">You're already signed in</h1>
 						<p role="alert" className="text-muted">

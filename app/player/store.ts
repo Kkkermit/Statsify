@@ -125,14 +125,11 @@ const markSkip = () => {
 	pollBeforeSkip = pollSeq;
 };
 const skipUnseen = () => lastAppliedPoll <= pollBeforeSkip;
-/**
- * What a command changes: Play and Pause ("toggle"), Next and Previous ("skip"), a song or list
- * played ("list"), where the music plays ("device")...
- */
+/** What a command changes: "toggle" is Play and Pause, "skip" Next and Previous, "list" a song or list played. */
 type CommandKind = "toggle" | "list" | "skip" | "seek" | "shuffle" | "repeat" | "volume" | "queue" | "device";
 interface Command {
 	kind: CommandKind;
-	/** Its place among all presses, for those of its kind that give way to a newer one. */
+	/** Its place among all presses. */
 	press: number;
 	/** For Play and Pause, which of the two. */
 	playing?: boolean;
@@ -154,7 +151,7 @@ let line: Line | null = null;
 let presses = 0;
 /** Of these, one still waiting when a newer one is pressed never goes out: only the last counts. */
 const LAST_COUNTS = new Set<CommandKind>(["toggle", "list", "seek", "shuffle", "repeat", "volume", "device"]);
-/** Nothing else depends on these. Skips go out together: any order gets to the same song, and sooner. */
+/** Skips go out together: any order gets to the same song, and sooner. */
 const independent = (a: CommandKind, b: CommandKind) => (a === b ? a === "skip" : [a, b].some((k) => k === "repeat" || k === "volume"));
 const currentLine = (): Line => (line?.gen === generation ? line : (line = { gen: generation, out: [], latest: new Map() }));
 /**
@@ -284,9 +281,8 @@ function updateQueue(currentUri: string, change: (upcoming: Track[]) => Track[])
 }
 
 /**
- * Show the device picked as the one playing in the cached list at once: opened again before Spotify
- * has answered, the picker would still name the last one, and ignore a press to go back to it. The
- * returned function takes it back.
+ * Show the device picked as the active one in the cached list at once: until Spotify answers, the
+ * picker would still name the last one, and ignore a press to go back to it. Returns the way back.
  */
 function markPicked(deviceId: string): () => void {
 	const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "devices";
@@ -307,7 +303,6 @@ function pickDevice(devices: Device[], preferredId: string | null): Device | und
 }
 
 interface CommandOptions {
-	/** From `pressed()`: its place in the line. */
 	command: Command;
 	/** It means "play something": the desktop app may start Spotify hidden for it. */
 	autostart?: boolean;

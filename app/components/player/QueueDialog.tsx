@@ -20,7 +20,6 @@ export function QueueDialog() {
 	const failure = usePlayer((s) => s.error);
 	const refresh = usePlayer((s) => s.refresh);
 	const togglePlay = usePlayer((s) => s.togglePlay);
-	// A link in it (an artist, the playlist, a song menu's "Go to album") opens a page behind it.
 	useClosesOnMove(open, closeQueue);
 
 	return (

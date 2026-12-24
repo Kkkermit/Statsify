@@ -3,7 +3,7 @@ import { useLocation, useNavigationType } from "react-router";
 import { isTypingTarget } from "../../lib/hooks";
 import { announce } from "../../lib/notify";
 
-/** How long Back and Forward wait for a page still loading to be long enough to scroll to where it was left. */
+/** How long Back and Forward wait for a page still loading to be as long as where it was left. */
 const RESTORE_MS = 5_000;
 /** What a person scrolls or presses with: the page is theirs from then on. */
 const INPUT_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"];
@@ -18,14 +18,13 @@ function isTextField(el: Element | null): boolean {
 }
 
 /**
- * A page opened from a link starts at its top; Back and Forward return to where that page was left,
- * as browsers do for pages that scroll the window (here `<main>` scrolls, which they don't
- * remember): otherwise a look at one song's artist would lose your place in a long playlist.
+ * A page opened from a link starts at its top; Back and Forward return to where that page was left.
+ * Browsers do that only for pages that scroll the window, and here `<main>` scrolls.
  */
 function useScrollPlaces(scrollRef: RefObject<HTMLElement | null>): void {
 	const { key, pathname } = useLocation();
 	const type = useNavigationType();
-	/** Where each page of this visit was left, by its history entry. */
+	/** Where each page was left, by its history entry. */
 	const places = useRef(new Map<string, number>());
 	/** The page on screen and where it is; `restoring` while it is on its way back to that place. */
 	const shown = useRef({ key, pathname, top: 0, restoring: false });
@@ -79,11 +78,10 @@ function useScrollPlaces(scrollRef: RefObject<HTMLElement | null>): void {
 }
 
 /**
- * On navigation: scroll to the top, or going back, to where the page was left (`useScrollPlaces`),
- * and move focus to the page heading, which screen readers read out (or, for a page opened in
- * customise mode, its customise bar's heading). A page that puts focus in a text field itself
- * (Search) keeps it there, and so does a text field outside the page (the top bar's search, focused
- * while a slow page arrives); the page is announced instead.
+ * On navigation: scroll to where the page starts or was left (`useScrollPlaces`), and move focus to
+ * its heading, which screen readers read out. A page that puts focus in a text field itself (Search)
+ * keeps it there, and so does a text field outside the page (the top bar's search, focused while a
+ * slow page arrives); the page is announced instead.
  */
 export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 	const { pathname } = useLocation();
@@ -99,8 +97,7 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 			// An open menu (Account's, a pin's) keeps it too: it hears Esc and the arrow keys only with focus in it.
 			const inMenu = Boolean(active?.closest('[role="menu"]'));
 			const typing = (isTypingTarget(active) && Boolean(scrollRef.current?.contains(active))) || isTextField(active);
-			// A page opened in customise mode (Settings › Layout's "Customise Overview") has its
-			// customise bar take focus as it appears; its heading stays the place to be, not the page's.
+			// Opened in customise mode, a page's customise bar takes focus as it appears, and keeps it.
 			const heading = typing || inMenu
 				? null
 				: (document.querySelector<HTMLElement>("[data-customise-bar] h2") ??
