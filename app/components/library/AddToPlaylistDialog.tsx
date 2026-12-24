@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn";
 import { errorMessage } from "../../lib/errors";
 import { useClosesOnMove, useScrollMore } from "../../lib/hooks";
 import { toast } from "../../lib/notify";
+import { matchesText } from "../../lib/search";
 import {
 	addablePlaylists,
 	addToPlaylist,
@@ -88,10 +89,7 @@ function Picker({ track }: { track: Track }) {
 	}, []);
 
 	const addable = useMemo(() => addablePlaylists(playlists.data ?? [], me.data), [playlists.data, me.data]);
-	const matching = useMemo(() => {
-		const q = filter.trim().toLowerCase();
-		return q ? addable.filter((p) => p.name.toLowerCase().includes(q)) : addable;
-	}, [addable, filter]);
+	const matching = useMemo(() => addable.filter((p) => matchesText(filter, p.name)), [addable, filter]);
 
 	// The list scrolls inside the dialog: its bottom edge fades while more playlists are below it.
 	const scrollRef = useRef<HTMLUListElement>(null);

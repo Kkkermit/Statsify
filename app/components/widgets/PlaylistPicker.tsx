@@ -4,6 +4,7 @@ import { cn } from "../../lib/cn";
 import { errorMessage } from "../../lib/errors";
 import { pluralize } from "../../lib/format";
 import { useScrollMore } from "../../lib/hooks";
+import { matchesText } from "../../lib/search";
 import { useMyPlaylists } from "../../spotify/queries";
 import type { Playlist } from "../../spotify/types";
 import { Artwork } from "../media/Artwork";
@@ -51,10 +52,7 @@ export function PlaylistPicker({ chosen, onChoose }: { chosen?: string; onChoose
 	const playlists = useMyPlaylists();
 	const [filter, setFilter] = useState("");
 	const all = useMemo(() => playlists.data ?? [], [playlists.data]);
-	const matching = useMemo(() => {
-		const q = filter.trim().toLowerCase();
-		return q ? all.filter((p) => p.name.toLowerCase().includes(q)) : all;
-	}, [all, filter]);
+	const matching = useMemo(() => all.filter((p) => matchesText(filter, p.name)), [all, filter]);
 	// The list scrolls inside the dialog: its bottom edge fades while more playlists are below it.
 	const scrollRef = useRef<HTMLUListElement>(null);
 	useScrollMore(scrollRef, `${matching.length} ${playlists.isPending}`, "y");
