@@ -1,6 +1,7 @@
 import { Disc3, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { isTypingTarget } from "../../lib/hooks";
 import { useLyrics, useShowWords } from "../../lyrics/useLyrics";
 import { usePollingBoost } from "../../player/polling";
 import { usePlayer } from "../../player/store";
@@ -124,7 +125,7 @@ export default function Immersive() {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			const key = e.key.toLowerCase();
-			const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+			const typing = isTypingTarget(e.target);
 			// F, C, L and B are single-key shortcuts: off with the app's others (WCAG 2.1.4).
 			const letters = !typing && useSettings.getState().singleKeyShortcuts;
 			if (e.key === "Escape" || (key === "f" && letters && !e.ctrlKey && !e.metaKey)) {

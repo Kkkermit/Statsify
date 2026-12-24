@@ -32,6 +32,8 @@ function Shell() {
 				Lyrics
 			</div>
 			<button type="button">Pin</button>
+			<input type="range" aria-label="Seek" />
+			<input type="search" aria-label="Search" />
 		</>
 	);
 }
@@ -52,6 +54,13 @@ describe("Space", () => {
 		fireEvent.keyDown(document.body, { key: " " });
 		fireEvent.keyDown(screen.getByRole("link", { name: "Top" }), { key: " " });
 		expect(togglePlay).toHaveBeenCalledTimes(2);
+	});
+
+	it("plays or pauses from a slider (a click on the seek bar leaves focus there), but not from a text field", () => {
+		fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: " " });
+		expect(togglePlay).toHaveBeenCalledTimes(1);
+		fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search" }), { key: " " });
+		expect(togglePlay).toHaveBeenCalledTimes(1);
 	});
 
 	it("is left to the control in focus when Space presses or toggles it", () => {
