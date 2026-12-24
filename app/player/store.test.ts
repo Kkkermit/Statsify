@@ -155,9 +155,9 @@ describe("a change Spotify refused", () => {
 		vi.mocked(api.setShuffle).mockReturnValueOnce(first.promise);
 		vi.mocked(api.getPlaybackState).mockRejectedValue(offline());
 		const on = usePlayer.getState().toggleShuffle();
-		await usePlayer.getState().toggleShuffle();
+		const off = usePlayer.getState().toggleShuffle();
 		first.reject(offline());
-		await on;
+		await Promise.all([on, off]);
 		expect(usePlayer.getState().state?.shuffle).toBe(false);
 		expect(api.setShuffle).toHaveBeenLastCalledWith(false);
 	});
@@ -273,6 +273,119 @@ describe("a press on a view that is out of date", () => {
 		await usePlayer.getState().togglePlay();
 		expect(api.getPlaybackState).toHaveBeenCalledTimes(1);
 		expect(api.pause).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("presses close together", () => {
+	afterEach(() => {
+		for (const command of [api.pause, api.play, api.next, api.seek, api.setShuffle, api.setRepeat, api.setVolume, api.transferPlayback]) vi.mocked(command).mockReset().mockResolvedValue(undefined);
+	});
+
+	/** Commands in the order they went out; each waits for the test to answer it. */
+	function held() {
+		const sent: string[] = [];
+		const answers: (() => void)[] = [];
+		const hold = (name: string) => () => {
+			sent.push(name);
+			const answer = later();
+			answers.push(answer.resolve);
+			return answer.promise;
+		};
+		vi.mocked(api.pause).mockImplementation(hold("pause"));
+		vi.mocked(api.play).mockImplementation((req) => hold(req?.uris ? `play ${req.uris[0]}` : req?.contextUri ? `play ${req.contextUri}` : "play")());
+		vi.mocked(api.next).mockImplementation(hold("next"));
+		vi.mocked(api.seek).mockImplementation((ms) => hold(`seek ${ms}`)());
+		vi.mocked(api.setShuffle).mockImplementation((on) => hold(`shuffle ${on}`)());
+		vi.mocked(api.setRepeat).mockImplementation((mode) => hold(`repeat ${mode}`)());
+		vi.mocked(api.setVolume).mockImplementation((v) => hold(`volume ${v}`)());
+		vi.mocked(api.transferPlayback).mockImplementation((id) => hold(`device ${id}`)());
+		const answer = async () => {
+			answers.shift()?.();
+			await new Promise((r) => setTimeout(r));
+		};
+		return { sent, answer };
+	}
+	const start = () => usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true } }) });
+	const song = (id: string) => ({ ...track, id, uri: `spotify:track:${id}`, artists: [] }) as Track;
+
+	it("Play/Pause: the last press is what Spotify is left with, whichever command would have been faster", async () => {
+		start();
+		const { sent, answer } = held();
+		const p = usePlayer.getState();
+		const presses = [p.togglePlay(), p.togglePlay(), p.togglePlay(), p.togglePlay()];
+		// Sent together, either could arrive last.
+		await vi.waitFor(() => expect(sent).toEqual(["pause"]));
+		await answer();
+		expect(sent).toEqual(["pause", "play"]);
+		await answer();
+		await Promise.all(presses);
+		expect(usePlayer.getState().state?.isPlaying).toBe(true);
+		expect(toasts()).toEqual([]);
+	});
+
+	it("Play/Pause pressed three times pauses once: Spotify refuses to pause what is paused", async () => {
+		start();
+		const { sent, answer } = held();
+		const p = usePlayer.getState();
+		const presses = [p.togglePlay(), p.togglePlay(), p.togglePlay()];
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+		await answer();
+		await Promise.all(presses);
+		expect(sent).toEqual(["pause"]);
+		expect(usePlayer.getState().state?.isPlaying).toBe(false);
+	});
+
+	it("a drag, a mode or a song chosen again before the last went through: only the first and the last go out, in turn", async () => {
+		start();
+		const { sent, answer } = held();
+		const p = usePlayer.getState();
+		const a = song("a");
+		const b = song("b");
+		const c = song("c");
+		const cases: [string, () => Promise<unknown>[], string[]][] = [
+			["seek", () => [p.seek(10_000), p.seek(90_000), p.seek(50_000)], ["seek 10000", "seek 50000"]],
+			["repeat", () => [p.cycleRepeat(), p.cycleRepeat(), p.cycleRepeat(), p.cycleRepeat(), p.cycleRepeat()], ["repeat context", "repeat track"]],
+			["shuffle", () => [p.toggleShuffle(), p.toggleShuffle(), p.toggleShuffle(), p.toggleShuffle()], ["shuffle true", "shuffle false"]],
+			["volume", () => [p.setVolume(10), p.setVolume(80), p.setVolume(35)], ["volume 10", "volume 35"]],
+			["song", () => [p.playTracks([a]), p.playTracks([b]), p.playTracks([c])], ["play spotify:track:a", "play spotify:track:c"]],
+			["device", () => [p.transfer("pc"), p.transfer("tv"), p.transfer("phone")], ["device pc", "device phone"]],
+		];
+		for (const [name, press, expected] of cases) {
+			sent.length = 0;
+			const presses = press();
+			await vi.waitFor(() => expect(sent, name).toHaveLength(1));
+			await answer();
+			expect(sent, name).toEqual(expected);
+			await answer();
+			await Promise.all(presses);
+		}
+		const { state } = usePlayer.getState();
+		expect({ shuffle: state?.shuffle, repeat: state?.repeat, volume: state?.device?.volumePercent }).toEqual({ shuffle: false, repeat: "track", volume: 35 });
+	});
+
+	it("Next goes out at once however often it's pressed, and a Pause after them waits: a skip starts the music", async () => {
+		start();
+		const { sent, answer } = held();
+		const p = usePlayer.getState();
+		const presses = [p.next(), p.next(), p.next(), p.togglePlay(), p.setVolume(20)];
+		await vi.waitFor(() => expect(sent.toSorted()).toEqual(["next", "next", "next", "volume 20"]));
+		for (let i = 0; i < 3; i++) await answer();
+		expect(sent).toHaveLength(4);
+		await answer();
+		expect(sent.at(-1)).toBe("pause");
+		await answer();
+		await Promise.all(presses);
+	});
+
+	it("a song chosen while a playlist is still being shuffled plays, not the playlist", async () => {
+		start();
+		const { sent, answer } = held();
+		const p = usePlayer.getState();
+		const list = p.playContext("spotify:playlist:p", { shuffle: true });
+		const chosen = p.playTracks([song("a")]);
+		for (let i = 0; i < 3; i++) await answer();
+		await Promise.all([list, chosen]);
+		expect(sent).toEqual(["shuffle true", "play spotify:track:a"]);
 	});
 });
 
