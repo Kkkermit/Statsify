@@ -3,21 +3,17 @@
  * them to start. Best-effort like the cache itself: if its code can't be fetched (a stale page
  * after an update, offline), lists load from Spotify as they would without it.
  */
+import { once } from "../routes";
 import type * as Cache from "./cache";
 
-/** The kept lists' IndexedDB database (`cache.ts` opens it): named here, so seeing whether it exists needs none of the cache's code. */
+/** The cache's IndexedDB database, named here so that seeing whether it exists needs none of the cache's code. */
 export const LIBRARY_DB = "ss.library";
 
-let loading: Promise<typeof Cache> | null = null;
 /**
  * One promise for every caller, so calls reach the cache in the order they were made: a write
  * queued before a read (a song added, then the playlist read again) stays ahead of it.
  */
-const load = () =>
-	(loading ??= import("./cache").catch((err: unknown) => {
-		loading = null;
-		throw err;
-	}));
+const load = once(() => import("./cache"));
 
 export const readList: typeof Cache.readList = (account, list) =>
 	load().then(
@@ -44,9 +40,8 @@ export const keepOnlyAccount = ignoring((cache, account: string) => cache.keepOn
 export const clearLibraryCache = ignoring((cache) => cache.clearLibraryCache());
 
 /**
- * `clearLibraryCache`, without creating the database where none was made. Signed out or in the
- * demo there's usually none, and asking the browser costs neither the cache's code at start-up
- * nor a database made only to be emptied.
+ * `clearLibraryCache` where there's anything to clear. Signed out or in the demo there usually
+ * isn't, and it would load the cache's code at start-up to make a database and empty it.
  */
 export async function clearLibraryCacheIfAny(): Promise<void> {
 	let databases: IDBDatabaseInfo[] | undefined;

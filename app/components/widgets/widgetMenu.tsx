@@ -28,7 +28,7 @@ export function widgetLabel(widget: WidgetInstance): string {
 /** The widget whose playlist is being chosen from its menu, if any. */
 export const useChoosing = create<{ id: string | null }>()(() => ({ id: null }));
 
-/** A widget's own choices, between its moves and Remove: Width, Rows, Range and its playlist, as its type takes them. */
+/** A widget's own choices, between its moves and Remove, as its type takes them. */
 export function widgetMenu(widget: WidgetInstance): MenuItem[] {
 	const { id, type, width } = widget;
 	const options = widgetOptions(widget);

@@ -3,25 +3,20 @@
  *
  * Opaque, the waves fill the window. See-through, the window must show exactly as much of what's
  * behind it as the transparency level says, so the backdrop is the theme's own canvas at that
- * level, and the album colours are mixed into it as a tint rather than painted over it: toned
- * album colours are far lighter than the near-black canvas, so at full strength they read as a
- * coloured sheet, not glass. The tint is there only while the colours come from the playing song's
- * artwork; with nothing playing (or a cover that can't be read) the glass stays neutral.
+ * level, with the album colours mixed in as a tint: toned album colours are far lighter than the
+ * near-black canvas, so at full strength they read as a coloured sheet, not glass. Without colours
+ * from artwork the glass stays neutral.
  */
 import { transparencyVars } from "../settings/apply";
 import type { Settings } from "../settings/store";
 
-/** The share of the see-through background the album colours take when they tint it. */
 export const SEE_THROUGH_TINT = 0.4;
 
 /**
- * Whether the backdrop is there at all. See-through, "Album colours when see-through" decides.
- * Otherwise "Album colour background" decides, whatever the transparency setting: a full-screen
- * desktop window is never see-through, and it should look as it does with transparency off, not
- * fall back to a bare theme canvas. Either way it stays under the full-screen player: see-through,
- * the window's glass is the player's background too; opaque, the player's own waves cover it, but
- * without it the player would fade in (and, the first time, load) over a bare canvas, the app
- * behind it being hidden at once. Never in High contrast.
+ * Whether the backdrop is there at all. A full-screen desktop window is never see-through, so it
+ * goes by "Album colour background", as with transparency off, not to a bare theme canvas. It stays
+ * under the full-screen player: see-through, the window's glass is the player's background too;
+ * opaque, the player would otherwise fade in over a bare canvas.
  */
 export function backdropShown({
 	contrast,

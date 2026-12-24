@@ -1,8 +1,4 @@
-/**
- * What the tooltip layer (Tooltips.tsx) shows and where: key chips for a control's shortcut,
- * whether a tip only repeats what a screen reader already says, and where it fits on screen.
- * Pure functions, plus the hook controls use for `aria-keyshortcuts`.
- */
+/** What the tooltip layer (Tooltips.tsx) shows and where, and the shortcut keys a control names. */
 import { useCallback } from "react";
 import { IS_MAC } from "../../lib/env";
 import { useSettings } from "../../settings/store";
@@ -29,11 +25,7 @@ export const MOD_KEY = IS_MAC ? "Meta" : "Control";
 /** What the Alt key is called in words: a Mac's keyboard says Option (the same key, `altKey`). */
 export const ALT_KEY_NAME = IS_MAC ? "Option" : "Alt";
 
-/**
- * Sent on the window by code that moves a control without the page scrolling (an item put in
- * another order): the tooltip showing for it follows it, rather than staying where it was and
- * covering it.
- */
+/** Sent on the window by code that moves a control without the page scrolling, for its tooltip to follow it. */
 export const TIP_FOLLOW = "ss:tip-follow";
 
 /** Modifiers that make a shortcut more than a single key press (Shift doesn't: "?" is Shift + /). */
@@ -41,7 +33,6 @@ const MODIFIERS = new Set(["Control", "Alt", "Meta"]);
 
 const keysOf = (combo: string) => combo.split("+").filter(Boolean);
 
-/** How a key is written on its chip: arrows as arrows, letters in capitals. */
 export function keyLabel(key: string): string {
 	return KEY_LABELS[key] ?? (key.length === 1 ? key.toUpperCase() : key);
 }

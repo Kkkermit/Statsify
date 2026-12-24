@@ -13,9 +13,7 @@ import { SkeletonRows } from "../ui/Feedback";
 import { FilterInput } from "../ui/FilterInput";
 import { ROW, ROW_BUTTON } from "./rows";
 
-/** Longer libraries get a filter above the list. */
 const FILTER_AFTER = 8;
-/** At most this many rows at once; the filter finds the rest. */
 const MAX_SHOWN = 200;
 
 /** A playlist to choose: its name is the button's name; who made it and its length, its description. */
@@ -44,10 +42,7 @@ function Choice({ playlist: p, chosen, onChoose }: { playlist: Playlist; chosen:
 	);
 }
 
-/**
- * The user's playlists (their own and those they follow) to choose one from, in a dialog: a filter
- * once there are more than eight, the one already chosen marked. Loading, failing and empty say so.
- */
+/** The user's playlists, their own and those they follow, to choose one from in a dialog. */
 export function PlaylistPicker({ chosen, onChoose }: { chosen?: string; onChoose: (playlist: Playlist) => void }) {
 	const playlists = useMyPlaylists();
 	const [filter, setFilter] = useState("");

@@ -32,7 +32,6 @@ function ShelfSkeleton() {
 	);
 }
 
-/** Spotify's top artists for the widget's period (4 weeks unless chosen), one shelf of them. */
 export function TopArtistsWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term" } = options;
 	const artists = useTopArtists(range);

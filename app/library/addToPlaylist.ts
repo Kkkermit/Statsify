@@ -20,10 +20,9 @@ const ADD_SCOPES = [PLAYLIST_SCOPE, PUBLIC_PLAYLIST_SCOPE];
 export const canAddToPlaylist = (track: Track | null | undefined): track is Track =>
 	Boolean(track && !track.isLocal && /^spotify:(track|episode):[A-Za-z0-9]+$/.test(track.uri));
 
-/** The song the "Add to playlist" dialog is open for (null: closed). */
+/** The song the dialog is open for. */
 export const useAddToPlaylist = create<{ track: Track | null }>(() => ({ track: null }));
 
-/** Open the dialog for `track`, or ask to sign in again first if the permission is missing. */
 export function openAddToPlaylist(track: Track): void {
 	if (!canAddToPlaylist(track) || !ensureScopes(ADD_SCOPES, "add")) return;
 	useAddToPlaylist.setState({ track });

@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-/** The open dialogs, in the order they opened. */
+/** In the order they opened. */
 let open: readonly HTMLDialogElement[] = [];
 const listeners = new Set<() => void>();
 
@@ -30,7 +30,6 @@ export function topDialog(): HTMLDialogElement | null {
 	return open.findLast((d) => d.open) ?? null;
 }
 
-/** topDialog(), kept up to date. */
 export function useTopDialog(): HTMLDialogElement | null {
 	return useSyncExternalStore(
 		(listener) => {

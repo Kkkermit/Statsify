@@ -1,4 +1,3 @@
-/** The editors of customise mode, which put a page's items in edit frames. */
 import { Eye, LayoutDashboard } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { announce } from "../../lib/notify";
@@ -23,11 +22,14 @@ import { focusAfter, focusItem, moveAmong, offerUndo, returnWidget } from "./edi
 import { moveItem } from "./reorder";
 import { useReorder } from "./useReorder";
 
-/**
- * The Overview in customise mode: every widget in an edit frame, in the same rows as on the page
- * (half-width ones in pairs), to drag in reading order, move from its menu, change or remove, and
- * the gallery to add more.
- */
+/** What describes each frame's options button to a screen reader. */
+const HowToMove = ({ id, item }: { id: string; item: "widget" | "section" }) => (
+	<p id={id} className="sr-only">
+		Drag the {item} by its header, use its options menu, or press {ALT_KEY_NAME} with the up or down arrow to move it.
+	</p>
+);
+
+/** The Overview in customise mode: every widget in an edit frame, in the same rows as on the page. */
 export function OverviewEditor({ render }: { render: (widget: WidgetInstance) => ReactNode }) {
 	const widgets = useOverviewWidgets();
 	const listRef = useRef<HTMLOListElement>(null);
@@ -88,10 +90,7 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 	return (
 		<div className="@container">
 			<CustomiseBar add={add} />
-			<p id={hintId} className="sr-only">
-				Drag the widget by its header, use its options menu, or press {ALT_KEY_NAME} with the up or down arrow to move
-				it.
-			</p>
+			<HowToMove id={hintId} item="widget" />
 			<ol
 				ref={listRef}
 				aria-label="Overview widgets"
@@ -163,10 +162,7 @@ export function SectionsEditor({
 	return (
 		<div>
 			<CustomiseBar />
-			<p id={hintId} className="sr-only">
-				Drag the section by its header, use its options menu, or press {ALT_KEY_NAME} with the up or down arrow to move
-				it.
-			</p>
+			<HowToMove id={hintId} item="section" />
 			{shown.length ? (
 				<ol ref={listRef} aria-label="Sections" className="grid grid-cols-1 gap-4 select-none" {...reorder.listProps}>
 					{shown.map((id, i) => (

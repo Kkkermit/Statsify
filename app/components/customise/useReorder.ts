@@ -4,13 +4,11 @@
  *
  * Items are the list's children carrying `data-reorder-key`. Dragged, they move live as the pointer
  * passes the middle of a neighbour, and Esc puts the item back where it started. Touch is left to
- * scrolling: on a touch screen the menus do the moving (WCAG 2.5.7 asks for a single-pointer way
- * anyway). Pointer events, not HTML drag and drop, which has no mouse-only mode and no Esc to
- * cancel.
+ * scrolling: on a touch screen the menus do the moving. Pointer events, not HTML drag and drop,
+ * which has no mouse-only mode and no Esc to cancel.
  *
- * This is the part that loads at start-up (the sidebar's pins use it): it notes presses and keys,
- * and hands them to `reorder.ts`, fetched when a pointer first comes over such a list, or with the
- * idle preload, so it's normally here before anything moves.
+ * Start-up holds this part, for the sidebar's pins: it notes presses and keys and hands them to
+ * `reorder.ts`, fetched as a pointer first comes over such a list, or with the idle preload.
  */
 import {
 	useEffect,
@@ -25,18 +23,16 @@ import {
 import { once } from "../../routes";
 import type * as Working from "./reorder";
 
-/** The working half (`reorder.ts`). */
 export const loadReorder = once(() => import("./reorder"));
 const prefetch = () => void loadReorder().catch(() => undefined);
 
 export interface ReorderOptions {
 	/** The list: its children with `data-reorder-key` are the items. */
 	listRef: RefObject<HTMLElement | null>;
-	/** The items' keys, in their order now. */
 	keys: readonly string[];
 	/** Put the item at this position (0 is the first), shifting the others. */
 	move: (key: string, index: number) => void;
-	/** What the item is called, for the announcement ("Moved Focus Flow to position 2 of 3"). */
+	/** For the announcement: "Moved Focus Flow to position 2 of 3". */
 	nameOf: (key: string) => string;
 	/** "y": one column. "grid": rows of one or two, in reading order (left to right, then down). */
 	axis?: "y" | "grid";
@@ -44,7 +40,6 @@ export interface ReorderOptions {
 	handle?: string;
 }
 
-/** What `reorder.ts` works with. */
 export interface Reorder {
 	listRef: RefObject<HTMLElement | null>;
 	latest: { current: ReorderOptions };
@@ -52,7 +47,6 @@ export interface Reorder {
 	swallowClick: { current: boolean };
 }
 
-/** A press in the list, as it was. */
 export interface Press {
 	target: Element;
 	x: number;
@@ -75,19 +69,16 @@ export function useReorder(options: ReorderOptions) {
 			() => undefined,
 		);
 
-	/** Move an item to a position, or one place "up" or "down" (focus stays with the control that has it). */
 	const moveTo = (key: string, to: number | "up" | "down") => {
 		const focused = document.activeElement;
 		run((m, r) => m.moveTo(r, key, to, focused));
 	};
 
 	return {
-		/** The key of the item being dragged, for its highlight. */
 		dragging,
 		moveTo,
 		/** Spread on each item. `drag` only where its menu offers the same moves (WCAG 2.5.7). */
 		itemProps: (key: string, drag = true) => ({ "data-reorder-key": key, "data-reorder-drag": drag || undefined }),
-		/** Spread on the list. */
 		listProps: {
 			onPointerEnter: prefetch,
 			onPointerDown: (e: ReactPointerEvent) => {

@@ -1,105 +1,46 @@
-import { Check } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
-import { cn } from "../../lib/cn";
+import { useState } from "react";
 import { useMediaQuery } from "../../lib/hooks";
 import { ACCENT_PRESETS } from "../../settings/accent";
 import { resolveTheme } from "../../settings/apply";
 import { useColors, type TintStrength } from "../../settings/colors";
 import { useSettings } from "../../settings/store";
 import { Segmented } from "../ui/Controls";
-import { CustomColour, RAINBOW, SWATCH } from "./AccentPicker";
+import { ColourPicker, type ColourPreset } from "./ColourPicker";
 import { SettingRow } from "./SettingsLayout";
-
-type Preset = (typeof ACCENT_PRESETS)[number];
 
 /** Mono is no hue at all: as a tint it would change nothing. */
 const TINT_PRESETS = ACCENT_PRESETS.filter((p) => p.id !== "white");
 
-/**
- * A colour of your own for one use (the tint, charts): the presets in a row, plus any colour. It
- * keeps a colour, not a preset: a colour that matches a preset shows as that preset.
- */
-function ColourChoice({
-	label,
-	customLabel,
-	description,
+/** The tint's or the charts' own colour. It's kept as a colour, not a preset: one that matches a preset shows as that preset. */
+function OwnColour({
 	value,
 	onChange,
 	presets,
+	...text
 }: {
 	label: string;
 	customLabel: string;
 	description: string;
 	value: string;
 	onChange: (hex: string) => void;
-	presets: readonly Preset[];
+	presets: readonly ColourPreset[];
 }) {
+	// Kept while its fields are open: turning the hue may pass through a preset's colour on the way.
 	const [custom, setCustom] = useState(() => !presets.some((p) => p.color === value));
-	const groupRef = useRef<HTMLDivElement>(null);
-	const options = [
-		...presets.map((p) => ({ id: p.id as string, label: p.label, color: p.color })),
-		{ id: "custom", label: "Custom colour", color: value },
-	];
-	const chosen = custom ? "custom" : (presets.find((p) => p.color === value)?.id ?? "custom");
-	const choose = (id: string) => {
-		const preset = presets.find((p) => p.id === id);
-		setCustom(!preset);
-		if (preset) onChange(preset.color);
-	};
-
-	// Arrow keys move between colours (and pick them), like any radio group.
-	const onKeyDown = (e: KeyboardEvent) => {
-		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-		if (step === undefined) return;
-		e.preventDefault();
-		const i = options.findIndex((o) => o.id === chosen);
-		const next = options[(i + step + options.length) % options.length];
-		choose(next.id);
-		groupRef.current?.querySelector<HTMLButtonElement>(`[data-id="${next.id}"]`)?.focus();
-	};
-
+	const preset = custom ? undefined : presets.find((p) => p.color === value);
 	return (
-		<div className="py-4">
-			<p className="font-medium">{label}</p>
-			<p className="mt-0.5 text-sm text-muted">{description}</p>
-			<div
-				ref={groupRef}
-				role="radiogroup"
-				aria-label={label}
-				onKeyDown={onKeyDown}
-				className="mt-3 flex flex-wrap gap-1.5"
-			>
-				{options.map((o) => {
-					const selected = chosen === o.id;
-					return (
-						<button
-							key={o.id}
-							type="button"
-							role="radio"
-							data-id={o.id}
-							aria-checked={selected}
-							aria-label={o.label}
-							data-tip={o.label}
-							tabIndex={selected ? 0 : -1}
-							onClick={() => choose(o.id)}
-							className={cn(SWATCH, selected ? "border-fg" : "border-transparent")}
-						>
-							<span
-								className="grid size-7 place-items-center rounded-full"
-								style={{ background: o.id === "custom" ? RAINBOW : o.color }}
-							>
-								{o.id === "custom" ? (
-									<span className="size-3.5 rounded-full ring-2 ring-black/30" style={{ background: value }} />
-								) : null}
-								{/* Every preset is light enough for a black tick. */}
-								{selected && o.id !== "custom" ? <Check aria-hidden className="size-4 text-[#0a0a0a]" /> : null}
-							</span>
-						</button>
-					);
-				})}
-			</div>
-			{chosen === "custom" ? <CustomColour label={customLabel} value={value} onChange={onChange} /> : null}
-		</div>
+		<ColourPicker
+			{...text}
+			presets={presets}
+			chosen={preset?.id ?? "custom"}
+			custom={value}
+			onChoose={(id) => {
+				const picked = presets.find((p) => p.id === id);
+				setCustom(!picked);
+				if (picked) onChange(picked.color);
+			}}
+			onCustom={onChange}
+		/>
 	);
 }
 
@@ -156,7 +97,7 @@ export function ColourSettings() {
 				/>
 			</SettingRow>
 			{c.tint === "choice" ? (
-				<ColourChoice
+				<OwnColour
 					label="Tint colour"
 					customLabel="Custom tint colour"
 					description="The hue the background takes. Light and dark stay as the theme has them."
@@ -196,7 +137,7 @@ export function ColourSettings() {
 				/>
 			</SettingRow>
 			{c.chartFrom === "choice" ? (
-				<ColourChoice
+				<OwnColour
 					label="Your chart colour"
 					customLabel="Custom chart colour"
 					description="Made lighter or darker where needed, so bars and heatmaps stand out on every theme."

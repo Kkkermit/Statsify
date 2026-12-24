@@ -4,7 +4,7 @@
  * days, DST-safe, as in the rest of the app.
  */
 import { foldText } from "../lib/search";
-import type { ReleasesPrefs } from "../settings/layout";
+import { isItemId, type ReleasesPrefs } from "../settings/layout";
 import type { ArtistAlbum, ArtistRef, SpotifyImage } from "../spotify/types";
 
 export type ReleaseKind = "album" | "single";
@@ -28,7 +28,6 @@ export interface Release {
 	foundAt: number;
 }
 
-/** How long a release is kept after it came out. */
 export const KEEP_DAYS = 120;
 
 /** Local midnight `days` calendar days after `t`'s day (negative: before). */
@@ -62,8 +61,6 @@ function kindOf(album: ArtistAlbum): ReleaseKind | null {
 	return album.albumType === "single" || album.albumType === "ep" ? "single" : null;
 }
 
-const ID = /^[A-Za-z0-9]{1,64}$/;
-
 /**
  * An album or single from an artist's list as a release that can count as new: out by today, not
  * older than KEEP_DAYS, and dated to the day, or to the month when that month is this one.
@@ -71,7 +68,7 @@ const ID = /^[A-Za-z0-9]{1,64}$/;
 export function toRelease(album: ArtistAlbum, now: number, foundAt: number): Release | null {
 	const kind = kindOf(album);
 	const when = album.releaseDate ? releaseDay(album.releaseDate) : null;
-	if (!kind || !when || !ID.test(album.id)) return null;
+	if (!kind || !when || !isItemId(album.id)) return null;
 	const today = startOfDay(now);
 	if (when.day > today || when.day < dayOffset(today, -KEEP_DAYS)) return null;
 	if (when.precision === "month" && when.day !== startOfMonth(today)) return null;
@@ -160,14 +157,12 @@ export function matchesKind(release: Release, kinds: ReleasesPrefs["kinds"]): bo
 	return kinds === "all" || (kinds === "albums" ? release.kind === "album" : release.kind === "single");
 }
 
-/** The releases to show for a period and kind, newest first (as `dedupe` leaves them). */
 export function visibleReleases(releases: readonly Release[], days: number, kinds: ReleasesPrefs["kinds"], now: number): Release[] {
 	return releases.filter((r) => isWithin(r, days, now) && matchesKind(r, kinds));
 }
 
 export type GroupLabel = "This week" | "Last week" | "Earlier";
 
-/** Releases under This week (from Monday), Last week and Earlier, leaving out empty groups. */
 export function groupByWeek(releases: readonly Release[], now: number): { label: GroupLabel; releases: Release[] }[] {
 	const today = startOfDay(now);
 	const monday = dayOffset(today, -((new Date(today).getDay() + 6) % 7));

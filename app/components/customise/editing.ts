@@ -1,10 +1,8 @@
-/** Helpers for customise mode's editors (in its chunk, not at start-up). */
 import { toast, useToasts } from "../../lib/notify";
 import { MAX_WIDGETS, record, REPEATABLE_WIDGETS, useLayout, type WidgetInstance } from "../../settings/layout";
 import { newWidgetId } from "../widgets/adding";
 import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
 
-/** How the bar names the page ("Customising Overview"). */
 export const CUSTOMISE_NAMES: Record<CustomisePage, string> = {
 	overview: "Overview",
 	insights: "Insights",
@@ -12,10 +10,7 @@ export const CUSTOMISE_NAMES: Record<CustomisePage, string> = {
 	artist: "artist pages",
 };
 
-/**
- * Notes the layout `page` has now, and returns what puts it back: that page's alone, so another
- * page laid out in another tab meanwhile stays as it is.
- */
+/** What puts back the layout `page` has now: that page's alone, so one laid out in another tab meanwhile stays as it is. */
 export function noteLayout(page: CustomisePage): () => void {
 	const { overview, sections } = useLayout.getState();
 	if (page === "overview") return () => useLayout.setState({ overview });
@@ -27,24 +22,19 @@ export function noteLayout(page: CustomisePage): () => void {
 	};
 }
 
-/** The toasts offering Undo for changes made since customise mode began. */
+/** Toasts offering Undo since customise mode began. */
 let offers: number[] = [];
 
-/** Say what was done, with Undo. */
 export function offerUndo(title: string, undo: () => void, description?: string): void {
 	offers.push(toast(title, { description, action: { label: "Undo", run: undo } }));
 }
 
-/** Customise mode begins on `page` (at `path`), noting its layout for Cancel. */
 export function begin(page: CustomisePage, path: string): void {
 	offers = [];
 	useCustomise.setState({ page, path, putBack: noteLayout(page) });
 }
 
-/**
- * Leave customise mode: Done keeps the changes, Cancel puts back the layout from when it began. Its
- * offers of Undo go with the changes: pressed after Cancel, one would bring back what was cancelled.
- */
+/** Offers of Undo go with the changes Cancel takes back: pressed after it, one would bring back what was cancelled. */
 export function leave(cancel: boolean): void {
 	const { putBack } = useCustomise.getState();
 	if (cancel && putBack) {
@@ -77,15 +67,12 @@ export function returnWidget(
 const itemFor = (key: string) =>
 	Array.from(document.querySelectorAll<HTMLElement>("[data-reorder-key]")).find((el) => el.dataset.reorderKey === key);
 
-/** Once the page has drawn it, put focus on an item's menu button. */
+/** Focus an item's menu button, once the page has drawn it. */
 export function focusItem(key: string): void {
 	requestAnimationFrame(() => itemFor(key)?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus());
 }
 
-/**
- * After an item left the list (removed or hidden), focus the one that took its place, or the one
- * before it at the end, or the customise bar's heading once none are left, rather than losing focus.
- */
+/** After an item left the list, focus the one in its place, or the last, or the bar's heading once none are left. */
 export function focusAfter(list: HTMLElement | null, index: number): void {
 	requestAnimationFrame(() => {
 		// The list itself goes once its last item has (an emptied page): its old children don't count.

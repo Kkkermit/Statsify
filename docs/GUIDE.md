@@ -252,7 +252,8 @@ Lists from your stats can become music in one click:
 
 **Play** starts them now (up to 100 songs). **Save to Spotify** makes a private playlist in your
 account, named after the list and period ("Top songs · March 2026"), and **Open** in the message
-goes to it. Statsify only ever creates private playlists.
+goes to it. Pressed again for the same songs, it asks before making a second one. Statsify only ever
+creates private playlists.
 
 ## Lyrics
 

@@ -3,7 +3,6 @@ import { Fragment, type ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 import { Menu, MENU_ITEM, type MenuItem } from "./Menu";
 
-/** Consecutive items with the same group, together. */
 function grouped(items: MenuItem[]): { group?: string; items: MenuItem[] }[] {
 	const out: { group?: string; items: MenuItem[] }[] = [];
 	for (const item of items) {
@@ -60,11 +59,8 @@ function Choices({ items, pick, id }: { items: MenuItem[]; pick: (item: MenuItem
 }
 
 /**
- * A `Menu` that offers choices as well as actions: items with `kind: "radio"` or `"checkbox"` are
- * read out as `menuitemradio` / `menuitemcheckbox` with their state (`checked`, a tick), and items
- * next to each other with the same `group` sit together under it, as a labelled group; a plain
- * action after a group is set apart from it. Its own file, so the code loads with the pages that
- * offer choices (View options, customise mode), not at start-up.
+ * A `Menu` that offers choices as well as actions (`MenuItem`'s `kind`, `checked` and `group`). Its
+ * own file, so it loads with the pages that offer choices and not at start-up.
  */
 export function ChoiceMenu(props: Omit<ComponentProps<typeof Menu>, "Items">) {
 	return <Menu {...props} Items={Choices} />;

@@ -54,11 +54,7 @@ function GalleryItem({
 	);
 }
 
-/**
- * "Add widget": a dialog listing what can still go on the Overview, each with what it shows and
- * where its data comes from. A widget goes at the end of the page (Playlist asks which playlist
- * first); `onAdded` gets its id, for focus to move to it.
- */
+/** What can still go on the Overview. `onAdded` gets the new widget's id, for focus to move to it. */
 export function WidgetGallery({
 	open,
 	onClose,

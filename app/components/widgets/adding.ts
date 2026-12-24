@@ -1,4 +1,3 @@
-/** Adding a widget: its id, the options it starts with, and which types can still be added. */
 import {
 	RANGES,
 	REPEATABLE_WIDGETS,
@@ -27,6 +26,5 @@ export function freshOptions(type: WidgetType, widgets: readonly WidgetInstance[
 	return range && range !== "short_term" ? { range } : {};
 }
 
-/** The types that can still go on the Overview: each one not there yet, and those that may be there more than once. */
 export const addableTypes = (widgets: readonly Pick<WidgetInstance, "type">[]): WidgetType[] =>
 	WIDGET_TYPES.filter((t) => REPEATABLE_WIDGETS.includes(t) || !widgets.some((w) => w.type === t));

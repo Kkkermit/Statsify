@@ -36,10 +36,7 @@ function PlaylistChooser() {
 	);
 }
 
-/**
- * The customise bar's Add widget on the Overview, with its gallery, and the playlist chooser the
- * widgets' menus open. `onAdded` gets the new widget's id, for focus to move to it.
- */
+/** The customise bar's Add widget, with its gallery, and the playlist chooser the widgets' menus open. */
 export function AddWidget({ onAdded }: { onAdded: (id: string) => void }) {
 	const [open, setOpen] = useState(false);
 	return (

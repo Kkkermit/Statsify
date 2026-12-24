@@ -1,17 +1,12 @@
 /**
- * How Statsify is laid out on this device: the Overview's widgets, the sidebar and the phone tabs,
- * the page the app opens on (start.ts), and other pages' sections, song lists, card pages and New
- * releases' preferences (pageOptions.ts). One persisted store, `ss.layout`, kept per device rather
- * than per account (only an item start page names the account it belongs to).
+ * How Statsify is laid out on this device, in one persisted store (`ss.layout`). Not part of
+ * `ss.settings`: 1.3.0 rewrites settings without the fields it doesn't know, so a layout kept there
+ * would be lost going back to 1.3.0 and forward again. A missing key means the layout Statsify
+ * always had.
  *
- * It is a key of its own, not part of `ss.settings`: 1.3.0 rewrites settings without the fields it
- * doesn't know, so a layout kept there would be lost going back to 1.3.0 and forward again. A
- * missing key means the layout Statsify always had, so nothing needs migrating.
- *
- * This is the part start-up needs, kept small: the Overview's widgets (and their options) are
- * checked as the store loads, and the sidebar reads its order safely as stored (`useNavPrefs`).
- * Every other part is kept as stored, so a newer version's sidebar pages or start page survive an
- * older one, and checked where it's read, by code that loads with what reads it.
+ * Start-up holds this file, so it checks only the Overview's widgets as the store loads. Every
+ * other part is kept as stored, so a newer version's sidebar pages or start page survive an older
+ * one, and checked where it's read (start.ts, pageOptions.ts).
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -63,7 +58,6 @@ export interface WidgetInstance {
 	options: Readonly<Record<string, unknown>>;
 }
 
-/** The pages Statsify can open on (`START_PATHS` in start.ts). */
 export type StartPath =
 	"/" | "/top/tracks" | "/streams" | "/recent" | "/insights" | "/library" | "/search" | "/now-playing" | "/releases";
 export type StartItemKind = "playlist" | "album" | "artist" | "folder";
@@ -107,9 +101,8 @@ export interface ReleasesPrefs {
 	background: boolean;
 }
 
-/** The whole layout, every part checked (`sanitizeLayout` in pageOptions.ts). */
 export interface Layout {
-	/** The Overview, in reading order. */
+	/** In reading order. */
 	overview: WidgetInstance[];
 	sections: Partial<Record<SectionsPage, SectionPrefs>>;
 	songs: SongListOptions;
@@ -136,7 +129,7 @@ const widget = (type: WidgetType, width: WidgetInstance["width"] = "full"): Widg
 	options: {},
 });
 
-/** Today's Overview, as it always was (Top tracks and Top artists over 4 weeks, 6 rows: their defaults). */
+/** The Overview as it was before it could be changed. */
 export const DEFAULT_OVERVIEW: readonly WidgetInstance[] = [
 	widget("now-playing"),
 	widget("key-stats"),
@@ -145,12 +138,10 @@ export const DEFAULT_OVERVIEW: readonly WidgetInstance[] = [
 	widget("top-artists"),
 	widget("listening-clock"),
 ];
-/** A copy of the default Overview, to keep. */
 export const defaultOverview = (): WidgetInstance[] => DEFAULT_OVERVIEW.map((w) => ({ ...w }));
 
 const ID = /^[a-z0-9-]{1,24}$/;
 type Raw = Record<string, unknown>;
-/** `v` if it's a plain object; otherwise nothing. */
 export const record = (v: unknown): Raw | undefined =>
 	v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : undefined;
 
@@ -159,7 +150,7 @@ const MAX_PART = 20_000;
 /** How deep a part of the layout may nest: Statsify's go four levels at most. */
 const MAX_DEPTH = 16;
 
-/** Whether `v` nests no deeper than `max` arrays and objects, found without recursion. */
+/** Whether `v` nests no deeper than `max`, found without recursion. */
 function shallow(v: unknown, max: number): boolean {
 	const stack: [unknown, number][] = [[v, 0]];
 	for (let item = stack.pop(); item; item = stack.pop()) {
@@ -196,7 +187,6 @@ function asStored<T>(v: T, max: number): T | undefined {
 }
 
 type WidgetOption = "range" | "rows" | "playlist";
-/** The options each type takes. */
 const WIDGET_OPTIONS: Partial<Record<WidgetType, readonly WidgetOption[]>> = {
 	"top-tracks": ["range", "rows"],
 	recent: ["rows"],
@@ -207,9 +197,9 @@ const WIDGET_OPTIONS: Partial<Record<WidgetType, readonly WidgetOption[]>> = {
 	"new-releases": ["rows"],
 };
 export const RANGES: readonly TimeRange[] = ["short_term", "medium_term", "long_term"];
-const ITEM_ID = /^[A-Za-z0-9]{1,64}$/;
+/** Whether `v` is shaped as a Spotify item's id: nothing that could lead an address or a request elsewhere. */
+export const isItemId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9]{1,64}$/.test(v);
 
-/** Whether a widget of this type takes this option (Range, Rows, or a playlist). */
 export const widgetTakes = (type: WidgetType, option: WidgetOption): boolean =>
 	WIDGET_OPTIONS[type]?.includes(option) ?? false;
 
@@ -218,7 +208,7 @@ export function widgetOptions({ type, options: o }: Pick<WidgetInstance, "type" 
 	const out: WidgetOptions = {};
 	if (widgetTakes(type, "range") && RANGES.includes(o.range as TimeRange)) out.range = o.range as TimeRange;
 	if (widgetTakes(type, "rows") && (o.rows === 6 || o.rows === 10)) out.rows = o.rows;
-	if (widgetTakes(type, "playlist") && typeof o.playlistId === "string" && ITEM_ID.test(o.playlistId)) {
+	if (widgetTakes(type, "playlist") && isItemId(o.playlistId)) {
 		out.playlistId = o.playlistId;
 		if (typeof o.playlistName === "string" && o.playlistName) out.playlistName = o.playlistName.slice(0, 300);
 	}
@@ -259,8 +249,6 @@ export const useLayout = create<LayoutState>()(
 		version: 1,
 		migrate: anyVersion,
 		storage: createJSONStorage(() => appStorage),
-		// Only the Overview is checked here; every other part is checked by what reads it, and kept
-		// as stored if it can be written back (`asStored`).
 		merge: (persisted) => {
 			const stored = record(persisted) ?? {};
 			const parts: Raw = {};
@@ -275,12 +263,10 @@ export const useLayout = create<LayoutState>()(
 );
 followOtherTabs(useLayout);
 
-/** Change part of the layout; every change is saved as it happens. */
 export function setLayout(patch: Partial<LayoutState>): void {
 	useLayout.setState(patch);
 }
 
-/** The Overview's widgets in reading order, for the page to render (`overviewRows` pairs the half-width ones). */
 export const useOverviewWidgets = (): WidgetInstance[] => useLayout((s) => s.overview);
 export const setOverviewWidgets = (overview: WidgetInstance[]): void =>
 	setLayout({ overview: sanitizeOverview(overview) });

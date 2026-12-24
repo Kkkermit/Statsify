@@ -1,23 +1,21 @@
 /**
  * The artists of the playlists kept on this device (`cache.ts`), for New releases: their songs
- * cost no request. Read straight from the cache's database, and only read: the cache's own code
- * loads at start-up, and only the releases code needs this. So it follows what `cache.ts` writes:
- * database `ss.library`, store `lists` keyed [account, "playlist:<id>"], each record
- * `{ v: 1, rows }` with `packItems`'s JSON: an artist table `a` of [id, name, uri], and songs `t`
- * whose twelfth field lists their artists by index into it.
+ * cost no request. Read straight from the cache's database, never written: through `cache.ts`,
+ * reading a list counts as opening it, and builds every song. So it follows what that writes: store
+ * `lists` keyed [account, "playlist:<id>"], each record `{ v: 1, rows }` with `packItems`'s JSON, an
+ * artist table `a` of [id, name, uri] and songs `t` whose twelfth field indexes into it.
  */
 import { openDB } from "idb";
 import type { ArtistCount } from "../releases/artists";
-
-const LIBRARY = "ss.library";
+import { LIBRARY_DB } from "./keptLists";
 
 /** Each kept playlist's artists, with how many of its songs each is on. Malformed lists are passed over. */
 export async function keptPlaylistArtists(account: string): Promise<{ id: string; artists: ArtistCount[] }[]> {
 	const out: { id: string; artists: ArtistCount[] }[] = [];
 	try {
 		// Never made here: the cache makes it, with its stores.
-		if (!(await indexedDB.databases()).some((d) => d.name === LIBRARY)) return out;
-		const d = await openDB(LIBRARY, undefined, { blocking: () => d.close() });
+		if (!(await indexedDB.databases()).some((d) => d.name === LIBRARY_DB)) return out;
+		const d = await openDB(LIBRARY_DB, undefined, { blocking: () => d.close() });
 		try {
 			const tx = d.transaction("lists");
 			for (const key of await tx.store.getAllKeys()) {

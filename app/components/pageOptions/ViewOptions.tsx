@@ -32,10 +32,7 @@ const radio = (group: string, label: string, checked: boolean, onSelect: () => v
 	onSelect,
 });
 
-/**
- * View options of a song list: Comfortable or Compact rows, and which of `columns` show. Every song
- * list (Playlist, Album, Liked Songs, Top tracks, Recently played) shares them.
- */
+/** View options of a song list, shared by every one of them; `columns` are those this one has. */
 export function SongViewOptions({ columns }: { columns: readonly SongColumn[] }) {
 	const options = useSongListOptions();
 	return (
@@ -57,7 +54,6 @@ export function SongViewOptions({ columns }: { columns: readonly SongColumn[] })
 	);
 }
 
-/** View options of a page of cards: a grid or a list, small or large. */
 export function CardViewOptions({ page }: { page: CardsPage }) {
 	const { view, size } = useCardOptions(page);
 	const set = (patch: Parameters<typeof setCardOptions>[1]) => () => setCardOptions(page, patch);

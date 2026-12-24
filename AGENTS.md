@@ -553,7 +553,8 @@ because the API doesn't expose Spotify's folders. Pins reorder by dragging (poin
 top tracks, forgotten favourites, most skipped; the song rankings on Streams and All time) can be
 played (`playUris`, up to 100) or saved as a **private** playlist (`createPlaylist` +
 `addPlaylistItems` in `spotify/endpoints.ts`, 100 per request, `/me/playlists` and `/items` with
-legacy fallbacks). Saving needs the `playlist-modify-private` scope.
+legacy fallbacks). Saving needs the `playlist-modify-private` scope, and a list already saved since
+the app opened asks before making a second one.
 
 **Liking songs** (`library/liked.ts`, the heart in `components/library/LibraryActions.tsx`): a
 heart in the player bar and on the Now Playing card and page, and "Save to / Remove from Liked
@@ -588,8 +589,8 @@ in them, and never deletes a playlist.
 `/releases` (`pages/Releases.tsx`, `components/releases/`, G then N) shows the albums and singles
 of the last 7, 14, 30 or 90 days from the user's artists, by week (from Monday), filtered by kind;
 each card plays the album (`playContext`) and links its artists, and its date is a `<time>`.
-`NewReleasesWidget` shows the newest few on the Overview, and `ReleasesBadge` (`releasesBadge` for a
-nav entry) the count of releases new since the user last looked, as part of the link's name ("New
+`NewReleasesWidget` shows the newest few on the Overview, and `ReleasesBadge` (a nav
+entry's `badge`) the count of releases new since the user last looked, as part of the link's name ("New
 releases, 3 new"), a dot while the sidebar shows icons only. The code (`releases/`) loads with the
 page, the widget, or two minutes after start-up (`releases/later.ts`, the only part start-up holds).
 
@@ -1095,6 +1096,7 @@ The code works around these; don't "fix" code that looks odd without checking th
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
   the page's edges at every width; keep them in step.
+- Filters compare with `matchesText` (`lib/search.ts`), so accents needn't be typed.
 - Rows that scroll sideways with a hidden scrollbar (segmented controls, chip rows) use
   `useScrollMore` (`lib/hooks.ts`): it fades the edge that hides more and keeps the chosen
   option, and whatever the keyboard focuses, in view. They keep room for focus rings
@@ -1116,7 +1118,8 @@ labels, focus and keyboard): every control has an accessible name that contains 
 label, menus and dialogs trap and restore focus (Tab out of a menu moves on to the next control),
 switches and radio groups use the right roles (one tab stop, arrow keys). Each page has one `h1`
 (focus moves to it on navigation and screen readers read it; the page is announced instead only
-when focus stays in a text field), charts have a data-table view and keyboard exploration,
+when focus stays in a text field; a folder in the Library, the same page at another address, puts
+focus on its own heading), charts have a data-table view and keyboard exploration,
 icon-only buttons have labels and themed tooltips (`data-tip`, not `title`). Status changes go
 through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 

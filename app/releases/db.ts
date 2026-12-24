@@ -10,6 +10,7 @@
  * out), and a write that fails is only work done again next time.
  */
 import { openDB, type IDBPDatabase } from "idb";
+import { isItemId } from "../settings/layout";
 import { currentSession } from "../spotify/auth";
 import type { ArtistRef, SpotifyImage } from "../spotify/types";
 import type { ArtistCount, RankedArtist } from "./artists";
@@ -70,8 +71,6 @@ export interface ReleasesDb {
 const isText = (v: unknown, max = 1000): v is string => typeof v === "string" && v.length <= max;
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-const ID = /^[A-Za-z0-9]{1,64}$/;
-const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 const DATE = /^\d{4}-\d{2}(-\d{2})?$/;
 
 /** Artwork is on Spotify's https CDNs, or drawn in place (the demo's). */
@@ -94,7 +93,7 @@ function isRelease(v: unknown): v is Release {
 	const r = v as Partial<Release> | null;
 	return Boolean(
 		r &&
-		isId(r.id) &&
+		isItemId(r.id) &&
 		isText(r.name, 300) &&
 		isText(r.uri, 200) &&
 		(r.kind === "album" || r.kind === "single") &&
@@ -114,18 +113,18 @@ function isRelease(v: unknown): v is Release {
 
 function artistRecord(v: unknown): ArtistRecord | null {
 	const r = v as Partial<ArtistRecord> | null;
-	if (!r || !isId(r.id) || !isText(r.name, 300) || !isTime(r.checkedAt) || !Array.isArray(r.releases)) return null;
+	if (!r || !isItemId(r.id) || !isText(r.name, 300) || !isTime(r.checkedAt) || !Array.isArray(r.releases)) return null;
 	return { id: r.id, name: r.name, checkedAt: r.checkedAt, releases: r.releases.filter(isRelease).slice(0, 50) };
 }
 
 const isArtistCount = (v: unknown): v is ArtistCount =>
-	Array.isArray(v) && v.length === 3 && isId(v[0]) && isText(v[1], 300) && isCount(v[2]);
+	Array.isArray(v) && v.length === 3 && isItemId(v[0]) && isText(v[1], 300) && isCount(v[2]);
 
 function playlistRecord(v: unknown): PlaylistRecord | null {
 	const r = v as Partial<PlaylistRecord> | null;
 	if (
 		!r ||
-		!isId(r.id) ||
+		!isItemId(r.id) ||
 		!(r.snapshot === null || isText(r.snapshot, 200)) ||
 		!isTime(r.readAt) ||
 		!Array.isArray(r.artists)
@@ -145,7 +144,7 @@ export function sanitizeMeta(raw: Partial<Record<keyof Meta, unknown>>): Partial
 	const ranked = raw.ranked as Partial<Meta["ranked"]> | undefined;
 	if (ranked && isTime(ranked.at) && Array.isArray(ranked.artists)) {
 		const artists = ranked.artists
-			.filter((a): a is RankedArtist => Boolean(a && isId(a.id) && isText(a.name, 300) && isTime(a.score)))
+			.filter((a): a is RankedArtist => Boolean(a && isItemId(a.id) && isText(a.name, 300) && isTime(a.score)))
 			.slice(0, 500);
 		meta.ranked = { at: ranked.at, artists };
 	}
@@ -155,7 +154,7 @@ export function sanitizeMeta(raw: Partial<Record<keyof Meta, unknown>>): Partial
 			finishedAt: isTime(status.finishedAt) ? status.finishedAt : null,
 			pausedUntil: isTime(status.pausedUntil) ? status.pausedUntil : 0,
 			checkNowAt: isTime(status.checkNowAt) ? status.checkNowAt : null,
-			failed: Array.isArray(status.failed) ? status.failed.filter(isId).slice(0, 500) : [],
+			failed: Array.isArray(status.failed) ? status.failed.filter(isItemId).slice(0, 500) : [],
 		};
 	}
 	return meta;

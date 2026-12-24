@@ -6,19 +6,11 @@ import { ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import { DEFAULT_WIDGETS, loadExtraWidgets, retryExtraWidgets, type WidgetProps } from "./registry";
 
-/**
- * The default six come with the page; any other waits for extraWidgets.ts (a failed fetch is tried
- * again on Retry). Each gets its options checked, so none reads them as stored.
- */
 function Draw({ widget, day }: Omit<WidgetProps, "options">) {
 	const Drawn = DEFAULT_WIDGETS[widget.type] ?? use(loadExtraWidgets()).EXTRA_WIDGETS[widget.type];
 	return Drawn ? <Drawn widget={widget} day={day} options={widgetOptions(widget)} /> : null;
 }
 
-/**
- * One widget's failure stays with that widget: the rest of the Overview, the player and navigation
- * keep working, and it offers Try again and Remove.
- */
 class WidgetBoundary extends Component<
 	{ widget: WidgetInstance; children: ReactNode },
 	{ error: { cause: unknown } | null }
@@ -63,11 +55,7 @@ class WidgetBoundary extends Component<
 	}
 }
 
-/**
- * One widget of the Overview, inside its own error boundary; an extra widget shows rows of
- * placeholders while its code is on its way. Memoised: the page's clock (its greeting) moves every
- * minute, and a widget needn't be drawn again for that.
- */
+/** One widget, whose failure stays its own. Memoised: the page's clock moves every minute, and a widget needn't be drawn again for that. */
 export const Widget = memo(function Widget({ widget, day }: Omit<WidgetProps, "options">) {
 	return (
 		<WidgetBoundary widget={widget}>

@@ -1,8 +1,6 @@
 /**
- * Customise mode: which page is being laid out, and its layout when the mode began (for Cancel).
- * Everything else of it (the bar, the edit frames, the editors) is one chunk of code,
- * `loadCustomise`, fetched when a Customise button is hovered or focused: none of it loads at
- * start-up.
+ * Customise mode, as start-up holds it: whether a page is being laid out. The rest (the bar, the
+ * frames, the editors) is one chunk, fetched as a Customise button is hovered or focused.
  */
 import { create } from "zustand";
 import { couldNotOpen } from "../../lib/onDemand";
@@ -13,7 +11,6 @@ import type { SectionsPage } from "../../settings/layout";
 export type CustomisePage = "overview" | SectionsPage;
 
 interface CustomiseState {
-	/** The page being customised, or null. */
 	page: CustomisePage | null;
 	/** Where it began: going anywhere else ends it. */
 	path: string;
@@ -23,16 +20,13 @@ interface CustomiseState {
 
 export const useCustomise = create<CustomiseState>()(() => ({ page: null, path: "", putBack: null }));
 
-/** Whether this page is being customised. */
 export const useCustomising = (page: CustomisePage): boolean => useCustomise((s) => s.page === page);
 
-/** Customise mode's code: one chunk, shared by the bar and the editors. */
 export const loadCustomise = once(() => import("./editor"));
 
 /**
- * Lay out `page` (at `path`) once customise mode's code is here (usually it is: a Customise button
- * fetches it on hover or focus); changes are saved as they're made. Someone who has gone to another
- * page by then isn't customising any more, and finds the page as it was when they come back.
+ * Lay out `page` (at `path`) once customise mode's code is here. Someone who has gone to another
+ * page by then finds it as it was when they come back.
  */
 export function startCustomise(page: CustomisePage, path: string): void {
 	const from = window.location.pathname;
@@ -40,8 +34,7 @@ export function startCustomise(page: CustomisePage, path: string): void {
 	void loadReorder().catch(() => undefined);
 	loadCustomise().then(
 		(m) => {
-			// Still on the page it was asked for, or where it was asked from (Settings, whose link is
-			// opening the Overview).
+			// Or still where it was asked from: Settings, whose link is opening the Overview.
 			const now = window.location.pathname;
 			if (now === path || now === from) m.begin(page, path);
 		},

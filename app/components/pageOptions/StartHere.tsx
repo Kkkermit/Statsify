@@ -5,17 +5,13 @@ import { useShelf } from "../../library/shelf";
 import { HOME, setStart, useStart } from "../../settings/start";
 import { Menu, type MenuItem } from "../ui/Menu";
 
-/** A playlist, album or artist Statsify can open on. */
 export interface StartItem {
 	kind: "playlist" | "album" | "artist";
 	id: string;
 	name: string;
 }
 
-/**
- * "Open Statsify here" for an item's ⋯ menu, or "Stop opening Statsify here" once it does (as in a
- * pin's menu). None until the account is known: the start page belongs to it.
- */
+/** None until the account is known: the start page belongs to it. */
 function useStartHere(item: StartItem | null): MenuItem | null {
 	const start = useStart();
 	const { account } = useShelf();

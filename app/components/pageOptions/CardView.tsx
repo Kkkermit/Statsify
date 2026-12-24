@@ -25,7 +25,6 @@ export function CardView({ options, children }: { options: CardOptions; children
 
 type CardProps = ComponentProps<typeof MediaCard>;
 
-/** One item of a `CardView`: a `MediaCard` in a grid, a row in a list. */
 export function CardItem(props: CardProps) {
 	const size = useContext(ListSize);
 	return size ? <MediaRow {...props} size={size} /> : <MediaCard {...props} />;

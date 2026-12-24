@@ -1,7 +1,6 @@
 import { LayoutDashboard } from "lucide-react";
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { useLocation } from "react-router";
-import { cn } from "../../lib/cn";
 import { announce } from "../../lib/notify";
 import { useShelf } from "../../library/shelf";
 import type { StartPath } from "../../settings/layout";
@@ -12,7 +11,7 @@ import { ReorderList } from "../customise/ReorderList";
 import { moveItem } from "../customise/reorder";
 import { arrangeNav, NAV } from "../layout/nav";
 import { ButtonLink } from "../ui/Button";
-import { Select } from "../ui/Controls";
+import { Select, Toggle } from "../ui/Controls";
 import { SettingRow, SettingsGroup } from "./SettingsLayout";
 
 const GROUPS = ["Stats", "Music", "App"] as const;
@@ -171,26 +170,13 @@ export function LayoutSettings() {
 											icon: <Icon />,
 											extra:
 												to === "/settings" ? null : (
-													<button
-														type="button"
-														role="switch"
-														aria-checked={shown}
+													<Toggle
+														small
+														checked={shown}
+														onChange={(show) => toggle(to, show)}
 														aria-label={`Show ${label}`}
 														data-tip="Show in the sidebar"
-														onClick={() => toggle(to, !shown)}
-														className={cn(
-															"relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-200",
-															shown ? "border-transparent bg-accent" : "border-line-strong bg-surface-3",
-														)}
-													>
-														<span
-															aria-hidden
-															className={cn(
-																"inline-block size-4 rounded-full shadow transition-transform duration-200",
-																shown ? "translate-x-5 bg-accent-ink" : "translate-x-1 bg-fg",
-															)}
-														/>
-													</button>
+													/>
 												),
 										};
 									})}
