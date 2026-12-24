@@ -349,4 +349,18 @@ test("starting Spotify hidden talks about a Mac: no tray, no PC", async ({ page 
 	await expect(dialog.getByText("No devices found. Open Spotify on your Mac, phone or speaker, then refresh.")).toBeVisible();
 	await expect(dialog.getByText("Spotify isn't installed on this Mac.")).toBeVisible();
 	expect(await desktop.unknown()).toEqual([]);
+
+	await page.goto("/settings");
+	await expect(page.getByRole("switch", { name: "Start Spotify in the background" })).toHaveAccessibleDescription(
+		/nothing is playing on this Mac, Statsify starts the Spotify app hidden and plays there/,
+	);
+	await expect(page.getByRole("main")).not.toContainText(/\bPC\b|\btray\b/);
+	await page.goto("/import");
+	await expect(page.getByText("Saved on this Mac in", { exact: false })).toBeVisible();
+});
+
+test("the landing page says it runs on your Mac", async ({ page }) => {
+	await fakeDesktop(page, { os: "macos" });
+	await page.goto("/");
+	await expect(page.getByText(/in one fast, private app on your Mac\./)).toBeVisible();
 });

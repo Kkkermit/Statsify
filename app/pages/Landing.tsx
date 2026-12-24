@@ -6,7 +6,7 @@ import { Logo, Wordmark } from "../components/brand/Logo";
 import { Button } from "../components/ui/Button";
 import { envClientId, REPO_URL } from "../lib/env";
 import { useDocumentTitle } from "../lib/hooks";
-import { IS_DESKTOP, openExternal } from "../lib/platform";
+import { IS_DESKTOP, IS_MAC, openExternal } from "../lib/platform";
 import { prefetchOnIntent } from "../routes";
 import { useSettings } from "../settings/store";
 import { TitleBar } from "../components/layout/TitleBar";
@@ -21,7 +21,7 @@ const FEATURES = [
 	{ icon: Library, title: "All your playlists", body: "Browse, search and sort every playlist and liked song, with stats for each one." },
 	{ icon: Play, title: "Control Spotify", body: "Play, pause, skip, shuffle, repeat, seek and switch devices. Preview any song in 30 seconds." },
 	{ icon: Palette, title: "Make it yours", body: "Five themes, any accent colour you like, and adjustable transparency that shows your desktop through the app." },
-	{ icon: Lock, title: "Private by design", body: "No servers and no tracking. Your data stays on this device; only Spotify sees your sign-in." },
+	{ icon: Lock, title: "Private by design", body: "No servers and no tracking. Your listening history stays on this device; only Spotify sees your sign-in." },
 ];
 
 const STEPS = [
@@ -89,7 +89,7 @@ export default function Landing() {
 							transition={{ delay: 0.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
 							className="mt-6 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl"
 						>
-							Minutes listened, top tracks and artists, every playlist and full playback control, in one fast, private app{IS_DESKTOP ? " on your PC" : ""}.
+							Minutes listened, top tracks and artists, every playlist and full playback control, in one fast, private app{IS_MAC ? " on your Mac" : IS_DESKTOP ? " on your PC" : ""}.
 						</m.p>
 						<m.div
 							initial={{ opacity: 0, y: 16 }}

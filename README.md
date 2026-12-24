@@ -7,7 +7,7 @@
 <p align="center">
   Your Spotify, by the numbers. A free, open-source app for Windows, macOS, Linux and the web that
   shows every stat Spotify shares, turns your full listening history into insights, and controls
-  playback. No servers and no tracking: your data stays on your computer.
+  playback. No servers and no tracking: your listening history stays on your computer.
 </p>
 
 <p align="center">

@@ -156,7 +156,7 @@ export default function Settings() {
 						{IS_DESKTOP ? (
 							<Switch
 								label="Start Spotify in the background"
-								description="When you press Play and nothing is playing on this PC, Statsify starts the Spotify app hidden in the tray and plays there. You never need to open Spotify's window. Spotify must be installed and signed in."
+								description={`When you press Play and nothing is playing on this ${IS_MAC ? "Mac" : "PC"}, Statsify starts the Spotify app hidden${IS_MAC ? "" : " in the tray"} and plays there. You never need to open Spotify's window. Spotify must be installed and signed in.`}
 								checked={s.startSpotifyHidden}
 								onChange={(v) => s.set("startSpotifyHidden", v)}
 							/>
