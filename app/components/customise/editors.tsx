@@ -12,23 +12,28 @@ import {
 } from "../../settings/layout";
 import { setSections, useSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
+import { AddWidget } from "../widgets/AddWidget";
+import type { WidgetHost } from "../widgets/registry";
+import { widgetLabel, widgetMenu } from "../widgets/widgetMenu";
 import type { SectionDef } from "./CustomisableSections";
 import { CustomiseBar } from "./CustomiseBar";
 import { EditFrame } from "./EditFrame";
-import { focusAfter, focusItem, moveAmong, widgetLabel } from "./editing";
+import { focusAfter, focusItem, moveAmong } from "./editing";
 import { moveItem } from "./reorder";
 import { useReorder } from "./useReorder";
 
 /**
  * The Overview in customise mode: every widget in an edit frame, in the same rows as on the page
- * (half-width ones in pairs), to drag in reading order, move from its menu, resize or remove.
+ * (half-width ones in pairs), to drag in reading order, move from its menu, change or remove, and
+ * the gallery to add more. `host` is what the widgets' side needs from the page (registry.ts).
  */
-export function OverviewEditor({ render }: { render: (widget: WidgetInstance) => ReactNode }) {
+export function OverviewEditor({ render, host }: { render: (widget: WidgetInstance) => ReactNode; host: WidgetHost }) {
 	const widgets = useOverviewWidgets();
 	const listRef = useRef<HTMLOListElement>(null);
 	const hintId = useId();
 	const keys = widgets.map((w) => w.id);
-	const nameOf = (id: string) => widgetLabel(useLayout.getState().overview.find((w) => w.id === id));
+	const label = (w: WidgetInstance | undefined) => (w ? widgetLabel(w, host) : "widget");
+	const nameOf = (id: string) => label(useLayout.getState().overview.find((w) => w.id === id));
 	const reorder = useReorder({
 		listRef,
 		keys,
@@ -46,11 +51,9 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 			);
 		},
 	});
-	const update = (id: string, change: Partial<WidgetInstance>) =>
-		setOverviewWidgets(useLayout.getState().overview.map((w) => (w.id === id ? { ...w, ...change } : w)));
 	const remove = (widget: WidgetInstance, index: number) => {
 		setOverviewWidgets(useLayout.getState().overview.filter((w) => w.id !== widget.id));
-		toast(`Removed ${widgetLabel(widget)}`, {
+		toast(`Removed ${label(widget)}`, {
 			action: {
 				label: "Undo",
 				run: () => {
@@ -65,11 +68,12 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 	};
 	// A half-width widget without a partner spans its row, as on the page.
 	const alone = new Set(overviewRows(widgets).flatMap((row) => (row.length === 1 ? [row[0].id] : [])));
+	const add = <AddWidget host={host} onAdded={focusItem} />;
 
 	if (!widgets.length)
 		return (
 			<>
-				<CustomiseBar />
+				<CustomiseBar add={add} />
 				<div className="grid place-items-center gap-3 rounded-2xl border-2 border-dashed border-line-strong px-6 py-12 text-center">
 					<LayoutDashboard aria-hidden className="size-8 text-muted" />
 					<p className="font-semibold">Nothing on your Overview</p>
@@ -81,7 +85,7 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 		);
 	return (
 		<div className="@container">
-			<CustomiseBar />
+			<CustomiseBar add={add} />
 			<p id={hintId} className="sr-only">
 				Drag the widget by its header, use its options menu, or press Alt with the up or down arrow to move it.
 			</p>
@@ -95,29 +99,14 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 					<EditFrame
 						key={w.id}
 						itemKey={w.id}
-						name={widgetLabel(w)}
+						name={label(w)}
 						index={i}
 						count={widgets.length}
 						reorder={reorder}
 						hintId={hintId}
 						removeLabel="Remove"
 						onRemove={() => remove(w, i)}
-						options={[
-							{
-								label: "Full width",
-								kind: "radio",
-								group: "Width",
-								checked: w.width === "full",
-								onSelect: () => update(w.id, { width: "full" }),
-							},
-							{
-								label: "Half width",
-								kind: "radio",
-								group: "Width",
-								checked: w.width === "half",
-								onSelect: () => update(w.id, { width: "half" }),
-							},
-						]}
+						options={widgetMenu(w, host)}
 						className={alone.has(w.id) ? "@min-[58rem]:col-span-2" : undefined}
 					>
 						{render(w)}

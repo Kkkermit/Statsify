@@ -1,22 +1,13 @@
-import { Check, Plus, RotateCcw } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { Check, RotateCcw } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { isTypingTarget } from "../../lib/hooks";
 import { announce, toast } from "../../lib/notify";
-import {
-	DEFAULT_OVERVIEW,
-	defaultOverview,
-	MAX_WIDGETS,
-	setOverviewWidgets,
-	useLayout,
-	useOverviewWidgets,
-	type WidgetType,
-} from "../../settings/layout";
+import { defaultOverview, setOverviewWidgets, useLayout } from "../../settings/layout";
 import { setSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
-import { Menu } from "../ui/Menu";
 import { useAuth } from "../../spotify/auth";
 import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
-import { CUSTOMISE_NAMES, focusItem, leave, takePart, WIDGET_LABELS } from "./editing";
+import { CUSTOMISE_NAMES, leave, takePart } from "./editing";
 import { reorderActive } from "./reorder";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -41,45 +32,13 @@ function reset(page: CustomisePage) {
 }
 
 /**
- * Overview widgets that can be put back: those of the default Overview that aren't on it now.
- * The widget gallery (every type, with its options) replaces this.
- */
-function AddWidget() {
-	const widgets = useOverviewWidgets();
-	const missing = DEFAULT_OVERVIEW.filter((d) => !widgets.some((w) => w.type === d.type));
-	if (!missing.length) return null;
-	const add = (type: WidgetType) => {
-		const widget = DEFAULT_OVERVIEW.find((d) => d.type === type);
-		const now = useLayout.getState().overview;
-		if (!widget || now.length >= MAX_WIDGETS) return;
-		setOverviewWidgets([...now, { ...widget, options: { ...widget.options } }]);
-		announce(`Added ${WIDGET_LABELS[type]} at the end of the page`);
-		focusItem(widget.id);
-	};
-	return (
-		<Menu
-			plain
-			label="Add widget"
-			trigger={
-				<>
-					<Plus aria-hidden className="size-4" />
-					Add widget
-				</>
-			}
-			buttonProps={{ "data-tip": undefined }}
-			items={missing.map((d) => ({ label: WIDGET_LABELS[d.type], onSelect: () => add(d.type) }))}
-			className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold whitespace-nowrap text-fg transition-colors hover:border-fg hover:bg-surface-2 aria-expanded:bg-surface-2"
-		/>
-	);
-}
-
-/**
  * The bar over a page's items in customise mode (each editor draws it first): what's being
- * customised, Add widget (the Overview), Reset to default, Cancel and Done. It stays in view as the
- * page scrolls, and the page keeps what has focus clear of it (WCAG 2.4.11). Esc is Done. A new
- * session ends customise mode, keeping the changes (the app shell ends it on another page).
+ * customised, Add widget (`add`: the Overview's gallery, components/widgets/AddWidget.tsx), Reset to
+ * default, Cancel and Done. It stays in view as the page scrolls, and the page keeps what has focus
+ * clear of it (WCAG 2.4.11). Esc is Done. A new session ends customise mode, keeping the changes (the
+ * app shell ends it on another page).
  */
-export function CustomiseBar() {
+export function CustomiseBar({ add }: { add?: ReactNode }) {
 	const page = useCustomise((s) => s.page);
 	const status = useAuth((s) => s.status);
 	const session = useAuth((s) => s.session);
@@ -151,7 +110,7 @@ export function CustomiseBar() {
 					</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
-					{page === "overview" ? <AddWidget /> : null}
+					{add}
 					<Button
 						variant="ghost"
 						size="sm"

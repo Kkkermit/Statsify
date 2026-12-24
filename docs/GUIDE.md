@@ -386,9 +386,42 @@ phone's).
     down**, **Move to top**, **Move to bottom**), or by pressing <kbd>Alt</kbd> <kbd>↑</kbd> /
     <kbd>↓</kbd> on its **⋯** button. Half-width widgets sit side by side, in the order you read
     them. On a touch screen, use the menus.
-  - **Width:** **Full width** or **Half width**.
-  - **Remove** takes a widget off the page (the message that says so has **Undo**); **Add widget**
-    in the bar at the top puts it back.
+  - **Width:** **Full width** or **Half width** (Key stats always takes the whole width). Two
+    half-width widgets next to each other share a row on a wide screen; on a phone, a tablet or a
+    large interface size they sit one under the other.
+  - **Rows:** **6 rows** or **10 rows**, for Top tracks, Recently played, Top albums and Playlist.
+  - **Range:** **Last 4 weeks**, **Last 6 months** or **Last year**, for Top tracks, Top artists,
+    Top genres and Top albums. A widget's name says its period when it isn't 4 weeks ("Top tracks
+    · 6 months").
+  - **Choose another playlist…** for a Playlist widget.
+  - **Remove** takes a widget off the page (the message that says so has **Undo**).
+  - **Add widget** in the bar at the top lists the widgets the page doesn't have yet (and those it
+    can have more than once), each with what it shows and where its data comes from. A widget goes
+    at the end of the page, and its **⋯** button takes focus, ready to move it. A second Top tracks
+    (or Top artists, genres, albums) starts on a period the page doesn't show yet.
+
+  The widgets:
+
+  | Widget | What it shows |
+  | --- | --- |
+  | **Now playing** | The song playing, with its controls (or a way to start your top tracks) |
+  | **Key stats** | Listening time, plays, top artist and streak over 30 days (from Spotify without an imported history) |
+  | **Top tracks**, **Top artists** | Spotify's top lists for the period you choose |
+  | **Recently played** | Your latest plays on any device |
+  | **Listening clock** | The hours you listen most |
+  | **New releases** | The newest albums and singles from your artists (see [New releases](#new-releases)) |
+  | **Pinned** | Your pinned playlists and folders |
+  | **Playlist** | A playlist you choose, with **Play** and **Shuffle**; the copy kept on this device shows at once |
+  | **This week** | Monday to today next to the same time last week, and day by day (needs your listening history) |
+  | **On this day** | The song you played most on today's date in earlier years (needs your listening history) |
+  | **Top genres** | The genres of your top artists |
+  | **Top albums** | Albums ranked from your top tracks |
+  | **Quick links** | Big links to your pages, in your sidebar's order |
+
+  Widgets that need your listening history suggest importing it until there is one. A widget that
+  can't be shown (its part of the app couldn't be downloaded, say) says so with **Try again** and
+  **Remove from Overview**, and the rest of the page carries on. With every widget removed, the
+  Overview offers **Customise** and **Restore default**.
   - **Reset to default** brings back the Overview as it came (with **Undo**), **Cancel** undoes
     everything since you chose Customise, and **Done** (or <kbd>Esc</kbd>, or going to another page)
     keeps your changes. They're saved as you make them.

@@ -696,6 +696,23 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   Overview before 1.4.0. `overviewRows` pairs half-width widgets in order (one without a partner spans
   its row) in an `@container` grid, never `grid-auto-flow: dense` or CSS `order`, so reading order is
   the order seen (WCAG 2.4.3).
+- **Widgets** (`components/widgets/`): `registry.ts` names each type and draws the six of the
+  default Overview, which come with the page; every other type is in `extraWidgets.ts`, one file
+  fetched the first time the page holds one (`loadExtraWidgets`; a failed fetch stays failed until
+  a widget's Try again, because widgets read it with `use()`). `Widget.tsx` puts each widget in its
+  own error boundary (`ErrorState` with Try again, and Remove from Overview) and hands it its options
+  already checked (`WidgetProps.options`, from `widgetOptions`), so no widget reads them as stored.
+  What the gallery says about a type (description, where its data comes from, icon) and the widths
+  it takes are in `catalog.ts`, with the rest of the widgets' customise code: the gallery
+  (`AddWidget`, `WidgetGallery`, `PlaylistPicker`), each widget's name and menu choices
+  (`widgetMenu.tsx`: Width, Rows, Range, Choose a playlist) and new ids (`adding.ts`: the type, then
+  `type-2`…; another Top tracks starts on a period the page doesn't show yet). That code is in the
+  customise chunk, and what it needs from the page's side (names, the options' checks) comes as
+  `WIDGET_HOST`, passed to `OverviewEditor`, not imported: a module both the Overview and the
+  customise code import becomes a file of its own that opening the Overview waits for. For the same
+  reason the gallery's icons are ones the app starts with or nothing else uses. Widgets made from the
+  history (This week, On this day: `analytics/widgets.ts`) wait for it with `HistoryGate`, which
+  shows their shape while it opens, its error, and the import nudge when there are no plays.
 - **Sections** of Insights, Now Playing and Artist: `CustomisableSections` with `useSections(page,
   defaults)`. Saved ids the page doesn't know are left out; known ones missing from what was saved
   (sections added since) take their default place (`mergeOrder`, which the sidebar's order uses too).
@@ -1359,6 +1376,24 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
    first (a summary) outside it. For page options with choices (View options), use `ChoiceMenu`.
 4. Test it end to end: move, hide and show a section, the layout kept after a reload, and the
    page's axe check in customise mode.
+
+### Add a widget
+
+1. Add its type to `WIDGET_TYPES` (`settings/layout.ts`; ids are kept for good: saved layouts use
+   them), to `REPEATABLE_WIDGETS` if the page may hold it more than once, and its options to
+   `WIDGET_OPTIONS` (`settings/widgetOptions.ts`) if it takes Range, Rows or a playlist.
+2. Write it as `components/widgets/<Name>Widget.tsx` taking `WidgetProps`: a `Section` whose `id` is
+   the widget's id (two of a kind need two headings), its options from `props.options` (never
+   `widget.options`), and its loading, empty and error states; a history widget goes inside
+   `HistoryGate`. Pure figures go in `analytics/`, with tests.
+3. Register it: its name in `WIDGETS` (`registry.ts`) and its component in `EXTRA_WIDGETS`
+   (`extraWidgets.ts`). Only a widget of the default Overview is imported by the registry itself:
+   that code loads with the page, at start-up.
+4. Describe it in `catalog.ts`: what it shows, where its data comes from, an icon (one the app
+   starts with or nothing else uses) and its widths, the one it's added with first.
+5. Any new Spotify call needs a demo answer (`spotify/demo/api.ts`) and a mock one
+   (`e2e/mock-spotify.ts`). Test it in `e2e/widgets.spec.ts`: the gallery's list and the "every
+   widget" test (drawn, axe-clean), and its options after a reload.
 
 ### Add a desktop command
 
