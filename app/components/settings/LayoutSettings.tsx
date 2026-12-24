@@ -43,13 +43,17 @@ function afterReset(label: RefObject<HTMLElement | null>, message: string) {
 /** Settings › Layout: the Overview, the page Statsify opens on, the sidebar's pages and the phone's tabs. */
 export function LayoutSettings() {
 	const chosen = useStart();
-	const shelf = useShelf();
-	// A folder is called what it's called now, and one deleted since is no start page any more.
-	const folder =
-		chosen.kind === "folder" && chosen.account === shelf.account
-			? (shelf.folders.find((f) => f.id === chosen.id) ?? null)
-			: undefined;
-	const start = folder === null ? HOME : folder && chosen.kind !== "page" ? { ...chosen, name: folder.name } : chosen;
+	const { account, folders } = useShelf();
+	// Another account's item opens the Overview here and stays chosen for that account (startPage.ts):
+	// say where this one opens, and never the name of someone else's playlist. A folder is called what
+	// it's called now, and one deleted since is no start page any more.
+	const folder = chosen.kind === "folder" ? folders.find((f) => f.id === chosen.id) : undefined;
+	const start =
+		chosen.kind === "page"
+			? chosen
+			: chosen.account !== account || (chosen.kind === "folder" && !folder)
+				? HOME
+				: { ...chosen, name: folder?.name ?? chosen.name };
 	const nav = useCheckedNav();
 	const { hash } = useLocation();
 	const sidebarId = useId();
@@ -126,7 +130,7 @@ export function LayoutSettings() {
 					}}
 				/>
 			</SettingRow>
-			<div className="py-4">
+			<div className="@container py-4">
 				<div className="flex items-baseline justify-between gap-3">
 					<p ref={sidebarRef} id={sidebarId} tabIndex={-1} className="font-medium">
 						Sidebar
@@ -148,7 +152,8 @@ export function LayoutSettings() {
 					Order the pages within each group, and hide those you don't use (they're still a link or a shortcut away).
 					Settings always stays.
 				</p>
-				<div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3 2xl:grid-cols-1">
+				{/* Side by side once each group has room for its pages' names, whatever the interface size. */}
+				<div className="mt-3 grid grid-cols-1 gap-4 @min-[52rem]:grid-cols-3">
 					{GROUPS.map((group) => {
 						const items = arranged.filter((n) => n.group === group);
 						const keys = items.map((n) => n.to);
@@ -195,7 +200,7 @@ export function LayoutSettings() {
 					})}
 				</div>
 			</div>
-			<div className="py-4">
+			<div className="@container py-4">
 				<div className="flex items-baseline justify-between gap-3">
 					<p ref={tabsRef} id={tabsId} tabIndex={-1} className="font-medium">
 						Phone tabs
@@ -219,7 +224,7 @@ export function LayoutSettings() {
 				<div
 					role="group"
 					aria-labelledby={tabsId}
-					className="mt-3 grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-4 2xl:grid-cols-2"
+					className="mt-3 grid grid-cols-1 gap-3 @sm:grid-cols-2 @2xl:grid-cols-4"
 				>
 					{nav.tabs.map((to, i) => (
 						<div key={i} className="min-w-0">

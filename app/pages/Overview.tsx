@@ -12,6 +12,7 @@ import { WIDGET_HOST } from "../components/widgets/registry";
 import { Widget } from "../components/widgets/Widget";
 import { hasImportedHistory } from "../history/dataset";
 import { useHistory } from "../history/store";
+import { cn } from "../lib/cn";
 import { greeting } from "../lib/format";
 import { useDailyNow, useNow } from "../lib/hooks";
 import { announce } from "../lib/notify";
@@ -66,13 +67,15 @@ export default function Overview() {
 			{rows.map((row, i) => {
 				// Below what comes before it; the key stats closer, as under the playing song.
 				const gap = i ? (row[0].type === "key-stats" ? "mt-6" : "mt-10 lg:mt-12") : promptOnTop ? "mt-6" : undefined;
+				// In one column the second of a pair is below the first, in the page's first row too.
+				const secondGap = i ? gap : cn("mt-10 lg:mt-12", promptOnTop ? "@min-[58rem]:!mt-6" : "@min-[58rem]:!mt-0");
 				return row.length === 2 ? (
 					// Two widgets side by side once the page has room for both: a container query, so a larger
 					// interface size (it scales the content, not the window) gets one column.
 					<div key={row[0].id} className="@container">
 						<div className="grid grid-cols-1 gap-x-10 @min-[58rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-							{row.map((w) => (
-								<div key={w.id} className={`min-w-0 ${gap ?? ""}`}>
+							{row.map((w, j) => (
+								<div key={w.id} className={cn("min-w-0", j ? secondGap : gap)}>
 									{render(w)}
 								</div>
 							))}

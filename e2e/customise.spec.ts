@@ -282,6 +282,18 @@ test.describe("customise mode", () => {
 		expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThan(50);
 	});
 
+	test("choosing Customise on Insights brings its bar into view, below the summary on a phone", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await seedDemo(page);
+		await page.goto("/insights");
+		await expect(page.getByText("Total listening time")).toBeVisible();
+		await page.getByRole("button", { name: "Customise", exact: true }).click();
+		const insights = page.getByRole("region", { name: "Customising Insights" });
+		await expect(insights.getByRole("heading", { name: "Customising Insights" })).toBeFocused();
+		await expect(insights.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
+		await expect(page.getByRole("button", { name: "Options for Charts" })).toBeInViewport();
+	});
+
 	test("removing and adding widgets, and Reset to default, each with Undo", async ({ page }) => {
 		await openOverview(page);
 		await customise(page);
@@ -423,6 +435,25 @@ test.describe("the Layout settings", () => {
 		await expect(page).toHaveURL(/\/$/);
 		await expect(widgets(page)).toBeVisible();
 		expect(errors).toEqual([]);
+	});
+
+	test("the pages' names are whole in a narrow window and at the largest interface size", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/settings");
+		const layout = page.getByRole("region", { name: "Layout" });
+		const clipped = () =>
+			layout
+				.locator("li[data-reorder-key] > span:not([aria-hidden])")
+				.evaluateAll((names) => names.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent));
+		await expect(layout.getByRole("button", { name: "Options for Recently played" })).toBeVisible();
+		for (const width of [1366, 1280, 1100, 1024, 820, 390, 320]) {
+			await page.setViewportSize({ width, height: 768 });
+			expect(await clipped(), `at ${width} px`).toEqual([]);
+		}
+		await page.setViewportSize({ width: 1366, height: 768 });
+		await page.getByRole("slider", { name: "Interface size" }).press("End");
+		await expect(page.locator("html")).toHaveCSS("font-size", "24px");
+		expect(await clipped(), "at 150 %").toEqual([]);
 	});
 
 	test("a pin whose id the start page can't take doesn't claim Statsify will open there", async ({ page }) => {

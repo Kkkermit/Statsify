@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
 
 /**
  * The Overview's widgets: the default page as it always was, every widget the gallery adds (drawn,
@@ -256,13 +257,70 @@ test.describe("the Overview's widgets", () => {
 			expect(a.x).toBeGreaterThan(g.x + g.width);
 			expect(l.width).toBeGreaterThan(a.x + a.width - g.x - 2);
 		} else {
-			expect(a.y).toBeGreaterThanOrEqual(g.y + g.height - 1);
 			expect(Math.abs(a.x - g.x)).toBeLessThan(2);
+			// As far apart as any two widgets, on the page's first row too.
+			expect(a.y - (g.y + g.height)).toBeCloseTo(l.y - (a.y + a.height), 0);
+			expect(a.y - (g.y + g.height)).toBeGreaterThanOrEqual(40);
 		}
 		expect(l.y).toBeGreaterThan(Math.max(g.y + g.height, a.y + a.height) - 1);
 		// Nothing pushes the page sideways.
 		expect(await page.locator("#main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 		await noSeriousA11y(page, `half-width widgets (${info.project.name})`);
+	});
+
+	test("the key stats make room for their values at the largest interface size", async ({ page }) => {
+		await seedDemo(page, { uiScale: 1.5 });
+		await openOverview(page);
+		const tiles = page.getByRole("region", { name: "Key stats" }).locator(".card");
+		await expect(tiles).toHaveCount(4);
+		await expect(tiles.first()).toContainText(/\d+ h/);
+		// Two across: four would leave "The Analog Signals" a few letters.
+		const [first, third] = [await box(tiles.nth(0)), await box(tiles.nth(2))];
+		expect(third.y).toBeGreaterThan(first.y + first.height);
+	});
+
+	test("in the narrower half of a row, the nudge to import keeps its words on readable lines", async ({ page }) => {
+		await mockSpotify(page, { empty: true });
+		await seedLayout(page, [W("top-genres", "half"), W("on-this-day", "half")]);
+		await page.goto("/");
+		const nudge = page.getByRole("region", { name: "On this day", exact: true }).locator(".card");
+		await expect(nudge.getByRole("link", { name: "Import history" })).toBeVisible();
+		for (const width of [1280, 1366, 1536, 1920]) {
+			await page.setViewportSize({ width, height: 900 });
+			// Beside the icon and the button, the words would be down to a couple a line.
+			expect((await box(nudge.getByRole("paragraph"))).width, `the nudge's words at ${width} px`).toBeGreaterThan(240);
+		}
+	});
+
+	test("the playing song's card shows all of its controls at half width, whichever half [all sizes]", async ({
+		page,
+	}, info) => {
+		await seedDemo(page);
+		await seedLayout(page, [W("now-playing", "half"), W("top-albums", "half")]);
+		await openOverview(page);
+		const card = page.getByRole("main").locator(".card").filter({ has: page.getByRole("slider", { name: "Seek" }) });
+		const controls = async (at: string) => {
+			const edge = await box(card);
+			for (const name of ["Shuffle", "Previous", "Next", "Repeat"]) {
+				const b = await box(card.getByRole("button", { name }));
+				expect(b.x + b.width, `${name} ${at}`).toBeLessThanOrEqual(edge.x + edge.width);
+				expect(b.x, `${name} ${at}`).toBeGreaterThanOrEqual(edge.x);
+			}
+			const seek = await box(card.getByRole("slider", { name: "Seek" }));
+			expect(seek.x + seek.width, `the seek bar ${at}`).toBeLessThan(edge.x + edge.width);
+			// Wide enough to aim at a place in the song.
+			expect(seek.width, `the seek bar ${at}`).toBeGreaterThan(150);
+		};
+		await expect(card).toBeVisible();
+		await controls("on the left");
+		await customise(page);
+		await choose(page, "Now playing", "Move down", "menuitem");
+		await bar(page).getByRole("button", { name: "Done" }).click();
+		const widths = info.project.name === "desktop" ? [1280, 1366, 1536, 1920] : [page.viewportSize()!.width];
+		for (const width of widths) {
+			await page.setViewportSize({ width, height: 900 });
+			await controls(`on the right at ${width} px`);
+		}
 	});
 
 	test("a widget's options are kept after a reload, and its name says them", async ({ page }) => {

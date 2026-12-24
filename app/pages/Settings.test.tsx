@@ -56,7 +56,11 @@ describe("Settings", () => {
 		expect(openOn).toHaveDisplayValue("Folder: Sunset");
 		act(() => folders([]));
 		expect(openOn).toHaveDisplayValue("Overview");
-		setStart(HOME);
+		// Another account's playlist: this one opens on the Overview, and doesn't read its name.
+		act(() => setStart({ kind: "playlist", id: "p1", name: "Theirs", account: "user:someone" }));
+		expect(openOn).toHaveDisplayValue("Overview");
+		expect(screen.queryByRole("option", { name: /Theirs/ })).not.toBeInTheDocument();
+		act(() => setStart(HOME));
 	});
 
 	it("describes the transparent background for the build it's in: materials only on Windows", () => {

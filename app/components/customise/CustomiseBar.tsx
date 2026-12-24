@@ -63,6 +63,11 @@ export function CustomiseBar({ add }: { add?: ReactNode }) {
 	useEffect(() => {
 		if (!page) return;
 		headingRef.current?.focus({ preventScroll: true });
+		// On Insights the bar comes after the summary, below the window's edge on a phone: brought into
+		// view, or choosing Customise would seem to do nothing.
+		const bar = barRef.current;
+		const view = bar?.closest("main")?.getBoundingClientRect();
+		if (bar && view && bar.getBoundingClientRect().bottom > view.bottom) bar.scrollIntoView({ block: "start" });
 		announce(
 			page === "overview"
 				? `Move a widget by dragging its header, from its options menu, or with ${ALT_KEY_NAME} and the arrow keys. Choose Done or press Escape when you're finished.`
