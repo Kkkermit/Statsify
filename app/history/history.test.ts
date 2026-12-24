@@ -2,10 +2,12 @@ import { zipSync, strToU8 } from "fflate";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as H from "../analytics/history";
 import type { RecentPlay, Track } from "../spotify/types";
-import { DatasetBuilder, emptyDataset, FLAG, hasImportedHistory, hasListening, lowerBound, rangeIndices, sanitizePodcasts } from "./dataset";
+import { DatasetBuilder, emptyDataset, FLAG, hasImportedHistory, hasListening, lowerBound, rangeIndices, sanitizePodcasts, type Dataset } from "./dataset";
 import { generateDemoDataset } from "./demo";
 import { detectKind, importSources, ingestRecords, isHistoryFile, normalizePlatform, parseAccountTime, readZipEntry, sourceSummary, zipEntries } from "./parse";
 import { mergeRecentPlays } from "./sync";
+
+const uriOf = (track: string) => `spotify:track:${track.replace(/\W/g, "").padEnd(22, "0").slice(0, 22)}`;
 
 const extended = (ts: string, track: string, artist: string, ms: number, extra: Record<string, unknown> = {}) => ({
 	ts,
@@ -13,7 +15,7 @@ const extended = (ts: string, track: string, artist: string, ms: number, extra: 
 	master_metadata_track_name: track,
 	master_metadata_album_artist_name: artist,
 	master_metadata_album_album_name: `${artist} LP`,
-	spotify_track_uri: `spotify:track:${track.replace(/\W/g, "").padEnd(22, "0").slice(0, 22)}`,
+	spotify_track_uri: uriOf(track),
 	platform: "Windows 10 (10.0.19045; x64)",
 	conn_country: "GB",
 	reason_end: "trackdone",
@@ -22,6 +24,10 @@ const extended = (ts: string, track: string, artist: string, ms: number, extra: 
 	offline: false,
 	...extra,
 });
+
+/** A song as "recently played" gives it. */
+const webTrack = (name: string, artist: string, durationMs: number) =>
+	({ id: "1", kind: "track", name, uri: uriOf(name), durationMs, artists: [{ id: "b", name: artist, uri: "" }], album: { name: `${artist} LP` } }) as unknown as Track;
 
 function build(records: unknown[]) {
 	const b = new DatasetBuilder(emptyDataset("me"));
@@ -147,7 +153,7 @@ describe("export parsing", () => {
 	});
 
 	it("knows plays saved from recently played aren't an imported history", () => {
-		const track = { id: "1", kind: "track", name: "Song A", uri: "spotify:track:SongA00000000000000000", durationMs: 200_000, artists: [{ id: "b", name: "Band", uri: "" }], album: { name: "Band LP" } } as unknown as Track;
+		const track = webTrack("Song A", "Band", 200_000);
 		const synced = mergeRecentPlays(emptyDataset("me"), [{ playedAt: "2024-05-01T12:00:00Z", track }]).dataset;
 		expect(synced.ts.length).toBe(1);
 		expect(hasImportedHistory(synced)).toBe(false);
@@ -160,7 +166,7 @@ describe("export parsing", () => {
 	});
 
 	it("credits an export with the synced plays it upgrades", () => {
-		const track = { id: "1", kind: "track", name: "Song A", uri: "spotify:track:SongA00000000000000000", durationMs: 200_000, artists: [{ id: "b", name: "Band", uri: "" }], album: { name: "Band LP" } } as unknown as Track;
+		const track = webTrack("Song A", "Band", 200_000);
 		const synced = mergeRecentPlays(emptyDataset("me"), [{ playedAt: "2024-05-01T12:00:00Z", track }]).dataset;
 		const b = new DatasetBuilder(synced);
 		const results = [ingestRecords("Streaming_History_Audio_2024.json", [extended("2024-05-01T12:03:20Z", "Song A", "Band", 200_000), extended("2024-05-02T12:00:00Z", "Song B", "Band", 200_000)], b)];
@@ -253,6 +259,78 @@ describe("export parsing", () => {
 		}
 	});
 
+	it("counts a play once when an export has the song under another artist: a compilation's, or a new name", () => {
+		const at = "2024-05-01T12:03:20Z";
+		const once = (first: Dataset, records: unknown[]) => {
+			const b = new DatasetBuilder(first);
+			ingestRecords("Streaming_History_Audio_2024.json", records, b);
+			expect(b.finish().ts.length).toBe(1);
+		};
+		const synced = mergeRecentPlays(emptyDataset("me"), [{ playedAt: at, track: webTrack("Song A", "Band", 200_000) }]).dataset;
+		once(synced, [extended(at, "Song A", "Various Artists", 200_000)]);
+		// Saved from "recently played" after the import, too.
+		const imported = build([extended(at, "Song A", "Various Artists", 200_000)]);
+		expect(mergeRecentPlays(imported, [{ playedAt: at, track: webTrack("Song A", "Band", 200_000) }]).added).toBe(0);
+		once(imported, [extended(at, "Song A", "Renamed", 200_000)]);
+		// The same names under other links are other songs.
+		const b = new DatasetBuilder(imported);
+		expect(ingestRecords("x.json", [extended(at, "Song A", "Band", 200_000, { spotify_track_uri: uriOf("Other") })], b).added).toBe(1);
+	});
+
+	it("saves a song whose artist has no name once, however often it's synced", () => {
+		const plays: RecentPlay[] = [{ playedAt: "2024-05-01T12:00:00Z", track: { ...webTrack("Demo tape", "", 200_000), uri: "" } }];
+		const { dataset, added } = mergeRecentPlays(emptyDataset("me"), plays);
+		expect(added).toBe(1);
+		expect(dataset.artists).toEqual(["Unknown artist"]);
+		expect(mergeRecentPlays(dataset, plays).added).toBe(0);
+	});
+
+	it("counts each play of a song under a minute on repeat in Account data, once per file", () => {
+		// Ended at 10:00:05, 10:00:36, 10:01:07 and 10:01:38: twice the same record, twice.
+		const loops = ["10:00", "10:00", "10:01", "10:01"].map((t) => ({ endTime: `2024-01-01 ${t}`, artistName: "Noise", trackName: "Rain", msPlayed: 31_000 }));
+		const b = new DatasetBuilder(emptyDataset("me"));
+		expect(ingestRecords("StreamingHistory_music_0.json", loops, b)).toMatchObject({ added: 4, duplicates: 0 });
+		// The same file again (in the same import or a later one) adds nothing.
+		expect(ingestRecords("StreamingHistory_music_0.json", loops, b)).toMatchObject({ added: 0, duplicates: 4 });
+		const again = new DatasetBuilder(b.finish());
+		expect(ingestRecords("StreamingHistory_music_0.json", loops, again)).toMatchObject({ added: 0, duplicates: 4 });
+		// A song of a minute or more can't end twice in one: listed twice, it's one play.
+		const twice = ["10:00", "10:00"].map((t) => ({ endTime: `2024-01-01 ${t}`, artistName: "Band", trackName: "Song", msPlayed: 60_000 }));
+		expect(ingestRecords("StreamingHistory_music_1.json", twice, again)).toMatchObject({ added: 1, duplicates: 1 });
+	});
+
+	it("keeps a song skipped in the second the play before it ended, in either order", () => {
+		const whole = extended("2024-01-01T10:00:41Z", "Song A", "Band", 200_000);
+		const skip = extended("2024-01-01T10:00:41Z", "Song A", "Band", 700, { reason_end: "fwdbtn" });
+		expect([...build([whole, skip]).ms]).toEqual([200_000, 700]);
+		expect([...build([skip, whole, skip, whole]).ms]).toEqual([700, 200_000]);
+		// Two that lasted longer can't both have ended then: one play, told twice.
+		expect([...build([whole, extended("2024-01-01T10:00:41Z", "Song A", "Band", 199_000)]).ms]).toEqual([200_000]);
+	});
+
+	it("keeps a synced play from after both exports were made, when it's the same song again", () => {
+		const ends = ["2024-05-01T12:03:00Z", "2024-05-01T12:06:00Z", "2024-05-01T12:09:00Z"];
+		let ds = mergeRecentPlays(emptyDataset("me"), ends.map((playedAt) => ({ playedAt, track: webTrack("Song A", "Band", 180_000) }))).dataset;
+		const covered = ends.slice(0, 2);
+		for (const records of [
+			covered.map((t) => ({ endTime: t.slice(0, 16).replace("T", " "), artistName: "Band", trackName: "Song A", msPlayed: 180_000 })),
+			covered.map((t) => extended(t, "Song A", "Band", 180_000)),
+		]) {
+			const b = new DatasetBuilder(ds);
+			ingestRecords("x.json", records, b);
+			ds = b.finish();
+			expect(ds.ts.length).toBe(3);
+		}
+		expect([...ds.ts]).toEqual(ends.map((t) => Date.parse(t)));
+	});
+
+	it("takes plays that claim to have lasted for weeks in its stride", () => {
+		const records = Array.from({ length: 5_000 }, (_, i) => extended(new Date(Date.UTC(2020, 0, 1) + i * 180_000).toISOString(), "Rain", "Noise", 0xffffffff));
+		const t0 = performance.now();
+		build(records);
+		expect(performance.now() - t0).toBeLessThan(2_000);
+	});
+
 	it("takes a file that ends one song thousands of times a minute in its stride", () => {
 		const records = Array.from({ length: 60_000 }, (_, i) => ({ endTime: "2024-01-01 10:00", artistName: "Noise", trackName: "Rain", msPlayed: i }));
 		const b = new DatasetBuilder(emptyDataset("me"));
@@ -291,7 +369,7 @@ describe("dataset", () => {
 
 	it("merges recently played without double counting exported plays", () => {
 		const base = build([extended("2024-05-01T12:03:20Z", "Song A", "Band", 200_000)]);
-		const track = { id: "1", kind: "track", name: "Song A", uri: "spotify:track:SongA00000000000000000", durationMs: 200_000, artists: [{ id: "b", name: "Band", uri: "" }], album: { name: "Band LP" } } as unknown as Track;
+		const track = webTrack("Song A", "Band", 200_000);
 		const plays: RecentPlay[] = [
 			{ playedAt: "2024-05-01T12:00:00Z", track }, // same play, reported at start time
 			{ playedAt: "2024-05-01T13:00:00Z", track }, // a new play
@@ -305,7 +383,7 @@ describe("dataset", () => {
 	});
 
 	it("saves every play of a short song on repeat from recently played, once", () => {
-		const track = { id: "1", kind: "track", name: "Rain", uri: "spotify:track:Rain000000000000000000", durationMs: 61_000, artists: [{ id: "b", name: "Noise", uri: "" }], album: { name: "Rain" } } as unknown as Track;
+		const track = webTrack("Rain", "Noise", 61_000);
 		const plays: RecentPlay[] = [0, 61, 122, 183].map((s) => ({ playedAt: new Date(Date.UTC(2024, 4, 1, 12) + s * 1000).toISOString(), track }));
 		const { dataset, added } = mergeRecentPlays(emptyDataset("me"), plays);
 		expect(added).toBe(4);
@@ -321,7 +399,8 @@ describe("dataset", () => {
 	it("knows a song by its name as the desktop database keeps it: 300 bytes, not characters", () => {
 		// 130 characters, 390 bytes. The database gives back the first 100 (its `clip`).
 		const name = "長い題名の歌".repeat(22).slice(0, 130);
-		const track = { id: "1", kind: "track", name, uri: "spotify:track:Long000000000000000000", durationMs: 200_000, artists: [{ id: "b", name: "Band", uri: "" }], album: { name: "Band LP" } } as unknown as Track;
+		// Without a link, which would tell which song it is whatever its name.
+		const track = { ...webTrack(name, "Band", 200_000), uri: "" };
 		const plays: RecentPlay[] = [{ playedAt: "2024-05-01T12:00:00Z", track }];
 		const { dataset } = mergeRecentPlays(emptyDataset("me"), plays);
 		expect(new TextEncoder().encode(dataset.tracks[0].n).length).toBeLessThanOrEqual(300);

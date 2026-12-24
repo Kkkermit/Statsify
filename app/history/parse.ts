@@ -165,8 +165,25 @@ function ingestExtended(r: Raw, builder: DatasetBuilder, result: FileResult): vo
 	});
 }
 
+/**
+ * How many records just like this one came before it in its file. Account data is to the minute, so
+ * a song under a minute on repeat is the same record twice. Never more than fit in that minute.
+ */
+function repeatCounter(): (end: string, song: string, ms: number) => number {
+	let minute = "";
+	const seen = new Map<string, number>();
+	return (end, song, ms) => {
+		if (end !== minute) seen.clear();
+		minute = end;
+		const k = `${ms}|${song}`;
+		const before = seen.get(k) ?? 0;
+		seen.set(k, before + 1);
+		return Math.min(before, Math.floor(59_999 / Math.max(ms, 1)));
+	};
+}
+
 /** An account-data record: a song play (no album, URI or device), or a podcast play. */
-function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult): void {
+function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult, repeats: ReturnType<typeof repeatCounter>): void {
 	const ms = typeof r.msPlayed === "number" ? r.msPlayed : 0;
 	const end = str(r.endTime);
 	if (str(r.podcastName) || str(r.episodeName)) {
@@ -178,16 +195,18 @@ function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult): voi
 		result.ignored++;
 		return;
 	}
+	const artist = str(r.artistName) ?? UNKNOWN_ARTIST;
 	builder.add({
 		ts: parseAccountTime(end),
 		ms,
 		track,
-		artist: str(r.artistName) ?? UNKNOWN_ARTIST,
+		artist,
 		album: UNKNOWN_ALBUM,
 		uri: null,
 		flags: 0,
 		platform: null,
 		country: null,
+		repeat: repeats(end, `${artist}|${track}`, ms),
 	});
 }
 
@@ -196,10 +215,11 @@ export function ingestRecords(name: string, records: unknown, builder: DatasetBu
 	const result: FileResult = { ...emptyResult(name), kind };
 	if (kind === "unknown" || !Array.isArray(records)) return result;
 	const before = { added: builder.added, dup: builder.duplicates, replaced: builder.replaced, rejected: builder.rejected, podDup: builder.podcastDuplicates };
+	const repeats = repeatCounter();
 	for (const r of records) {
 		if (builder.added >= LIMITS.records || !r || typeof r !== "object") result.ignored++;
 		else if (kind === "extended") ingestExtended(r, builder, result);
-		else ingestAccount(r, builder, result);
+		else ingestAccount(r, builder, result, repeats);
 	}
 	result.upgraded = builder.replaced - before.replaced;
 	result.added = builder.added - before.added - result.upgraded;

@@ -92,6 +92,8 @@ export interface RawPlay {
 	flags: number;
 	platform: string | null;
 	country: string | null;
+	/** For a play whose time is only to the minute: how many just like it came before it in the same file. */
+	repeat?: number;
 	/** Artwork URL and track length, when the source has them. */
 	image?: string | null;
 	duration?: number | null;
@@ -133,6 +135,7 @@ export function emptyDataset(owner: string): Dataset {
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
+const UNKNOWN_ARTIST_KEY = norm(UNKNOWN_ARTIST);
 const UNKNOWN_ALBUM_KEY = norm(UNKNOWN_ALBUM);
 
 /**
@@ -155,6 +158,9 @@ function clip(s: string): string {
 	return decoder.decode(bytes.subarray(0, end));
 }
 
+/** What a song is known by. Clipped as names are kept, and an artist without a name is the unknown one. */
+const songKey = (name: string, artist: string) => `${norm(clip(name))}\u0001${norm(clip(artist)) || UNKNOWN_ARTIST_KEY}`;
+
 /** Plays outside this window are rejected as corrupt (Spotify launched in 2008). */
 const MIN_TS = Date.UTC(2006, 0, 1);
 const maxTs = () => Date.now() + 2 * 86_400_000;
@@ -171,6 +177,9 @@ const SYNCED_REPEAT_MS = 30_000;
 
 /** One song can't end more often than once a second: past that in three minutes, a file is making plays up. */
 const MAX_ENDINGS = 180;
+
+/** The longest a play can say it lasted when looking for its other copies (a corrupt one can say 49 days). */
+const MAX_LENGTH = 86_400_000;
 
 /**
  * References to plays by (track, minute) key. A song can end more than once in a minute (skipped,
@@ -219,9 +228,10 @@ class PlayIndex {
  *
  * De-duplication, which must never take a song played again for the play before it (a short song
  * on repeat, a skip and then the whole song):
- * - Plays from the extended history are the same play when the song and the second it ended are.
+ * - Plays from the extended history are the same play when the song and the second it ended are,
+ *   unless one lasted under a second: a song skipped the moment it started again.
  * - Plays from Account data are when the song, the minute it ended and the time played are: the
- *   minute is all it says.
+ *   minute is all it says. A file that lists such a play twice means two (see `RawPlay.repeat`).
  * - A play from each is the same play when they end within a minute of each other.
  * - Synced ("recently played") plays only have a start/end timestamp and assumed length, so
  *   they match an exported play within the track's duration, but another synced play only within
@@ -234,6 +244,8 @@ class PlayIndex {
  */
 export class DatasetBuilder {
 	private trackIndex = new Map<string, number>();
+	/** Tracks by Spotify link: more than one when a song came under two names (see `sameSong`). */
+	private linkIndex = new Map<string, number[]>();
 	private artistIndex = new Map<string, number>();
 	private albumIndex = new Map<string, number>();
 	private platformIndex = new Map<string, number>();
@@ -286,7 +298,10 @@ export class DatasetBuilder {
 		this.ds.albums.forEach((a, i) => this.albumIndex.set(norm(clip(a)), i));
 		this.ds.platforms.forEach((p, i) => this.platformIndex.set(p, i));
 		this.ds.countries.forEach((c, i) => this.countryIndex.set(c, i));
-		this.ds.tracks.forEach((t, i) => this.trackIndex.set(`${norm(clip(t.n))}\u0001${norm(clip(this.ds.artists[t.a] ?? ""))}`, i));
+		this.ds.tracks.forEach((t, i) => {
+			this.trackIndex.set(songKey(t.n, this.ds.artists[t.a] ?? ""), i);
+			if (t.u) this.link(t.u, i);
+		});
 		const from = lowerBound(base.ts, dedupeFrom);
 		for (let i = from; i < base.ts.length; i++) {
 			const k = key(base.track[i], minuteOf(base.ts[i]));
@@ -319,21 +334,31 @@ export class DatasetBuilder {
 		return idx;
 	}
 
+	private link(uri: string, idx: number): void {
+		const songs = this.linkIndex.get(uri);
+		if (songs) songs.push(idx);
+		else this.linkIndex.set(uri, [idx]);
+	}
+
 	private trackId(name: string, artist: string, album: string, uri: string | null, image: string | null, duration: number | null): number {
-		const k = `${norm(name)}\u0001${norm(artist)}`;
+		const k = songKey(name, artist);
 		let idx = this.trackIndex.get(k);
 		if (idx === undefined) {
 			idx = this.ds.tracks.length;
 			this.ds.tracks.push({
 				n: name.trim(),
-				a: this.intern(this.artistIndex, this.ds.artists, artist || UNKNOWN_ARTIST),
+				a: this.intern(this.artistIndex, this.ds.artists, artist.trim() || UNKNOWN_ARTIST),
 				al: this.intern(this.albumIndex, this.ds.albums, album || UNKNOWN_ALBUM),
 				u: uri,
 			});
 			this.trackIndex.set(k, idx);
+			if (uri) this.link(uri, idx);
 		} else {
 			const known = this.ds.tracks[idx];
-			if (uri && !known.u) known.u = uri;
+			if (uri && !known.u) {
+				known.u = uri;
+				this.link(uri, idx);
+			}
 			// Account data has no albums: a later export (or a synced play) that names it fills it in.
 			if (this.ds.albums[known.al] === UNKNOWN_ALBUM && album && norm(album) !== UNKNOWN_ALBUM_KEY) {
 				known.al = this.intern(this.albumIndex, this.ds.albums, album);
@@ -356,23 +381,15 @@ export class DatasetBuilder {
 		const image = typeof p.image === "string" && /^https:\/\/[^\s"']{1,300}$/.test(p.image) ? p.image : null;
 		const duration = typeof p.duration === "number" && Number.isFinite(p.duration) && p.duration > 0 && p.duration < 86_400_000 ? Math.round(p.duration) : null;
 		const t = this.trackId(clip(p.track), clip(String(p.artist ?? "")), clip(String(p.album ?? "")), uri, image, duration);
+		const songs = this.sameSong(t, uri);
 		const minute = minuteOf(p.ts);
-		const window = Math.ceil(ms / 60_000) + 2;
+		const window = Math.ceil(Math.min(ms, MAX_LENGTH) / 60_000) + 2;
 		const isEstimated = (p.flags & FLAG.estimated) !== 0;
 
 		if (isEstimated) {
-			for (let d = -window; d <= window; d++) {
-				if (this.exported.at(key(t, minute + d)) !== undefined) {
-					this.duplicates++;
-					return false;
-				}
-			}
-			for (let d = -1; d <= 1; d++) {
-				for (let ref = this.estimated.at(key(t, minute + d)); ref !== undefined; ref = this.estimated.after(ref)) {
-					if (Math.abs(this.tsOf(ref) - p.ts) >= SYNCED_REPEAT_MS) continue;
-					this.duplicates++;
-					return false;
-				}
+			if (this.within(this.exported, songs, minute, window) || this.syncedAt(songs, p.ts)) {
+				this.duplicates++;
+				return false;
 			}
 		} else {
 			// A device is what an extended-history play has and an Account data play lacks.
@@ -380,17 +397,22 @@ export class DatasetBuilder {
 			/** The same play from Account data: one of this length before others, then the closest in time. */
 			let copy: { k: number; ref: number; sameLength: boolean } | undefined;
 			let compared = 0;
+			let alike = 0;
 			for (const d of [0, -1, 1]) {
-				const k = key(t, minute + d);
-				for (let ref = this.exported.at(k); ref !== undefined; ref = this.exported.after(ref)) {
-					const other = this.isDetailed(ref);
-					const sameLength = this.msOf(ref) === ms;
-					const same = other ? !detailed || this.tsOf(ref) === p.ts : !detailed && d === 0 && sameLength;
-					if (same || ++compared > MAX_ENDINGS) {
-						this.duplicates++;
-						return false;
+				for (const song of songs) {
+					const k = key(song, minute + d);
+					for (let ref = this.exported.at(k); ref !== undefined; ref = this.exported.after(ref)) {
+						const other = this.isDetailed(ref);
+						const sameLength = this.msOf(ref) === ms;
+						let same: boolean;
+						if (detailed) same = other && this.tsOf(ref) === p.ts && (sameLength || Math.min(this.msOf(ref), ms) >= 1000);
+						else same = other || (d === 0 && sameLength && ++alike > (p.repeat ?? 0));
+						if (same || ++compared > MAX_ENDINGS) {
+							this.duplicates++;
+							return false;
+						}
+						if (detailed && !other && (!copy || (sameLength && !copy.sameLength))) copy = { k, ref, sameLength };
 					}
-					if (detailed && !other && (!copy || (sameLength && !copy.sameLength))) copy = { k, ref, sameLength };
 				}
 			}
 			// Already there from Account data: this copy has the rest, so it replaces that one.
@@ -400,15 +422,14 @@ export class DatasetBuilder {
 				const account = this.ds.sources.find((x) => x.kind === "account" && x.plays > 0);
 				if (account && copy.ref >= 0) account.plays -= 1;
 			}
-			for (let d = -window; d <= window; d++) {
-				const k = key(t, minute + d);
-				const ref = this.estimated.at(k);
-				if (ref === undefined) continue;
-				this.estimated.remove(k, ref);
-				this.drop(ref);
+			// That one took its synced play's place when it came. One still there is this play's own only if
+			// it ended with it: a later one may be the song played again after both exports were made.
+			const synced = copy ? this.syncedAt(songs, p.ts) : this.within(this.estimated, songs, minute, window);
+			if (synced) {
+				this.estimated.remove(synced.k, synced.ref);
+				this.drop(synced.ref);
 				const api = this.ds.sources.find((x) => x.kind === "api");
-				if (api && ref >= 0) api.plays = Math.max(0, api.plays - 1);
-				break;
+				if (api && synced.ref >= 0) api.plays = Math.max(0, api.plays - 1);
 			}
 		}
 
@@ -422,6 +443,43 @@ export class DatasetBuilder {
 		(isEstimated ? this.estimated : this.exported).add(key(t, minute), -index - 1);
 		this.added++;
 		return true;
+	}
+
+	/**
+	 * A track, and any others with its Spotify link. They are one song under two names: an export
+	 * gives a compilation's songs the album's artist where the Web API gives their own, and artists
+	 * and songs are renamed between one export and the next.
+	 */
+	private sameSong(t: number, uri: string | null): number[] {
+		const link = uri ?? this.ds.tracks[t].u;
+		const linked = link ? this.linkIndex.get(link) : undefined;
+		if (!linked || (linked.length === 1 && linked[0] === t)) return [t];
+		return linked.includes(t) ? linked : [t, ...linked];
+	}
+
+	/** The earliest play of `songs` in `index` that ended within `window` minutes of `minute`. */
+	private within(index: PlayIndex, songs: number[], minute: number, window: number): { k: number; ref: number } | undefined {
+		for (let d = -window; d <= window; d++) {
+			for (const song of songs) {
+				const k = key(song, minute + d);
+				const ref = index.at(k);
+				if (ref !== undefined) return { k, ref };
+			}
+		}
+		return undefined;
+	}
+
+	/** The synced play of `songs` that ended at `ts`, give or take what two reports of one play can differ by. */
+	private syncedAt(songs: number[], ts: number): { k: number; ref: number } | undefined {
+		for (let d = -1; d <= 1; d++) {
+			for (const song of songs) {
+				const k = key(song, minuteOf(ts) + d);
+				for (let ref = this.estimated.at(k); ref !== undefined; ref = this.estimated.after(ref)) {
+					if (Math.abs(this.tsOf(ref) - ts) < SYNCED_REPEAT_MS) return { k, ref };
+				}
+			}
+		}
+		return undefined;
 	}
 
 	/** Leave out a play this one replaces (a base index >= 0, or an added one as -(i+1)). */
