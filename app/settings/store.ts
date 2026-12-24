@@ -141,8 +141,23 @@ export function migrateSettings(persisted: unknown, version: number): Record<str
 	return p;
 }
 
+/** What Settings › Appearance holds here: all that Reset appearance puts back (lyrics, shortcuts and the rest aren't its to change). */
+const APPEARANCE = [
+	"theme",
+	"accent",
+	"accentColor",
+	"transparency",
+	"transparencyLevel",
+	"blur",
+	"ambient",
+	"albumBackground",
+	"desktopEffect",
+	"uiScale",
+] as const satisfies readonly (keyof Settings)[];
+
 interface SettingsStore extends Settings {
 	set: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
+	/** Reset appearance: the look back to its default, every other setting left as it is. */
 	reset: () => void;
 }
 
@@ -151,7 +166,7 @@ export const useSettings = create<SettingsStore>()(
 		(set) => ({
 			...DEFAULT_SETTINGS,
 			set: (key, value) => set({ [key]: value } as Partial<Settings>),
-			reset: () => set((s) => ({ ...DEFAULT_SETTINGS, clientId: s.clientId })),
+			reset: () => set(Object.fromEntries(APPEARANCE.map((key) => [key, DEFAULT_SETTINGS[key]]))),
 		}),
 		{
 			name: "ss.settings",
