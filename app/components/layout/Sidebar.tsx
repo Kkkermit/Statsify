@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn";
 import { useMediaQuery, useScrollMore } from "../../lib/hooks";
 import { useShelf } from "../../library/shelf";
 import { prefetchOnIntent } from "../../routes";
+import { useNavPrefs } from "../../settings/layout";
 import { useSettings } from "../../settings/store";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
@@ -12,7 +13,7 @@ import { useMe } from "../../spotify/queries";
 import { Logo } from "../brand/Logo";
 import { Artwork } from "../media/Artwork";
 import { isSingleKey, useKeyShortcuts } from "../ui/tips";
-import { NAV, sideLinkTone } from "./nav";
+import { arrangeNav, sideLinkTone } from "./nav";
 import { SideLabel, SidebarPins } from "./SidebarPins";
 
 const GROUPS = ["Stats", "Music", "App"] as const;
@@ -32,7 +33,11 @@ export function Sidebar() {
 	// Its scrollbar is hidden, so a fade at the bottom says the pins below are there to scroll to.
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const pins = useShelf().pins.length;
-	useScrollMore(scrollRef, `${pins}${collapsedSetting}`, "y");
+	// In the order chosen in Settings › Layout, each in its group, those hidden left out (a group
+	// with none left goes; App always has Settings, which can't be hidden, and the pins).
+	const { order, hidden } = useNavPrefs();
+	const links = arrangeNav(order, hidden);
+	useScrollMore(scrollRef, `${pins}${collapsedSetting}${links.length}`, "y");
 
 	return (
 		<nav
@@ -67,12 +72,12 @@ export function Sidebar() {
 			</button>
 
 			<div ref={scrollRef} data-sidebar-scroll className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:none]">
-				{GROUPS.map((group) => (
+				{GROUPS.filter((g) => links.some((n) => n.group === g)).map((group) => (
 					<Fragment key={group}>
 						<div className="mt-4 first:mt-1">
 							<p className={cn("eyebrow mb-1.5 hidden px-3", !collapsedSetting && "lg:block")}>{group}</p>
 							<ul className="space-y-0.5">
-								{NAV.filter((n) => n.group === group).map(({ to, label, icon: Icon, end, keys: sequence }) => (
+								{links.filter((n) => n.group === group).map(({ to, label, icon: Icon, end, keys: sequence, badge: Badge }) => (
 									<li key={to}>
 										<NavLink
 											to={to}
@@ -102,6 +107,7 @@ export function Sidebar() {
 													/>
 													<Icon aria-hidden className={cn("size-5 shrink-0 transition-colors", isActive && "text-accent-text")} />
 													<SideLabel collapsed={collapsedSetting}>{label}</SideLabel>
+													{Badge ? <Badge compact={iconOnly} /> : null}
 												</>
 											)}
 										</NavLink>

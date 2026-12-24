@@ -3,11 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { domAnimation, LazyMotion, MotionConfig } from "framer-motion";
 import { Link } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { useLayout } from "../../settings/layout";
+import { defaultNav, setNavPrefs } from "../../settings/pageOptions";
 import { enterDemo, signOut } from "../../spotify/auth";
 import { renderWithProviders } from "../testUtils";
 import { MobileNav } from "./MobileNav";
 
-beforeEach(() => enterDemo());
+beforeEach(() => {
+	enterDemo();
+	useLayout.setState({ nav: defaultNav() });
+});
 afterEach(() => signOut());
 
 function renderNav() {
@@ -49,5 +54,39 @@ describe("<MobileNav /> More sheet", () => {
 		await user.click(screen.getByRole("button", { name: "More" }));
 		await user.click(screen.getByRole("link", { name: "Elsewhere" }));
 		expect(screen.getByRole("button", { name: "More" })).toHaveAttribute("aria-expanded", "false");
+	});
+});
+
+describe("<MobileNav /> tabs", () => {
+	const tabs = () => Array.from(screen.getByRole("navigation", { name: "Main" }).querySelectorAll(":scope > ul > li")).map((li) => li.textContent);
+
+	it("shows the four tabs chosen in Settings › Layout, in their order, beside More", async () => {
+		setNavPrefs({ tabs: ["/streams", "/recent", "/", "/now-playing"] });
+		renderNav();
+		expect(tabs()).toEqual(["Streams", "Recent", "Overview", "Playing", "More"]);
+	});
+
+	it("keeps everything else under More, in the sidebar's order, without the hidden pages", async () => {
+		const user = userEvent.setup();
+		setNavPrefs({ order: ["/", "/top", "/insights", "/streams", "/recent", "/library", "/search", "/now-playing", "/settings", "/import"], hidden: ["/recent"] });
+		renderNav();
+		await user.click(screen.getByRole("button", { name: "More" }));
+		const sheet = screen.getByRole("dialog", { name: "More" });
+		expect(
+			Array.from(sheet.querySelectorAll("a"))
+				.map((a) => a.getAttribute("href")),
+		).toEqual(["/insights", "/streams", "/now-playing", "/settings", "/import"]);
+	});
+
+	it("marks More as where you are only on a page it holds", async () => {
+		setNavPrefs({ tabs: ["/top", "/search", "/library", "/settings"] });
+		renderWithProviders(
+			<LazyMotion features={domAnimation} strict>
+				<MobileNav />
+			</LazyMotion>,
+			{ route: "/" },
+		);
+		// Overview is under More now: More shows as the current section there.
+		expect(screen.getByRole("button", { name: "More" })).toHaveClass("text-fg");
 	});
 });

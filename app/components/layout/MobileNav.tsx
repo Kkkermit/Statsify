@@ -4,12 +4,16 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { NavLink, useLocation } from "react-router";
 import { cn } from "../../lib/cn";
 import { prefetchOnIntent } from "../../routes";
+import { useNavPrefs } from "../../settings/layout";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
-import { MOBILE_TABS, NAV } from "./nav";
+import { arrangeNav, NAV, type NavItem } from "./nav";
 import { MobilePins } from "./SidebarPins";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
+
+/** Whether the page on screen is one of this link's (as NavLink decides it). */
+const isAt = (pathname: string, { to, end }: NavItem) => pathname === to || (!end && pathname.startsWith(`${to}/`));
 
 /** Phone tab bar with a "More" sheet for the remaining destinations. */
 export function MobileNav() {
@@ -21,9 +25,11 @@ export function MobileNav() {
 	const sheetRef = useRef<HTMLDivElement>(null);
 	const status = useAuth((s) => s.status);
 	const signIn = useSignIn();
-	const tabs = NAV.filter((n) => MOBILE_TABS.includes(n.to));
-	const more = NAV.filter((n) => !MOBILE_TABS.includes(n.to));
-	const moreActive = more.some((n) => location.pathname.startsWith(n.to));
+	// The four tabs chosen in Settings › Layout; More holds the rest, in the sidebar's order.
+	const { order, hidden, tabs: tabPaths } = useNavPrefs();
+	const tabs = tabPaths.flatMap((to) => NAV.filter((n) => n.to === to));
+	const more = arrangeNav(order, hidden).filter((n) => !tabPaths.includes(n.to));
+	const moreActive = more.some((n) => isAt(location.pathname, n));
 
 	const dismiss = () => {
 		setOpenOn(null);
@@ -62,7 +68,7 @@ export function MobileNav() {
 		<>
 			<nav aria-label="Main" className="chrome relative z-40 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
 				<ul className="grid grid-cols-5">
-					{tabs.map(({ to, label, icon: Icon, end }) => (
+					{tabs.map(({ to, label, icon: Icon, end, tab, badge: Badge }) => (
 						<li key={to}>
 							<NavLink
 								to={to}
@@ -75,7 +81,8 @@ export function MobileNav() {
 								{({ isActive }) => (
 									<>
 										<Icon aria-hidden className={cn("size-5", isActive && "text-accent-text")} />
-										{label.split(" ")[0]}
+										{tab ?? label.split(" ")[0]}
+										{Badge ? <Badge compact /> : null}
 									</>
 								)}
 							</NavLink>
@@ -134,7 +141,7 @@ export function MobileNav() {
 							<div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-1">
 								<MobilePins onNavigate={() => setOpenOn(null)} />
 								<ul className="space-y-1">
-									{more.map(({ to, label, icon: Icon }) => (
+									{more.map(({ to, label, icon: Icon, badge: Badge }) => (
 										<li key={to}>
 											<NavLink
 												to={to}
@@ -144,6 +151,7 @@ export function MobileNav() {
 											>
 												<Icon aria-hidden className="size-5" />
 												{label}
+												{Badge ? <Badge compact={false} /> : null}
 											</NavLink>
 										</li>
 									))}
