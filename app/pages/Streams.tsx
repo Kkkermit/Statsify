@@ -29,7 +29,7 @@ import {
 	type StreamRangeId,
 	type Window,
 } from "../analytics/streams";
-import { toCsv, downloadText } from "../history/csv";
+import { downloadCsv, toCsv } from "../history/csv";
 import type { Range } from "../analytics/history";
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
@@ -99,7 +99,7 @@ function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; windo
 					size="sm"
 					icon={<Download aria-hidden className="size-4" />}
 					onClick={() =>
-						downloadText(
+						downloadCsv(
 							`streams-${toDateInput(w.from)}-to-${toDateInput(w.to - 1)}.csv`,
 							toCsv(ds, w.from, w.to),
 						)
