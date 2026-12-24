@@ -142,6 +142,16 @@ test.describe("lyrics", () => {
 		await expect(page.locator("header").getByText("Synced", { exact: true })).toBeVisible();
 	});
 
+	test("selecting a line plays from where it's sung when the timing has been nudged", async ({ page }) => {
+		// All lyrics 0.5 s later, and this song's 0.2 s later still.
+		const log = await mockSpotify(page, { lyrics: "line", settings: { lyricsOffsetMs: -500 } });
+		await page.goto("/lyrics");
+		for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Show lyrics later" }).click();
+		await page.getByRole("button", { name: "And a third to follow" }).click();
+		await expect.poll(() => log.position()).toBe(38_700);
+		await expect(activeLine(page)).toHaveText("And a third to follow");
+	});
+
 	test("a line reached with the keyboard stays where it is, while a click on one plays it", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "line" });
 		await page.goto("/lyrics");

@@ -83,7 +83,10 @@ export function LyricsPanel({ track, state, variant, className }: { track: Track
 	const { status, lyrics, error, retry } = state;
 	const turnOn = useSettings((s) => s.set);
 	const seekTo = usePlayer((s) => s.seek);
-	const onSeek = useCallback((ms: number) => void seekTo(Math.max(0, Math.round(ms))), [seekTo]);
+	// Where in the song the line is sung, as timed for it: lyrics nudged 1 s later start 1 s after
+	// the time written with them (see usePlaybackClock).
+	const offset = useSettings((s) => s.lyricsOffsetMs) + useSongOffset().ms;
+	const onSeek = useCallback((ms: number) => void seekTo(Math.max(0, Math.round(ms - offset))), [seekTo, offset]);
 	const demo = useAuth((s) => s.status === "demo");
 	const full = variant === "full";
 
