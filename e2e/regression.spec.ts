@@ -130,6 +130,40 @@ test("two tabs: a token refreshed in one is used by the other, which stays signe
 	expect(logB.tokenRequests).toHaveLength(0);
 });
 
+test("two tabs refreshing at the same moment both stay signed in, though Spotify refuses the second first", async ({ context }) => {
+	const tabs = [await context.newPage(), await context.newPage()];
+	let expired = false;
+	let asked = 0;
+	const refused: string[] = [];
+	for (const tab of tabs) {
+		await mockSpotify(tab);
+		await tab.route("https://api.spotify.com/v1/**", (route) =>
+			expired && route.request().headers().authorization === "Bearer access-0"
+				? route.fulfill({ status: 401, headers: { "access-control-allow-origin": "*" }, json: { error: { status: 401, message: "The access token expired" } } })
+				: route.fallback(),
+		);
+		// Spotify takes a refresh token once, and its answers can cross: the tab that comes second hears
+		// that the token is spent while the first one's new tokens are still on their way.
+		await tab.route("https://accounts.spotify.com/api/token", async (route) => {
+			const headers = { "access-control-allow-origin": "*" };
+			if (++asked > 1) {
+				refused.push(new URLSearchParams(route.request().postData() ?? "").get("refresh_token") ?? "");
+				return route.fulfill({ status: 400, headers, json: { error: "invalid_grant", error_description: "Refresh token revoked" } });
+			}
+			await expect.poll(() => refused.length, { timeout: 15_000 }).toBe(1);
+			await pause(500);
+			return route.fulfill({ status: 200, headers, json: { access_token: "access-new", refresh_token: "refresh-new", expires_in: 3600, scope: "" } });
+		});
+		await tab.goto("/top/tracks");
+		await expect(tab.getByRole("heading", { level: 1, name: "Your top tracks" })).toBeVisible();
+	}
+	expired = true;
+	await Promise.all(tabs.map((tab) => tab.getByRole("link", { name: "Library", exact: true }).first().click()));
+	for (const tab of tabs) await expect(tab.getByRole("main").getByText("Playlist 1", { exact: true })).toBeVisible({ timeout: 20_000 });
+	expect(refused).toEqual(["refresh-0"]);
+	await expect.poll(() => tabs[0].evaluate(() => JSON.parse(localStorage.getItem("ss.auth") ?? "{}").refreshToken)).toBe("refresh-new");
+});
+
 test("two tabs: a sign-in as someone else in one closes the other's song details", async ({ context }) => {
 	const a = await context.newPage();
 	const b = await context.newPage();

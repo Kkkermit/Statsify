@@ -297,6 +297,25 @@ describe("auth across tabs", () => {
 		expect(useAuth.getState().tokens?.refreshToken).toBe("refresh-2");
 	});
 
+	it("refused while another tab's refresh is still on its way, waits for its tokens instead of signing both out", async () => {
+		signedInWith(tokens(1, "L1", -1000));
+		// Every tab holds the lock (shared) until its refresh is answered: asked for alone, it is this
+		// tab's once the other one has stored its tokens.
+		const request = vi.fn(async (_name: string, options: unknown, held?: () => unknown) => {
+			if (held) return held();
+			localStorage.setItem("ss.auth", JSON.stringify(tokens(2)));
+			return (options as () => unknown)();
+		});
+		Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+		vi.stubGlobal("fetch", vi.fn(async () => json({ error: "invalid_grant" }, { status: 400 })));
+		try {
+			expect(await getAccessToken()).toBe("access-2");
+			expect(useAuth.getState()).toMatchObject({ status: "signed-in", tokens: { refreshToken: "refresh-2" } });
+		} finally {
+			Reflect.deleteProperty(navigator, "locks");
+		}
+	});
+
 	it("refreshes with a newer refresh token that arrived meanwhile, even when its access token has expired", async () => {
 		signedInWith(tokens(1, "L1", -1000));
 		const sent: string[] = [];

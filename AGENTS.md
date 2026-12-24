@@ -248,8 +248,8 @@ empty.
   shares one refresh between concurrent callers, and a **session epoch** discards refreshes (and
   other async work, which reads it with `currentSession()`) that started before a sign-out or
   account switch. A rejected refresh (400/401) signs the user out with a message, unless another
-  tab has already refreshed the same sign-in (Spotify rotates refresh tokens): then its tokens are
-  used. A refresh that can't reach Spotify, or that Spotify fails (5xx), keeps the sign-in. On
+  tab has already refreshed the same sign-in (Spotify rotates refresh tokens), or is doing so (a Web
+  Lock, `ss.auth-refresh`, says until when to wait): then its tokens are used. A refresh that can't reach Spotify, or that Spotify fails (5xx), keeps the sign-in. On
   desktop the tokens are also kept outside the WebView (see **Saved state** under Desktop shell).
 - **Tabs follow each other** (`followStoredSession`, on `storage` events for `ss.auth` and
   `ss.demo`): a sign-out, a sign-in as someone else or the demo in one tab becomes a new session in
