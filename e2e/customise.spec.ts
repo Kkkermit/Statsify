@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
 
 /**
  * Laying pages out: customise mode on the Overview (moving widgets by dragging, from their menus
@@ -111,6 +112,23 @@ test.describe("customise mode", () => {
 			.toEqual(["Recently played", "Top tracks this month", "Top artists this month", "When you listen"]);
 		await expect(widgets(page)).toHaveCount(0);
 		expect(errors).toEqual([]);
+	});
+
+	test("a session that ends while customising doesn't leave the next one customising", async ({ context }) => {
+		const [page, other] = [await context.newPage(), await context.newPage()];
+		await mockSpotify(page);
+		await mockSpotify(other);
+		await page.goto("/");
+		await page.getByRole("button", { name: "Customise", exact: true }).click();
+		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
+		// Signed out in another tab: this one's page goes at once, without Done.
+		await other.goto("/");
+		await other.getByRole("button", { name: "Account", exact: true }).click();
+		await other.getByRole("menuitem", { name: "Sign out" }).click();
+		await page.getByRole("button", { name: "Explore the demo" }).click();
+		const customise = page.getByRole("button", { name: "Customise", exact: true });
+		await expect(customise).toHaveAttribute("aria-pressed", "false");
+		await expect(page.getByRole("region", { name: "Customising Overview" })).toHaveCount(0);
 	});
 
 	test("Customise chosen, then another page before its code arrived: the Overview isn't in customise mode on return", async ({

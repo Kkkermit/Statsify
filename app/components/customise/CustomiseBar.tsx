@@ -41,16 +41,19 @@ function reset(page: CustomisePage) {
  */
 export function CustomiseBar({ add }: { add?: ReactNode }) {
 	const page = useCustomise((s) => s.page);
-	const status = useAuth((s) => s.status);
-	const session = useAuth((s) => s.session);
 	const barRef = useRef<HTMLElement>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const headingId = useId();
 
-	const began = useRef({ status, session });
-	useEffect(() => {
-		if (status !== began.current.status || session !== began.current.session) endCustomise();
-	}, [status, session]);
+	// Told by the store itself: a sign-out takes the whole app away with this bar in it, before an
+	// effect of its own could run, and the next session would open on a page being customised.
+	useEffect(
+		() =>
+			useAuth.subscribe((now, before) => {
+				if (now.status !== before.status || now.session !== before.session) endCustomise();
+			}),
+		[],
+	);
 
 	useEffect(() => {
 		if (!page) return;
