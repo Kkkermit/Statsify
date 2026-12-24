@@ -116,8 +116,9 @@ extended streaming history when it arrives: plays in both are counted once and k
 history's details (album, device, skips), and importing the same file again adds nothing. (Before
 1.4.0, a short song on repeat, or one you skipped and started again, was sometimes counted once:
 import the same export again to add the plays that were left out.)
-**Import complete** lists, for each file, the new plays, podcast plays, plays you already had, and
-entries skipped because they had no song or episode (ads, for example).
+You can open other pages while a long history is read. **Import complete** lists, for each file,
+the new plays, podcast plays, plays you already had, and entries skipped because they had no song
+or episode (ads, for example).
 
 Importing waits until Spotify has said which account you're signed in to (the history is kept per
 account); the page says so while it checks, and offers **Try again** if Spotify can't be reached.

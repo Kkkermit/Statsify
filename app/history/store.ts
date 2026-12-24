@@ -6,7 +6,7 @@
  * - Every write goes through `mutate()`, which runs writes one at a time, applies them to the
  *   dataset as it is when the write starts, and refuses to commit if the session changed. If
  *   another tab saved the history meanwhile, the write starts again from what that tab saved.
- * - `reset()` (session change) bumps an epoch and terminates a running import worker.
+ * - `reset()` (session change) bumps an epoch and stops a running import.
  */
 import { create } from "zustand";
 import { errorMessage, isChunkError } from "../lib/errors";
@@ -40,7 +40,12 @@ interface HistoryStore {
 let epoch = 0;
 let loading: { owner: string; epoch: number; promise: Promise<void> } | null = null;
 let writes: Promise<unknown> = Promise.resolve();
-let activeImport: { worker: Worker; reject: (err: Error) => void } | null = null;
+/** The import in progress, until its plays are being saved: aborting it stops it, with the reason to tell. */
+let activeImport: AbortController | null = null;
+
+/** Why an import stopped without a fault, as its error's message. */
+export const IMPORT_CANCELLED = "Import cancelled.";
+export const IMPORT_SIGNED_OUT = "Import cancelled because you signed out.";
 
 export class StaleSessionError extends Error {
 	constructor() {
@@ -106,7 +111,7 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 	reset: () => {
 		epoch++;
 		loading = null;
-		stopActiveImport("Import cancelled because you signed out.");
+		stopActiveImport(IMPORT_SIGNED_OUT);
 		set({ owner: null, dataset: null, status: "idle", recovered: false, storageError: null, loadingSince: null });
 	},
 }));
@@ -171,15 +176,19 @@ export interface ImportProgress {
 	plays: number;
 }
 
-function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress) => void): Promise<{ dataset: Dataset; results: FileResult[] }> {
+function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress) => void, signal: AbortSignal): Promise<{ dataset: Dataset; results: FileResult[] }> {
 	return new Promise((resolve, reject) => {
+		signal.throwIfAborted();
 		const worker = new Worker(new URL("./import.worker.ts", import.meta.url), { type: "module" });
-		const job = { worker, reject: (err: Error) => reject(err) };
-		activeImport = job;
 		const finish = () => {
 			worker.terminate();
-			if (activeImport === job) activeImport = null;
+			signal.removeEventListener("abort", stop);
 		};
+		const stop = () => {
+			finish();
+			reject(signal.reason as Error);
+		};
+		signal.addEventListener("abort", stop);
 		worker.onmessage = (event: MessageEvent<ImportMessage>) => {
 			const msg = event.data;
 			if (msg.type === "progress") onProgress(msg);
@@ -201,29 +210,37 @@ function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress)
 }
 
 function stopActiveImport(message: string) {
-	const job = activeImport;
+	activeImport?.abort(new Error(message));
 	activeImport = null;
-	if (!job) return;
-	job.worker.terminate();
-	job.reject(new Error(message));
 }
 
-/** Run an import in a Web Worker and persist the merged dataset. */
+/**
+ * Run an import in a Web Worker and persist the merged dataset. `onSaving` says when every file has
+ * been read: from then on the plays are being saved, and there is nothing left to cancel.
+ */
 export async function importFiles(
 	files: File[],
 	owner: string,
 	onProgress: (p: ImportProgress) => void,
+	onSaving?: () => void,
 ): Promise<{ dataset: Dataset; results: FileResult[] }> {
 	let results: FileResult[] = [];
-	const dataset = await mutate(owner, async (base) => {
-		const out = await runWorker(files, base, onProgress);
+	const job = new AbortController();
+	activeImport = job;
+	const saved = mutate(owner, async (base) => {
+		const out = await runWorker(files, base, onProgress, job.signal);
 		results = out.results;
+		if (activeImport === job) activeImport = null;
+		onSaving?.();
 		return out.dataset;
 	});
+	// Stopped while it still waits its turn (the history opening, a sync being saved): say so now, not then.
+	const stopped = new Promise<never>((_, reject) => job.signal.addEventListener("abort", () => reject(job.signal.reason as Error)));
+	const dataset = await Promise.race([saved, stopped]);
 	return { dataset: dataset ?? emptyDataset(owner), results };
 }
 
 /** Stop a running import (the dataset is left unchanged). */
 export function cancelImport(): void {
-	stopActiveImport("Import cancelled.");
+	stopActiveImport(IMPORT_CANCELLED);
 }

@@ -4,8 +4,8 @@ import { seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
- * Races and slow networks: saves that outlive their page, two tabs sharing storage, the device
- * going offline, and focus while a page is still arriving.
+ * Races and slow networks: saves and imports that outlive their page, two tabs sharing storage, the
+ * device going offline, and focus while a page is still arriving.
  */
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -37,6 +37,91 @@ test("a slow save to Spotify isn't offered again after leaving the page and comi
 	await expect(group.getByRole("button", { name: /^Save to Spotify/ })).toBeEnabled({ timeout: 10_000 });
 	expect(log.created).toHaveLength(1);
 	expect(log.created[0].uris.length).toBeGreaterThan(0);
+});
+
+/** An Extended streaming history file of `n` plays, one an hour from New Year's Day 2024. */
+const exported = (n: number) => ({
+	name: "Streaming_History_Audio_2024.json",
+	mimeType: "application/json",
+	buffer: Buffer.from(
+		JSON.stringify(
+			Array.from({ length: n }, (_, i) => ({
+				ts: new Date(Date.UTC(2024, 0, 1) + i * 3_600_000).toISOString(),
+				ms_played: 200_000,
+				master_metadata_track_name: `Song ${i % 7}`,
+				master_metadata_album_artist_name: "Band",
+				master_metadata_album_album_name: "LP",
+				platform: "Windows 10",
+				conn_country: "GB",
+			})),
+		),
+	),
+});
+const go = (page: Page, name: string) => page.getByRole("navigation", { name: /main/i }).getByRole("link", { name, exact: true }).click();
+
+test("an import goes on while other pages are open, and is where it was on coming back", async ({ page }) => {
+	const errors = trackErrors(page);
+	await mockSpotify(page, { empty: true });
+	let arrive = () => undefined as void;
+	const held = new Promise<void>((resolve) => (arrive = resolve));
+	await page.route("**/import.worker-*.js", async (route) => {
+		await held;
+		return route.continue();
+	});
+	await page.goto("/import");
+	await page.locator('input[type="file"]').setInputFiles(exported(30));
+	const reading = page.getByRole("status").filter({ hasText: "Reading your history…" });
+	await expect(reading).toBeVisible();
+	await go(page, "Overview");
+	await expect(page.getByRole("heading", { level: 1, name: /Test/ })).toBeVisible();
+	await go(page, "Import history");
+	// Still reading, with its way out, rather than asking for the files again.
+	await expect(reading.getByRole("button", { name: "Cancel import" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Choose files" })).toHaveCount(0);
+	await go(page, "Overview");
+	arrive();
+	await expect(page.getByText("Imported 30 plays", { exact: true })).toBeVisible();
+	await go(page, "Import history");
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	// Seen once: the next visit starts afresh.
+	await go(page, "Overview");
+	await go(page, "Import history");
+	await expect(page.getByRole("heading", { name: "Your saved history" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test("an import can be cancelled until it is being saved, and one that fails says so on any page", async ({ page }) => {
+	const desktop = await fakeDesktop(page, { faults: { history_load: { delayMs: 6_000, times: 1 } } });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const files = page.locator('input[type="file"]');
+	// Before the history has even opened: cancelled at once, not when its turn comes.
+	await files.setInputFiles(exported(30));
+	await page.getByRole("button", { name: "Cancel import" }).click();
+	await expect(page.getByText("Import cancelled", { exact: true })).toBeVisible({ timeout: 2_000 });
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
+	await expect(page.getByText("New plays saved")).toBeVisible();
+	expect(desktop.history.plays("me")).toBeNull();
+
+	await desktop.setFault("history_apply", { delayMs: 2_000, error: "database or disk is full", times: 1 });
+	await files.setInputFiles(exported(30));
+	await expect(page.getByText("Saving your history…")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Cancel import" })).toBeHidden();
+	await go(page, "Overview");
+	await expect(page.getByText("Couldn't import your history")).toBeVisible();
+	await expect(page.getByText("database or disk is full")).toBeVisible();
+	await go(page, "Import history");
+	await expect(page.getByRole("alert").filter({ hasText: "database or disk is full" })).toBeVisible();
+
+	await files.setInputFiles(exported(30));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	expect(desktop.history.plays("me")).toHaveLength(30);
+	// Deleted again: nothing says the import is complete any more.
+	await page.getByRole("button", { name: "Delete history" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(page.getByText("History deleted")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
 });
 
 test("two tabs: a folder made in one survives a pin made in the other", async ({ context }) => {
