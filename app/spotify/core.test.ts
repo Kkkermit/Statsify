@@ -327,10 +327,9 @@ describe("auth across tabs", () => {
 		signedInWith(tokens(1, "L1", -1000));
 		// Every tab holds the lock (shared) until its refresh is answered: asked for alone, it is this
 		// tab's once the other one has stored its tokens.
-		const request = vi.fn(async (_name: string, options: unknown, held?: () => unknown) => {
-			if (held) return held();
-			localStorage.setItem("ss.auth", JSON.stringify(tokens(2)));
-			return (options as () => unknown)();
+		const request = vi.fn(async (_name: string, { mode }: LockOptions, held: () => unknown) => {
+			if (mode !== "shared") localStorage.setItem("ss.auth", JSON.stringify(tokens(2)));
+			return held();
 		});
 		Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
 		vi.stubGlobal("fetch", vi.fn(async () => json({ error: "invalid_grant" }, { status: 400 })));
@@ -339,6 +338,24 @@ describe("auth across tabs", () => {
 			expect(useAuth.getState()).toMatchObject({ status: "signed-in", tokens: { refreshToken: "refresh-2" } });
 		} finally {
 			Reflect.deleteProperty(navigator, "locks");
+		}
+	});
+
+	it("refused while a tab that never answers holds the lock, signs out rather than wait for it for ever", async () => {
+		vi.useFakeTimers();
+		signedInWith(tokens(1, "L1", -1000));
+		const request = (_name: string, options: { signal?: AbortSignal }, _held: () => unknown) =>
+			new Promise((_, reject) => options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+		Object.defineProperty(navigator, "locks", { configurable: true, value: { request } });
+		vi.stubGlobal("fetch", vi.fn(async () => json({ error: "invalid_grant" }, { status: 400 })));
+		try {
+			const outcome = expect(getAccessToken()).rejects.toMatchObject({ code: "expired" });
+			await vi.advanceTimersByTimeAsync(25_000);
+			expect(useAuth.getState().status).toBe("signed-out");
+			await outcome;
+		} finally {
+			Reflect.deleteProperty(navigator, "locks");
+			vi.useRealTimers();
 		}
 	});
 

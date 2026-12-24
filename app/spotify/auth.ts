@@ -402,12 +402,16 @@ function holdRefreshLock(answer: Promise<unknown>): void {
 /**
  * Two tabs reach the token's expiry together (a laptop waking up), and the one Spotify refuses can
  * hear so before the other's new tokens have arrived: wait until no tab is refreshing, or signing
- * out here would sign out both.
+ * out here would sign out both. No longer than a refresh can take, though: a tab the system has
+ * suspended keeps its lock, and every request here would wait with it.
  */
 async function otherTabsRefreshed(): Promise<void> {
 	const locks = tabLocks();
 	if (!locks) return;
-	await locks.request(REFRESH_LOCK, () => undefined).catch(() => undefined);
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
+	await locks.request(REFRESH_LOCK, { signal: controller.signal }, () => undefined).catch(() => undefined);
+	clearTimeout(timer);
 	await new Promise((resolve) => setTimeout(resolve, STORAGE_LAG_MS));
 }
 
