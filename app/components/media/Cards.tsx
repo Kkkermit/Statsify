@@ -62,7 +62,7 @@ export function MediaCard({
 							e.preventDefault();
 							onPlay();
 						}}
-						className="absolute right-1 bottom-1 z-10 grid size-8 translate-y-2 @min-[8rem]:right-2 @min-[8rem]:bottom-2 @min-[8rem]:size-12 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+						className="absolute right-1 bottom-1 z-10 grid size-8 translate-y-2 @min-[8rem]:right-2 @min-[8rem]:bottom-2 @min-[8rem]:size-12 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-[opacity,translate,scale] duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
 					>
 						<Play aria-hidden className="size-4 translate-x-px fill-current @min-[8rem]:size-5" />
 					</button>
