@@ -62,6 +62,23 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+describe("a song that is in the list twice", () => {
+	const song = (id: string) => ({ ...track, id, uri: `spotify:track:${id}`, artists: [], isLocal: false }) as unknown as Track;
+
+	it("plays the one chosen, and on from there", async () => {
+		vi.mocked(api.getDevices).mockResolvedValue([{ ...PC, isActive: true }]);
+		const list = ["a", "b", "c", "a", "d"].map(song);
+		const played = () => vi.mocked(api.play).mock.calls.at(-1)?.[0];
+		await usePlayer.getState().playTracks(list, list[3]);
+		expect(played()?.uris).toEqual(list.map((t) => t.uri));
+		expect(played()?.offset).toEqual({ position: 3 });
+		await usePlayer.getState().playTracks(list, list[0]);
+		expect(played()?.offset).toEqual({ uri: "spotify:track:a" });
+		await usePlayer.getState().playContext("spotify:playlist:p", { offsetUri: "spotify:track:a", offsetPosition: 3 });
+		expect(played()?.offset).toEqual({ position: 3 });
+	});
+});
+
 describe("seeking", () => {
 	it("keeps the new position when Spotify briefly reports the old one", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });

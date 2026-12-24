@@ -19,7 +19,7 @@ import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { usePlaylistSort, type PlaylistSort } from "../settings/playlistPrefs";
 import { usePlaylist, usePlaylistItems } from "../spotify/queries";
-import type { PlaylistItem } from "../spotify/types";
+import type { PlaylistItem, Track } from "../spotify/types";
 import { FilterInput } from "../components/ui/FilterInput";
 import { AddToFolderDialog } from "../components/library/PlaylistFolders";
 import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
@@ -113,9 +113,13 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	// In its own order Spotify plays the playlist itself; any other order, or a search, plays the
 	// songs on screen, so Play waits until they have all arrived.
 	const inOrder = sort === "position" && !desc && !query;
-	const playFrom = (startUri?: string) => {
-		if (p && inOrder) void playContext(p.uri, { offsetUri: startUri });
-		else void playTracks(tracks, startUri ? tracks.find((t) => t.uri === startUri) : undefined);
+	const playFrom = (start?: Track) => {
+		if (!p || !inOrder) return void playTracks(tracks, start);
+		// A song that is in the playlist twice: only its place says which one to go on from. Its place
+		// here is Spotify's only while no song is missing (Spotify counts the unavailable ones too).
+		const at = start ? tracks.indexOf(start) : -1;
+		const again = at > 0 && all.length === p.trackCount && tracks.findIndex((t) => t.uri === start?.uri) < at;
+		void playContext(p.uri, { offsetUri: start?.uri, offsetPosition: again ? at : undefined });
 	};
 
 	return (
@@ -261,7 +265,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 						<TrackList
 							label={`Tracks in ${p?.name ?? "playlist"}`}
 							tracks={tracks}
-							onPlay={(t) => playFrom(t.uri)}
+							onPlay={playFrom}
 							density={songs.density}
 							showAlbum={songs.album}
 							showDuration={songs.duration}

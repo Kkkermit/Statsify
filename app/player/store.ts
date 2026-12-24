@@ -48,7 +48,8 @@ interface PlayerStore {
 	/** Move playback to a device. Resolves false if Spotify refused. */
 	transfer: (deviceId: string, play?: boolean, name?: string) => Promise<boolean>;
 	playTracks: (tracks: Track[], startAt?: Track) => Promise<void>;
-	playContext: (contextUri: string, options?: { offsetUri?: string; shuffle?: boolean }) => Promise<void>;
+	/** Play a playlist, album or artist, from `offsetUri` (or, for a song that is in it twice, from its place, counted from 0). */
+	playContext: (contextUri: string, options?: { offsetUri?: string; offsetPosition?: number; shuffle?: boolean }) => Promise<void>;
 	/** Play songs by their spotify:track: links (from listening history). */
 	playUris: (uris: string[], label?: string) => Promise<void>;
 	addToQueue: (track: Track) => Promise<void>;
@@ -587,18 +588,22 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			// Spotify plays no local file through its Web API (a row's Play is disabled for one).
 			if (!playable.length || startAt?.isLocal || (jumpingThroughQueue() && !(await stopJump()))) return;
 			// The API accepts up to 100 URIs per request; centre the window on the chosen track.
-			const startIndex = startAt ? Math.max(0, playable.findIndex((t) => t.id === startAt.id)) : 0;
+			const place = startAt ? playable.indexOf(startAt) : 0;
+			const startIndex = place >= 0 ? place : Math.max(0, playable.findIndex((t) => t.id === startAt?.id));
 			const windowStart = Math.max(0, Math.min(startIndex - 10, playable.length - 100));
 			const uris = playable.slice(windowStart, windowStart + 100).map((t) => t.uri);
 			const target = startAt?.uri ?? uris[0];
-			const ok = await withDevice((deviceId) => api.play({ deviceId, uris, offset: { uri: target } }), { autostart: true, changesSong: true });
+			// A song that is in the list twice: by its link Spotify would start from the first one.
+			const position = startIndex - windowStart;
+			const offset = uris.indexOf(target) < position ? { position } : { uri: target };
+			const ok = await withDevice((deviceId) => api.play({ deviceId, uris, offset }), { autostart: true, changesSong: true });
 			if (!ok) return;
 			const t = startAt ?? playable[0];
 			announce(`Playing ${t.name} by ${t.artists[0]?.name ?? "unknown artist"}`);
 			scheduleRefresh(get);
 		},
 
-		playContext: async (contextUri, { offsetUri, shuffle } = {}) => {
+		playContext: async (contextUri, { offsetUri, offsetPosition, shuffle } = {}) => {
 			if (jumpingThroughQueue() && !(await stopJump())) return;
 			// What plays now (a podcast) may refuse shuffle, which the list will take once it plays.
 			const s = get().state;
@@ -606,7 +611,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			// Part of "play this", so it may start Spotify; the play below then finds it ready. Refused
 			// (no Premium, offline), the play would only be refused again.
 			if (shuffle !== undefined && !afterwards && !(await withDevice(() => api.setShuffle(shuffle), { autostart: true }))) return;
-			const ok = await withDevice((deviceId) => api.play({ deviceId, contextUri, offset: offsetUri ? { uri: offsetUri } : undefined }), { autostart: true, changesSong: true });
+			const offset = offsetPosition !== undefined ? { position: offsetPosition } : offsetUri ? { uri: offsetUri } : undefined;
+			const ok = await withDevice((deviceId) => api.play({ deviceId, contextUri, offset }), { autostart: true, changesSong: true });
 			if (!ok) return;
 			if (afterwards) await withDevice(() => api.setShuffle(shuffle));
 			announce(shuffle ? "Shuffle playing" : "Playing");

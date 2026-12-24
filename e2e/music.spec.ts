@@ -274,6 +274,26 @@ test("the playlist's sort order toggle names itself in its tip and says whether 
 	await expect(tip).toHaveText(/Sort descending.*on/);
 });
 
+test("a song that is in the playlist twice plays from the row chosen, and the playlist goes on from there", async ({ page }) => {
+	const log = await mockSpotify(page, { playlistSizes: [30] });
+	log.editPlaylist("playlist0", (ids) => {
+		ids[8] = ids[2];
+	});
+	await page.goto("/playlist/playlist0");
+	const rows = page.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("row");
+	await expect(rows).toHaveCount(30);
+	const nameOf = async (row: number) => (await rows.nth(row).getByText(/^Track \d+$/).innerText()).trim();
+	const [twice, next] = [await nameOf(8), await nameOf(9)];
+	expect(await nameOf(2)).toBe(twice);
+	await rows.nth(8).hover();
+	await rows.nth(8).getByRole("button", { name: `Play ${twice}` }).click();
+	const player = page.getByRole("region", { name: "Player" });
+	await expect(player).toContainText(twice);
+	await player.getByRole("button", { name: "Next", exact: true }).click();
+	await expect(player).toContainText(next);
+	expect(log.playBodies.at(-1)).toEqual({ context_uri: "spotify:playlist:playlist0", offset: { position: 8 } });
+});
+
 test("a name that is one very long word never pushes past the screen", async ({ page }) => {
 	// The fifth playlist and the fifth song in the queue are named with 400 letters and no space.
 	await mockSpotify(page, { hostile: true, playlistSizes: [25, 3, 3, 3, 3] });

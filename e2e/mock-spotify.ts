@@ -637,15 +637,16 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		if (path === "/me/player/play") {
 			const body = req.postData() ? req.postDataJSON() : {};
 			log.playBodies.push(body);
+			const from = (uris: string[]) => body.offset?.position ?? Math.max(0, uris.indexOf(body.offset?.uri));
 			if (body.uris) {
 				player.uris = body.uris;
-				player.index = Math.max(0, body.uris.indexOf(body.offset?.uri));
+				player.index = from(player.uris);
 				player.context = null;
 			} else if (body.context_uri) {
 				const list = cat.playlists.find((p) => p.meta.uri === body.context_uri);
 				if (list) {
 					player.uris = list.trackIds.map((i) => cat.tracks[i].uri);
-					player.index = Math.max(0, player.uris.indexOf(body.offset?.uri));
+					player.index = from(player.uris);
 					player.context = body.context_uri;
 				}
 			}
