@@ -408,6 +408,26 @@ test.describe("sign-in callback", () => {
 		await page.goto("/callback?code=the-code&state=good-state");
 		await expect(page.getByText(/invalid or has expired/i)).toBeVisible();
 	});
+
+	test("Back to Spotify and here again after signing in says the sign-in still works, not that it failed", async ({ page }) => {
+		await mockSpotify(page);
+		await page.goto("/");
+		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
+		// Spotify, asked again by Back, approves again by itself: a code nobody is waiting for.
+		await page.goto("/callback?code=another-code&state=used-before");
+		await expect(page.getByRole("heading", { level: 1, name: "You're already signed in" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Check your Client ID" })).toHaveCount(0);
+		await page.getByRole("link", { name: "Open Statsify" }).click();
+		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
+		// Signing in again (for a new permission, say) and changing one's mind at Spotify costs nothing.
+		await page.evaluate(() =>
+			localStorage.setItem("ss.auth.pending", JSON.stringify({ verifier: "v".repeat(64), state: "s1", redirectUri: `${location.origin}/callback`, createdAt: Date.now() })),
+		);
+		await page.goto("/callback?error=access_denied&state=s1");
+		await expect(page.getByRole("alert")).toHaveText("Spotify sign-in was cancelled. You're still signed in as before.");
+		await page.getByRole("link", { name: "Open Statsify" }).click();
+		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
+	});
 });
 
 test.describe("a wrong Client ID", () => {
@@ -544,6 +564,26 @@ test.describe("a wrong Client ID", () => {
 		await waiting.getByRole("button", { name: "Cancel" }).click();
 		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeFocused();
 		await expect(page.getByText("Sign-in didn't finish")).toHaveCount(0);
+	});
+
+	test("desktop: a port another app has isn't blamed on the Client ID, and Cancel works while waiting for it", async ({ page }) => {
+		const desktop = await fakeDesktop(page);
+		await signedOutWithWrongId(page);
+		await page.goto("/");
+		await desktop.setFault("oauth_listen", { error: "Could not open the sign-in listener on 127.0.0.1:43821. Is another app using that port?", times: 1 });
+		await page.getByRole("button", { name: "Connect Spotify" }).click();
+		const alert = page.getByRole("alert").filter({ hasText: "Is another app using that port?" });
+		await expect(alert).toBeVisible();
+		await expect(alert).not.toContainText("INVALID_CLIENT");
+		await expect(alert.getByRole("button", { name: "Check your Client ID" })).toHaveCount(0);
+
+		await desktop.setFault("oauth_listen", { delayMs: 1_000, times: 1 });
+		await page.getByRole("button", { name: "Connect Spotify" }).click();
+		await page.getByRole("button", { name: "Cancel" }).click();
+		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
+		const calls = (await desktop.calls()).map((c) => c.cmd);
+		expect(calls).toContain("oauth_cancel");
+		expect(calls).not.toContain("plugin:opener|open_url");
 	});
 
 	test("Spotify's sign-in service failing isn't blamed on the Client ID, on the web or the desktop", async ({ page, context }) => {

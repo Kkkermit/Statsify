@@ -5,7 +5,7 @@ import { ButtonLink } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Feedback";
 import { useDocumentTitle } from "../lib/hooks";
 import { resolveStartPath, START_STATE } from "../settings/startPage";
-import { completeLogin, mayBeClientId } from "../spotify/auth";
+import { AuthError, completeLogin, mayBeClientId, useAuth } from "../spotify/auth";
 
 // The authorisation code is single-use; guard against React StrictMode's double effect.
 let handledUrl: string | null = null;
@@ -15,7 +15,8 @@ let inflight: Promise<void> | null = null;
 export default function Callback() {
 	useDocumentTitle("Signing in");
 	const navigate = useNavigate();
-	const [error, setError] = useState<{ message: string; clientId: boolean } | null>(null);
+	const [error, setError] = useState<{ message: string; clientId: boolean; spent: boolean } | null>(null);
+	const signedIn = useAuth((s) => s.status === "signed-in");
 
 	useEffect(() => {
 		const url = window.location.href;
@@ -27,7 +28,7 @@ export default function Callback() {
 		inflight
 			// Straight to the start page: the Overview's address, reached by navigating, opens the Overview.
 			?.then(() => active && navigate(resolveStartPath(), { replace: true, state: START_STATE }))
-			.catch((err: unknown) => active && setError({ message: err instanceof Error ? err.message : String(err), clientId: mayBeClientId(err) }));
+			.catch((err: unknown) => active && setError({ message: err instanceof Error ? err.message : String(err), clientId: mayBeClientId(err), spent: err instanceof AuthError && err.code === "state_mismatch" }));
 		return () => {
 			active = false;
 		};
@@ -37,14 +38,25 @@ export default function Callback() {
 		<main id="main" className="grid min-h-dvh place-items-center px-6">
 			<div className="flex max-w-md flex-col items-center gap-5 text-center">
 				<Logo animated={!error} className="size-20" />
-				{error ? (
+				{error?.spent && signedIn ? (
+					// Back from the app leads to Spotify's page, which sends the browser here again, and two
+					// tabs can both be signing in: nothing failed, and there's nothing to try again or check.
+					<>
+						<h1 className="text-2xl font-bold">You're already signed in</h1>
+						<p role="alert" className="text-muted">
+							This sign-in link is invalid or has expired, but your sign-in still works.
+						</p>
+						<ButtonLink to="/">Open Statsify</ButtonLink>
+					</>
+				) : error ? (
 					<>
 						<h1 className="text-2xl font-bold">Sign-in didn't finish</h1>
 						<p role="alert" className="text-muted">
 							{error.message}
+							{signedIn ? " You're still signed in as before." : null}
 						</p>
 						<div className="flex flex-wrap justify-center gap-3">
-							<ButtonLink to="/">Back to start</ButtonLink>
+							<ButtonLink to="/">{signedIn ? "Open Statsify" : "Back to start"}</ButtonLink>
 							{error.clientId ? (
 								<ButtonLink to="/setup" state={{ editClientId: true }} variant="outline">
 									Check your Client ID

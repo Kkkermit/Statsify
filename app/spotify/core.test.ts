@@ -106,6 +106,32 @@ describe("auth", () => {
 		expect(useAuth.getState().status).toBe("demo");
 	});
 
+	it("a refresh answered while signing in again (desktop) leaves that sign-in waiting, renewed or refused", async () => {
+		const pending = JSON.stringify({ verifier: "v", state: "s1", redirectUri: "http://127.0.0.1:43821/callback", createdAt: Date.now() });
+		/** The token refresh, started just before "Sign in again", answered with `response`. */
+		const answeredMeanwhile = async (response: Response) => {
+			localStorage.removeItem("ss.auth");
+			signIn(-1000);
+			let answer: (r: Response) => void = () => undefined;
+			vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+			const token = getAccessToken();
+			await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+			localStorage.setItem("ss.auth.pending", pending);
+			useAuth.setState({ status: "signing-in" });
+			answer(response);
+			return token;
+		};
+		expect(await answeredMeanwhile(json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 3600 }))).toBe("access-2");
+		expect(useAuth.getState()).toMatchObject({ status: "signing-in", tokens: { refreshToken: "refresh-2" } });
+		expect(JSON.parse(localStorage.getItem("ss.auth") ?? "{}").refreshToken).toBe("refresh-2");
+
+		// Refused, there's no session left to go back to, but the sign-in can still be completed.
+		await expect(answeredMeanwhile(json({ error: "invalid_grant" }, { status: 400 }))).rejects.toMatchObject({ code: "expired" });
+		expect(useAuth.getState()).toMatchObject({ status: "signing-in", tokens: null });
+		expect(localStorage.getItem("ss.auth")).toBeNull();
+		expect(localStorage.getItem("ss.auth.pending")).toBe(pending);
+	});
+
 	it("only accepts known-safe external links", async () => {
 		const { isSafeExternalUrl } = await import("../lib/platform");
 		expect(isSafeExternalUrl("https://open.spotify.com/track/abc")).toBe(true);

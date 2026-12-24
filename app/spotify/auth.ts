@@ -195,7 +195,7 @@ export class AuthError extends Error {
 	}
 }
 
-/** Whether a failed sign-in may come from a wrong Client ID: not when Spotify failed or was out of reach. */
+/** Whether a failed sign-in may come from a wrong Client ID: not when Spotify failed or was out of reach, or was never asked. */
 export function mayBeClientId(err: unknown): boolean {
 	return !(err instanceof AuthError && (err.code === "network" || err.code === "unavailable"));
 }
@@ -242,8 +242,20 @@ async function startLogin(): Promise<void> {
 	useAuth.setState({ status: "signing-in", manualUrl: null });
 	try {
 		const state = randomString(32, ALPHANUMERIC);
-		const listener = await desktopOAuthListen(DESKTOP_SIGN_IN_PORT, state);
+		// Cancel can be pressed while the listener still waits for its port: it stops as soon as it can.
+		let early = false;
+		desktopCancel = () => {
+			early = true;
+		};
+		const listener = await desktopOAuthListen(DESKTOP_SIGN_IN_PORT, state).catch((err: unknown) => {
+			// Another app has the port, say: Spotify never heard of this sign-in, nor of its Client ID.
+			throw new AuthError(err instanceof Error ? err.message : String(err), "unavailable");
+		});
 		desktopCancel = listener.cancel;
+		if (early) {
+			listener.cancel();
+			await listener.waitForCallback;
+		}
 		// The address registered in the Spotify app, which the listener just bound.
 		const url = await prepareAuthorizeUrl(id, DESKTOP_REDIRECT_URI, state);
 		// If no browser could be opened, keep listening and let the user copy the link instead.
@@ -427,8 +439,10 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 			// its access token has expired too: refresh with it before giving up.
 			if (!retried) return refresh(shared, epoch, true);
 		}
-		if (response.status === 400 || response.status === 401) {
-			signOut("Your Spotify session expired. Please sign in again.");
+		if (refused) {
+			// Already signing in again (desktop): that goes on, with nothing to come back to if cancelled.
+			if (useAuth.getState().status === "signing-in") dropTokens();
+			else signOut("Your Spotify session expired. Please sign in again.");
 			throw new AuthError("Session expired", "expired");
 		}
 		// Spotify's accounts service failing (5xx, 429): the sign-in still stands, try again later.
@@ -444,7 +458,11 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 		...(tokens.clientId ? { clientId: tokens.clientId } : {}),
 		...(tokens.account ? { account: tokens.account } : {}),
 	};
-	saveTokens(next);
+	// Not while signing in again on the desktop: the refresh began before that, which still waits.
+	if (useAuth.getState().status === "signing-in") {
+		writeJSON(TOKENS_KEY, next);
+		useAuth.setState({ tokens: next });
+	} else saveTokens(next);
 	return next.accessToken;
 }
 
@@ -491,6 +509,13 @@ export function rememberAccount(id: string, session: number): void {
 	const { status, tokens } = useAuth.getState();
 	if (session !== sessionEpoch || status !== "signed-in" || !tokens || tokens.account === id || !validAccount(id)) return;
 	saveTokens({ ...tokens, account: id });
+}
+
+/** End the session a sign-in under way is about to replace, leaving that sign-in as it is. */
+function dropTokens(): void {
+	newSession();
+	removeKey(TOKENS_KEY);
+	useAuth.setState({ tokens: null, session: sessionEpoch });
 }
 
 export function signOut(message: string | null = null): void {
