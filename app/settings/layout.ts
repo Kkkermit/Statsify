@@ -154,6 +154,20 @@ export const record = (v: unknown): Raw | undefined =>
 
 /** The most a part of the layout may take as stored, in characters of JSON: far more than Statsify writes. */
 const MAX_PART = 20_000;
+/** How deep a part of the layout may nest: Statsify's go four levels at most. */
+const MAX_DEPTH = 16;
+
+/** Whether `v` nests no deeper than `max` arrays and objects, found without recursion. */
+function shallow(v: unknown, max: number): boolean {
+	const stack: [unknown, number][] = [[v, 0]];
+	for (let item = stack.pop(); item; item = stack.pop()) {
+		const [value, depth] = item;
+		if (!value || typeof value !== "object") continue;
+		if (depth >= max) return false;
+		for (const child of Object.values(value)) if (child && typeof child === "object") stack.push([child, depth + 1]);
+	}
+	return true;
+}
 
 /**
  * A value kept as stored, for what reads it to check (and a newer version's parts, for that
@@ -164,6 +178,9 @@ const MAX_PART = 20_000;
  * layout's own.
  */
 function asStored<T>(v: T, max: number): T | undefined {
+	// Deep nesting is checked by depth, not only by whether it writes back: newer JavaScript engines
+	// write back far deeper than they can then copy or walk (V8 in Node 26 and current Chromium).
+	if (!shallow(v, MAX_DEPTH)) return undefined;
 	try {
 		const json = JSON.stringify(v);
 		if (json === undefined || json.length > max) return undefined;
