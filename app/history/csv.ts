@@ -30,7 +30,15 @@ export function toCsv(ds: Dataset, from?: number, to?: number): string {
 	return lines.join("\n");
 }
 
-export function downloadText(name: string, text: string, type = "text/csv;charset=utf-8"): void {
+/**
+ * Download a CSV file. It starts with a byte order mark: Excel on Windows takes a file without one
+ * for the PC's old code page and turns "Beyoncé" into "BeyoncÃ©". Other programs skip it.
+ */
+export function downloadCsv(name: string, csv: string): void {
+	downloadText(name, `\ufeff${csv}`, "text/csv;charset=utf-8");
+}
+
+export function downloadText(name: string, text: string, type: string): void {
 	const url = URL.createObjectURL(new Blob([text], { type }));
 	const a = document.createElement("a");
 	a.href = url;

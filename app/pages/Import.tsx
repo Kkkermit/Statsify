@@ -6,7 +6,8 @@ import { Badge } from "../components/ui/Controls";
 import { Dialog, DialogActions } from "../components/ui/Dialog";
 import { Notice } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
-import { downloadText, toCsv } from "../history/csv";
+import { toDateInput } from "../analytics/streams";
+import { downloadCsv, toCsv } from "../history/csv";
 import { FLAG, hasListening, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
 import { datasetBytes } from "../history/storage";
 import type { FileResult } from "../history/parse";
@@ -268,9 +269,12 @@ export default function Import() {
 							</ul>
 							<p className="mt-4 text-xs text-subtle">About {Math.max(1, Math.round(datasetBytes(dataset) / 1_048_576))} MB on disk.</p>
 							<div className="mt-5 flex flex-wrap gap-2">
-								<Button variant="outline" size="sm" icon={<Download aria-hidden className="size-4" />} onClick={() => downloadText(`spotify-history-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(dataset))}>
-									Export as CSV
-								</Button>
+								{/* The file lists songs: with only podcasts so far, it would be empty. */}
+								{dataset.ts.length ? (
+									<Button variant="outline" size="sm" icon={<Download aria-hidden className="size-4" />} onClick={() => downloadCsv(`spotify-history-${toDateInput(Date.now())}.csv`, toCsv(dataset))}>
+										Export as CSV
+									</Button>
+								) : null}
 								<Button variant="danger" size="sm" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setConfirmDelete(true)}>
 									Delete history
 								</Button>
