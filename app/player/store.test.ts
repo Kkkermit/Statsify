@@ -258,6 +258,43 @@ describe("a press on a view that is out of date", () => {
 		expect(usePlayer.getState().state?.isPlaying).toBe(true);
 	});
 
+	it("Play pressed when the first look failed leaves music it finds playing alone, offline until then or not", async () => {
+		const p = usePlayer.getState();
+		for (const failure of [offline(), new SpotifyError("Service unavailable", 503, "server")]) {
+			p.resetAll();
+			vi.mocked(api.getPlaybackState).mockRejectedValueOnce(failure).mockResolvedValueOnce(snapshot(30_000));
+			await p.refresh();
+			await p.togglePlay();
+			expect(usePlayer.getState().state?.isPlaying).toBe(true);
+		}
+		expect(api.pause).not.toHaveBeenCalled();
+		expect(api.play).not.toHaveBeenCalled();
+		// Now that it shows what plays, the same button is a Pause.
+		await p.togglePlay();
+		expect(api.pause).toHaveBeenCalledTimes(1);
+	});
+
+	it("a song chosen while the press before it looks at the player goes out after that press", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.next).mockReset().mockResolvedValue(undefined);
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
+		const p = usePlayer.getState();
+		await p.refresh();
+		await vi.advanceTimersByTimeAsync(15_000);
+		const look = later<PlaybackState | null>();
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(look.promise);
+		const presses = [p.next(), p.togglePlay(), p.playUris([track.uri])];
+		await vi.advanceTimersByTimeAsync(500);
+		expect(api.play).not.toHaveBeenCalled();
+		look.resolve(snapshot(45_000));
+		await Promise.all(presses);
+		// One look for all three.
+		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
+		const order = [api.next, api.pause, api.play].map((command) => vi.mocked(command).mock.invocationCallOrder);
+		expect(order.flat()).toEqual(order.flat().toSorted((a, b) => a - b));
+		expect(order.map((calls) => calls.length)).toEqual([1, 1, 1]);
+	});
+
 	it("a look answered while a press is on its way doesn't take it back, so a second press counts from the first", async () => {
 		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true }, repeat: "context" }) });
 		const sent = later();
@@ -344,6 +381,25 @@ describe("presses close together", () => {
 		expect(usePlayer.getState().state?.isPlaying).toBe(false);
 	});
 
+	it("Pause goes out again when the Play since the last one failed, which may have been carried out all the same", async () => {
+		start();
+		const { sent, answer } = held();
+		const failing = later();
+		vi.mocked(api.play).mockImplementationOnce(() => {
+			sent.push("play");
+			return failing.promise;
+		});
+		const p = usePlayer.getState();
+		const presses = [p.togglePlay(), p.togglePlay()];
+		await vi.waitFor(() => expect(sent).toEqual(["pause"]));
+		await answer();
+		presses.push(p.togglePlay());
+		failing.reject(new SpotifyError("Service unavailable", 503, "server"));
+		await vi.waitFor(() => expect(sent).toEqual(["pause", "play", "pause"]));
+		await answer();
+		await Promise.all(presses);
+	});
+
 	it("a drag, a mode or a song chosen again before the last went through: only the first and the last go out, in turn", async () => {
 		start();
 		const { sent, answer } = held();
@@ -377,13 +433,55 @@ describe("presses close together", () => {
 		const { sent, answer } = held();
 		const p = usePlayer.getState();
 		const presses = [p.next(), p.next(), p.next(), p.togglePlay(), p.setVolume(20)];
-		await vi.waitFor(() => expect(sent.toSorted()).toEqual(["next", "next", "next", "volume 20"]));
-		for (let i = 0; i < 3; i++) await answer();
+		await vi.waitFor(() => expect(sent).toEqual(["next", "next", "next", "volume 20"]));
+		await answer();
+		await answer();
 		expect(sent).toHaveLength(4);
 		await answer();
 		expect(sent.at(-1)).toBe("pause");
 		await answer();
+		await answer();
 		await Promise.all(presses);
+	});
+
+	it("a command Spotify doesn't answer holds up the ones after it, and what is shown, for a few seconds only", async () => {
+		vi.useFakeTimers();
+		start();
+		const { sent } = held();
+		const p = usePlayer.getState();
+		void p.next();
+		void p.togglePlay();
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(sent).toEqual(["next"]);
+		await vi.advanceTimersByTimeAsync(1_500);
+		expect(sent).toEqual(["next", "pause"]);
+		// Neither is answered: what Spotify says is shown again all the same.
+		await vi.advanceTimersByTimeAsync(3_500);
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(37_000));
+		await p.poll();
+		expect(usePlayer.getState().state?.isPlaying).toBe(true);
+	});
+
+	it("a command waiting out Spotify's rate limit keeps its place, however long that takes", async () => {
+		vi.useFakeTimers();
+		useAuth.setState({ status: "signed-in", tokens: { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" } });
+		start();
+		const real = await vi.importActual<typeof Endpoints>("../spotify/endpoints");
+		vi.mocked(api.next).mockImplementation(real.next);
+		vi.mocked(api.pause).mockImplementation(real.pause);
+		const sent: string[] = [];
+		vi.stubGlobal("fetch", async (url: string) => {
+			sent.push(url.split("/").at(-1)!);
+			return sent.length === 1 ? new Response("", { status: 429, headers: { "Retry-After": "10" } }) : new Response(null, { status: 204 });
+		});
+		const presses = [usePlayer.getState().next(), usePlayer.getState().togglePlay()];
+		await vi.advanceTimersByTimeAsync(9_000);
+		expect(sent).toEqual(["next"]);
+		await vi.advanceTimersByTimeAsync(3_000);
+		await Promise.all(presses);
+		expect(sent).toEqual(["next", "next", "pause"]);
+		vi.unstubAllGlobals();
+		useAuth.setState({ status: "signed-out", tokens: null });
 	});
 
 	it("a device picked is the one the list shows at once, so going straight back is another move", async () => {
@@ -405,6 +503,22 @@ describe("presses close together", () => {
 		await usePlayer.getState().transfer("tv");
 		expect(active()).toBe("pc");
 		queryClient.clear();
+	});
+
+	it("a device picked while a press is moving playback to another is where the music ends up", async () => {
+		start();
+		vi.mocked(api.getDevices).mockResolvedValue([PC]);
+		const { sent, answer } = held();
+		vi.mocked(api.play).mockRejectedValueOnce(new SpotifyError("No active device", 404, "no_active_device"));
+		const p = usePlayer.getState();
+		const presses: Promise<unknown>[] = [p.playUris([track.uri])];
+		await vi.waitFor(() => expect(sent).toEqual(["device pc"]));
+		presses.push(p.transfer("tv"));
+		await answer();
+		await answer();
+		await answer();
+		await Promise.all(presses);
+		expect(sent).toEqual(["device pc", "play spotify:track:abc", "device tv"]);
 	});
 
 	it("a song chosen while a playlist is still being shuffled plays, not the playlist", async () => {
@@ -594,6 +708,15 @@ describe("playing from the queue", () => {
 		expect(api.seek).toHaveBeenCalledWith(60_000);
 	});
 
+	it("Next and then Pause pressed during a jump go out in that order: a skip starts the music", async () => {
+		const [first] = heldSkips(1);
+		const p = usePlayer.getState();
+		const presses = [p.playFromQueue(upcoming[0], 0), p.next(), p.togglePlay()];
+		first.resolve();
+		await Promise.all(presses);
+		expect(vi.mocked(api.pause).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(api.next).mock.invocationCallOrder[1]);
+	});
+
 	it("a seek pressed during a long jump keeps its place against the looks after it lands", async () => {
 		vi.useFakeTimers();
 		const skips = heldSkips(1);
@@ -662,6 +785,16 @@ describe("polling", () => {
 		await first;
 		await usePlayer.getState().poll();
 		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
+	});
+
+	it("says nothing of a look that failed after a later one was answered", async () => {
+		const first = later<PlaybackState | null>();
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(first.promise).mockResolvedValueOnce(snapshot(1_000));
+		const look = usePlayer.getState().refresh();
+		await usePlayer.getState().refresh();
+		first.reject(offline());
+		await look;
+		expect(usePlayer.getState()).toMatchObject({ issue: null, error: null });
 	});
 
 	it("keeps the song, device and context it already had, so views of them don't render again", async () => {
