@@ -38,7 +38,6 @@ export function useAlbumColors(enabled = true): { colors: RGB[]; real: boolean; 
 	return { colors: colors ?? fallback, real: colors !== null, waiting, scheme };
 }
 
-/** How the waves move: still for reduced motion and performance mode, slow when see-through. */
 export function useWaveMotion(transparent: boolean): WaveMotion {
 	const reduced = useReducedMotion();
 	const perf = useSettings((s) => s.performance);

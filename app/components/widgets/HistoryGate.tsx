@@ -7,11 +7,7 @@ import { ImportPrompt } from "../history/ImportPrompt";
 import { useHistoryPhase } from "../history/useHistoryPhase";
 import { ErrorState } from "../ui/Feedback";
 
-/**
- * What a widget made from the listening history shows until it can draw: the shape of its figures
- * while the history opens, the reason (with Try again) when it can't, and the nudge to import one
- * when there are no plays yet. Never "nothing played" before the history has opened.
- */
+/** A widget made from the listening history, once that has opened: never "nothing played" before then. */
 export function HistoryGate({
 	prompt,
 	skeleton,

@@ -19,19 +19,13 @@ export interface EditFrameProps {
 	onRemove: () => void;
 	/** Its own choices (Width, Rows, Range), between the moves and Remove. */
 	options?: MenuItem[];
-	/** The id of the text that says how to move it. */
+	/** The text that says how to move it. */
 	hintId: string;
 	className?: string;
-	/** The item itself, shown as it will look but out of reach (inert) while it's being laid out. */
 	children: ReactNode;
 }
 
-/**
- * One item of a page in customise mode. Its header is the handle to drag it by (mouse or pen), and
- * holds its one menu: Move up, Move down, Move to top, Move to bottom, its own options, and Remove
- * or Hide. Alt + ↑ / ↓ on the menu button moves it one place. The item below it is a preview that
- * takes no clicks and no focus.
- */
+/** One item of a page in customise mode: a header to drag it by, with its one menu, over a preview that takes no clicks and no focus. */
 export function EditFrame({
 	itemKey,
 	name,

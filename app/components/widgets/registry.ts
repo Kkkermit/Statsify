@@ -35,9 +35,8 @@ let extras: Promise<Extras> | null = null;
 let failed = false;
 
 /**
- * The widgets that aren't on the default Overview: one file, fetched the first time the page holds
- * one. A failed fetch stays failed until a widget's Try again (`retryExtraWidgets`): widgets read
- * it with `use()`, which would otherwise fetch again on every render.
+ * The widgets that aren't on the default Overview. A failed fetch stays failed until a widget's Try
+ * again: widgets read it with `use()`, which would otherwise fetch again on every render.
  */
 export function loadExtraWidgets(): Promise<Extras> {
 	if (!extras) {
@@ -48,7 +47,6 @@ export function loadExtraWidgets(): Promise<Extras> {
 	return extras;
 }
 
-/** After a failed fetch of the extra widgets, the next render fetches them again. */
 export function retryExtraWidgets(): void {
 	if (failed) extras = null;
 }

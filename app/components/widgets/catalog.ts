@@ -1,8 +1,4 @@
-/**
- * What customise mode knows about each widget beyond its name: what the gallery says about it (what
- * it shows, where its data comes from, an icon) and the widths it takes. In the customise code, not
- * with the Overview: nobody reads it until they lay the page out.
- */
+/** What the gallery says about each widget, and the widths it takes: with customise mode's code, not the Overview's. */
 // Icons the app starts with, or ones nothing else uses. One that the Overview's widgets draw too
 // would become a file of its own that opening the Overview waits for, and one that another page
 // draws, a file of its own that customise mode waits for.

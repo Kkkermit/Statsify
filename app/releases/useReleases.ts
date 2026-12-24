@@ -35,17 +35,14 @@ export const PACE_MS = 1_000;
 export const CHECK_NOW_COOLDOWN = 15 * 60_000;
 
 export interface ReleasesView {
-	/** "demo" or "user:<id>"; null until it's known. */
+	/** Null until it's known. */
 	account: string | null;
-	/** What's kept has been read. */
 	ready: boolean;
 	/** Every kept release of the artists checked, one of each, newest first. */
 	releases: Release[];
-	/** Artists to check. */
 	artists: number;
-	/** Of those, the ones checked at least once. */
+	/** Of `artists`, those checked at least once. */
 	checked: number;
-	/** When every artist was last checked. */
 	checkedAt: number | null;
 	/** The scan running, with the artists checked so far of those to check. */
 	progress: { done: number; of: number } | null;
@@ -59,7 +56,6 @@ export interface ReleasesView {
 	stopped: unknown;
 	/** Nothing could be gathered to check. */
 	error: unknown;
-	/** The last "Check now". */
 	checkNowAt: number | null;
 }
 
@@ -113,7 +109,6 @@ function updateSummary(): void {
 	if (useReleasesSummary.getState().unseen !== unseen) useReleasesSummary.setState({ unseen });
 }
 
-/** Show what's kept now, with `patch`. */
 function publish(patch: Partial<ReleasesView> = {}): void {
 	const c = current;
 	if (!c) return;
@@ -315,7 +310,7 @@ export async function refreshReleases(account: string, mode: "auto" | "now" = "a
 	return "started";
 }
 
-/** The releases view for the account signed in, checking for new releases when it's a day old and the window is on screen. */
+/** The view for the account signed in; using it checks for new releases when what's kept is a day old. */
 export function useReleases(): ReleasesView {
 	const account = useAuth((s) => releasesAccount(s));
 	const visible = usePageVisible();
@@ -362,11 +357,9 @@ export function resetReleasesForTests(): void {
 const ASK_EVERY_MS = 60 * 60_000;
 
 /**
- * The daily check in the background, from when this code loads (the page, the widget, or
- * `releases/later.ts` two minutes after start-up): at the next idle moment, two minutes after each
- * new session, and every hour, for whoever is signed in then, if they have looked at New releases
- * before, check when what's kept is a day old, while the window is on screen (the scan waits while
- * it's hidden). Reading what's kept also brings the sidebar's count up to date.
+ * The daily check, from when this code loads: at the next idle moment, two minutes after each new
+ * session, and every hour, for someone who has looked at New releases before. Reading what's kept
+ * also brings the sidebar's count up to date.
  */
 function startInBackground(): void {
 	const check = () => {

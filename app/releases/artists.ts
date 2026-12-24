@@ -3,6 +3,7 @@
  * their top artists, ranked by how much they seem to matter to them. Pure; the scan gathers the
  * sources (`scan.ts`).
  */
+import { isItemId } from "../settings/layout";
 import type { ArtistRef, PlaylistItem } from "../spotify/types";
 
 /** The most artists checked: about 300 requests a day at most, half the daily allowance. */
@@ -28,14 +29,12 @@ export interface RankedArtist {
 const FOLLOWED = 10;
 const TOP = 5;
 
-const ID = /^[A-Za-z0-9]{1,64}$/;
-
 /** The artists of a playlist's songs, each with the number of songs they're on (local files have no artist id). */
 export function artistsOf(items: readonly PlaylistItem[]): ArtistCount[] {
 	const counts = new Map<string, ArtistCount>();
 	for (const { track } of items) {
 		for (const a of track.artists) {
-			if (!ID.test(a.id)) continue;
+			if (!isItemId(a.id)) continue;
 			const entry = counts.get(a.id);
 			if (entry) entry[2] += 1;
 			else counts.set(a.id, [a.id, a.name, 1]);
@@ -51,7 +50,7 @@ export function artistsOf(items: readonly PlaylistItem[]): ArtistCount[] {
 export function rankArtists(sources: ArtistSources, max = MAX_ARTISTS): RankedArtist[] {
 	const scores = new Map<string, RankedArtist>();
 	const add = (id: string, name: string, points: number) => {
-		if (!ID.test(id) || !(points > 0)) return;
+		if (!isItemId(id) || !(points > 0)) return;
 		const entry = scores.get(id);
 		if (entry) entry.score += points;
 		else scores.set(id, { id, name: name || "Unknown artist", score: points });

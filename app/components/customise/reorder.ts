@@ -1,10 +1,4 @@
-/**
- * The working half of `useReorder`, fetched when a pointer first comes over a list that can be
- * reordered, on the first press or Alt + arrow there, or with the idle preload: following a press
- * until it becomes a drag, moving the item live as the pointer passes the middle of a neighbour,
- * scrolling near the edge, Esc, and the moves from a menu or the keyboard with what they announce
- * and where focus goes. Most sessions never reorder anything, so none of it loads at start-up.
- */
+/** The working half of `useReorder`, apart from it because most sessions never reorder anything: start-up does without. */
 import { announce } from "../../lib/notify";
 import { TIP_FOLLOW } from "../ui/tips";
 import type { Press, Reorder } from "./useReorder";
@@ -20,7 +14,6 @@ let dragging = 0;
 /** Whether an item is being dragged right now: Esc then cancels the drag, and nothing else. */
 export const reorderActive = (): boolean => dragging > 0;
 
-/** `list` with the item at `from` taken out and put back at `to`. */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 	const out = [...list];
 	if (from < 0 || from >= out.length) return out;
@@ -33,7 +26,7 @@ const items = (list: HTMLElement | null) => Array.from(list?.children ?? []) as 
 /** An item by its key, matched by value: a key from storage could hold quotes that break a selector. */
 const itemFor = (list: HTMLElement | null, key: string) => items(list).find((el) => el.dataset.reorderKey === key);
 
-/** The box that scrolls the list: a drag near its edge scrolls it. */
+/** The box that scrolls the list. */
 function scroller(el: Element | null): HTMLElement | null {
 	for (let node = el?.parentElement; node; node = node.parentElement)
 		if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;

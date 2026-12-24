@@ -89,11 +89,9 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * New releases' cache (`releases/db.ts`) holds one account's too, and its own code only empties it
- * for another account when that account opens New releases, which it may never do. A sign-out
- * this version saw deletes it (`clearLibraryCache`); one an older Statsify made, before signing
- * in as someone else, leaves it behind (it doesn't know it). So it goes here, once another
- * account is known, as that account's lists do.
+ * New releases' cache (`releases/db.ts`) is one account's too, but its own code empties it for
+ * another only when that one opens New releases. A sign-out deletes it (`clearLibraryCache`),
+ * except one made in an older Statsify, which doesn't know it: so it goes here as well.
  */
 async function claimReleases(account: string): Promise<void> {
 	try {

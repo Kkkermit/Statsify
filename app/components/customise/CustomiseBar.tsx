@@ -13,7 +13,6 @@ import { reorderActive } from "./reorder";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Leave customise mode (Done keeps the changes, Cancel puts the page back), focus back on its Customise button. */
 function finish(cancel: boolean) {
 	const page = useCustomise.getState().page;
 	if (!page) return;
@@ -22,7 +21,6 @@ function finish(cancel: boolean) {
 	requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-customise="${page}"]`)?.focus());
 }
 
-/** Reset the page's layout to the default, with Undo in the toast. */
 function reset(page: CustomisePage) {
 	const putBack = noteLayout(page);
 	const name = capital(CUSTOMISE_NAMES[page]);
@@ -38,11 +36,8 @@ function reset(page: CustomisePage) {
 }
 
 /**
- * The bar over a page's items in customise mode (each editor draws it first): what's being
- * customised, Add widget (`add`: the Overview's gallery, components/widgets/AddWidget.tsx), Reset to
- * default, Cancel and Done. It stays in view as the page scrolls, and the page keeps what has focus
- * clear of it (WCAG 2.4.11). Esc is Done. A new session ends customise mode, keeping the changes (the
- * app shell ends it on another page).
+ * The bar over a page's items in customise mode; `add` is the Overview's Add widget. It stays in
+ * view as the page scrolls, and the page keeps what has focus clear of it (WCAG 2.4.11).
  */
 export function CustomiseBar({ add }: { add?: ReactNode }) {
 	const page = useCustomise((s) => s.page);

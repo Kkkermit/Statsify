@@ -8,15 +8,7 @@ import { useFullscreen, useSeeThrough } from "./fullscreen";
 import { useAlbumColors, useWaveMotion } from "./hooks";
 import type { RGB } from "./palette";
 
-/**
- * Album colours behind the whole app.
- * - Opaque: flowing waves in full screen (or always, if chosen), with panels slightly see-through.
- * - Transparent: the see-through background itself, at the chosen transparency: neutral glass
- *   (the theme's canvas) with the playing song's colours drifting in as a soft tint (see
- *   backdrop.ts). Without colours from the artwork, it stays neutral: never the stand-in greens,
- *   and no flash of them while a new cover is read.
- * Whether it shows at all is decided by backdropShown (backdrop.ts).
- */
+/** Album colours behind the whole app: flowing waves, or see-through, a tint in the glass (backdrop.ts says when and how much). */
 export function AlbumBackdrop() {
 	const s = useSettings();
 	const prefersLight = useMediaQuery("(prefers-color-scheme: light)");

@@ -7,7 +7,6 @@ import { Section } from "../ui/Layout";
 import { PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
-/** Spotify's top tracks for the widget's period (4 weeks unless chosen), 6 or 10 of them. */
 export function TopTracksWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term", rows = 6 } = options;
 	const tracks = useTopTracks(range);

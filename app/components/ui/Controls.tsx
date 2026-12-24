@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { useScrollMore } from "../../lib/hooks";
 
@@ -112,6 +112,43 @@ export function Segmented<T extends string>({
 	);
 }
 
+/** The switch alone, for a row that names it itself; `Switch` is one with its label and description. */
+export function Toggle({
+	checked,
+	onChange,
+	small,
+	...rest
+}: {
+	checked: boolean;
+	onChange: (checked: boolean) => void;
+	small?: boolean;
+} & Omit<ComponentProps<"button">, "onChange" | "className">) {
+	const [track, thumb, on] = small ? ["h-6 w-10", "size-4", "translate-x-5"] : ["h-7 w-12", "size-5", "translate-x-6"];
+	return (
+		<button
+			type="button"
+			role="switch"
+			aria-checked={checked}
+			onClick={() => onChange(!checked)}
+			className={cn(
+				"relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 disabled:opacity-40",
+				track,
+				checked ? "border-transparent bg-accent" : "border-line-strong bg-surface-3",
+			)}
+			{...rest}
+		>
+			<span
+				aria-hidden
+				className={cn(
+					"inline-block rounded-full shadow transition-transform duration-200 ease-out",
+					thumb,
+					checked ? `${on} bg-accent-ink` : "translate-x-1 bg-fg",
+				)}
+			/>
+		</button>
+	);
+}
+
 export function Switch({
 	checked,
 	onChange,
@@ -138,28 +175,13 @@ export function Switch({
 					</p>
 				) : null}
 			</div>
-			<button
+			<Toggle
 				id={id}
-				type="button"
-				role="switch"
-				aria-checked={checked}
-				aria-describedby={description ? `${id}-desc` : undefined}
+				checked={checked}
+				onChange={onChange}
 				disabled={disabled}
-				onClick={() => onChange(!checked)}
-				className={cn(
-					"relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200",
-					checked ? "border-transparent bg-accent" : "border-line-strong bg-surface-3",
-					disabled && "opacity-40",
-				)}
-			>
-				<span
-					aria-hidden
-					className={cn(
-						"inline-block size-5 rounded-full shadow transition-transform duration-200 ease-out",
-						checked ? "translate-x-6 bg-accent-ink" : "translate-x-1 bg-fg",
-					)}
-				/>
-			</button>
+				aria-describedby={description ? `${id}-desc` : undefined}
+			/>
 		</div>
 	);
 }

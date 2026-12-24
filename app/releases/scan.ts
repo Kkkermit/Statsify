@@ -22,11 +22,8 @@ import type { ArtistRecord, Kept, PlaylistRecord, ReleasesDb, ScanStatus } from 
 import { mergeReleases } from "./releases";
 
 export const DAY = 86_400_000;
-/** Requests one account's scans may send in any 24 hours. */
 export const DAILY_REQUESTS = 600;
-/** The shortest pause after a 429, in seconds. */
 export const MIN_PAUSE_S = 60;
-/** Failures in a row that stop a scan. */
 export const MAX_FAILURES = 3;
 /** Playlists read for their artists (those kept on this device aside), and how many of their songs. */
 export const MAX_PLAYLISTS = 40;
@@ -137,7 +134,6 @@ export interface ScanContext {
 	report(event: ScanEvent): void;
 }
 
-/** The scan's kept status, or a fresh one. */
 export const statusOf = (kept: Kept): ScanStatus =>
 	kept.meta.status ?? { finishedAt: null, pausedUntil: 0, checkNowAt: null, failed: [] };
 

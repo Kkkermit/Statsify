@@ -8,10 +8,8 @@ import { useSettings } from "../../settings/store";
 import { useAuth } from "../../spotify/auth";
 
 /**
- * A small note saying why there are no lyrics to show, and what can be done about it, for the
- * full-screen player, which shows the cover instead. Nothing while the lyrics load or when there
- * are words. The reason is a polite status, read out once without interrupting; the button sits
- * outside it, so it isn't read out with it.
+ * Why the full-screen player shows the cover instead of lyrics, and what can be done about it.
+ * Nothing while they load. The button sits outside the status, so it isn't read out with it.
  */
 export function LyricsNotice({ state, className }: { state: LyricsState; className?: string }) {
 	const { status, lyrics, error, retry } = state;

@@ -8,11 +8,7 @@ import { AlbumRow } from "./AlbumRow";
 import { PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
-/**
- * Albums ranked from your top tracks for the widget's period (Spotify has no top albums list): those
- * with more, higher-ranked tracks first. The same top tracks the Top charts use, so no request of
- * its own.
- */
+/** Spotify has no top albums list: these are ranked from the top tracks, those with more and higher-ranked ones first. */
 export function TopAlbumsWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term", rows = 6 } = options;
 	const tracks = useTopTracks(range);

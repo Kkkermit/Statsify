@@ -1,8 +1,7 @@
 /**
- * The parts of the layout (`ss.layout`, layout.ts) that pages other than the Overview read: the
- * order and hidden sections of Insights, Now Playing and Artist, how song lists and card pages look,
- * New releases' preferences, and the sidebar and phone tabs as Settings › Layout edits them. They're
- * checked as they're read, here, so this code loads with those pages and not at start-up.
+ * The parts of the layout (layout.ts) that pages other than the Overview read, and the sidebar and
+ * phone tabs as Settings edits them. They're checked as they're read, here, so this code loads with
+ * those pages and not at start-up.
  */
 import { useMemo } from "react";
 import { MOBILE_TABS, NAV } from "../components/layout/nav";
@@ -112,7 +111,7 @@ export function sanitizeReleases(raw: unknown): ReleasesPrefs {
 	};
 }
 
-/** The whole layout from whatever storage holds (another version, a hand edit, damage): only what fits is kept. */
+/** The whole layout, checked as the pages check each part: for tests. */
 export function sanitizeLayout(raw: unknown): Layout {
 	const r = record(raw) ?? {};
 	return {
@@ -131,7 +130,6 @@ export function useCheckedNav(): NavPrefs {
 	const raw = useLayout((s) => s.nav);
 	return useMemo(() => sanitizeNav(raw), [raw]);
 }
-/** Change the sidebar's order or hidden pages, or the phone's tabs. */
 export const setNavPrefs = (patch: Partial<NavPrefs>): void =>
 	setLayout({ nav: sanitizeNav({ ...sanitizeNav(useLayout.getState().nav), ...patch }) });
 
@@ -168,7 +166,6 @@ export function useSongListOptions(): SongListOptions {
 export const setSongListOptions = (patch: Partial<SongListOptions>): void =>
 	setLayout({ songs: sanitizeSongs({ ...sanitizeSongs(useLayout.getState().songs), ...patch }) });
 
-/** Grid or list, small or large, on a page of cards. */
 export function useCardOptions(page: CardsPage): CardOptions {
 	const raw = useLayout((s) => s.cards);
 	return useMemo(() => sanitizeCards(raw)[page] ?? DEFAULT_CARDS, [raw, page]);
@@ -178,7 +175,6 @@ export function setCardOptions(page: CardsPage, patch: Partial<CardOptions>): vo
 	setLayout({ cards: sanitizeCards({ ...cards, [page]: { ...DEFAULT_CARDS, ...cards[page], ...patch } }) });
 }
 
-/** New releases: the period, the kinds of release, and checking in the background. */
 export function useReleasesPrefs(): ReleasesPrefs {
 	const raw = useLayout((s) => s.releases);
 	return useMemo(() => sanitizeReleases(raw), [raw]);

@@ -10,8 +10,7 @@ export interface MenuItem {
 	disabled?: boolean;
 	/**
 	 * A choice rather than an action, read out with its state: one of a group ("radio": Grid or
-	 * List) or on and off ("checkbox": the Album column). Drawn by `ChoiceMenu` (ChoiceMenu.tsx),
-	 * which loads with the pages that offer choices; a plain Menu draws every item as an action.
+	 * List) or on and off ("checkbox": the Album column). Only `ChoiceMenu` draws it as one.
 	 */
 	kind?: "radio" | "checkbox";
 	checked?: boolean;

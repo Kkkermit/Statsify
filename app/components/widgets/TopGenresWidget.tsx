@@ -9,7 +9,6 @@ import { Section } from "../ui/Layout";
 import { PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
-/** The genres of your top artists for the widget's period, weighted by how high each artist ranks. */
 export function TopGenresWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term" } = options;
 	const artists = useTopArtists(range);

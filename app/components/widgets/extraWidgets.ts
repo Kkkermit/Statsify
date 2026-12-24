@@ -1,7 +1,4 @@
-/**
- * The widgets that aren't on the default Overview, in one file: fetched the first time the page
- * holds one of them (`loadExtraWidgets` in registry.ts), never at start-up.
- */
+/** The widgets that aren't on the default Overview, in one chunk: `loadExtraWidgets` fetches it the first time a page holds one. */
 import type { ComponentType } from "react";
 import type { WidgetType } from "../../settings/layout";
 import { OnThisDayWidget } from "./OnThisDayWidget";
