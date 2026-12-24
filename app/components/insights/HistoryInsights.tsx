@@ -4,6 +4,7 @@ import type { EntityRef } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
+import { CustomisableSections, type SectionDef } from "../customise/CustomisableSections";
 import { useDailyNow } from "../../lib/hooks";
 import { openEntity } from "../history/sheetStore";
 import { Segmented } from "../ui/Controls";
@@ -20,6 +21,9 @@ import {
 	TopListsSection,
 	YearsSection,
 } from "./HistorySections";
+
+/** The sections after the summary, in their default order (ids are kept in saved layouts). */
+const HISTORY_SECTIONS = ["charts", "top-lists", "records", "habits", "discovery", "least-played", "years", "podcasts"];
 
 function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; value: string; onChange: (id: string) => void }) {
 	return (
@@ -63,20 +67,28 @@ export function HistoryInsights({ ds }: { ds: Dataset }) {
 	}
 
 	const open = (ref: EntityRef) => openEntity({ ref, range, rangeLabel: preset.label });
+	const sections: SectionDef[] = [
+		{ id: "charts", title: "Charts", content: <ChartsSection data={data} now={now} /> },
+		{
+			id: "top-lists",
+			title: "Your top lists",
+			content: <TopListsSection data={data} periodLabel={preset.label} rankBy={rankBy} onRankBy={setRankBy} shownBy={deferredRankBy} open={open} />,
+		},
+		{ id: "records", title: "Records", content: <RecordsSection records={data.records} /> },
+		{ id: "habits", title: "Listening habits", content: <HabitsSection data={data} /> },
+		{ id: "discovery", title: "Discovery", content: <DiscoverySection points={data.discovery} /> },
+		{ id: "least-played", title: "Least played & forgotten", content: <LongTailSection periodLabel={preset.label} data={data} ds={ds} open={open} /> },
+		{ id: "years", title: "Year by year", content: <YearsSection years={data.years} podcastMs={ds.podcastMs} /> },
+	];
+	if (data.podcasts) sections.push({ id: "podcasts", title: "Podcasts & audiobooks", content: <PodcastsSection podcasts={data.podcasts} periodLabel={preset.label} /> });
 
 	return (
 		<>
 			<RangeRow presets={presets} value={presetId} onChange={setPresetId} />
 			<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
+				{/* The summary stays first: it says what the rest is about. */}
 				<SummarySection s={data.summary} />
-				<ChartsSection data={data} now={now} />
-				<TopListsSection data={data} periodLabel={preset.label} rankBy={rankBy} onRankBy={setRankBy} shownBy={deferredRankBy} open={open} />
-				<RecordsSection records={data.records} />
-				<HabitsSection data={data} />
-				<DiscoverySection points={data.discovery} />
-				<LongTailSection periodLabel={preset.label} data={data} ds={ds} open={open} />
-				<YearsSection years={data.years} podcastMs={ds.podcastMs} />
-				{data.podcasts ? <PodcastsSection podcasts={data.podcasts} periodLabel={preset.label} /> : null}
+				<CustomisableSections page="insights" defaults={HISTORY_SECTIONS} sections={sections} />
 			</div>
 		</>
 	);

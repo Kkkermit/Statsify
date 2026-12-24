@@ -107,7 +107,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
 | `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
-| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
+| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
 
 Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
@@ -194,7 +194,8 @@ after the page on screen has its code and the window has loaded, the next idle m
 `LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights) side by side, never with
 Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
 app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once
-the first render reaches it. The full-screen player's code (one key away anywhere, about 16 KB)
+the first render reaches it (the start page's, when the Overview's address opens one: see Layout and
+customisation). The full-screen player's code (one key away anywhere, about 16 KB)
 is fetched as soon as the window has loaded (`AppShell`): fetched on the first F instead, the
 window would turn solid for full screen before the player could draw. Dialogs any page can open
 (the details sheet, "Add to playlist", the Queue panel, the device picker, "Sign in again", the
@@ -716,8 +717,26 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
 - **Sections** of Insights, Now Playing and Artist: `CustomisableSections` with `useSections(page,
   defaults)`. Saved ids the page doesn't know are left out; known ones missing from what was saved
   (sections added since) take their default place (`mergeOrder`, which the sidebar's order uses too).
+  Insights' History tab lays out what follows its summary (`charts`, `top-lists`, `records`,
+  `habits`, `discovery`, `least-played`, `years`, `podcasts`), Now Playing its cards (`lyrics`,
+  `queue`), an artist's page `ranking`, `history`, `in-top` and `albums`. A section's own top margin
+  is `mt-10 first:mt-0` (as `Section` has), so it's spaced alike wherever it's moved.
 - **Song lists, card pages, New releases**: `useSongListOptions()`, `useCardOptions(page)`,
-  `useReleasesPrefs()` and their setters in `pageOptions.ts`.
+  `useReleasesPrefs()` and their setters in `pageOptions.ts`. The pages read them and pass them on,
+  so the checking stays out of start-up (`TrackRow`, `TrackList` and `Cards` load with the Overview).
+- **View options** (`components/pageOptions/ViewOptions.tsx`, a `ChoiceMenu` on an outlined
+  `SlidersHorizontal` button): `SongViewOptions` on song lists (Playlist, Album, Liked Songs, Top
+  tracks, Recently played) with Density (Comfortable 64 px or Compact 48 px rows) and the columns
+  the list has (Album; Date added on playlists and Liked Songs; Length), shared by every song list;
+  `CardViewOptions` on card pages (the Library's tabs share `library`, Top artists and albums `top`,
+  New releases `releases`) with Layout (Grid or List) and Size (Small or Large). Pass the song
+  options to `TrackList` (`density`, `showAlbum`, `showDuration`, and `extra` only with Date added)
+  and its skeleton; a compact row keeps both its lines and their 24 px target spacing, and
+  `VirtualRows` places rows by `rowHeight(density)` and places them all again when it changes (rows
+  are never measured). Card pages render `CardView` (`components/pageOptions/CardView.tsx`) with
+  `CardItem`s, which are `MediaCard`s in a grid (Small is `CardGrid`'s `dense`) and `MediaRow`s in a
+  list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape. A card
+  that isn't a `MediaCard` (`ReleaseCard`) renders a `MediaRow` itself when the view is a list.
 - **The sidebar and phone tabs**: `nav.order` (each page keeps to its group), `nav.hidden` (never
   Settings: it's where a page is shown again) and `nav.tabs` (four distinct pages, or the default),
   edited in Settings › Layout (`components/settings/LayoutSettings.tsx`, through `useCheckedNav` and
@@ -726,8 +745,25 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   hidden goes. `NavItem.badge` is a component drawn inside the link (its words are part of the
   link's name), told whether the link shows only its icon (`compact`).
 - **The start page** (`useStart`, `setStart`, `sanitizeStart` in `settings/start.ts`): a page from
-  `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu, which
-  then offers "Stop opening Statsify here").
+  `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu and in
+  the ⋯ menu of a playlist's, album's or artist's header (`ItemMenu` in
+  `components/pageOptions/StartHere.tsx`), which then offer "Stop opening Statsify here"; Settings ›
+  Layout's "Open on" lists the pages and the item chosen). The index route's element is `StartRoute`
+  (`settings/startRoute.ts`): on the first address of a page load only (`location.key ===
+  "default"`, the Overview's own address with nothing after it) and with a start page set, it
+  renders `StartRedirect` (`settings/startPage.ts`, a lazy chunk), which decides once per load
+  (`resolveStartPath`) and `<Navigate replace state={{ start: true }}>`s there. The logo and the
+  Overview link come later and open the Overview; deep links open what they say. The desktop
+  sign-in finishes on the first address, so it opens the start page; the web callback navigates to
+  `resolveStartPath()` itself. `main.tsx` fetches `startPage.ts` at once when a start page is set and
+  prefetches the start page's code instead of the Overview's. An item opens only for its account
+  (`demo`, or `user:<id>` from the tokens, known once Spotify has said): another account's, or one
+  not known yet (just after signing in), opens the Overview and stays chosen; a folder no longer on
+  the shelf opens the Overview and is forgotten. A playlist, album or artist page opened with
+  `state.start` calls `useStartGone`: a 404 (or a 400 for an id Spotify can't read) forgets the start
+  page with the toast "Road trip isn't available any more · Statsify will open on Overview" and
+  "Choose another" (`/settings#layout`); offline, 5xx and 429 keep it. Only `startRoute.ts` is
+  start-up code: keep it to the check whether a start page is set.
 - **Customise mode** (`components/customise/`): `customiseStore.ts` holds which page is laid out
   and its part of the layout when the mode began (Cancel puts it back). Changes are saved as they're
   made. `CustomiseButton` sits in the page header (`aria-pressed` while customising); Settings ›
@@ -1215,6 +1251,10 @@ modules that need context are welcome.
     (`artistCount`, `releases` and `MockLog.artistAlbums` in `mock-spotify.ts`): one request a
     second and at most two per artist, none again after a reload, none while hidden, a 429 waited
     out, an artist that couldn't be checked and Try again, no artists, another account and sign-out.
+  - `page-options.spec.ts`: the start page of every kind opening on a reload (the logo and deep
+    links still opening what they say), an item gone (the toast) against offline and a server
+    error, another account's, the web sign-in landing there; a compact 10,000-song playlist; card
+    pages as lists at every size; Insights' sections kept after a reload.
   - `layout.spec.ts`: the alignment rules pages share, measured in pixels: nothing painted past the
     gutters on a 320 px phone, links and actions in line with their titles, sections and cards
     spaced and padded alike, settings rows set alike, theme tiles level, chart explanations their
@@ -1373,7 +1413,10 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
 3. Render the sections with `<CustomisableSections page="…" sections={[…]} defaults={ALL} />`
    (pass only those on the page now: one that shows only at times keeps its place while away), and
    put `<CustomiseButton page="…" />` in the `PageHeader` actions. Put anything that must stay
-   first (a summary) outside it. For page options with choices (View options), use `ChoiceMenu`.
+   first (a summary) outside it. A section that isn't a `Section` takes its spacing
+   (`mt-10 first:mt-0 lg:mt-12`), so it sits alike in any order. For View options on a song list or
+   a page of cards, use `SongViewOptions` or `CardViewOptions` (`components/pageOptions/`); for
+   other choices, `ChoiceMenu`.
 4. Test it end to end: move, hide and show a section, the layout kept after a reload, and the
    page's axe check in customise mode.
 

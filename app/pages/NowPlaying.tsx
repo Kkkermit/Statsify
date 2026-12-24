@@ -20,6 +20,11 @@ import { usePlayer } from "../player/store";
 import { useTopTracks } from "../spotify/queries";
 import type { Track } from "../spotify/types";
 import { openImmersive } from "../visuals/fullscreen";
+import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
+import { CustomiseButton } from "../components/customise/CustomiseButton";
+
+/** The cards beside the player, in their default order (ids are kept in saved layouts). */
+const CARDS = ["lyrics", "queue"];
 
 /** A few lines of lyrics, in time with the song, with a way into the full view. */
 function LyricsCard({ track }: { track: Track }) {
@@ -115,6 +120,28 @@ export default function NowPlaying() {
 		);
 	}
 
+	const cards: SectionDef[] = [
+		{
+			id: "queue",
+			title: "Up next",
+			content: (
+				<section aria-labelledby="queue-heading" className="card p-5 sm:p-6">
+					<div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+						<h2 id="queue-heading" className="flex items-center gap-2 text-xl font-bold">
+							<ListMusic aria-hidden className="size-5 text-accent-text" /> Up next
+						</h2>
+						<PlayingFrom context={context ?? null} item={track ?? null} />
+					</div>
+					<div className="mt-4">
+						<UpNext />
+					</div>
+				</section>
+			),
+		},
+	];
+	// A podcast has no lyrics: its card isn't there (it keeps its place for the next song).
+	if (track.kind === "track" && track.name) cards.unshift({ id: "lyrics", title: "Lyrics", content: <LyricsCard key={track.id || track.uri} track={track} /> });
+
 	return (
 		<Page title={`${track.name} · Now playing`}>
 			<div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -181,18 +208,10 @@ export default function NowPlaying() {
 				</section>
 
 				<div className="grid grid-cols-1 content-start gap-6">
-				<LyricsCard key={track.id || track.uri} track={track} />
-				<section aria-labelledby="queue-heading" className="card p-5 sm:p-6">
-					<div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-						<h2 id="queue-heading" className="flex items-center gap-2 text-xl font-bold">
-							<ListMusic aria-hidden className="size-5 text-accent-text" /> Up next
-						</h2>
-						<PlayingFrom context={context ?? null} item={track ?? null} />
+					<div className="flex justify-end">
+						<CustomiseButton page="now-playing" />
 					</div>
-					<div className="mt-4">
-						<UpNext />
-					</div>
-				</section>
+					<CustomisableSections page="now-playing" defaults={CARDS} sections={cards} />
 				</div>
 			</div>
 			<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />

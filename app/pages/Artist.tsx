@@ -21,6 +21,13 @@ import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { useArtist, useArtistAlbums, useTopTracks } from "../spotify/queries";
 import { TIME_RANGES, type Track } from "../spotify/types";
+import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
+import { CustomiseButton } from "../components/customise/CustomiseButton";
+import { ItemMenu } from "../components/pageOptions/StartHere";
+import { useStartGone } from "../components/pageOptions/useStartGone";
+
+/** Every section an artist's page knows, in their default order (ids are kept in saved layouts). */
+const SECTIONS = ["ranking", "history", "in-top", "albums"];
 
 export default function Artist() {
 	const { id } = useParams();
@@ -33,6 +40,7 @@ export default function Artist() {
 	const playContext = usePlayer((s) => s.playContext);
 	const playTracks = usePlayer((s) => s.playTracks);
 	const a = artist.data;
+	useStartGone("artist", id, artist.error);
 
 	const inTop = useMemo(() => {
 		const seen = new Set<string>();
@@ -59,6 +67,120 @@ export default function Artist() {
 	const history = useMemo(() => (dataset && a ? artistHistory(dataset, a.name) : null), [dataset, a]);
 
 	if (artist.isError) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={() => void artist.refetch()} /></Page>;
+
+	// Each spaced from the one before it, whatever the order; the first, from nothing.
+	const sections: SectionDef[] = [
+		{
+			id: "ranking",
+			title: "Your ranking",
+			content: (
+				<section aria-label="Your ranking" className="mt-10 grid grid-cols-1 gap-4 first:mt-0 xs:grid-cols-3 lg:mt-12">
+					{ranks.map((r) => (
+						<StatTile
+							key={r.label}
+							label={`Top tracks rank · ${r.label.toLowerCase()}`}
+							value={r.unknown ? "–" : r.rank ? `#${r.rank}` : "Not ranked"}
+							sub={r.unknown ?? undefined}
+						/>
+					))}
+				</section>
+			),
+		},
+	];
+	if (history)
+		sections.push({
+			id: "history",
+			title: "Your listening",
+			content: (
+				<Section
+					id="history"
+					title={`You and ${a?.name}`}
+					description="From your listening history"
+					action={
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => {
+								const ref = dataset && a ? findEntity(dataset, "artist", a.name) : null;
+								if (ref) openEntity({ ref });
+							}}
+						>
+							All your stats
+						</Button>
+					}
+				>
+					<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+						<StatTile label="Listening time" value={formatListening(history.ms)} />
+						<StatTile label="Plays" value={formatNumber(history.plays)} />
+						<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among all your artists" />
+						<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
+					</div>
+					<div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+						{history.series.length > 1 ? (
+							<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
+								<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
+							</ChartFrame>
+						) : null}
+						<ChartFrame title="Your most played">
+							<BarList label="Most played tracks" items={history.tracks.map((t) => ({ key: t.name, label: t.name, value: t.plays, display: pluralize(t.plays, "play") }))} />
+						</ChartFrame>
+					</div>
+				</Section>
+			),
+		});
+	else if (dataset === null)
+		sections.push({
+			id: "history",
+			title: "Your listening",
+			content: (
+				<div className="card mt-8 flex flex-col items-start gap-3 p-5 first:mt-0 sm:flex-row sm:items-center">
+					<p className="flex-1 text-sm text-muted">Import your listening history to see how many hours you've spent with this artist, when you first heard them and more.</p>
+					<ButtonLink to="/import" size="sm" variant="outline">
+						Import history
+					</ButtonLink>
+				</div>
+			),
+		});
+	if (inTop.length)
+		sections.push({
+			id: "in-top",
+			title: "In your top tracks",
+			content: (
+				<Section id="in-top" title="In your top tracks">
+					<TrackList label={`Your top tracks by ${a?.name ?? "this artist"}`} tracks={inTop} onPlay={(t) => void playTracks(inTop, t)} />
+				</Section>
+			),
+		});
+	sections.push({
+		id: "albums",
+		title: "Albums and singles",
+		content: (
+			<Section id="albums" title="Albums and singles">
+				{albums.isPending ? (
+					<CardGridSkeleton count={6} />
+				) : albums.isError ? (
+					<ErrorState error={albums.error} onRetry={() => void albums.refetch()} />
+				) : !albums.data?.length ? (
+					<EmptyState icon={<Disc3 />} title="No albums found" className="py-8">
+						Spotify didn't return any albums or singles for this artist.
+					</EmptyState>
+				) : (
+					<CardGrid>
+						{albums.data.map((al) => (
+							<MediaCard
+								key={al.id}
+								to={`/album/${al.id}`}
+								images={al.images}
+								title={al.name}
+								subtitle={[al.releaseYear, al.albumType === "single" ? "Single" : al.albumType === "compilation" ? "Compilation" : "Album"].filter(Boolean).join(" · ")}
+								onPlay={() => void playContext(al.uri)}
+							/>
+						))}
+					</CardGrid>
+				)}
+			</Section>
+		),
+	});
 
 	return (
 		<Page title={a?.name ?? "Artist"}>
@@ -94,97 +216,21 @@ export default function Artist() {
 					Play
 				</Button>
 				{a ? (
-					<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(a.uri)}>
-						Open in Spotify
-					</Button>
+					<>
+						<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(a.uri)}>
+							Open in Spotify
+						</Button>
+						<ItemMenu item={{ kind: "artist", id: a.id, name: a.name }} />
+					</>
 				) : null}
+				<div className="sm:ml-auto">
+					<CustomiseButton page="artist" />
+				</div>
 			</div>
 
-			<section aria-label="Your ranking" className="grid grid-cols-1 gap-4 xs:grid-cols-3">
-				{ranks.map((r) => (
-					<StatTile
-						key={r.label}
-						label={`Top tracks rank · ${r.label.toLowerCase()}`}
-						value={r.unknown ? "–" : r.rank ? `#${r.rank}` : "Not ranked"}
-						sub={r.unknown ?? undefined}
-					/>
-				))}
-			</section>
-
-			{history ? (
-				<Section
-					id="history"
-					title={`You and ${a?.name}`}
-					description="From your listening history"
-					action={
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => {
-								const ref = dataset && a ? findEntity(dataset, "artist", a.name) : null;
-								if (ref) openEntity({ ref });
-							}}
-						>
-							All your stats
-						</Button>
-					}
-				>
-					<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
-						<StatTile label="Listening time" value={formatListening(history.ms)} />
-						<StatTile label="Plays" value={formatNumber(history.plays)} />
-						<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among all your artists" />
-						<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
-					</div>
-					<div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-						{history.series.length > 1 ? (
-							<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
-								<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
-							</ChartFrame>
-						) : null}
-						<ChartFrame title="Your most played">
-							<BarList label="Most played tracks" items={history.tracks.map((t) => ({ key: t.name, label: t.name, value: t.plays, display: pluralize(t.plays, "play") }))} />
-						</ChartFrame>
-					</div>
-				</Section>
-			) : dataset === null ? (
-				<div className="card mt-8 flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center">
-					<p className="flex-1 text-sm text-muted">Import your listening history to see how many hours you've spent with this artist, when you first heard them and more.</p>
-					<ButtonLink to="/import" size="sm" variant="outline">
-						Import history
-					</ButtonLink>
-				</div>
-			) : null}
-
-			{inTop.length ? (
-				<Section id="in-top" title="In your top tracks">
-					<TrackList label={`Your top tracks by ${a?.name ?? "this artist"}`} tracks={inTop} onPlay={(t) => void playTracks(inTop, t)} />
-				</Section>
-			) : null}
-
-			<Section id="albums" title="Albums and singles">
-				{albums.isPending ? (
-					<CardGridSkeleton count={6} />
-				) : albums.isError ? (
-					<ErrorState error={albums.error} onRetry={() => void albums.refetch()} />
-				) : !albums.data?.length ? (
-					<EmptyState icon={<Disc3 />} title="No albums found" className="py-8">
-						Spotify didn't return any albums or singles for this artist.
-					</EmptyState>
-				) : (
-					<CardGrid>
-						{albums.data.map((al) => (
-							<MediaCard
-								key={al.id}
-								to={`/album/${al.id}`}
-								images={al.images}
-								title={al.name}
-								subtitle={[al.releaseYear, al.albumType === "single" ? "Single" : al.albumType === "compilation" ? "Compilation" : "Album"].filter(Boolean).join(" · ")}
-								onPlay={() => void playContext(al.uri)}
-							/>
-						))}
-					</CardGrid>
-				)}
-			</Section>
+			<div>
+				<CustomisableSections page="artist" defaults={SECTIONS} sections={sections} />
+			</div>
 		</Page>
 	);
 }

@@ -126,7 +126,18 @@ export function AddToFolderDialog({ playlist, open, onClose }: { playlist: Playl
 }
 
 /** The ⋯ menu on a playlist card: pin, folders, and (inside a folder) remove from it. */
-export function PlaylistCardMenu({ playlist, folder, onAddToFolder }: { playlist: PlaylistLike; folder?: Folder; onAddToFolder: () => void }) {
+export function PlaylistCardMenu({
+	playlist,
+	folder,
+	onAddToFolder,
+	inRow,
+}: {
+	playlist: PlaylistLike;
+	folder?: Folder;
+	onAddToFolder: () => void;
+	/** In a list's row (View options' List) rather than over the artwork: the menu's own look. */
+	inRow?: boolean;
+}) {
 	const shelf = useShelf();
 	const togglePin = usePinToggle();
 	const pinned = shelf.isPinned({ kind: "playlist", id: playlist.id });
@@ -139,10 +150,10 @@ export function PlaylistCardMenu({ playlist, folder, onAddToFolder }: { playlist
 	// hover would turn the white icon invisible on Light (cn() doesn't merge, so it can't be overridden).
 	return (
 		<Menu
-			plain
+			plain={!inRow}
 			label={`More for ${playlist.name}`}
 			items={items}
-			className="inline-grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75 aria-expanded:bg-black/75"
+			className={inRow ? undefined : "inline-grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75 aria-expanded:bg-black/75"}
 		/>
 	);
 }
