@@ -4,9 +4,11 @@
  * else the app asks for, on the user's own rate limits:
  * - one request at a time, at least `gap` (1 s) between starts, only while the window is visible;
  * - at most DAILY_REQUESTS per account in any 24 hours, counted across reloads;
- * - each artist checked again after a day, playlists read again only when they change (or weekly);
- * - a 429 pauses everything for Spotify's Retry-After, and never less than a minute;
- * - three failures in a row stop it until something starts it again;
+ * - one check a day: every artist once, playlists read again only when they change (or weekly);
+ * - a 429 stops it for now. It carries on where it was after a break (BREAKS_MS, or Spotify's
+ *   Retry-After when that's longer), with more time between requests, and after the last break the
+ *   next day: asking again and again only stretches Spotify's limit out;
+ * - three failures in a row stop it for a break, too;
  * - a new session (sign-out, another account, the demo) aborts it.
  *
  * First the sources that cost little (playlists kept on this device or read before, followed and
@@ -15,16 +17,24 @@
  */
 import { AuthError } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
-import type { PacedOptions } from "../spotify/releaseEndpoints";
-import type { Artist, ArtistAlbum, Playlist, PlaylistItem, TimeRange } from "../spotify/types";
+import type { ArtistLatest, PacedOptions } from "../spotify/releaseEndpoints";
+import type { Artist, Playlist, PlaylistItem, TimeRange } from "../spotify/types";
 import { artistsOf, rankArtists, type ArtistCount, type RankedArtist } from "./artists";
 import type { ArtistRecord, Kept, PlaylistRecord, ReleasesDb, ScanStatus } from "./db";
-import { mergeReleases } from "./releases";
+import { isAhead, mergeReleases } from "./releases";
 
 export const DAY = 86_400_000;
 export const DAILY_REQUESTS = 600;
 export const MIN_PAUSE_S = 60;
 export const MAX_FAILURES = 3;
+/**
+ * The breaks a day's check takes when Spotify asks to slow down. A page often can't read how long
+ * Spotify wants it to wait (CORS), so each is longer than the one before; after the last, the
+ * artists left wait for the next day's check, which takes them first.
+ */
+export const BREAKS_MS = [5 * 60_000, 30 * 60_000, 2 * 60 * 60_000];
+/** Each 429 doubles the time between requests, up to this many times `gap`. */
+const MAX_SLOWDOWN = 8;
 /** Playlists read for their artists (those kept on this device aside), and how many of their songs. */
 export const MAX_PLAYLISTS = 40;
 export const PLAYLIST_SONGS = 200;
@@ -35,7 +45,8 @@ const MAX_PAGES = 4;
 const TOP_RANGES: TimeRange[] = ["medium_term", "long_term"];
 
 export interface ScanApi {
-	latest(id: string, options: PacedOptions): Promise<ArtistAlbum[]>;
+	/** `known`: how many albums and singles the artist had when last checked. */
+	latest(id: string, options: PacedOptions, known?: number | null): Promise<ArtistLatest>;
 	playlistsPage(offset: number, options: PacedOptions): Promise<{ items: Playlist[]; more: boolean }>;
 	playlistItemsPage(
 		id: string,
@@ -106,16 +117,21 @@ export class DailyLimit extends Error {
 	}
 }
 
-export type ScanEvent =
-	| { type: "ranked"; artists: RankedArtist[] }
-	| { type: "artist"; record: ArtistRecord }
-	| { type: "paused"; until: number };
+export type ScanEvent = { type: "ranked"; artists: RankedArtist[] } | { type: "artist"; record: ArtistRecord };
 
 export type ScanOutcome =
 	| { kind: "done"; failed: string[] }
 	| { kind: "capped"; until: number; failed: string[] }
+	/** Spotify asked to slow down: it carries on at `until`. */
+	| { kind: "slowed"; until: number; failed: string[] }
 	/** Stopped after failures in a row; `error` is the last. */
 	| { kind: "stopped"; error: unknown; failed: string[] };
+
+/**
+ * "auto": the day's check, or what's left of one cut short. "now": everything again (Check now),
+ * or what's left. "retry": what's left, the artists that couldn't be checked included (Try again).
+ */
+export type ScanMode = "auto" | "now" | "retry";
 
 export interface ScanContext {
 	api: ScanApi;
@@ -129,13 +145,21 @@ export interface ScanContext {
 	env: ScanEnv;
 	/** Time between request starts (ms). */
 	gap: number;
-	/** "now": everything again (Check now). "auto": only what's a day old. */
-	mode: "auto" | "now";
+	mode: ScanMode;
 	report(event: ScanEvent): void;
 }
 
 export const statusOf = (kept: Kept): ScanStatus =>
-	kept.meta.status ?? { finishedAt: null, pausedUntil: 0, checkNowAt: null, failed: [] };
+	kept.meta.status ?? {
+		startedAt: null,
+		finishedAt: null,
+		pausedUntil: 0,
+		resumeAt: 0,
+		breaks: 0,
+		slowdown: 1,
+		checkNowAt: null,
+		failed: [],
+	};
 
 /** Requests sent in the 24 hours up to `now`. */
 export const recentRequests = (kept: Kept, now: number) =>
@@ -146,33 +170,50 @@ const isRateLimit = (err: unknown): err is SpotifyError => err instanceof Spotif
 /** An artist Spotify no longer has: checked, with nothing to show. */
 const isGone = (err: unknown) => err instanceof SpotifyError && err.code === "not_found";
 
-/**
- * Artists last checked before this are due: a day ago, or when Check now was pressed if that check
- * was cut short (a reload, failures in a row), so whatever starts next finishes it.
- */
-export function dueBefore(status: ScanStatus, now: number): number {
-	const asked = status.checkNowAt ?? 0;
-	const unfinished = asked <= now && asked > (status.finishedAt ?? 0);
-	return Math.max(now - DAY, unfinished ? asked : 0);
+/** Whether the last check was cut short, with artists left to check. */
+export const isUnfinished = ({ startedAt, finishedAt }: ScanStatus) =>
+	startedAt !== null && (finishedAt === null || finishedAt < startedAt);
+
+/** Whether the last check started within a day of `now` (and not after it: the clock can go back). */
+const isToday = ({ startedAt }: ScanStatus, now: number) =>
+	startedAt !== null && startedAt <= now && now - startedAt < DAY;
+
+/** Whether a scan would go on with the last check, rather than start one of every artist. */
+export const carriesOn = (status: ScanStatus, mode: ScanMode, now: number) =>
+	isToday(status, now) && (mode !== "now" || isUnfinished(status));
+
+/** Whether there's something to check by itself: a day since the last check started, or one cut short whose break is over. */
+export function isDue(kept: Kept, now: number): boolean {
+	const status = statusOf(kept);
+	if (status.pausedUntil > now) return false;
+	return !isToday(status, now) || (isUnfinished(status) && status.resumeAt <= now);
 }
 
-/** Whether anything is due: the artists ranked a day ago or more, or one of them due or not checked last time. */
-export function isDue(kept: Kept, now: number): boolean {
-	const ranked = kept.meta.ranked;
-	if (!ranked || now - ranked.at >= DAY || ranked.at > now) return true;
-	const status = statusOf(kept);
-	const since = dueBefore(status, now);
-	const checked = new Map(kept.artists.map((a) => [a.id, a.checkedAt]));
-	return ranked.artists.some((a) => {
-		const at = checked.get(a.id);
-		return at === undefined || at < since || at > now || status.failed.includes(a.id);
-	});
+/** The status a scan starts with: the last check's, carried on, or a new one's. */
+function begin(kept: Kept, mode: ScanMode, now: number): ScanStatus {
+	const before = statusOf(kept);
+	const status = { ...before, pausedUntil: 0, resumeAt: 0 };
+	if (carriesOn(before, mode, now)) return status;
+	// Statsify 1.4.0 kept only when each artist was checked: a check it left half done goes on from there.
+	const checked =
+		before.startedAt === null && mode === "auto"
+			? kept.artists.map((a) => a.checkedAt).filter((t) => t > now - DAY && t <= now)
+			: [];
+	return {
+		...status,
+		startedAt: Math.min(now, ...checked),
+		breaks: 0,
+		checkNowAt: mode === "now" ? now : before.checkNowAt,
+	};
 }
 
 export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 	const { api, db, kept, env, signal } = ctx;
-	const status = statusOf(kept);
+	const status = begin(kept, ctx.mode, env.now());
+	/** Artists checked since then are done. */
+	const startedAt = status.startedAt ?? env.now();
 	kept.meta.status = status;
+	await db.putMeta("status", { ...status });
 	let requests = recentRequests(kept, env.now());
 	let lastStart = requests.at(-1) ?? Number.NEGATIVE_INFINITY;
 
@@ -188,13 +229,9 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 				continue;
 			}
 			const now = env.now();
-			if (status.pausedUntil > now) {
-				await env.sleep(status.pausedUntil - now, signal);
-				continue;
-			}
 			requests = requests.filter((t) => t > now - DAY);
 			if (requests.length >= DAILY_REQUESTS) throw new DailyLimit(requests[0] + DAY);
-			const wait = lastStart + ctx.gap - now;
+			const wait = lastStart + ctx.gap * status.slowdown - now;
 			if (wait > 0) {
 				await env.sleep(wait, signal);
 				continue;
@@ -207,54 +244,65 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 		}
 	};
 	const options: PacedOptions = { session: ctx.session, signal, before: turn };
-	/** A request, waiting out any 429 it meets (the next turn waits for the pause). */
+	/** A request. A 429 says for how long nothing may be sent, and spaces out what is sent after that. */
 	const request = async <T>(run: (options: PacedOptions) => Promise<T>): Promise<T> => {
-		for (;;) {
-			try {
-				return await run(options);
-			} catch (err) {
-				if (!isRateLimit(err)) throw err;
+		try {
+			return await run(options);
+		} catch (err) {
+			if (isRateLimit(err)) {
 				status.pausedUntil = env.now() + Math.max(err.retryAfter ?? 0, MIN_PAUSE_S) * 1000;
-				await db.putMeta("status", { ...status });
-				ctx.report({ type: "paused", until: status.pausedUntil });
+				status.slowdown = Math.min(status.slowdown * 2, MAX_SLOWDOWN);
 			}
+			throw err;
 		}
 	};
-	const fatal = (err: unknown) => isCancelled(err) || err instanceof DailyLimit || signal.aborted;
+	const fatal = (err: unknown) => isCancelled(err) || err instanceof DailyLimit || isRateLimit(err) || signal.aborted;
+	/** Stop for now, and carry on after a break; when Spotify asked once too often (`asked`), the next day. */
+	const takeBreak = (asked: boolean) => {
+		const last = BREAKS_MS.length - 1;
+		const next = asked && status.breaks > last ? startedAt + DAY : env.now() + BREAKS_MS[Math.min(status.breaks, last)];
+		status.resumeAt = Math.max(next, status.pausedUntil);
+		status.breaks += 1;
+	};
 
 	const failed: string[] = [];
-	/** Artists the last scan couldn't check: due, however lately they were checked before that. */
-	const again = new Set(status.failed);
+	const failedBefore = new Set(status.failed);
 	let inARow = 0;
-	/** Check every ranked artist that's due, most relevant first. */
+	/**
+	 * Check every ranked artist not checked yet, those checked longest ago first (so the ones a check
+	 * cut short never got to aren't left out again), otherwise the most relevant. Those that failed
+	 * last time come last, or three of them would stop every check at its start.
+	 */
 	const checkArtists = async (ranked: RankedArtist[]): Promise<ScanOutcome | null> => {
 		const records = new Map(kept.artists.map((a) => [a.id, a]));
-		const since = dueBefore(status, env.now());
-		for (const artist of ranked) {
+		const checkedAt = ({ id }: RankedArtist) => records.get(id)?.checkedAt ?? 0;
+		const late = ({ id }: RankedArtist) => Number(failedBefore.has(id));
+		const due = ranked
+			.filter((a) => (checkedAt(a) < startedAt || checkedAt(a) > env.now()) && !failed.includes(a.id))
+			.sort((a, b) => late(a) - late(b) || checkedAt(a) - checkedAt(b));
+		for (const artist of due) {
 			const before = records.get(artist.id);
-			if (before && before.checkedAt >= since && before.checkedAt <= env.now() && !again.has(artist.id)) continue;
-			if (failed.includes(artist.id)) continue;
-			let found: ArtistAlbum[];
+			let found: ArtistLatest;
 			try {
-				found = await request((o) => api.latest(artist.id, o));
+				found = await request((o) => api.latest(artist.id, o, before?.total));
 			} catch (err) {
-				if (err instanceof DailyLimit) return { kind: "capped", until: err.until, failed };
 				if (fatal(err)) throw err;
 				if (!isGone(err)) {
 					failed.push(artist.id);
 					if (++inARow >= MAX_FAILURES) return { kind: "stopped", error: err, failed };
 					continue;
 				}
-				found = [];
+				found = { albums: [], total: null };
 			}
 			inARow = 0;
-			again.delete(artist.id);
 			const now = env.now();
 			const record: ArtistRecord = {
 				id: artist.id,
 				name: artist.name,
 				checkedAt: now,
-				releases: mergeReleases(before?.releases ?? [], found, now, !before),
+				releases: mergeReleases(before?.releases ?? [], found.albums, now, !before),
+				// One listed ahead of its day isn't kept yet: the next check must look again, though the total is the same.
+				total: found.albums.some((a) => isAhead(a, now)) ? null : found.total,
 			};
 			records.set(record.id, record);
 			kept.artists = [...records.values()];
@@ -265,15 +313,13 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 	};
 
 	try {
-		const now = env.now();
-		const fresh =
-			kept.meta.ranked && now - kept.meta.ranked.at < DAY && kept.meta.ranked.at <= now && ctx.mode === "auto";
+		const list = kept.meta.ranked;
 		let outcome: ScanOutcome | null = null;
-		if (fresh && kept.meta.ranked) {
-			outcome = await checkArtists(kept.meta.ranked.artists);
+		if (list && list.at >= startedAt && list.at <= env.now()) {
+			outcome = await checkArtists(list.artists);
 		} else {
-			const sources = new Sources(ctx, request, fatal);
-			/** `complete`: every source was gathered, so the list holds for a day. */
+			const sources = new Sources(ctx, startedAt, request, fatal);
+			/** `complete`: every source was gathered, so the list holds for the rest of this check. */
 			const keep = async (artists: RankedArtist[], complete: boolean) => {
 				kept.meta.ranked = { at: complete ? env.now() : 0, artists };
 				await db.putMeta("ranked", kept.meta.ranked);
@@ -290,22 +336,31 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 				if (added) outcome = await checkArtists(ranked);
 			}
 		}
+		status.failed = failed;
 		if (outcome) {
-			status.failed = outcome.failed;
+			takeBreak(false);
 			return outcome;
 		}
 		status.finishedAt = env.now();
-		status.failed = failed;
+		if (!status.breaks) status.slowdown = Math.max(1, status.slowdown / 2);
 		return { kind: "done", failed };
 	} catch (err) {
-		if (err instanceof DailyLimit) return { kind: "capped", until: err.until, failed };
+		if (isCancelled(err) || signal.aborted) throw err;
+		status.failed = failed;
+		if (err instanceof DailyLimit) {
+			status.resumeAt = err.until;
+			return { kind: "capped", until: err.until, failed };
+		}
+		const slowed = isRateLimit(err);
+		takeBreak(slowed);
+		if (slowed) return { kind: "slowed", until: status.resumeAt, failed };
 		throw err;
 	} finally {
 		if (!signal.aborted) await db.putMeta("status", { ...status });
 	}
 }
 
-/** The artists' sources, gathered once per scan. */
+/** The artists' sources, gathered once per check. */
 class Sources {
 	private kept: { id: string; artists: ArtistCount[] }[] = [];
 	private read = new Map<string, PlaylistRecord>();
@@ -316,6 +371,7 @@ class Sources {
 
 	constructor(
 		private ctx: ScanContext,
+		private startedAt: number,
 		private request: <T>(run: (options: PacedOptions) => Promise<T>) => Promise<T>,
 		private fatal: (err: unknown) => boolean,
 	) {
@@ -337,6 +393,13 @@ class Sources {
 		const { api } = this.ctx;
 		const cached = api.cached();
 		this.kept = await api.keptPlaylists().catch(() => []);
+		const { lists } = this.ctx.kept;
+		if (lists?.check === this.startedAt) {
+			this.followed = lists.followed;
+			this.top = lists.top;
+			this.mine = lists.mine;
+			return;
+		}
 		this.followed =
 			cached.followed ??
 			(await this.attempt(async () => {
@@ -377,6 +440,8 @@ class Sources {
 			this.errors.length
 		)
 			throw this.errors[0];
+		if (!this.errors.length)
+			this.ctx.kept.lists = { check: this.startedAt, followed: this.followed, top: this.top, mine: this.mine };
 	}
 
 	/** The playlists to read: the user's own and collaborative ones not kept on this device. */
@@ -401,7 +466,8 @@ class Sources {
 		const ids = new Set(wanted.map((p) => p.id));
 		const drop = [...this.read.keys()].filter((id) => !ids.has(id));
 		for (const id of drop) this.read.delete(id);
-		const fresh: PlaylistRecord[] = [];
+		if (drop.length) await db.putPlaylists([], drop);
+		let changed = drop.length > 0;
 		for (const p of wanted) {
 			const before = this.read.get(p.id);
 			if (before && p.snapshotId && before.snapshot === p.snapshotId && env.now() - before.readAt < PLAYLIST_REREAD)
@@ -418,11 +484,13 @@ class Sources {
 			if (!items) continue;
 			const record: PlaylistRecord = { id: p.id, snapshot: p.snapshotId, readAt: env.now(), artists: artistsOf(items) };
 			this.read.set(p.id, record);
-			fresh.push(record);
+			changed = true;
+			// Kept one by one: a check cut short here doesn't read them all again.
+			this.ctx.kept.playlists = [...this.read.values()];
+			await db.putPlaylists([record], []);
 		}
 		this.ctx.kept.playlists = [...this.read.values()];
-		await db.putPlaylists(fresh, drop);
-		return fresh.length > 0 || drop.length > 0;
+		return changed;
 	}
 
 	rank(): RankedArtist[] {

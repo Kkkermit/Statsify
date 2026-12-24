@@ -1,6 +1,6 @@
 /**
  * New releases as the page and the widget show them: what's kept for the account, how the scan is
- * getting on, and starting it when what's kept is a day old (or on Check now). One scan at a time,
+ * getting on, and starting it once a day (or on Check now). One scan at a time,
  * in this tab and, through a Web Lock, across tabs. A new session stops it and starts afresh.
  */
 import { useEffect, useState } from "react";
@@ -16,15 +16,16 @@ import { getReleasesPrefs } from "../settings/pageOptions";
 import { countUnseen, dedupe, visibleReleases, type Release } from "./releases";
 import {
 	browserEnv,
+	carriesOn,
 	DAILY_REQUESTS,
 	DAY,
-	dueBefore,
 	isDue,
+	isUnfinished,
 	recentRequests,
 	runScan,
 	statusOf,
 	type ScanApi,
-	type ScanEvent,
+	type ScanMode,
 } from "./scan";
 import { markSeen, seenAt } from "./seen";
 import { useReleasesSummary } from "./summary";
@@ -44,10 +45,14 @@ export interface ReleasesView {
 	/** Of `artists`, those checked at least once. */
 	checked: number;
 	checkedAt: number | null;
+	/** The last check was cut short: there are artists it hasn't got to. */
+	unfinished: boolean;
 	/** The scan running, with the artists checked so far of those to check. */
 	progress: { done: number; of: number } | null;
-	/** Spotify asked to slow down: the scan carries on then. */
+	/** Spotify asked to slow down: nothing can be checked before then, Check now included. */
 	pausedUntil: number | null;
+	/** The same, for the check it cut short: when that carries on by itself. */
+	resumeAt: number | null;
 	/** The day's requests are spent: the next scan can start then. */
 	cappedUntil: number | null;
 	/** Artists the last scan couldn't check. */
@@ -66,8 +71,10 @@ const INITIAL: ReleasesView = {
 	artists: 0,
 	checked: 0,
 	checkedAt: null,
+	unfinished: false,
 	progress: null,
 	pausedUntil: null,
+	resumeAt: null,
 	cappedUntil: null,
 	failed: 0,
 	stopped: null,
@@ -83,10 +90,8 @@ interface Current {
 	db: ReleasesDb;
 	kept: Kept;
 	scan: AbortController | null;
-	/** Artists checked since then count as done in the running scan... */
-	freshSince: number;
-	/** ...and those the last one couldn't check, only once this one has (it started then). */
-	startedAt: number;
+	/** Carries on with a check cut short, once its break is over. */
+	timer?: ReturnType<typeof setTimeout>;
 }
 
 let current: Current | null = null;
@@ -121,6 +126,10 @@ function publish(patch: Partial<ReleasesView> = {}): void {
 	const releases = dedupe(c.kept.artists.flatMap((a) => (!shown || shown.has(a.id) ? a.releases : [])));
 	const artists = ranked?.artists ?? [];
 	const failed = new Set(status.failed);
+	const unfinished = isUnfinished(status);
+	const waiting = !c.scan && unfinished && status.resumeAt > now;
+	const requests = recentRequests(c.kept, now);
+	const capped = !c.scan && requests.length >= DAILY_REQUESTS && (unfinished || isDue(c.kept, now));
 	const view = useReleasesView.getState();
 	useReleasesView.setState({
 		account: c.account,
@@ -129,16 +138,17 @@ function publish(patch: Partial<ReleasesView> = {}): void {
 		artists: artists.length,
 		checked: artists.filter((a) => records.has(a.id) && !failed.has(a.id)).length,
 		checkedAt: status.finishedAt,
+		unfinished,
 		progress:
 			view.progress && c.scan
 				? {
-						done: artists.filter(
-							(a) => (records.get(a.id)?.checkedAt ?? -1) >= (failed.has(a.id) ? c.startedAt : c.freshSince),
-						).length,
+						done: artists.filter((a) => (records.get(a.id)?.checkedAt ?? -1) >= (status.startedAt ?? now)).length,
 						of: artists.length,
 					}
 				: view.progress,
 		pausedUntil: status.pausedUntil > now ? status.pausedUntil : null,
+		resumeAt: waiting && status.pausedUntil > 0 ? status.resumeAt : null,
+		cappedUntil: capped ? requests[0] + DAY : null,
 		failed: status.failed.length,
 		checkNowAt: status.checkNowAt,
 		...patch,
@@ -148,6 +158,7 @@ function publish(patch: Partial<ReleasesView> = {}): void {
 
 function reset(): void {
 	current?.scan?.abort(new AuthError("Session changed", "cancelled"));
+	clearTimeout(current?.timer);
 	current = null;
 	opening = null;
 	useReleasesView.setState(INITIAL);
@@ -168,12 +179,13 @@ function open(account: string): Promise<Current | null> {
 	if (opening?.account === account) return opening.promise;
 	// Spotify said the sign-in is another account than last time: the old one's scan stops here.
 	current?.scan?.abort(new AuthError("Account changed", "cancelled"));
+	clearTimeout(current?.timer);
 	const session = currentSession();
 	const promise = (async () => {
 		const db = await openReleasesDb(account, session);
 		const kept = await db.read().catch((): Kept => ({ artists: [], playlists: [], meta: {} }));
 		if (currentSession() !== session || releasesAccount() !== account) return null;
-		current = { account, session, db, kept, scan: null, freshSince: 0, startedAt: 0 };
+		current = { account, session, db, kept, scan: null };
 		publish();
 		return current;
 	})();
@@ -244,45 +256,72 @@ function alone<T>(account: string, scan: () => Promise<T>): Promise<T | "busy"> 
 	return locks.request(lockOf(account), { ifAvailable: true }, (lock) => (lock ? scan() : "busy"));
 }
 
-export type RefreshResult = "started" | "fresh" | "busy" | "elsewhere" | "cooldown" | "capped";
+/**
+ * Carry on by itself with a check cut short, once its break is over: while the page is open (it
+ * says when) or the daily check is on. After a restart, whatever checks next does.
+ */
+function carryOnLater(c: Current): void {
+	clearTimeout(c.timer);
+	const status = statusOf(c.kept);
+	const wait = status.resumeAt - Date.now();
+	if (!isUnfinished(status) || wait <= 0) return;
+	c.timer = setTimeout(
+		() => {
+			if (current === c && (viewers > 0 || getReleasesPrefs().background)) void refreshReleases(c.account);
+		},
+		// A longer wait than a timer can hold would end at once.
+		Math.min(wait, DAY),
+	);
+}
+
+/** What another tab has checked since this one read what's kept. */
+async function readAgain(c: Current): Promise<void> {
+	const kept = await c.db.read().catch(() => null);
+	// Older than what this tab has done: its writes failed (no space left).
+	if (!kept || (statusOf(kept).startedAt ?? 0) < (statusOf(c.kept).startedAt ?? 0)) return;
+	if (!c.scan) c.kept = { ...kept, lists: c.kept.lists };
+}
+
+export type RefreshResult = "started" | "fresh" | "busy" | "elsewhere" | "cooldown" | "capped" | "paused";
 
 /**
- * Check for new releases: "auto" when what's kept is a day old, "now" for everything again
- * (once per CHECK_NOW_COOLDOWN). Resolves when the scan has started, or with why it hasn't.
+ * Check for new releases: "auto" once a day, "now" for everything again (once per
+ * CHECK_NOW_COOLDOWN), "retry" for the artists that couldn't be checked. All of them carry on with
+ * a check cut short instead. Resolves when the scan has started, or with why it hasn't.
  */
-export async function refreshReleases(account: string, mode: "auto" | "now" = "auto"): Promise<RefreshResult> {
+export async function refreshReleases(account: string, mode: ScanMode = "auto"): Promise<RefreshResult> {
 	const c = await open(account);
-	const elsewhere = mode === "now" && (await scannedElsewhere(account));
+	const elsewhere = mode !== "auto" && (await scannedElsewhere(account));
+	if (c && mode === "auto" && !c.scan && isDue(c.kept, Date.now())) await readAgain(c);
 	if (!c || c !== current || c.scan) return "busy";
 	// Before Check now counts as pressed: it would check nothing and still wait out the cooldown.
 	if (elsewhere) return "elsewhere";
 	const now = Date.now();
 	const status = statusOf(c.kept);
+	if (mode === "auto" && !isDue(c.kept, now)) {
+		publish();
+		carryOnLater(c);
+		return "fresh";
+	}
+	if (status.pausedUntil > now) return "paused";
 	if (
 		mode === "now" &&
+		!carriesOn(status, mode, now) &&
 		status.checkNowAt !== null &&
 		status.checkNowAt <= now &&
 		now - status.checkNowAt < CHECK_NOW_COOLDOWN
 	)
 		return "cooldown";
-	if (mode === "auto" && !isDue(c.kept, now)) return "fresh";
-	const requests = recentRequests(c.kept, now);
-	if (requests.length >= DAILY_REQUESTS) {
-		publish({ cappedUntil: requests[0] + DAY });
+	if (recentRequests(c.kept, now).length >= DAILY_REQUESTS) {
+		publish();
 		return "capped";
 	}
-	if (mode === "now") {
-		status.checkNowAt = now;
-		c.kept.meta.status = status;
-		await c.db.putMeta("status", { ...status });
-	}
+	clearTimeout(c.timer);
 	const abort = new AbortController();
 	c.scan = abort;
-	c.freshSince = dueBefore(statusOf(c.kept), now);
-	c.startedAt = now;
-	publish({ progress: { done: 0, of: 0 }, cappedUntil: null, stopped: null, error: null });
-	const report = (event: ScanEvent) => {
-		if (current === c) publish(event.type === "paused" ? { pausedUntil: event.until } : {});
+	publish({ progress: { done: 0, of: 0 }, stopped: null, error: null });
+	const report = () => {
+		if (current === c) publish();
 	};
 	const me =
 		account === "demo" ? (queryClient.getQueryData<User>(["demo", "me"])?.id ?? null) : account.slice("user:".length);
@@ -307,20 +346,20 @@ export async function refreshReleases(account: string, mode: "auto" | "now" = "a
 				// Another tab is scanning: show what it has kept so far.
 				c.kept = await c.db.read().catch(() => c.kept);
 				publish({ progress: null });
-			} else if (outcome.kind === "capped") publish({ progress: null, cappedUntil: outcome.until });
-			else if (outcome.kind === "stopped") publish({ progress: null, stopped: outcome.error });
-			else publish({ progress: null });
+			} else publish({ progress: null, stopped: outcome.kind === "stopped" ? outcome.error : null });
+			carryOnLater(c);
 		},
 		(err: unknown) => {
 			if (current !== c) return;
 			c.scan = null;
 			publish({ progress: null, error: err instanceof AuthError && err.code === "cancelled" ? null : err });
+			carryOnLater(c);
 		},
 	);
 	return "started";
 }
 
-/** The view for the account signed in; using it checks for new releases when what's kept is a day old. */
+/** The view for the account signed in; using it checks for new releases, once a day. */
 export function useReleases(): ReleasesView {
 	const account = useAuth((s) => releasesAccount(s));
 	const visible = usePageVisible();

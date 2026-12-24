@@ -12,7 +12,7 @@
 import { openDB, type IDBPDatabase } from "idb";
 import { isItemId } from "../settings/layout";
 import { currentSession } from "../spotify/auth";
-import type { ArtistRef, SpotifyImage } from "../spotify/types";
+import type { Artist, ArtistRef, Playlist, SpotifyImage } from "../spotify/types";
 import type { ArtistCount, RankedArtist } from "./artists";
 import type { Release } from "./releases";
 
@@ -26,6 +26,8 @@ export interface ArtistRecord {
 	name: string;
 	checkedAt: number;
 	releases: Release[];
+	/** How many albums and singles the artist had then, when Spotify said: the same number means nothing new. */
+	total?: number | null;
 }
 
 export interface PlaylistRecord {
@@ -37,10 +39,18 @@ export interface PlaylistRecord {
 }
 
 export interface ScanStatus {
-	/** When the last scan finished checking every artist it could. */
+	/** When the last check started, across the scans it took: artists checked since then are done. */
+	startedAt: number | null;
+	/** When a check last got through every artist it could; before `startedAt`, that one was cut short. */
 	finishedAt: number | null;
 	/** Spotify asked to slow down: nothing is sent before then. */
 	pausedUntil: number;
+	/** When a check cut short carries on by itself. */
+	resumeAt: number;
+	/** The breaks it has taken so far. */
+	breaks: number;
+	/** The time between requests, as a multiple of the usual: Spotify's refusals stretch it. */
+	slowdown: number;
 	/** The last "Check now". */
 	checkNowAt: number | null;
 	/** Artists the last scan couldn't check. */
@@ -58,6 +68,13 @@ export interface Kept {
 	artists: ArtistRecord[];
 	playlists: PlaylistRecord[];
 	meta: Partial<Meta>;
+	/** The lists read for the check started at `check`, which needn't ask again after a break. In memory only. */
+	lists?: {
+		check: number;
+		followed: Pick<Artist, "id" | "name">[];
+		top: Pick<Artist, "id" | "name">[];
+		mine: Playlist[] | null;
+	};
 }
 
 export interface ReleasesDb {
@@ -114,7 +131,13 @@ function isRelease(v: unknown): v is Release {
 function artistRecord(v: unknown): ArtistRecord | null {
 	const r = v as Partial<ArtistRecord> | null;
 	if (!r || !isItemId(r.id) || !isText(r.name, 300) || !isTime(r.checkedAt) || !Array.isArray(r.releases)) return null;
-	return { id: r.id, name: r.name, checkedAt: r.checkedAt, releases: r.releases.filter(isRelease).slice(0, 50) };
+	return {
+		id: r.id,
+		name: r.name,
+		checkedAt: r.checkedAt,
+		releases: r.releases.filter(isRelease).slice(0, 50),
+		...(isCount(r.total) ? { total: r.total } : {}),
+	};
 }
 
 const isArtistCount = (v: unknown): v is ArtistCount =>
@@ -151,8 +174,12 @@ export function sanitizeMeta(raw: Partial<Record<keyof Meta, unknown>>): Partial
 	const status = raw.status as Partial<ScanStatus> | undefined;
 	if (status && typeof status === "object") {
 		meta.status = {
+			startedAt: isTime(status.startedAt) ? status.startedAt : null,
 			finishedAt: isTime(status.finishedAt) ? status.finishedAt : null,
 			pausedUntil: isTime(status.pausedUntil) ? status.pausedUntil : 0,
+			resumeAt: isTime(status.resumeAt) ? status.resumeAt : 0,
+			breaks: isCount(status.breaks) ? status.breaks : 0,
+			slowdown: isTime(status.slowdown) ? Math.min(Math.max(status.slowdown, 1), 8) : 1,
 			checkNowAt: isTime(status.checkNowAt) ? status.checkNowAt : null,
 			failed: Array.isArray(status.failed) ? status.failed.filter(isItemId).slice(0, 500) : [],
 		};

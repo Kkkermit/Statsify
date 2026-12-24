@@ -5,7 +5,7 @@ import { daysAgo, mockSpotify, release } from "./mock-spotify";
 /**
  * New releases: albums and singles from the user's artists, in the demo and against the fake
  * Spotify, where the scan's pace is what's tested: one request at a time, a second apart, none
- * while hidden, none again within a day, a long wait after a 429.
+ * while hidden, none again within a day, a break after a 429.
  */
 
 const main = (page: Page) => page.locator("#main");
@@ -158,24 +158,38 @@ test.describe("against Spotify", () => {
 		await expect(main(page).getByText("Checked all 6 artists")).toBeVisible({ timeout: 30_000 });
 	});
 
-	test("waits as long as Spotify asks after a 429, and says when it carries on", async ({ page }) => {
+	test("takes a break after a 429, says when it carries on, and leaves Check now working", async ({ page }) => {
 		await page.clock.install();
 		const log = await mockSpotify(page, {
 			...SMALL,
-			releases: { ...SMALL.releases, status: 429, retryAfter: 120, times: 1 },
+			releases: { ...SMALL.releases, status: 429, retryAfter: 120, times: 2 },
 		});
 		await page.goto("/releases");
-		await expect(main(page).getByText(/Spotify asked Statsify to slow down, so checking carries on at \d/)).toBeVisible(
-			{ timeout: 20_000 },
-		);
+		const slowed = main(page).getByText(/Spotify asked Statsify to slow down, so checking carries on at \d/);
+		await expect(slowed).toBeVisible({ timeout: 20_000 });
 		expect(log.artistAlbums).toHaveLength(1);
-		await page.clock.runFor(60_000);
+		const checkNow = main(page).getByRole("button", { name: "Check now" });
+		await expect(checkNow).toBeEnabled();
+		await checkNow.click();
+		await expect(page.getByText(/You can check again at \d/)).toBeVisible();
+		// Nothing goes out meanwhile, a reload included.
+		await page.clock.runFor(4 * 60_000);
+		await page.reload();
+		await expect(slowed).toBeVisible({ timeout: 20_000 });
 		await page.waitForTimeout(1_500);
 		expect(log.artistAlbums).toHaveLength(1);
-		await page.clock.runFor(61_000);
+		// After the break it carries on by itself, and is refused again: a longer break.
+		await page.clock.runFor(2 * 60_000);
+		await expect.poll(() => log.artistAlbums.length).toBe(2);
+		await expect(slowed).toBeVisible();
+		await page.clock.runFor(5 * 60_000);
+		await page.waitForTimeout(1_000);
+		expect(log.artistAlbums).toHaveLength(2);
+		// Spotify's own two minutes are over: Check now needn't wait for the break to end.
+		await checkNow.click();
+		await page.clock.runFor(60_000);
 		await expect(main(page).getByText("Checked all 3 artists")).toBeVisible({ timeout: 30_000 });
 		await expect(main(page).getByText(/slow down/)).toHaveCount(0);
-		expect(log.artistAlbums[1].at - log.artistAlbums[0].at).toBeGreaterThan(0);
 	});
 
 	test("keeps to the day's allowance, counted from what earlier visits sent, and says when it carries on", async ({

@@ -605,19 +605,29 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
 - **Requests** (`spotify/releaseEndpoints.ts`, apart from `endpoints.ts` so start-up doesn't
   carry them): one page each, `before` running right before it goes out. `getArtistLatest` asks
   `/artists/{id}/albums?include_groups=album,single&limit=10` (5 once 10 is refused) and, only when
-  that page holds no single and there are more, once more for singles.
+  that page holds no single, there are more, and their `total` isn't what it was at the artist's
+  last check, once more for singles.
 - **Pacing** (`scan.ts`, tested with fake timers): one request at a time, at least a second
   apart, only while the window is visible, the client's retries of a failed one included
   (`beforeRetry`); at most 600 per account in any 24 hours (the times are
-  kept, so reloads count); each artist again after a day; a 429 pauses everything for
-  max(Retry-After, 60 s) (`retryRateLimit: false` makes the client fail at once instead of waiting
-  itself); three failures in a row stop it; a new session aborts it. The cheap sources and their
-  artists come first, so results show in seconds, then the playlists not read yet. One scan at a
-  time across tabs (a Web Lock per account). The demo isn't paced: its answers cost nothing.
-- **When:** when the page or widget is on screen and what's kept is a day old, a Check now was cut
-  short (a reload, failures in a row) or an artist couldn't be checked last time (`isDue`, which
-  Try again relies on too); on Check now
-  (everything again, a 15-minute cool-down); and in the background at an idle moment two minutes
+  kept, so reloads count). The cheap sources and their artists come first, so results show in
+  seconds, then the playlists not read yet (each kept as it's read). One scan at a
+  time across tabs (a Web Lock per account); a new session aborts it. The demo isn't paced: its
+  answers cost nothing.
+- **One check a day:** `status.startedAt` is when the check started; the artists checked since are
+  done, whichever scans did them, and the next check is due a day after it. A 429 ends the scan
+  (`retryRateLimit: false` makes the client fail at once instead of waiting itself) and doubles the
+  time between requests (up to 8 times; halved after a check without a break). The check carries on
+  by itself at `resumeAt`: after 5 minutes, then 30, then 2 hours (`BREAKS_MS`), or Spotify's
+  Retry-After when that's longer, and after the third break the next day, with the artists it never
+  got to first. Never ask again on a short timer: Retry-After usually can't be read (CORS), and
+  asking only stretches the limit out. Three failures in a row, or nothing to go on, take the same
+  breaks. Artists that failed one by one wait for Try again or the next day, and come last then.
+- **When** (`isDue`): when the page or widget is on screen and a day has passed or a check cut short
+  is due to carry on (a reload cut it short: at once); on Check now
+  (everything again, a 15-minute cool-down; or the rest of a check cut short, once `pausedUntil`,
+  Spotify's own wait of a minute or more, is over); on Try again; and in the background at an idle
+  moment two minutes
   after start-up or a new session, then hourly, only for an account that has opened New releases
   (`ss.releases-seen` has it) and while "Check once a day" is on.
 - **New** (`releases.ts`): an album or a single (EPs are singles), out by today, dated to the day

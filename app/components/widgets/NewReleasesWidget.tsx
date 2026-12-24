@@ -10,7 +10,7 @@ import type { WidgetProps } from "./registry";
 
 /**
  * The newest releases from the user's artists: the latest few of the period and kinds chosen on the
- * New releases page. Showing it checks for new ones when what's kept is a day old, as the page does.
+ * New releases page. Showing it checks for new ones once a day, as the page does.
  */
 export function NewReleasesWidget({ widget, options }: WidgetProps) {
 	const { rows = 6 } = options;
@@ -22,10 +22,16 @@ export function NewReleasesWidget({ widget, options }: WidgetProps) {
 	let body;
 	if (!view.ready || (!shown.length && view.progress)) body = <SkeletonRows rows={Math.min(rows, 4)} />;
 	else if (view.error && !view.releases.length)
-		body = <ErrorState error={view.error} onRetry={() => view.account && void refreshReleases(view.account)} />;
+		body = (
+			<ErrorState error={view.error} onRetry={() => view.account && void refreshReleases(view.account, "retry")} />
+		);
 	else if (!shown.length)
 		body = (
-			<p className="card p-5 text-sm text-muted">Nothing new from your artists in the last {pluralize(days, "day")}.</p>
+			<p className="card p-5 text-sm text-muted">
+				{view.unfinished
+					? `Nothing new so far, with ${view.checked} of your ${pluralize(view.artists, "artist")} checked.`
+					: `Nothing new from your artists in the last ${pluralize(days, "day")}.`}
+			</p>
 		);
 	else
 		body = (

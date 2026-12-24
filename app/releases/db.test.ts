@@ -18,7 +18,7 @@ const release: Release = {
 	tracks: 10,
 	foundAt: 1,
 };
-const record: ArtistRecord = { id: "a1", name: "Artist", checkedAt: 1000, releases: [release] };
+const record: ArtistRecord = { id: "a1", name: "Artist", checkedAt: 1000, releases: [release], total: 12 };
 
 afterEach(async () => {
 	await closeReleasesDbForTests();
@@ -83,14 +83,35 @@ describe("what New releases keeps", () => {
 		);
 		await d.put("meta", { at: 5, artists: [{ id: "a1", name: "Artist", score: 3 }, { id: "a2" }] }, "ranked");
 		await d.put("meta", "not a list", "requests");
-		await d.put("meta", { finishedAt: "soon", pausedUntil: -1, checkNowAt: 7, failed: ["a1", 5] }, "status");
+		await d.put(
+			"meta",
+			{
+				startedAt: 6,
+				finishedAt: "soon",
+				pausedUntil: -1,
+				breaks: 1.5,
+				slowdown: 1000,
+				checkNowAt: 7,
+				failed: ["a1", 5],
+			},
+			"status",
+		);
 		d.close();
 		const kept = await (await openReleasesDb("user:me", currentSession())).read();
 		expect(kept.artists).toEqual([record]);
 		expect(kept.playlists).toEqual([{ id: "p1", snapshot: "s", readAt: 5, artists: [["a1", "Artist", 3]] }]);
 		expect(kept.meta).toEqual({
 			ranked: { at: 5, artists: [{ id: "a1", name: "Artist", score: 3 }] },
-			status: { finishedAt: null, pausedUntil: 0, checkNowAt: 7, failed: ["a1"] },
+			status: {
+				startedAt: 6,
+				finishedAt: null,
+				pausedUntil: 0,
+				resumeAt: 0,
+				breaks: 0,
+				slowdown: 8,
+				checkNowAt: 7,
+				failed: ["a1"],
+			},
 		});
 		expect(sanitizeMeta({ requests: [3, "x", 1, Number.NaN] })).toEqual({ requests: [1, 3] });
 	});

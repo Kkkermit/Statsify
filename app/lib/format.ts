@@ -138,6 +138,14 @@ export function formatTime(date: Date | number): string {
 	return formatDate(date, { hour: "numeric", minute: "2-digit" });
 }
 
+/** A time to come: "at 3:42 PM", "tomorrow at 9:15 AM", or further off "on Saturday, 9:15 AM". */
+export function formatWhen(t: number, now = Date.now()): string {
+	const day = (x: number) => new Date(x).toDateString();
+	if (day(t) === day(now)) return `at ${formatTime(t)}`;
+	if (day(t) === day(new Date(now).setDate(new Date(now).getDate() + 1))) return `tomorrow at ${formatTime(t)}`;
+	return `on ${formatDate(t, { weekday: "long", hour: "numeric", minute: "2-digit" })}`;
+}
+
 export function dayLabel(date: Date, now = Date.now()): string {
 	const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 	const diff = Math.round((startOfDay(new Date(now)) - startOfDay(date)) / 86400000);
