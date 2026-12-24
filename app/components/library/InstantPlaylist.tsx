@@ -17,18 +17,10 @@ const INSTANT_PLAYLIST_MAX = 100;
 const isTrackUri = (uri: string | null | undefined): uri is string => typeof uri === "string" && /^spotify:track:[A-Za-z0-9]+$/.test(uri);
 
 /**
- * Saves still running, by playlist name and songs. A save outlives the page that started it (on
- * a slow connection you can leave and come back while it runs), and coming back must not offer
- * to save the same playlist a second time.
+ * Lists saved, or being saved, since Statsify opened: a save outlives the page that started it, and
+ * pressing Save again, there or on coming back, mustn't make the same playlist twice unasked.
  */
-const useSaving = create<{ keys: Record<string, true> }>(() => ({ keys: {} }));
-const setSaving = (key: string, on: boolean) =>
-	useSaving.setState((s) => {
-		const keys = { ...s.keys };
-		if (on) keys[key] = true;
-		else delete keys[key];
-		return { keys };
-	});
+const useSaves = create<Record<string, "saving" | "saved" | undefined>>(() => ({}));
 
 /**
  * Turn a list from your stats into music: play it now, or save it as a private playlist in your
@@ -41,13 +33,21 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 	// Unique, playable songs only (history can hold the same song twice, or none with a link).
 	const tracks = useMemo(() => [...new Set(uris.filter(isTrackUri))].slice(0, INSTANT_PLAYLIST_MAX), [uris]);
 	const none = tracks.length === 0;
-	const key = `${playlistName}\n${tracks.join(" ")}`;
-	const saving = useSaving((s) => Boolean(s.keys[key]));
+	const key = `${currentSession()}\n${playlistName}\n${tracks.join(" ")}`;
+	const saving = useSaves((s) => s[key]) === "saving";
 
-	const save = async () => {
-		if (useSaving.getState().keys[key]) return;
+	const save = async (again = false) => {
+		const state = useSaves.getState()[key];
+		if (state === "saving") return;
+		if (state === "saved" && !again) {
+			toast(`“${playlistName}” is already saved`, {
+				description: "Your Spotify library has a playlist of these songs.",
+				action: { label: "Save again", run: () => void save(true) },
+			});
+			return;
+		}
 		if (!ensureScopes([PLAYLIST_SCOPE], "playlists")) return;
-		setSaving(key, true);
+		useSaves.setState({ [key]: "saving" });
 		let created: { id: string; name: string } | null = null;
 		// The songs come from this session's history: if another account signs in meanwhile (in
 		// another tab), stop rather than make the playlist in that account.
@@ -60,6 +60,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 			if (stale()) return;
 			await api.addPlaylistItems(created.id, tracks);
 			if (stale()) return;
+			useSaves.setState({ [key]: "saved" });
 			const { id, name } = created;
 			toast(`Saved “${name}” to your Spotify`, { tone: "success", description: `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}, private`, action: { label: "Open", run: () => navigate(`/playlist/${id}`) } });
 		} catch (err) {
@@ -75,7 +76,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 				});
 			}
 		} finally {
-			setSaving(key, false);
+			if (useSaves.getState()[key] === "saving") useSaves.setState({ [key]: state });
 			if (created && !stale()) void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[1] === "playlists" });
 		}
 	};
@@ -102,9 +103,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 				aria-busy={saving || undefined}
 				className="aria-disabled:cursor-wait aria-disabled:opacity-50"
 				data-tip={`Save as a private playlist, “${playlistName}”`}
-				onClick={() => {
-					if (!saving) void save();
-				}}
+				onClick={() => void save()}
 			>
 				{saving ? "Saving…" : "Save to Spotify"}
 				<span className="sr-only">: {title.toLowerCase()}</span>

@@ -1,5 +1,5 @@
 import { ChevronLeft, Disc3, Folder as FolderIcon, FolderPlus, Heart, ListMusic, Mic2, Pencil, Pin, PinOff, Play, Search, Shuffle, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { AddToFolderDialog, FolderNameDialog, PlaylistCardMenu } from "../components/library/PlaylistFolders";
@@ -16,7 +16,7 @@ import { formatDate, formatNumber, pluralize } from "../lib/format";
 import { useBackState } from "../lib/backState";
 import { useDebounced } from "../lib/hooks";
 import { toast } from "../lib/notify";
-import { matchesTrack } from "../lib/search";
+import { matchesText, matchesTrack } from "../lib/search";
 import { shuffled } from "../lib/shuffle";
 import { useShelf, type Folder } from "../library/shelf";
 import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
@@ -46,6 +46,21 @@ export default function Library() {
 	const requested = params.get("tab");
 	const tab: Tab = isTab(requested) ? requested : "playlists";
 	const setTab = (t: Tab) => setParams(t === "playlists" ? {} : { tab: t }, { replace: true });
+
+	// A folder is the same page with another address, so the app shell moves no focus as it opens or
+	// closes, and the link pressed goes with its list. A tab pressed here keeps focus.
+	const folder = params.get("folder");
+	const shown = useRef(folder);
+	useEffect(() => {
+		if (shown.current === folder) return;
+		shown.current = folder;
+		if (document.activeElement?.parentElement?.closest("main")) return;
+		(
+			document.querySelector<HTMLElement>("[data-folder-heading]") ??
+			document.querySelector<HTMLElement>("[data-page-heading]")
+		)?.focus({ preventScroll: true });
+	}, [folder]);
+
 	return (
 		<Page title="Library">
 			<PageHeader
@@ -59,7 +74,7 @@ export default function Library() {
 				}
 			/>
 			{/* Keyed by folder: a search in the library must not hide what's in the folder opened from it. */}
-			{tab === "playlists" ? <Playlists key={params.get("folder")} sort={sort} onSort={setSort} owner={owner} onOwner={setOwner} /> : tab === "liked" ? <Liked /> : tab === "albums" ? <Albums /> : <Artists />}
+			{tab === "playlists" ? <Playlists key={folder} sort={sort} onSort={setSort} owner={owner} onOwner={setOwner} /> : tab === "liked" ? <Liked /> : tab === "albums" ? <Albums /> : <Artists />}
 		</Page>
 	);
 }
@@ -112,7 +127,7 @@ function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; c
 				<Link to="/library" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
 					<ChevronLeft aria-hidden className="size-4" /> All playlists
 				</Link>
-				<h2 className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight">
+				<h2 tabIndex={-1} data-folder-heading className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight outline-none">
 					<FolderIcon aria-hidden className="size-6 shrink-0 text-accent-text" />
 					<span className="truncate">{folder.name}</span>
 				</h2>
@@ -148,7 +163,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 	const [adding, setAdding] = useState(false);
 	const [naming, setNaming] = useState<"new" | "rename" | null>(null);
 	const [deleting, setDeleting] = useState(false);
-	const query = useDebounced(q, 150).trim().toLowerCase();
+	const query = useDebounced(q, 150).trim();
 	const { rememberLabels } = shelf;
 	const cards = useCardOptions("library");
 
@@ -165,7 +180,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 			items = items.filter(({ p }) => order.has(p.id)).sort((a, b) => (order.get(a.p.id) ?? 0) - (order.get(b.p.id) ?? 0));
 		}
 		if (owner !== "all" && me) items = items.filter(({ p }) => (owner === "mine" ? p.owner.id === me.id : p.owner.id !== me.id));
-		if (query) items = items.filter(({ p }) => p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query) || p.owner.name.toLowerCase().includes(query));
+		if (query) items = items.filter(({ p }) => matchesText(query, p.name, p.description, p.owner.name));
 		if (sort === "name") items.sort((a, b) => a.p.name.localeCompare(b.p.name));
 		else if (sort === "size") items.sort((a, b) => (b.p.trackCount ?? 0) - (a.p.trackCount ?? 0));
 		return items.map(({ p }) => p);

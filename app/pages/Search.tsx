@@ -10,7 +10,7 @@ import { Page, PageHeader, Section } from "../components/ui/Layout";
 import { formatNumber } from "../lib/format";
 import { useBackState } from "../lib/backState";
 import { useDebounced } from "../lib/hooks";
-import { matchesTrack } from "../lib/search";
+import { matchesText, matchesTrack } from "../lib/search";
 import { usePlayer } from "../player/store";
 import { useMyPlaylists, useRecentlyPlayed, useSavedTracks, useSearch, useTopTracks } from "../spotify/queries";
 import type { Playlist, Track } from "../spotify/types";
@@ -60,10 +60,9 @@ function SearchView() {
 				pool.push(t);
 			}
 		}
-		const needle = term.toLowerCase();
 		return {
 			tracks: pool.filter((t) => matchesTrack(t, term)).slice(0, 30),
-			playlists: (playlists.data ?? []).filter((p) => p.name.toLowerCase().includes(needle) || p.description.toLowerCase().includes(needle)),
+			playlists: (playlists.data ?? []).filter((p) => matchesText(term, p.name, p.description)),
 		};
 	}, [term, s1.data, s2.data, s3.data, recent.data, liked.data, playlists.data]);
 

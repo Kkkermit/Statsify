@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { renderWithProviders } from "../components/testUtils";
+import { useShelfStore } from "../library/shelf";
 import { enterDemo, signOut } from "../spotify/auth";
 import Library from "./Library";
 
@@ -38,6 +39,25 @@ describe("Library", () => {
 		expect(screen.getByRole("radio", { name: "A–Z" })).toHaveAttribute("aria-checked", "true");
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		expect(await search()).toHaveValue("focus");
+	});
+
+	it("puts focus on a folder's heading as it opens, and back on the page's on leaving it, but not off a tab", async () => {
+		useShelfStore.getState().createFolder("demo", "Late nights");
+		const user = userEvent.setup();
+		renderWithProviders(
+			<main>
+				<Library />
+			</main>,
+			{ route: "/library" },
+		);
+		await user.click(await screen.findByRole("link", { name: /Late nights/ }));
+		expect(await screen.findByRole("heading", { level: 2, name: "Late nights" })).toHaveFocus();
+		await user.click(screen.getByRole("link", { name: "All playlists" }));
+		expect(screen.getByRole("heading", { level: 1, name: "Library" })).toHaveFocus();
+
+		await user.click(await screen.findByRole("link", { name: /Late nights/ }));
+		await user.click(screen.getByRole("radio", { name: "Albums" }));
+		expect(screen.getByRole("radio", { name: "Albums" })).toHaveFocus();
 	});
 
 	it("falls back to playlists for an unknown tab, so the tabs stay reachable by keyboard", () => {

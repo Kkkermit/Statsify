@@ -3,6 +3,7 @@
  * functions over the artists' lists the scan brings back (`scan.ts`). Days are local calendar
  * days, DST-safe, as in the rest of the app.
  */
+import { foldText } from "../lib/search";
 import type { ReleasesPrefs } from "../settings/layout";
 import type { ArtistAlbum, ArtistRef, SpotifyImage } from "../spotify/types";
 
@@ -118,10 +119,7 @@ export function mergeReleases(
  * per market. One of symbols or emoji alone ("÷", "+") is only the same as itself.
  */
 const sameName = (name: string) =>
-	name
-		.normalize("NFKD")
-		.replace(/\p{M}/gu, "")
-		.toLowerCase()
+	foldText(name)
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim() || name.trim();
 
