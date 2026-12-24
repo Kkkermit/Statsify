@@ -41,7 +41,7 @@
 					} catch (e) {}
 					for (var k in a.vars) {
 						var v = a.vars[k];
-						var ok = /^--(accent(-hover|-ink|-text|-glow|-soft)?|chart-(1|ink)|heat-[1-5])$/.test(k) || (tint && /^--(bg|surface-[123]|border(-strong)?|tip-(bg|key))$/.test(k));
+						var ok = /^--(accent(-hover|-ink|-text|-glow|-soft)?|chart-(1|ink)|heat-[1-5])$/.test(k) || (tint && /^--(bg|surface-[123]|border(-strong)?|tip-bg)$/.test(k));
 						if (ok && typeof v === "string" && /^(#[0-9a-f]{6}|rgb\([0-9 .\/]+\))$/.test(v)) r.style.setProperty(k, v);
 					}
 				}

@@ -8,9 +8,10 @@
  * doesn't know, so a layout kept there would be lost going back to 1.3.0 and forward again. A
  * missing key means the layout Statsify always had, so nothing needs migrating.
  *
- * This is the part start-up needs, kept small: the Overview's widgets are checked as the store
- * loads, and the sidebar reads its order safely as stored (`useNavPrefs`). Every other part is kept
- * as stored and checked where it's read, by code that loads with what reads it.
+ * This is the part start-up needs, kept small: the Overview's widgets (and their options) are
+ * checked as the store loads, and the sidebar reads its order safely as stored (`useNavPrefs`).
+ * Every other part is kept as stored, so a newer version's sidebar pages or start page survive an
+ * older one, and checked where it's read, by code that loads with what reads it.
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -53,8 +54,9 @@ export interface WidgetInstance {
 	type: WidgetType;
 	width: "full" | "half";
 	/**
-	 * As stored: read them with `widgetOptions(widget)` (widgetOptions.ts), which keeps only those
-	 * of the right kind for the widget's type. None means the widget's defaults (4 weeks, 6 rows).
+	 * Only those the widget's type takes, of the right kind (`widgetOptions`), checked as the store
+	 * loads and with every change: storage can hold anything, and nothing else is written back.
+	 * None means the widget's defaults (4 weeks, 6 rows).
 	 */
 	options: Readonly<Record<string, unknown>>;
 }
@@ -150,11 +152,66 @@ type Raw = Record<string, unknown>;
 export const record = (v: unknown): Raw | undefined =>
 	v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : undefined;
 
+/** The most a part of the layout may take as stored, in characters of JSON: far more than Statsify writes. */
+const MAX_PART = 20_000;
+
+/**
+ * A value kept as stored, for what reads it to check (and a newer version's parts, for that
+ * version): only if it writes back as JSON within `max` characters. Storage can hold anything:
+ * nested deeper than JSON.stringify goes, it would make every later change of the layout throw;
+ * huge, it would be written again with each. A "__proto__" key in an object is dropped: kept,
+ * it would become the object's prototype the next time it's copied, its parts read as the
+ * layout's own.
+ */
+function asStored<T>(v: T, max: number): T | undefined {
+	try {
+		const json = JSON.stringify(v);
+		if (json === undefined || json.length > max) return undefined;
+	} catch {
+		return undefined;
+	}
+	const r = record(v);
+	return r && Object.hasOwn(r, "__proto__")
+		? (Object.fromEntries(Object.entries(r).filter(([k]) => k !== "__proto__")) as T)
+		: v;
+}
+
+type WidgetOption = "range" | "rows" | "playlist";
+/** The options each type takes. */
+const WIDGET_OPTIONS: Partial<Record<WidgetType, readonly WidgetOption[]>> = {
+	"top-tracks": ["range", "rows"],
+	recent: ["rows"],
+	"top-artists": ["range"],
+	playlist: ["playlist", "rows"],
+	"top-genres": ["range"],
+	"top-albums": ["range", "rows"],
+	"new-releases": ["rows"],
+};
+const RANGES = ["short_term", "medium_term", "long_term"];
+const ITEM_ID = /^[A-Za-z0-9]{1,64}$/;
+
+/** Whether a widget of this type takes this option (Range, Rows, or a playlist). */
+export const widgetTakes = (type: WidgetType, option: WidgetOption): boolean =>
+	WIDGET_OPTIONS[type]?.includes(option) ?? false;
+
+/** The widget's options that its type takes and that are well formed; one missing means the widget's default. */
+export function widgetOptions({ type, options: o }: Pick<WidgetInstance, "type" | "options">): WidgetOptions {
+	const out: WidgetOptions = {};
+	if (widgetTakes(type, "range") && RANGES.includes(o.range as string)) out.range = o.range as WidgetOptions["range"];
+	if (widgetTakes(type, "rows") && (o.rows === 6 || o.rows === 10)) out.rows = o.rows;
+	if (widgetTakes(type, "playlist") && typeof o.playlistId === "string" && ITEM_ID.test(o.playlistId)) {
+		out.playlistId = o.playlistId;
+		if (typeof o.playlistName === "string" && o.playlistName && o.playlistName.length <= 300)
+			out.playlistName = o.playlistName;
+	}
+	return out;
+}
+
 /**
  * The Overview's widgets: known types with well-formed ids, no id twice, a type twice only if it
- * may be, at most 16 (their options as stored, for `widgetOptions`). Not a list: the default. A
- * list where nothing could be used (it held only junk) gets the default too; an empty one stays
- * empty, as someone chose.
+ * may be, at most 16, with only the options their type takes (`widgetOptions`). Not a list: the
+ * default. A list where nothing could be used (it held only junk) gets the default too; an empty
+ * one stays empty, as someone chose.
  */
 export function sanitizeOverview(raw: unknown): WidgetInstance[] {
 	if (!Array.isArray(raw)) return defaultOverview();
@@ -172,7 +229,7 @@ export function sanitizeOverview(raw: unknown): WidgetInstance[] {
 				id,
 				type: type as WidgetType,
 				width: width === "half" ? "half" : "full",
-				options: { ...record(options) },
+				options: widgetOptions({ type: type as WidgetType, options: record(options) ?? {} }),
 			});
 	}
 	return raw.length && !out.length ? defaultOverview() : out;
@@ -184,12 +241,17 @@ export const useLayout = create<LayoutState>()(
 		version: 1,
 		migrate: anyVersion,
 		storage: createJSONStorage(() => appStorage),
-		// Only the Overview is checked here; every other part is checked by what reads it.
-		merge: (persisted, current) => ({
-			...current,
-			...record(persisted),
-			overview: sanitizeOverview(record(persisted)?.overview),
-		}),
+		// Only the Overview is checked here; every other part is checked by what reads it, and kept
+		// as stored if it can be written back (`asStored`).
+		merge: (persisted, current) => {
+			const stored = record(persisted) ?? {};
+			const parts: Raw = {};
+			for (const [key, value] of Object.entries(stored)) {
+				const kept = key === "__proto__" || key === "overview" ? undefined : asStored(value, MAX_PART);
+				if (kept !== undefined) parts[key] = kept;
+			}
+			return { ...current, ...parts, overview: sanitizeOverview(stored.overview) };
+		},
 	}),
 );
 followOtherTabs(useLayout);

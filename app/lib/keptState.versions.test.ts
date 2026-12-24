@@ -13,8 +13,12 @@ import type * as Platform from "./platform";
 import type { SHELF } from "./releases.testdata";
 import {
 	CLIENT_ID,
+	COLORS,
 	KEPT_KEYS,
+	LAYOUT,
+	newStorage,
 	RELEASES,
+	releasesSeen,
 	releaseStorage,
 	releaseTokens,
 	SETTINGS,
@@ -69,11 +73,14 @@ async function startApp() {
 	const kept = await import("./keptState");
 	const storage = await import("./storage");
 	const webStorage = await import("./webStorage");
-	const [auth, settings, shelf, resume] = await Promise.all([
+	const [auth, settings, shelf, resume, layout, colors, seen] = await Promise.all([
 		import("../spotify/auth"),
 		import("../settings/store"),
 		import("../library/shelf"),
 		import("../player/resume"),
+		import("../settings/layout"),
+		import("../settings/colors"),
+		import("../releases/seen"),
 		import("../lyrics/offsets"),
 		import("../settings/playlistPrefs"),
 		import("../components/history/Rankings"),
@@ -91,7 +98,7 @@ async function startApp() {
 		}
 	}
 	await vi.advanceTimersByTimeAsync(0);
-	const app = { kept, storage, webStorage, auth, settings, shelf, resume, restored };
+	const app = { kept, storage, webStorage, auth, settings, shelf, resume, layout, colors, seen, restored };
 	running = app;
 	return app;
 }
@@ -153,6 +160,18 @@ describe("a WebView that lost all its storage", () => {
 		expect(file.entries["ss.resume"]).toBe(before["ss.resume"]);
 	});
 
+	it("gets back this version's layout, colours and when New releases was last looked at", async () => {
+		const before = { ...releaseStorage("v1.3.0", NOW), ...newStorage(NOW) };
+		file = { generation: 4, entries: keptOf(before) };
+		expect(Object.keys(file.entries)).toEqual(expect.arrayContaining(Object.keys(newStorage(NOW))));
+		const app = await startApp();
+		expect(app.restored).toEqual(expect.arrayContaining(Object.keys(newStorage(NOW))));
+		expect(JSON.parse(JSON.stringify(app.layout.useLayout.getState()))).toEqual(LAYOUT);
+		expect(app.colors.useColors.getState()).toMatchObject(COLORS);
+		expect(app.seen.seenAt("user:me")).toBe(releasesSeen(NOW)["user:me"]);
+		for (const key of Object.keys(newStorage(NOW))) expect(localStorage.getItem(key), key).toBe(before[key]);
+	});
+
 	it("a sign-in as someone else that the WebView lost: the other account's songs aren't resumed", async () => {
 		seed(releaseStorage("v1.2.2", NOW));
 		localStorage.setItem("ss.kept", "1");
@@ -177,6 +196,29 @@ describe("switching to an older release and back", () => {
 		expect(file.entries["ss.auth"]).toContain('"account":"me"');
 		expect(marker()).toBe(String(file.generation));
 	}
+
+	it("v1.3.0 ran beside this version's own keys: it saved its changes to the copy, and left them as they were", async () => {
+		seed({ ...releaseStorage("v1.3.0", NOW), ...newStorage(NOW) });
+		await startApp();
+		const mine = Object.keys(newStorage(NOW)).map((key) => [key, file.entries[key]]);
+		expect(Object.fromEntries(mine)).toEqual(newStorage(NOW));
+		// v1.3.0 keeps the same copy (any `ss.*` key it holds): its change went to the file, and the note with it.
+		olderRelease(() => {
+			const settings = json("ss.settings") as { state: Record<string, unknown> };
+			const value = JSON.stringify({ state: { ...settings.state, theme: "light" }, version: 2 });
+			localStorage.setItem("ss.settings", value);
+			file = { generation: file.generation + 1, entries: { ...file.entries, "ss.settings": value } };
+			localStorage.setItem("ss.kept", String(file.generation));
+		});
+		const app = await startApp();
+		expect(app.restored).toEqual([]);
+		expect(app.settings.useSettings.getState().theme).toBe("light");
+		expect(JSON.parse(JSON.stringify(app.layout.useLayout.getState()))).toEqual(LAYOUT);
+		expect(app.colors.useColors.getState()).toMatchObject(COLORS);
+		expect(Object.fromEntries(Object.keys(newStorage(NOW)).map((key) => [key, file.entries[key]]))).toEqual(
+			newStorage(NOW),
+		);
+	});
 
 	for (const release of ["v1.0.0", "v1.2.2"] as const) {
 		it(`${release} refreshed the sign-in, changed the theme and made a folder: all kept`, async () => {
@@ -445,6 +487,9 @@ describe("hostile values", () => {
 			expect(app.settings.useSettings.getState().theme, value).toBe("midnight");
 			expect(app.shelf.useShelfStore.getState().byAccount, value).not.toHaveProperty("pins");
 			expect(Object.getPrototypeOf(app.shelf.useShelfStore.getState().byAccount), value).toBe(Object.prototype);
+			expect(app.layout.useLayout.getState().overview, value).toEqual(app.layout.defaultOverview());
+			expect(app.colors.useColors.getState(), value).toMatchObject(app.colors.DEFAULT_COLORS);
+			expect(app.seen.seenAt("user:me"), value).toBeUndefined();
 		}
 	});
 

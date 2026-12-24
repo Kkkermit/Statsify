@@ -42,8 +42,11 @@ export const sideLinkTone = (active: boolean): string => (active ? "bg-surface-2
 /** The phone tab bar's destinations by default, beside "More", which holds everything else. */
 export const MOBILE_TABS = ["/", "/top", "/search", "/library"];
 
-/** The links in the order chosen in Settings › Layout, those hidden left out (`layout.nav`). */
+/**
+ * The links in the order chosen in Settings › Layout, those hidden left out (`layout.nav`, read as
+ * stored): never Settings, where hidden pages are shown again, whatever storage says.
+ */
 export function arrangeNav(order: readonly string[], hidden: readonly string[]): NavItem[] {
 	const at = (item: NavItem) => (order.includes(item.to) ? order.indexOf(item.to) : NAV.indexOf(item));
-	return NAV.filter((n) => !hidden.includes(n.to)).sort((a, b) => at(a) - at(b));
+	return NAV.filter((n) => n.to === "/settings" || !hidden.includes(n.to)).sort((a, b) => at(a) - at(b));
 }

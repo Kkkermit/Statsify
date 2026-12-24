@@ -88,9 +88,34 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
 	return run;
 }
 
+/**
+ * New releases' cache (`releases/db.ts`) holds one account's too, and its own code only empties it
+ * for another account when that account opens New releases, which it may never do. A sign-out
+ * this version saw deletes it (`clearLibraryCache`); one an older Statsify made, before signing
+ * in as someone else, leaves it behind (it doesn't know it). So it goes here, once another
+ * account is known, as that account's lists do.
+ */
+async function claimReleases(account: string): Promise<void> {
+	try {
+		if (!(await indexedDB.databases()).some((d) => d.name === "ss.releases")) return;
+		const d = await openDB("ss.releases");
+		let other = false;
+		try {
+			const kept: unknown = d.objectStoreNames.contains("meta") ? await d.get("meta", "account") : undefined;
+			other = typeof kept === "string" && kept !== `user:${account}`;
+		} finally {
+			d.close();
+		}
+		if (other) indexedDB.deleteDatabase("ss.releases");
+	} catch {
+		// Storage unavailable, or no list of databases (an older browser): New releases empties it when opened.
+	}
+}
+
 /** Drop every other account's lists before touching this one's. */
 async function claim(d: IDBPDatabase, account: string): Promise<void> {
 	if (owner === account) return;
+	void claimReleases(account);
 	const keys = (await d.getAllKeys(INDEX)) as unknown[];
 	const others = keys.filter((key) => !Array.isArray(key) || key[0] !== account) as IDBValidKey[];
 	if (others.length) {

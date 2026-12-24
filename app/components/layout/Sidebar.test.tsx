@@ -58,6 +58,14 @@ describe("<Sidebar />", () => {
 		]);
 	});
 
+	it("never leaves Settings out, whatever storage holds (it's where hidden pages come back)", () => {
+		// As stored, by hand or by damage: Settings › Layout itself never hides it.
+		useLayout.setState({ nav: { hidden: ["/settings", "/insights"], order: [5, null, "/settings"] } });
+		renderWithProviders(<Sidebar />);
+		expect(links()).toContain("/settings");
+		expect(links()).not.toContain("/insights");
+	});
+
 	it("drops a group whose pages are all hidden", () => {
 		setNavPrefs({ hidden: ["/library", "/releases", "/search", "/now-playing"] });
 		renderWithProviders(<Sidebar />);

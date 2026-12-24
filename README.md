@@ -37,6 +37,14 @@ or click **Explore the demo** to look around with fictional data first.
 
 ## Features
 
+**New in 1.4.0:** lay Statsify out your way. Put the Overview's widgets in any order, make them
+full or half width, and add more (New releases, a playlist, pinned playlists, This week, On this
+day, top genres and albums, quick links); order and hide the sidebar's pages, choose the four
+tabs on a phone and the page Statsify opens on; and pick how song lists and card pages look. New
+releases from the artists in your playlists, an accent and background tint that can follow the
+playing song's cover, and a chart colour of your own come with it. Your layout and colours are
+kept on your device, and going back to 1.3.0 and forward again loses none of them.
+
 - **Top charts:** your top tracks, artists, albums and genres over the last 4 weeks, 6 months and
   year, with rank changes, release decades, explicit share and artist variety.
 - **All time:** everything since your first listen (streams, listening time, songs, artists,
@@ -73,6 +81,9 @@ or click **Explore the demo** to look around with fictional data first.
   playlists (or a new private one) from its ⋯ menu.
 - **Full-screen player:** the cover, the lyrics or both, over flowing waves in the colours of the
   song that's playing (<kbd>F</kbd>).
+- **Your layout:** customise the Overview with widgets (drag them, or move them from their menu
+  or with the keyboard), order and hide the sidebar's pages, choose the phone's tabs and the page
+  Statsify opens on, and reorder or hide the sections of Insights, Now Playing and artist pages.
 - **Make it yours:** five themes (Midnight, OLED black, Forest, Light, High contrast), or Midnight
   and Light following your system; nine accent colours or any colour you pick (text in it is
   adjusted to stay readable); an accent and background tint that can follow the playing song's

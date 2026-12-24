@@ -76,6 +76,9 @@ describe("which keys are kept", () => {
 			"ss.streams-rankings",
 			"ss.fullscreenView",
 			"ss.sidebar-open-folders",
+			"ss.layout",
+			"ss.colors",
+			"ss.releases-seen",
 		]) {
 			expect(isKept(key), key).toBe(true);
 		}
