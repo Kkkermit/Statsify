@@ -120,6 +120,13 @@ describe("lists Spotify sends with holes in them", () => {
 		expect((await getFollowedArtists()).map((a) => a.name)).toEqual(["Two"]);
 		expect(await search("x")).toMatchObject({ tracks: [{ id: "t1" }], artists: [], albums: [], playlists: [] });
 	});
+
+	it("cuts a pasted paragraph to the longest search Spotify takes, instead of being refused", async () => {
+		const fetchMock = answer(() => ({}));
+		await search("a long paragraph ".repeat(40));
+		const asked = new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("q");
+		expect(asked).toHaveLength(250);
+	});
 });
 
 describe("normalisers against hostile JSON", () => {
