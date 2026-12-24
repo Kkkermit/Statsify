@@ -50,6 +50,10 @@ export const dialogs = {
 	addToPlaylist: once(() => import("./components/library/AddToPlaylistDialog")),
 	devlog: once(() => import("./components/devlog/DevlogPanel")),
 	queue: once(() => import("./components/player/QueueDialog")),
+	shortcuts: once(() => import("./components/layout/ShortcutsDialog")),
+	consent: once(() => import("./components/auth/ConsentDialog")),
+	devices: once(() => import("./components/player/DevicesDialog")),
+	preview: once(() => import("./components/player/PreviewDock")),
 };
 
 /** Which page a path opens (the same table as the router in App.tsx). */

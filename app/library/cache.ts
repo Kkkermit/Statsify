@@ -12,8 +12,8 @@
  */
 import { openDB, type IDBPDatabase } from "idb";
 import type { AlbumRef, ArtistRef, Playlist, PlaylistItem, SpotifyImage, Track } from "../spotify/types";
+import { LIBRARY_DB as DB_NAME } from "./keptLists";
 
-const DB_NAME = "ss.library";
 /** The lists' rows, one record per list: heavy, read only to open that list. */
 const LISTS = "lists";
 /** What each list is and when it was last opened: light, read whole to keep within the limits. */
@@ -598,13 +598,6 @@ export function clearLibraryCache(): Promise<void> {
 			// Storage unavailable: nothing was kept.
 		}
 	});
-}
-
-/** `clearLibraryCache`, without creating the database where none was made. */
-export async function clearLibraryCacheIfAny(): Promise<void> {
-	const databases = await indexedDB.databases?.().catch(() => undefined);
-	if (databases && !databases.some((d) => d.name === DB_NAME)) return;
-	return clearLibraryCache();
 }
 
 /** Test helper: the next use opens the database afresh, as a new page would. */

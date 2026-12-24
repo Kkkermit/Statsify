@@ -78,6 +78,16 @@ describe("the in-app web player", () => {
 		expect(FakePlayer.made[0].disconnect).toHaveBeenCalled();
 	});
 
+	it("goes with its session, with nothing else to tell it the session ended", async () => {
+		const start = startWebPlayer();
+		await flush();
+		FakePlayer.made[0].ready("web-4");
+		await start;
+		useAuth.setState({ status: "signed-out", tokens: null });
+		expect(FakePlayer.made[0].disconnect).toHaveBeenCalled();
+		expect(usePlayer.getState()).toMatchObject({ webPlayerStatus: "off", webDeviceId: null });
+	});
+
 	it("starting twice at once makes one player, not two", async () => {
 		const first = startWebPlayer();
 		const second = startWebPlayer();

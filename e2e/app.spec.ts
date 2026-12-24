@@ -274,11 +274,12 @@ test("starts with only the code its first page needs", async ({ page, browserNam
 	const loaded = await Promise.all(scripts);
 	const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 	console.log(`JavaScript to open the overview: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-	// 269 KB in 25 files in December 2026, the full-screen player's code (fetched once the window
-	// has loaded) included. Code that only some pages or dialogs need belongs with them, not in
-	// start-up; what every page needs comes in one file, not a round trip per sliver of it.
+	// 265 KB in 25 files in December 2026, the full-screen player's code (fetched once the window
+	// has loaded) included, before 1.4.0's layout and Overview widgets (about 3 KB more). Code that
+	// only some pages or dialogs need belongs with them, not in start-up; what every page needs
+	// comes in one file, not a round trip per sliver of it.
 	const files = loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n");
-	expect(kb, files).toBeLessThan(275);
+	expect(kb, files).toBeLessThan(270);
 	expect(loaded.length, files).toBeLessThanOrEqual(30);
 });
 

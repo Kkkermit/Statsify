@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { toast, useToasts } from "../../lib/notify";
 import { Dialog } from "../ui/Dialog";
 import { useSettings } from "../../settings/store";
-import { ShortcutsDialog, Toasts } from "./Overlays";
+import { Toasts } from "./Overlays";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 
 afterEach(() => {
 	useToasts.getState().hold(false);

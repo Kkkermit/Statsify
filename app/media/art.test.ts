@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Endpoints from "../spotify/endpoints";
 import type { Artist, Track } from "../spotify/types";
@@ -83,6 +83,15 @@ describe("the saved picture cache", () => {
 		expect(result.current.face?.map((i) => i.url)).toEqual(["https://i.scdn.co/image/face"]);
 		expect(result.current.ids).toEqual({ album: "album1", artist: "artist1" });
 		expect(result.current.bad).toBeUndefined();
+	});
+
+	it("is read again for the next session, with nothing else to tell it the session changed", () => {
+		seedCache({ v: 1, tracks: { [TRACK]: { img: ["https://i.scdn.co/image/good"], artists: [], at: Date.now() } }, artists: {}, names: {} });
+		const { result } = renderHook(() => useArt({ kind: "track", uri: `spotify:track:${TRACK}` }));
+		expect(result.current?.map((i) => i.url)).toEqual(["https://i.scdn.co/image/good"]);
+		// The demo keeps no pictures: what this sign-in kept isn't the demo's.
+		act(() => useAuth.setState({ status: "demo" }));
+		expect(result.current).toBeUndefined();
 	});
 
 	it("treats artist names like constructor and __proto__ as names, not as Object's own members", async () => {

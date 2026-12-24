@@ -6,7 +6,7 @@ import { LyricsBadge, LyricsPanel } from "../components/lyrics/LyricsPanel";
 import { Artwork, Equalizer } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { ArtistLinks } from "../components/media/TrackRow";
-import { DevicesDialog } from "../components/player/DevicesDialog";
+import { DevicesOnDemand } from "../components/player/DevicesOnDemand";
 import { PlayingFrom, UpNext } from "../components/player/UpNext";
 import { DeviceIcon, ProgressBar, TransportControls, VolumeControl } from "../components/player/PlayerControls";
 import { Button, IconButton } from "../components/ui/Button";
@@ -110,7 +110,7 @@ export default function NowPlaying() {
 				>
 					Start music here or on any device signed in to your Spotify account.
 				</EmptyState>
-				<DevicesDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} />
+				<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 			</Page>
 		);
 	}
@@ -195,7 +195,7 @@ export default function NowPlaying() {
 				</section>
 				</div>
 			</div>
-			<DevicesDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} />
+			<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 		</Page>
 	);
 }

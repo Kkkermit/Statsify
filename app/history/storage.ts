@@ -9,7 +9,8 @@
 import { openDB, type IDBPDatabase } from "idb";
 import { IS_DESKTOP } from "../lib/env";
 import { isValidDataset, sanitizePodcasts, type Dataset } from "./dataset";
-import { HISTORY_CHANGED, sqliteDelete, sqliteInfo, sqliteLoad, sqliteSave, type StorageInfo } from "./sqlite";
+import type * as Sqlite from "./sqlite";
+import type { StorageInfo } from "./sqlite";
 
 const DB_NAME = "spotify-stats";
 const STORE = "datasets";
@@ -45,6 +46,19 @@ async function idbDelete(owner: string): Promise<void> {
 /** The desktop database holds real accounts; the demo's generated history stays in IndexedDB. */
 const usesDatabase = (owner: string) => IS_DESKTOP && owner !== "demo";
 
+let sqliteCode: Promise<typeof Sqlite> | null = null;
+/**
+ * The desktop database's code (`sqlite.ts`, and the diffs its saves send): only the desktop app's
+ * own accounts use it, so the browser build and the demo never fetch it. Loaded once; a failed
+ * load is tried again next time.
+ */
+function sqlite(): Promise<typeof Sqlite> {
+	return (sqliteCode ??= import("./sqlite").catch((err: unknown) => {
+		sqliteCode = null;
+		throw err;
+	}));
+}
+
 /**
  * Load `owner`'s history, or null if there is none. Throws if storage can't be read, so the
  * caller doesn't mistake "unreadable" for "empty" and overwrite real history.
@@ -53,12 +67,13 @@ export async function loadDataset(owner: string): Promise<Dataset | null> {
 	// The demo's history is generated, so an unreadable one is simply made again.
 	if (owner === "demo") return idbLoad(owner).catch(() => null);
 	if (!usesDatabase(owner)) return idbLoad(owner);
-	const stored = await sqliteLoad(owner);
+	const database = await sqlite();
+	const stored = await database.sqliteLoad(owner);
 	if (stored) return stored;
 	// First run with the database: bring over history saved by an earlier version, if readable.
 	const legacy = await idbLoad(owner).catch(() => null);
 	if (legacy && isValidDataset(legacy) && legacy.owner === owner) {
-		await sqliteSave(legacy, null);
+		await database.sqliteSave(legacy, null);
 		await idbDelete(owner).catch(() => undefined);
 		return legacy;
 	}
@@ -91,10 +106,11 @@ function unchangedSince(stored: unknown, prev: Dataset | null): boolean {
  */
 export async function saveDataset(next: Dataset, prev: Dataset | null = null): Promise<void> {
 	if (usesDatabase(next.owner)) {
+		const database = await sqlite();
 		try {
-			await sqliteSave(next, prev);
+			await database.sqliteSave(next, prev);
 		} catch (err) {
-			throw err === HISTORY_CHANGED ? new HistoryChangedError() : err;
+			throw err === database.HISTORY_CHANGED ? new HistoryChangedError() : err;
 		}
 		return;
 	}
@@ -106,7 +122,7 @@ export async function saveDataset(next: Dataset, prev: Dataset | null = null): P
 
 export async function deleteDataset(owner: string): Promise<void> {
 	if (usesDatabase(owner)) {
-		await sqliteDelete(owner);
+		await (await sqlite()).sqliteDelete(owner);
 		await idbDelete(owner).catch(() => undefined);
 	} else {
 		await idbDelete(owner);
@@ -116,7 +132,7 @@ export async function deleteDataset(owner: string): Promise<void> {
 /** Where the history lives and how big it is (desktop only). */
 export async function storageInfo(): Promise<StorageInfo | null> {
 	if (!IS_DESKTOP) return null;
-	return sqliteInfo().catch(() => null);
+	return sqlite().then((database) => database.sqliteInfo()).catch(() => null);
 }
 
 /** Rough on-disk size, shown on the Import page. */

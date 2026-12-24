@@ -13,7 +13,7 @@ import { useLyricsToggle } from "../lyrics/useLyricsToggle";
 import { openImmersive } from "../../visuals/fullscreen";
 import { IconButton } from "../ui/Button";
 import { useKeyShortcuts } from "../ui/tips";
-import { DevicesDialog } from "./DevicesDialog";
+import { DevicesOnDemand } from "./DevicesOnDemand";
 import { DeviceIcon, PlayPauseButton, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 
 /** A line of the player bar's banner. The icon stays beside the first line of text when it wraps. */
@@ -210,7 +210,7 @@ export function PlayerBar() {
 					</IconButton>
 				</div>
 			</div>
-			<DevicesDialog open={devicesOpen} onClose={() => setDevicesOpen(false)} />
+			<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 		</section>
 	);
 }
