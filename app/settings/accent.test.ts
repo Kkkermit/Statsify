@@ -84,6 +84,25 @@ describe("accent colours", () => {
 		}
 	});
 
+	it("keeps text on bars and on the soft tint readable for colours from all round the wheel", () => {
+		// Custom colours in between the presets: a mid-tone chart bar that neither black nor white
+		// text reached, and accent text that the darker (or lighter) soft tint it sits on caught up with.
+		for (let h = 0; h < 360; h += 3) {
+			for (const s of [0.4, 0.6, 0.8, 1]) {
+				for (const l of [0.3, 0.45, 0.6, 0.75]) {
+					const colour = rgbToHex(hslToRgb([h, s, l]));
+					for (const theme of Object.keys(THEMES) as ResolvedTheme[]) {
+						const t = accentTokens(colour, theme);
+						const at = `${colour} on ${theme}`;
+						expect(ratio(t["--chart-ink"], t["--chart-1"]), `${at}: chart ink`).toBeGreaterThanOrEqual(4.5);
+						expect(ratio(t["--chart-1"], THEMES[theme][1]), `${at}: chart`).toBeGreaterThanOrEqual(3);
+						for (const surface of THEMES[theme].slice(1)) expect(ratio(t["--accent-text"], tint(surface, t["--accent-soft"])), `${at}: text on its tint`).toBeGreaterThanOrEqual(4.5);
+					}
+				}
+			}
+		}
+	}, 30_000);
+
 	it("settings keep a valid accent and colour, and fold Mint into Teal", () => {
 		expect(sanitizeSettings({ accent: "mint" }).accent).toBe("emerald");
 		expect(sanitizeSettings({ accent: "custom", accentColor: "#F0A" })).toMatchObject({ accent: "custom", accentColor: "#ff00aa" });
