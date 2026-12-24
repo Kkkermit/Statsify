@@ -210,6 +210,18 @@ test.describe("the start page", () => {
 		expect(await storedStart(page)).toEqual(start);
 	});
 
+	test("Settings says where Statsify opens for the account signed in, not another account's playlist by name", async ({ page }) => {
+		await mockSpotify(page);
+		const start = { kind: "playlist", id: "theirs", name: "Someone Else's Secret", account: "user:someone-else" };
+		await seed(page, { start, account: "me" });
+		await page.goto("/settings");
+		const openOn = page.getByRole("combobox", { name: "Open on" });
+		await expect(openOn).toHaveValue("/");
+		await expect(openOn.getByRole("option", { name: /Someone Else/ })).toHaveCount(0);
+		// Only shown differently: it's still theirs when they sign in again.
+		expect(await storedStart(page)).toEqual(start);
+	});
+
 	test("signing in on the web lands on the start page", async ({ page, baseURL }) => {
 		await page.route("https://accounts.spotify.com/api/token", (route) =>
 			route.fulfill({
