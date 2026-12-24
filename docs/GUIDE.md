@@ -212,8 +212,8 @@ own (kept on this PC, for your account):
   **Move down** in its **⋯** menu (no dragging needed; on touch screens the **⋯** is always shown).
   Anywhere, focus a pin and press <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>. The order is
   remembered.
-- **Open Statsify here:** in a pin's **⋯** menu, makes Statsify start on that playlist or folder
-  (see [Your layout](#your-layout)).
+- **Open Statsify here:** in a pin's **⋯** menu (or the **⋯** next to **Open in Spotify** on a
+  playlist, album or artist), makes Statsify start there (see [Your layout](#your-layout)).
 
 ### New releases
 
@@ -431,10 +431,30 @@ phone's).
   stays. **Reset sidebar** puts it back.
 - **Phone tabs:** **Settings → Layout → Phone tabs** picks the four pages along the bottom of a
   phone screen; everything else is under **More**, in your sidebar's order.
+- **Other pages:** **Customise** on the **Listening history** tab of **Insights**, above the cards
+  on **Now Playing** and on an artist's page does the same for their sections: move them (drag,
+  the **⋯** menu, or <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>), or **Hide** one (it waits under
+  **Hidden sections**, with **Show**). The summary at the top of Insights stays first. An artist's
+  sections are laid out once for every artist.
+- **View options** (the sliders button):
+  - On song lists (a playlist, an album, **Liked songs**, **Top tracks**, **Recently played**):
+    **Comfortable** or **Compact** rows, and which columns show: **Album**, **Date added** (on
+    playlists and Liked songs) and **Length**. Every song list follows the same choice.
+  - On pages of cards (the Library's playlists, albums and artists, **Top artists** and **Top
+    albums**, **New releases**): **Grid** or **List**, **Small** or **Large**. The Library, Top
+    charts and New releases each keep their own.
 - **Open on:** **Settings → Layout → Open on** picks the page Statsify starts on. To start on a
-  pinned playlist or folder, choose **Open Statsify here** in its **⋯** menu in the sidebar
-  (**Stop opening Statsify here** goes back to the Overview). The Statsify logo always goes to the
-  Overview.
+  playlist, an album or an artist, choose **Open Statsify here** in the **⋯** menu next to **Open in
+  Spotify** on its page; for a pinned playlist or folder, in its **⋯** menu in the sidebar. The same
+  menu then says **Stop opening Statsify here**, which goes back to the Overview.
+  - Statsify opens there when it starts (or when you reload it at the Overview's address). The
+    logo and the **Overview** link always go to the Overview, and a link or bookmark to another
+    page opens that page.
+  - A playlist, album, artist or folder belongs to the account it was chosen in: signed in as
+    someone else (or in the demo), and just after signing in, Statsify opens on the Overview.
+  - If the item has gone (a playlist or folder deleted), Statsify opens on the Overview from then
+    on and says so; **Choose another** goes to **Settings → Layout**. Offline, or with Spotify
+    having trouble, it keeps opening there.
 
 ## Keyboard, charts and other details
 

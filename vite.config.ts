@@ -77,6 +77,13 @@ export default defineConfig({
 						// also use it, it came as a dozen small ones (a 0.1 KB one too), a round trip each on
 						// a slow connection without HTTP/2.
 						{ name: "app", tags: ["$initial"] },
+						// Page options (View options, sections in your order, the start page), which half the
+						// pages share in slivers of a kilobyte or less: as six files they took a playlist
+						// opened as the start page past 30 files to start with.
+						{
+							name: "pageOptions",
+							test: /app[\\/](settings[\\/](pageOptions|start)\.ts|components[\\/](pageOptions[\\/](ViewOptions|StartHere|useStartGone)|ui[\\/]ChoiceMenu|customise[\\/]CustomisableSections)\.tsx?)$/,
+						},
 					],
 				},
 			},

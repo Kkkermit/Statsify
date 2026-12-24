@@ -1,5 +1,5 @@
 import { Upload } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImportPrompt } from "../components/history/ImportPrompt";
 import { HistoryInsights } from "../components/insights/HistoryInsights";
 import { TasteInsights } from "../components/insights/TasteInsights";
@@ -9,6 +9,8 @@ import { HistorySkeleton } from "../components/history/HistorySkeleton";
 import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
 import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { hasImportedHistory, hasListening } from "../history/dataset";
+import { CustomiseButton } from "../components/customise/CustomiseButton";
+import { endCustomise, useCustomise } from "../components/customise/customiseStore";
 import { useHistory } from "../history/store";
 
 type Tab = "history" | "taste";
@@ -21,6 +23,10 @@ export default function Insights() {
 	const missing = history.phase === "ready" && !has;
 	const [tab, setTab] = useState<Tab>("history");
 	const active: Tab = has ? tab : "taste";
+	// Only the history's sections are laid out: the other tab ends customise mode, keeping the changes.
+	useEffect(() => {
+		if (active !== "history" && useCustomise.getState().page === "insights") endCustomise();
+	}, [active]);
 
 	return (
 		<Page title="Insights">
@@ -34,15 +40,18 @@ export default function Insights() {
 				}
 				actions={
 					has ? (
-						<Segmented
-							label="Insight source"
-							value={tab}
-							onChange={setTab}
-							options={[
-								{ value: "history", label: "Listening history" },
-								{ value: "taste", label: "Taste profile" },
-							]}
-						/>
+						<>
+							<Segmented
+								label="Insight source"
+								value={tab}
+								onChange={setTab}
+								options={[
+									{ value: "history", label: "Listening history" },
+									{ value: "taste", label: "Taste profile" },
+								]}
+							/>
+							{active === "history" && history.phase === "ready" ? <CustomiseButton page="insights" /> : null}
+						</>
 					) : null
 				}
 			/>

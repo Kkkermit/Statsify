@@ -4,7 +4,8 @@ import { NavLink, Navigate, useParams } from "react-router";
 import { decades, genreBreakdown, rankMovement, topAlbumsFromTracks, trackStats } from "../analytics/topLists";
 import { ChartFrame, ChartFrameSkeleton } from "../components/charts/ChartFrame";
 import { BarList, ColumnChart, Meter, StatTile } from "../components/charts/Charts";
-import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
+import { CardItem, CardView, CardViewSkeleton } from "../components/pageOptions/CardView";
+import { CardViewOptions, SongViewOptions } from "../components/pageOptions/ViewOptions";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
@@ -17,6 +18,7 @@ import { shuffled } from "../lib/shuffle";
 import { usePlayer } from "../player/store";
 import { AllTime } from "../components/history/AllTime";
 import { useSettings, type DefaultRange } from "../settings/store";
+import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
 import { useTopArtists, useTopTracks } from "../spotify/queries";
 import { TIME_RANGES, type TimeRange } from "../spotify/types";
 
@@ -51,7 +53,13 @@ export default function Top() {
 				eyebrow="Top charts"
 				title={`Your top ${current.label.toLowerCase()}`}
 				description={allTime ? "Every listen since your first, from your listening history" : `Ranked by Spotify from your listening · ${rangeLabel.toLowerCase()}`}
-				actions={<Segmented label="Time range" value={range} onChange={setRange} options={RANGE_OPTIONS} />}
+				actions={
+					<>
+						<Segmented label="Time range" value={range} onChange={setRange} options={RANGE_OPTIONS} />
+						{/* All time's rankings and the genres have no rows or cards to arrange. */}
+						{allTime || kind === "genres" ? null : kind === "tracks" ? <SongViewOptions columns={["album", "duration"]} /> : <CardViewOptions page="top" />}
+					</>
+				}
 			>
 				<nav ref={kindsRef} aria-label="Chart type" className="-m-1 flex scroll-px-1 gap-1 overflow-x-auto p-1 [scrollbar-width:none]">
 					{KINDS.map(({ id, label, icon: Icon }) => (
@@ -93,6 +101,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 	const playTracks = usePlayer((s) => s.playTracks);
 	const movement = useMemo(() => (longer && tracks.data && previous.isSuccess ? rankMovement(tracks.data, previous.data) : null), [tracks.data, previous.data, previous.isSuccess, longer]);
 	const stats = useMemo(() => (tracks.data ? trackStats(tracks.data) : null), [tracks.data]);
+	const songs = useSongListOptions();
 
 	if (tracks.isPending) {
 		return (
@@ -102,7 +111,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 					<Skeleton className="h-11 w-28 rounded-full" />
 					<Skeleton className="h-11 w-28 rounded-full" />
 				</div>
-				<TrackListSkeleton rows={10} />
+				<TrackListSkeleton rows={10} density={songs.density} showAlbum={songs.album} />
 			</>
 		);
 	}
@@ -131,6 +140,9 @@ function TopTracks({ range }: { range: TimeRange }) {
 				onPlay={(t) => void playTracks(list, t)}
 				movement={movement ? (t) => movement.get(t.id) : undefined}
 				popularity
+				density={songs.density}
+				showAlbum={songs.album}
+				showDuration={songs.duration}
 			/>
 			{longer ? <p className="mt-4 text-xs text-subtle">Arrows compare each track's rank with the {(TIME_RANGES.find((r) => r.value === longer) ?? TIME_RANGES[2]).label.toLowerCase()}.</p> : null}
 		</>
@@ -140,14 +152,15 @@ function TopTracks({ range }: { range: TimeRange }) {
 function TopArtists({ range }: { range: TimeRange }) {
 	const artists = useTopArtists(range);
 	const playContext = usePlayer((s) => s.playContext);
-	if (artists.isPending) return <CardGridSkeleton count={12} round />;
+	const cards = useCardOptions("top");
+	if (artists.isPending) return <CardViewSkeleton options={cards} round />;
 	if (artists.isError) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
 	const list = artists.data ?? [];
 	if (!list.length) return <EmptyState icon={<Mic2 />} title="No top artists yet">Listen a bit more and check back, or pick a longer time range.</EmptyState>;
 	return (
-		<CardGrid>
+		<CardView options={cards}>
 			{list.map((a, i) => (
-				<MediaCard
+				<CardItem
 					key={a.id}
 					to={`/artist/${a.id}`}
 					images={a.images}
@@ -159,7 +172,7 @@ function TopArtists({ range }: { range: TimeRange }) {
 					onPlay={() => void playContext(a.uri)}
 				/>
 			))}
-		</CardGrid>
+		</CardView>
 	);
 }
 
@@ -167,15 +180,16 @@ function TopAlbums({ range }: { range: TimeRange }) {
 	const tracks = useTopTracks(range);
 	const playContext = usePlayer((s) => s.playContext);
 	const albums = useMemo(() => (tracks.data ? topAlbumsFromTracks(tracks.data) : []), [tracks.data]);
-	if (tracks.isPending) return <CardGridSkeleton count={12} />;
+	const cards = useCardOptions("top");
+	if (tracks.isPending) return <CardViewSkeleton options={cards} />;
 	if (tracks.isError) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
 	if (!albums.length) return <EmptyState icon={<Disc3 />} title="No top albums yet">Albums are ranked from your top tracks. Listen a bit more, or pick a longer time range.</EmptyState>;
 	return (
 		<>
 			<Notice className="mb-6">Spotify has no “top albums” list, so these are ranked from your top 50 tracks: albums with more, higher-ranked tracks come first.</Notice>
-			<CardGrid>
+			<CardView options={cards}>
 				{albums.map((a, i) => (
-					<MediaCard
+					<CardItem
 						key={a.id || a.name}
 						to={`/album/${a.id}`}
 						images={a.images}
@@ -187,7 +201,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 						onPlay={a.uri ? () => void playContext(a.uri) : undefined}
 					/>
 				))}
-			</CardGrid>
+			</CardView>
 		</>
 	);
 }

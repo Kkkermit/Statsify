@@ -1,20 +1,31 @@
 import { Disc3, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { CardGrid, CardGridSkeleton } from "../components/media/Cards";
-import { ReleaseCard } from "../components/releases/ReleaseCard";
+import { CardView, CardViewSkeleton, MediaRow } from "../components/pageOptions/CardView";
+import { CardViewOptions } from "../components/pageOptions/ViewOptions";
+import { ArtistLinks, ReleaseCard, ReleaseDate } from "../components/releases/ReleaseCard";
 import { ReleasesStatus } from "../components/releases/ReleasesStatus";
 import { Button } from "../components/ui/Button";
-import { Segmented, Select, Switch } from "../components/ui/Controls";
+import { Badge, Segmented, Select, Switch } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
 import { formatRelative, pluralize } from "../lib/format";
 import { useNow } from "../lib/hooks";
 import { announce, toast } from "../lib/notify";
 import { setReleasesPrefs, useReleasesPrefs } from "../releases/prefs";
-import { groupByWeek, visibleReleases, type KindFilter, type Period } from "../releases/releases";
+import {
+	groupByWeek,
+	kindLabel,
+	visibleReleases,
+	type KindFilter,
+	type Period,
+	type Release,
+} from "../releases/releases";
 import { CHECK_NOW_COOLDOWN, refreshReleases, useReleases, useSeenSince } from "../releases/useReleases";
 import { useAuth } from "../spotify/auth";
 import { useMe } from "../spotify/queries";
+import { usePlayer } from "../player/store";
+import type { CardOptions } from "../settings/layout";
+import { useCardOptions } from "../settings/pageOptions";
 
 const KINDS: { value: KindFilter; label: string }[] = [
 	{ value: "all", label: "All" },
@@ -33,6 +44,33 @@ const PERIODS = (Object.keys(PERIOD_LABELS) as `${Period}`[]).map((value) => ({
 	label: PERIOD_LABELS[Number(value) as Period],
 }));
 
+/** A release in the list (View options' List): what its card shows, in a row. */
+function ReleaseRow({ release, isNew, size }: { release: Release; isNew: boolean; size: CardOptions["size"] }) {
+	const playContext = usePlayer((s) => s.playContext);
+	return (
+		<MediaRow
+			size={size}
+			to={`/album/${release.id}`}
+			images={release.images}
+			title={release.name}
+			subtitle={
+				<span className="flex min-w-0">
+					<ArtistLinks release={release} />
+				</span>
+			}
+			badge={
+				<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
+					{isNew ? <Badge tone="accent">New</Badge> : null}
+					<span>{kindLabel(release.kind)}</span>
+					<span aria-hidden>·</span>
+					<ReleaseDate release={release} />
+				</span>
+			}
+			onPlay={() => void playContext(release.uri)}
+		/>
+	);
+}
+
 export default function Releases() {
 	const view = useReleases();
 	const signedIn = useAuth((s) => s.status === "signed-in");
@@ -42,6 +80,7 @@ export default function Releases() {
 	const kinds = useReleasesPrefs((p) => p.kinds);
 	const background = useReleasesPrefs((p) => p.background);
 	const now = useNow(60_000);
+	const cards = useCardOptions("releases");
 	const shown = useMemo(() => visibleReleases(view.releases, days, kinds, now), [view.releases, days, kinds, now]);
 	const groups = useMemo(() => groupByWeek(shown, now), [shown, now]);
 	const fresh = since === undefined ? 0 : shown.filter((r) => r.foundAt > since).length;
@@ -81,12 +120,12 @@ export default function Releases() {
 	if (!account && signedIn && me.isError) {
 		body = <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
 	} else if (!view.ready) {
-		body = <CardGridSkeleton count={12} />;
+		body = <CardViewSkeleton options={cards} />;
 	} else if (view.error && !view.releases.length) {
 		body = <ErrorState error={view.error} onRetry={retry} />;
 	} else if (!groups.length) {
 		body = checking ? (
-			<CardGridSkeleton count={12} />
+			<CardViewSkeleton options={cards} />
 		) : view.artists === 0 ? (
 			<EmptyState icon={<Disc3 />} title="No artists to check yet">
 				New releases come from the artists in your playlists, the artists you follow and your top artists. Add songs to
@@ -116,16 +155,16 @@ export default function Releases() {
 				title={group.label}
 				description={pluralize(group.releases.length, "release")}
 			>
-				<CardGrid>
-					{group.releases.map((r, i) => (
-						<ReleaseCard
-							key={r.id}
-							release={r}
-							isNew={since !== undefined && r.foundAt > since}
-							priority={g === 0 && i < 8}
-						/>
-					))}
-				</CardGrid>
+				<CardView options={cards}>
+					{group.releases.map((r, i) => {
+						const isNew = since !== undefined && r.foundAt > since;
+						return cards.view === "list" ? (
+							<ReleaseRow key={r.id} release={r} isNew={isNew} size={cards.size} />
+						) : (
+							<ReleaseCard key={r.id} release={r} isNew={isNew} priority={g === 0 && i < 8} />
+						);
+					})}
+				</CardView>
 			</Section>
 		));
 	}
@@ -141,15 +180,18 @@ export default function Releases() {
 						: "Albums and singles from the artists in your playlists, the artists you follow and your top artists."
 				}
 				actions={
-					<Button
-						variant="outline"
-						size="sm"
-						icon={<RefreshCw aria-hidden className="size-4" />}
-						disabled={!account || checking}
-						onClick={() => void checkNow()}
-					>
-						{checking ? "Checking…" : "Check now"}
-					</Button>
+					<>
+						<Button
+							variant="outline"
+							size="sm"
+							icon={<RefreshCw aria-hidden className="size-4" />}
+							disabled={!account || checking}
+							onClick={() => void checkNow()}
+						>
+							{checking ? "Checking…" : "Check now"}
+						</Button>
+						<CardViewOptions page="releases" />
+					</>
 				}
 			>
 				<div className="flex flex-wrap items-center gap-3">

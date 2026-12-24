@@ -26,6 +26,10 @@ import { SpotifyError } from "../spotify/client";
 import { useShelf } from "../library/shelf";
 import { usePinToggle } from "../library/usePinToggle";
 import { matchesTrack } from "../lib/search";
+import { ItemMenu } from "../components/pageOptions/StartHere";
+import { useStartGone } from "../components/pageOptions/useStartGone";
+import { SongViewOptions } from "../components/pageOptions/ViewOptions";
+import { useSongListOptions } from "../settings/pageOptions";
 
 const SORTS: { value: PlaylistSort; label: string }[] = [
 	{ value: "position", label: "Playlist order" },
@@ -87,7 +91,9 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const [foldering, setFoldering] = useState(false);
 	const shelf = useShelf();
 	const togglePin = usePinToggle();
+	const songs = useSongListOptions();
 	const query = useDebounced(q, 120).trim();
+	useStartGone("playlist", id, playlist.error);
 
 	// Every song once loaded; until then, those that have arrived (a long playlist's first pages).
 	const all = items.data ?? items.progress.rows;
@@ -182,9 +188,12 @@ function PlaylistView({ id }: { id: string | undefined }) {
 						</>
 					) : null}
 					{p ? (
-						<Button variant="ghost" className={SECONDARY} icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(p.uri)}>
-							Open in Spotify
-						</Button>
+						<>
+							<Button variant="ghost" className={SECONDARY} icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(p.uri)}>
+								Open in Spotify
+							</Button>
+							<ItemMenu item={{ kind: "playlist", id: p.id, name: p.name }} className="max-sm:size-9" />
+						</>
 					) : null}
 				</div>
 			</div>
@@ -212,6 +221,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 					>
 						<ArrowDownUp aria-hidden className={cn("size-4 transition-transform", desc && "rotate-180")} />
 					</button>
+					<SongViewOptions columns={["album", "added", "duration"]} />
 				</div>
 			</div>
 
@@ -223,7 +233,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 						<p role="status" className="mb-2 px-2 text-sm text-muted">
 							Loading tracks…
 						</p>
-						<TrackListSkeleton rows={8} />
+						<TrackListSkeleton rows={8} density={songs.density} showAlbum={songs.album} />
 					</div>
 				) : (
 					<EmptyState icon={<ListMusic />} title="This playlist is empty" />
@@ -251,10 +261,17 @@ function PlaylistView({ id }: { id: string | undefined }) {
 							label={`Tracks in ${p?.name ?? "playlist"}`}
 							tracks={tracks}
 							onPlay={(t) => playFrom(t.uri)}
-							extra={(_, i) => {
-								const addedAt = view[i]?.addedAt;
-								return addedAt ? formatDate(Date.parse(addedAt)) : "";
-							}}
+							density={songs.density}
+							showAlbum={songs.album}
+							showDuration={songs.duration}
+							extra={
+								songs.added
+									? (_, i) => {
+											const addedAt = view[i]?.addedAt;
+											return addedAt ? formatDate(Date.parse(addedAt)) : "";
+										}
+									: undefined
+							}
 							numbering={(i) => (sort === "position" && !desc ? (positions.get(view[i]) ?? i + 1) : i + 1)}
 							total={p?.trackCount ?? items.progress.total}
 						/>

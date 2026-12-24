@@ -14,6 +14,8 @@ import { dayLabel, formatDuration, formatListening, formatTime, pluralize } from
 import { usePlayer } from "../player/store";
 import { useRecentlyPlayed } from "../spotify/queries";
 import type { RecentPlay } from "../spotify/types";
+import { SongViewOptions } from "../components/pageOptions/ViewOptions";
+import { useSongListOptions } from "../settings/pageOptions";
 
 function groupByDay(plays: RecentPlay[]): { label: string; plays: RecentPlay[]; ms: number }[] {
 	const groups = new Map<string, { label: string; plays: RecentPlay[]; ms: number }>();
@@ -35,6 +37,7 @@ export default function Recent() {
 	const [view, setView] = useState<"spotify" | "log">("spotify");
 	const stats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
 	const groups = useMemo(() => (recent.data ? groupByDay(recent.data) : []), [recent.data]);
+	const songs = useSongListOptions();
 
 	const log = useMemo(() => {
 		if (!dataset) return [];
@@ -61,15 +64,19 @@ export default function Recent() {
 				title="Recently played"
 				description="Spotify shares your last 50 plays. This app saves them as you go, building a longer log over time."
 				actions={
-					<Segmented
-						label="Source"
-						value={view}
-						onChange={setView}
-						options={[
-							{ value: "spotify", label: "Last 50" },
-							{ value: "log", label: `Saved log${dataset ? ` (${dataset.ts.length.toLocaleString()})` : ""}` },
-						]}
-					/>
+					<>
+						<Segmented
+							label="Source"
+							value={view}
+							onChange={setView}
+							options={[
+								{ value: "spotify", label: "Last 50" },
+								{ value: "log", label: `Saved log${dataset ? ` (${dataset.ts.length.toLocaleString()})` : ""}` },
+							]}
+						/>
+						{/* The saved log is a table of its own. */}
+						{view === "spotify" ? <SongViewOptions columns={["album", "duration"]} /> : null}
+					</>
 				}
 			/>
 
@@ -85,7 +92,7 @@ export default function Recent() {
 						<div aria-hidden className="mb-2 flex h-7 items-center px-2">
 							<Skeleton className="h-5 w-24" />
 						</div>
-						<TrackListSkeleton rows={10} />
+						<TrackListSkeleton rows={10} density={songs.density} showAlbum={songs.album} />
 						</>
 						) : recent.isError ? (
 					<ErrorState error={recent.error} onRetry={() => void recent.refetch()} />
@@ -116,6 +123,9 @@ export default function Recent() {
 										tracks={g.plays.map((p) => p.track)}
 										onPlay={(t) => void playTracks(g.plays.map((p) => p.track), t)}
 										extra={(_, i) => formatTime(Date.parse(g.plays[i].playedAt))}
+										density={songs.density}
+										showAlbum={songs.album}
+										showDuration={songs.duration}
 									/>
 								</section>
 							))}

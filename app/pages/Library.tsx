@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { AddToFolderDialog, FolderNameDialog, PlaylistCardMenu } from "../components/library/PlaylistFolders";
-import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
+import { CardItem, CardView, CardViewSkeleton } from "../components/pageOptions/CardView";
+import { CardViewOptions, SongViewOptions } from "../components/pageOptions/ViewOptions";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
@@ -17,6 +18,7 @@ import { toast } from "../lib/notify";
 import { matchesTrack } from "../lib/search";
 import { shuffled } from "../lib/shuffle";
 import { useShelf, type Folder } from "../library/shelf";
+import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
 import { usePinToggle } from "../library/usePinToggle";
 import { usePlayer } from "../player/store";
 import { useFollowedArtists, useMe, useMyPlaylists, useSavedAlbums, useSavedTracks } from "../spotify/queries";
@@ -45,7 +47,10 @@ export default function Library() {
 				eyebrow="Your music"
 				title="Library"
 				actions={
-					<Segmented label="Library section" value={tab} onChange={setTab} options={TABS} />
+					<>
+						<Segmented label="Library section" value={tab} onChange={setTab} options={TABS} />
+						{tab === "liked" ? <SongViewOptions columns={["album", "added", "duration"]} /> : <CardViewOptions page="library" />}
+					</>
 				}
 			/>
 			{tab === "playlists" ? <Playlists /> : tab === "liked" ? <Liked /> : tab === "albums" ? <Albums /> : <Artists />}
@@ -139,6 +144,7 @@ function Playlists() {
 	const [deleting, setDeleting] = useState(false);
 	const query = useDebounced(q, 150).trim().toLowerCase();
 	const { rememberLabels } = shelf;
+	const cards = useCardOptions("library");
 
 	// Keep pinned and foldered playlists' names and pictures fresh for the sidebar.
 	useEffect(() => {
@@ -159,7 +165,7 @@ function Playlists() {
 		return items.map(({ p }) => p);
 	}, [data, query, sort, owner, me, folder]);
 
-	if (isPending) return <CardGridSkeleton count={12} />;
+	if (isPending) return <CardViewSkeleton options={cards} />;
 	if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
 	if (!data?.length) return <EmptyState icon={<ListMusic />} title="No playlists yet">Create or follow playlists in Spotify and they'll show up here.</EmptyState>;
 	const inFolder = folder ? data.filter((p) => folder.playlists.includes(p.id)).length : 0;
@@ -183,9 +189,9 @@ function Playlists() {
 				{pluralize(list.length, "playlist")} shown
 			</p>
 			{list.length ? (
-				<CardGrid>
+				<CardView options={cards}>
 					{list.map((p, i) => (
-						<MediaCard
+						<CardItem
 							key={p.id}
 							to={`/playlist/${p.id}`}
 							images={p.images}
@@ -193,10 +199,10 @@ function Playlists() {
 							priority={i < 8}
 							subtitle={`${p.trackCount != null ? `${pluralize(p.trackCount, "track")} · ` : ""}${p.owner.name}`}
 							onPlay={() => void playContext(p.uri)}
-							menu={<PlaylistCardMenu playlist={p} folder={folder} onAddToFolder={() => setAddTo(p)} />}
+							menu={<PlaylistCardMenu playlist={p} folder={folder} onAddToFolder={() => setAddTo(p)} inRow={cards.view === "list"} />}
 						/>
 					))}
-				</CardGrid>
+				</CardView>
 			) : folder && !inFolder ? (
 				<EmptyState icon={<FolderIcon />} title="This folder is empty">
 					Open a playlist's ⋯ menu and choose Add to folder.
@@ -248,6 +254,7 @@ function Liked() {
 	const tracks = useMemo(() => saved.map((s) => s.track), [saved]);
 	const filtered = useMemo(() => tracks.filter((t) => matchesTrack(t, query)), [tracks, query]);
 	const addedAt = useMemo(() => new Map(saved.map((s) => [s.track.id, s.addedAt])), [saved]);
+	const songs = useSongListOptions();
 
 	if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
 	if (!tracks.length)
@@ -256,7 +263,7 @@ function Liked() {
 				<p role="status" className="mb-2 px-2 text-sm text-muted">
 					Loading liked songs…
 				</p>
-				<TrackListSkeleton rows={8} />
+				<TrackListSkeleton rows={8} density={songs.density} showAlbum={songs.album} />
 			</div>
 		) : (
 			<EmptyState icon={<Heart />} title="No liked songs">Tap the heart on a song, here or in Spotify, to save it.</EmptyState>
@@ -292,10 +299,17 @@ function Liked() {
 				label="Liked songs"
 				tracks={filtered}
 				onPlay={(t) => void playTracks(filtered, t)}
-				extra={(t) => {
-					const at = addedAt.get(t.id);
-					return at ? formatDate(Date.parse(at)) : "";
-				}}
+				density={songs.density}
+				showAlbum={songs.album}
+				showDuration={songs.duration}
+				extra={
+					songs.added
+						? (t) => {
+								const at = addedAt.get(t.id);
+								return at ? formatDate(Date.parse(at)) : "";
+							}
+						: undefined
+				}
 				total={data?.total ?? progress.total}
 			/>
 		</>
@@ -305,29 +319,31 @@ function Liked() {
 function Albums() {
 	const { data, isPending, isError, error, refetch } = useSavedAlbums();
 	const playContext = usePlayer((s) => s.playContext);
-	if (isPending) return <CardGridSkeleton count={12} />;
+	const cards = useCardOptions("library");
+	if (isPending) return <CardViewSkeleton options={cards} />;
 	if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />;
 	if (!data?.length) return <EmptyState icon={<Disc3 />} title="No saved albums">Albums you save in Spotify will appear here.</EmptyState>;
 	return (
-		<CardGrid>
+		<CardView options={cards}>
 			{data.map(({ album }, i) => (
-				<MediaCard key={album.id} to={`/album/${album.id}`} images={album.images} title={album.name} priority={i < 8} subtitle={`${album.artists.map((a) => a.name).join(", ")}${album.releaseYear ? ` · ${album.releaseYear}` : ""}`} onPlay={() => void playContext(album.uri)} />
+				<CardItem key={album.id} to={`/album/${album.id}`} images={album.images} title={album.name} priority={i < 8} subtitle={`${album.artists.map((a) => a.name).join(", ")}${album.releaseYear ? ` · ${album.releaseYear}` : ""}`} onPlay={() => void playContext(album.uri)} />
 			))}
-		</CardGrid>
+		</CardView>
 	);
 }
 
 function Artists() {
 	const { data, isPending, isError, error, refetch } = useFollowedArtists();
 	const playContext = usePlayer((s) => s.playContext);
-	if (isPending) return <CardGridSkeleton count={12} round />;
+	const cards = useCardOptions("library");
+	if (isPending) return <CardViewSkeleton options={cards} round />;
 	if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />;
 	if (!data?.length) return <EmptyState icon={<Mic2 />} title="Not following any artists">Follow artists in Spotify to see them here.</EmptyState>;
 	return (
-		<CardGrid>
+		<CardView options={cards}>
 			{data.map((a, i) => (
-				<MediaCard key={a.id} to={`/artist/${a.id}`} images={a.images} title={a.name} round priority={i < 8} subtitle={a.genres[0] ?? "Artist"} onPlay={() => void playContext(a.uri)} />
+				<CardItem key={a.id} to={`/artist/${a.id}`} images={a.images} title={a.name} round priority={i < 8} subtitle={a.genres[0] ?? "Artist"} onPlay={() => void playContext(a.uri)} />
 			))}
-		</CardGrid>
+		</CardView>
 	);
 }

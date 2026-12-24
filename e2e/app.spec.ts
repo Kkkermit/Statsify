@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { enterDemo, noSeriousA11y, settled } from "./helpers";
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -212,6 +212,64 @@ test.describe("settings & keyboard", () => {
 	});
 });
 
+/** A demo playlist's id (the catalogue is deterministic, but its ids are generated), from a page of its own. */
+async function demoPlaylistId(browser: Browser, name: string): Promise<string> {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	await enterDemo(page, "/library");
+	const href = await page.getByRole("link", { name, exact: true }).first().getAttribute("href");
+	await context.close();
+	const id = /\/playlist\/([A-Za-z0-9]+)/.exec(href ?? "")?.[1];
+	if (!id) throw new Error(`No demo playlist called ${name}`);
+	return id;
+}
+
+/** Every widget the Overview can hold, once each, paired where they take half the width. */
+const allWidgets = (playlistId: string) =>
+	[
+		["now-playing", "full"],
+		["key-stats", "full"],
+		["top-tracks", "half"],
+		["recent", "half"],
+		["top-artists", "full"],
+		["listening-clock", "full"],
+		["new-releases", "half"],
+		["pinned", "half"],
+		["playlist", "full", { playlistId, playlistName: "Focus Flow" }],
+		["this-week", "half"],
+		["on-this-day", "half"],
+		["top-genres", "half"],
+		["top-albums", "half"],
+		["quick-links", "full"],
+	].map(([type, width, options = {}]) => ({ id: type, type, width, options }));
+
+/** Put these `ss.*` entries in storage before the app's code runs, once per test (reloads keep what the app changed). */
+async function seedStorage(page: Page, entries: Record<string, unknown>): Promise<void> {
+	await page.addInitScript((all) => {
+		if (sessionStorage.getItem("budget-seeded")) return;
+		sessionStorage.setItem("budget-seeded", "1");
+		for (const [key, value] of Object.entries(all)) localStorage.setItem(key, JSON.stringify(value));
+	}, entries);
+}
+
+const layout = (state: Record<string, unknown>) => ({ state, version: 1 });
+const colours = (state: Record<string, unknown>) => ({ state, version: 1 });
+/** "Check once a day" on, for a demo that has opened New releases before: the daily check runs for it. */
+const BACKGROUND_RELEASES = {
+	"ss.layout": layout({ releases: { days: 30, kinds: "all", background: true } }),
+	"ss.releases-seen": { demo: Date.UTC(2026, 0, 1) },
+};
+
+/** Chunks are named after their module plus a hash: /assets/Overview-a1b2c3d4.js. */
+const chunkOf = (url: string) => /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(url)?.[1];
+
+/**
+ * Code that start-up must never fetch: customise mode (with the widget gallery), the Overview's
+ * extra widgets, New releases' page, its scan and the demo's releases, and the menu of View
+ * options (its pages bring it). `tint` too, unless a tint is on.
+ */
+const LATER = ["editor", "extraWidgets", "Releases", "ReleaseCard", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu"];
+
 test("stays light on memory after browsing every page", async ({ page, browserName }, info) => {
 	test.skip(browserName !== "chromium");
 	// The heap doesn't depend on the window's size: once is enough.
@@ -258,29 +316,68 @@ test("rests while hidden, even with music playing", async ({ page }, info) => {
 	expect(ticks).toBeLessThan(40);
 });
 
-test("starts with only the code its first page needs", async ({ page, browserName }, info) => {
+const STARTUP: { name: string; seed?: (playlistId: string) => Record<string, unknown>; heading: RegExp; later: string[] }[] = [
+	{ name: "the Overview", heading: ROUTES[0][1], later: [...LATER, "tint"] },
+	{
+		name: "a playlist as the start page",
+		seed: (id) => ({ "ss.layout": layout({ start: { kind: "playlist", id, name: "Focus Flow", account: "demo" } }) }),
+		heading: /^Focus Flow$/,
+		// The playlist's own View options come with it, and the Overview's code doesn't.
+		later: [...LATER.filter((chunk) => chunk !== "ViewOptions" && chunk !== "ChoiceMenu"), "tint", "Overview"],
+	},
+	{ name: "album colours", seed: () => ({ "ss.colors": colours({ accentFrom: "album" }) }), heading: ROUTES[0][1], later: [...LATER, "tint"] },
+	{ name: "a background tint", seed: () => ({ "ss.colors": colours({ tint: "choice", tintColor: "#e64980", tintStrength: 3 }) }), heading: ROUTES[0][1], later: LATER },
+	{ name: "the daily releases check", seed: () => BACKGROUND_RELEASES, heading: ROUTES[0][1], later: [...LATER, "tint"] },
+];
+
+for (const { name, seed, heading, later } of STARTUP) {
+	test(`starts with only the code its first page needs: ${name}`, async ({ page, browser, browserName }, info) => {
+		test.skip(browserName !== "chromium");
+		test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+		if (seed) await seedStorage(page, seed(seed.length ? await demoPlaylistId(browser, "Focus Flow") : ""));
+		// As someone saving data: nothing is fetched ahead for later, so what loads is what starting takes.
+		await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+		const scripts: Promise<[string, number]>[] = [];
+		page.on("response", (response) => {
+			if (response.url().endsWith(".js")) scripts.push(response.body().then((body) => [response.url().replace(/.*\//, ""), gzipSync(body).length]));
+		});
+		await enterDemo(page, "/");
+		await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+		await page.waitForLoadState("networkidle");
+		await settled(page);
+		const loaded = await Promise.all(scripts);
+		const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
+		console.log(`JavaScript to open ${name}: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
+		// 265 KB in 25 files for the Overview in December 2026 with the full-screen player's code
+		// (fetched once the window has loaded), 1.4.0's layout and Overview widgets included. Code
+		// that only some pages or dialogs need belongs with them, not in start-up; what every page
+		// needs comes in one file, not a round trip per sliver of it.
+		const files = loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n");
+		expect(kb, files).toBeLessThan(270);
+		expect(loaded.length, files).toBeLessThanOrEqual(30);
+		expect(loaded.map(([file]) => chunkOf(`/assets/${file}`)).filter((chunk) => chunk && later.includes(chunk)), files).toEqual([]);
+	});
+}
+
+test("opens an Overview with every widget, its extra widgets one file more", async ({ page, browser, browserName }, info) => {
 	test.skip(browserName !== "chromium");
 	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
-	// As someone saving data: nothing is fetched ahead for later, so what loads is what starting takes.
+	await seedStorage(page, { "ss.layout": layout({ overview: allWidgets(await demoPlaylistId(browser, "Focus Flow")) }) });
 	await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
 	const scripts: Promise<[string, number]>[] = [];
 	page.on("response", (response) => {
 		if (response.url().endsWith(".js")) scripts.push(response.body().then((body) => [response.url().replace(/.*\//, ""), gzipSync(body).length]));
 	});
 	await enterDemo(page, "/");
-	await expect(page.getByRole("heading", { level: 1, name: ROUTES[0][1] })).toBeVisible();
+	await expect(page.getByRole("heading", { level: 2, name: "Quick links" })).toBeVisible();
 	await page.waitForLoadState("networkidle");
 	await settled(page);
 	const loaded = await Promise.all(scripts);
 	const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
-	console.log(`JavaScript to open the overview: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-	// 265 KB in 25 files in December 2026, the full-screen player's code (fetched once the window
-	// has loaded) included, before 1.4.0's layout and Overview widgets (about 3 KB more). Code that
-	// only some pages or dialogs need belongs with them, not in start-up; what every page needs
-	// comes in one file, not a round trip per sliver of it.
 	const files = loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n");
-	expect(kb, files).toBeLessThan(270);
-	expect(loaded.length, files).toBeLessThanOrEqual(30);
+	console.log(`JavaScript to open the Overview with every widget: ${kb.toFixed(1)} KB gzip in ${loaded.length} files\n${files}`);
+	// No hard limit (people choose these widgets), but still never customise mode's code.
+	expect(loaded.map(([file]) => chunkOf(`/assets/${file}`)).filter((chunk) => chunk === "editor" || chunk === "Releases")).toEqual([]);
 });
 
 test("brings the details sheet's code when one opens, not with the pages that list songs", async ({ page }, info) => {

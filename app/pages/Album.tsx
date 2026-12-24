@@ -11,12 +11,18 @@ import { formatListening, formatReleaseDate, pluralize } from "../lib/format";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { useAlbum } from "../spotify/queries";
+import { ItemMenu } from "../components/pageOptions/StartHere";
+import { useStartGone } from "../components/pageOptions/useStartGone";
+import { SongViewOptions } from "../components/pageOptions/ViewOptions";
+import { useSongListOptions } from "../settings/pageOptions";
 
 export default function Album() {
 	const { id } = useParams();
 	const album = useAlbum(id);
 	const playContext = usePlayer((s) => s.playContext);
+	const songs = useSongListOptions();
 	const al = album.data;
+	useStartGone("album", id, album.error);
 	if (album.isError) return <Page title="Album"><ErrorState pageHeading error={album.error} onRetry={() => void album.refetch()} /></Page>;
 	const total = al?.tracks.reduce((n, t) => n + t.durationMs, 0) ?? 0;
 
@@ -71,18 +77,24 @@ export default function Album() {
 					) : null}
 				</div>
 			</header>
-			<div className="mb-6 flex flex-wrap gap-3">
+			<div className="mb-6 flex flex-wrap items-center gap-3">
 				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} disabled={!al} onClick={() => al && void playContext(al.uri)}>
 					Play
 				</Button>
 				{al ? (
-					<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(al.uri)}>
-						Open in Spotify
-					</Button>
+					<>
+						<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(al.uri)}>
+							Open in Spotify
+						</Button>
+						<ItemMenu item={{ kind: "album", id: al.id, name: al.name }} />
+						<div className="ml-auto">
+							<SongViewOptions columns={["duration"]} />
+						</div>
+					</>
 				) : null}
 			</div>
 			{album.isPending ? (
-				<TrackListSkeleton rows={8} showAlbum={false} />
+				<TrackListSkeleton rows={8} showAlbum={false} density={songs.density} />
 			) : !al?.tracks.length ? (
 				<EmptyState icon={<Disc3 />} title="No tracks available">
 					Spotify didn't return any tracks for this release. It may not be available in your region.
@@ -92,6 +104,8 @@ export default function Album() {
 					label={`Tracks on ${al?.name}`}
 					tracks={al?.tracks ?? []}
 					showAlbum={false}
+					density={songs.density}
+					showDuration={songs.duration}
 					numbering={(i) => al?.tracks[i]?.trackNumber ?? i + 1}
 					onPlay={(t) => al && void playContext(al.uri, { offsetUri: t.uri })}
 				/>
