@@ -14,10 +14,12 @@ import { kindLabel, sourceSummary } from "../history/parse";
 import { cancelImport, importFiles, useHistory, type ImportProgress } from "../history/store";
 import { cn } from "../lib/cn";
 import { SPOTIFY_DATA_REQUEST_URL } from "../lib/env";
+import { errorMessage } from "../lib/errors";
 import { formatDate, formatListening, formatNumber, formatRelative, pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
 import { useAuth } from "../spotify/auth";
+import { SpotifyError } from "../spotify/client";
 import { useAccountId, useMe } from "../spotify/queries";
 
 export default function Import() {
@@ -27,6 +29,9 @@ export default function Import() {
 	const me = useMe();
 	const account = useAccountId();
 	const owner = status === "demo" ? "demo" : account;
+	// Spotify may answer without saying who it is (an account not on the app's user list, its
+	// servers failing): the connection is fine then, and checking it wouldn't help.
+	const refused = me.error instanceof SpotifyError && me.error.code !== "network" ? errorMessage(me.error) : null;
 	const [dragging, setDragging] = useState(false);
 	const [progress, setProgress] = useState<ImportProgress | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -136,7 +141,11 @@ export default function Import() {
 								    button waits instead of leaving it dimmed without a word. */}
 								{owner ? null : me.isError && !me.isFetching ? (
 									<div id="import-waiting" role="alert" className="flex max-w-sm flex-col items-center gap-2 text-sm text-muted">
-										<p>Statsify can't reach Spotify to check which account you're signed in to, so it can't import yet.</p>
+										<p>
+											{refused
+												? `Spotify hasn't said which account you're signed in to, so Statsify can't import yet. ${refused.title}: ${refused.detail}`
+												: "Statsify can't reach Spotify to check which account you're signed in to, so it can't import yet."}
+										</p>
 										<Button variant="outline" size="sm" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void me.refetch()}>
 											Try again
 										</Button>

@@ -333,6 +333,37 @@ test.describe("signed in", () => {
 		});
 	});
 
+	test("an account not on the app's user list hears so at the top of the Overview, and is in once it's added", async ({ page }) => {
+		await mockSpotify(page);
+		let listed = false;
+		await page.route("https://api.spotify.com/v1/**", (route) =>
+			listed
+				? route.fallback()
+				: route.fulfill({ status: 403, headers: { "access-control-allow-origin": "*" }, json: { error: { status: 403, message: "User not registered in the Developer Dashboard" } } }),
+		);
+		await page.goto("/");
+		const why = page.getByRole("main").getByRole("alert").first();
+		await expect(why).toContainText("Your account isn't on this app's user list");
+		await expect(why).toBeInViewport({ ratio: 1 });
+		listed = true;
+		await why.getByRole("button", { name: "Try again" }).click();
+		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
+		await expect(page.getByText("user list")).toHaveCount(0);
+		await expect(page.getByText("Track 1", { exact: true }).first()).toBeVisible();
+	});
+
+	test("Import history says an account isn't on the app's user list, rather than blaming the connection", async ({ page }) => {
+		await mockSpotify(page);
+		await page.route("https://api.spotify.com/v1/**", (route) =>
+			route.fulfill({ status: 403, headers: { "access-control-allow-origin": "*" }, json: { error: { status: 403, message: "User not registered in the Developer Dashboard" } } }),
+		);
+		await page.goto("/import");
+		await expect(page.getByRole("button", { name: "Choose files" })).toBeDisabled();
+		const why = page.getByRole("main").getByRole("alert").filter({ hasText: "which account you're signed in to" });
+		await expect(why).toContainText("User Management", { timeout: 20_000 });
+		await expect(why).not.toContainText("can't reach Spotify");
+	});
+
 	test("Top genres: an empty account gets one explanation, not zeros; a failed list, an error", async ({ page }) => {
 		await mockSpotify(page, { empty: true });
 		await page.goto("/top/genres");

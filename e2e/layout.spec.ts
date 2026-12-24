@@ -159,6 +159,18 @@ test("Overview's sections sit the same distance below what comes before them", a
 	expect(new Set(gaps).size).toBe(1);
 });
 
+test("the Overview's stand-in for a missing profile picture has its icon in the middle", async ({ page }) => {
+	await mockSpotify(page);
+	await page.route("https://api.spotify.com/v1/me", (route) =>
+		route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { id: "me", display_name: "Test User", images: [] } }),
+	);
+	await page.goto("/");
+	const picture = page.getByRole("heading", { level: 1, name: /Test$/ }).locator("div:has(> svg)");
+	const [circle, icon] = [await box(picture), await box(picture.locator("svg"))];
+	expect(Math.abs(circle.x + circle.width / 2 - (icon.x + icon.width / 2))).toBeLessThan(1);
+	expect(Math.abs(circle.y + circle.height / 2 - (icon.y + icon.height / 2))).toBeLessThan(1);
+});
+
 test("cards with a title keep the same padding from page to page", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	const inset = async (path: string, card: Locator) => {

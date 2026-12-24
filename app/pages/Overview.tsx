@@ -6,13 +6,14 @@ import { loadCustomise, startCustomise, useCustomising } from "../components/cus
 import { ImportPrompt } from "../components/history/ImportPrompt";
 import { Artwork } from "../components/media/Artwork";
 import { Button, ButtonLink } from "../components/ui/Button";
-import { EmptyState } from "../components/ui/Feedback";
+import { EmptyState, Notice } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { WIDGET_HOST } from "../components/widgets/registry";
 import { Widget } from "../components/widgets/Widget";
 import { hasImportedHistory } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
+import { errorMessage } from "../lib/errors";
 import { greeting } from "../lib/format";
 import { useDailyNow, useNow } from "../lib/hooks";
 import { announce } from "../lib/notify";
@@ -23,12 +24,16 @@ import {
 	useOverviewWidgets,
 	type WidgetInstance,
 } from "../settings/layout";
-import { useMe } from "../spotify/queries";
+import { SpotifyError } from "../spotify/client";
+import { queryClient, useMe } from "../spotify/queries";
 
 const OverviewEditor = lazy(() => loadCustomise().then((m) => ({ default: m.OverviewEditor })));
 
 export default function Overview() {
-	const { data: me } = useMe();
+	const { data: me, error } = useMe();
+	// Spotify refuses everything to an account that isn't on the app's user list, which someone who has
+	// just signed in needs to hear before the widgets, each of which can only say it couldn't load.
+	const refused = error instanceof SpotifyError && error.code === "forbidden" ? errorMessage(error) : null;
 	const { pathname } = useLocation();
 	const dataset = useHistory((s) => s.dataset);
 
@@ -124,7 +129,7 @@ export default function Overview() {
 				eyebrow={new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(now)}
 				title={
 					<span className="flex items-center gap-4">
-						<Artwork images={me?.images} size={64} round className="hidden size-16 sm:block" />
+						<Artwork images={me?.images} size={64} round className="size-16 max-sm:hidden" />
 						<span>
 							{greeting(now)}
 							{me?.displayName ? <span className="text-muted">, {me.displayName.split(" ")[0]}</span> : null}
@@ -143,6 +148,17 @@ export default function Overview() {
 				}
 			/>
 
+			{refused ? (
+				<div role="alert" className="mb-6">
+					<Notice tone="warning">
+						<p className="font-semibold">{refused.title}</p>
+						<p className="mt-1 text-muted">{refused.detail}</p>
+						<Button variant="outline" size="sm" className="mt-3" onClick={() => void queryClient.invalidateQueries()}>
+							Try again
+						</Button>
+					</Notice>
+				</div>
+			) : null}
 			{editing ? (
 				// The page as it is for the moment the editor takes to draw.
 				<Suspense fallback={page}>
