@@ -318,6 +318,22 @@ describe("dataset", () => {
 		expect(b.finish().ts.length).toBe(4);
 	});
 
+	it("knows a song by its name as the desktop database keeps it: 300 bytes, not characters", () => {
+		// 130 characters, 390 bytes. The database gives back the first 100 (its `clip`).
+		const name = "長い題名の歌".repeat(22).slice(0, 130);
+		const track = { id: "1", kind: "track", name, uri: "spotify:track:Long000000000000000000", durationMs: 200_000, artists: [{ id: "b", name: "Band", uri: "" }], album: { name: "Band LP" } } as unknown as Track;
+		const plays: RecentPlay[] = [{ playedAt: "2024-05-01T12:00:00Z", track }];
+		const { dataset } = mergeRecentPlays(emptyDataset("me"), plays);
+		expect(new TextEncoder().encode(dataset.tracks[0].n).length).toBeLessThanOrEqual(300);
+		const readBack = { ...dataset, tracks: [{ ...dataset.tracks[0], n: name.slice(0, 100) }] };
+		expect(mergeRecentPlays(readBack, plays).added).toBe(0);
+		// And one an earlier version kept longer (in the browser, where nothing cuts it).
+		expect(mergeRecentPlays({ ...dataset, tracks: [{ ...dataset.tracks[0], n: name }] }, plays).added).toBe(0);
+		// Cut between characters: an emoji across the limit is left out whole.
+		const emoji = mergeRecentPlays(emptyDataset("me"), [{ playedAt: "2024-05-01T12:00:00Z", track: { ...track, name: `${"a".repeat(299)}🎵` } }]);
+		expect(emoji.dataset.tracks[0].n).toBe("a".repeat(299));
+	});
+
 	it("demo history always has plays in the last 24 hours and none in the future", { timeout: 20_000 }, () => {
 		// Ten days, just after midnight and just before it: the newest days are never left empty,
 		// wherever the generator's random gaps land.

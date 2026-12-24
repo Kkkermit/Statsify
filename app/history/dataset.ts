@@ -135,9 +135,25 @@ export function emptyDataset(owner: string): Dataset {
 const norm = (s: string) => s.trim().toLowerCase();
 const UNKNOWN_ALBUM_KEY = norm(UNKNOWN_ALBUM);
 
-/** Longest name kept for a track/artist/album (guards against hostile or corrupt imports). */
+/**
+ * Longest name kept for a track/artist/album, in UTF-8 bytes (guards against hostile or corrupt
+ * imports). The desktop database cuts names to the same length: were more kept here, a long name
+ * read back from it would be another song's, and its plays saved again.
+ */
 const MAX_NAME = 300;
-const clip = (s: string) => (s.length > MAX_NAME ? s.slice(0, MAX_NAME) : s);
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** `s` cut to MAX_NAME bytes, between characters. */
+function clip(s: string): string {
+	// A UTF-16 unit takes at most three bytes.
+	if (s.length * 3 <= MAX_NAME) return s;
+	const bytes = encoder.encode(s.slice(0, MAX_NAME));
+	if (bytes.length <= MAX_NAME) return s.slice(0, MAX_NAME);
+	let end = MAX_NAME;
+	while ((bytes[end] & 0xc0) === 0x80) end--;
+	return decoder.decode(bytes.subarray(0, end));
+}
 
 /** Plays outside this window are rejected as corrupt (Spotify launched in 2008). */
 const MIN_TS = Date.UTC(2006, 0, 1);
@@ -265,11 +281,12 @@ export class DatasetBuilder {
 		};
 		this.podcasts.shows.forEach((s, i) => this.showIndex.set(`${s.k}\u0001${norm(s.n)}`, i));
 		for (const [minute, , show] of this.podcasts.plays) this.podcastSeen.add(`${minute}|${show}`);
-		this.ds.artists.forEach((a, i) => this.artistIndex.set(norm(a), i));
-		this.ds.albums.forEach((a, i) => this.albumIndex.set(norm(a), i));
+		// Clipped as new names are: a history saved by an earlier version may hold longer ones.
+		this.ds.artists.forEach((a, i) => this.artistIndex.set(norm(clip(a)), i));
+		this.ds.albums.forEach((a, i) => this.albumIndex.set(norm(clip(a)), i));
 		this.ds.platforms.forEach((p, i) => this.platformIndex.set(p, i));
 		this.ds.countries.forEach((c, i) => this.countryIndex.set(c, i));
-		this.ds.tracks.forEach((t, i) => this.trackIndex.set(`${norm(t.n)}\u0001${norm(this.ds.artists[t.a] ?? "")}`, i));
+		this.ds.tracks.forEach((t, i) => this.trackIndex.set(`${norm(clip(t.n))}\u0001${norm(clip(this.ds.artists[t.a] ?? ""))}`, i));
 		const from = lowerBound(base.ts, dedupeFrom);
 		for (let i = from; i < base.ts.length; i++) {
 			const k = key(base.track[i], minuteOf(base.ts[i]));
