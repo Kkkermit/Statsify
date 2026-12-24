@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, migrateSettings, sanitizeSettings } from "./store";
+import { DEFAULT_SETTINGS, migrateSettings, sanitizeSettings, useSettings } from "./store";
 
 describe("settings", () => {
 	it("moves older installs off Mica, which hides the apps behind the window", () => {
@@ -25,5 +25,38 @@ describe("settings", () => {
 		expect(sanitizeSettings({}).singleKeyShortcuts).toBe(true);
 		expect(sanitizeSettings({ singleKeyShortcuts: "no" }).singleKeyShortcuts).toBe(true);
 		expect(sanitizeSettings({ singleKeyShortcuts: false }).singleKeyShortcuts).toBe(false);
+	});
+
+	it("Reset appearance puts the look back and nothing else: lyrics stay off, shortcuts and playback as chosen", () => {
+		const kept = {
+			clientId: "0123456789abcdef0123456789abcdef",
+			lyrics: false,
+			lyricsOffsetMs: 300,
+			singleKeyShortcuts: false,
+			motion: "reduced",
+			performance: true,
+			closeToTray: true,
+			startSpotifyHidden: false,
+			resumeSongs: false,
+			previewVolume: 0.2,
+			defaultRange: "all_time",
+			sidebarCollapsed: true,
+		} as const;
+		useSettings.setState({
+			...kept,
+			theme: "light",
+			accent: "custom",
+			accentColor: "#ff0000",
+			transparency: true,
+			transparencyLevel: 90,
+			blur: false,
+			ambient: false,
+			albumBackground: "always",
+			desktopEffect: "acrylic",
+			uiScale: 1.5,
+		});
+		useSettings.getState().reset();
+		expect(sanitizeSettings(useSettings.getState())).toEqual({ ...DEFAULT_SETTINGS, ...kept });
+		useSettings.setState(DEFAULT_SETTINGS);
 	});
 });
