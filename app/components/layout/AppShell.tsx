@@ -114,6 +114,9 @@ function useDesktopIntegration() {
 	useEffect(() => {
 		void setTrayTooltip(tooltip);
 	}, [tooltip]);
+	// Signed out, the shell goes, and with it whatever would name the next song: the tray stops
+	// naming the last account's.
+	useEffect(() => () => void setTrayTooltip("Statsify"), []);
 	useEffect(() => {
 		let off: (() => void) | undefined;
 		let disposed = false;
