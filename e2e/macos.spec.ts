@@ -289,3 +289,48 @@ test.describe("macOS window", () => {
 		expect(await desktop.unknown()).toEqual([]);
 	});
 });
+
+test.describe("customise mode on a Mac", () => {
+	test("the bar stays clear of the traffic lights, widgets move with Option and the arrows, and the keys say ⌥", async ({
+		page,
+	}) => {
+		const errors = trackErrors(page);
+		const desktop = await openMac(page, { transparency: true, transparencyLevel: 60 });
+		await page.getByRole("button", { name: "Customise", exact: true }).first().click();
+		const bar = page.getByRole("region", { name: "Customising Overview" });
+		await expect(bar).toBeVisible();
+		const below = async () => (await bar.boundingBox())!.y;
+		expect(await below()).toBeGreaterThanOrEqual(36);
+		expect(await controlsUnderLights(page)).toEqual([]);
+		// Scrolled, the bar sticks to the top of the page, still below the window's own.
+		await page.getByRole("main").evaluate((main) => main.scrollTo({ top: 600 }));
+		await expect.poll(below).toBeGreaterThanOrEqual(36);
+		expect(await controlsUnderLights(page)).toEqual([]);
+
+		// Option is the Mac's Alt: Option + ↑ moves a widget, and its keys are written as a Mac's are.
+		const frames = () =>
+			page
+				.getByRole("list", { name: "Overview widgets" })
+				.locator(":scope > li [data-drag-handle] > span")
+				.allTextContents();
+		const options = page.getByRole("button", { name: "Options for Top artists" });
+		await options.focus();
+		await page.keyboard.press("Alt+ArrowUp");
+		await expect
+			.poll(frames)
+			.toEqual(["Now playing", "Key stats", "Top tracks", "Top artists", "Recently played", "Listening clock"]);
+		await expect(options).toBeFocused();
+		await options.hover();
+		const tip = page.getByRole("tooltip", { includeHidden: true });
+		await expect(tip.locator("kbd")).toHaveText(["⌥", "↑"]);
+		await expect(bar).not.toContainText("Alt");
+		await expect(page.getByRole("main")).not.toContainText("Alt with");
+		await expect(page.getByRole("main")).toContainText("Option");
+		// Done with ⌘'s neighbour, Esc: the window stays as it was (Esc never leaves a Mac's full screen here).
+		await page.keyboard.press("Escape");
+		await expect(bar).toHaveCount(0);
+		expect(await windowCalls(desktop, ["set_fullscreen"])).toEqual([]);
+		expect(await desktop.materials()).toEqual([]);
+		expect(errors).toEqual([]);
+	});
+});

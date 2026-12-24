@@ -7,13 +7,14 @@ import { useCallback } from "react";
 import { IS_MAC } from "../../lib/env";
 import { useSettings } from "../../settings/store";
 
-// A Mac's keys are printed with their symbols (⌃ Control, ⌘ Command), as its own menus show them.
+// A Mac's keys are printed with their symbols (⌃ Control, ⌥ Option, ⌘ Command), as its own menus show them.
 const KEY_LABELS: Record<string, string> = {
 	ArrowRight: "→",
 	ArrowLeft: "←",
 	ArrowUp: "↑",
 	ArrowDown: "↓",
 	Control: IS_MAC ? "⌃" : "Ctrl",
+	Alt: IS_MAC ? "⌥" : "Alt",
 	Meta: "⌘",
 	Escape: "Esc",
 	Space: "Space",
@@ -24,6 +25,9 @@ const KEY_LABELS: Record<string, string> = {
  * it: Command (⌘) on a Mac, where their handlers take it as well as Control, Control elsewhere.
  */
 export const MOD_KEY = IS_MAC ? "Meta" : "Control";
+
+/** What the Alt key is called in words: a Mac's keyboard says Option (the same key, `altKey`). */
+export const ALT_KEY_NAME = IS_MAC ? "Option" : "Alt";
 
 /** Modifiers that make a shortcut more than a single key press (Shift doesn't: "?" is Shift + /). */
 const MODIFIERS = new Set(["Control", "Alt", "Meta"]);

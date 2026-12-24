@@ -5,6 +5,7 @@ import { announce, toast } from "../../lib/notify";
 import { defaultOverview, setOverviewWidgets, useLayout } from "../../settings/layout";
 import { setSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
+import { ALT_KEY_NAME } from "../ui/tips";
 import { useAuth } from "../../spotify/auth";
 import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
 import { CUSTOMISE_NAMES, leave, takePart } from "./editing";
@@ -56,8 +57,8 @@ export function CustomiseBar({ add }: { add?: ReactNode }) {
 		headingRef.current?.focus({ preventScroll: true });
 		announce(
 			page === "overview"
-				? "Move a widget by dragging its header, from its options menu, or with Alt and the arrow keys. Choose Done or press Escape when you're finished."
-				: "Move a section by dragging its header, from its options menu, or with Alt and the arrow keys. Choose Done or press Escape when you're finished.",
+				? `Move a widget by dragging its header, from its options menu, or with ${ALT_KEY_NAME} and the arrow keys. Choose Done or press Escape when you're finished.`
+				: `Move a section by dragging its header, from its options menu, or with ${ALT_KEY_NAME} and the arrow keys. Choose Done or press Escape when you're finished.`,
 		);
 	}, [page]);
 
