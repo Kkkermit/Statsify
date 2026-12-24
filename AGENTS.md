@@ -628,8 +628,8 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   this session's account first uses the library cache (`claimReleases` in `library/cache.ts`), so
   one that an older Statsify's sign-out left behind doesn't wait for the next account to open the
   page. `ss.releases-seen` keeps only keys shaped like an account (`demo`, `user:<id>`).
-- **Choices** (`prefs.ts`): the period, kinds and the daily check, held in memory until the layout
-  store (`settings/layout.ts`) takes them.
+- **Choices**: the period, kinds and the daily check are `releases` in `ss.layout`
+  (`useReleasesPrefs` in `settings/pageOptions.ts`).
 
 ### Settings and theming
 
@@ -772,8 +772,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   `VirtualRows` places rows by `rowHeight(density)` and places them all again when it changes (rows
   are never measured). Card pages render `CardView` (`components/pageOptions/CardView.tsx`) with
   `CardItem`s, which are `MediaCard`s in a grid (Small is `CardGrid`'s `small`) and `MediaRow`s in a
-  list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape. A card
-  that isn't a `MediaCard` (`ReleaseCard`) renders a `MediaRow` itself when the view is a list.
+  list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape.
   The small modules page options are made of (`pageOptions.ts`, `start.ts`, `ViewOptions`,
   `StartHere`, `useStartGone`, `ChoiceMenu`, `CustomisableSections`) come as one file, the
   `pageOptions` group in `vite.config.ts`: as a file each, a playlist opened as the start page took

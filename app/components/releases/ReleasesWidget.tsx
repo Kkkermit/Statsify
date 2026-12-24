@@ -1,16 +1,15 @@
 import { Play } from "lucide-react";
 import { Link } from "react-router";
-import { pluralize } from "../../lib/format";
+import { formatReleaseDate, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { usePlayer } from "../../player/store";
-import { useReleasesPrefs } from "../../releases/prefs";
 import { kindLabel, visibleReleases } from "../../releases/releases";
 import { refreshReleases, useReleases } from "../../releases/useReleases";
+import { useReleasesPrefs } from "../../settings/pageOptions";
 import { Artwork } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
 import { ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
-import { ReleaseDate } from "./ReleaseCard";
 
 /**
  * The newest releases from the user's artists, for the Overview: the latest few of the period and
@@ -19,8 +18,7 @@ import { ReleaseDate } from "./ReleaseCard";
  */
 export function ReleasesWidget({ rows = 6 }: { rows?: number }) {
 	const view = useReleases();
-	const days = useReleasesPrefs((p) => p.days);
-	const kinds = useReleasesPrefs((p) => p.kinds);
+	const { days, kinds } = useReleasesPrefs();
 	const playContext = usePlayer((s) => s.playContext);
 	const now = useNow(60_000);
 	const all = visibleReleases(view.releases, days, kinds, now);
@@ -52,7 +50,7 @@ export function ReleasesWidget({ rows = 6 }: { rows?: number }) {
 								{r.name}
 							</Link>
 							<p className="truncate text-sm text-muted">
-								{r.artists.map((a) => a.name).join(", ")} · {kindLabel(r.kind)} · <ReleaseDate release={r} />
+								{r.artists.map((a) => a.name).join(", ")} · {kindLabel(r.kind)} · <time dateTime={r.date}>{formatReleaseDate(r.date)}</time>
 							</p>
 						</div>
 						<IconButton label={`Play ${r.name}`} className="z-10 shrink-0" onClick={() => void playContext(r.uri)}>

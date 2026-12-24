@@ -12,7 +12,7 @@ import * as endpoints from "../spotify/releaseEndpoints";
 import type { Artist, Playlist, User } from "../spotify/types";
 import { openReleasesDb, type Kept, type ReleasesDb } from "./db";
 import { useLayout } from "../settings/layout";
-import { getReleasesPrefs } from "./prefs";
+import { getReleasesPrefs } from "../settings/pageOptions";
 import { countUnseen, dedupe, visibleReleases, type Release } from "./releases";
 import {
 	browserEnv,

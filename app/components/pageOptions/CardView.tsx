@@ -11,9 +11,8 @@ import { Skeleton } from "../ui/Feedback";
 const ListSize = createContext<CardOptions["size"] | null>(null);
 
 /**
- * A page's cards as its View options lay them out: a grid of large or small cards, or a list of
- * rows. Its items are `CardItem`s (or `MediaRow`s in a list). In this file rather
- * than with the cards, so the list's code loads with the pages that offer it, not at start-up.
+ * A page's `CardItem`s as its View options lay them out: a grid of large or small cards, or a list
+ * of rows. Not in Cards.tsx, which loads at start-up.
  */
 export function CardView({ options, children }: { options: CardOptions; children: ReactNode }) {
 	if (options.view === "grid") return <CardGrid small={options.size === "small"}>{children}</CardGrid>;
@@ -36,7 +35,7 @@ export function CardItem(props: CardProps) {
  * A card as a row: its link covers the row (so the row shows its keyboard focus), Play sits on the
  * cover (as on a card) and the menu at the end. A rank leads; a badge goes under the subtitle.
  */
-export function MediaRow({
+function MediaRow({
 	to,
 	images,
 	title,

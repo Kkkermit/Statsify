@@ -183,5 +183,6 @@ export function useReleasesPrefs(): ReleasesPrefs {
 	const raw = useLayout((s) => s.releases);
 	return useMemo(() => sanitizeReleases(raw), [raw]);
 }
+export const getReleasesPrefs = (): ReleasesPrefs => sanitizeReleases(useLayout.getState().releases);
 export const setReleasesPrefs = (patch: Partial<ReleasesPrefs>): void =>
-	setLayout({ releases: sanitizeReleases({ ...sanitizeReleases(useLayout.getState().releases), ...patch }) });
+	setLayout({ releases: sanitizeReleases({ ...getReleasesPrefs(), ...patch }) });
