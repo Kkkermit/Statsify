@@ -294,6 +294,19 @@ test("a song that is in the playlist twice plays from the row chosen, and the pl
 	expect(log.playBodies.at(-1)).toEqual({ context_uri: "spotify:playlist:playlist0", offset: { position: 8 } });
 });
 
+test("a card's play button shows wherever it can be pressed: on touch always, else under the pointer [all sizes]", async ({ page }, info) => {
+	await seedDemo(page);
+	await page.goto("/library");
+	const play = page.getByRole("main").getByRole("button", { name: "Play Focus Flow" });
+	const seen = () => play.evaluate((el) => getComputedStyle(el).opacity);
+	await expect(play).toBeAttached();
+	if (info.project.name === "desktop") {
+		expect(await seen()).toBe("0");
+		await play.hover();
+	}
+	await expect.poll(seen).toBe("1");
+});
+
 test("a name that is one very long word never pushes past the screen", async ({ page }) => {
 	// The fifth playlist and the fifth song in the queue are named with 400 letters and no space.
 	await mockSpotify(page, { hostile: true, playlistSizes: [25, 3, 3, 3, 3] });

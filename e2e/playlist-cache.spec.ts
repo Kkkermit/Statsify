@@ -125,6 +125,8 @@ test.describe("kept playlists", () => {
 		// 60 items, of which 6 unavailable: 54 rows, local files among them, unplayable.
 		await expect(page.getByRole("status").filter({ hasText: /^54 tracks$/ })).toBeVisible();
 		await expect(table.getByRole("button", { name: "Play Local song 9" })).toBeDisabled();
+		// The header has Spotify's count, and says why the list is shorter.
+		await expect(page.getByRole("main").getByText(/60 tracks·6 unavailable·/)).toBeVisible();
 
 		// Songs removed and the rest reversed, in Spotify's app.
 		log.editPlaylist("playlist1", (ids) => {

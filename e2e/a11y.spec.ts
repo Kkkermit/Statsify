@@ -267,6 +267,24 @@ test.describe("keyboard", () => {
 		await expect(button).toBeFocused();
 	});
 
+	test("Add to folder, opened from a playlist card's menu, gives focus back to it when it closes", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/library");
+		const more = page.getByRole("button", { name: "More for Focus Flow" });
+		const dialog = page.getByRole("dialog", { name: "Add to folder" });
+		for (const close of ["Escape", "Enter"]) {
+			await more.focus();
+			await page.keyboard.press("Enter");
+			await page.getByRole("menuitem", { name: "Add to folder…" }).press("Enter");
+			await expect(dialog).toBeVisible();
+			// Enter on its Close button, or Esc from anywhere in it.
+			if (close === "Enter") await dialog.getByRole("button", { name: "Close" }).focus();
+			await page.keyboard.press(close);
+			await expect(dialog).toBeHidden();
+			await expect(more).toBeFocused();
+		}
+	});
+
 	test("focus is always visible: cards, menu items and text fields", async ({ page }) => {
 		await seedDemo(page, { theme: "light" });
 		await page.goto("/library");

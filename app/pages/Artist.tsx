@@ -66,7 +66,11 @@ export default function Artist() {
 
 	const history = useMemo(() => (dataset && a ? artistHistory(dataset, a.name) : null), [dataset, a]);
 
-	if (artist.isError) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={() => void artist.refetch()} /></Page>;
+	// All that failed with it: the rest of the page would otherwise come back without its ranks and albums.
+	const retry = () => {
+		for (const query of [artist, albums, short, medium, long]) if (query.isError) void query.refetch();
+	};
+	if (artist.isError) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={retry} /></Page>;
 
 	// Each spaced from the one before it, whatever the order; the first, from nothing.
 	const sections: SectionDef[] = [
