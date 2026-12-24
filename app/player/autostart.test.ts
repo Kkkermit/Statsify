@@ -490,7 +490,8 @@ describe("rapid presses", () => {
 		await Promise.all(presses);
 
 		expect(launches()).toBe(1);
-		expect(pollsAfter(7)).toBe(3); // one shared wait, not seven
+		// Four looked for a device: the Plays between the first and the last gave way unsent.
+		expect(pollsAfter(4)).toBe(3); // one shared wait, not four
 		// One move to this PC and one command: the latest press (Previous); the others had
 		// joined the same wait and are dropped instead of all replaying afterwards.
 		expect(transfers()).toEqual([["pc", false]]);

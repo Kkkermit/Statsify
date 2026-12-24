@@ -394,7 +394,11 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
   1.5 s. Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
   first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
-  goes back a song (the position on show is the old song's). A failed look at the player is kept
+  goes back a song (the position on show is the old song's). Commands go out in the order they were
+  pressed, each after Spotify's answer to the one before (`inTurn`): it carries out commands sent
+  together in any order. Of several Play/Pause presses, seeks, songs chosen and so on still waiting,
+  only the last goes out; Next and Previous go out together, and volume and repeat wait for nothing
+  but themselves. A new command needs its kind there (`pressed`). A failed look at the player is kept
   (`error`), so Now Playing and the Queue panel show it with Try again rather than "Nothing is
   playing". Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
   keeps focus.
