@@ -16,6 +16,7 @@ import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
 import { resetSyncStatus } from "./history/sync";
 import { usePlayer } from "./player/store";
 import { useApplySettings, useReducedMotion, useZoomShortcuts } from "./settings/apply";
+import { StartRoute } from "./settings/startRoute";
 import { useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
 import { queryClient } from "./spotify/queries";
@@ -66,7 +67,8 @@ const router = createBrowserRouter([
 				// A crash inside a page replaces only that page; navigation and the player stay usable.
 				errorElement: <RouteError />,
 				children: [
-					{ index: true, element: <Overview /> },
+					// The Overview, or on a page load's first address, the page Statsify opens on.
+					{ index: true, element: <StartRoute home={<Overview />} /> },
 					{ path: "top", element: <Navigate to="/top/tracks" replace /> },
 					{ path: "top/:kind", element: <Top /> },
 					{ path: "recent", element: <Recent /> },

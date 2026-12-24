@@ -4,6 +4,7 @@ import { Logo } from "../components/brand/Logo";
 import { ButtonLink } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Feedback";
 import { useDocumentTitle } from "../lib/hooks";
+import { resolveStartPath, START_STATE } from "../settings/startPage";
 import { completeLogin, mayBeClientId } from "../spotify/auth";
 
 // The authorisation code is single-use; guard against React StrictMode's double effect.
@@ -24,7 +25,8 @@ export default function Callback() {
 		}
 		let active = true;
 		inflight
-			?.then(() => active && navigate("/", { replace: true }))
+			// Straight to the start page: the Overview's address, reached by navigating, opens the Overview.
+			?.then(() => active && navigate(resolveStartPath(), { replace: true, state: START_STATE }))
 			.catch((err: unknown) => active && setError({ message: err instanceof Error ? err.message : String(err), clientId: mayBeClientId(err) }));
 		return () => {
 			active = false;

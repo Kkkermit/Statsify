@@ -7,6 +7,7 @@ import { rehydrateStores } from "./lib/storage";
 import { AppErrorBoundary } from "./pages/ErrorPage";
 import { Framed } from "./pages/Framed";
 import { prefetchFirstPage } from "./routes";
+import { hasStart, loadStartPage } from "./settings/startRoute";
 import { followStoredSession, storedSessionContinues, takeStoredSession, useAuth } from "./spotify/auth";
 import "./styles/index.css";
 
@@ -29,7 +30,16 @@ if (framed()) {
 } else {
 	// First, so the developer log sees everything from startup on.
 	installDevlog();
-	void prefetchFirstPage(location.pathname, useAuth.getState().status === "signed-out");
+	const { pathname, search, hash } = location;
+	// The start page's code, when this address opens it rather than the Overview.
+	void (
+		pathname + search + hash === "/" && hasStart()
+			? loadStartPage().then(
+					(m) => m.resolveStartPath(),
+					() => pathname,
+				)
+			: Promise.resolve(pathname)
+	).then((first) => prefetchFirstPage(first, useAuth.getState().status === "signed-out"));
 	void start();
 }
 
