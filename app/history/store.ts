@@ -9,6 +9,7 @@
  * - `reset()` (session change) bumps an epoch and terminates a running import worker.
  */
 import { create } from "zustand";
+import { errorMessage, isChunkError } from "../lib/errors";
 import { emptyDataset, isValidDataset, type Dataset } from "./dataset";
 import { deleteDataset, HistoryChangedError, loadDataset, saveDataset } from "./storage";
 import type { FileResult } from "./parse";
@@ -62,23 +63,24 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 		const myEpoch = epoch;
 		set({ owner, status: "loading", dataset: null, recovered: false, storageError: null, loadingSince: Date.now() });
 		const promise = (async () => {
-			let stored: Dataset | null;
-			try {
-				stored = await loadDataset(owner);
-			} catch (err) {
-				if (epoch === myEpoch && get().owner === owner) {
-					set({ dataset: null, status: "ready", loadingSince: null, storageError: err instanceof Error ? err.message : String(err) });
-				}
-				return;
-			}
 			let ds: Dataset | null = null;
 			let recovered = false;
-			if (stored && isValidDataset(stored) && stored.owner === owner) ds = stored;
-			else if (stored) recovered = true;
-			if (!ds && owner === "demo") {
-				const { generateDemoDataset } = await import("./demo");
-				ds = generateDemoDataset();
-				await saveDataset(ds).catch(() => undefined);
+			try {
+				const stored = await loadDataset(owner);
+				if (stored && isValidDataset(stored) && stored.owner === owner) ds = stored;
+				else if (stored) recovered = true;
+				if (!ds && owner === "demo") {
+					// Fetched only now: with no connection by then it fails, as storage that can't be read does.
+					const { generateDemoDataset } = await import("./demo");
+					ds = generateDemoDataset();
+					await saveDataset(ds).catch(() => undefined);
+				}
+			} catch (err) {
+				if (epoch === myEpoch && get().owner === owner) {
+					const reason = isChunkError(err) ? errorMessage(err).detail : err instanceof Error ? err.message : String(err);
+					set({ dataset: null, status: "ready", loadingSince: null, storageError: reason });
+				}
+				return;
 			}
 			if (epoch === myEpoch && get().owner === owner) set({ dataset: ds, status: "ready", recovered, loadingSince: null });
 		})().finally(() => {
