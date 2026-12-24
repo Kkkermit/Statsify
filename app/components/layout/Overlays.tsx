@@ -55,6 +55,7 @@ export function Toasts() {
 		<div
 			ref={stackRef}
 			aria-live="polite"
+			data-toasts
 			aria-relevant="additions"
 			onPointerLeave={() => hold(focusInside())}
 			onFocus={() => hold(true)}

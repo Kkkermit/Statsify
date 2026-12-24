@@ -1,15 +1,17 @@
-import { CalendarDays, Clock3, Flame, Mic2, Music2, Sparkles, Tags, Upload } from "lucide-react";
-import { useMemo } from "react";
+import { CalendarDays, Clock3, Flame, Mic2, Music2, RotateCcw, Sparkles, Tags, Upload } from "lucide-react";
+import { Fragment, lazy, Suspense, useMemo, type ReactNode } from "react";
 import { genreBreakdown, recentSummary } from "../analytics/topLists";
 import { hourly, summary, topArtists as historyTopArtists } from "../analytics/history";
 import { ChartFrame } from "../components/charts/ChartFrame";
 import { ColumnChart, StatTile } from "../components/charts/Charts";
+import { CustomiseButton } from "../components/customise/CustomiseButton";
+import { loadCustomise, useCustomising } from "../components/customise/customiseStore";
 import { ImportPrompt } from "../components/history/ImportPrompt";
 import { Artwork } from "../components/media/Artwork";
 import { MediaCard, Shelf } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { NowPlayingCard } from "../components/player/NowPlayingCard";
-import { ButtonLink } from "../components/ui/Button";
+import { Button, ButtonLink } from "../components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
 import { hasImportedHistory } from "../history/dataset";
@@ -23,11 +25,15 @@ import {
 	hourLabel,
 	pluralize,
 } from "../lib/format";
+import { cn } from "../lib/cn";
 import { useDailyNow, useNow } from "../lib/hooks";
 import { usePlayer } from "../player/store";
+import { defaultOverview, overviewRows, setOverviewWidgets, useOverviewWidgets, type WidgetInstance, type WidgetType } from "../settings/layout";
 import { useMe, useMyPlaylists, useRecentlyPlayed, useTopArtists, useTopTracks } from "../spotify/queries";
 
 const DAY = 86_400_000;
+
+const OverviewEditor = lazy(() => loadCustomise().then((m) => ({ default: m.OverviewEditor })));
 
 /**
  * Placeholder in the shape of the artists' shelf: one row of round cards (a scrolling strip on
@@ -101,31 +107,24 @@ export default function Overview() {
 	const topTracks = tracks.data ?? [];
 	const recentPlays = recent.data ?? [];
 
-	return (
-		<Page title="Overview">
-			<PageHeader
-				eyebrow={new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(now)}
-				title={
-					<span className="flex items-center gap-4">
-						<Artwork images={me?.images} size={64} round className="hidden size-16 sm:block" />
-						<span>
-							{greeting(now)}
-							{me?.displayName ? <span className="text-muted">, {me.displayName.split(" ")[0]}</span> : null}
-						</span>
-					</span>
-				}
-				actions={
-					suggestImport ? (
-						<ButtonLink to="/import" variant="outline" size="sm" icon={<Upload aria-hidden className="size-4" />}>
-							Import full history
-						</ButtonLink>
-					) : null
-				}
-			/>
+	const widgets = useOverviewWidgets();
+	const rows = overviewRows(widgets);
+	const editing = useCustomising("overview");
+	// The nudge to import sits under the key stats, or at the top without them.
+	const promptOnTop = suggestImport && !widgets.some((w) => w.type === "key-stats");
+	const prompt = suggestImport ? (
+		<ImportPrompt icon={<Sparkles />} buttonIcon={<Upload aria-hidden className="size-4" />} className={promptOnTop ? undefined : "mt-4"}>
+			<strong className="text-fg">Want lifetime minutes?</strong> Spotify's API only shares your last 50 plays.
+			Import your Spotify data export to unlock total listening time, streaks, skips, devices and year-by-year
+			insights. The app also keeps a log of new plays from now on.
+		</ImportPrompt>
+	) : null;
 
-			<NowPlayingCard fallbackTracks={tracks.data} />
-
-			<section aria-label="Key stats" className="mt-6 grid grid-cols-1 gap-4 xs:grid-cols-2 xl:grid-cols-4">
+	/** Each widget of the Overview, as the page shows it. */
+	const content: Partial<Record<WidgetType, ReactNode>> = {
+		"now-playing": <NowPlayingCard fallbackTracks={tracks.data} />,
+		"key-stats": (
+			<section aria-label="Key stats" className="grid grid-cols-1 gap-4 xs:grid-cols-2 xl:grid-cols-4">
 				{history ? (
 					<>
 						<StatTile
@@ -182,77 +181,64 @@ export default function Overview() {
 					</>
 				)}
 			</section>
-
-			{suggestImport ? (
-				<ImportPrompt icon={<Sparkles />} buttonIcon={<Upload aria-hidden className="size-4" />} className="mt-4">
-					<strong className="text-fg">Want lifetime minutes?</strong> Spotify's API only shares your last 50 plays.
-					Import your Spotify data export to unlock total listening time, streaks, skips, devices and year-by-year
-					insights. The app also keeps a log of new plays from now on.
-				</ImportPrompt>
-			) : null}
-
-			{/* Two lists side by side once the page has room for both: a container query, so a larger
-			    interface size (it scales the content, not the window) gets one column. */}
-			<div className="@container">
-				<div className="grid grid-cols-1 gap-x-10 @min-[58rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-					<Section
-						className="!mt-10 lg:!mt-12"
-						id="top-tracks"
-						title="Top tracks this month"
-						description="Your most-played tracks over the last 4 weeks"
-						action={{ to: "/top/tracks", label: "See all" }}
-					>
-						{tracks.isPending ? (
-							<TrackListSkeleton rows={6} showAlbum={false} />
-						) : tracks.isError ? (
-							<ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />
-						) : !topTracks.length ? (
-							<EmptyState icon={<Music2 />} title="Not enough listening yet" className="!py-8">
-								Spotify builds your top tracks from a few days of listening. Play some music and check back.
-							</EmptyState>
-						) : (
-							<TrackList
-								label="Top tracks this month"
-								tracks={topTracks.slice(0, 6)}
-								showAlbum={false}
-								onPlay={(t) => void playTracks(topTracks, t)}
-							/>
-						)}
-					</Section>
-
-					<Section
-						className="!mt-10 lg:!mt-12"
-						id="recent"
-						title="Recently played"
-						description="Your latest plays on any device"
-						action={{ to: "/recent", label: "See all" }}
-					>
-						{recent.isPending ? (
-							<TrackListSkeleton rows={6} showAlbum={false} />
-						) : recent.isError ? (
-							<ErrorState error={recent.error} onRetry={() => void recent.refetch()} />
-						) : !recentPlays.length ? (
-							<EmptyState icon={<Clock3 />} title="No plays yet" className="!py-8">
-								Your latest plays on any device appear here.
-							</EmptyState>
-						) : (
-							<TrackList
-								label="Recently played"
-								tracks={recentPlays.slice(0, 6).map((p) => p.track)}
-								showAlbum={false}
-								onPlay={(t) =>
-									void playTracks(
-										recentPlays.map((p) => p.track),
-										t,
-									)
-								}
-								extra={(_, i) => formatRelative(Date.parse(recentPlays[i].playedAt))}
-							/>
-						)}
-					</Section>
-				</div>
-			</div>
-
+		),
+		"top-tracks": (
+			<Section
+				id="top-tracks"
+				title="Top tracks this month"
+				description="Your most-played tracks over the last 4 weeks"
+				action={{ to: "/top/tracks", label: "See all" }}
+			>
+				{tracks.isPending ? (
+					<TrackListSkeleton rows={6} showAlbum={false} />
+				) : tracks.isError ? (
+					<ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />
+				) : !topTracks.length ? (
+					<EmptyState icon={<Music2 />} title="Not enough listening yet" className="!py-8">
+						Spotify builds your top tracks from a few days of listening. Play some music and check back.
+					</EmptyState>
+				) : (
+					<TrackList
+						label="Top tracks this month"
+						tracks={topTracks.slice(0, 6)}
+						showAlbum={false}
+						onPlay={(t) => void playTracks(topTracks, t)}
+					/>
+				)}
+			</Section>
+		),
+		recent: (
+			<Section
+				id="recent"
+				title="Recently played"
+				description="Your latest plays on any device"
+				action={{ to: "/recent", label: "See all" }}
+			>
+				{recent.isPending ? (
+					<TrackListSkeleton rows={6} showAlbum={false} />
+				) : recent.isError ? (
+					<ErrorState error={recent.error} onRetry={() => void recent.refetch()} />
+				) : !recentPlays.length ? (
+					<EmptyState icon={<Clock3 />} title="No plays yet" className="!py-8">
+						Your latest plays on any device appear here.
+					</EmptyState>
+				) : (
+					<TrackList
+						label="Recently played"
+						tracks={recentPlays.slice(0, 6).map((p) => p.track)}
+						showAlbum={false}
+						onPlay={(t) =>
+							void playTracks(
+								recentPlays.map((p) => p.track),
+								t,
+							)
+						}
+						extra={(_, i) => formatRelative(Date.parse(recentPlays[i].playedAt))}
+					/>
+				)}
+			</Section>
+		),
+		"top-artists": (
 			<Section id="top-artists" title="Top artists this month" action={{ to: "/top/artists", label: "See all" }}>
 				{artists.isPending ? (
 					<ShelfSkeleton />
@@ -280,7 +266,8 @@ export default function Overview() {
 					</Shelf>
 				)}
 			</Section>
-
+		),
+		"listening-clock": (
 			<Section id="clock" title="When you listen" description={`Listening time by hour of day, from ${hoursSource}`}>
 				<ChartFrame
 					title="Listening clock"
@@ -321,6 +308,83 @@ export default function Overview() {
 					)}
 				</ChartFrame>
 			</Section>
+		),
+	};
+	const widgetContent = (w: WidgetInstance) => content[w.type];
+
+	const page = widgets.length ? (
+		<>
+			{promptOnTop ? prompt : null}
+			{rows.map((row, i) => {
+				// Below what comes before it; the key stats closer, as under the playing song.
+				const gap = i ? (row[0].type === "key-stats" ? "mt-6" : "mt-10 lg:mt-12") : promptOnTop ? "mt-6" : undefined;
+				return row.length === 2 ? (
+					// Two lists side by side once the page has room for both: a container query, so a larger
+					// interface size (it scales the content, not the window) gets one column.
+					<div key={row[0].id} className="@container">
+						<div className="grid grid-cols-1 gap-x-10 @min-[58rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+							{row.map((w) => (
+								<div key={w.id} className={cn("min-w-0", gap)}>
+									{widgetContent(w)}
+								</div>
+							))}
+						</div>
+					</div>
+				) : (
+					<Fragment key={row[0].id}>
+						<div className={gap}>{widgetContent(row[0])}</div>
+						{row[0].type === "key-stats" ? prompt : null}
+					</Fragment>
+				);
+			})}
+		</>
+	) : (
+		<EmptyState
+			icon={<Sparkles />}
+			title="Nothing on your Overview"
+			action={
+				<Button variant="outline" size="sm" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => setOverviewWidgets(defaultOverview())}>
+					Restore default
+				</Button>
+			}
+		>
+			Customise the page to add widgets back.
+		</EmptyState>
+	);
+
+	return (
+		<Page title="Overview">
+			<PageHeader
+				eyebrow={new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(now)}
+				title={
+					<span className="flex items-center gap-4">
+						<Artwork images={me?.images} size={64} round className="hidden size-16 sm:block" />
+						<span>
+							{greeting(now)}
+							{me?.displayName ? <span className="text-muted">, {me.displayName.split(" ")[0]}</span> : null}
+						</span>
+					</span>
+				}
+				actions={
+					<>
+						{suggestImport ? (
+							<ButtonLink to="/import" variant="outline" size="sm" icon={<Upload aria-hidden className="size-4" />}>
+								Import full history
+							</ButtonLink>
+						) : null}
+						<CustomiseButton page="overview" />
+					</>
+				}
+			/>
+
+			{editing ? (
+				// The page as it is for the moment the editor takes to draw.
+				<Suspense fallback={page}>
+					<OverviewEditor render={widgetContent} />
+				</Suspense>
+			) : (
+				page
+			)}
 		</Page>
 	);
 }
