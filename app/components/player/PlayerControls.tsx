@@ -18,7 +18,7 @@ import {
 	Car,
 	Gamepad2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "../../lib/cn";
 import { formatDuration } from "../../lib/format";
@@ -144,15 +144,29 @@ export function ProgressBar({ className }: { className?: string }) {
 	);
 }
 
+/**
+ * What turning Mute off goes back to: the last volume set (not one a drag to zero passed through).
+ * Shared by every volume control, so music muted in the player bar comes back as loud from the
+ * full-screen player.
+ */
+let lastNonZero = 50;
+
 export function VolumeControl({ className }: { className?: string }) {
 	const device = usePlayer((s) => s.state?.device);
 	const setVolume = usePlayer((s) => s.setVolume);
-	const [local, setLocal] = useState<number | null>(null);
-	const lastNonZero = useRef(50);
-	const volume = local ?? device?.volumePercent ?? 50;
+	// What is being dragged or was just set, shown until Spotify has answered for it.
+	const [local, setLocal] = useState<{ volume: number } | null>(null);
+	const set = device?.volumePercent;
+	const volume = local?.volume ?? set ?? 50;
 	useEffect(() => {
-		if (volume > 0) lastNonZero.current = volume;
-	}, [volume]);
+		if (set) lastNonZero = set;
+	}, [set]);
+	const change = (next: number) => {
+		const mine = { volume: next };
+		setLocal(mine);
+		// Not when another drag has begun meanwhile: the slider would jump back under the pointer.
+		void setVolume(next).finally(() => setLocal((now) => (now === mine ? null : now)));
+	};
 	const supported = device?.supportsVolume !== false && device?.volumePercent != null && !device.isRestricted;
 	const Icon = volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 	return (
@@ -164,11 +178,7 @@ export function VolumeControl({ className }: { className?: string }) {
 				data-tip-state={volume === 0 ? "on" : "off"}
 				size="sm"
 				disabled={!supported}
-				onClick={() => {
-					const next = volume === 0 ? lastNonZero.current : 0;
-					setLocal(next);
-					void setVolume(next).finally(() => setLocal(null));
-				}}
+				onClick={() => change(volume === 0 ? lastNonZero : 0)}
 			>
 				<Icon aria-hidden className="size-4" />
 			</IconButton>
@@ -179,8 +189,8 @@ export function VolumeControl({ className }: { className?: string }) {
 				value={volume}
 				disabled={!supported}
 				valueText={supported ? `${volume}%` : "Volume control not available on this device"}
-				onChange={setLocal}
-				onCommit={(v) => void setVolume(v).finally(() => setLocal(null))}
+				onChange={(v) => setLocal({ volume: v })}
+				onCommit={change}
 			/>
 		</div>
 	);

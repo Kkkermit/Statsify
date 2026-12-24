@@ -82,6 +82,43 @@ describe("VolumeControl", () => {
 	});
 });
 
+describe("VolumeControl, more than one of them", () => {
+	const at = (volumePercent: number) => ({ device: device({ isActive: true, volumePercent }) }) as unknown as PlaybackState;
+	const drag = (volume: number) => {
+		const slider = screen.getByRole("slider", { name: "Volume" });
+		fireEvent.input(slider, { target: { value: String(volume) } });
+		return slider;
+	};
+
+	it("turning Mute off goes back to the volume before it, in another view too", () => {
+		const set = vi.fn(async (v: number) => usePlayer.setState({ state: at(v) }));
+		usePlayer.setState({ setVolume: set, state: at(80) });
+		const bar = render(<VolumeControl />);
+		// Down to nothing by dragging: past 40 and 5 on the way.
+		drag(40);
+		drag(5);
+		fireEvent.pointerUp(drag(0));
+		expect(set).toHaveBeenLastCalledWith(0);
+		bar.unmount();
+		render(<VolumeControl />);
+		fireEvent.click(screen.getByRole("button", { name: "Mute" }));
+		expect(set).toHaveBeenLastCalledWith(80);
+	});
+
+	it("keeps the slider under the pointer when the answer to the last drag arrives during the next", async () => {
+		const answers: (() => void)[] = [];
+		const set = vi.fn(() => new Promise<void>((resolve) => answers.push(resolve)));
+		usePlayer.setState({ setVolume: set, state: at(50) });
+		render(<VolumeControl />);
+		fireEvent.pointerUp(drag(30));
+		const slider = drag(90);
+		await act(async () => answers[0]());
+		expect(slider).toHaveValue("90");
+		fireEvent.pointerUp(slider);
+		expect(set).toHaveBeenLastCalledWith(90);
+	});
+});
+
 describe("ProgressBar", () => {
 	it("turns the second over on time, rendering once a second while playing", () => {
 		vi.useFakeTimers();
