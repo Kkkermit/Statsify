@@ -43,6 +43,7 @@ export default function Setup() {
 	const [value, setValue] = useState(saved);
 	const [touched, setTouched] = useState(false);
 	const fieldRef = useRef<HTMLInputElement>(null);
+	const helpRef = useRef<HTMLParagraphElement>(null);
 	const buildId = envClientId();
 	// Empty is fine when the build has a Client ID of its own: sign-in falls back to it.
 	const valid = isValidClientId(value) || (!value.trim() && Boolean(buildId));
@@ -65,17 +66,28 @@ export default function Setup() {
 			.then(() => navigate("/", { replace: true }))
 			.catch(() => undefined);
 
-	const submit = (e: FormEvent) => {
-		e.preventDefault();
+	/**
+	 * Sign in with the ID in the field, saved first. "Try again" goes through here too: someone back
+	 * from Spotify's INVALID_CLIENT pastes the right ID and may press either button, and signing in
+	 * with the saved one instead would only fail again and lose what they typed.
+	 */
+	const saveAndSignIn = () => {
 		setTouched(true);
 		if (!valid) {
-			// Back to the field: screen readers then read it as invalid, with the message below it.
+			// Back to the field: screen readers then read it as invalid, with the message below it,
+			// which is brought into view too (on a laptop it sits just past the window's edge).
 			fieldRef.current?.focus();
+			helpRef.current?.scrollIntoView({ block: "nearest" });
 			return;
 		}
 		set("clientId", value.trim());
 		toast("Client ID saved", { tone: "success" });
 		void signIn();
+	};
+
+	const submit = (e: FormEvent) => {
+		e.preventDefault();
+		saveAndSignIn();
 	};
 
 	const clear = () => {
@@ -194,7 +206,7 @@ export default function Setup() {
 										className="h-12 w-full rounded-xl border border-line-strong bg-surface-2 pr-4 pl-10 font-mono text-sm text-fg placeholder:font-sans placeholder:text-subtle focus:border-accent-text focus:outline-none aria-invalid:border-danger"
 									/>
 								</div>
-								<p id="client-id-help" className={touched && !valid ? "mt-2 text-sm text-danger" : "mt-2 text-sm text-subtle"}>
+								<p ref={helpRef} id="client-id-help" className={touched && !valid ? "mt-2 scroll-mb-4 text-sm text-danger" : "mt-2 scroll-mb-4 text-sm text-subtle"}>
 									{touched && !valid
 										? "That doesn't look right. A Client ID is 32 letters and numbers."
 										: buildId && !value.trim()
@@ -212,7 +224,7 @@ export default function Setup() {
 								<SigningIn className="!max-w-none" onChangeClientId={editField} />
 							</div>
 						) : null}
-						<SignInProblem onRetry={() => void signIn()} onCheckClientId={editField} className="mt-4 !max-w-none" />
+						<SignInProblem onRetry={saveAndSignIn} onCheckClientId={editField} className="mt-4 !max-w-none" />
 					</form>
 				</main>
 			</div>

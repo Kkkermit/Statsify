@@ -29,6 +29,13 @@ export function SigningIn({ className, onChangeClientId }: { className?: string;
 		const active = document.activeElement;
 		if (!active || active === document.body) ref.current?.focus();
 	}, []);
+	// In view wherever focus is: on the set-up page it opens under the field, which keeps the focus
+	// after Enter, and on a laptop that is past the window's edge. Without it there's only a greyed-out
+	// button, and no sign of Cancel or, when no browser opened, of the link to copy.
+	useEffect(() => {
+		// In braces: newer Chromiums return a promise, which React would take for a clean-up.
+		ref.current?.scrollIntoView({ block: "nearest" });
+	}, [manualUrl]);
 	return (
 		<div ref={ref} tabIndex={-1} role="status" className={cn("card w-full max-w-lg scroll-my-6 p-5 text-left", className)}>
 			<p className="flex items-center gap-2 font-bold">

@@ -254,9 +254,10 @@ async function startLogin(): Promise<void> {
 		// Cancelling (or failing) returns to where the user was: demo stays demo, a signed-in
 		// user switching accounts stays signed in.
 		const restore = previous === "demo" || (previous === "signed-in" && useAuth.getState().tokens) ? previous : "signed-out";
-		useAuth.setState({ status: restore, error: cancelled ? null : err instanceof Error ? err.message : String(err), signInFailed: !cancelled && mayBeClientId(err) });
-		// The listener has stopped, so this sign-in can't finish: don't report it as abandoned later.
+		// The listener has stopped, so this sign-in can't finish: don't report it as abandoned later
+		// (nor on the page that hears it has ended just below).
 		removeKey(PENDING_KEY);
+		useAuth.setState({ status: restore, error: cancelled ? null : err instanceof Error ? err.message : String(err), signInFailed: !cancelled && mayBeClientId(err) });
 		// The saved copy may have put back a sign-in while this one waited (read late after a
 		// restart), which a sign-in in progress doesn't take over: take it now.
 		followStoredSession(false);
