@@ -11,18 +11,19 @@ import { openEntity } from "../components/history/sheetStore";
 import { FLAG } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { dayLabel, formatDuration, formatListening, formatTime, pluralize } from "../lib/format";
+import { useDailyNow } from "../lib/hooks";
 import { usePlayer } from "../player/store";
 import { useRecentlyPlayed } from "../spotify/queries";
 import type { RecentPlay } from "../spotify/types";
 import { SongViewOptions } from "../components/pageOptions/ViewOptions";
 import { useSongListOptions } from "../settings/pageOptions";
 
-function groupByDay(plays: RecentPlay[]): { label: string; plays: RecentPlay[]; ms: number }[] {
+function groupByDay(plays: RecentPlay[], today: number): { label: string; plays: RecentPlay[]; ms: number }[] {
 	const groups = new Map<string, { label: string; plays: RecentPlay[]; ms: number }>();
 	for (const p of plays) {
 		const d = new Date(p.playedAt);
 		const key = d.toDateString();
-		const g = groups.get(key) ?? { label: dayLabel(d), plays: [], ms: 0 };
+		const g = groups.get(key) ?? { label: dayLabel(d, today), plays: [], ms: 0 };
 		g.plays.push(p);
 		g.ms += p.track.durationMs;
 		groups.set(key, g);
@@ -36,7 +37,9 @@ export default function Recent() {
 	const playTracks = usePlayer((s) => s.playTracks);
 	const [view, setView] = useState<"spotify" | "log">("spotify");
 	const stats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
-	const groups = useMemo(() => (recent.data ? groupByDay(recent.data) : []), [recent.data]);
+	// The page can stay open over midnight: "Today" becomes "Yesterday" then, here and in the saved log.
+	const today = useDailyNow();
+	const groups = useMemo(() => (recent.data ? groupByDay(recent.data, today) : []), [recent.data, today]);
 	const songs = useSongListOptions();
 
 	const log = useMemo(() => {
@@ -176,7 +179,7 @@ export default function Recent() {
 										<p className="truncate text-muted">{row.artist}</p>
 									</td>
 									<td className="hidden px-4 py-2.5 whitespace-nowrap text-muted sm:table-cell">
-										{dayLabel(new Date(row.ts))}, {formatTime(row.ts)}
+										{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
 									</td>
 									<td className="px-4 py-2.5 text-right whitespace-nowrap text-muted tabular-nums">
 										{row.estimated ? "≈ " : ""}

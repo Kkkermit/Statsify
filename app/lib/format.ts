@@ -138,9 +138,9 @@ export function formatTime(date: Date | number): string {
 	return formatDate(date, { hour: "numeric", minute: "2-digit" });
 }
 
-export function dayLabel(date: Date): string {
+export function dayLabel(date: Date, now = Date.now()): string {
 	const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-	const diff = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
+	const diff = Math.round((startOfDay(new Date(now)) - startOfDay(date)) / 86400000);
 	if (diff === 0) return "Today";
 	if (diff === 1) return "Yesterday";
 	if (diff < 7) return formatDate(date, { weekday: "long" });

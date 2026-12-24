@@ -1,5 +1,6 @@
 import { Clock3 } from "lucide-react";
 import { formatRelative } from "../../lib/format";
+import { useNow } from "../../lib/hooks";
 import { usePlayer } from "../../player/store";
 import { useRecentlyPlayed } from "../../spotify/queries";
 import { TrackList, TrackListSkeleton } from "../media/TrackList";
@@ -13,6 +14,7 @@ export function RecentWidget({ widget, options }: WidgetProps) {
 	const recent = useRecentlyPlayed();
 	const playTracks = usePlayer((s) => s.playTracks);
 	const plays = recent.data ?? [];
+	const now = useNow(60_000);
 	return (
 		<Section
 			id={widget.id}
@@ -39,7 +41,7 @@ export function RecentWidget({ widget, options }: WidgetProps) {
 							t,
 						)
 					}
-					extra={(_, i) => formatRelative(Date.parse(plays[i].playedAt))}
+					extra={(_, i) => formatRelative(Date.parse(plays[i].playedAt), now)}
 				/>
 			)}
 		</Section>

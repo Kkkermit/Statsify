@@ -348,7 +348,8 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   not in the page, so it goes on (and says how it ended) while other pages are open.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
-  in the tray) and 45 s after each song change.
+  in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
+  (`showRecentlyPlayed`).
 
 ### Analytics
 
