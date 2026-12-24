@@ -42,7 +42,7 @@ body:
     attributes:
       label: Statsify version
       description: In the desktop app, Settings → Data & about. In a browser, the release or commit you built from.
-      placeholder: "1.1.1"
+      placeholder: "1.4.0"
     validations:
       required: true
   - type: dropdown

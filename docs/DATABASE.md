@@ -185,9 +185,9 @@ account's JSON as stored.
   opened (damaged, in use by another program, from a newer version) the app says why and stops
   saving rather than risk overwriting it. A file from a newer version is left exactly as it is,
   its write-ahead log included, and so is a `-wal` found without its database file (SQLite would
-  otherwise delete it, with the plays only it held). Statsify 1.0–1.1.1 used schema version 2 and
-  1.2 uses version 3; both open in this version with every play kept. Only the app's own window can call the history
-  commands; content from anywhere else is rejected.
+  otherwise delete it, with the plays only it held). Statsify 1.0 to 1.1.1 used schema version 2,
+  and every version since uses 3; both open in this one with every play kept. Only the app's own
+  window can call the history commands; content from anywhere else is rejected.
 - **Erasing:** Settings → "Sign out and erase data" deletes the account's plays and any songs no
   longer used, then compacts the file and empties its write-ahead log, so nothing of the erased
   history is left in either file.
