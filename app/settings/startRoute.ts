@@ -18,13 +18,19 @@ export const loadStartPage = once(() => import("./startPage"));
 const StartRedirect = lazy(loadStartPage);
 
 /**
+ * Whether a start page was set when the page load's first address was shown. One chosen later
+ * waits for the next load: Back to that address still means the Overview.
+ */
+let opens: boolean | undefined;
+
+/**
  * The Overview (`home`), or on the first address of a page load, the start page. That address is
  * still the first after signing in on the desktop (the landing page was at "/"), so the start page
  * opens then too; the logo and the Overview link come later, and open the Overview.
  */
 export function StartRoute({ home }: { home: ReactNode }) {
 	const { key, search, hash } = useLocation();
-	return key === "default" && !search && !hash && hasStart()
-		? createElement(Suspense, { fallback: null }, createElement(StartRedirect, { home }))
-		: home;
+	if (key !== "default" || search || hash) return home;
+	opens ??= hasStart();
+	return opens ? createElement(Suspense, { fallback: null }, createElement(StartRedirect, { home })) : home;
 }

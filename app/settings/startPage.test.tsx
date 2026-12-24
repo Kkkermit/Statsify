@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StartPage } from "./layout";
@@ -126,6 +126,16 @@ describe("<StartRoute />", () => {
 		const query = await load({ start: { kind: "page", path: "/library" } });
 		render(<RouterProvider router={router(query.StartRoute, ["/?customise"])} />);
 		expect(screen.getAllByRole("heading", { name: "Overview" })).toHaveLength(2);
+	});
+
+	it("opens the Overview on Back to the first address, with a start page chosen since", async () => {
+		const { StartRoute, useLayout } = await load({});
+		const app = router(StartRoute, ["/"]);
+		render(<RouterProvider router={app} />);
+		await act(() => app.navigate("/settings"));
+		act(() => useLayout.setState({ start: { kind: "page", path: "/library" } }));
+		await act(() => app.navigate(-1));
+		expect(await screen.findByText(/Overview|At \/library/)).toHaveTextContent("Overview");
 	});
 
 	it("opens the Overview for a folder that has gone, says so once, and forgets it", async () => {
