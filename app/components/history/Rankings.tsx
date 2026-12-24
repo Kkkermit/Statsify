@@ -15,6 +15,7 @@ import type { Range } from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, formatPeriod, formatRelative, pluralize } from "../../lib/format";
+import { foldText } from "../../lib/search";
 import { anyVersion, appStorage, followOtherTabs } from "../../lib/storage";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Button } from "../ui/Button";
@@ -96,7 +97,7 @@ export function Rankings({
 	const sort = useRankPrefs((s) => s.sort);
 	const setPrefs = useRankPrefs((s) => s.set);
 	const [query, setQuery] = useState("");
-	const q = useDeferredValue(query.trim().toLowerCase());
+	const q = useDeferredValue(foldText(query.trim()));
 	const viewKey = `${kind}|${sort}|${range.from}|${range.to}|${q}`;
 	const [more, setMore] = useState({ key: viewKey, shown: FIRST_PAGE });
 	const shown = more.key === viewKey ? more.shown : FIRST_PAGE;
@@ -112,7 +113,7 @@ export function Rankings({
 		return sortEntities(inRange, sort);
 	}, [ds, kind, range, sort, lifetime]);
 	const rows = useMemo(
-		() => (q ? all.filter((r) => r.name.toLowerCase().includes(q) || r.artist.toLowerCase().includes(q)) : all),
+		() => (q ? all.filter((r) => foldText(r.name).includes(q) || foldText(r.artist).includes(q)) : all),
 		[all, q],
 	);
 	const visible = rows.slice(0, shown);

@@ -67,6 +67,32 @@ const isRangeId = (v: string | null): v is StreamRangeId => STREAM_RANGES.some((
 
 const DATE_INPUT = "h-9 rounded-full border border-line-strong bg-surface-2 px-3 text-fg [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]";
 
+/**
+ * One end of a custom range. While it's being edited the field keeps what is typed: a date typed
+ * from the keyboard passes through others (03/11, then 03/15, then the years 0002, 0020, 0202), and
+ * putting the range's date back at each step would send the rest of it to the wrong part. Left
+ * unfinished, it shows the range's date again.
+ */
+function RangeDate({ label, value, max, onChange }: { label: string; value: string; max: string; onChange: (value: string) => void }) {
+	const [draft, setDraft] = useState<string | null>(null);
+	return (
+		<label className="flex items-center gap-2">
+			<span className="text-muted">{label}</span>
+			<input
+				type="date"
+				value={draft ?? value}
+				max={max}
+				onChange={(e) => {
+					setDraft(e.target.value);
+					onChange(e.target.value);
+				}}
+				onBlur={() => setDraft(null)}
+				className={DATE_INPUT}
+			/>
+		</label>
+	);
+}
+
 function describeWindow(id: StreamRangeId, w: Window): string {
 	const preset = STREAM_RANGES.find((r) => r.id === id);
 	if (id !== "custom" && preset) return preset.label;
@@ -260,26 +286,8 @@ function StreamsView({ ds }: { ds: Dataset }) {
 				{rangeId === "custom" ? (
 					<fieldset className="flex flex-wrap items-center gap-2 text-sm">
 						<legend className="sr-only">Custom date range</legend>
-						<label className="flex items-center gap-2">
-							<span className="text-muted">From</span>
-							<input
-								type="date"
-								value={params.get("from") ?? ""}
-								max={toDateInput(now)}
-								onChange={(e) => setCustom("from", e.target.value)}
-								className={DATE_INPUT}
-							/>
-						</label>
-						<label className="flex items-center gap-2">
-							<span className="text-muted">to</span>
-							<input
-								type="date"
-								value={params.get("to") ?? ""}
-								max={toDateInput(now)}
-								onChange={(e) => setCustom("to", e.target.value)}
-								className={DATE_INPUT}
-							/>
-						</label>
+						<RangeDate label="From" value={params.get("from") ?? ""} max={toDateInput(now)} onChange={(v) => setCustom("from", v)} />
+						<RangeDate label="to" value={params.get("to") ?? ""} max={toDateInput(now)} onChange={(v) => setCustom("to", v)} />
 					</fieldset>
 				) : null}
 			</div>

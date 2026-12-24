@@ -193,7 +193,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 				</p>
 			) : entry.range ? (
 				<p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-muted">
-					Not played in {entry.rangeLabel?.toLowerCase() ?? "this period"}. All-time numbers below.
+					<span className="font-semibold text-fg">{entry.rangeLabel ?? "In this period"}:</span> not played. The figures below are for all time.
 				</p>
 			) : null}
 

@@ -80,6 +80,26 @@ test.describe("streams (demo history)", () => {
 		expect(lines.length - 1).toBe(total);
 	});
 
+	test("a custom range typed from the keyboard is the one typed", async ({ page }) => {
+		await page.goto("/streams?range=custom&from=2025-12-05&to=2025-12-24");
+		const from = page.getByLabel("From");
+		const to = page.getByLabel("to", { exact: true });
+		// Month, day, year, as the field asks for them here: each date typed passes through others.
+		await from.focus();
+		await page.keyboard.type("03152025", { delay: 30 });
+		await expect(from).toHaveValue("2025-03-15");
+		for (let part = 0; part < 4 && !(await to.evaluate((el) => el === document.activeElement)); part++) await page.keyboard.press("Tab");
+		await expect(to).toBeFocused();
+		await page.keyboard.type("04022025", { delay: 30 });
+		await expect(to).toHaveValue("2025-04-02");
+		await expect(page).toHaveURL(/from=2025-03-15&to=2025-04-02/);
+		await expect(page.getByRole("heading", { level: 2, name: "Mar 15, 2025 – Apr 2, 2025" })).toBeAttached();
+		// Left half-way, a field shows the range's date again.
+		await page.keyboard.press("Backspace");
+		await page.getByRole("heading", { level: 1 }).click();
+		await expect(to).toHaveValue("2025-04-02");
+	});
+
 	test("bad dates in the address fall back to a sensible range", async ({ page }) => {
 		const errors = trackErrors(page);
 		await page.goto("/streams?range=nonsense&from=2025-02-30&to=x");
