@@ -59,7 +59,11 @@ export function leave(cancel: boolean): void {
  * it then would push the last widget off. Added again since, it moves back rather than showing twice:
  * the same one, or any of a type the page holds once. Another of its type under its id leaves it a new one.
  */
-export function returnWidget(now: readonly WidgetInstance[], widget: WidgetInstance, index: number): WidgetInstance[] | null {
+export function returnWidget(
+	now: readonly WidgetInstance[],
+	widget: WidgetInstance,
+	index: number,
+): WidgetInstance[] | null {
 	const same = JSON.stringify(widget);
 	const rest = now.filter((w) =>
 		REPEATABLE_WIDGETS.includes(w.type) ? JSON.stringify(w) !== same : w.type !== widget.type,

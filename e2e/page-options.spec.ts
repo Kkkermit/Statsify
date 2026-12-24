@@ -310,7 +310,8 @@ test.describe("view options", () => {
 		await expect(menu.getByRole("menuitemradio", { name: "List" })).toHaveAttribute("aria-checked", "true");
 		await expect(menu.getByRole("menuitemradio", { name: "Small" })).toHaveAttribute("aria-checked", "true");
 		await menu.getByRole("menuitemradio", { name: "Grid" }).click();
-		await expect.poll(async () => (await card.boundingBox())!.width).toBeLessThan(listBox.width);
+		// Small cards are smaller than large ones (the grid it opened with), on a phone too.
+		await expect.poll(async () => (await card.boundingBox())!.width).toBeLessThan(gridWidth - 10);
 		expect(errors).toEqual([]);
 	});
 });
