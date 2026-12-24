@@ -14,10 +14,11 @@ import { pages } from "./routes";
 import { keptRead, whenKeptRead } from "./lib/keptState";
 import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
 import { resetSyncStatus } from "./history/sync";
+import { usePreview } from "./player/preview";
 import { usePlayer } from "./player/store";
 import { useApplySettings, useReducedMotion, useZoomShortcuts } from "./settings/apply";
 import { StartRoute } from "./settings/startRoute";
-import { useWindowFullscreenSync } from "./visuals/fullscreen";
+import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
 import { queryClient } from "./spotify/queries";
 
@@ -124,6 +125,10 @@ function useSessionBoundary() {
 			if (now === "signed-out" || now === "demo") void clearLibraryCache();
 			// The details sheet names songs by their index in this session's history: other songs in the next one.
 			useEntitySheet.getState().close();
+			// Nor does a song left previewing play to the next account (or the demo), nor does the
+			// full-screen player left open cover the page the next session opens on.
+			usePreview.getState().close();
+			void closeImmersive();
 		};
 	}, [status, session]);
 }
