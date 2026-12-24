@@ -449,12 +449,13 @@ for (const { name, seed, heading, later } of STARTUP) {
 		const loaded = await Promise.all(scripts);
 		const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 		console.log(`JavaScript to open ${name}: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-		// 265 KB in 25 files for the Overview in December 2026 with the full-screen player's code
-		// (fetched once the window has loaded), 1.4.0's layout and Overview widgets included. Code
-		// that only some pages or dialogs need belongs with them, not in start-up; what every page
-		// needs comes in one file, not a round trip per sliver of it.
+		// 269 KB in 25 files for the Overview in 1.4.0 with the full-screen player's code (fetched
+		// once the window has loaded), its layout and Overview widgets included; 270 KB with a tint,
+		// whose code comes only then. Below 1.3.0's 272.3 KB in every case: no feature makes start-up
+		// heavier than it was. Code that only some pages or dialogs need belongs with them, not in
+		// start-up; what every page needs comes in one file, not a round trip per sliver of it.
 		const files = loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n");
-		expect(kb, files).toBeLessThan(270);
+		expect(kb, files).toBeLessThan(272);
 		expect(loaded.length, files).toBeLessThanOrEqual(30);
 		expect(loaded.map(([file]) => chunkOf(`/assets/${file}`)).filter((chunk) => chunk && later.includes(chunk)), files).toEqual([]);
 	});
