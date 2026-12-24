@@ -367,20 +367,59 @@ export async function completeLogin(callbackUrl: string): Promise<void> {
  */
 const KEPT_WAIT_MS = 20_000;
 
+/** This sign-in's tokens as another tab has stored them, if it has a newer refresh token. */
+function replacedElsewhere(tokens: Tokens): Tokens | null {
+	const stored = storedTokens();
+	return stored && sameLogin(stored, tokens) && stored.refreshToken !== tokens.refreshToken ? stored : null;
+}
+
+/** Held (shared) by every tab whose refresh Spotify hasn't answered yet, so that others can wait for it. */
+const REFRESH_LOCK = "ss.auth-refresh";
+/** Storage written by one tab reaches the others a moment later than the lock's release does. */
+const STORAGE_LAG_MS = 300;
+
+const tabLocks = () => (typeof navigator === "undefined" ? undefined : navigator.locks);
+
+/** Hold the lock until `answer` is in and dealt with, without making the refresh wait for the lock. */
+function holdRefreshLock(answer: Promise<unknown>): void {
+	const settled = answer.catch(() => undefined);
+	void tabLocks()?.request(REFRESH_LOCK, { mode: "shared" }, () => settled).catch(() => undefined);
+}
+
+/**
+ * Two tabs reach the token's expiry together (a laptop waking up), and the one Spotify refuses can
+ * hear so before the other's new tokens have arrived: wait until no tab is refreshing, or signing
+ * out here would sign out both.
+ */
+async function otherTabsRefreshed(): Promise<void> {
+	const locks = tabLocks();
+	if (!locks) return;
+	await locks.request(REFRESH_LOCK, () => undefined).catch(() => undefined);
+	await new Promise((resolve) => setTimeout(resolve, STORAGE_LAG_MS));
+}
+
 async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<string> {
 	const id = tokens.clientId ?? clientId();
 	if (!id) throw new AuthError("Client ID missing", "no_client_id");
-	const { response, data } = await requestToken(
+	const answer = requestToken(
 		{ grant_type: "refresh_token", refresh_token: tokens.refreshToken, client_id: id },
 		"Can't reach Spotify. Check your connection.",
 	);
+	holdRefreshLock(answer);
+	const { response, data } = await answer;
 	// The user signed out or switched account while this was in flight: drop the result.
 	if (epoch !== sessionEpoch) throw new AuthError("Session changed", "cancelled");
 	if (!response.ok || typeof data.access_token !== "string") {
+		const refused = response.status === 400 || response.status === 401;
 		// Another tab may have refreshed this sign-in first. Spotify rotates refresh tokens, so the
 		// one sent here can be spent while that tab's new one works: carry on with it, don't sign out.
-		const shared = storedTokens();
-		if (shared && sameLogin(shared, tokens) && shared.refreshToken !== tokens.refreshToken) {
+		let shared = replacedElsewhere(tokens);
+		if (!shared && refused) {
+			await otherTabsRefreshed();
+			if (epoch !== sessionEpoch) throw new AuthError("Session changed", "cancelled");
+			shared = replacedElsewhere(tokens);
+		}
+		if (shared) {
 			useAuth.setState({ tokens: shared });
 			if (shared.expiresAt - Date.now() > 60_000) return shared.accessToken;
 			// A newer refresh token arrived meanwhile (the desktop app's saved copy, read late) but
