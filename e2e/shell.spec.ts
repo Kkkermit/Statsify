@@ -326,6 +326,23 @@ test.describe("right-click menu", () => {
 	});
 });
 
+test("at the largest interface size, a menu by the page's edge stays in the window", async ({ page }) => {
+	await seedDemo(page, { uiScale: 1.5 });
+	await page.goto("/");
+	await page
+		.getByRole("button", { name: /^More options for/ })
+		.first()
+		.click();
+	const menu = page.getByRole("menu");
+	await expect(menu).toBeVisible();
+	await expect
+		.poll(async () => {
+			const b = await box(menu);
+			return b.x >= 0 && b.x + b.width <= page.viewportSize()!.width;
+		})
+		.toBe(true);
+});
+
 test.describe("toasts", () => {
 	test("a toast's icon and close button line up with its title", async ({ page }) => {
 		await seedDemo(page);

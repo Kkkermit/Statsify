@@ -97,7 +97,8 @@ export function Menu({
 		// It never covers its button: where it doesn't fit, it scrolls.
 		const up = height > below && above > below;
 		const room = Math.max(0, up ? above : below);
-		const width = 240;
+		// As drawn: `w-60` grows with the interface size (240 px at 100 %).
+		const width = menu?.offsetWidth ?? 240;
 		setPos({
 			top: up ? rect.top - 4 - Math.min(height, room) : rect.bottom + 4,
 			left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
