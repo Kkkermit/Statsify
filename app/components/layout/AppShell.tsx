@@ -13,12 +13,12 @@ import { closeQueue, openQueue, useQueueView } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { checkReleasesLater } from "../../releases/later";
-import { dialogs, once, prefetchPage, preloadLikelyPages } from "../../routes";
+import { dialogs, fullScreen, prefetchPage, preloadLikelyPages, quietly } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { askConsent, closeConsent, useConsent } from "../../spotify/consent";
 import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
-import { closeImmersive, openImmersive, useFullscreen } from "../../visuals/fullscreen";
+import { closeImmersive, openImmersive, rememberedView, useFullscreen } from "../../visuals/fullscreen";
 import { CustomiseEndsElsewhere } from "../customise/CustomiseButton";
 import { loadReorder } from "../customise/useReorder";
 import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
@@ -34,18 +34,19 @@ import { TopBar } from "./TopBar";
 import { useRouteFocus } from "./useRouteFocus";
 import { useShortcuts } from "./useShortcuts";
 
-/** The full-screen player's code: one load, shared by the player and the preload. */
-const loadImmersive = once(() => import("../immersive/Immersive"));
-
 /**
  * The full-screen player opens from anywhere with one key, and its code is small: it's fetched as
  * soon as the window has loaded. Fetched on the first F instead, the window would turn solid for
  * full screen (and the app behind it invisible) before the player could draw: a bare canvas
- * meanwhile. Not left for the idle preload of likely pages, which can take several seconds.
+ * meanwhile. Not left for the idle preload of likely pages, which can take several seconds. The
+ * lyrics view comes with it only if that's what F will open.
  */
 function usePreloadPlayer() {
 	useEffect(() => {
-		const load = () => void loadImmersive().catch(() => undefined);
+		const load = () => {
+			void quietly(fullScreen.player);
+			if (rememberedView() !== "cover") void quietly(fullScreen.lyrics);
+		};
 		if (document.readyState === "complete") load();
 		else window.addEventListener("load", load, { once: true });
 		return () => window.removeEventListener("load", load);
@@ -228,7 +229,7 @@ export function AppShell() {
 	const playerWanted = useFullscreen((s) => s.view !== null);
 	// The app stays on screen and in reach until the player's code is here (it nearly always is), and
 	// if it can't be downloaded: an error thrown here would take the whole shell with it, player bar too.
-	const player = useOnDemand(loadImmersive, playerWanted, () => {
+	const player = useOnDemand(fullScreen.player, playerWanted, () => {
 		void closeImmersive();
 		couldNotOpen("the full-screen player", () => void openImmersive());
 	});

@@ -2,16 +2,18 @@ import { Disc3, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { isTypingTarget } from "../../lib/hooks";
+import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { useLyrics, useShowWords } from "../../lyrics/useLyrics";
 import { usePollingBoost } from "../../player/polling";
 import { usePlayer } from "../../player/store";
+import { fullScreen, quietly } from "../../routes";
 import { useSettings } from "../../settings/store";
 import type { Track } from "../../spotify/types";
 import { AlbumWaves } from "../../visuals/AlbumWaves";
 import { useAlbumColors, useWaveMotion } from "../../visuals/hooks";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
-import { closeImmersive, switchImmersive, takeReturnFocus, toggleWindowFullscreen, useFullscreen, useSeeThrough, WINDOW_FULLSCREEN_KEYS, type ImmersiveView } from "../../visuals/fullscreen";
-import { LyricsBadge, LyricsNotice, LyricsPanel, LyricsTiming } from "../lyrics/LyricsPanel";
+import { closeImmersive, openImmersive, switchImmersive, takeReturnFocus, toggleWindowFullscreen, useFullscreen, useSeeThrough, WINDOW_FULLSCREEN_KEYS, type ImmersiveView } from "../../visuals/fullscreen";
+import { LyricsSkeleton } from "../lyrics/LyricsSkeleton";
 import { MAC_TITLE_BAR_HEIGHT } from "../layout/macTitleBar";
 import { Artwork } from "../media/Artwork";
 import { TiltCover } from "../media/TiltCover";
@@ -21,6 +23,7 @@ import { Spinner } from "../ui/Feedback";
 import { Segmented } from "../ui/Controls";
 import { topDialog } from "../ui/openDialogs";
 import { useKeyShortcuts } from "../ui/tips";
+import { LyricsNotice } from "./LyricsNotice";
 
 const IDLE_MS = 3_000;
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -109,6 +112,16 @@ export default function Immersive() {
 	const showWords = useShowWords(lyrics);
 	const layout: ImmersiveView = view === "cover" || !showWords ? "cover" : view;
 	usePollingBoost(layout !== "cover");
+	const words = useOnDemand(fullScreen.lyrics, layout !== "cover", () => {
+		// Not remembered (switchImmersive): the player opens on the view they chose again next time.
+		useFullscreen.setState({ view: "cover" });
+		couldNotOpen("the lyrics", () => {
+			if (useFullscreen.getState().view) switchImmersive(view);
+			else void openImmersive(view);
+		});
+	});
+	// Fetched while the cover shows, so switching to the words doesn't wait for their code.
+	useEffect(() => void quietly(fullScreen.lyrics), []);
 	// The desktop title bar stays usable above the player while the window has its frame.
 	const belowTitleBar = IS_DESKTOP && !windowFullscreen;
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -164,11 +177,18 @@ export default function Immersive() {
 		return () => window.removeEventListener("keydown", onKey, true);
 	}, []);
 
-	const lyricsTools = (
+	const lyricsTools = words ? (
 		<Controls idle={idle} className="flex flex-wrap items-center gap-2">
-			<LyricsBadge state={lyrics} />
-			{lyrics.lyrics?.kind === "synced" ? <LyricsTiming /> : null}
+			<words.LyricsBadge state={lyrics} />
+			{lyrics.lyrics?.kind === "synced" ? <words.LyricsTiming /> : null}
 		</Controls>
+	) : null;
+	const lyricsPanel = words ? (
+		<words.LyricsPanel key={track?.id || track?.uri} track={track} state={lyrics} variant="full" className="min-h-0 flex-1" />
+	) : (
+		<div className="min-h-0 flex-1">
+			<LyricsSkeleton variant="full" />
+		</div>
 	);
 
 	return (
@@ -273,7 +293,7 @@ export default function Immersive() {
 					</section>
 					<section aria-label="Lyrics" className="flex min-h-0 min-w-0 flex-col [container-type:inline-size]">
 						<div className="flex justify-end md:pt-2">{lyricsTools}</div>
-						<LyricsPanel key={track.id || track.uri} track={track} state={lyrics} variant="full" className="min-h-0 flex-1" />
+						{lyricsPanel}
 						<Controls idle={idle} className="space-y-3 md:hidden">
 							<ProgressBar />
 							<TransportControls />
@@ -290,7 +310,7 @@ export default function Immersive() {
 						</div>
 						{lyricsTools}
 					</div>
-					<LyricsPanel key={track.id || track.uri} track={track} state={lyrics} variant="full" className="min-h-0 flex-1" />
+					{lyricsPanel}
 					<Controls idle={idle} className="mx-auto w-full max-w-3xl space-y-3 px-6 pb-6">
 						<ProgressBar />
 						<TransportControls />

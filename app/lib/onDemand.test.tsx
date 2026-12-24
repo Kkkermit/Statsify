@@ -36,6 +36,20 @@ it("loads the code the first time it's wanted, and keeps it", async () => {
 	expect(load).toHaveBeenCalledOnce();
 });
 
+it("shows code that's already here at once, not a render later", async () => {
+	const load = once(async () => ({ Panel }));
+	await load();
+	const renders: boolean[] = [];
+	function Opened() {
+		const code = useOnDemand(load, true, () => undefined);
+		renders.push(code !== null);
+		return null;
+	}
+	render(<Opened />);
+	await act(() => load());
+	expect(renders).not.toContain(false);
+});
+
 it("puts things back when the code can't be downloaded, and tries again next time", async () => {
 	const onFailed = vi.fn();
 	const load = once(

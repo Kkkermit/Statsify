@@ -284,10 +284,10 @@ const setVisible = (page: Page, visible: boolean) =>
 
 /**
  * Code that start-up must never fetch: customise mode (with the widget gallery), the Overview's
- * extra widgets, New releases' page, its scan and the demo's releases, and the menu of View
- * options (its pages bring it). `tint` too, unless a tint is on.
+ * extra widgets, New releases' page, its scan and the demo's releases, the menu of View options
+ * (its pages bring it) and the full-screen player's lyrics. `tint` too, unless a tint is on.
  */
-const LATER = ["editor", "extraWidgets", "Releases", "ReleaseCard", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu"];
+const LATER = ["editor", "extraWidgets", "Releases", "ReleaseCard", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu", "LyricsPanel"];
 
 test("stays light on memory after browsing every page, the Overview with every widget", async ({ page, browser, browserName }, info) => {
 	test.skip(browserName !== "chromium");
@@ -449,8 +449,8 @@ for (const { name, seed, heading, later } of STARTUP) {
 		const loaded = await Promise.all(scripts);
 		const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 		console.log(`JavaScript to open ${name}: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-		// 269 KB in 25 files for the Overview in 1.4.0 with the full-screen player's code (fetched
-		// once the window has loaded), its layout and Overview widgets included; 270 KB with a tint,
+		// 267 KB in 25 files for the Overview in 1.4.0 with the full-screen player's code (fetched
+		// once the window has loaded), its layout and Overview widgets included; 268 KB with a tint,
 		// whose code comes only then. Below 1.3.0's 272.3 KB in every case: no feature makes start-up
 		// heavier than it was. Code that only some pages or dialogs need belongs with them, not in
 		// start-up; what every page needs comes in one file, not a round trip per sliver of it.
