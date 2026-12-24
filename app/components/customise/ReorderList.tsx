@@ -56,7 +56,7 @@ export function ReorderList({
 								{item.icon}
 							</span>
 						) : null}
-						<span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.label}</span>
+						<span className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">{item.label}</span>
 						{item.extra}
 						<Menu
 							label={`Options for ${item.label}`}

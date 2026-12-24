@@ -41,72 +41,76 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 	const topGenre = useMemo(() => (artists.data ? genreBreakdown(artists.data)[0] : undefined), [artists.data]);
 
 	return (
-		<section aria-label="Key stats" className="grid grid-cols-1 gap-4 xs:grid-cols-2 xl:grid-cols-4">
-			{history ? (
-				<>
-					<StatTile
-						label="Listening time · 30 days"
-						icon={<Clock3 />}
-						value={formatListening(history.cur.totalMs)}
-						delta={delta(history.cur.totalMs, history.prev.totalMs)}
-					/>
-					<StatTile
-						label="Plays · 30 days"
-						icon={<Music2 />}
-						value={formatCompact(history.cur.streams)}
-						delta={delta(history.cur.streams, history.prev.streams)}
-					/>
-					<StatTile
-						label="Top artist · 30 days"
-						icon={<Mic2 />}
-						value={history.top?.name ?? "–"}
-						sub={history.top ? formatListening(history.top.ms) : undefined}
-					/>
-					<StatTile
-						label="Listening streak"
-						icon={<Flame />}
-						value={pluralize(history.all.currentStreak, "day")}
-						sub={`Best: ${pluralize(history.all.longestStreak.days, "day")}`}
-					/>
-				</>
-			) : (
-				<>
-					<StatTile
-						label="Recent listening"
-						icon={<Clock3 />}
-						value={recentStats?.plays ? formatListening(recentStats.totalMs) : "–"}
-						sub={tileStatus(
-							recent,
-							recentStats?.plays ? `Across your last ${pluralize(recentStats.plays, "play")}` : "No plays yet",
-						)}
-					/>
-					<StatTile
-						label="Top artist · 4 weeks"
-						icon={<Mic2 />}
-						value={artists.data?.[0]?.name ?? "–"}
-						sub={tileStatus(artists, artists.data?.length ? artists.data[0].genres[0] : "Not enough listening yet")}
-					/>
-					<StatTile
-						label="Top genre · 4 weeks"
-						icon={<Tags />}
-						value={topGenre?.name ?? "–"}
-						sub={tileStatus(
-							artists,
-							topGenre
-								? "From your top artists"
-								: artists.data?.length
-									? "Spotify returned no genres"
-									: "Not enough listening yet",
-						)}
-					/>
-					<StatTile
-						label="Playlists"
-						icon={<CalendarDays />}
-						value={playlists.data ? formatNumber(playlists.data.length) : "–"}
-						sub={tileStatus(playlists, "In your library")}
-					/>
-				</>
-			)}
+		// By the page's room, not the window's: a larger interface size scales the content, and four tiles
+		// across would cut an artist's name to a few letters.
+		<section aria-label="Key stats" className="@container">
+			<div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @4xl:grid-cols-4">
+				{history ? (
+					<>
+						<StatTile
+							label="Listening time · 30 days"
+							icon={<Clock3 />}
+							value={formatListening(history.cur.totalMs)}
+							delta={delta(history.cur.totalMs, history.prev.totalMs)}
+						/>
+						<StatTile
+							label="Plays · 30 days"
+							icon={<Music2 />}
+							value={formatCompact(history.cur.streams)}
+							delta={delta(history.cur.streams, history.prev.streams)}
+						/>
+						<StatTile
+							label="Top artist · 30 days"
+							icon={<Mic2 />}
+							value={history.top?.name ?? "–"}
+							sub={history.top ? formatListening(history.top.ms) : undefined}
+						/>
+						<StatTile
+							label="Listening streak"
+							icon={<Flame />}
+							value={pluralize(history.all.currentStreak, "day")}
+							sub={`Best: ${pluralize(history.all.longestStreak.days, "day")}`}
+						/>
+					</>
+				) : (
+					<>
+						<StatTile
+							label="Recent listening"
+							icon={<Clock3 />}
+							value={recentStats?.plays ? formatListening(recentStats.totalMs) : "–"}
+							sub={tileStatus(
+								recent,
+								recentStats?.plays ? `Across your last ${pluralize(recentStats.plays, "play")}` : "No plays yet",
+							)}
+						/>
+						<StatTile
+							label="Top artist · 4 weeks"
+							icon={<Mic2 />}
+							value={artists.data?.[0]?.name ?? "–"}
+							sub={tileStatus(artists, artists.data?.length ? artists.data[0].genres[0] : "Not enough listening yet")}
+						/>
+						<StatTile
+							label="Top genre · 4 weeks"
+							icon={<Tags />}
+							value={topGenre?.name ?? "–"}
+							sub={tileStatus(
+								artists,
+								topGenre
+									? "From your top artists"
+									: artists.data?.length
+										? "Spotify returned no genres"
+										: "Not enough listening yet",
+							)}
+						/>
+						<StatTile
+							label="Playlists"
+							icon={<CalendarDays />}
+							value={playlists.data ? formatNumber(playlists.data.length) : "–"}
+							sub={tileStatus(playlists, "In your library")}
+						/>
+					</>
+				)}
+			</div>
 		</section>
 	);
 }
