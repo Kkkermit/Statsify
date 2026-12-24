@@ -1,5 +1,6 @@
-import { Disc3, Play } from "lucide-react";
+import { Disc3, Play, RefreshCw } from "lucide-react";
 import { Link } from "react-router";
+import { errorMessage } from "../../lib/errors";
 import { usePlayer } from "../../player/store";
 import type { Track } from "../../spotify/types";
 import { Artwork, Equalizer } from "../media/Artwork";
@@ -15,6 +16,8 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const device = usePlayer((s) => s.state?.device);
 	const loaded = usePlayer((s) => s.loaded);
+	const failure = usePlayer((s) => s.error);
+	const refresh = usePlayer((s) => s.refresh);
 	const playTracks = usePlayer((s) => s.playTracks);
 
 	if (!track) {
@@ -25,10 +28,19 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 				</div>
 				<div className="min-w-0 flex-1">
 					<p className="eyebrow">Now playing</p>
-					<p className="mt-1 text-lg font-bold">{loaded ? "Nothing playing right now" : "Checking your player…"}</p>
-					<p className="text-sm text-muted">Start something here, or play on any device and it shows up instantly.</p>
+					{/* Spotify didn't say what's playing: "Nothing" would be a guess (as on Now playing). */}
+					<p className="mt-1 text-lg font-bold">
+						{failure ? "Couldn't check your player" : loaded ? "Nothing playing right now" : "Checking your player…"}
+					</p>
+					<p className="text-sm text-muted">
+						{failure ? errorMessage(failure).detail : "Start something here, or play on any device and it shows up instantly."}
+					</p>
 				</div>
-				{fallbackTracks?.length ? (
+				{failure ? (
+					<Button variant="outline" size="sm" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void refresh()}>
+						Try again
+					</Button>
+				) : fallbackTracks?.length ? (
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(fallbackTracks)}>
 						Play your top tracks
 					</Button>
