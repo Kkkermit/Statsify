@@ -313,6 +313,30 @@ test("a seek set without a pointer or keys (as a screen reader does) is sent, an
 	expect(Number(await seek.inputValue())).toBeLessThan(110_000);
 });
 
+test("after a click on the seek bar the time goes on, and a click elsewhere leaves the song where it is", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/now-playing");
+	const player = page.getByRole("region", { name: "Player" });
+	const seek = player.getByRole("slider", { name: "Seek" });
+	await player.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	const at = async () => Number(await seek.inputValue());
+	const box = (await seek.boundingBox())!;
+	// Twice: a release within the same millisecond as the seek it makes went unnoticed.
+	for (const part of [0.6, 0.3]) {
+		await page.mouse.move(box.x + box.width * part, box.y + box.height / 2);
+		await page.mouse.down();
+		const pressed = await at();
+		await page.mouse.up();
+		await expect.poll(at, { message: "the time goes on after the click" }).toBeGreaterThanOrEqual(pressed + 2_000);
+		// Focus leaves the seek bar: that used to send the song back to where the bar was clicked.
+		await page.getByRole("heading", { level: 1 }).click();
+		const left = await at();
+		expect(left).toBeGreaterThanOrEqual(pressed + 2_000);
+		await expect.poll(at).toBeGreaterThan(left);
+	}
+});
+
 test("a token refresh lost on a dropped connection doesn't freeze the app", async ({ page }) => {
 	// A fake clock (time still flows) skips the 20 s the app gives a token request to answer.
 	await page.clock.install();

@@ -192,6 +192,11 @@ export function Slider({
 	showThumb?: boolean;
 }) {
 	const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+	// The nearest step, which is all a range input can hold. Told a value in between (a song's time,
+	// 72,003 ms), React finds another in the box at the browser's next "change" event and calls it the
+	// user's: letting go of the seek bar would start a second drag that nothing ends, the time would
+	// stand still, and the next click anywhere would send the song back there.
+	const held = min + Math.max(0, Math.min(Math.round((value - min) / step), Math.floor((max - min) / step))) * step;
 	const ref = useRef<HTMLInputElement>(null);
 	// Changed since the last commit (each change is committed once), and a value key held down.
 	const moved = useRef(false);
@@ -227,7 +232,7 @@ export function Slider({
 			min={min}
 			max={max}
 			step={step}
-			value={value}
+			value={held}
 			disabled={disabled}
 			aria-label={label}
 			aria-valuetext={valueText}
