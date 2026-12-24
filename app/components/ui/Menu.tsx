@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/cn";
 
@@ -8,7 +8,23 @@ export interface MenuItem {
 	icon?: ReactNode;
 	onSelect: () => void;
 	disabled?: boolean;
+	/**
+	 * A choice rather than an action, read out with its state: one of a group ("radio": Grid or
+	 * List) or on and off ("checkbox": the Album column). Drawn by `ChoiceMenu` (ChoiceMenu.tsx),
+	 * which loads with the pages that offer choices; a plain Menu draws every item as an action.
+	 */
+	kind?: "radio" | "checkbox";
+	checked?: boolean;
+	/** In a `ChoiceMenu`, items next to each other with the same group sit together under it, as a labelled group. */
+	group?: string;
 }
+
+/** Every kind of item, for moving between them. */
+const ITEMS = '[role^="menuitem"]:not([disabled])';
+
+/** A menu item's look, for menus that draw their own items (`ChoiceMenu`). */
+export const MENU_ITEM =
+	"flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors hover:bg-surface-3 focus-visible:bg-surface-3 focus-visible:-outline-offset-2 disabled:opacity-40";
 
 /**
  * Accessible action menu (WAI-ARIA menu button pattern): arrow keys move, Esc closes and
@@ -22,6 +38,8 @@ export function Menu({
 	trigger,
 	plain,
 	onOpenChange,
+	buttonProps,
+	Items,
 }: {
 	items: MenuItem[];
 	label: string;
@@ -35,6 +53,10 @@ export function Menu({
 	plain?: boolean;
 	/** Told when the menu opens and closes, for items worked out only while it is open. */
 	onOpenChange?: (open: boolean) => void;
+	/** More for its button: a description, keyboard shortcuts, or `data-tip: undefined` for a button whose text says it all. */
+	buttonProps?: Partial<Record<"aria-describedby" | "aria-keyshortcuts" | "data-tip" | "data-tip-keys" | "data-testid", string | undefined>>;
+	/** Draws the items another way (`ChoiceMenu`); `pick` closes the menu and runs the item. */
+	Items?: ComponentType<{ items: MenuItem[]; pick: (item: MenuItem) => void; id: string }>;
 }) {
 	const [open, setOpen] = useState(false);
 	/**
@@ -56,6 +78,10 @@ export function Menu({
 		setOpen(false);
 		if (focusButton) buttonRef.current?.focus();
 	}, []);
+	const pick = (item: MenuItem) => {
+		close();
+		item.onSelect();
+	};
 
 	const place = useCallback(() => {
 		const button = buttonRef.current;
@@ -91,7 +117,8 @@ export function Menu({
 
 	useEffect(() => {
 		if (!open) return;
-		menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
+		// With every item disabled, the menu itself, so Esc still closes it.
+		(menuRef.current?.querySelector<HTMLButtonElement>(ITEMS) ?? menuRef.current)?.focus({ preventScroll: true });
 		const onDown = (e: PointerEvent) => {
 			if (!menuRef.current?.contains(e.target as Node) && !buttonRef.current?.contains(e.target as Node)) close(false);
 		};
@@ -110,7 +137,7 @@ export function Menu({
 	}, [open, close, place]);
 
 	const onMenuKey = (e: KeyboardEvent) => {
-		const nodes = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? []);
+		const nodes = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEMS) ?? []);
 		const index = nodes.indexOf(document.activeElement as HTMLButtonElement);
 		// The page stays put; a menu too tall for the window scrolls the item into its own view.
 		const focusItem = (item: HTMLButtonElement | undefined) => {
@@ -165,6 +192,7 @@ export function Menu({
 						: // Open or not, never both: cn() doesn't merge, so text-muted beside text-fg would win.
 							cn("inline-grid size-9 place-items-center rounded-full transition-colors hover:bg-surface-3 hover:text-fg", open ? "bg-surface-3 text-fg" : "text-muted", className)
 				}
+				{...buttonProps}
 			>
 				{trigger ?? <MoreHorizontal aria-hidden className="size-5" />}
 			</button>
@@ -175,6 +203,7 @@ export function Menu({
 							id={id}
 							role="menu"
 							aria-label={label}
+							tabIndex={-1}
 							onKeyDown={onMenuKey}
 							style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}
 							className={cn(
@@ -182,23 +211,26 @@ export function Menu({
 								pos.up ? "origin-bottom-right" : "origin-top-right",
 							)}
 						>
-							{items.map((item) => (
-								<button
-									key={item.label}
-									type="button"
-									role="menuitem"
-									disabled={item.disabled}
-									onClick={(e) => {
-										e.stopPropagation();
-										close();
-										item.onSelect();
-									}}
-									className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors hover:bg-surface-3 focus-visible:bg-surface-3 focus-visible:-outline-offset-2 disabled:opacity-40"
-								>
-									{item.icon ? <span aria-hidden className="text-muted [&_svg]:size-4">{item.icon}</span> : null}
-									{item.label}
-								</button>
-							))}
+							{Items ? (
+								<Items items={items} pick={pick} id={id} />
+							) : (
+								items.map((item) => (
+									<button
+										key={item.label}
+										type="button"
+										role="menuitem"
+										disabled={item.disabled}
+										onClick={(e) => {
+											e.stopPropagation();
+											pick(item);
+										}}
+										className={MENU_ITEM}
+									>
+										{item.icon ? <span aria-hidden className="text-muted [&_svg]:size-4">{item.icon}</span> : null}
+										{item.label}
+									</button>
+								))
+							)}
 						</div>,
 						host,
 					)
