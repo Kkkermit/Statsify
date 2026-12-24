@@ -336,7 +336,7 @@ test.describe("the Overview's widgets", () => {
 		await openOverview(page);
 		const week = page.getByRole("region", { name: "This week", exact: true });
 		const genres = page.getByRole("region", { name: "Top genres", exact: true });
-		await expect(week.getByRole("alert")).toBeVisible();
+		await expect(week.getByRole("alert")).toContainText("Part of the app couldn't be downloaded.");
 		await expect(genres.getByRole("alert")).toBeVisible();
 		// The rest of the page and the app carry on.
 		await expect(page.getByRole("table", { name: "Top tracks this month" }).getByRole("row").first()).toBeVisible();

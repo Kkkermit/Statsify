@@ -52,6 +52,19 @@ describe("errorMessage", () => {
 		expect(title).toMatch(/user list/);
 	});
 
+	it("says code that couldn't be downloaded in plain words, with no file address", () => {
+		for (const message of [
+			"Failed to fetch dynamically imported module: https://statsify.example/assets/extraWidgets-BuQRqA3y.js",
+			"error loading dynamically imported module: https://statsify.example/assets/extraWidgets-BuQRqA3y.js",
+			"Importing a module script failed.",
+		]) {
+			const { title, detail } = errorMessage(new TypeError(message));
+			expect(title).toBe("This couldn't load");
+			expect(detail).toMatch(/^Part of the app couldn't be downloaded\./);
+			expect(detail).not.toMatch(/https?:|module/);
+		}
+	});
+
 	it("explains sign-in problems that reach a view like the API's own", () => {
 		expect(errorMessage(new AuthError("Not signed in", "expired")).title).toBe("Session expired");
 		expect(errorMessage(new AuthError("Can't reach Spotify.", "network")).title).toBe("You're offline");

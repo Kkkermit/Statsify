@@ -206,7 +206,10 @@ window would turn solid for full screen before the player could draw. Dialogs an
 (the details sheet, "Add to playlist", the Queue panel, the device picker, "Sign in again", the
 keyboard shortcuts and the preview player: `dialogs` in `routes.ts`) and the developer log's panel
 load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
-once idle; one whose code can't be fetched says so with Try again. Start-up code that only a
+once idle; one whose code can't be fetched says so with Try again (`couldNotOpen`), as do the
+full-screen player (the app stays on screen until its code is here: an error in the shell itself
+would take the player bar with it) and the background tint, whose maths is fetched again once back
+online. Start-up code that only a
 session change needs stays out of it too: such modules follow the auth store themselves (see the
 session boundary above), and the kept playlists' cache is fetched only when there is something to
 empty.
@@ -790,7 +793,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   "default"`, the Overview's own address with nothing after it) and with a start page set, it
   renders `StartRedirect` (`settings/startPage.ts`, a lazy chunk), which decides once per load
   (`resolveStartPath`) and `<Navigate replace state={{ start: true }}>`s there. The logo and the
-  Overview link come later and open the Overview; deep links open what they say. The desktop
+  Overview link come later and open the Overview (which a reload then keeps, as its address has a key
+  in the history), and so does an error screen's "Go to overview" (`openOverview` in
+  `pages/ErrorPage.tsx`), or a start page that fails would open again; deep links open what they say. The desktop
   sign-in finishes on the first address, so it opens the start page; the web callback navigates to
   `resolveStartPath()` itself. `main.tsx` fetches `startPage.ts` at once when a start page is set and
   prefetches the start page's code instead of the Overview's. An item opens only for its account

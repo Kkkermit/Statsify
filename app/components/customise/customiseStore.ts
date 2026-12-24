@@ -34,13 +34,20 @@ export const loadCustomise = once(() => import("./editor"));
 
 /**
  * Lay out `page` (at `path`) once customise mode's code is here (usually it is: a Customise button
- * fetches it on hover or focus); changes are saved as they're made.
+ * fetches it on hover or focus); changes are saved as they're made. Someone who has gone to another
+ * page by then isn't customising any more, and finds the page as it was when they come back.
  */
 export function startCustomise(page: CustomisePage, path: string): void {
+	const from = window.location.pathname;
 	// The moves' code too: an Alt + ↑ / ↓ pressed before it arrived, then Esc, would go unmade.
 	void loadReorder().catch(() => undefined);
 	loadCustomise().then(
-		(m) => m.begin(page, path),
+		(m) => {
+			// Still on the page it was asked for, or where it was asked from (Settings, whose link is
+			// opening the Overview).
+			const now = window.location.pathname;
+			if (now === path || now === from) m.begin(page, path);
+		},
 		() => couldNotOpen("customise mode", () => startCustomise(page, path)),
 	);
 }

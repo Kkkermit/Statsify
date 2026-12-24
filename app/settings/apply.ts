@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useMediaQuery, usePageVisible } from "../lib/hooks";
 import { pickImage } from "../lib/images";
 import { announce } from "../lib/notify";
+import { couldNotOpen } from "../lib/onDemand";
 import { IS_DESKTOP, setWebviewZoom, setWindowTheme } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { useAuth } from "../spotify/auth";
@@ -114,12 +115,20 @@ let tintModule: typeof Tint | null | undefined;
 function useTintModule(needed: boolean): typeof Tint | null | undefined {
 	const [mod, setMod] = useState(tintModule);
 	useEffect(() => {
-		if (needed && mod === undefined)
+		if (!needed || tintModule) return;
+		const load = () =>
 			void import("./tint").then(
 				(m) => setMod((tintModule = m)),
-				() => setMod(null),
+				() => {
+					setMod(null);
+					couldNotOpen("the background tint", load);
+				},
 			);
-	}, [needed, mod]);
+		load();
+		// Not downloaded: again each time a tint is turned on, and once the connection is back.
+		window.addEventListener("online", load);
+		return () => window.removeEventListener("online", load);
+	}, [needed]);
 	return mod;
 }
 

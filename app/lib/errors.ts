@@ -5,6 +5,12 @@ import { pluralize } from "./format";
 const OFFLINE = { title: "You're offline", detail: "Can't reach Spotify. Check your connection and try again." };
 const EXPIRED = { title: "Session expired", detail: "Please sign in again." };
 
+/** Code that loads when it's needed couldn't be fetched: no connection, or a newer version has replaced its file. */
+export function isChunkError(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error ?? "");
+	return /dynamically imported module|Importing a module script failed|Loading chunk|error loading dynamically/i.test(message);
+}
+
 /** "about 5 minutes", "about 2 hours": a wait Spotify asked for, in words. */
 function aboutHowLong(seconds: number): string {
 	const minutes = Math.max(1, Math.round(seconds / 60));
@@ -60,5 +66,11 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 	}
 	if (error instanceof AuthError && error.code === "network") return OFFLINE;
 	if (error instanceof AuthError && error.code === "expired") return EXPIRED;
+	if (isChunkError(error)) {
+		return {
+			title: "This couldn't load",
+			detail: "Part of the app couldn't be downloaded. Check your connection, then try again. If the app was just updated, reload it.",
+		};
+	}
 	return { title: "Something went wrong", detail: error instanceof Error ? error.message : String(error) };
 }

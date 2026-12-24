@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
@@ -18,7 +18,7 @@ import { useAuth } from "../../spotify/auth";
 import { askConsent, closeConsent, useConsent } from "../../spotify/consent";
 import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
-import { useFullscreen } from "../../visuals/fullscreen";
+import { closeImmersive, openImmersive, useFullscreen } from "../../visuals/fullscreen";
 import { CustomiseEndsElsewhere } from "../customise/CustomiseButton";
 import { loadReorder } from "../customise/useReorder";
 import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
@@ -34,9 +34,8 @@ import { TopBar } from "./TopBar";
 import { useRouteFocus } from "./useRouteFocus";
 import { useShortcuts } from "./useShortcuts";
 
-/** The full-screen player's code: one load, shared by the component and the preload. */
+/** The full-screen player's code: one load, shared by the player and the preload. */
 const loadImmersive = once(() => import("../immersive/Immersive"));
-const Immersive = lazy(loadImmersive);
 
 /**
  * The full-screen player opens from anywhere with one key, and its code is small: it's fetched as
@@ -223,7 +222,14 @@ export function AppShell() {
 	useShortcuts(() => setShortcutsOpen(true));
 	useDevlogWatchers();
 	useRouteFocus(scrollRef);
-	const immersive = useFullscreen((s) => s.view !== null);
+	const playerWanted = useFullscreen((s) => s.view !== null);
+	// The app stays on screen and in reach until the player's code is here (it nearly always is), and
+	// if it can't be downloaded: an error thrown here would take the whole shell with it, player bar too.
+	const player = useOnDemand(loadImmersive, playerWanted, () => {
+		void closeImmersive();
+		couldNotOpen("the full-screen player", () => void openImmersive());
+	});
+	const immersive = playerWanted && player !== null;
 
 	return (
 		<ScrollContext.Provider value={scrollRef}>
@@ -264,11 +270,7 @@ export function AppShell() {
 				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}
 				<AddToPlaylistOnDemand />
 				<ConsentOnDemand />
-				{immersive ? (
-					<Suspense fallback={null}>
-						<Immersive />
-					</Suspense>
-				) : null}
+				{immersive ? <player.default /> : null}
 			</div>
 		</ScrollContext.Provider>
 	);

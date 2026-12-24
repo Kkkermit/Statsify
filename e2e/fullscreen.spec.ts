@@ -180,6 +180,24 @@ test.describe("full-screen player", () => {
 		expect(seen[0]).not.toBe(STAND_IN);
 	});
 
+	test("when its code can't be downloaded, the app and its player stay, and Try again opens it", async ({ page }) => {
+		await seedDemo(page);
+		const code = /\/assets\/Immersive-[\w-]+\.js$/;
+		await page.route(code, (route) => route.abort());
+		await page.goto("/");
+		const player = page.getByRole("region", { name: "Player" });
+		await expect(player.getByRole("link", { name: "Open now playing" })).toBeVisible();
+		await page.keyboard.press("f");
+		const toast = page.locator("[data-toast]").filter({ hasText: "Couldn't open the full-screen player" });
+		await expect(toast).toBeVisible();
+		await expect(player).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(/good (morning|afternoon|evening)|up late/i);
+		await expect.poll(() => isFullscreen(page)).toBe(false);
+		await page.unroute(code);
+		await toast.getByRole("button", { name: "Try again" }).click();
+		await expect(page.getByRole("dialog", { name: /^Full-screen/ })).toBeVisible();
+	});
+
 	test("follows a track change while open", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/");
