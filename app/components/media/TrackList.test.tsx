@@ -54,4 +54,23 @@ describe("<TrackList />", () => {
 		// The virtualiser's code arrives with the first long list.
 		await waitFor(() => expect(observed).toContain(screen.getByTestId("page")));
 	});
+
+	it("plays a row on a tap or double-click, but not for one in its open menu, which is drawn elsewhere", async () => {
+		const playlists = await getMyPlaylists();
+		const tracks = (await getPlaylistItems(playlists[0].id)).map((i) => i.track).slice(0, 3);
+		for (const tapToPlay of [true, false]) {
+			const onPlay = vi.fn();
+			const { unmount } = renderWithProviders(<TrackList label="Songs" tracks={tracks} onPlay={onPlay} tapToPlay={tapToPlay} />);
+			fireEvent.click(screen.getByRole("button", { name: `More options for ${tracks[1].name}` }));
+			// The menu's edge, around its items: in the page, the row's handlers still hear it.
+			fireEvent.click(screen.getByRole("menu"));
+			fireEvent.doubleClick(screen.getByRole("menu"));
+			expect(onPlay).not.toHaveBeenCalled();
+			const title = screen.getAllByRole("row")[1].querySelector("[role='cell']:nth-child(2)")!;
+			if (tapToPlay) fireEvent.click(title);
+			else fireEvent.doubleClick(title);
+			expect(onPlay).toHaveBeenCalledExactlyOnceWith(tracks[1]);
+			unmount();
+		}
+	});
 });
