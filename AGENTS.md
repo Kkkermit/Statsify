@@ -341,9 +341,12 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   at a time with size caps (zip-bomb safe) and count caps (a zip's directory can claim billions of
   entries; `LIMITS` in `parse.ts`), type-checked field by field, de-duplicated against existing
   plays (an exported play replaces the recorded one, and an extended-history play the same play
-  from Account data, whichever was imported first; one import reads extended files first). A song
-  played again is never taken for a duplicate: two extended-history plays are the same only if they
-  ended in the same second, two from Account data if the minute and the time played agree. One
+  from Account data, whichever was imported first; one import reads extended files first). A song is
+  found by name and artist, and by its Spotify link too: an export gives a compilation's songs the
+  album's artist, the Web API their own. A song played again is never taken for a duplicate: two
+  extended-history plays are the same only if they ended in the same second (and neither is a skip
+  within a second of starting), two from Account data if the minute and the time played agree and one
+  file doesn't list both. `duplicates.test.ts` checks the rules against random listening. One
   unreadable file never stops the others. The import and what it did live in `history/importJob.ts`,
   not in the page, so it goes on (and says how it ended) while other pages are open.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves

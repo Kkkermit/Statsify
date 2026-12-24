@@ -41,9 +41,10 @@ automatically the first time an account loads.
   missed; importing your export fills any gaps.
 
 Plays are de-duplicated: the same play from two sources (or imported twice) is stored once, and
-a play recorded live is replaced by the more detailed exported one when you import. A song played
-again is another play, however soon: two plays from the extended history are the same one only if
-they ended in the same second.
+a play recorded live is replaced by the more detailed exported one when you import. Songs are
+matched by name and artist, or by their Spotify link when the sources name them differently (an
+export gives a compilation's songs the album's artist). A song played again is another play, however
+soon: two plays from the extended history are the same one only if they ended in the same second.
 
 ## Schema (version 3)
 
@@ -78,7 +79,7 @@ CREATE TABLE plays (
     ms_played INTEGER NOT NULL,
     song_id   INTEGER NOT NULL REFERENCES songs (id),
     flags     INTEGER NOT NULL DEFAULT 0,
-    platform  TEXT,                            -- e.g. "windows", from exports
+    platform  TEXT,                            -- e.g. "Windows", from exports
     country   TEXT                             -- two-letter code, from exports
 );
 CREATE INDEX plays_owner_time ON plays (owner, ended_at);

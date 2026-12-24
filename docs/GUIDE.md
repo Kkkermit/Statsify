@@ -114,8 +114,9 @@ it.
 The files are read on this device; nothing is uploaded. You can import Account data now and the
 extended streaming history when it arrives: plays in both are counted once and keep the extended
 history's details (album, device, skips), and importing the same file again adds nothing. (Before
-1.4.0, a short song on repeat, or one you skipped and started again, was sometimes counted once:
-import the same export again to add the plays that were left out.)
+1.4.0, a short song on repeat, or one you skipped and started again, was sometimes counted once,
+and a song from a compilation sometimes twice. Import your extended streaming history again to put
+both right.)
 You can open other pages while a long history is read. **Import complete** lists, for each file,
 the new plays, podcast plays, plays you already had, and entries skipped because they had no song
 or episode (ads, for example).

@@ -266,6 +266,7 @@ export class DatasetBuilder {
 	readonly ds: Dataset;
 	added = 0;
 	duplicates = 0;
+	/** Plays that took the place of a copy already stored. */
 	replaced = 0;
 	rejected = 0;
 	podcastDuplicates = 0;
@@ -408,6 +409,8 @@ export class DatasetBuilder {
 						if (detailed) same = other && this.tsOf(ref) === p.ts && (sameLength || Math.min(this.msOf(ref), ms) >= 1000);
 						else same = other || (d === 0 && sameLength && ++alike > (p.repeat ?? 0));
 						if (same || ++compared > MAX_ENDINGS) {
+							// Counted twice up to 1.3.0 when the two were under different names: put right here.
+							if (detailed && same) this.dropSynced(this.syncedAt(songs, p.ts));
 							this.duplicates++;
 							return false;
 						}
@@ -425,12 +428,8 @@ export class DatasetBuilder {
 			// That one took its synced play's place when it came. One still there is this play's own only if
 			// it ended with it: a later one may be the song played again after both exports were made.
 			const synced = copy ? this.syncedAt(songs, p.ts) : this.within(this.estimated, songs, minute, window);
-			if (synced) {
-				this.estimated.remove(synced.k, synced.ref);
-				this.drop(synced.ref);
-				const api = this.ds.sources.find((x) => x.kind === "api");
-				if (api && synced.ref >= 0) api.plays = Math.max(0, api.plays - 1);
-			}
+			this.dropSynced(synced);
+			if (copy || synced) this.replaced++;
 		}
 
 		const index = this.ts.length;
@@ -482,11 +481,18 @@ export class DatasetBuilder {
 		return undefined;
 	}
 
-	/** Leave out a play this one replaces (a base index >= 0, or an added one as -(i+1)). */
+	/** Leave out a play an exported one replaces (a base index >= 0, or an added one as -(i+1)). */
 	private drop(ref: number): void {
 		if (ref >= 0) this.droppedBase.add(ref);
 		else this.droppedAdded.add(-ref - 1);
-		this.replaced++;
+	}
+
+	private dropSynced(play: { k: number; ref: number } | undefined): void {
+		if (!play) return;
+		this.estimated.remove(play.k, play.ref);
+		this.drop(play.ref);
+		const api = this.ds.sources.find((x) => x.kind === "api");
+		if (api && play.ref >= 0) api.plays = Math.max(0, api.plays - 1);
 	}
 
 	private tsOf(ref: number): number {

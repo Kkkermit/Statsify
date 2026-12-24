@@ -96,8 +96,8 @@ export default function Recent() {
 							<Skeleton className="h-5 w-24" />
 						</div>
 						<TrackListSkeleton rows={10} density={songs.density} showAlbum={songs.album} />
-						</>
-						) : recent.isError ? (
+					</>
+				) : recent.isError ? (
 					<ErrorState error={recent.error} onRetry={() => void recent.refetch()} />
 				) : !recent.data?.length ? (
 					<EmptyState icon={<History />} title="Nothing played yet">

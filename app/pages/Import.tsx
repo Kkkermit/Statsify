@@ -319,9 +319,9 @@ export default function Import() {
 						}}
 					>
 						Delete
-						</Button>
-						</DialogActions>
-						</Dialog>
+					</Button>
+				</DialogActions>
+			</Dialog>
 		</Page>
 	);
 }

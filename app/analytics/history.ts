@@ -19,7 +19,7 @@ const DAY = 86_400_000;
 const SLOT = 15 * 60_000;
 
 /** Weekday of a local day number, Monday = 0 (1970-01-01 was a Thursday). */
-const weekdayOf = (day: number) => (((day + 3) % 7) + 7) % 7;
+export const weekdayOf = (day: number) => (((day + 3) % 7) + 7) % 7;
 
 /** Local calendar day number (days since 1970-01-01 in the user's time zone), DST-correct. */
 export function localDay(t: number): number {
