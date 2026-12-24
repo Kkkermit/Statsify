@@ -124,6 +124,21 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
 });
 
+test("two tabs: an import in one shows in the other, and so does deleting it", async ({ context }) => {
+	const a = await context.newPage();
+	const b = await context.newPage();
+	for (const tab of [a, b]) await mockSpotify(tab, { empty: true });
+	await b.goto("/streams?range=all");
+	await expect(b.getByRole("heading", { name: "No listening history yet" })).toBeVisible();
+	await a.goto("/import");
+	await a.locator('input[type="file"]').setInputFiles(exported(30));
+	await expect(a.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	await expect(b.getByRole("region", { name: "Every play" })).toContainText("30 plays");
+	await a.getByRole("button", { name: "Delete history" }).click();
+	await a.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(b.getByRole("heading", { name: "No listening history yet" })).toBeVisible();
+});
+
 test("two tabs: a folder made in one survives a pin made in the other", async ({ context }) => {
 	const a = await context.newPage();
 	const b = await context.newPage();

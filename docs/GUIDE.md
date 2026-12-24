@@ -528,7 +528,8 @@ your stats stay as they are.
 ### Several tabs
 
 In a browser, every Statsify tab shares one sign-in. Signing out in one signs out all of them,
-and signing in (or opening the demo) in one does the same in the others.
+and signing in (or opening the demo) in one does the same in the others. A history imported or
+deleted in one changes in all of them.
 
 ## Troubleshooting
 

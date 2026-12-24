@@ -11,7 +11,7 @@
 import { create } from "zustand";
 import { errorMessage, isChunkError } from "../lib/errors";
 import { emptyDataset, isValidDataset, type Dataset } from "./dataset";
-import { deleteDataset, HistoryChangedError, loadDataset, saveDataset } from "./storage";
+import { deleteDataset, HistoryChangedError, loadDataset, onHistoryChangedElsewhere, saveDataset } from "./storage";
 import type { FileResult } from "./parse";
 import type { ImportMessage, ImportRequest } from "./import.worker";
 
@@ -168,6 +168,23 @@ export function mutate(
 		}
 	});
 }
+
+// Another tab saved or erased the history on screen here (an import, usually): show what it holds now,
+// in turn with this tab's own writes. A save made meanwhile from the old one is refused and made again.
+onHistoryChangedElsewhere((owner) => {
+	void enqueue(async () => {
+		const session = epoch;
+		const current = () => {
+			const s = useHistory.getState();
+			return epoch === session && s.owner === owner && s.status === "ready" && !s.storageError;
+		};
+		if (!current()) return;
+		const stored = await loadDataset(owner).catch(() => undefined);
+		if (stored === undefined || !current()) return;
+		if (!stored) useHistory.setState({ dataset: null });
+		else if (isValidDataset(stored) && stored.owner === owner) useHistory.setState({ dataset: stored });
+	});
+});
 
 export interface ImportProgress {
 	file: string;

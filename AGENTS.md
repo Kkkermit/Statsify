@@ -314,7 +314,8 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   save is refused if storage no longer holds what it was computed from (`HistoryChangedError`):
   on the web another tab saved since; on desktop the database answers `"history_changed"` (a save
   that went through but reported an error would otherwise be stored twice). `mutate()` then starts
-  again from what storage holds, so a tab opened before an import can't undo it.
+  again from what storage holds, so a tab opened before an import can't undo it. On the web a
+  save or an erase tells the other tabs (`BroadcastChannel`), which show what storage holds now.
 - **Storage** (`history/storage.ts`): on the web (and for the demo everywhere) one IndexedDB record per
   account. On desktop, the SQLite database owned by Rust (`history/sqlite.ts` ↔
   `src-tauri/src/history.rs`; `storage.ts` loads that code only there): `history_load` returns the
@@ -1241,7 +1242,7 @@ modules that need context are welcome.
     trying and from Spotify's 403), and that list rows don't each ask Spotify; demo and fake.
   - `playlists.spec.ts`: instant playlists (demo, signed in, missing permission), per-song lyrics
     timing, dragging and keyboard-moving pins.
-  - `regression.spec.ts`: races and bad networks: saves that outlive their page, two tabs sharing
+  - `regression.spec.ts`: races and bad networks: saves and imports that outlive their page, two tabs sharing
     storage, going offline and back, requests that never answer, quick full-screen toggling,
     held shortcut keys, a seek set without pointer or keys (a screen reader), focus while a
     page's code is still downloading, page code prefetched once on hover and idle.

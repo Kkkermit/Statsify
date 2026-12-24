@@ -91,6 +91,19 @@ export class HistoryChangedError extends Error {
 	}
 }
 
+/**
+ * Tells the app's other browser tabs that an account's history was saved or erased here (they each
+ * keep it in memory). Never on the desktop, which has one window.
+ */
+const tabs = !IS_DESKTOP && typeof BroadcastChannel === "function" ? new BroadcastChannel("ss.history") : null;
+
+/** Call `changed` when another tab has saved or erased `owner`'s history. */
+export function onHistoryChangedElsewhere(changed: (owner: string) => void): void {
+	tabs?.addEventListener("message", (event: MessageEvent<unknown>) => {
+		if (typeof event.data === "string") changed(event.data);
+	});
+}
+
 /** Whether `stored` is still the history `prev` was read from (an unreadable record is fair game). */
 function unchangedSince(stored: unknown, prev: Dataset | null): boolean {
 	if (stored === undefined || stored === null) return prev === null;
@@ -118,6 +131,7 @@ export async function saveDataset(next: Dataset, prev: Dataset | null = null): P
 	if (!unchangedSince(await tx.store.get(next.owner), prev)) throw new HistoryChangedError();
 	await tx.store.put(next);
 	await tx.done;
+	tabs?.postMessage(next.owner);
 }
 
 export async function deleteDataset(owner: string): Promise<void> {
@@ -126,6 +140,7 @@ export async function deleteDataset(owner: string): Promise<void> {
 		await idbDelete(owner).catch(() => undefined);
 	} else {
 		await idbDelete(owner);
+		tabs?.postMessage(owner);
 	}
 }
 
