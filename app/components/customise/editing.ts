@@ -1,6 +1,5 @@
 /** Helpers for customise mode's editors (in its chunk, not at start-up). */
-import { useLayout, type WidgetInstance, type WidgetType } from "../../settings/layout";
-import { widgetOptions } from "../../settings/widgetOptions";
+import { useLayout } from "../../settings/layout";
 import { endCustomise, useCustomise, type CustomisePage, type LayoutPart } from "./customiseStore";
 
 /** How the bar names the page ("Customising Overview"). */
@@ -28,27 +27,6 @@ export function leave(cancel: boolean): void {
 	if (cancel && before) useLayout.setState(before);
 	endCustomise();
 }
-
-/** What each widget is called in customise mode. */
-export const WIDGET_LABELS: Record<WidgetType, string> = {
-	"now-playing": "Now playing",
-	"key-stats": "Key stats",
-	"top-tracks": "Top tracks",
-	recent: "Recently played",
-	"top-artists": "Top artists",
-	"listening-clock": "Listening clock",
-	"new-releases": "New releases",
-	pinned: "Pinned",
-	playlist: "Playlist",
-	"this-week": "This week",
-	"on-this-day": "On this day",
-	"top-genres": "Top genres",
-	"top-albums": "Top albums",
-	"quick-links": "Quick links",
-};
-
-export const widgetLabel = (w: WidgetInstance | undefined): string =>
-	w ? (w.type === "playlist" && widgetOptions(w).playlistName) || WIDGET_LABELS[w.type] : "widget";
 
 /** The item in customise mode with this key (matched by value: a key from storage could break a selector). */
 const itemFor = (key: string) =>

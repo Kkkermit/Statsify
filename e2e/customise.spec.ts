@@ -214,7 +214,7 @@ test.describe("customise mode", () => {
 		await fromMenu(page, "Key stats", "Remove");
 		await fromMenu(page, "Now playing", "Remove");
 		await bar(page).getByRole("button", { name: "Add widget" }).click();
-		await page.getByRole("menuitem", { name: "Key stats" }).click();
+		await page.getByRole("dialog", { name: "Add widget" }).getByRole("button", { name: "Key stats", exact: true }).click();
 		await expect
 			.poll(() => frames(page))
 			.toEqual(["Top tracks", "Recently played", "Top artists", "Listening clock", "Key stats"]);

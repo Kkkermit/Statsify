@@ -25,8 +25,8 @@ const SHORTCUTS: { keys: string[]; what: string; withoutSingle?: string[] | null
 	// One row with both keys: two rows both called "Search" read like a mistake.
 	{ keys: ["/", " or ", MOD, "K"], what: "Search", withoutSingle: [MOD, "K"] },
 	{
-		keys: ["G", "then O / T / R / I / L / S"],
-		what: "Go to Overview, Top, Recent, Insights, Library, Settings",
+		keys: ["G", "then O / T / R / I / L / N / S"],
+		what: "Go to Overview, Top, Recent, Insights, Library, New releases, Settings",
 		withoutSingle: null,
 	},
 	{ keys: ["?"], what: "Show this list", withoutSingle: null },

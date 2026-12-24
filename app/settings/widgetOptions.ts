@@ -13,6 +13,7 @@ const WIDGET_OPTIONS: Partial<Record<WidgetType, readonly WidgetOption[]>> = {
 	playlist: ["playlist", "rows"],
 	"top-genres": ["range"],
 	"top-albums": ["range", "rows"],
+	"new-releases": ["rows"],
 };
 const RANGES = ["short_term", "medium_term", "long_term"];
 const ITEM_ID = /^[A-Za-z0-9]{1,64}$/;
