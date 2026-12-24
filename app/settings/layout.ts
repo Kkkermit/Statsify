@@ -260,14 +260,15 @@ export const useLayout = create<LayoutState>()(
 		storage: createJSONStorage(() => appStorage),
 		// Only the Overview is checked here; every other part is checked by what reads it, and kept
 		// as stored if it can be written back (`asStored`).
-		merge: (persisted, current) => {
+		merge: (persisted) => {
 			const stored = record(persisted) ?? {};
 			const parts: Raw = {};
 			for (const [key, value] of Object.entries(stored)) {
 				const kept = key === "__proto__" || key === "overview" ? undefined : asStored(value, MAX_PART);
 				if (kept !== undefined) parts[key] = kept;
 			}
-			return { ...current, ...parts, overview: sanitizeOverview(stored.overview) };
+			// Nothing kept from memory: a part storage no longer has was put back to its default in another tab.
+			return { ...parts, overview: sanitizeOverview(stored.overview) };
 		},
 	}),
 );

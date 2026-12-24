@@ -383,6 +383,16 @@ describe("the store", () => {
 		expect(useLayout.getState().start).toEqual({ kind: "page", path: "/recent" });
 	});
 
+	it("follows a part another tab put back to its default, rather than keeping and saving its own", async () => {
+		const saved = (state: unknown) => localStorage.setItem("ss.layout", JSON.stringify({ state, version: 1 }));
+		saved({ overview: DEFAULT_OVERVIEW, sections: { artist: { order: [], hidden: ["albums"] } } });
+		await useLayout.persist.rehydrate();
+		// Cancel in the other tab: the sections it began with were none.
+		saved({ overview: DEFAULT_OVERVIEW });
+		await useLayout.persist.rehydrate();
+		expect(useLayout.getState().sections).toBeUndefined();
+	});
+
 	it("saves each change as it's made, checked", () => {
 		setOverviewWidgets([
 			...DEFAULT_OVERVIEW.slice(1),
