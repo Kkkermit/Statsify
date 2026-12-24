@@ -328,6 +328,28 @@ test.describe("the Overview's widgets", () => {
 		await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 	});
 
+	test("a playlist chooser left with Back doesn't open by itself the next time the page is customised", async ({
+		page,
+	}) => {
+		await seedDemo(page);
+		await seedLayout(page, [W("playlist"), W("quick-links")]);
+		await page.goto("/library");
+		await page
+			.getByRole("navigation", { name: "Main" })
+			.getByRole("link", { name: "Overview", exact: true })
+			.click();
+		await customise(page);
+		await choose(page, "Playlist", "Choose a playlist…", "menuitem");
+		const chooser = page.getByRole("dialog", { name: "Choose a playlist" });
+		await expect(chooser).toBeVisible();
+		await page.goBack();
+		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+		await page.goForward();
+		await customise(page);
+		await expect(page.getByRole("button", { name: "Options for Playlist" })).toBeVisible();
+		await expect(chooser).toHaveCount(0);
+	});
+
 	test("a widget that fails is kept to itself, with Try again and Remove", async ({ page }) => {
 		await seedDemo(page);
 		await seedLayout(page, [W("top-tracks", "half"), W("this-week"), W("top-genres", "half")]);

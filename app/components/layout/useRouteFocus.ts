@@ -96,10 +96,12 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 		}
 		const id = window.setTimeout(() => {
 			const active = document.activeElement;
+			// An open menu (Account's, a pin's) keeps it too: it hears Esc and the arrow keys only with focus in it.
+			const inMenu = Boolean(active?.closest('[role="menu"]'));
 			const typing = (isTypingTarget(active) && Boolean(scrollRef.current?.contains(active))) || isTextField(active);
 			// A page opened in customise mode (Settings › Layout's "Customise Overview") has its
 			// customise bar take focus as it appears; its heading stays the place to be, not the page's.
-			const heading = typing
+			const heading = typing || inMenu
 				? null
 				: (document.querySelector<HTMLElement>("[data-customise-bar] h2") ??
 					document.querySelector<HTMLElement>("[data-page-heading]"));

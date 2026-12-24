@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { useNavigate } from "react-router";
 import { cn } from "../../lib/cn";
 import { errorMessage } from "../../lib/errors";
-import { useScrollMore } from "../../lib/hooks";
+import { useClosesOnMove, useScrollMore } from "../../lib/hooks";
 import { toast } from "../../lib/notify";
 import {
 	addablePlaylists,
@@ -37,6 +37,7 @@ const songs = (n: number) => `${n.toLocaleString()} ${n === 1 ? "song" : "songs"
 /** "Add to playlist": one for the whole app (in the app shell), opened with `openAddToPlaylist`. */
 export function AddToPlaylistDialog() {
 	const track = useAddToPlaylist((s) => s.track);
+	useClosesOnMove(track !== null, closeAddToPlaylist);
 	return (
 		<Dialog
 			open={track !== null}

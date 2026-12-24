@@ -180,6 +180,29 @@ test.describe("full-screen player", () => {
 		expect(seen[0]).not.toBe(STAND_IN);
 	});
 
+	test("closes when the browser leaves full screen by itself, as it does on Esc without telling the page", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/");
+		const player = page.getByRole("dialog", { name: /^Full-screen/ });
+		const open = async () => {
+			await page.keyboard.press("f");
+			await expect(player).toBeVisible();
+			await expect.poll(() => isFullscreen(page)).toBe(true);
+		};
+		await expect(page.getByRole("region", { name: "Player" }).getByRole("link", { name: "Open now playing" })).toBeVisible();
+		await open();
+		// What Chrome does with Esc there: the keydown never reaches the page (sent by the test, it would).
+		await page.evaluate(() => document.exitFullscreen());
+		await expect(player).toHaveCount(0);
+		// Showing the window's frame leaves full screen too, asked for here: the player stays.
+		await open();
+		await wakePlayerControls(page);
+		await page.getByRole("button", { name: "Show the window frame" }).click();
+		await expect.poll(() => isFullscreen(page)).toBe(false);
+		await page.waitForTimeout(400);
+		await expect(player).toBeVisible();
+	});
+
 	test("when its code can't be downloaded, the app and its player stay, and Try again opens it", async ({ page }) => {
 		await seedDemo(page);
 		const code = /\/assets\/Immersive-[\w-]+\.js$/;

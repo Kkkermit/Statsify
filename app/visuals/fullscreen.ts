@@ -232,7 +232,13 @@ export function useWindowFullscreenSync(): void {
 		let timer = 0;
 		const check = () => {
 			void readWindowFullscreen().then((on) => {
-				if (!disposed && on !== useFullscreen.getState().windowFullscreen) useFullscreen.setState({ windowFullscreen: on });
+				const { windowFullscreen, enteredForView } = useFullscreen.getState();
+				if (disposed || on === windowFullscreen) return;
+				// A browser takes Esc itself in full screen (Android its Back too) and the page never hears it:
+				// left without being asked here, a full screen the player opened takes the player with it, as
+				// Esc does everywhere else.
+				const byBrowser = !IS_DESKTOP && !on && heading && queued === 0 && enteredForView;
+				useFullscreen.setState({ windowFullscreen: on, ...(byBrowser ? { view: null, enteredForView: false } : {}) });
 			});
 		};
 		const update = () => {

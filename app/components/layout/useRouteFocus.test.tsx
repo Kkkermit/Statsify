@@ -16,6 +16,9 @@ function Shell() {
 				<Link to="/customising">Customise a page</Link>
 				<input aria-label="Search everything" />
 				<input type="range" aria-label="Volume" />
+				<div role="menu">
+					<button role="menuitem">Unpin</button>
+				</div>
 			</nav>
 			<main ref={ref}>
 				<Routes>
@@ -189,6 +192,18 @@ describe("useRouteFocus", () => {
 		fireEvent.click(screen.getByRole("link", { name: "Plain page" }));
 		act(() => vi.advanceTimersByTime(200));
 		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
+	});
+
+	it("leaves focus in an open menu, which would no longer hear Esc without it", () => {
+		render(
+			<MemoryRouter>
+				<Shell />
+			</MemoryRouter>,
+		);
+		screen.getByRole("menuitem", { name: "Unpin" }).focus();
+		fireEvent.click(screen.getByRole("link", { name: "Plain page" }));
+		act(() => vi.advanceTimersByTime(200));
+		expect(screen.getByRole("menuitem", { name: "Unpin" })).toHaveFocus();
 	});
 
 	it("leaves focus on the customise bar of a page opened in customise mode", () => {

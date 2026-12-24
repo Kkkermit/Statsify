@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useLocation } from "react-router";
 
 /**
  * Re-render every `ms` while `active` and the page is visible: hidden or in the tray, nobody sees
@@ -30,6 +31,23 @@ export function useDailyNow(): number {
 	const [now, setNow] = useState(clock);
 	if (new Date(clock).toDateString() !== new Date(now).toDateString()) setNow(clock);
 	return now;
+}
+
+/**
+ * For a dialog over a page: closes it once the app has moved to another address, by a link in it or
+ * Back (on a phone, a dialog fills the screen, and Back would change the page unseen behind it).
+ * Every move has a new key, even to the page already open. A link in the dialog doesn't close it on
+ * the click instead: that would take the link away before the router handled it, and the browser
+ * would load the whole app again.
+ */
+export function useClosesOnMove(open: boolean, close: () => void): void {
+	const { key } = useLocation();
+	const openedAt = useRef(key);
+	const closes = useEffectEvent(close);
+	useEffect(() => {
+		if (open && openedAt.current !== key) closes();
+		openedAt.current = key;
+	}, [open, key]);
 }
 
 export function useDebounced<T>(value: T, ms = 250): T {

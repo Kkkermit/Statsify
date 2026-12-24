@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { announce } from "../../lib/notify";
 import { useLayout } from "../../settings/layout";
 import { Button } from "../ui/Button";
@@ -14,6 +14,8 @@ function PlaylistChooser({ host }: { host: WidgetHost }) {
 	const id = useChoosing((s) => s.id);
 	const widget = useLayout((s) => s.overview.find((w) => w.id === id));
 	const close = () => useChoosing.setState({ id: null });
+	// Left by Back with the chooser open: it mustn't open by itself the next time the page is customised.
+	useEffect(() => () => useChoosing.setState({ id: null }), []);
 	return (
 		<Dialog
 			open={Boolean(widget)}

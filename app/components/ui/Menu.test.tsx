@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -98,5 +98,32 @@ describe("<Menu />", () => {
 		const button = screen.getByRole("button", { name: "Options for Top tracks" });
 		expect(button).toHaveAccessibleDescription("Press Alt with an arrow to move.");
 		expect(button).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+	});
+});
+
+describe("<Menu />", () => {
+	const page = () => (
+		<>
+			<h1 tabIndex={-1}>Another page</h1>
+			<Menu label="Account" items={[{ label: "Settings", onSelect: () => undefined }]} />
+		</>
+	);
+
+	it("closes when focus moves elsewhere on the page, where it would no longer hear Esc", async () => {
+		const user = userEvent.setup();
+		render(page());
+		await user.click(screen.getByRole("button", { name: "Account" }));
+		expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
+		act(() => screen.getByRole("heading", { name: "Another page" }).focus());
+		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "Another page" })).toHaveFocus();
+	});
+
+	it("stays open when focus leaves for another window", async () => {
+		const user = userEvent.setup();
+		render(page());
+		await user.click(screen.getByRole("button", { name: "Account" }));
+		act(() => screen.getByRole("menuitem", { name: "Settings" }).blur());
+		expect(screen.getByRole("menu")).toBeInTheDocument();
 	});
 });

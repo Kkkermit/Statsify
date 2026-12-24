@@ -19,6 +19,7 @@ import { ProgressBar, TransportControls, VolumeControl } from "../player/PlayerC
 import { IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
 import { Segmented } from "../ui/Controls";
+import { topDialog } from "../ui/openDialogs";
 import { useKeyShortcuts } from "../ui/tips";
 
 const IDLE_MS = 3_000;
@@ -128,6 +129,8 @@ export default function Immersive() {
 	// Keys handled here first, so app-wide shortcuts don't navigate behind the overlay.
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
+			// A dialog over the player (the developer log) has the keys: Esc closes it, not the player under it.
+			if (topDialog()) return;
 			const key = e.key.toLowerCase();
 			const typing = isTypingTarget(e.target);
 			// F, C, L and B are single-key shortcuts: off with the app's others (WCAG 2.1.4).

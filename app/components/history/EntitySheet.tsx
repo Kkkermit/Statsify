@@ -17,7 +17,7 @@ import { entityDetail, type EntityDetail, type EntityRef, type EntityRow } from 
 import type { Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
 import { formatAgo, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
-import { useNow } from "../../lib/hooks";
+import { useClosesOnMove, useNow } from "../../lib/hooks";
 import { openExternal } from "../../lib/platform";
 import { trackIdOf, useArt, useKnownIds } from "../../media/art";
 import { usePlayer } from "../../player/store";
@@ -368,6 +368,7 @@ export function EntitySheet() {
 	const close = useEntitySheet((s) => s.close);
 	const ds = useHistory((s) => s.dataset);
 	const entry = stack[stack.length - 1];
+	useClosesOnMove(Boolean(entry), close);
 	const detail = useMemo(() => (entry && ds ? entityDetail(ds, entry.ref, entry.range) : null), [ds, entry]);
 	const row = detail?.all ?? null;
 	return (

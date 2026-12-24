@@ -32,6 +32,21 @@ test("right-click shows the app's menu; text fields and Shift keep the normal on
 	await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
 });
 
+test("over the full-screen player, Esc closes the developer log first, then the player", async ({ page }) => {
+	await enterDemo(page);
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await page.keyboard.press("f");
+	const player = page.getByRole("dialog", { name: /^Full-screen/ });
+	await expect(player).toBeVisible();
+	await page.keyboard.press("Control+Shift+L");
+	await expect(devlog(page)).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(devlog(page)).toBeHidden();
+	await expect(player).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(player).toBeHidden();
+});
+
 test("the developer log shows every API call with endpoint, status and data, and never the token", async ({ page }) => {
 	await mockSpotify(page);
 	await page.goto("/top/tracks");
