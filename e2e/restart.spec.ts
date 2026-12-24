@@ -137,7 +137,7 @@ test.describe("restarts and updates on the desktop", () => {
 		const desktop = await fakeDesktop(page);
 		await mockSpotify(page);
 		await page.goto("/settings");
-		await page.getByRole("button", { name: "Sign out", exact: true }).click();
+		await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
 		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
 		await savedHas(desktop, "ss.auth", (v) => v === null);
 

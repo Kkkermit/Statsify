@@ -331,7 +331,8 @@ test.describe("kept playlists", () => {
 		await page.goto("/library");
 		await expect.poll(() => keptLists(page)).toEqual(["someone-else:playlists"]);
 		await page.goto("/settings");
-		await page.getByRole("button", { name: "Sign out", exact: true }).click();
+		// The Settings page's button: the sidebar has one too, there before the page arrives.
+		await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
 		await expect.poll(() => keptLists(page)).toEqual([]);
 	});
 
@@ -344,7 +345,7 @@ test.describe("kept playlists", () => {
 		await other.addInitScript(() => sessionStorage.setItem("mock-seeded", "1"));
 		await mockSpotify(other);
 		await other.goto("/settings");
-		await other.getByRole("button", { name: "Sign out", exact: true }).click();
+		await other.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
 		await expect(page.getByText("Your session ended in another Statsify tab.")).toBeVisible();
 		await page.waitForTimeout(3_000);
 		expect(await keptLists(page)).toEqual([]);

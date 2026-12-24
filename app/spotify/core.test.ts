@@ -400,7 +400,7 @@ describe("auth across tabs", () => {
 	it("a 401 answered after another account signed in doesn't refresh that account's token", async () => {
 		signedInWith(tokens(1));
 		const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
-			if (String(url).startsWith("https://accounts.spotify.com")) return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
+			if (new URL(String(url)).host === "accounts.spotify.com") return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
 			otherTab("ss.auth", tokens(5, "L2"));
 			return json({ error: { status: 401, message: "The access token expired" } }, { status: 401 });
 		});
@@ -413,7 +413,7 @@ describe("auth across tabs", () => {
 	it("a read tried again after a dropped connection doesn't refresh the token of an account that signed in meanwhile", async () => {
 		signedInWith(tokens(1));
 		const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
-			if (String(url).startsWith("https://accounts.spotify.com")) return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
+			if (new URL(String(url)).host === "accounts.spotify.com") return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
 			otherTab("ss.auth", tokens(5, "L2", -1000));
 			throw new TypeError("Failed to fetch");
 		});
