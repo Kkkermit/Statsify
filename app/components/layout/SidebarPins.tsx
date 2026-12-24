@@ -11,6 +11,7 @@ import { record, setLayout, useLayout } from "../../settings/layout";
 import { useReorder } from "../customise/useReorder";
 import { Artwork } from "../media/Artwork";
 import { Menu } from "../ui/Menu";
+import { ALT_KEY_NAME } from "../ui/tips";
 import { sideLinkTone } from "./nav";
 
 const ROW = "group/pin relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150";
@@ -250,7 +251,9 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 				Pinned
 			</p>
 			<p id="pin-reorder-hint" className="sr-only">
-				{collapsed ? "Press Alt with the up or down arrow to reorder." : "Drag to reorder, use the pin's options menu, or press Alt with the up or down arrow."}
+				{collapsed
+					? `Press ${ALT_KEY_NAME} with the up or down arrow to reorder.`
+					: `Drag to reorder, use the pin's options menu, or press ${ALT_KEY_NAME} with the up or down arrow.`}
 			</p>
 			<ul ref={listRef} aria-labelledby="pinned-heading" className="space-y-0.5 select-none" {...reorder.listProps}>
 				{shelf.pins.map((pin, index) => {

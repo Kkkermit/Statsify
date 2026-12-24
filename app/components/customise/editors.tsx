@@ -12,6 +12,7 @@ import {
 } from "../../settings/layout";
 import { setSections, useSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
+import { ALT_KEY_NAME } from "../ui/tips";
 import { AddWidget } from "../widgets/AddWidget";
 import type { WidgetHost } from "../widgets/registry";
 import { widgetLabel, widgetMenu } from "../widgets/widgetMenu";
@@ -87,7 +88,8 @@ export function OverviewEditor({ render, host }: { render: (widget: WidgetInstan
 		<div className="@container">
 			<CustomiseBar add={add} />
 			<p id={hintId} className="sr-only">
-				Drag the widget by its header, use its options menu, or press Alt with the up or down arrow to move it.
+				Drag the widget by its header, use its options menu, or press {ALT_KEY_NAME} with the up or down arrow to move
+				it.
 			</p>
 			<ol
 				ref={listRef}
@@ -161,7 +163,8 @@ export function SectionsEditor({
 		<div>
 			<CustomiseBar />
 			<p id={hintId} className="sr-only">
-				Drag the section by its header, use its options menu, or press Alt with the up or down arrow to move it.
+				Drag the section by its header, use its options menu, or press {ALT_KEY_NAME} with the up or down arrow to move
+				it.
 			</p>
 			{shown.length ? (
 				<ol ref={listRef} aria-label="Sections" className="grid grid-cols-1 gap-4 select-none" {...reorder.listProps}>

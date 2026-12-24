@@ -2,6 +2,7 @@ import { GripVertical } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Menu } from "../ui/Menu";
+import { ALT_KEY_NAME } from "../ui/tips";
 import { moveMenuItems } from "./moveMenu";
 import { useReorder } from "./useReorder";
 
@@ -37,7 +38,7 @@ export function ReorderList({
 	return (
 		<>
 			<p id={hintId} className="sr-only">
-				Drag to reorder, use the options menu, or press Alt with the up or down arrow.
+				Drag to reorder, use the options menu, or press {ALT_KEY_NAME} with the up or down arrow.
 			</p>
 			<ul ref={listRef} aria-label={label} className="space-y-1.5 select-none" {...reorder.listProps}>
 				{items.map((item, i) => (
