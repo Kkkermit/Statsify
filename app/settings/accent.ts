@@ -210,24 +210,31 @@ export function accentTokens(hex: string, theme: ResolvedTheme): Record<string, 
 		text = ensureContrast(accent, all, 4.5, "lighter");
 	}
 
-	// Accent text also sits on the soft accent tint (badges, selected rows), which is darker on Light
-	// and lighter on dark themes than the bare surface: hold it to 4.5:1 there too. On Light the tint
-	// is made from the text itself, so settle it twice.
-	for (let pass = 0; pass < 2; pass++) {
-		const tinted = surfaces.map((s) => over(s, light ? text : accent, light ? SOFT_ALPHA.light : SOFT_ALPHA.dark));
-		text = ensureContrast(text, [...all, ...tinted], 4.5, light ? "darker" : "lighter");
-	}
-
 	// Text on the accent: black or white, at least 4.5:1 (lighten/darken the fill if neither is).
 	let ink = inkFor(accent);
 	if (contrast(ink, accent) < 4.5) {
 		accent = ensureContrast(accent, [ink], 4.5, ink === BLACK ? "lighter" : "darker");
 		ink = inkFor(accent);
 	}
+
+	// Accent text also sits on the soft accent tint (badges, selected rows), which is darker on Light
+	// and lighter on dark themes than the bare surface: hold it to 4.5:1 there too. On Light the tint
+	// is made from the text itself, so settle it until it holds (darker text, darker tint); on dark
+	// themes from the accent, so after the accent's last change.
+	for (let pass = 0; pass < 4; pass++) {
+		const tinted = surfaces.map((s) => over(s, light ? text : accent, light ? SOFT_ALPHA.light : SOFT_ALPHA.dark));
+		const next = ensureContrast(text, [...all, ...tinted], 4.5, light ? "darker" : "lighter");
+		if (next === text) break;
+		text = next;
+	}
 	const hover = withLightness(accent, lightness(accent) + (ink === BLACK ? 0.06 : -0.06));
 
 	// Charts: a step quieter than the accent, still 3:1 against the card they sit on.
-	const chart = light ? ensureContrast(withLightness(accent, Math.min(lightness(accent), 0.62)), [surfaces[0]], 3, "darker") : theme === "contrast" ? accent : ensureContrast(withLightness(accent, lightness(accent) * 0.86), [surfaces[0]], 3, "lighter");
+	let chart = light ? ensureContrast(withLightness(accent, Math.min(lightness(accent), 0.62)), [surfaces[0]], 3, "darker") : theme === "contrast" ? accent : ensureContrast(withLightness(accent, lightness(accent) * 0.86), [surfaces[0]], 3, "lighter");
+
+	// Text on a bar (black or white) at 4.5:1 too: a mid-tone bar that neither reaches moves away
+	// from the card, lighter on dark themes and darker on Light, so it keeps its 3:1 as well.
+	if (contrast(inkFor(chart), chart) < 4.5) chart = ensureContrast(chart, [light ? WHITE : BLACK], 4.5, light ? "darker" : "lighter");
 
 	// Heatmap: five steps of the accent's own hue, from dim to the accent itself (on Light, from pale
 	// to deep), keeping their colour rather than greying out. Empty cells are drawn hollow.
