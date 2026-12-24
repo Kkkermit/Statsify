@@ -116,7 +116,9 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 		}
 
 		if (builder.netAdded === 0 && builder.replaced === 0 && !results.some((r) => r.kind !== "unknown")) {
-			post({ type: "error", message: `No listening history was found in these files. ${NOT_FOUND_HINT}` });
+			// A file that couldn't be read says more than "nothing found" does: it may be the right one, cut short.
+			const unread = results.find((r) => r.error);
+			post({ type: "error", message: unread ? `Nothing was imported. ${unread.name}: ${unread.error}.` : `No listening history was found in these files. ${NOT_FOUND_HINT}` });
 			return;
 		}
 		for (const source of importSources(results, Date.now())) builder.addSource(source);
