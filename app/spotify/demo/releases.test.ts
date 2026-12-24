@@ -29,9 +29,13 @@ describe("the demo's new releases", () => {
 	it("leave the demo catalogue exactly as it was", () => {
 		const cat = demoCatalog();
 		demoReleases();
-		const json = JSON.stringify({ ...cat, affinity: [...cat.affinity] });
-		// Taken from the catalogue before New releases came to the demo.
-		expect(fingerprint(json)).toBe("c0f665b9:2027033");
+		// Numbers to 12 digits: Node's maths functions differ in the last digit from one version to the
+		// next (22 and 26 do), which would change the fingerprint with nothing else changed.
+		const json = JSON.stringify({ ...cat, affinity: [...cat.affinity] }, (_, v: unknown) =>
+			typeof v === "number" ? Number(v.toPrecision(12)) : v,
+		);
+		// Taken from 1.3.0's catalogue, before New releases came to the demo (the same on Node 22 and 26).
+		expect(fingerprint(json)).toBe("1025628f:2023482");
 	});
 
 	it("are by artists the demo listener follows, dated from today, with the cases to leave out", () => {

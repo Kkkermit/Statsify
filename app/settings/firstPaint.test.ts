@@ -6,7 +6,8 @@ import html from "../../index.html?raw";
  * paint. It reads localStorage, which anything can have written to: only the exact variable names
  * it knows, and only plain colours, may reach the page.
  */
-const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+const opens = html.indexOf("<script>");
+const script = opens < 0 ? "" : html.slice(opens + "<script>".length, html.indexOf("</script>", opens));
 
 const style = () => document.documentElement.style;
 const settings = (state: Record<string, unknown>) => JSON.stringify({ state, version: 2 });
