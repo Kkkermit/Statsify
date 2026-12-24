@@ -132,9 +132,12 @@ export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, 
 	}, [ref, key, axis]);
 }
 
-/** True for keyboard events that originate from a text field (so shortcuts stay out of the way). */
+/**
+ * True for keyboard events that originate from a text field (so shortcuts stay out of the way).
+ * A slider isn't one: a click on the seek bar leaves focus there, and Space after it is Pause.
+ */
 export function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
+	if (!(target instanceof HTMLElement) || (target instanceof HTMLInputElement && target.type === "range")) return false;
 	const tag = target.tagName;
 	return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
 }

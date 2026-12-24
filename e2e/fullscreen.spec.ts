@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockSpotify } from "./mock-spotify";
 import { seedDemo, settleAnimations, trackErrors, wakePlayerControls, WCAG_TAGS } from "./helpers";
 import { contrastBehind } from "./pixels";
@@ -74,6 +74,32 @@ test.describe("full-screen player", () => {
 	});
 
 	// axe checks each of its views in a11y.spec.ts ("overlays").
+	test("the keys go on working after a click on the seek bar, there and in the app", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/now-playing");
+		const clickSeekBar = async (scope: Locator) => {
+			const box = (await scope.getByRole("slider", { name: "Seek" }).boundingBox())!;
+			await page.mouse.click(box.x + box.width * 0.2, box.y + box.height / 2);
+		};
+		const bar = page.getByRole("region", { name: "Player" });
+		// Focus stays on the bar, an <input>, which must not count as typing.
+		await clickSeekBar(bar);
+		await page.keyboard.press("Space");
+		await expect(bar.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+		await page.keyboard.press("f");
+		const player = page.getByRole("dialog", { name: /^Full-screen/ });
+		await expect(player).toHaveAttribute("data-view", "cover");
+		await clickSeekBar(player);
+		await page.keyboard.press("Space");
+		await expect(player.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+		await page.keyboard.press("l");
+		await expect(player).toHaveAttribute("data-view", "lyrics");
+		expect(new URL(page.url()).pathname).toBe("/now-playing");
+		await clickSeekBar(player);
+		await page.keyboard.press("f");
+		await expect(player).toHaveCount(0);
+	});
+
 	test("keeps keyboard focus inside", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/");
