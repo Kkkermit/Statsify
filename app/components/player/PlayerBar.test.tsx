@@ -56,7 +56,7 @@ function renderBar() {
 }
 
 afterEach(() => {
-	usePlayer.setState({ state: null });
+	usePlayer.setState({ state: null, error: null });
 	vi.useRealTimers();
 });
 
@@ -79,6 +79,16 @@ describe("PlayerBar", () => {
 		for (let i = 1; i <= 3; i++)
 			act(() => usePlayer.setState({ state: { ...first, progressMs: 30_000 + i * 5_000, fetchedAt: Date.now() } }));
 		expect(artwork.renders).toBe(renders);
+	});
+
+	it("doesn't say nothing is playing when Spotify wouldn't tell", () => {
+		usePlayer.setState({ state: null, error: new Error("Forbidden") });
+		renderBar();
+		expect(screen.queryByText(/Nothing playing/)).not.toBeInTheDocument();
+		// Laid out twice, for phones and for wider windows.
+		expect(screen.getAllByText(/Couldn't check your player/)).toHaveLength(2);
+		act(() => usePlayer.setState({ error: null }));
+		expect(screen.getAllByText(/Nothing playing/)).toHaveLength(2);
 	});
 
 	it("says why nothing can be controlled on a restricted device, and offers another", () => {

@@ -100,9 +100,8 @@ export function stopWebPlayer(): void {
 	usePlayer.setState({ webPlayerStatus: "off", webDeviceId: null });
 }
 
-// The session's player goes with the session (sign-out, another account, the demo). Followed here
-// rather than by the app's session boundary, which would bring this module into start-up: only the
-// device picker starts it, so nothing can be playing in this window before that loads it.
+// The session's player goes with the session. Followed here rather than in the app's session boundary,
+// which would bring this module into start-up: nothing plays in this window before it has loaded.
 useAuth.subscribe((state, previous) => {
 	if (state.status !== previous.status || state.session !== previous.session) stopWebPlayer();
 });

@@ -189,7 +189,7 @@ loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the det
 handling after navigation in `useRouteFocus.ts`, next to it, with where `<main>` is scrolled to: a link opens a
 page at its top, Back and Forward return to where that page was left (waiting up to 5 s for it to load, unless
 the user scrolls first). What a page was set to (its search, sort or range) comes back with it through
-`useBackState` (`lib/backState.ts`), a `useState` kept in memory per history entry. Pages are lazy-loaded, and a crash inside a page shows a
+`useBackState` (`lib/backState.ts`), a `useState` kept in memory per history entry until the session changes. Pages are lazy-loaded, and a crash inside a page shows a
 route-level error while navigation and the player keep working.
 
 **Prefetching** (`routes.ts`): every page's loader is wrapped so the route (`React.lazy`), hovers
@@ -252,7 +252,7 @@ empty.
   other async work, which reads it with `currentSession()`) that started before a sign-out or
   account switch. A rejected refresh (400/401) signs the user out with a message, unless another
   tab has already refreshed the same sign-in (Spotify rotates refresh tokens), or is doing so (a Web
-  Lock, `ss.auth-refresh`, says until when to wait): then its tokens are used. A refresh that can't reach Spotify, or that Spotify fails (5xx), keeps the sign-in. On
+  Lock, `ss.auth-refresh`, says until when to wait, 20 s at most): then its tokens are used. A refresh that can't reach Spotify, or that Spotify fails (5xx), keeps the sign-in. On
   desktop the tokens are also kept outside the WebView (see **Saved state** under Desktop shell).
 - **Tabs follow each other** (`followStoredSession`, on `storage` events for `ss.auth` and
   `ss.demo`): a sign-out, a sign-in as someone else or the demo in one tab becomes a new session in
@@ -400,18 +400,20 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   shell's `BackgroundWork` takes each poll; the shell itself doesn't re-render for it), and the
   time on show ticks on the second's boundary (`useProgressTick`) and holds rather than step back
   for a poll less than a second behind (`shownProgress`, `HOLD_MS`; lyrics use `liveProgress`). After a local change, older polls are ignored, so is one answered while a command is still on
-  its way (`commandsOut`: it may predate it), and after a seek,
+  its way (`commandOut`: it may predate it), and after a seek,
   polls still reporting the old position are ignored for 3 s. Play/Pause, Next or Previous acting
   on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
-  1.5 s. Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
+  1.5 s; presses made meanwhile wait for that look too and follow in order (`ready`). Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
   first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
   goes back a song (the position on show is the old song's). Commands go out in the order they were
-  pressed, each after Spotify's answer to the one before (`inTurn`): it carries out commands sent
-  together in any order. Of several Play/Pause presses, seeks, songs chosen and so on still waiting,
-  only the last goes out; Next and Previous go out together, and volume and repeat wait for nothing
-  but themselves. A new command needs its kind there (`pressed`). A failed look at the player is kept
-  (`error`), so Now Playing and the Queue panel show it with Try again rather than "Nothing is
-  playing". Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
+  pressed, each after Spotify's answer to the one before (`inTurn`), so the last press is what
+  Spotify is left with. One unanswered for 3 s (`TURN_MS`) stops holding up the rest and the polls,
+  unless it is waiting out a rate limit and hasn't gone out yet. Of several Play/Pause presses, seeks,
+  songs chosen and so on still waiting, only the last goes out; Next and Previous go out together, and
+  volume and repeat wait for nothing but themselves. A new command needs its kind there (`pressed`),
+  and a retry on another device takes one turn with the move there. A failed look at the player is
+  kept (`error`), so Now Playing and the Queue panel show it with Try again, and the Overview's card
+  and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
   keeps focus.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
   greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
@@ -427,7 +429,7 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
   one at a time, shows the song at once and drops polls until the skips are done. Meanwhile
   another choice from Up next is ignored; Next, Previous, a seek, adding to the queue and shuffling
-  wait for the jump; playing another list stops the skips still to go (`stopJump`). A queue
+  wait for the jump; playing another list stops the skips still to go (`readyForList`). A queue
   Spotify answered for another song (`Queue.currentUri`, or the song this one was relinked from,
   `currentLinkedFrom`) shows as loading and is asked for again once a second, while the window
   shows, until it catches up; after five answers (`CATCH_UP_TRIES`) its list shows as it is. A

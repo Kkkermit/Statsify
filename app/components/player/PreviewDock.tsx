@@ -32,9 +32,7 @@ export function PreviewDock() {
 		if (audioRef.current) audioRef.current.volume = volume;
 	}, [volume, track]);
 
-	// Listening from the commit that shows the dock, not after it's painted: the dock's code arrives
-	// on its own when the first preview starts, so its effects no longer run within the click that
-	// opened it, and Esc pressed as it appears would otherwise do nothing.
+	// Before it's painted: Esc pressed as the dock appears would otherwise do nothing.
 	useLayoutEffect(() => {
 		if (!track) return;
 		const onKey = (e: KeyboardEvent) => {

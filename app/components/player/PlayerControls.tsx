@@ -146,8 +146,7 @@ export function ProgressBar({ className }: { className?: string }) {
 
 /**
  * What turning Mute off goes back to: the last volume set (not one a drag to zero passed through).
- * Shared by every volume control, so music muted in the player bar comes back as loud from the
- * full-screen player.
+ * Shared by the player bar's control and the full-screen player's.
  */
 let lastNonZero = 50;
 

@@ -11,9 +11,8 @@ import { Button } from "../ui/Button";
 import { ProgressBar, TransportControls } from "./PlayerControls";
 
 /**
- * Hero card on the Overview: what's playing right now, with full controls. It goes by its own room
- * (its widget is the `@container`), not the window's: at half width it can be as narrow as on a
- * phone, and controls beside the cover would be cut off by its edge.
+ * Hero card on the Overview: what's playing right now, with full controls. Laid out by the room its
+ * widget (the `@container`) gives it: at half width it can be as narrow as on a phone.
  */
 export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] }) {
 	const track = usePlayer((s) => s.state?.item);

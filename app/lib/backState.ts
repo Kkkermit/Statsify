@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useAuth } from "../spotify/auth";
 
-/** What each page of this visit was set to, by its history entry and the name of the choice. */
+/** What each page was set to, by its history entry and the name of the choice. */
 const left = new Map<string, unknown>();
 // Another account can follow without the app starting again, and Back would show it this one's words.
 useAuth.subscribe((state, previous) => {

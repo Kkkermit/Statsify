@@ -67,15 +67,14 @@ export default function Setup() {
 			.catch(() => undefined);
 
 	/**
-	 * Sign in with the ID in the field, saved first. "Try again" goes through here too: someone back
-	 * from Spotify's INVALID_CLIENT pastes the right ID and may press either button, and signing in
-	 * with the saved one instead would only fail again and lose what they typed.
+	 * Sign in with the ID in the field, saved first. "Try again" does the same: back from Spotify's
+	 * INVALID_CLIENT, people paste the right ID and press either button.
 	 */
 	const saveAndSignIn = () => {
 		setTouched(true);
 		if (!valid) {
-			// Back to the field: screen readers then read it as invalid, with the message below it,
-			// which is brought into view too (on a laptop it sits just past the window's edge).
+			// Back to the field, which screen readers then read as invalid with the message below it. On a
+			// laptop that message sits just past the window's edge.
 			fieldRef.current?.focus();
 			helpRef.current?.scrollIntoView({ block: "nearest" });
 			return;
