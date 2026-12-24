@@ -892,3 +892,11 @@ html:has(#main) {
 	-webkit-user-select: none;
 	user-select: none;
 }
+
+/* Customise mode's bar holds Done and Cancel where toasts would cover them, and Esc there is Done,
+   not a way to clear toasts: they rise from above the player instead (CustomiseBar sets the
+   attribute). */
+[data-customising] [data-toasts] {
+	top: auto;
+	bottom: calc(var(--player-h) + 1rem);
+}

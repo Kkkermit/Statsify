@@ -18,6 +18,8 @@ import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
 import { useFullscreen } from "../../visuals/fullscreen";
 import { ConsentDialog } from "../auth/ConsentDialog";
+import { CustomiseEndsElsewhere } from "../customise/CustomiseButton";
+import { loadReorder } from "../customise/useReorder";
 import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
 import { useEntitySheet } from "../history/sheetStore";
 import { ScrollContext } from "../media/scroll";
@@ -184,7 +186,8 @@ export function AppShell() {
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
 	const [, showPage] = useReducer((n: number) => n + 1, 0);
 	// Once the page on screen is ready and the app is idle, fetch the code of the likely next ones.
-	useEffect(() => preloadLikelyPages(window.location.pathname, { also: Object.values(dialogs) }), []);
+	// Reordering's code too (pins, customise mode), so a first drag or Alt + arrow doesn't wait for it.
+	useEffect(() => preloadLikelyPages(window.location.pathname, { also: [...Object.values(dialogs), loadReorder] }), []);
 	usePreloadPlayer();
 	useShortcuts(() => setShortcutsOpen(true));
 	useDevlogWatchers();
@@ -194,6 +197,7 @@ export function AppShell() {
 	return (
 		<ScrollContext.Provider value={scrollRef}>
 			<BackgroundWork />
+			<CustomiseEndsElsewhere />
 			<div className="relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] md:[--player-h:5.5rem]">
 				<a href="#main" className="sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink">
 					Skip to content
