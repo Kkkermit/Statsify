@@ -238,6 +238,21 @@ test("Alt + arrow on a playlist inside a pinned folder doesn't move the folder",
 	await expect(pins.last()).toContainText("Evenings");
 });
 
+test("the demo's plays that couldn't be fetched say so and come with Try again, rather than loading for ever", async ({ page }) => {
+	const errors = trackErrors(page);
+	const code = /\/assets\/demo-[\w-]+\.js$/;
+	await page.route(code, (route) => route.abort());
+	await seedDemo(page);
+	await page.goto("/streams");
+	const problem = page.getByRole("main").getByRole("alert");
+	await expect(problem).toContainText("Part of the app couldn't be downloaded.");
+	await page.unroute(code);
+	await problem.getByRole("button", { name: "Try again" }).click();
+	await expect(page.getByRole("button", { name: /Show details$/ }).first()).toBeVisible();
+	await expect(problem).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test("the demo keeps working when the device goes offline", async ({ page }) => {
 	const errors = trackErrors(page);
 	await seedDemo(page);
