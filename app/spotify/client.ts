@@ -48,6 +48,8 @@ export interface RequestOptions {
 	 * 429: the request then fails at once, with the wait, instead of waiting it out to try again.
 	 */
 	retryRateLimit?: boolean;
+	/** For the same work: waits for a turn before each further try too, or a failing Spotify is asked faster than its pace. */
+	beforeRetry?: () => Promise<void>;
 }
 
 /** Longest Retry-After worth waiting out; asked to wait longer, the request fails instead. */
@@ -219,6 +221,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 	let refreshed = false;
 	for (;;) {
 		attempt += 1;
+		if (attempt > 1) await options.beforeRetry?.();
 		await waitForQuiet(session, options.signal);
 		// Before the token: a retry must not refresh the next session's.
 		stillCurrent();

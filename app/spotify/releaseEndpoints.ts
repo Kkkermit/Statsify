@@ -1,8 +1,9 @@
 /**
  * The requests the New releases scan makes (`releases/scan.ts`), one page each, so the scan can
- * pace every request it sends: `before` runs right before each one goes out. Apart from
- * `endpoints.ts` because only the scan needs them, and it loads with the New releases code, not
- * at start-up. A 429 fails at once: the scan waits far longer than Spotify asks.
+ * pace every request it sends: `before` runs right before each one goes out, the client's own
+ * retries included. Apart from `endpoints.ts` because only the scan needs them, and it loads with
+ * the New releases code, not at start-up. A 429 fails at once: the scan waits far longer than
+ * Spotify asks.
  */
 import { spotify, SpotifyError } from "./client";
 import * as N from "./normalize";
@@ -27,7 +28,13 @@ async function get<T = Raw>(
 	options: PacedOptions,
 ): Promise<T> {
 	await options.before();
-	return spotify<T>(path, { query, session: options.session, signal: options.signal, retryRateLimit: false });
+	return spotify<T>(path, {
+		query,
+		session: options.session,
+		signal: options.signal,
+		retryRateLimit: false,
+		beforeRetry: options.before,
+	});
 }
 
 const isLimitRefused = (err: unknown) =>

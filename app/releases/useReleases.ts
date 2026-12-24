@@ -18,6 +18,7 @@ import {
 	browserEnv,
 	DAILY_REQUESTS,
 	DAY,
+	dueBefore,
 	isDue,
 	recentRequests,
 	runScan,
@@ -86,8 +87,10 @@ interface Current {
 	db: ReleasesDb;
 	kept: Kept;
 	scan: AbortController | null;
-	/** Artists checked since then count as done in the running scan. */
+	/** Artists checked since then count as done in the running scan... */
 	freshSince: number;
+	/** ...and those the last one couldn't check, only once this one has (it started then). */
+	startedAt: number;
 }
 
 let current: Current | null = null;
@@ -122,18 +125,21 @@ function publish(patch: Partial<ReleasesView> = {}): void {
 	const shown = ranked && ranked.at > 0 ? new Set(ranked.artists.map((a) => a.id)) : null;
 	const releases = dedupe(c.kept.artists.flatMap((a) => (!shown || shown.has(a.id) ? a.releases : [])));
 	const artists = ranked?.artists ?? [];
+	const failed = new Set(status.failed);
 	const view = useReleasesView.getState();
 	useReleasesView.setState({
 		account: c.account,
 		ready: true,
 		releases,
 		artists: artists.length,
-		checked: artists.filter((a) => records.has(a.id)).length,
+		checked: artists.filter((a) => records.has(a.id) && !failed.has(a.id)).length,
 		checkedAt: status.finishedAt,
 		progress:
 			view.progress && c.scan
 				? {
-						done: artists.filter((a) => (records.get(a.id)?.checkedAt ?? -1) >= c.freshSince).length,
+						done: artists.filter(
+							(a) => (records.get(a.id)?.checkedAt ?? -1) >= (failed.has(a.id) ? c.startedAt : c.freshSince),
+						).length,
 						of: artists.length,
 					}
 				: view.progress,
@@ -172,7 +178,7 @@ function open(account: string): Promise<Current | null> {
 		const db = await openReleasesDb(account, session);
 		const kept = await db.read().catch((): Kept => ({ artists: [], playlists: [], meta: {} }));
 		if (currentSession() !== session || releasesAccount() !== account) return null;
-		current = { account, session, db, kept, scan: null, freshSince: 0 };
+		current = { account, session, db, kept, scan: null, freshSince: 0, startedAt: 0 };
 		publish();
 		return current;
 	})();
@@ -267,7 +273,8 @@ export async function refreshReleases(account: string, mode: "auto" | "now" = "a
 	}
 	const abort = new AbortController();
 	c.scan = abort;
-	c.freshSince = mode === "now" ? now : now - DAY;
+	c.freshSince = dueBefore(statusOf(c.kept), now);
+	c.startedAt = now;
 	publish({ progress: { done: 0, of: 0 }, cappedUntil: null, stopped: null, error: null });
 	const report = (event: ScanEvent) => {
 		if (current === c) publish(event.type === "paused" ? { pausedUntil: event.until } : {});

@@ -93,6 +93,12 @@ describe("what counts as a new release", () => {
 		expect(out[0].day).toBeGreaterThanOrEqual(out[1].day);
 	});
 
+	it("keeps releases named only with symbols or emoji apart", () => {
+		const names = ["÷", "+", "💔", "💔 (Explicit)"];
+		const list = dedupe(names.map((name) => release({ name, albumType: "single" })));
+		expect(list.map((r) => r.name).sort()).toEqual([...names].sort());
+	});
+
 	it("shows the period and kinds chosen", () => {
 		const list = dedupe([
 			release({ albumType: "single", releaseDate: daysAgo(1) }),
