@@ -5,39 +5,12 @@
  * test, outside the page) and check that the next start still has the sign-in, the settings and
  * the history, from the copy the shell keeps (`app/lib/keptState.ts`, `src-tauri/src/app_state.rs`).
  */
-import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import { expect, test } from "@playwright/test";
+import { fakeDesktop, lostLatestWrites, restartAfter, savedHas } from "./fake-desktop";
 import { trackErrors } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
 const OVERVIEW = { level: 1, name: /good (morning|afternoon|evening)|up late/i } as const;
-
-/** The shell's copy holds `key`, and `match` says what it should hold. */
-async function savedHas(desktop: FakeDesktop, key: string, match: (value: string | null | undefined) => boolean) {
-	await expect.poll(() => match(desktop.savedState.get(key)), { message: `saved ${key}` }).toBe(true);
-}
-
-/**
- * Start the app again with what the WebView's storage holds after `lose` did its damage, done
- * while the app is gone (a page of the same origin that runs no app code), as Windows would.
- */
-async function restartAfter(page: Page, lose: (() => void) | string) {
-	await page.route("**/__statsify-closed", (route) =>
-		route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
-	);
-	const at = new URL(page.url());
-	await page.goto("/__statsify-closed");
-	await page.evaluate(lose);
-	await page.goto(at.pathname + at.search);
-}
-
-/**
- * The WebView lost its latest writes: what `change` does, and the note of the last save the app
- * made to its copy (`ss.kept`), which went with them.
- */
-function lostLatestWrites(change: () => void) {
-	return `(${change.toString()})(); localStorage.setItem("ss.kept", String(Math.max(0, Number(localStorage.getItem("ss.kept")) - 1)));`;
-}
 
 test.describe("restarts and updates on the desktop", () => {
 	test("a WebView that lost all its storage starts signed in, with the settings and the history", async ({ page }) => {

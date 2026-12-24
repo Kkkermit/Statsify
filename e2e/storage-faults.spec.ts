@@ -10,7 +10,7 @@
  * `desktop.setFault`, which outlasts reloads.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import { fakeDesktop, lostLatestWrites, restartAfter, savedHas, type FakeDesktop } from "./fake-desktop";
 import { noSeriousA11y, trackErrors } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
@@ -19,40 +19,8 @@ const LANDING = { level: 1, name: /by the numbers/i } as const;
 const SPOTIFY = /^https:\/\/(api|accounts)\.spotify\.com\//;
 const DISK_FULL = "Couldn't save the settings: There is not enough space on the disk. (os error 112)";
 
-/** The copy holds `key`, and `match` says what it should hold. */
-async function savedHas(
-	desktop: FakeDesktop,
-	key: string,
-	match: (value: string | null | undefined) => boolean,
-	timeout?: number,
-) {
-	await expect.poll(() => match(desktop.savedState.get(key)), { message: `saved ${key}`, timeout }).toBe(true);
-}
-
 const theme = (value: string | null | undefined) =>
 	value ? (JSON.parse(value) as { state?: { theme?: string } }).state?.theme : undefined;
-
-/**
- * Start the app again with what the WebView's storage holds after `lose` did its damage, done
- * while the app is gone (a page of the same origin that runs no app code), as Windows would.
- */
-async function restartAfter(page: Page, lose: (() => void) | string = () => undefined) {
-	await page.route("**/__statsify-closed", (route) =>
-		route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
-	);
-	const at = new URL(page.url());
-	await page.goto("/__statsify-closed");
-	await page.evaluate(lose);
-	await page.goto(at.pathname + at.search);
-}
-
-/**
- * The WebView lost its latest writes: what `change` does, and the note of the last save the app
- * made to its copy (`ss.kept`), which went with them.
- */
-function lostLatestWrites(change: () => void) {
-	return `(${change.toString()})(); localStorage.setItem("ss.kept", String(Math.max(0, Number(localStorage.getItem("ss.kept")) - 1)));`;
-}
 
 /** How many times the page has sent `cmd` to the shell since it last loaded. */
 async function sent(desktop: FakeDesktop, cmd: string): Promise<number> {

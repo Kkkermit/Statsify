@@ -285,7 +285,7 @@ export async function getAlbum(id: string): Promise<Album> {
 	return album;
 }
 
-/** Spotify refuses a longer search ("Query exceeds maximum length of 250 characters"). */
+/** The longest search Spotify takes, by its reference; it refuses a longer one. */
 const SEARCH_MAX = 250;
 
 export async function search(q: string, signal?: AbortSignal): Promise<SearchResults> {

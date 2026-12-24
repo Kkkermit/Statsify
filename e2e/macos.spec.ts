@@ -327,7 +327,7 @@ test.describe("customise mode on a Mac", () => {
 		await expect(bar).not.toContainText("Alt");
 		await expect(page.getByRole("main")).not.toContainText("Alt with");
 		await expect(page.getByRole("main")).toContainText("Option");
-		// Done with ⌘'s neighbour, Esc: the window stays as it was (Esc never leaves a Mac's full screen here).
+		// Esc is Done, and leaves the window as it was: on a Mac it never leaves full screen.
 		await page.keyboard.press("Escape");
 		await expect(bar).toHaveCount(0);
 		expect(await windowCalls(desktop, ["set_fullscreen"])).toEqual([]);

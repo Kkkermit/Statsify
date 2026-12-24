@@ -6,8 +6,8 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { trackErrors } from "./helpers";
-import { CLIENT_ID, mockSpotify } from "./mock-spotify";
+import { cssVar, keptLists, trackErrors } from "./helpers";
+import { CLIENT_ID, daysAgo, mockSpotify, release } from "./mock-spotify";
 
 const OVERVIEW = { level: 1, name: /good (morning|afternoon|evening)|up late/i } as const;
 const RELEASES = ["v1.0.0", "v1.2.2"] as const;
@@ -244,28 +244,6 @@ const V130_FIRST_PAINT = `
 		}
 	}`;
 
-/** A local calendar date `days` before today, as Spotify writes release dates. */
-function daysAgo(days: number): string {
-	const d = new Date();
-	d.setDate(d.getDate() - days);
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** A raw album or single by the fake catalogue's "Artist 2". */
-const release = (id: string, name: string, type: "album" | "single", date: string) => ({
-	id,
-	type: "album",
-	album_type: type,
-	album_group: type,
-	name,
-	uri: `spotify:album:${id}`,
-	release_date: date,
-	release_date_precision: "day",
-	total_tracks: type === "single" ? 1 : 10,
-	images: [],
-	artists: [{ id: "artist1", name: "Artist 2", uri: "spotify:artist:artist1" }],
-});
-
 /**
  * Three artists in two small playlists (playlist0 and playlist1, which v1.3.0's pins and folder
  * name). Artist 2 has a single from 40 days ago and an album from 2: by default (30 days, all
@@ -298,29 +276,10 @@ const NEW_KEYS = ["ss.layout", "ss.colors", "ss.releases-seen"] as const;
 const newKeys = (page: Page) =>
 	page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])), [...NEW_KEYS]);
 
-/** The lists kept on this device, as "account:list" (without creating the database). */
-const keptLists = (page: Page) =>
-	page.evaluate(async () => {
-		if (!(await indexedDB.databases()).some((d) => d.name === "ss.library")) return [];
-		return new Promise<string[]>((resolve) => {
-			const open = indexedDB.open("ss.library");
-			open.onerror = () => resolve([]);
-			open.onsuccess = () => {
-				const keys = open.result.transaction("index").objectStore("index").getAllKeys();
-				keys.onsuccess = () => {
-					open.result.close();
-					resolve(keys.result.map((k) => (k as string[]).join(":")));
-				};
-			};
-		});
-	});
-
 const main = (page: Page) => page.locator("#main");
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main" });
 /** The Overview's section headings, in order (the playing song's name left out). */
 const overviewSections = (page: Page) => main(page).locator('h2[id$="-heading"]').allTextContents();
-const cssVar = (page: Page, name: string) =>
-	page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
 
 /**
  * 1.3.0's storage → 1.4.0, used: a layout, colours and New releases' choices made in the app, a

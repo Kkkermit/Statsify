@@ -22,8 +22,8 @@ test("a song list as wide as a phone gives the title the room the length took", 
 	await enterDemo(page, "/library?tab=liked");
 	const row = page.getByRole("table", { name: "Liked songs" }).getByRole("row").first();
 	await expect(row).toBeVisible();
-	// The title cell (artwork, title and artists) gets what the length used to take: more than
-	// the 64 px it was left on a 320 px screen. Measured once the rows have settled: the list's rows
+	// The title cell (artwork, title and artists) has the length's room too: beside a length it
+	// would have 64 px on a 320 px screen. Measured once the rows have settled: the list's rows
 	// are drawn again as the rest of Liked Songs arrives.
 	await expect
 		.poll(async () => (await row.getByRole("cell").nth(1).boundingBox())?.width ?? 0)

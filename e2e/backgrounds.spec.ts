@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSpotify } from "./mock-spotify";
-import { seedDemo, trackErrors } from "./helpers";
+import { coloursApplied, seedColours, seedDemo, trackErrors } from "./helpers";
 import { colourAt, contrastBehind, paintedAlpha } from "./pixels";
 
 /**
@@ -81,15 +81,6 @@ test.describe("text over the album colours", () => {
 	}
 });
 
-/** `ss.colors` as the app keeps it, seeded once per test (choices made in the app survive reloads). Call before page.goto(). */
-async function seedColours(page: Page, colours: Record<string, unknown>): Promise<void> {
-	await page.addInitScript((c) => {
-		if (sessionStorage.getItem("colours-seeded")) return;
-		sessionStorage.setItem("colours-seeded", "1");
-		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
-	}, colours);
-}
-
 /**
  * 1.4.0's colours at their strongest: a tint of your own colour (see-through, on the canvas itself:
  * album colours off for the glass) or the album's (on the album's glass), and the album's accent.
@@ -98,13 +89,6 @@ const COLOURS: [string, Record<string, unknown>, boolean][] = [
 	["a pink tint and the album's accent", { tint: "choice", tintColor: "#e64980", tintStrength: 3, accentFrom: "album" }, false],
 	["the album's tint and accent", { tint: "album", tintStrength: 3, accentFrom: "album" }, true],
 ];
-
-/** The tint and the album's accent are on the page: tinted panels, and an accent that isn't the default green. */
-async function coloursApplied(page: Page): Promise<void> {
-	const cssVar = (name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
-	await expect.poll(() => cssVar("--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
-	await expect.poll(() => cssVar("--accent")).not.toMatch(/^(#7ed957|)$/);
-}
 
 const date = (page: Page) => page.locator("#main").getByText(/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, /);
 

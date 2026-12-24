@@ -1375,9 +1375,12 @@ modules that need context are welcome.
     slimmer bars at 384 px high, long pin names, Settings rows spaced alike, field errors and
     focus, dialog buttons on a 320 px phone, the right-click menu over dialogs, toasts, the
     sign-in wait taking focus, and the desktop title bar's focus rings and Close.
-  - Shared helpers: `trackErrors(page)` (assert no page or console errors), `noSeriousA11y(page,
-label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `seedDemo`,
-    `settled` (wait for `aria-busy` to clear).
+  - Shared helpers live in `helpers.ts`: `trackErrors` (assert no page or console errors),
+    `noSeriousA11y` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `seedDemo`,
+    `seedColours`, `settled` (wait for `aria-busy` to clear), `setVisible` (hide the window),
+    `customiseOverview`... What only the fakes need is beside them: `release` and `daysAgo` in
+    `mock-spotify.ts`, `restartAfter` and `savedHas` in `fake-desktop.ts`. A second spec that needs
+    a helper moves it there rather than copying it.
   - Tests assert what users see, using roles and accessible names, not CSS classes.
   - `e2e/shard.ts <n> <total> <file>` writes the `n`th of `total` lists of tests, dealt out in
     turn (Playwright's `--shard` cuts consecutive runs, which gave one job all the slowest specs),
@@ -1593,9 +1596,9 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 227 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes 267.0 KB in 25 files with its page and the full-screen player (1.3.0: 272.3 KB in 26); the same with album colours or the daily releases check on, 267.9 KB in 26 with a tint (`tint.ts`), and 267.7 KB in 29 with a playlist as the start page, whose page options come as one file (the `pageOptions` group). An e2e test fails above 272 KB (below 1.3.0's start-up in every case) or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: 287.5 KB in 35 files |
+| Initial JS (gzip)                 | about 232 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 269 KB in 25 files with its page and the full-screen player (1.3.0: 272.3 KB in 26); the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 26 files) or a playlist as the start page (29 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 272 KB (below 1.3.0's start-up in every case) or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 289 KB in 35 files |
 | JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
-| Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (15 to 20 requests), never for an artist's releases |
+| Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |

@@ -301,6 +301,30 @@ const EPISODE = {
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
+/** A local calendar date `days` before today, as Spotify writes release dates. */
+export function daysAgo(days: number): string {
+	const d = new Date();
+	d.setDate(d.getDate() - days);
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** A raw album or single by the catalogue's `artist<n>` ("Artist <n + 1>"), for `artistReleases`. */
+export function release(id: string, name: string, type: "album" | "single", date: string, artist = 1) {
+	return {
+		id,
+		type: "album",
+		album_type: type,
+		album_group: type,
+		name,
+		uri: `spotify:album:${id}`,
+		release_date: date,
+		release_date_precision: "day",
+		total_tracks: type === "single" ? 1 : 10,
+		images: [],
+		artists: [{ id: `artist${artist}`, name: `Artist ${artist + 1}`, uri: `spotify:artist:artist${artist}` }],
+	};
+}
+
 /**
  * Sign the page in (fake tokens + Client ID) and route all Spotify traffic to the fake.
  * Call before page.goto().

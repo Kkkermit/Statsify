@@ -1,37 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { mockSpotify, type MockLog } from "./mock-spotify";
-import { trackErrors } from "./helpers";
+import { keptLists, trackErrors } from "./helpers";
 
 /**
  * Playlists, Liked Songs and the playlist list kept on this device (IndexedDB): opening at once
  * after a restart, checking with Spotify whether they changed, and what happens when that goes
  * wrong.
  */
-
-/** The lists kept on this device, as "account:list" (without creating the database). */
-async function keptLists(page: Page): Promise<string[]> {
-	return page.evaluate(async () => {
-		if (!(await indexedDB.databases()).some((d) => d.name === "ss.library")) return [];
-		return new Promise<string[]>((resolve) => {
-			const open = indexedDB.open("ss.library");
-			open.onerror = () => resolve([]);
-			open.onsuccess = () => {
-				const d = open.result;
-				if (!d.objectStoreNames.contains("index")) {
-					d.close();
-					resolve([]);
-					return;
-				}
-				const keys = d.transaction("index").objectStore("index").getAllKeys();
-				keys.onsuccess = () => {
-					d.close();
-					resolve(keys.result.map((k) => (k as string[]).join(":")));
-				};
-			};
-		});
-	});
-}
 
 /** The song count kept for a list ("playlist:playlist1", "liked"), or null when none is kept. */
 async function keptTotal(page: Page, list: string): Promise<number | null> {

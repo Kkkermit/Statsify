@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
+import { customiseBar, noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -741,8 +741,6 @@ const focusInSight = (page: Page) =>
 			: `out of sight (${Math.round(r.top)}..${Math.round(r.bottom)}, window ${Math.round(top)}..${Math.round(main.bottom)})`;
 	});
 
-const customiseBar = (page: Page) => page.getByRole("region", { name: /^Customising / });
-
 async function startCustomising(page: Page) {
 	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
 	await expect(customiseBar(page)).toBeVisible();
@@ -808,9 +806,7 @@ test.describe("moving things", () => {
 			})
 			.toBe(true);
 	});
-});
 
-test.describe("moving things, more", () => {
 	test("in customise mode Tab reaches every widget's menu in the order on screen, never a preview, never under the bar", async ({
 		page,
 	}) => {

@@ -1,10 +1,10 @@
 /**
- * Helpers shared by the end-to-end specs: demo-mode set-up, error tracking and the axe
- * accessibility check. (Which tests run at which screen sizes is set in playwright.config.ts:
+ * Helpers shared by the end-to-end specs: demo-mode set-up, error tracking, the axe accessibility
+ * check, and what several specs do to a page or read from it. (Which tests run at which screen sizes is set in playwright.config.ts:
  * outside app.spec.ts, the desktop project only, unless the title says "[all sizes]".)
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Open `path` in demo mode, skipping the landing page. */
 export async function enterDemo(page: Page, path = "/"): Promise<void> {
@@ -23,6 +23,15 @@ export async function seedDemo(page: Page, settings: Record<string, unknown> = {
 		localStorage.setItem("ss.demo", "true");
 		localStorage.setItem("ss.settings", JSON.stringify({ state: { motion: "full", ...s }, version: 2 }));
 	}, settings);
+}
+
+/** `ss.colors` as the app keeps it, seeded once per test, as seedDemo does the settings. Call before page.goto(). */
+export async function seedColours(page: Page, colours: Record<string, unknown>): Promise<void> {
+	await page.addInitScript((c) => {
+		if (sessionStorage.getItem("colours-seeded")) return;
+		sessionStorage.setItem("colours-seeded", "1");
+		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
+	}, colours);
 }
 
 /** Collect uncaught errors and console errors (failed resource loads aside). Assert it stays empty. */
@@ -57,6 +66,67 @@ export async function wakePlayerControls(page: Page): Promise<void> {
 /** Wait until deferred work (anything marked aria-busy) has settled. */
 export async function settled(page: Page): Promise<void> {
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+}
+
+/** A CSS variable as the app sets it on `<html>`; "" when it sets none and the theme's own applies. */
+export const cssVar = (page: Page, name: string): Promise<string> =>
+	page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
+
+/** Wait for a tint and the album's accent to be on the page, so nothing changes colour mid-measurement. */
+export async function coloursApplied(page: Page): Promise<void> {
+	await expect.poll(() => cssVar(page, "--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
+	// The default green, or none set: not the album's yet.
+	await expect.poll(() => cssVar(page, "--accent")).not.toMatch(/^(#7ed957|)$/);
+}
+
+/** Hide or show the window, as minimising it, closing it to the tray or switching tabs does. */
+export async function setVisible(page: Page, visible: boolean): Promise<void> {
+	await page.evaluate((show) => {
+		Object.defineProperty(document, "visibilityState", { value: show ? "visible" : "hidden", configurable: true });
+		Object.defineProperty(document, "hidden", { value: !show, configurable: true });
+		document.dispatchEvent(new Event("visibilitychange"));
+	}, visible);
+}
+
+/** Where an element is on screen; fails when it isn't. */
+export async function box(locator: Locator) {
+	const b = await locator.boundingBox();
+	if (!b) throw new Error("not on screen");
+	return b;
+}
+
+/** Customise mode's bar, on whichever page is being laid out. */
+export const customiseBar = (page: Page) => page.getByRole("region", { name: /^Customising / });
+
+/** Lay the Overview out: its widgets in their frames, under the bar. */
+export async function customiseOverview(page: Page): Promise<void> {
+	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
+	await expect(customiseBar(page)).toBeVisible();
+	await expect(page.getByRole("list", { name: "Overview widgets" })).toBeVisible();
+}
+
+/** The playlists and lists kept on this device, as "account:list" (without creating the database). */
+export async function keptLists(page: Page): Promise<string[]> {
+	return page.evaluate(async () => {
+		if (!(await indexedDB.databases()).some((d) => d.name === "ss.library")) return [];
+		return new Promise<string[]>((resolve) => {
+			const open = indexedDB.open("ss.library");
+			open.onerror = () => resolve([]);
+			open.onsuccess = () => {
+				const d = open.result;
+				if (!d.objectStoreNames.contains("index")) {
+					d.close();
+					resolve([]);
+					return;
+				}
+				const keys = d.transaction("index").objectStore("index").getAllKeys();
+				keys.onsuccess = () => {
+					d.close();
+					resolve(keys.result.map((k) => (k as string[]).join(":")));
+				};
+			};
+		});
+	});
 }
 
 /** The WCAG levels the app conforms to: 2.0, 2.1 and 2.2, A and AA (2.2 adds target size). */
