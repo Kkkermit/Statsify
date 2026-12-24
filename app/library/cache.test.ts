@@ -12,6 +12,7 @@ import {
 	saveList,
 	updateList,
 } from "./cache";
+import { keptPlaylistArtists } from "./keptArtists";
 
 const album: AlbumRef = {
 	id: "al1",
@@ -234,6 +235,36 @@ describe("the library cache", () => {
 		expect(await readList("someone-else", "playlist:p1")).toBeUndefined();
 		await closeLibraryCacheForTests();
 		expect(await readList("me", "playlist:p1")).toBeUndefined();
+	});
+
+	it("tells New releases each kept playlist's artists, without counting as opening it", async () => {
+		await closeLibraryCacheForTests();
+		await new Promise((done) => {
+			const deleting = indexedDB.deleteDatabase("ss.library");
+			deleting.onsuccess = deleting.onerror = deleting.onblocked = done;
+		});
+		// Nothing kept, and nothing made: the cache makes its database, with its stores.
+		expect(await keptPlaylistArtists("me")).toEqual([]);
+		expect((await indexedDB.databases()).map((x) => x.name)).not.toContain("ss.library");
+		const featuring = { addedAt: null, track: song("t9", { artists: [{ id: "a1", name: "Artist", uri: "" }, { id: "a2", name: "Guest", uri: "" }] }) };
+		await saveList("me", "playlist:p1", { version: "snap-1", total: 5, items: [...items, featuring], playlist });
+		await saveList("me", "playlist:p2", { version: "snap-1", total: 1, items: [featuring], playlist });
+		await saveList("me", "liked", { version: null, total: 5, items, playlist: null });
+		const { d, close } = await raw();
+		const usedAt = (await d.get("index", ["me", "playlist:p1"])).usedAt;
+		// A malformed list is passed over.
+		await d.put("lists", { v: 1, rows: "{not json", playlist: null }, ["me", "playlist:bad"]);
+		await d.put("index", { version: null, savedAt: 1, usedAt: 1, size: 1, total: null }, ["me", "playlist:bad"]);
+		close();
+		const kept = await keptPlaylistArtists("me");
+		expect(kept.map((p) => p.id).sort()).toEqual(["p1", "p2"]);
+		const p1 = kept.find((p) => p.id === "p1")?.artists;
+		expect(p1).toContainEqual(["a2", "Guest", 1]);
+		expect(p1?.find(([id]) => id === "a1")?.[2]).toBeGreaterThanOrEqual(2);
+		const after = await raw();
+		expect((await after.d.get("index", ["me", "playlist:p1"])).usedAt).toBe(usedAt);
+		after.close();
+		expect(await keptPlaylistArtists("someone-else")).toEqual([]);
 	});
 
 	it("applies changes made here one after another, none lost", async () => {

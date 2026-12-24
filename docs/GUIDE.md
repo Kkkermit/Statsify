@@ -213,6 +213,29 @@ own (kept on this PC, for your account):
   Anywhere, focus a pin and press <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>. The order is
   remembered.
 
+### New releases
+
+**New releases** (in the sidebar under Music, or <kbd>G</kbd> then <kbd>N</kbd>) shows the albums
+and singles that the artists in your playlists, the artists you follow and your top artists have
+put out lately, newest first, under **This week**, **Last week** and **Earlier**. Choose **Albums**
+or **Singles & EPs**, and how far back to look (7, 14, 30 or 90 days). The play button on a cover
+plays the album, the cover opens it, and the artist's name opens the artist. Releases found since
+you last looked are marked **New**.
+
+- **How it checks:** Spotify has no "new from my artists" list for apps, so Statsify asks for each
+  artist's latest releases itself: up to 150 artists, most played first, one request a second, and
+  only while Statsify is on screen, so the rest of the app stays quick and your Spotify limits
+  aren't spent. The first check takes a few minutes (results show as they come); after that each
+  artist is checked again once a day, and at most 600 requests a day. The line under the filters
+  says how many artists were checked and when.
+- **Check now** checks every artist again, at most every 15 minutes.
+- **Check once a day:** while Statsify is open, it checks once a day by itself, a couple of minutes
+  after it starts, once you've opened New releases. Turn it off at the bottom of the page.
+- **If Spotify asks Statsify to slow down**, it waits at least a minute (longer if Spotify says so)
+  and says when it carries on. Artists that couldn't be checked are listed with **Try again**.
+- What it found is kept on your device, for your account only, and removed when you sign out,
+  erase this device's data or use **Settings → Data & about → Clear cache**.
+
 ### Instant playlists
 
 Lists from your stats can become music in one click:

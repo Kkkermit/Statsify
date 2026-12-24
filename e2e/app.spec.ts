@@ -51,6 +51,7 @@ const ROUTES: [string, RegExp][] = [
 	["/insights", /insights/i],
 	["/library", /library/i],
 	["/library?tab=liked", /library/i],
+	["/releases", /new releases/i],
 	["/search?q=the", /search/i],
 	["/now-playing", /.+/],
 	["/lyrics", /.+/],

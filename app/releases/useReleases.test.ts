@@ -1,0 +1,96 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { enterDemo, signOut } from "../spotify/auth";
+import { setReleasesPrefs, DEFAULT_RELEASES_PREFS } from "./prefs";
+import { markSeen, seenAt } from "./seen";
+import { useReleasesSummary } from "./summary";
+import {
+	CHECK_NOW_COOLDOWN,
+	refreshReleases,
+	resetReleasesForTests,
+	useReleasesView,
+	useSeenSince,
+} from "./useReleases";
+
+/** Thursday 24 December 2026, noon. */
+const NOW = new Date(2026, 11, 24, 12).getTime();
+const view = () => useReleasesView.getState();
+
+/** Let the demo's scan run to the end (it isn't paced: its answers cost nothing). */
+async function finish() {
+	for (let i = 0; i < 100 && (view().progress || !view().ready); i++) await vi.advanceTimersByTimeAsync(1_000);
+	expect(view().progress).toBeNull();
+}
+
+// Loaded ahead: a module loading takes real time, which fake timers don't wait for.
+beforeAll(async () => {
+	await Promise.all([import("../spotify/demo/api"), import("../spotify/demo/releases")]);
+});
+
+beforeEach(() => {
+	vi.useFakeTimers({ now: NOW, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+	localStorage.clear();
+	setReleasesPrefs(DEFAULT_RELEASES_PREFS);
+	resetReleasesForTests();
+	enterDemo();
+});
+afterEach(() => {
+	signOut();
+	vi.useRealTimers();
+});
+
+describe("New releases in the demo", () => {
+	it("finds the demo's releases, then asks nothing more for a day", async () => {
+		expect(await refreshReleases("demo")).toBe("started");
+		await finish();
+		const names = view().releases.map((r) => r.name);
+		expect(names).toHaveLength(10);
+		expect(names).not.toContain(expect.stringMatching(/The Collection/));
+		expect(view().checked).toBe(view().artists);
+		expect(view().checkedAt).not.toBeNull();
+		expect(await refreshReleases("demo")).toBe("fresh");
+	});
+
+	it("checks everything again on Check now, then not again for a quarter of an hour", async () => {
+		await refreshReleases("demo");
+		await finish();
+		expect(await refreshReleases("demo", "now")).toBe("started");
+		expect(await refreshReleases("demo", "now")).toBe("busy");
+		await finish();
+		expect(await refreshReleases("demo", "now")).toBe("cooldown");
+		vi.setSystemTime((view().checkNowAt ?? 0) + CHECK_NOW_COOLDOWN);
+		expect(await refreshReleases("demo", "now")).toBe("started");
+		await finish();
+	});
+
+	it("forgets everything when the session changes, and stops its scan", async () => {
+		await refreshReleases("demo");
+		await vi.advanceTimersByTimeAsync(1_500);
+		expect(view().progress).not.toBeNull();
+		signOut();
+		expect(view()).toMatchObject({ account: null, ready: false, releases: [], progress: null });
+		enterDemo();
+		// A new demo session starts from nothing: the demo keeps nothing anywhere.
+		expect(await refreshReleases("demo")).toBe("started");
+		expect(view().releases).toEqual([]);
+		await finish();
+	});
+
+	it("counts what's new since the last look, and nothing while the page is on screen", async () => {
+		markSeen("demo", NOW - 5 * 86_400_000);
+		await refreshReleases("demo");
+		await finish();
+		// Out one and three days ago: found (on a first check) when they came out.
+		expect(useReleasesSummary.getState().unseen).toBe(2);
+		const page = renderHook(() => useSeenSince("demo"));
+		expect(page.result.current).toBe(NOW - 5 * 86_400_000);
+		expect(useReleasesSummary.getState().unseen).toBe(0);
+		expect(seenAt("demo")).toBe(Date.now());
+		act(() => page.unmount());
+		expect(useReleasesSummary.getState().unseen).toBe(0);
+		// The period chosen counts too.
+		markSeen("demo", NOW - 40 * 86_400_000);
+		setReleasesPrefs({ days: 7 });
+		expect(useReleasesSummary.getState().unseen).toBe(4);
+	});
+});

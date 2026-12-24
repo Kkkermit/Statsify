@@ -8,7 +8,7 @@ import { closeImmersive, openImmersive, setWindowFullscreen, toggleWindowFullscr
 import { toggleLyrics } from "../lyrics/useLyricsToggle";
 
 /** "g" then one of these keys goes to that page. */
-const GO_TO: Record<string, string> = { o: "/", t: "/top", r: "/recent", i: "/insights", l: "/library", s: "/settings" };
+const GO_TO: Record<string, string> = { o: "/", t: "/top", r: "/recent", i: "/insights", l: "/library", n: "/releases", s: "/settings" };
 const GO_WINDOW_MS = 1200;
 /** Controls that Space presses or toggles: on these it works the control, not play/pause. */
 const SPACE_ACTIVATES = 'button, summary, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="tab"], [role="option"]';

@@ -32,6 +32,7 @@ const Recent = lazy(pages.recent);
 const StreamsPage = lazy(pages.streams);
 const Insights = lazy(pages.insights);
 const Library = lazy(pages.library);
+const ReleasesPage = lazy(pages.releases);
 const PlaylistPage = lazy(pages.playlist);
 const ArtistPage = lazy(pages.artist);
 const AlbumPage = lazy(pages.album);
@@ -74,6 +75,7 @@ const router = createBrowserRouter([
 					{ path: "streams", element: <StreamsPage /> },
 					{ path: "insights", element: <Insights /> },
 					{ path: "library", element: <Library /> },
+					{ path: "releases", element: <ReleasesPage /> },
 					{ path: "playlist/:id", element: <PlaylistPage /> },
 					{ path: "artist/:id", element: <ArtistPage /> },
 					{ path: "album/:id", element: <AlbumPage /> },
