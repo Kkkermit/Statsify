@@ -269,6 +269,19 @@ function updateQueue(currentUri: string, change: (upcoming: Track[]) => Track[])
 	queryClient.setQueriesData<Queue>({ predicate }, (old) => (old ? { upcoming: change(old.upcoming), currentUri } : old));
 }
 
+/**
+ * Show the device picked as the one playing in the cached list at once: opened again before Spotify
+ * has answered, the picker would still name the last one, and ignore a press to go back to it. The
+ * returned function takes it back.
+ */
+function markPicked(deviceId: string): () => void {
+	const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "devices";
+	const before = queryClient.getQueriesData<Device[]>({ predicate });
+	void queryClient.cancelQueries({ predicate });
+	queryClient.setQueriesData<Device[]>({ predicate }, (old) => old?.map((d) => ({ ...d, isActive: d.id === deviceId })));
+	return () => before.forEach(([key, list]) => queryClient.setQueryData(key, list));
+}
+
 function pickDevice(devices: Device[], preferredId: string | null): Device | undefined {
 	const usable = devices.filter((d) => d.id && !d.isRestricted);
 	return (
@@ -480,7 +493,9 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				if (gen !== generation || seq < lastAppliedPoll || startedAt < lastLocalChange || commandsOut > 0 || jumpingThroughQueue()) return;
 				if (state && pendingSeek && state.fetchedAt - pendingSeek.at < SEEK_SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
 					const expected = pendingSeek.ms + (state.isPlaying ? state.fetchedAt - pendingSeek.at : 0);
-					if (Math.abs(state.progressMs - expected) > 2_500) state.progressMs = Math.max(0, Math.round(expected));
+					// Past its end, the song has ended and plays again (repeat one, or queued twice): no old position.
+					const ended = expected >= (state.item?.durationMs ?? Number.POSITIVE_INFINITY);
+					if (!ended && Math.abs(state.progressMs - expected) > 2_500) state.progressMs = Math.max(0, Math.round(expected));
 					else pendingSeek = null;
 				}
 				lastAppliedPoll = seq;
@@ -640,6 +655,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const gen = generation;
 			lastLocalChange = Date.now();
 			const label = name ?? get().devices.find((d) => d.id === deviceId)?.name;
+			const undo = markPicked(deviceId);
 			try {
 				// Picked again since: that device it is.
 				if (!(await sending(gen, pressed("device"), () => api.transferPlayback(deviceId, playNow))) || gen !== generation) return false;
@@ -649,6 +665,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				scheduleRefresh(get);
 				return true;
 			} catch (err) {
+				if (gen === generation) undo();
 				// Picked from a list a moment old: the device has gone offline since.
 				if (err instanceof SpotifyError && err.code === "not_found" && gen === generation) {
 					lastLocalChange = 0;
