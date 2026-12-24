@@ -297,7 +297,9 @@ test.describe("the Layout settings", () => {
 		// With Alt and the arrows.
 		await page.keyboard.press("Alt+ArrowDown");
 		await expect.poll(statsLinks).toEqual(["/", "/", "/streams", "/top", "/recent", "/insights"]);
-		// By dragging a row: Insights above Top charts.
+		// By dragging a row: Insights above Top charts, with the list in the middle of the page first
+		// (near its bottom edge a row can sit under the player bar, which would take the press).
+		await stats.evaluate((list) => list.scrollIntoView({ block: "center" }));
 		const row = (name: string) => stats.locator(":scope > li").filter({ hasText: name });
 		const from = await box(row("Insights"));
 		const to = await box(row("Top charts"));

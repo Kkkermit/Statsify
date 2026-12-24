@@ -579,12 +579,20 @@ test.describe("1.3.0 and 1.4.0 side by side", () => {
 				if (!(await indexedDB.databases()).some((d) => d.name === "ss.releases")) return null;
 				return new Promise<unknown>((resolve) => {
 					const open = indexedDB.open("ss.releases");
+					// Deleted since it was listed: opening would make a new, empty one, there for good.
+					open.onupgradeneeded = () => open.transaction?.abort();
+					open.onerror = () => resolve(null);
 					open.onsuccess = () => {
-						const get = open.result.transaction("meta").objectStore("meta").get("account");
-						get.onsuccess = () => {
+						try {
+							const get = open.result.transaction("meta").objectStore("meta").get("account");
+							get.onsuccess = () => {
+								open.result.close();
+								resolve(get.result ?? null);
+							};
+						} catch {
 							open.result.close();
-							resolve(get.result);
-						};
+							resolve(null);
+						}
 					};
 				});
 			});
