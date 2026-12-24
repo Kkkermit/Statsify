@@ -103,7 +103,8 @@ export default function Setup() {
 			title: "Create a free Spotify app",
 			body: (
 				<>
-					Open the Spotify Developer Dashboard, sign in with your Spotify account and choose <strong className="text-fg">Create app</strong>. Any name works, for example “My Stats”.
+					Open the Spotify Developer Dashboard, sign in with your Spotify account and choose <strong className="text-fg">Create app</strong>. Any name works, for example “My Stats”. The account that creates it needs{" "}
+					<strong className="text-fg">Spotify Premium</strong>; if yours doesn't have it, someone with Premium can create the app and add you in step 3.
 					<div className="mt-3">
 						<Button variant="outline" size="sm" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SPOTIFY_DASHBOARD_URL)}>
 							Open the dashboard
@@ -131,7 +132,7 @@ export default function Setup() {
 			title: "Allow your account",
 			body: (
 				<>
-					New apps run in Development Mode. Under <strong className="text-fg">User Management</strong>, add the email of each Spotify account that will use the app (up to 5). The app owner needs Spotify Premium.
+					New apps run in Development Mode. Under <strong className="text-fg">User Management</strong>, add the email of each Spotify account that will use the app (up to 5).
 				</>
 			),
 		},

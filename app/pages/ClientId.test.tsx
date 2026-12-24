@@ -151,3 +151,12 @@ describe("changing the Client ID while signed out", () => {
 		expect(screen.getByRole("status")).toHaveTextContent("0123…cdef");
 	});
 });
+
+describe("the set-up steps", () => {
+	it("say in the first one, before the trip to Spotify, that creating an app needs Premium and what to do without it", () => {
+		renderApp("/setup");
+		const [first] = screen.getAllByRole("listitem");
+		expect(first).toHaveTextContent("Create a free Spotify app");
+		expect(first).toHaveTextContent(/needs Spotify Premium; if yours doesn't have it, someone with Premium can create the app and add you in step 3/);
+	});
+});
