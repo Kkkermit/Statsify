@@ -187,6 +187,17 @@ test("a preview and the full-screen player left open don't carry over into the n
 	await expect(preview).toHaveCount(0);
 });
 
+test("desktop: the tray stops naming the last account's song once it's signed out", async ({ page }) => {
+	const desktop = await fakeDesktop(page);
+	await mockSpotify(page);
+	await page.goto("/");
+	const tooltip = async () => ((await desktop.calls()).filter((c) => c.cmd === "set_tray_tooltip").at(-1)?.args as { text: string } | undefined)?.text;
+	await expect.poll(tooltip).toBe("Track 1 · Artist 1");
+	await page.getByRole("button", { name: "Sign out" }).first().click();
+	await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
+	await expect.poll(tooltip).toBe("Statsify");
+});
+
 test("two tabs: a sign-in as someone else in one closes the other's song details", async ({ context }) => {
 	const a = await context.newPage();
 	const b = await context.newPage();
