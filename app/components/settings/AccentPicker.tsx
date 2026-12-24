@@ -1,16 +1,18 @@
 import { Check, Pipette } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "../../lib/cn";
 import { useMediaQuery } from "../../lib/hooks";
 import { ACCENT_PRESETS, accentColor, accentTokens, hexToRgb, hslToRgb, normalizeHex, rgbToHex, rgbToHsl, type AccentId } from "../../settings/accent";
 import { resolveTheme } from "../../settings/apply";
+import { useColors } from "../../settings/colors";
 import { useSettings } from "../../settings/store";
 
-const SWATCH = "grid size-10 place-items-center rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
-const RAINBOW = "conic-gradient(from 90deg, #ff6b6b, #fcd34d, #7ed957, #34d399, #4dabf7, #a78bfa, #f472b6, #ff6b6b)";
+export const SWATCH = "grid size-10 place-items-center rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
+export const RAINBOW = "conic-gradient(from 90deg, #ff6b6b, #fcd34d, #7ed957, #34d399, #4dabf7, #a78bfa, #f472b6, #ff6b6b)";
 
-/** Your own colour: the system colour picker, a hue slider, and hex or RGB values. */
-function CustomColour({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+/** Your own colour: the system colour picker, a hue slider, and hex or RGB values. `label` names the group of fields. */
+export function CustomColour({ value, onChange, label }: { value: string; onChange: (hex: string) => void; label: string }) {
+	const id = useId();
 	const rgb = hexToRgb(value);
 	const [h, s, l] = rgbToHsl(rgb);
 	// What's typed in the hex box while it's being edited (a half-typed colour isn't applied).
@@ -36,7 +38,7 @@ function CustomColour({ value, onChange }: { value: string; onChange: (hex: stri
 	const hexInvalid = hexDraft !== null && !/^#?[0-9a-f]{0,6}$/i.test(hexDraft.trim());
 
 	return (
-		<div className="mt-4 grid gap-4 rounded-xl border border-line bg-[var(--card-2)] p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+		<div role="group" aria-label={label} className="mt-4 grid gap-4 rounded-xl border border-line bg-[var(--card-2)] p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
 			<label className="group relative grid size-16 cursor-pointer place-items-center rounded-2xl shadow-card ring-1 ring-line-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-text" style={{ background: value }} data-tip="Open the colour picker">
 				<Pipette aria-hidden className="size-5 opacity-0 drop-shadow transition-opacity group-hover:opacity-90" style={{ color: l > 0.6 ? "#0a0a0a" : "#ffffff" }} />
 				<input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Colour picker" className="absolute inset-0 size-full cursor-pointer opacity-0" />
@@ -44,12 +46,12 @@ function CustomColour({ value, onChange }: { value: string; onChange: (hex: stri
 			<div className="@container min-w-0 space-y-3">
 				<div>
 					<div className="mb-1.5 flex items-baseline justify-between text-sm">
-						<label htmlFor="accent-hue" className="font-medium">
+						<label htmlFor={`${id}-hue`} className="font-medium">
 							Hue
 						</label>
 						<span className="text-muted tabular-nums">{Math.round(h)}°</span>
 					</div>
-					<input id="accent-hue" type="range" min={0} max={359} step={1} value={Math.round(h)} onChange={(e) => setHue(Number(e.target.value))} className="hue-range w-full" aria-valuetext={`${Math.round(h)} degrees`} />
+					<input id={`${id}-hue`} type="range" min={0} max={359} step={1} value={Math.round(h)} onChange={(e) => setHue(Number(e.target.value))} className="hue-range w-full" aria-valuetext={`${Math.round(h)} degrees`} />
 				</div>
 				{/* Hex on a row of its own where four fields would cut "255" short (a 320 px phone). */}
 				<div className="grid max-w-sm grid-cols-3 items-end gap-2 @3xs:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
@@ -60,7 +62,7 @@ function CustomColour({ value, onChange }: { value: string; onChange: (hex: stri
 							maxLength={7}
 							spellCheck={false}
 							aria-invalid={hexInvalid || undefined}
-							aria-describedby={hexInvalid ? "accent-hex-error" : undefined}
+							aria-describedby={hexInvalid ? `${id}-hex-error` : undefined}
 							onChange={(e) => {
 								setHexDraft(e.target.value);
 								const hex = normalizeHex(e.target.value);
@@ -78,7 +80,7 @@ function CustomColour({ value, onChange }: { value: string; onChange: (hex: stri
 					))}
 				</div>
 				{hexInvalid ? (
-					<p id="accent-hex-error" className="text-xs text-danger">
+					<p id={`${id}-hex-error`} className="text-xs text-danger">
 						A hex colour is # and six of <span className="whitespace-nowrap">0–9</span> and <span className="whitespace-nowrap">A–F</span>, like #7ED957.
 					</p>
 				) : null}
@@ -93,6 +95,7 @@ export function AccentPicker() {
 	const custom = useSettings((s) => s.accentColor);
 	const themeId = useSettings((s) => s.theme);
 	const set = useSettings((s) => s.set);
+	const fromAlbum = useColors((c) => c.accentFrom === "album");
 	const prefersLight = useMediaQuery("(prefers-color-scheme: light)");
 	const theme = resolveTheme(themeId, prefersLight);
 	const groupRef = useRef<HTMLDivElement>(null);
@@ -117,7 +120,11 @@ export function AccentPicker() {
 			<p className="font-medium" id="accent-label">
 				Accent colour
 			</p>
-			<p className="mt-0.5 text-sm text-muted">Buttons, highlights, charts and heatmaps. Pick one, or make your own.</p>
+			<p className="mt-0.5 text-sm text-muted">
+				{fromAlbum && theme !== "contrast"
+					? "Yours, for when nothing is playing or a cover has no colour: the album's colours lead (Accent from, below)."
+					: "Buttons, highlights, charts and heatmaps. Pick one, or make your own."}
+			</p>
 			<div ref={groupRef} role="radiogroup" aria-labelledby="accent-label" onKeyDown={onKeyDown} className="mt-3 flex flex-wrap gap-1.5">
 				{options.map((o) => {
 					const selected = accent === o.id;
@@ -143,7 +150,7 @@ export function AccentPicker() {
 					);
 				})}
 			</div>
-			{accent === "custom" ? <CustomColour value={custom} onChange={(hex) => set("accentColor", hex)} /> : null}
+			{accent === "custom" ? <CustomColour label="Custom accent colour" value={custom} onChange={(hex) => set("accentColor", hex)} /> : null}
 			{adjusted ? (
 				<p className="mt-2 flex items-center gap-2 text-xs text-muted">
 					<span aria-hidden className="size-3 rounded-full" style={{ background: shown }} />

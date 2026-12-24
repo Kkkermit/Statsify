@@ -29,12 +29,20 @@
 					r.style.setProperty("--bg-alpha", String(Number((1 - l).toFixed(3))));
 					r.style.setProperty("--surface-alpha", String(Number((1 - l * 0.55).toFixed(3))));
 				}
-				// The accent colours worked out last time (settings/accent.ts), if the theme still matches.
+				// The colours worked out last time (settings/apply.ts: the accent, and the background tint
+				// while one is on), if the theme still matches. Only these exact names and plain colours:
+				// never --bg-alpha (see-through comes from the settings above), never url() or anything else.
 				var a = JSON.parse(localStorage.getItem("ss.accentVars") || "null");
-				if (a && a.theme === t && a.vars) {
+				if (a && a.theme === t && a.vars && typeof a.vars === "object") {
+					var tint = false;
+					try {
+						var c = JSON.parse(localStorage.getItem("ss.colors") || "{}").state || {};
+						tint = t !== "contrast" && (c.tint === "choice" || c.tint === "album");
+					} catch (e) {}
 					for (var k in a.vars) {
 						var v = a.vars[k];
-						if (/^--(accent|chart|heat)[a-z0-9-]*$/.test(k) && /^(#[0-9a-f]{6}|rgb\([0-9 .\/]+\))$/.test(v)) r.style.setProperty(k, v);
+						var ok = /^--(accent(-hover|-ink|-text|-glow|-soft)?|chart-(1|ink)|heat-[1-5])$/.test(k) || (tint && /^--(bg|surface-[123]|border(-strong)?|tip-(bg|key))$/.test(k));
+						if (ok && typeof v === "string" && /^(#[0-9a-f]{6}|rgb\([0-9 .\/]+\))$/.test(v)) r.style.setProperty(k, v);
 					}
 				}
 			} catch (e) {}

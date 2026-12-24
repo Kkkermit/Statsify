@@ -7,6 +7,7 @@ import { appInfo, IS_DESKTOP, openExternal } from "../../lib/platform";
 import { clearLibraryCache } from "../../library/keptLists";
 import { clearLyricsCache } from "../../lyrics/cache";
 import { clearArtCache } from "../../media/art";
+import { useColors } from "../../settings/colors";
 import { useSettings } from "../../settings/store";
 import { clientId as activeClientId, signOut, useAuth } from "../../spotify/auth";
 import { queryClient, useMe } from "../../spotify/queries";
@@ -216,8 +217,16 @@ export function AboutSettings() {
 					Clear cache
 				</Button>
 			</SettingRow>
-			<SettingRow label="Reset appearance" description="Back to Midnight with the green accent.">
-				<Button variant="outline" size="sm" icon={<RotateCcw aria-hidden className="size-4" />} onClick={() => reset()}>
+			<SettingRow label="Reset appearance" description="Back to Midnight with the green accent, and no tint.">
+				<Button
+					variant="outline"
+					size="sm"
+					icon={<RotateCcw aria-hidden className="size-4" />}
+					onClick={() => {
+						reset();
+						useColors.getState().reset();
+					}}
+				>
 					Reset
 				</Button>
 			</SettingRow>

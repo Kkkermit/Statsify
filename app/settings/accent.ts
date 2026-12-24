@@ -69,7 +69,7 @@ export function hslToRgb([h, s, l]: [number, number, number]): Rgb {
 }
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const toGamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+export const toGamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 
 /** WCAG relative luminance. */
 function luminance(rgb: Rgb): number {
@@ -83,9 +83,10 @@ export function contrast(a: Rgb, b: Rgb): number {
 	return (hi + 0.05) / (lo + 0.05);
 }
 
-type Lab = [number, number, number];
+/** OKLab: lightness 0..1, then the a and b axes. */
+export type Lab = [number, number, number];
 
-function rgbToOklab(rgb: Rgb): Lab {
+export function rgbToOklab(rgb: Rgb): Lab {
 	const [r, g, b] = rgb.map(toLinear);
 	const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
 	const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
@@ -93,14 +94,15 @@ function rgbToOklab(rgb: Rgb): Lab {
 	return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
 
-function oklabToLinear([L, a, b]: Lab): Rgb {
+/** OKLab to linear-light sRGB (out of gamut, channels fall outside 0..1). */
+export function oklabToLinear([L, a, b]: Lab): Rgb {
 	const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
 	const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
 	const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
 	return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
 }
 
-const inGamut = (lin: Rgb) => lin.every((c) => c >= -1e-4 && c <= 1 + 1e-4);
+export const inGamut = (lin: Rgb) => lin.every((c) => c >= -1e-4 && c <= 1 + 1e-4);
 
 /** The colour at OKLCH lightness L (0..1), same hue; chroma is reduced if needed to stay in sRGB. */
 function withLightness(rgb: Rgb, L: number): Rgb {
@@ -161,8 +163,14 @@ const snap = (c: Rgb): Rgb => c.map((v) => Math.round(Math.min(1, Math.max(0, v)
 
 export type ResolvedTheme = "midnight" | "oled" | "forest" | "light" | "contrast";
 
+/** A theme's canvas and its three surfaces, as #rrggbb. */
+export interface SurfaceTable {
+	bg: string;
+	surfaces: [string, string, string];
+}
+
 /** Each theme's canvas and surfaces (keep in step with the themes in index.css). */
-const SURFACES: Record<ResolvedTheme, { bg: string; surfaces: [string, string, string] }> = {
+export const SURFACES: Record<ResolvedTheme, SurfaceTable> = {
 	midnight: { bg: "#070707", surfaces: ["#121212", "#1c1c1c", "#262626"] },
 	oled: { bg: "#000000", surfaces: ["#0b0b0b", "#151515", "#1f1f1f"] },
 	forest: { bg: "#08120b", surfaces: ["#0f1c13", "#162619", "#1e3222"] },
@@ -186,10 +194,13 @@ function inkFor(fill: Rgb): Rgb {
 	return contrast(BLACK, fill) >= contrast(WHITE, fill) ? BLACK : WHITE;
 }
 
-/** The accent-coloured CSS custom properties for a colour on a theme. */
-export function accentTokens(hex: string, theme: ResolvedTheme): Record<string, string> {
+/**
+ * The accent-coloured CSS custom properties for a colour on a theme, checked against `table`: the
+ * theme's own surfaces, or the tinted ones when the background is tinted (tint.ts).
+ */
+export function accentTokens(hex: string, theme: ResolvedTheme, table: SurfaceTable = SURFACES[theme]): Record<string, string> {
 	const base = hexToRgb(hex);
-	const { bg: bgHex, surfaces: surfaceHex } = SURFACES[theme];
+	const { bg: bgHex, surfaces: surfaceHex } = table;
 	const bg = hexToRgb(bgHex);
 	const surfaces = surfaceHex.map(hexToRgb);
 	const all = [bg, ...surfaces];
