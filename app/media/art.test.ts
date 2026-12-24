@@ -165,6 +165,35 @@ describe("lookups waiting their turn", () => {
 		expect(api.getTrack).toHaveBeenCalledTimes(3);
 	});
 
+	it("don't keep the next session's lookups waiting behind the last session's", async () => {
+		const { rows } = await fourRows();
+		await switchAccounts(rows);
+		resetArtSession();
+		// The last session's three lookups are still out; the next session's row asks at once.
+		row(ids[3]);
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
+		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3]);
+	});
+
+	it("answered after their session ended, don't fill in the next session's pictures", async () => {
+		const answers: ((track: Track) => void)[] = [];
+		vi.mocked(api.getTrack).mockImplementation(() => new Promise<Track>((resolve) => answers.push(resolve)));
+		const rows = ids.slice(0, 3).map(row);
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(3));
+		await switchAccounts(rows);
+		resetArtSession();
+		// The next session's row for a picture the last session is still waiting for.
+		const next = row(ids[0]);
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
+		const old = { album: { images: [{ url: "https://i.scdn.co/image/old", width: 640, height: 640 }] }, artists: [] };
+		answers[0](old as unknown as Track);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		// Its own answer is still to come: the last session's says nothing about this one.
+		expect(next.result.current).toBeUndefined();
+		answers[3]({ ...old, album: { images: [{ url: "https://i.scdn.co/image/new", width: 640, height: 640 }] } } as unknown as Track);
+		await waitFor(() => expect(next.result.current?.[0]?.url).toBe("https://i.scdn.co/image/new"));
+	});
+
 	it("don't hold up the same picture for the next session's rows", async () => {
 		const { rows, answer } = await fourRows();
 		await switchAccounts(rows);

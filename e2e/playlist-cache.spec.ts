@@ -520,6 +520,27 @@ test.describe("kept playlists", () => {
 		expect(await keptLists(page)).toContain("me:playlist:playlist1");
 	});
 
+	test("desktop: a saved copy that answers late keeps what its sign-in kept", async ({ page }) => {
+		const desktop = await fakeDesktop(page);
+		await mockSpotify(page);
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		await expect.poll(() => Boolean(desktop.savedState.get("ss.auth"))).toBe(true);
+		// Windows ended the app and the WebView lost its storage. At the next start the shell's copy
+		// answers late (a slow disk at boot): the app is on screen signed out until it does.
+		await desktop.setFault("state_load", { delayMs: 8_000, times: 1 });
+		await page.route("**/__statsify-closed", (route) =>
+			route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
+		);
+		await page.goto("/__statsify-closed");
+		await page.evaluate(() => localStorage.clear());
+		await page.goto("/");
+		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
+		// Then the copy puts the sign-in back: the same account, with what it kept.
+		await expect(page.getByRole("link", { name: "Library" }).first()).toBeVisible({ timeout: 15_000 });
+		await page.waitForTimeout(500);
+		expect(await keptLists(page)).toContain("me:playlist:playlist1");
+	});
+
 	test("the playlist grid opens at once after a restart", async ({ page }) => {
 		await mockSpotify(page, { playlistSizes: Array.from({ length: 120 }, (_, i) => 5 + (i % 30)) });
 		await page.goto("/library");

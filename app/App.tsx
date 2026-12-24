@@ -19,7 +19,7 @@ import { usePlayer } from "./player/store";
 import { stopWebPlayer } from "./player/webPlayer";
 import { useApplySettings, useReducedMotion, useZoomShortcuts } from "./settings/apply";
 import { useWindowFullscreenSync } from "./visuals/fullscreen";
-import { useAuth } from "./spotify/auth";
+import { hasStoredSignIn, useAuth } from "./spotify/auth";
 import { queryClient } from "./spotify/queries";
 
 // Loaders shared with prefetching (routes.ts): a page fetched on hover or while idle is ready here.
@@ -98,12 +98,13 @@ function useSessionBoundary() {
 	const session = useAuth((s) => s.session);
 	// A sign-out this app never saw (made in another version, or one only the desktop's saved copy
 	// holds) left the account's kept lists behind: once the saved state is in, a start without a
-	// sign-in keeps none.
+	// sign-in keeps none. A saved copy that answered after the app went on screen signed out may
+	// have just put the sign-in back, which the app takes only after this hears the copy is in.
 	useEffect(() => {
 		let live = true;
 		void whenKeptRead(20_000).then(() => {
 			const now = useAuth.getState().status;
-			if (live && keptRead() && (now === "signed-out" || now === "demo")) void clearLibraryCacheIfAny();
+			if (live && keptRead() && (now === "signed-out" || now === "demo") && !hasStoredSignIn()) void clearLibraryCacheIfAny();
 		});
 		return () => {
 			live = false;

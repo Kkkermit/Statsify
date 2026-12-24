@@ -142,6 +142,14 @@ function storedSession(): Pick<AuthStore, "status" | "tokens"> {
 
 const sameLogin = (a: Tokens, b: Tokens) => (a.login ?? "") === (b.login ?? "");
 
+/**
+ * Whether storage holds a sign-in: the session the app is on, or (desktop) the one a saved copy
+ * that answered late has just put back, which the app takes a moment later.
+ */
+export function hasStoredSignIn(): boolean {
+	return storedSession().status === "signed-in";
+}
+
 export const useAuth = create<AuthStore>()((set) => ({
 	...storedSession(),
 	error: null,
