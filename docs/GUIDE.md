@@ -256,7 +256,8 @@ goes to it. Statsify only ever creates private playlists.
 Press <kbd>L</kbd> (or the microphone button in the player bar) to open the playing song's lyrics,
 and again to go back. They're also on the **Now playing** page and in the full-screen player. Synced lyrics light up word by word as they're sung (using real word timing when the song
 has it; otherwise words are spread across each line) and scroll by themselves. Click a line to jump
-there.
+there. On the Lyrics page, scrolling by hand or moving to a line with <kbd>Tab</kbd> stops the
+scrolling, so the line you're on stays put; **Back to current line** picks it up again.
 
 - **Timing:** if a song's lyrics run early or late, nudge them with **−** / **+** next to the
   lyrics, 0.1 s at a time: that's saved for that song only, and the button between them resets it.

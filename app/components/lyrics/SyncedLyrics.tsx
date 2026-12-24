@@ -131,6 +131,8 @@ export function SyncedLyrics({
 	const stopFollowing = useCallback(() => {
 		if (full) setFollowing(false);
 	}, [full]);
+	/** When a pointer last went down in the view: a line it focuses is being played, not browsed. */
+	const pressedAt = useRef(0);
 	const seek = useCallback(
 		(ms: number) => {
 			setFollowing(true);
@@ -163,8 +165,14 @@ export function SyncedLyrics({
 					if (e.target === e.currentTarget && SCROLL_KEYS.has(e.key)) stopFollowing();
 				}}
 				onPointerDown={(e) => {
+					pressedAt.current = Date.now();
 					// A press on the scroller itself (not a line) is the scrollbar.
 					if (e.target === e.currentTarget) stopFollowing();
+				}}
+				// A line reached with the keyboard: following would pull it out of view as the next line
+				// starts, under the user's focus. The view stays put, as when scrolled by hand.
+				onFocus={(e) => {
+					if (e.target !== e.currentTarget && Date.now() - pressedAt.current > 500) stopFollowing();
 				}}
 				className={cn(
 					"relative h-full",

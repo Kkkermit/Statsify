@@ -142,6 +142,19 @@ test.describe("lyrics", () => {
 		await expect(page.locator("header").getByText("Synced", { exact: true })).toBeVisible();
 	});
 
+	test("a line reached with the keyboard stays where it is, while a click on one plays it", async ({ page }) => {
+		await mockSpotify(page, { lyrics: "line" });
+		await page.goto("/lyrics");
+		await expect(activeLine(page)).toHaveText("Sing it from the top");
+		// Tab to a line: the view no longer jumps back to the line being sung under the focus.
+		await page.getByRole("region", { name: "Lyrics" }).focus();
+		await page.keyboard.press("Tab");
+		await expect(page.getByRole("button", { name: "Back to current line" })).toBeVisible();
+		// A click on a line plays from there, and following carries on.
+		await page.getByRole("button", { name: "And a third to follow" }).click();
+		await expect(page.getByRole("button", { name: "Back to current line" })).toBeHidden();
+	});
+
 	test("scrolling away stops following until you come back", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "line" });
 		await page.goto("/lyrics");
