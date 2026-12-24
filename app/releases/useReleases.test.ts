@@ -2,6 +2,9 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { enterDemo, signOut } from "../spotify/auth";
 import { DEFAULT_RELEASES, setReleasesPrefs } from "../settings/pageOptions";
+import { SpotifyError } from "../spotify/client";
+import * as endpoints from "../spotify/releaseEndpoints";
+import { BREAKS_MS } from "./scan";
 import { markSeen, seenAt } from "./seen";
 import { useReleasesSummary } from "./summary";
 import {
@@ -61,6 +64,58 @@ describe("New releases in the demo", () => {
 		vi.setSystemTime((view().checkNowAt ?? 0) + CHECK_NOW_COOLDOWN);
 		expect(await refreshReleases("demo", "now")).toBe("started");
 		await finish();
+	});
+
+	describe("when Spotify asks to slow down", () => {
+		const refuseOnce = () =>
+			vi
+				.spyOn(endpoints, "getArtistLatest")
+				.mockRejectedValueOnce(new SpotifyError("Too many", 429, "rate_limited", 1));
+		afterEach(() => vi.restoreAllMocks());
+
+		it("ends the check, says when it carries on, and carries on by itself then", async () => {
+			const latest = refuseOnce();
+			await refreshReleases("demo");
+			await finish();
+			expect(latest).toHaveBeenCalledTimes(1);
+			expect(view()).toMatchObject({ unfinished: true, resumeAt: expect.any(Number) as number, stopped: null });
+			// Coming back to the window, again and again, asks nothing.
+			for (let i = 0; i < 4; i++) {
+				expect(await refreshReleases("demo")).toBe("fresh");
+				await vi.advanceTimersByTimeAsync(60_000);
+			}
+			expect(latest).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(BREAKS_MS[0]);
+			await finish();
+			expect(view()).toMatchObject({ unfinished: false, resumeAt: null, pausedUntil: null });
+			expect(view().checked).toBe(view().artists);
+		});
+
+		it("lets Check now carry on sooner, but not before Spotify's own wait is over", async () => {
+			refuseOnce();
+			await refreshReleases("demo");
+			await finish();
+			expect(await refreshReleases("demo", "now")).toBe("paused");
+			vi.setSystemTime(view().pausedUntil ?? 0);
+			expect(await refreshReleases("demo", "now")).toBe("started");
+			await finish();
+			expect(view()).toMatchObject({ unfinished: false, resumeAt: null });
+			// It finished that check rather than start another, so it didn't use up Check now.
+			expect(view().checkNowAt).toBeNull();
+		});
+
+		it("carries on by itself only while the page is open once Check once a day is off", async () => {
+			const latest = refuseOnce();
+			setReleasesPrefs({ background: false });
+			await refreshReleases("demo");
+			await finish();
+			await vi.advanceTimersByTimeAsync(BREAKS_MS[0] + 60_000);
+			expect(latest).toHaveBeenCalledTimes(1);
+			const page = renderHook(() => useSeenSince("demo"));
+			expect(await refreshReleases("demo")).toBe("started");
+			await finish();
+			act(() => page.unmount());
+		});
 	});
 
 	it("leaves Check now for later while another tab is checking", async () => {

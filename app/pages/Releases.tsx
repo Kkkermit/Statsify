@@ -8,11 +8,17 @@ import { Button } from "../components/ui/Button";
 import { Segmented, Select, Switch } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
-import { formatRelative, pluralize } from "../lib/format";
+import { formatRelative, formatWhen, pluralize } from "../lib/format";
 import { useNow } from "../lib/hooks";
 import { announce, toast } from "../lib/notify";
 import { groupByWeek, visibleReleases } from "../releases/releases";
-import { CHECK_NOW_COOLDOWN, refreshReleases, useReleases, useSeenSince } from "../releases/useReleases";
+import {
+	CHECK_NOW_COOLDOWN,
+	refreshReleases,
+	useReleases,
+	useReleasesView,
+	useSeenSince,
+} from "../releases/useReleases";
 import { useAuth } from "../spotify/auth";
 import { useMe } from "../spotify/queries";
 import type { ReleasesPrefs } from "../settings/layout";
@@ -53,34 +59,40 @@ export default function Releases() {
 	// A check someone asked for says how it went when it's done.
 	const asked = useRef(false);
 	const checking = view.progress !== null;
+	const cutShort = Boolean(view.resumeAt || view.cappedUntil || view.stopped || view.error);
 	useEffect(() => {
 		if (checking || !asked.current) return;
 		asked.current = false;
+		// ReleasesStatus says why.
+		if (cutShort) return;
 		announce(
 			shown.length
 				? `Done: ${pluralize(shown.length, "release")} in the ${PERIOD_LABELS[days].toLowerCase()}`
 				: "Done: nothing new",
 		);
-	}, [checking, shown.length, days]);
+	}, [checking, cutShort, shown.length, days]);
 
-	const checkNow = async () => {
+	const check = async (mode: "now" | "retry") => {
 		if (!account) return;
-		const result = await refreshReleases(account, "now");
+		const result = await refreshReleases(account, mode);
+		const { pausedUntil, checkNowAt } = useReleasesView.getState();
 		if (result === "started") {
 			asked.current = true;
 			announce("Checking for new releases");
 		} else if (result === "elsewhere") {
 			toast("Another tab is already checking for new releases");
-		} else if (result === "cooldown" && view.checkNowAt) {
-			const minutes = Math.max(1, Math.ceil((view.checkNowAt + CHECK_NOW_COOLDOWN - Date.now()) / 60_000));
-			toast(`Checked ${formatRelative(view.checkNowAt)}`, {
+		} else if (result === "paused" && pausedUntil) {
+			toast("Spotify asked Statsify to slow down", {
+				description: `You can check again ${formatWhen(pausedUntil)}.`,
+			});
+		} else if (result === "cooldown" && checkNowAt) {
+			const minutes = Math.max(1, Math.ceil((checkNowAt + CHECK_NOW_COOLDOWN - Date.now()) / 60_000));
+			toast(`Checked ${formatRelative(checkNowAt)}`, {
 				description: `Statsify can check again in ${pluralize(minutes, "minute")}, to stay within Spotify's limits.`,
 			});
 		}
 	};
-	const retry = () => {
-		if (account) void refreshReleases(account);
-	};
+	const retry = () => void check("retry");
 
 	let body;
 	if (!account && signedIn && me.isError) {
@@ -92,6 +104,12 @@ export default function Releases() {
 	} else if (!groups.length) {
 		body = checking ? (
 			<CardViewSkeleton options={cards} />
+		) : view.unfinished ? (
+			<EmptyState icon={<Sparkles />} title="Nothing new so far">
+				{view.checked === 0
+					? "None of your artists has been checked yet."
+					: `Statsify has checked ${view.checked} of your ${pluralize(view.artists, "artist")} so far.`}
+			</EmptyState>
 		) : view.artists === 0 ? (
 			<EmptyState icon={<Disc3 />} title="No artists to check yet">
 				New releases come from the artists in your playlists, the artists you follow and your top artists. Add songs to
@@ -156,7 +174,7 @@ export default function Releases() {
 							aria-disabled={checking || undefined}
 							className="aria-disabled:cursor-wait aria-disabled:opacity-50"
 							onClick={() => {
-								if (!checking) void checkNow();
+								if (!checking) void check("now");
 							}}
 						>
 							{checking ? "Checking…" : "Check now"}
@@ -185,7 +203,7 @@ export default function Releases() {
 			<div className="card mt-12 px-5">
 				<Switch
 					label="Check once a day"
-					description="While Statsify is open, it looks for new releases once a day, one request a second, so the rest of the app stays quick."
+					description="While Statsify is open, it looks for new releases once a day, one request at a time, so the rest of the app stays quick. Check now looks straight away."
 					checked={background}
 					onChange={(value) => setReleasesPrefs({ background: value })}
 				/>

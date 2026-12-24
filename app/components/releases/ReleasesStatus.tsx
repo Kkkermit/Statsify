@@ -1,30 +1,22 @@
 import { CircleAlert, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { errorMessage } from "../../lib/errors";
-import { formatDate, formatRelative, formatTime, pluralize } from "../../lib/format";
+import { formatRelative, formatWhen, pluralize } from "../../lib/format";
 import { announce } from "../../lib/notify";
 import type { ReleasesView } from "../../releases/useReleases";
 import { Button } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
-
-/** "at 3:42 PM", "tomorrow at 9:15 AM", or further off "on Saturday, 9:15 AM". */
-function when(t: number, now: number): string {
-	const day = (x: number) => new Date(x).toDateString();
-	if (day(t) === day(now)) return `at ${formatTime(t)}`;
-	if (day(t) === day(new Date(now).setDate(new Date(now).getDate() + 1))) return `tomorrow at ${formatTime(t)}`;
-	return `on ${formatDate(t, { weekday: "long", hour: "numeric", minute: "2-digit" })}`;
-}
 
 /**
  * How far the check has got: how many artists were checked and when, the scan's progress, and
  * why it waits or stopped (Spotify asking to slow down, the day's allowance, failures).
  */
 export function ReleasesStatus({ view, now, onRetry }: { view: ReleasesView; now: number; onRetry: () => void }) {
-	const paused = view.pausedUntil
-		? `Spotify asked Statsify to slow down, so checking carries on ${when(view.pausedUntil, now)}.`
+	const paused = view.resumeAt
+		? `Spotify asked Statsify to slow down, so checking carries on ${formatWhen(view.resumeAt, now)}. What it has found so far is kept.`
 		: null;
 	const capped = view.cappedUntil
-		? `Statsify has asked Spotify all it will today, to leave your Spotify limits to the rest of the app. Checking carries on ${when(view.cappedUntil, now)}.`
+		? `Statsify has asked Spotify all it will today, to leave your Spotify limits to the rest of the app. Checking carries on ${formatWhen(view.cappedUntil, now)}.`
 		: null;
 	const stopped = view.stopped && !view.progress ? `Checking stopped. ${errorMessage(view.stopped).title}.` : null;
 	const failed =
@@ -68,11 +60,7 @@ export function ReleasesStatus({ view, now, onRetry }: { view: ReleasesView; now
 			) : checked ? (
 				<p className="text-sm text-muted">{checked}</p>
 			) : null}
-			{paused ? (
-				<Notice tone="warning" icon={<CircleAlert />}>
-					{paused}
-				</Notice>
-			) : null}
+			{paused ? <Notice icon={<CircleAlert />}>{paused}</Notice> : null}
 			{capped ? <Notice icon={<CircleAlert />}>{capped}</Notice> : null}
 			{failed ? (
 				<Notice tone="warning" icon={<CircleAlert />}>

@@ -231,14 +231,17 @@ you last looked are marked **New**.
 - **How it checks:** Spotify has no "new from my artists" list for apps, so Statsify asks for each
   artist's latest releases itself: up to 150 artists, most played first, one request a second, and
   only while Statsify is on screen, so the rest of the app stays quick and your Spotify limits
-  aren't spent. The first check takes a few minutes (results show as they come); after that each
-  artist is checked again once a day, and at most 600 requests a day. The line under the filters
-  says how many artists were checked and when.
-- **Check now** checks every artist again, at most every 15 minutes.
+  aren't spent. The first check takes a few minutes (results show as they come); after that it
+  checks once a day, with at most 600 requests a day. What it found is kept, so the page opens with
+  it straight away. The line under the filters says how many artists were checked and when.
+- **Check now** checks every artist again, at most every 15 minutes, or finishes a check that was
+  cut short.
 - **Check once a day:** while Statsify is open, it checks once a day by itself, a couple of minutes
   after it starts, once you've opened New releases. Turn it off at the bottom of the page.
-- **If Spotify asks Statsify to slow down**, it waits at least a minute (longer if Spotify says so)
-  and says when it carries on. Artists that couldn't be checked are listed with **Try again**.
+- **If Spotify asks Statsify to slow down**, it takes a break and says when it carries on with the
+  artists left: after 5 minutes, then 30 minutes, then 2 hours (longer if Spotify says so), and
+  after that the next day. **Check now** carries on sooner. If artists couldn't be checked, it says
+  how many, with **Try again**.
 - What it found is kept on your device, for your account only, and removed when you sign out,
   erase this device's data or use **Settings → Data & about → Clear cache**.
 

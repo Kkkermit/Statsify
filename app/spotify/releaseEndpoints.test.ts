@@ -66,7 +66,7 @@ describe("a request Spotify fails to answer", () => {
 			const o = options();
 			const latest = getArtistLatest("a1", o);
 			await vi.advanceTimersByTimeAsync(10_000);
-			expect((await latest).map((a) => a.id)).toEqual(["si1"]);
+			expect((await latest).albums.map((a) => a.id)).toEqual(["si1"]);
 			expect(asked).toHaveLength(3);
 			expect(o.turns).toBe(3);
 		} finally {
@@ -80,7 +80,8 @@ describe("an artist's latest releases", () => {
 		const asked = answer(() => json({ items: [raw("al1", "album"), raw("si1", "single")], total: 30, next: "…" }));
 		const o = options();
 		const latest = await getArtistLatest("a1", o);
-		expect(latest.map((a) => [a.id, a.group, a.totalTracks])).toEqual([
+		expect(latest.total).toBe(30);
+		expect(latest.albums.map((a) => [a.id, a.group, a.totalTracks])).toEqual([
 			["al1", "album", 3],
 			["si1", "single", 3],
 		]);
@@ -96,12 +97,26 @@ describe("an artist's latest releases", () => {
 		);
 		const o = options();
 		const latest = await getArtistLatest("a1", o);
-		expect(latest).toHaveLength(11);
+		expect(latest.albums).toHaveLength(11);
 		expect(asked).toEqual([
 			"/artists/a1/albums?include_groups=album%2Csingle&limit=10",
 			"/artists/a1/albums?include_groups=single&limit=10",
 		]);
 		expect(o.turns).toBe(2);
+	});
+
+	it("asks for singles only when there are more or fewer releases than last time", async () => {
+		let total = 14;
+		const asked = answer((_path, params) =>
+			params.get("include_groups") === "single"
+				? json({ items: [raw("si1", "single")], total: 4 })
+				: json({ items: Array.from({ length: 10 }, (_, i) => raw(`al${i}`, "album")), total }),
+		);
+		expect((await getArtistLatest("a1", options(), 14)).albums).toHaveLength(10);
+		expect(asked).toHaveLength(1);
+		total = 15;
+		expect(await getArtistLatest("a1", options(), 14)).toMatchObject({ total: 15 });
+		expect(asked).toHaveLength(3);
 	});
 
 	it("doesn't ask again when the page is all there is", async () => {

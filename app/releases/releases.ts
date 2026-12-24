@@ -54,6 +54,12 @@ export function releaseDay(date: string): { day: number; precision: "day" | "mon
 	return { day: d.getTime(), precision: m[3] ? "day" : "month" };
 }
 
+/** Whether Spotify lists it before its day has come here: New Zealand's Friday starts on our Thursday. */
+export function isAhead(album: ArtistAlbum, now: number): boolean {
+	const when = album.releaseDate ? releaseDay(album.releaseDate) : null;
+	return when !== null && when.day > startOfDay(now);
+}
+
 /** Spotify calls an EP a single; anything else (compilations) isn't a new release. */
 function kindOf(album: ArtistAlbum): ReleaseKind | null {
 	if (album.group === "compilation" || album.group === "appears_on") return null;

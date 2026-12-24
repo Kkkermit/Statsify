@@ -58,13 +58,24 @@ export function artistAlbum(raw: Raw): ArtistAlbum {
  */
 let latestLimit = 10;
 
+export interface ArtistLatest {
+	albums: ArtistAlbum[];
+	/** How many albums and singles the artist has, when Spotify says. */
+	total: number | null;
+}
+
 /**
  * An artist's newest albums and singles, unsorted: one page of both, and, when that page holds
  * no single and there are more, one page of singles. Spotify lists an artist's albums before
  * their singles, so someone with ten albums would otherwise never show a new single. Never more
- * pages: only the newest matter here.
+ * pages: only the newest matter here. With as many as last time (`known`), there's no new single
+ * to look for, which spares most of these second requests.
  */
-export async function getArtistLatest(id: string, options: PacedOptions): Promise<ArtistAlbum[]> {
+export async function getArtistLatest(
+	id: string,
+	options: PacedOptions,
+	known: number | null = null,
+): Promise<ArtistLatest> {
 	const path = `/artists/${encodeURIComponent(id)}/albums`;
 	const ask = async (groups: string): Promise<{ items: ArtistAlbum[]; total: number | null }> => {
 		for (;;) {
@@ -81,10 +92,10 @@ export async function getArtistLatest(id: string, options: PacedOptions): Promis
 			}
 		}
 	};
-	const first = await ask("album,single");
-	const hasSingle = first.items.some((a) => a.albumType === "single" || a.group === "single");
-	if (hasSingle || first.total === null || first.total <= first.items.length) return first.items;
-	return [...first.items, ...(await ask("single")).items];
+	const { items, total } = await ask("album,single");
+	const hasSingle = items.some((a) => a.albumType === "single" || a.group === "single");
+	if (hasSingle || total === null || total <= items.length || total === known) return { albums: items, total };
+	return { albums: [...items, ...(await ask("single")).items], total };
 }
 
 /** Test helper: forget the page size learnt from Spotify. */
