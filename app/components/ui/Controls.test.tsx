@@ -83,3 +83,16 @@ describe("<Slider /> commits", () => {
 		expect(onCommit).not.toHaveBeenCalled();
 	});
 });
+
+describe("<Slider /> value", () => {
+	// The browser does the same to what it's given; the two must agree (see regression.spec.ts, the seek bar).
+	it("is always one the range holds: the nearest step, inside the range", () => {
+		const { rerender } = render(<Slider label="Seek" value={43} max={95} step={10} onChange={() => undefined} />);
+		const slider = screen.getByRole("slider", { name: "Seek" });
+		expect(slider).toHaveValue("40");
+		rerender(<Slider label="Seek" value={95} max={95} step={10} onChange={() => undefined} />);
+		expect(slider).toHaveValue("90");
+		rerender(<Slider label="Seek" value={-27} min={-30} max={30} step={5} onChange={() => undefined} />);
+		expect(slider).toHaveValue("-25");
+	});
+});
