@@ -167,7 +167,7 @@ seconds to fill in.
 - **Back up:** in the desktop app, your history is one SQLite file you can copy;
   [DATABASE.md](DATABASE.md#backups-and-moving-pcs) says where it is and how. In a browser it lives
   in the browser's storage for the site, so keep your Spotify export to import again.
-- **Export:** **Import history → Export as CSV** saves your whole history as a spreadsheet;
+- **Export:** **Import history → Export as CSV** saves every song you played as a spreadsheet;
   **Streams → Export CSV** saves the period on screen.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
   device. **Settings → Account → Sign out and erase data** does the same and signs you out. It only

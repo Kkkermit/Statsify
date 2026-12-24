@@ -5,6 +5,8 @@ import { emptyDataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
 import type * as Sync from "../../history/sync";
 import { resetSyncStatus, syncRecentPlays, useSyncStatus } from "../../history/sync";
+import type * as Storage from "../../history/storage";
+import { storageInfo } from "../../history/storage";
 import { useToasts } from "../../lib/notify";
 import { SpotifyError } from "../../spotify/client";
 import { renderWithProviders } from "../testUtils";
@@ -13,6 +15,11 @@ import { SaveStatus } from "./SaveStatus";
 vi.mock("../../history/sync", async (importOriginal) => ({
 	...(await importOriginal<typeof Sync>()),
 	syncRecentPlays: vi.fn(),
+}));
+
+vi.mock("../../history/storage", async (importOriginal) => ({
+	...(await importOriginal<typeof Storage>()),
+	storageInfo: vi.fn(async () => null),
 }));
 
 const RATE_LIMITED = new SpotifyError("API rate limit exceeded", 429, "rate_limited");
@@ -42,6 +49,12 @@ describe("<SaveStatus />", () => {
 		useSyncStatus.setState({ error: new SpotifyError("Failed to fetch", 0, "network"), saveFailed: false });
 		renderWithProviders(<SaveStatus />);
 		expect(screen.getByRole("status")).toHaveTextContent("Couldn't reach Spotify to save new plays.");
+	});
+
+	it("counts one play as one play", async () => {
+		vi.mocked(storageInfo).mockResolvedValueOnce({ path: "/home/me/listening-history.sqlite3", bytes: 4096, plays: 1, songs: 1 });
+		renderWithProviders(<SaveStatus />);
+		expect(await screen.findByText(/^Saved on this PC in/)).toHaveTextContent("· 1 play · 4 KB");
 	});
 
 	it("keeps the reason a save failed on this device", () => {

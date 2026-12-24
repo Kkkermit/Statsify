@@ -62,6 +62,9 @@ export function SummarySection({ s }: { s: H.Summary }) {
 	);
 }
 
+/** Two decimals: with little listening the steps are quarters, and "0.3, 0.5, 0.8" aren't even ones. */
+const axisHours = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
 export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: number }) {
 	const calendar = data.calendar;
 	return (
@@ -83,7 +86,9 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 					points={data.series.map((p) => ({ t: p.t, v: p.ms / 3_600_000 }))}
 					formatX={BUCKET_LABEL[data.bucket]}
 					formatTick={BUCKET_TICK[data.bucket]}
-					formatValue={(v) => (v === 0 ? "0" : v < 10 ? `${v.toFixed(1)} h` : `${Math.round(v)} h`)}
+					// As everywhere else: "3 h 51 min", not "3.9 h", and "2 min", not "0.0 h".
+					formatValue={(v) => formatListening(v * 3_600_000)}
+					formatAxis={(v) => (v === 0 ? "0" : `${axisHours.format(v)} h`)}
 				/>
 			</ChartFrame>
 
