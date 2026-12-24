@@ -69,6 +69,8 @@ export default function Releases() {
 		if (result === "started") {
 			asked.current = true;
 			announce("Checking for new releases");
+		} else if (result === "elsewhere") {
+			toast("Another tab is already checking for new releases");
 		} else if (result === "cooldown" && view.checkNowAt) {
 			const minutes = Math.max(1, Math.ceil((view.checkNowAt + CHECK_NOW_COOLDOWN - Date.now()) / 60_000));
 			toast(`Checked ${formatRelative(view.checkNowAt)}`, {

@@ -63,6 +63,26 @@ describe("New releases in the demo", () => {
 		await finish();
 	});
 
+	it("leaves Check now for later while another tab is checking", async () => {
+		await refreshReleases("demo");
+		await finish();
+		const name = "ss.releases-scan:demo";
+		const locks = {
+			request: (_name: string, _options: LockOptions, scan: (lock: Lock | null) => unknown) =>
+				Promise.resolve(scan(null)),
+			query: () => Promise.resolve({ held: [{ name, mode: "exclusive" }], pending: [] }),
+		};
+		vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as object, { locks }));
+		try {
+			expect(await refreshReleases("demo", "now")).toBe("elsewhere");
+			expect(view().checkNowAt).toBeNull();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+		expect(await refreshReleases("demo", "now")).toBe("started");
+		await finish();
+	});
+
 	it("forgets everything when the session changes, and stops its scan", async () => {
 		await refreshReleases("demo");
 		await vi.advanceTimersByTimeAsync(1_500);

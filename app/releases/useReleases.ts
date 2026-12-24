@@ -229,14 +229,22 @@ function until(db: ReleasesDb, signal: AbortSignal): ReleasesDb {
 	};
 }
 
+const lockOf = (account: string) => `ss.releases-scan:${account}`;
+
+/** Whether another tab is scanning for the account now. */
+async function scannedElsewhere(account: string): Promise<boolean> {
+	const locks = await navigator.locks?.query().catch(() => null);
+	return locks?.held?.some((lock) => lock.name === lockOf(account)) ?? false;
+}
+
 /** Run `scan` unless another tab is scanning for the account (it then answers "busy"). */
 function alone<T>(account: string, scan: () => Promise<T>): Promise<T | "busy"> {
 	const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
 	if (!locks) return scan();
-	return locks.request(`ss.releases-scan:${account}`, { ifAvailable: true }, (lock) => (lock ? scan() : "busy"));
+	return locks.request(lockOf(account), { ifAvailable: true }, (lock) => (lock ? scan() : "busy"));
 }
 
-export type RefreshResult = "started" | "fresh" | "busy" | "cooldown" | "capped";
+export type RefreshResult = "started" | "fresh" | "busy" | "elsewhere" | "cooldown" | "capped";
 
 /**
  * Check for new releases: "auto" when what's kept is a day old, "now" for everything again
@@ -244,8 +252,10 @@ export type RefreshResult = "started" | "fresh" | "busy" | "cooldown" | "capped"
  */
 export async function refreshReleases(account: string, mode: "auto" | "now" = "auto"): Promise<RefreshResult> {
 	const c = await open(account);
-	if (!c || c !== current) return "busy";
-	if (c.scan) return "busy";
+	const elsewhere = mode === "now" && (await scannedElsewhere(account));
+	if (!c || c !== current || c.scan) return "busy";
+	// Before Check now counts as pressed: it would check nothing and still wait out the cooldown.
+	if (elsewhere) return "elsewhere";
 	const now = Date.now();
 	const status = statusOf(c.kept);
 	if (
