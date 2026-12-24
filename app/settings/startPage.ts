@@ -30,7 +30,9 @@ function startTarget(): { path: string; gone?: string } {
 	if (start.kind !== "folder") return { path: `/${start.kind}/${start.id}` };
 	// The account is the demo or `user:<id>`: never a name an object has already.
 	const folders = useShelfStore.getState().byAccount[start.account]?.folders ?? [];
-	return folders.some((f) => f.id === start.id) ? { path: `/library?folder=${start.id}` } : { path: "/", gone: start.name };
+	return folders.some((f) => f.id === start.id)
+		? { path: `/library?folder=${start.id}` }
+		: { path: "/", gone: start.name };
 }
 
 /** The address to open for `path`: the start page's for the Overview's own address, otherwise `path`. */

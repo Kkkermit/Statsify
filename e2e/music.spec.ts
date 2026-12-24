@@ -307,6 +307,29 @@ test("a card's play button shows wherever it can be pressed: on touch always, el
 	await expect.poll(seen).toBe("1");
 });
 
+test("on small cards the play button and the menu keep apart, and leave the cover to open the playlist [all sizes]", async ({
+	page,
+}, info) => {
+	// The narrowest phones that show three across have the smallest covers.
+	if (info.project.name === "phone") await page.setViewportSize({ width: 375, height: 667 });
+	await seedDemo(page);
+	await page.goto("/library");
+	await page.getByRole("button", { name: "View options" }).click();
+	await page.getByRole("menuitemradio", { name: "Small" }).click();
+	await page.keyboard.press("Escape");
+	const card = page.locator(".card-interactive").filter({ has: page.getByRole("link", { name: "Focus Flow", exact: true }) });
+	const [cover, menu, play] = await Promise.all(
+		[
+			card.locator("img").first(),
+			card.getByRole("button", { name: "More for Focus Flow" }),
+			card.getByRole("button", { name: "Play Focus Flow" }),
+		].map(async (part) => (await part.boundingBox())!),
+	);
+	expect(play.y - (menu.y + menu.height)).toBeGreaterThanOrEqual(8);
+	expect(play.width).toBeLessThanOrEqual(cover.width * 0.4);
+	expect(play.width).toBeGreaterThanOrEqual(24);
+});
+
 test("a name that is one very long word never pushes past the screen", async ({ page }) => {
 	// The fifth playlist and the fifth song in the queue are named with 400 letters and no space.
 	await mockSpotify(page, { hostile: true, playlistSizes: [25, 3, 3, 3, 3] });

@@ -16,7 +16,7 @@ const ListSize = createContext<CardOptions["size"] | null>(null);
  * than with the cards, so the list's code loads with the pages that offer it, not at start-up.
  */
 export function CardView({ options, children }: { options: CardOptions; children: ReactNode }) {
-	if (options.view === "grid") return <CardGrid dense={options.size === "small"}>{children}</CardGrid>;
+	if (options.view === "grid") return <CardGrid small={options.size === "small"}>{children}</CardGrid>;
 	return (
 		<ListSize.Provider value={options.size}>
 			<div className="grid grid-cols-1 gap-1">{children}</div>
@@ -100,7 +100,7 @@ export function CardViewSkeleton({
 	count?: number;
 	round?: boolean;
 }) {
-	if (options.view === "grid") return <CardGridSkeleton count={count} round={round} dense={options.size === "small"} />;
+	if (options.view === "grid") return <CardGridSkeleton count={count} round={round} small={options.size === "small"} />;
 	return (
 		<div role="status" aria-label="Loading" className="grid grid-cols-1 gap-1">
 			{Array.from({ length: count }, (_, i) => (

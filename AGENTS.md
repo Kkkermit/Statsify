@@ -664,7 +664,8 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   and an older Statsify keeps these for a newer one): where the accent comes from (your choice or
   the playing song's cover), a background tint (off, your colour or the album's, three strengths)
   and a chart colour of its own (`--chart-1`, `--chart-ink`, `--heat-1..5`). The defaults change
-  nothing; Reset appearance resets them too.
+  nothing; Reset appearance resets them too, with what Settings › Appearance holds and nothing else
+  (`APPEARANCE` in `store.ts`: a new appearance setting goes in it).
   - **Tint** (`settings/tint.ts`, fetched only while a tint is on): each surface keeps its OKLab
     lightness and takes chroma 0.012, 0.022 or 0.032 at the tint's hue (the canvas, panels,
     borders and Light's dark tooltip), lowered until muted text ≥ 7:1 (6.5:1 on Light's third
@@ -757,7 +758,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   and its skeleton; a compact row keeps both its lines and their 24 px target spacing, and
   `VirtualRows` places rows by `rowHeight(density)` and places them all again when it changes (rows
   are never measured). Card pages render `CardView` (`components/pageOptions/CardView.tsx`) with
-  `CardItem`s, which are `MediaCard`s in a grid (Small is `CardGrid`'s `dense`) and `MediaRow`s in a
+  `CardItem`s, which are `MediaCard`s in a grid (Small is `CardGrid`'s `small`) and `MediaRow`s in a
   list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape. A card
   that isn't a `MediaCard` (`ReleaseCard`) renders a `MediaRow` itself when the view is a list.
   The small modules page options are made of (`pageOptions.ts`, `start.ts`, `ViewOptions`,
@@ -801,8 +802,8 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   prefetches the start page's code instead of the Overview's. An item opens only for its account
   (`demo`, or `user:<id>` from the tokens, known once Spotify has said): another account's, or one
   not known yet (just after signing in), opens the Overview and stays chosen; a folder no longer on
-  the shelf opens the Overview and is forgotten. A playlist, album or artist page opened with
-  `state.start` calls `useStartGone`: a 404 (or a 400 for an id Spotify can't read) forgets the start
+  the shelf opens the Overview, says so like the others (below) and is forgotten. A playlist, album or
+  artist page opened with `state.start` calls `useStartGone`: a 404 (or a 400 for an id Spotify can't read) forgets the start
   page with the toast "Road trip isn't available any more · Statsify will open on Overview" and
   "Choose another" (`/settings#layout`); offline, 5xx and 429 keep it. Only `startRoute.ts` is
   start-up code: keep it to the check whether a start page is set.
@@ -823,7 +824,8 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   menu (Move up, Move down, Move to top, Move to bottom, its own choices such as Width, then Remove or
   Hide), Alt + ↑ / ↓ on the menu button, and the item below it `inert` (a preview that takes no clicks
   or focus). Hidden sections wait in a "Hidden sections" tray with Show. Remove and Reset say so in a
-  toast with Undo. Nothing drags on touch: the menus do the moving there.
+  toast with Undo (`offerUndo`; `returnWidget` puts a widget back, never pushing another off a full
+  page), which goes with the changes on Cancel. Nothing drags on touch: the menus do the moving there.
 - **Reordering** (`useReorder`), for pins, the Settings lists (`ReorderList`) and customise mode:
   items are the list's children with `data-reorder-key`. The hook is the small part that loads at
   start-up (the pins use it): it notes presses and Alt + ↑ / ↓ on the list and hands them, and the
@@ -831,8 +833,10 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   preload. Moves are announced ("Moved Focus Flow to position 2 of 3"), give focus back to the
   control that had it, and count at once, so two quick presses both move. Dragging (mouse and pen
   only, after 6 px): items move live as the pointer passes a neighbour's middle, in a column or in
-  reading order (`axis: "grid"`, rows of one or two), the list scrolls near its edge, Esc puts the
-  item back (`reorderActive()` while it lasts), a press let go before the code arrived is a click,
+  reading order (`axis: "grid"`, rows of one or two), the list scrolls near its edge (with
+  Chromium's scroll anchoring off, or the page would follow the item instead of the pointer), a move
+  is undone only once the pointer comes back 12 px, Esc puts the item back (`reorderActive()` while it
+  lasts), a press let go before the code arrived is a click,
   and the click that ends a drag is swallowed. Every drag has the same moves in a menu (WCAG 2.5.7).
 - **Menus with choices**: `ChoiceMenu` (`ui/ChoiceMenu.tsx`, a `Menu` that loads with the pages
   that offer choices) draws items with `kind: "radio" | "checkbox"` and `checked` as

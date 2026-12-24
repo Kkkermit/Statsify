@@ -42,7 +42,7 @@ export function MediaCard({
 	return (
 		// The title link covers the whole card, so the card shows its keyboard focus.
 		<div ref={cardRef} className="group card-interactive relative rounded-2xl p-3 hover:bg-surface-2 has-[[data-card-link]:focus-visible]:bg-surface-2 has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-accent-text">
-			<div ref={coverRef} className="relative">
+			<div ref={coverRef} className="@container relative">
 				<TiltSurface className={round ? "rounded-full" : "rounded-xl"}>
 					<Artwork images={images} size={200} round={round} priority={priority} className={cn("aspect-square w-full shadow-card", round ? "rounded-full" : "rounded-xl")} />
 				</TiltSurface>
@@ -51,7 +51,7 @@ export function MediaCard({
 						{rank}
 					</span>
 				) : null}
-				{menu ? <div className="absolute top-2 right-2 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">{menu}</div> : null}
+				{menu ? <div className="absolute top-1 right-1 z-10 opacity-0 @min-[8rem]:top-2 @min-[8rem]:right-2 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">{menu}</div> : null}
 				{/* Always shown on touch, which has no hover: unseen, it would still take a tap meant for the card. */}
 				{onPlay ? (
 					<button
@@ -62,9 +62,9 @@ export function MediaCard({
 							e.preventDefault();
 							onPlay();
 						}}
-						className="absolute right-2 bottom-2 z-10 grid size-12 translate-y-2 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+						className="absolute right-1 bottom-1 z-10 grid size-8 translate-y-2 @min-[8rem]:right-2 @min-[8rem]:bottom-2 @min-[8rem]:size-12 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
 					>
-						<Play aria-hidden className="size-5 translate-x-px fill-current" />
+						<Play aria-hidden className="size-4 translate-x-px fill-current @min-[8rem]:size-5" />
 					</button>
 				) : null}
 			</div>
@@ -79,12 +79,13 @@ export function MediaCard({
 	);
 }
 
-export function CardGrid({ children, dense }: { children: ReactNode; dense?: boolean }) {
+/** `small`: as `dense`, and on a phone three cards across, where the others show two. */
+export function CardGrid({ children, dense, small }: { children: ReactNode; dense?: boolean; small?: boolean }) {
 	return (
 		<div
 			className={cn(
 				"grid gap-2 sm:gap-3",
-				dense ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]",
+				small ? "grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]" : dense ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]",
 			)}
 		>
 			{children}
@@ -96,10 +97,10 @@ export function CardGrid({ children, dense }: { children: ReactNode; dense?: boo
  * Cards on their way, in the same grid as the cards (columns, gaps, padding, title and subtitle
  * lines), so nothing jumps when they arrive.
  */
-export function CardGridSkeleton({ count = 12, round, dense }: { count?: number; round?: boolean; dense?: boolean }) {
+export function CardGridSkeleton({ count = 12, round, small }: { count?: number; round?: boolean; small?: boolean }) {
 	return (
 		<div role="status" aria-label="Loading">
-			<CardGrid dense={dense}>
+			<CardGrid small={small}>
 				{Array.from({ length: count }, (_, i) => (
 					<div key={i} className="p-3">
 						<Skeleton className={cn("aspect-square w-full", round ? "rounded-full" : "rounded-xl")} />
