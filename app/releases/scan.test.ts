@@ -9,6 +9,7 @@ import {
 	isDue,
 	runScan,
 	browserEnv,
+	statusOf,
 	type ScanApi,
 	type ScanContext,
 	type ScanEvent,
@@ -322,6 +323,71 @@ describe("what the scan checks", () => {
 			"latest b",
 			"latest c",
 		]);
+	});
+
+	it("tries the artists it couldn't check again, however lately they were checked before that", async () => {
+		let broken = false;
+		const fake = fakeApi({
+			followed: ["a", "b", "c"],
+			latest: (id) => (broken && id === "b" ? new SpotifyError("Broke", 500, "server") : []),
+		});
+		const first = scan(fake.api);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await first.done;
+		const { kept } = first.ctx;
+
+		// Check now, a minute later: everything again, and one fails.
+		broken = true;
+		kept.meta.status = { ...statusOf(kept), checkNowAt: Date.now() };
+		const now = scan(fake.api, { kept, mode: "now" });
+		await vi.advanceTimersByTimeAsync(60_000);
+		await now.done;
+		expect(now.result().outcome).toEqual({ kind: "done", failed: ["b"] });
+		expect(isDue(kept, Date.now())).toBe(true);
+
+		// Try again asks for that one only, and then nothing is due.
+		broken = false;
+		const before = fake.checks().length;
+		const again = scan(fake.api, { kept });
+		await vi.advanceTimersByTimeAsync(60_000);
+		await again.done;
+		expect(
+			fake
+				.checks()
+				.slice(before)
+				.map((c) => c.what),
+		).toEqual(["latest b"]);
+		expect(again.result().outcome).toEqual({ kind: "done", failed: [] });
+		expect(isDue(kept, Date.now())).toBe(false);
+	});
+
+	it("finishes a Check now that was cut short, instead of calling it done", async () => {
+		const fake = fakeApi({ followed: ["a", "b", "c"] });
+		const first = scan(fake.api);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await first.done;
+		const { kept } = first.ctx;
+
+		kept.meta.status = { ...statusOf(kept), checkNowAt: Date.now() };
+		const now = scan(fake.api, { kept, mode: "now" });
+		// Four requests for the sources, and one artist: then the page is reloaded.
+		await vi.advanceTimersByTimeAsync(4_500);
+		now.controller.abort(new AuthError("Session changed", "cancelled"));
+		await now.done;
+		const checked = fake.checks().length;
+		expect(checked).toBe(4);
+		expect(isDue(kept, Date.now())).toBe(true);
+
+		const after = scan(fake.api, { kept });
+		await vi.advanceTimersByTimeAsync(60_000);
+		await after.done;
+		expect(
+			fake
+				.checks()
+				.slice(checked)
+				.map((c) => c.what),
+		).toEqual(["latest b", "latest c"]);
+		expect(isDue(kept, Date.now())).toBe(false);
 	});
 
 	it("reads a playlist again when it changes", async () => {

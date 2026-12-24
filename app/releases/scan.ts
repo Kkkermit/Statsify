@@ -150,14 +150,26 @@ const isRateLimit = (err: unknown): err is SpotifyError => err instanceof Spotif
 /** An artist Spotify no longer has: checked, with nothing to show. */
 const isGone = (err: unknown) => err instanceof SpotifyError && err.code === "not_found";
 
-/** Whether anything is due: the artists ranked a day ago or more, or one of them not checked for a day. */
+/**
+ * Artists last checked before this are due: a day ago, or when Check now was pressed if that check
+ * was cut short (a reload, failures in a row), so whatever starts next finishes it.
+ */
+export function dueBefore(status: ScanStatus, now: number): number {
+	const asked = status.checkNowAt ?? 0;
+	const unfinished = asked <= now && asked > (status.finishedAt ?? 0);
+	return Math.max(now - DAY, unfinished ? asked : 0);
+}
+
+/** Whether anything is due: the artists ranked a day ago or more, or one of them due or not checked last time. */
 export function isDue(kept: Kept, now: number): boolean {
 	const ranked = kept.meta.ranked;
 	if (!ranked || now - ranked.at >= DAY || ranked.at > now) return true;
+	const status = statusOf(kept);
+	const since = dueBefore(status, now);
 	const checked = new Map(kept.artists.map((a) => [a.id, a.checkedAt]));
 	return ranked.artists.some((a) => {
 		const at = checked.get(a.id);
-		return at === undefined || now - at >= DAY || at > now;
+		return at === undefined || at < since || at > now || status.failed.includes(a.id);
 	});
 }
 
@@ -215,14 +227,16 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 	const fatal = (err: unknown) => isCancelled(err) || err instanceof DailyLimit || signal.aborted;
 
 	const failed: string[] = [];
+	/** Artists the last scan couldn't check: due, however lately they were checked before that. */
+	const again = new Set(status.failed);
 	let inARow = 0;
 	/** Check every ranked artist that's due, most relevant first. */
 	const checkArtists = async (ranked: RankedArtist[]): Promise<ScanOutcome | null> => {
 		const records = new Map(kept.artists.map((a) => [a.id, a]));
-		const since = ctx.mode === "now" ? (status.checkNowAt ?? env.now()) : env.now() - DAY;
+		const since = dueBefore(status, env.now());
 		for (const artist of ranked) {
 			const before = records.get(artist.id);
-			if (before && before.checkedAt >= since && before.checkedAt <= env.now()) continue;
+			if (before && before.checkedAt >= since && before.checkedAt <= env.now() && !again.has(artist.id)) continue;
 			if (failed.includes(artist.id)) continue;
 			let found: ArtistAlbum[];
 			try {
@@ -238,6 +252,7 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 				found = [];
 			}
 			inARow = 0;
+			again.delete(artist.id);
 			const now = env.now();
 			const record: ArtistRecord = {
 				id: artist.id,

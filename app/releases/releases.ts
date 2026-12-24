@@ -117,14 +117,17 @@ export function mergeReleases(
 	return [...out.values()];
 }
 
-/** A name as two copies of a release share it: Spotify lists clean and explicit versions, and copies per market. */
+/**
+ * A name as two copies of a release share it: Spotify lists clean and explicit versions, and copies
+ * per market. One of symbols or emoji alone ("÷", "+") is only the same as itself.
+ */
 const sameName = (name: string) =>
 	name
 		.normalize("NFKD")
 		.replace(/\p{M}/gu, "")
 		.toLowerCase()
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
-		.trim();
+		.trim() || name.trim();
 
 /** Of two copies, the one to show: dated to the day, with more songs, then a fixed choice. */
 function better(a: Release, b: Release): Release {

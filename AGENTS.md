@@ -583,13 +583,16 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   `/artists/{id}/albums?include_groups=album,single&limit=10` (5 once 10 is refused) and, only when
   that page holds no single and there are more, once more for singles.
 - **Pacing** (`scan.ts`, tested with fake timers): one request at a time, at least a second
-  apart, only while the window is visible; at most 600 per account in any 24 hours (the times are
+  apart, only while the window is visible, the client's retries of a failed one included
+  (`beforeRetry`); at most 600 per account in any 24 hours (the times are
   kept, so reloads count); each artist again after a day; a 429 pauses everything for
   max(Retry-After, 60 s) (`retryRateLimit: false` makes the client fail at once instead of waiting
   itself); three failures in a row stop it; a new session aborts it. The cheap sources and their
   artists come first, so results show in seconds, then the playlists not read yet. One scan at a
   time across tabs (a Web Lock per account). The demo isn't paced: its answers cost nothing.
-- **When:** when the page or widget is on screen and what's kept is a day old; on Check now
+- **When:** when the page or widget is on screen and what's kept is a day old, a Check now was cut
+  short (a reload, failures in a row) or an artist couldn't be checked last time (`isDue`, which
+  Try again relies on too); on Check now
   (everything again, a 15-minute cool-down); and in the background at an idle moment two minutes
   after start-up or a new session, then hourly, only for an account that has opened New releases
   (`ss.releases-seen` has it) and while "Check once a day" is on.

@@ -57,6 +57,24 @@ afterEach(() => {
 	signOut();
 });
 
+describe("a request Spotify fails to answer", () => {
+	it("waits for a turn before each further try, so retries keep the scan's pace and count", async () => {
+		vi.useFakeTimers();
+		try {
+			let failures = 2;
+			const asked = answer(() => (failures-- > 0 ? json({}, 500) : json({ items: [raw("si1", "single")], total: 1 })));
+			const o = options();
+			const latest = getArtistLatest("a1", o);
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect((await latest).map((a) => a.id)).toEqual(["si1"]);
+			expect(asked).toHaveLength(3);
+			expect(o.turns).toBe(3);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
+
 describe("an artist's latest releases", () => {
 	it("is one page of albums and singles when it holds a single", async () => {
 		const asked = answer(() => json({ items: [raw("al1", "album"), raw("si1", "single")], total: 30, next: "…" }));
