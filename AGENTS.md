@@ -737,6 +737,11 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   `CardItem`s, which are `MediaCard`s in a grid (Small is `CardGrid`'s `dense`) and `MediaRow`s in a
   list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape. A card
   that isn't a `MediaCard` (`ReleaseCard`) renders a `MediaRow` itself when the view is a list.
+  The small modules page options are made of (`pageOptions.ts`, `start.ts`, `ViewOptions`,
+  `StartHere`, `useStartGone`, `ChoiceMenu`, `CustomisableSections`) come as one file, the
+  `pageOptions` group in `vite.config.ts`: as a file each, a playlist opened as the start page took
+  32 files to start. A module joins it only if most pages with page options need it (`CardView`
+  stays out: playlists and albums would carry it for nothing).
 - **The sidebar and phone tabs**: `nav.order` (each page keeps to its group), `nav.hidden` (never
   Settings: it's where a page is shown again) and `nav.tabs` (four distinct pages, or the default),
   edited in Settings › Layout (`components/settings/LayoutSettings.tsx`, through `useCheckedNav` and
@@ -1143,9 +1148,12 @@ modules that need context are welcome.
   tests between four jobs with `e2e/shard.ts` (below).
   - `app.spec.ts`: demo mode end to end: every route renders without errors, axe-clean, no
     horizontal scroll, at every size; player, library, import, settings and the skip link;
-    memory, start-up code and background work budgets, the details sheet's code left out of the
-    pages that open it, the first page shown as soon as its code arrives, and extreme sizes
-    (desktop project only).
+    the Performance budget (desktop project only): memory after touring every page with every
+    widget on the Overview, start-up code per first page and colour choice (and the chunks it
+    must not fetch), nothing rendered, restyled or asked of Spotify while hidden (album colours,
+    the daily releases check, every widget; `mockSpotify` for the requests), main-thread work
+    while idle (`Performance.getMetrics`); the details sheet's code left out of the pages that
+    open it, the first page shown as soon as its code arrives, and extreme sizes.
   - `real.spec.ts`: the signed-in code path against `mock-spotify.ts` (empty accounts, 5xx, 429
     short and long, offline, a Wi-Fi sign-in page answering instead of Spotify, expired and revoked
     tokens, no Premium, hostile names and links, callback replay, corrupt storage, 10,000-track
@@ -1163,7 +1171,8 @@ modules that need context are welcome.
     points at 75 % interface size, ⌃⌘F let through to the app menu, the bar gone in full screen
     (also on the landing and set-up pages), Esc leaving full screen alone, ⌘ shortcuts and their
     labels, the red button hiding (in full screen, once out of it) or closing the window by "Keep
-    running in the menu bar", no window materials. How the real frame looks needs a Mac.
+    running in the menu bar", no window materials; customise mode's bar clear of the traffic
+    lights, Option + ↑ / ↓ and its keys written ⌥. How the real frame looks needs a Mac.
   - `queue.spec.ts`: Up next and the Queue panel against a fake queue: playing a song from it skips
     to it and the playlist plays on, songs added play next, a double-click jumps once, song menus
     and previews from the panel, focus kept in it, keyboard and axe, links closing the panel,
@@ -1211,14 +1220,16 @@ modules that need context are welcome.
   - `backgrounds.spec.ts`: a see-through window is the same glass everywhere (pages outside the
     shell, the Lyrics page, the full-screen player, measured in pixels: neutral with nothing
     playing, never the stand-in greens), text contrast over the album waves and the tinted glass
-    measured against the real pixels behind it (axe can't see a canvas), frosted panels, and
-    performance mode's missing glow, bars and blur.
+    measured against the real pixels behind it (axe can't see a canvas), the same with a tint
+    (your colour or the album's) and the album's accent, which never change how see-through the
+    window is, frosted panels, and performance mode's missing glow, bars and blur.
   - `window-states.spec.ts`: the background in every window state (in a window, maximised, F11
     full screen, the full-screen player with and without it, focused or not, every theme and
     transparency level, window sizes up to 3840 px wide): glass from the first frame, the exact
     see-through level painted (screenshots with nothing behind the page), no change through bursts
-    of move, resize and focus events, the same pixels with another window active, and a full-screen
-    window that can't be see-through showing the chosen album background. Pixel helpers
+    of move, resize and focus events, the same pixels with another window active (also with a
+    tint and the album's accent), customise mode leaving the glass and the window's material
+    alone, and a full-screen window that can't be see-through showing the chosen album background. Pixel helpers
     (`paintedAlpha`, `contrastBehind`, `recordBackground`) live in `e2e/pixels.ts`.
   - `security.spec.ts`: attacks from outside: another site framing the app, sign-in scopes and
     PKCE parameters (web and desktop), secrets in the developer log's system info, double
@@ -1250,7 +1261,8 @@ modules that need context are welcome.
     size, filters, Play and the artist link, the New marks until seen) and against the fake
     (`artistCount`, `releases` and `MockLog.artistAlbums` in `mock-spotify.ts`): one request a
     second and at most two per artist, none again after a reload, none while hidden, a 429 waited
-    out, an artist that couldn't be checked and Try again, no artists, another account and sign-out.
+    out, the day's 600 counted from what earlier visits kept, an artist that couldn't be checked and
+    Try again, no artists, another account and sign-out.
   - `page-options.spec.ts`: the start page of every kind opening on a reload (the logo and deep
     links still opening what they say), an item gone (the toast) against offline and a server
     error, another account's, the web sign-in landing there; a compact 10,000-song playlist; card
@@ -1477,21 +1489,21 @@ A change is done when:
 
 ## Performance budget
 
-Statsify should stay light: it often runs all day in the tray. Measured for 1.0 (Chromium and
+Statsify should stay light: it often runs all day in the tray. Measured for 1.0, and again for 1.4.0 (Chromium and
 Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 227 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 265 KB in 25 files with its page and the full-screen player (an e2e test fails above 270 KB or 30 files) |
-| JS heap after visiting every page | about 10 MB after garbage collection, browsing inside the app (an e2e test fails above 30 MB) |
-| Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders (an e2e test counts the updates) |
+| Initial JS (gzip)                 | about 227 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes 268.6 KB in 25 files with its page and the full-screen player (1.3.0: 272.3 KB in 26); the same with album colours or the daily releases check on, 269.6 KB in 26 with a tint (`tint.ts`), and 268.9 KB in 28 with a playlist as the start page, whose page options come as one file (the `pageOptions` group). An e2e test fails above 270 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code or View options. An Overview with every widget: 289 KB in 35 files |
+| JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
+| Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (15 to 20 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
 | Network while idle                | one player poll every 5 s visible, 30 s hidden; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
 | Desktop release binary            | about 6 MB on Linux with Tauri 2.13 (LTO, `opt-level = "s"`, stripped)               |
-| Idle CPU                          | effectively zero once the UI settles; WebGL waves at most 24 fps, paused when hidden |
+| Idle CPU                          | effectively zero once the UI settles: 50 to 70 ms of main-thread work in 30 quiet seconds on the default Overview (1.3.0 the same), 70 to 100 ms with every widget (an e2e test fails at 0.3 s, waves off); WebGL waves at most 24 fps, paused when hidden |
 
 ## Gotchas
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSpotify } from "./mock-spotify";
 import { seedDemo, trackErrors } from "./helpers";
-import { colourAt, contrastBehind } from "./pixels";
+import { colourAt, contrastBehind, paintedAlpha } from "./pixels";
 
 /**
  * Where the backgrounds go: a see-through window is the same glass everywhere (pages outside the
@@ -77,6 +77,108 @@ test.describe("text over the album colours", () => {
 			const upcoming = lyrics.locator('.lyric-line[data-status="future"]').first();
 			await page.mouse.move(300, 300);
 			expect(await contrastBehind(page, upcoming)).toBeGreaterThanOrEqual(3);
+		});
+	}
+});
+
+/** `ss.colors` as the app keeps it, seeded once per test (choices made in the app survive reloads). Call before page.goto(). */
+async function seedColours(page: Page, colours: Record<string, unknown>): Promise<void> {
+	await page.addInitScript((c) => {
+		if (sessionStorage.getItem("colours-seeded")) return;
+		sessionStorage.setItem("colours-seeded", "1");
+		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
+	}, colours);
+}
+
+/**
+ * 1.4.0's colours at their strongest: a tint of your own colour (see-through, on the canvas itself:
+ * album colours off for the glass) or the album's (on the album's glass), and the album's accent.
+ */
+const COLOURS: [string, Record<string, unknown>, boolean][] = [
+	["a pink tint and the album's accent", { tint: "choice", tintColor: "#e64980", tintStrength: 3, accentFrom: "album" }, false],
+	["the album's tint and accent", { tint: "album", tintStrength: 3, accentFrom: "album" }, true],
+];
+
+/** The tint and the album's accent are on the page: tinted panels, and an accent that isn't the default green. */
+async function coloursApplied(page: Page): Promise<void> {
+	const cssVar = (name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
+	await expect.poll(() => cssVar("--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
+	await expect.poll(() => cssVar("--accent")).not.toMatch(/^(#7ed957|)$/);
+}
+
+const date = (page: Page) => page.locator("#main").getByText(/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, /);
+
+test.describe("with a tint and the album's accent", () => {
+	for (const [label, colours, ambient] of COLOURS) {
+		for (const theme of ["midnight", "light"] as const) {
+			test(`${theme}, ${label}: text over the Always background keeps its contrast`, async ({ page }) => {
+				await seedDemo(page, { theme, motion: "reduced", albumBackground: "always" });
+				await seedColours(page, colours);
+				// The waves start from a random phase: two loads, each of which must keep the text readable.
+				for (let load = 0; load < 2; load++) {
+					await page.goto("/");
+					await expect(backdrop(page).locator("[data-renderer]")).toBeVisible();
+					await coloursApplied(page);
+					await page.waitForTimeout(600);
+					expect(await contrastBehind(page, date(page))).toBeGreaterThanOrEqual(4.5);
+					await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+					const description = page.locator("#main").getByText("Changes apply instantly and are saved on this device.");
+					expect(await contrastBehind(page, description)).toBeGreaterThanOrEqual(4.5);
+				}
+			});
+		}
+
+		test(`${label}: text on the see-through glass keeps its contrast over the window's material`, async ({ page }) => {
+			await behindTheWindow(page, DARK_ACRYLIC);
+			await seedDemo(page, { transparency: true, transparencyLevel: 50, ambient, motion: "reduced" });
+			await seedColours(page, colours);
+			await page.goto("/");
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			if (ambient) await expect(backdrop(page)).toHaveAttribute("data-tint", "album");
+			await coloursApplied(page);
+			await page.waitForTimeout(800);
+			expect(await contrastBehind(page, date(page))).toBeGreaterThanOrEqual(4.5);
+			await page.locator("body").press("f");
+			const dialog = page.getByRole("dialog", { name: "Full-screen player" });
+			await expect(dialog).toBeVisible();
+			await page.waitForTimeout(400);
+			expect(await contrastBehind(page, dialog.getByText(/ · \d{4}$/))).toBeGreaterThanOrEqual(4.5);
+			expect(await contrastBehind(page, dialog.locator("p.eyebrow"))).toBeGreaterThanOrEqual(4.5);
+		});
+
+		test(`${label}: a see-through window is exactly as see-through as chosen, with and without the album's glass`, async ({
+			page,
+		}) => {
+			const errors = trackErrors(page);
+			await seedColours(page, colours);
+			await seedDemo(page);
+			await page.goto("/");
+			for (const [level, ambient] of [
+				[40, true],
+				[70, false],
+			] as const) {
+				await page.evaluate(
+					(s) => localStorage.setItem("ss.settings", JSON.stringify({ state: s, version: 2 })),
+					{ transparency: true, transparencyLevel: level, ambient, motion: "reduced" },
+				);
+				await page.reload();
+				await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+				await coloursApplied(page);
+				await page.waitForTimeout(400);
+				// The tint changes the glass's colour, never how much of what's behind shows through.
+				const expected = 255 * (1 - level / 100);
+				for (const where of ["the Overview", "the full-screen player"]) {
+					if (where !== "the Overview") {
+						await page.locator("body").press("f");
+						await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
+						await page.waitForTimeout(400);
+					}
+					const { min } = await paintedAlpha(page);
+					expect(Math.abs(min - expected), `${level} %, ${where}: painted alpha ${min}`).toBeLessThanOrEqual(1);
+				}
+				await page.keyboard.press("Escape");
+			}
+			expect(errors).toEqual([]);
 		});
 	}
 });

@@ -202,6 +202,57 @@ test.describe("against Spotify", () => {
 		expect(log.artistAlbums[1].at - log.artistAlbums[0].at).toBeGreaterThan(0);
 	});
 
+	test("keeps to the day's allowance, counted from what earlier visits sent, and says when it carries on", async ({
+		page,
+	}) => {
+		const log = await mockSpotify(page, SMALL);
+		// What earlier visits sent, as the scan keeps it: 600 requests in the last day, the first 23 hours ago.
+		const keep = (sent: number[]) =>
+			page.evaluate(
+				(times) =>
+					new Promise<void>((resolve, reject) => {
+						const open = indexedDB.open("ss.releases", 1);
+						open.onupgradeneeded = () => {
+							for (const store of ["artists", "playlists", "meta"]) open.result.createObjectStore(store);
+						};
+						open.onerror = () => reject(open.error);
+						open.onsuccess = () => {
+							const tx = open.result.transaction("meta", "readwrite");
+							tx.objectStore("meta").put("user:me", "account");
+							tx.objectStore("meta").put(times, "requests");
+							tx.oncomplete = () => {
+								open.result.close();
+								resolve();
+							};
+						};
+					}),
+				sent,
+			);
+		await page.route("**/__statsify-closed", (route) =>
+			route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
+		);
+		await page.goto("/__statsify-closed");
+		const now = Date.now();
+		await keep(Array.from({ length: 600 }, (_, i) => now - 23 * 3_600_000 + i * 60_000));
+		await page.goto("/releases");
+		const capped = main(page).getByText(/Statsify has asked Spotify all it will today.*carries on at \d/);
+		await expect(capped).toBeVisible({ timeout: 20_000 });
+		await page.reload();
+		await expect(capped).toBeVisible({ timeout: 20_000 });
+		await page.waitForTimeout(2_000);
+		const scan = () =>
+			log.requests.filter((r) => /^\/(artists\/[^/]+\/albums|me\/following|playlists\/[^/]+\/items)/.test(r.path));
+		expect(scan()).toEqual([]);
+
+		// A day after the first of them, the allowance is back.
+		await page.goto("/__statsify-closed");
+		await keep(Array.from({ length: 600 }, (_, i) => now - 25 * 3_600_000 + i * 1_000));
+		await page.goto("/releases");
+		await expect(main(page).getByText("Checked all 3 artists")).toBeVisible({ timeout: 30_000 });
+		await expect(capped).toHaveCount(0);
+		expect(log.artistAlbums.length).toBeGreaterThan(0);
+	});
+
 	test("says which artists couldn't be checked, and tries them again", async ({ page }) => {
 		// Artist 2's requests fail three times: the client's own tries, so its first check fails.
 		await mockSpotify(page, { ...SMALL, releases: { ...SMALL.releases, status: 500, failFor: ["artist1"], times: 3 } });
