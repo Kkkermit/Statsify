@@ -20,8 +20,8 @@ You don't need to open Spotify's window. In the desktop app:
 3. When Spotify comes online (usually 3–10 seconds), playback moves to it and your music starts.
    If a song stopped partway last time, it carries on from there.
 
-You can also start it without playing: the devices button (the speaker icon in the player bar) →
-**Start Spotify in the background**.
+You can also start it without playing: **Devices** in the player bar (its icon is the device in use,
+or a screen and a speaker when there's none) → **Start Spotify in the background**.
 
 Statsify only starts Spotify when there's nothing to play on this PC, and only for things that mean
 "play something": Play, Next, Previous, or playing a song, album or playlist. Pause, volume, seeking

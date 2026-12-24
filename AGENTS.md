@@ -53,7 +53,7 @@ npm ci                    # install (exact versions from package-lock.json)
 npm run dev               # web app on http://127.0.0.1:5173 (never "localhost": Spotify rejects it)
 npm run desktop:dev       # desktop app with hot reload (runs the dev server itself)
 npm run desktop:build     # desktop installers for this OS
-npm run typecheck         # tsc -b (app + node configs)
+npm run typecheck         # tsc -b (app, node and site configs)
 npm run lint              # eslint .
 npm test                  # vitest run (unit + component)
 npm run build             # tsc -b && vite build -> dist/
@@ -97,7 +97,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | (root)        | `main.tsx` (installs the developer log, mounts the app), `App.tsx` (router, providers, session boundary), `routes.ts` (the page loaders and prefetching), `vite-env.d.ts`                                                                                                                                                                                                                                                  |
 | `spotify/`    | Sign-in (PKCE helpers, token lifecycle), the Web API client, one function per endpoint, normalisers from raw JSON to domain types, TanStack Query hooks, domain types; `demo/` holds the mock API and fictional catalogue for demo mode                                                                                                                                                                                    |
 | `history/`    | The listening-history dataset (columnar typed arrays), export parsers and the import Web Worker, "recently played" sync, storage (IndexedDB on web, SQLite via Rust on desktop), save diffs, CSV export, the generated demo history                                                                                                                                                                                        |
-| `analytics/`  | Pure functions over the dataset and top lists: totals, streaks, heatmaps, rankings, streams over a period, per-song/artist/album details                                                                                                                                                                                                                                                                                   |
+| `analytics/`  | Pure functions over the dataset and top lists: totals, streaks, heatmaps, rankings, streams over a period, per-song/artist/album details, This week and On this day                                                                                                                                                                                                                                                        |
 | `player/`     | The playback store (Spotify Connect via the Web API), polling boost, starting Spotify hidden (desktop), resume-where-you-stopped, 30-second previews, the optional Web Playback SDK                                                                                                                                                                                                                                        |
 | `lyrics/`     | LRCLIB lookup, IndexedDB cache, LRC and Lyricsfile parsers, the word/line timeline, the animation-frame clock, demo lyrics                                                                                                                                                                                                                                                                                                 |
 | `visuals/`    | Album-colour palette extraction, the WebGL wave background, the app-wide backdrop, window full screen and the immersive player state, the Windows window material (policy and controller)                                                                                                                                                                                                                                 |
@@ -119,7 +119,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `src/main.rs`               | Entry point; hides the console window in Windows release builds                                                                  |
 | `src/lib.rs`                | `run()`: plugins (window state without decorations), tray and history-path set-up, the Dock's reopen on macOS; `with_commands` (every command and its state); `app_info`, `open_devtools` |
 | `src/oauth.rs`              | Loopback OAuth listener (`oauth_listen`, `oauth_cancel`)                                                                         |
-| `src/history.rs`            | Listening-history SQLite database (`history_load/apply/delete/info`), schema and migrations, the binary load format              |
+| `src/history.rs`            | Listening-history SQLite database (`history_load/stage/apply/delete/info`), schema and migrations, the binary load format              |
 | `src/app_state.rs`          | A copy of the UI's saved state (`state_load/save`): `app-state.json` in the local data folder, written atomically with a generation, restored when the WebView's storage lost it; a newer format is refused untouched |
 | `src/spotify_app.rs`        | Starting the Spotify app hidden (`spotify_launch_hidden`): a pure `plan()` per OS, process spawning, the "already running" check |
 | `src/tray.rs`               | Tray icon and menu (`set_tray_tooltip`); forwards playback actions to the UI as `tray-action` events                             |
@@ -1504,8 +1504,8 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
 ### Add a setting
 
 1. Add the field to `Settings`, `DEFAULT_SETTINGS` and `sanitizeSettings` in `settings/store.ts`
-   (validate type and range). Bump the persisted version and extend `migrateSettings` only when
-   existing saved values change meaning.
+   (validate type and range). Leave the store's `version` alone; a value that changes meaning
+   gets a new field ([Naming and files](#naming-and-files) says why).
 2. Add the control to its group in `pages/Settings.tsx` (or `components/settings/` for the Account
    and Data groups, the theme and the accent pickers), using `SettingRow` from
    `components/settings/SettingsLayout.tsx` and `Switch`, `Segmented`, `Slider` or `Select` from
