@@ -1,7 +1,9 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../components/testUtils";
 import type * as Platform from "../lib/platform";
+import { useShelfStore } from "../library/shelf";
+import { HOME, setStart } from "../settings/start";
 import { enterDemo, signOut } from "../spotify/auth";
 import Settings from "./Settings";
 
@@ -42,6 +44,19 @@ describe("Settings", () => {
 		expect(screen.getByRole("slider", { name: "Transparency level" })).toBeDisabled();
 		expect(screen.getByRole("slider", { name: "Interface size" })).toBeInTheDocument();
 		expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeInTheDocument();
+	});
+
+	it("names the folder Statsify opens on as it's called now, and none once it has been deleted", () => {
+		const folders = (list: { id: string; name: string; playlists: string[] }[]) =>
+			useShelfStore.setState({ byAccount: { demo: { pins: [], folders: list, labels: {} } } });
+		folders([{ id: "f1", name: "Sunset", playlists: [] }]);
+		setStart({ kind: "folder", id: "f1", name: "Night", account: "demo" });
+		renderWithProviders(<Settings />);
+		const openOn = screen.getByRole("combobox", { name: "Open on" });
+		expect(openOn).toHaveDisplayValue("Folder: Sunset");
+		act(() => folders([]));
+		expect(openOn).toHaveDisplayValue("Overview");
+		setStart(HOME);
 	});
 
 	it("describes the transparent background for the build it's in: materials only on Windows", () => {

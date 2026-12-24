@@ -5,7 +5,8 @@
  * (`StartRoute`, startRoute.ts), and writes nothing but a folder start page whose folder has gone.
  */
 import { createElement, useEffect, type ReactNode } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
+import { toast } from "../lib/notify";
 import { useShelfStore } from "../library/shelf";
 import { useAuth } from "../spotify/auth";
 import { useLayout } from "./layout";
@@ -19,17 +20,17 @@ function startAccount(): string | null {
 }
 
 /**
- * Where Statsify opens now, and whether the start page names a folder this account no longer has.
+ * Where Statsify opens now, and the name of the start page's folder if this account no longer has it.
  * Another account's item (or one whose account isn't known yet) opens the Overview and stays chosen.
  */
-function startTarget(): { path: string; gone?: boolean } {
+function startTarget(): { path: string; gone?: string } {
 	const start = sanitizeStart(useLayout.getState().start);
 	if (start.kind === "page") return { path: start.path };
 	if (start.account !== startAccount()) return { path: "/" };
 	if (start.kind !== "folder") return { path: `/${start.kind}/${start.id}` };
 	// The account is the demo or `user:<id>`: never a name an object has already.
 	const folders = useShelfStore.getState().byAccount[start.account]?.folders ?? [];
-	return folders.some((f) => f.id === start.id) ? { path: `/library?folder=${start.id}` } : { path: "/", gone: true };
+	return folders.some((f) => f.id === start.id) ? { path: `/library?folder=${start.id}` } : { path: "/", gone: start.name };
 }
 
 /** The address to open for `path`: the start page's for the Overview's own address, otherwise `path`. */
@@ -41,14 +42,22 @@ export function resolveStartPath(path = "/"): string {
 export const START_STATE = { start: true } as const;
 
 /** Decided once per page load, on its first address. */
-let first: { path: string; gone?: boolean } | undefined;
+let first: { path: string; gone?: string } | undefined;
 
 /** On the first address of a page load, the start page in place of the Overview (`home`). */
 export default function StartRedirect({ home }: { home: ReactNode }) {
 	first ??= startTarget();
 	const gone = first.gone;
+	const navigate = useNavigate();
 	useEffect(() => {
-		if (gone) setStart(HOME);
-	}, [gone]);
+		// Once only, and never another start page chosen since.
+		if (!gone || sanitizeStart(useLayout.getState().start).kind !== "folder") return;
+		setStart(HOME);
+		// As `useStartGone` says it for a playlist, an album or an artist.
+		toast(`${gone} isn't available any more`, {
+			description: "Statsify will open on Overview",
+			action: { label: "Choose another", run: () => void navigate("/settings#layout") },
+		});
+	}, [gone, navigate]);
 	return first.path === "/" ? home : createElement(Navigate, { to: first.path, replace: true, state: START_STATE });
 }
