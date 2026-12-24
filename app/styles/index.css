@@ -851,16 +851,21 @@ html:has(#main) {
 }
 
 /*
- * Reduced motion: animations jump to their end, transitions don't run. Transitions get no time at
- * all rather than a tiny one: transition-property defaults to all, so a tiny duration would give
- * every element a transition on every property, each change drawing one frame of the old value
- * (a frame of glass on glass, or a solid window, as the window goes in or out of full screen).
+ * Reduced motion: animations jump to their end, transitions don't run. An animation starts already
+ * over (a delay of minus its length): one that only lasted 1 ms would still show its first keyframe
+ * until it starts on the next frame, which comes later while a page's arrival keeps the main thread
+ * busy; for the page's entrance (`rise`) that is everything invisible and laid out 12 px low.
+ * Transitions get no time at all rather than a tiny one: transition-property defaults to all, so a
+ * tiny duration would give every element a transition on every property, each change drawing one
+ * frame of the old value (a frame of glass on glass, or a solid window, as the window goes in or
+ * out of full screen).
  */
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
 	*::after {
 		animation-duration: 1ms !important;
+		animation-delay: -1ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0s !important;
 		scroll-behavior: auto !important;
@@ -870,6 +875,7 @@ html:has(#main) {
 [data-motion="reduced"] *::before,
 [data-motion="reduced"] *::after {
 	animation-duration: 1ms !important;
+	animation-delay: -1ms !important;
 	animation-iteration-count: 1 !important;
 	transition-duration: 0s !important;
 }

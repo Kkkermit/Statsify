@@ -282,6 +282,30 @@ test.describe("signed in", () => {
 		}
 	});
 
+	test("with reduced motion, a page is where it stays from its first frame", async ({ page }) => {
+		// mockSpotify asks for reduced motion. Read as the heading is added, before a frame is drawn:
+		// an entrance cut to 1 ms still showed its first keyframe until the next frame (the page
+		// transparent and 12 px low), where a busy start let the placeholders above be measured.
+		await mockSpotify(page);
+		await page.addInitScript(() => {
+			new MutationObserver((_, observer) => {
+				const heading = document.querySelector("#main h1");
+				if (!heading) return;
+				observer.disconnect();
+				const top = heading.getBoundingClientRect().top;
+				Object.assign(window, { firstFrame: { top, seen: heading.checkVisibility({ opacityProperty: true }) } });
+			}).observe(document, { childList: true, subtree: true });
+		});
+		await page.goto("/recent");
+		const heading = page.getByRole("heading", { level: 1, name: "Recently played" });
+		await expect(heading).toBeVisible();
+		const first = await page.evaluate(
+			() => (window as unknown as { firstFrame: { top: number; seen: boolean } }).firstFrame,
+		);
+		expect(first.seen).toBe(true);
+		expect(Math.abs(first.top - ((await heading.boundingBox())?.y ?? 0))).toBeLessThan(1);
+	});
+
 	test("Insights doesn't ask for an import before it knows there's no history", async ({ page }) => {
 		await mockSpotify(page, { latency: 2500 });
 		await page.goto("/insights");
