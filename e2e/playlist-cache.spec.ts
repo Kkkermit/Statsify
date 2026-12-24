@@ -278,6 +278,8 @@ test.describe("kept playlists", () => {
 			.getByRole("table", { name: "Tracks in Playlist 1" })
 			.getByRole("button", { name: "Play Track 27", exact: true });
 		await expect(play).toBeVisible();
+		// Arriving puts focus on the page's heading (120 ms on); from there, to the song.
+		await expect(page.getByRole("heading", { level: 1, name: "Playlist 1" })).toBeFocused();
 		await play.focus();
 		release();
 		await expect(page.getByRole("status").filter({ hasText: /^2,000 tracks$/ })).toBeVisible({ timeout: 30_000 });
