@@ -103,7 +103,7 @@ it.
 
 ### Importing your Spotify data
 
-1. Open **Import history** and choose **Account privacy settings** (Spotify's privacy page).
+1. Open **Import history** and choose **Privacy settings** (Spotify's privacy page).
 2. Request **Extended streaming history**: every play since you joined, with skips, devices and
    countries. It can take up to 30 days. **Account data** (the last year) arrives within about 5
    days.
@@ -113,7 +113,9 @@ it.
 
 The files are read on this device; nothing is uploaded. You can import Account data now and the
 extended streaming history when it arrives: plays in both are counted once and keep the extended
-history's details (album, device, skips), and importing the same file again adds nothing.
+history's details (album, device, skips), and importing the same file again adds nothing. (Before
+1.4.0, a short song on repeat, or one you skipped and started again, was sometimes counted once:
+import the same export again to add the plays that were left out.)
 **Import complete** lists, for each file, the new plays, podcast plays, plays you already had, and
 entries skipped because they had no song or episode (ads, for example).
 
