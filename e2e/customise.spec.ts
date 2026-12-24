@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { box, customiseBar as bar, customiseOverview, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -9,7 +9,6 @@ import { mockSpotify } from "./mock-spotify";
  * the device, and the sidebar and phone tabs in Settings › Layout.
  */
 
-const bar = (page: Page) => page.getByRole("region", { name: "Customising Overview" });
 const widgets = (page: Page) => page.getByRole("list", { name: "Overview widgets" });
 /** The widgets in customise mode, by the names on their headers, in reading order. */
 const frames = (page: Page) => widgets(page).locator(":scope > li [data-drag-handle] > span").allTextContents();
@@ -27,12 +26,6 @@ const sections = (page: Page) =>
 		);
 const DEFAULT = ["Now playing", "Key stats", "Top tracks", "Recently played", "Top artists", "Listening clock"];
 
-async function customise(page: Page) {
-	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
-	await expect(bar(page)).toBeVisible();
-	await expect(widgets(page)).toBeVisible();
-}
-
 /** Pick from a widget's menu. */
 async function fromMenu(page: Page, widget: string, item: string) {
 	await page.getByRole("button", { name: `Options for ${widget}` }).click();
@@ -45,19 +38,13 @@ async function openOverview(page: Page) {
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-const box = async (locator: Locator) => {
-	const b = await locator.boundingBox();
-	if (!b) throw new Error("not on screen");
-	return b;
-};
-
 test.describe("customise mode", () => {
 	test("Done and Esc keep the changes, Cancel puts the page back, and going to another page keeps them", async ({
 		page,
 	}) => {
 		const errors = trackErrors(page);
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		// Focus goes to the bar's heading, and the widgets wait in edit frames.
 		await expect(bar(page).getByRole("heading", { name: "Customising Overview" })).toBeFocused();
 		expect(await frames(page)).toEqual(DEFAULT);
@@ -74,7 +61,7 @@ test.describe("customise mode", () => {
 			.toEqual(["When you listen", "Top tracks this month", "Recently played", "Top artists this month"]);
 
 		// Esc is Done.
-		await customise(page);
+		await customiseOverview(page);
 		await fromMenu(page, "Listening clock", "Move to bottom");
 		await page.keyboard.press("Escape");
 		await expect(bar(page)).toHaveCount(0);
@@ -83,7 +70,7 @@ test.describe("customise mode", () => {
 			.toEqual(["Top tracks this month", "Recently played", "Top artists this month", "When you listen"]);
 
 		// Cancel puts back what the page was when customising began.
-		await customise(page);
+		await customiseOverview(page);
 		await fromMenu(page, "Top artists", "Move to top");
 		await fromMenu(page, "Key stats", "Remove");
 		expect(await frames(page)).toEqual([
@@ -101,7 +88,7 @@ test.describe("customise mode", () => {
 			.toEqual(["Top tracks this month", "Recently played", "Top artists this month", "When you listen"]);
 
 		// Going to another page leaves customise mode, keeping what was changed.
-		await customise(page);
+		await customiseOverview(page);
 		await fromMenu(page, "Recently played", "Move up");
 		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Streams" }).click();
 		await expect(page.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
@@ -166,7 +153,7 @@ test.describe("customise mode", () => {
 		await page.keyboard.press("F11");
 		// Full screen hides the title bar.
 		await expect(page.getByRole("button", { name: "Maximise" })).toHaveCount(0);
-		await customise(page);
+		await customiseOverview(page);
 		await page.keyboard.press("Escape");
 		await expect(bar(page)).toHaveCount(0);
 		await page.waitForTimeout(300);
@@ -180,7 +167,7 @@ test.describe("customise mode", () => {
 		page,
 	}) => {
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		const handle = (name: string) =>
 			widgets(page).locator(":scope > li").filter({ hasText: name }).locator("[data-drag-handle]").first();
 
@@ -254,7 +241,7 @@ test.describe("customise mode", () => {
 		});
 		await openOverview(page);
 		await expect(page.getByRole("table", { name: "Recently played" }).getByRole("row").first()).toBeVisible();
-		await customise(page);
+		await customiseOverview(page);
 		const frame = (name: string) =>
 			widgets(page)
 				.locator(":scope > li")
@@ -296,7 +283,7 @@ test.describe("customise mode", () => {
 
 	test("removing and adding widgets, and Reset to default, each with Undo", async ({ page }) => {
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		await fromMenu(page, "Listening clock", "Remove");
 		expect(await frames(page)).toEqual(DEFAULT.slice(0, 5));
 		// Focus stays on a widget's menu, not lost with the one removed.
@@ -343,7 +330,7 @@ test.describe("customise mode", () => {
 
 	test("the layout is kept on the device: after a reload, and in a second tab", async ({ page, context }) => {
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		await fromMenu(page, "Top artists", "Move to top");
 		await page.keyboard.press("Escape");
 		await page.reload();
@@ -357,7 +344,7 @@ test.describe("customise mode", () => {
 			.poll(() => sections(other))
 			.toEqual(["Top artists this month", "Top tracks this month", "Recently played", "When you listen"]);
 		// A change in one tab shows in the other.
-		await customise(other);
+		await customiseOverview(other);
 		await fromMenu(other, "Listening clock", "Move to top");
 		await other.keyboard.press("Escape");
 		await expect
@@ -509,7 +496,7 @@ test.describe("the Layout settings", () => {
 test("on every size, widgets move with their menus alone (no dragging on touch) [all sizes]", async ({ page }) => {
 	const errors = trackErrors(page);
 	await openOverview(page);
-	await customise(page);
+	await customiseOverview(page);
 	await fromMenu(page, "Recently played", "Move to top");
 	await fromMenu(page, "Now playing", "Move to bottom");
 	expect(await frames(page)).toEqual([

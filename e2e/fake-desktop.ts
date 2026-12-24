@@ -15,7 +15,7 @@
  *   Spotify was started. Player commands answer 404 NO_ACTIVE_DEVICE until a device is active,
  *   like the real Web API.
  */
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { FakeHistoryDb, type PlayRow } from "./fake-history";
 
 export type LaunchBehaviour = "ok" | "not_installed" | "error" | "slow";
@@ -382,6 +382,38 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 					return reassert ? `reassert ${material}` : material;
 				}),
 	};
+}
+
+/** The shell's copy (`app-state.json`) comes to hold `key`, and `match` says what it should hold. */
+export async function savedHas(
+	desktop: FakeDesktop,
+	key: string,
+	match: (value: string | null | undefined) => boolean,
+	timeout?: number,
+): Promise<void> {
+	await expect.poll(() => match(desktop.savedState.get(key)), { message: `saved ${key}`, timeout }).toBe(true);
+}
+
+/**
+ * Start the app again with what the WebView's storage holds after `lose` did its damage, done
+ * while the app is gone (a page of the same origin that runs no app code), as Windows would.
+ */
+export async function restartAfter(page: Page, lose: (() => void) | string = () => undefined): Promise<void> {
+	await page.route("**/__statsify-closed", (route) =>
+		route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
+	);
+	const at = new URL(page.url());
+	await page.goto("/__statsify-closed");
+	await page.evaluate(lose);
+	await page.goto(at.pathname + at.search);
+}
+
+/**
+ * For `restartAfter`: the WebView lost its latest writes. What `change` does, and the note of the
+ * last save the app made to its copy (`ss.kept`), which went with them.
+ */
+export function lostLatestWrites(change: () => void): string {
+	return `(${change.toString()})(); localStorage.setItem("ss.kept", String(Math.max(0, Number(localStorage.getItem("ss.kept")) - 1)));`;
 }
 
 export interface ConnectDevice {

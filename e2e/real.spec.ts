@@ -535,7 +535,7 @@ test.describe("a wrong Client ID", () => {
 		await waiting.getByRole("button", { name: "Wrong Client ID?" }).click();
 		await expect(page).toHaveURL(/\/setup$/);
 		await expect(clientIdField(page)).toBeFocused();
-		expect((await desktop.calls()).map((c) => c.cmd)).toContain("oauth_cancel");
+		await expect.poll(async () => (await desktop.calls()).map((c) => c.cmd)).toContain("oauth_cancel");
 
 		await page.keyboard.insertText(RIGHT_ID);
 		await page.getByRole("button", { name: "Save and sign in" }).click();
@@ -628,7 +628,7 @@ test.describe("a wrong Client ID", () => {
 		await expect(page.getByRole("button", { name: "Connect Spotify" }).first()).toBeFocused();
 		await expect(page.getByRole("alert")).toHaveCount(0);
 		await expect(page.getByText("Sign-in didn't finish")).toHaveCount(0);
-		expect((await desktop.calls()).map((c) => c.cmd)).toContain("oauth_cancel");
+		await expect.poll(async () => (await desktop.calls()).map((c) => c.cmd)).toContain("oauth_cancel");
 	});
 });
 

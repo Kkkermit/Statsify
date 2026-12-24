@@ -156,7 +156,7 @@ test.describe("lyrics", () => {
 		await mockSpotify(page, { lyrics: "line" });
 		await page.goto("/lyrics");
 		await expect(activeLine(page)).toHaveText("Sing it from the top");
-		// Tab to a line: the view no longer jumps back to the line being sung under the focus.
+		// Tab to a line: the view stays with it, rather than going back to the line being sung.
 		await page.getByRole("region", { name: "Lyrics" }).focus();
 		await page.keyboard.press("Tab");
 		await expect(page.getByRole("button", { name: "Back to current line" })).toBeVisible();

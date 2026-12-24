@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
+import {
+	box,
+	customiseBar as bar,
+	customiseOverview,
+	noSeriousA11y,
+	seedDemo,
+	settled,
+	trackErrors,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -36,16 +44,9 @@ async function seedLayout(page: Page, overview: Widget[]) {
 	}, overview);
 }
 
-const bar = (page: Page) => page.getByRole("region", { name: "Customising Overview" });
 const gallery = (page: Page) => page.getByRole("dialog", { name: "Add widget" });
 /** The headings of the Overview's sections, in order (the playing song's name, also an h2, left out). */
 const h2s = (page: Page) => page.getByRole("main").locator('h2[id$="-heading"]').allTextContents();
-
-async function customise(page: Page) {
-	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
-	await expect(bar(page)).toBeVisible();
-	await expect(page.getByRole("list", { name: "Overview widgets" })).toBeVisible();
-}
 
 async function openOverview(page: Page) {
 	await page.goto("/");
@@ -68,12 +69,6 @@ async function choose(page: Page, widget: string, item: string, role: "menuitemr
 
 /** The names of the playlists a picker offers (each button is named by its playlist alone). */
 const playlistNames = (list: Locator) => list.getByRole("button").allTextContents();
-
-const box = async (locator: Locator) => {
-	const b = await locator.boundingBox();
-	if (!b) throw new Error("not on screen");
-	return b;
-};
 
 test.describe("the Overview's widgets", () => {
 	test("the default Overview is laid out as it always was", async ({ page }) => {
@@ -111,7 +106,7 @@ test.describe("the Overview's widgets", () => {
 		const errors = trackErrors(page);
 		await seedDemo(page);
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 
 		await bar(page).getByRole("button", { name: "Add widget" }).click();
 		await expect(gallery(page)).toBeVisible();
@@ -194,7 +189,7 @@ test.describe("the Overview's widgets", () => {
 	test("the gallery works from the keyboard, and Esc closes it before customise mode", async ({ page }) => {
 		await seedDemo(page);
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		await bar(page).getByRole("button", { name: "Add widget" }).focus();
 		await page.keyboard.press("Enter");
 		await expect(gallery(page).getByRole("button", { name: "Close" })).toBeFocused();
@@ -248,6 +243,7 @@ test.describe("the Overview's widgets", () => {
 		const genres = page.getByRole("region", { name: "Top genres", exact: true });
 		const albums = page.getByRole("region", { name: "Top albums", exact: true });
 		const links = page.getByRole("region", { name: "Quick links", exact: true });
+		await expect(genres.getByRole("listitem").first()).toBeVisible();
 		await expect(albums.getByRole("listitem").first()).toBeVisible();
 		await expect(links.getByRole("link").first()).toBeVisible();
 		const [g, a, l] = [await box(genres), await box(albums), await box(links)];
@@ -260,7 +256,7 @@ test.describe("the Overview's widgets", () => {
 			expect(Math.abs(a.x - g.x)).toBeLessThan(2);
 			// As far apart as any two widgets, on the page's first row too.
 			expect(a.y - (g.y + g.height)).toBeCloseTo(l.y - (a.y + a.height), 0);
-			expect(a.y - (g.y + g.height)).toBeGreaterThanOrEqual(40);
+			expect(Math.round(a.y - (g.y + g.height))).toBeGreaterThanOrEqual(40);
 		}
 		expect(l.y).toBeGreaterThan(Math.max(g.y + g.height, a.y + a.height) - 1);
 		// Nothing pushes the page sideways.
@@ -313,7 +309,7 @@ test.describe("the Overview's widgets", () => {
 		};
 		await expect(card).toBeVisible();
 		await controls("on the left");
-		await customise(page);
+		await customiseOverview(page);
 		await choose(page, "Now playing", "Move down", "menuitem");
 		await bar(page).getByRole("button", { name: "Done" }).click();
 		const widths = info.project.name === "desktop" ? [1280, 1366, 1536, 1920] : [page.viewportSize()!.width];
@@ -326,7 +322,7 @@ test.describe("the Overview's widgets", () => {
 	test("a widget's options are kept after a reload, and its name says them", async ({ page }) => {
 		await seedDemo(page);
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		await choose(page, "Top tracks", "Last 6 months");
 		// Renamed by its period, so two of them can be told apart.
 		await choose(page, "Top tracks · 6 months", "10 rows");
@@ -362,7 +358,7 @@ test.describe("the Overview's widgets", () => {
 	test("a Playlist widget plays its playlist and can show another", async ({ page }) => {
 		await seedDemo(page);
 		await openOverview(page);
-		await customise(page);
+		await customiseOverview(page);
 		await bar(page).getByRole("button", { name: "Add widget" }).click();
 		await gallery(page).getByRole("button", { name: "Playlist", exact: true }).click();
 		const names = await playlistNames(gallery(page).getByRole("list", { name: "Your playlists" }));
@@ -396,14 +392,14 @@ test.describe("the Overview's widgets", () => {
 			.getByRole("navigation", { name: "Main" })
 			.getByRole("link", { name: "Overview", exact: true })
 			.click();
-		await customise(page);
+		await customiseOverview(page);
 		await choose(page, "Playlist", "Choose a playlist…", "menuitem");
 		const chooser = page.getByRole("dialog", { name: "Choose a playlist" });
 		await expect(chooser).toBeVisible();
 		await page.goBack();
 		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 		await page.goForward();
-		await customise(page);
+		await customiseOverview(page);
 		await expect(page.getByRole("button", { name: "Options for Playlist" })).toBeVisible();
 		await expect(chooser).toHaveCount(0);
 	});

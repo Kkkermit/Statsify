@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { seedDemo } from "./helpers";
+import { box, seedDemo } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -7,12 +7,6 @@ import { mockSpotify } from "./mock-spotify";
  * gutters, a heading's link lines up with the heading, sections and rows of a kind are spaced
  * and set alike, tiles in a row start level, and no focus ring is cut off.
  */
-
-const box = async (locator: Locator) => {
-	const b = await locator.boundingBox();
-	if (!b) throw new Error("not on screen");
-	return b;
-};
 
 /**
  * Everything the page paints (text, images, icons, fields, boxes with a fill or border) that

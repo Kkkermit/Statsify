@@ -544,14 +544,14 @@ test("after a click on the seek bar the time goes on, and a click elsewhere leav
 	await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 	const at = async () => Number(await seek.inputValue());
 	const box = (await seek.boundingBox())!;
-	// Twice: a release within the same millisecond as the seek it makes went unnoticed.
+	// Twice: a click's press and release can come within the same millisecond as the seek they make.
 	for (const part of [0.6, 0.3]) {
 		await page.mouse.move(box.x + box.width * part, box.y + box.height / 2);
 		await page.mouse.down();
 		const pressed = await at();
 		await page.mouse.up();
 		await expect.poll(at, { message: "the time goes on after the click" }).toBeGreaterThanOrEqual(pressed + 2_000);
-		// Focus leaves the seek bar: that used to send the song back to where the bar was clicked.
+		// Focus leaving the seek bar doesn't send the song back to where the bar was clicked.
 		await page.getByRole("heading", { level: 1 }).click();
 		const left = await at();
 		expect(left).toBeGreaterThanOrEqual(pressed + 2_000);

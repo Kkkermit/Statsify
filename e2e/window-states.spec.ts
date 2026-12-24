@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
-import { noSeriousA11y, seedDemo, trackErrors, wakePlayerControls } from "./helpers";
+import { coloursApplied, noSeriousA11y, seedColours, seedDemo, trackErrors, wakePlayerControls } from "./helpers";
 import { backgroundFrames, clearBackgroundFrames, paintedAlpha, recordBackground, type BackgroundFrame } from "./pixels";
 
 /**
@@ -32,25 +32,6 @@ const COLOURS: { label: string; colours: Record<string, unknown> | null; ambient
 		ambient: true,
 	},
 ];
-
-/** `ss.colors` as the app keeps it, seeded once per test. Call before page.goto(). */
-async function seedColours(page: Page, colours: Record<string, unknown> | null) {
-	if (!colours) return;
-	await page.addInitScript((c) => {
-		if (sessionStorage.getItem("colours-seeded")) return;
-		sessionStorage.setItem("colours-seeded", "1");
-		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
-	}, colours);
-}
-
-/** Wait for the tint and the album's accent, when they're on, so nothing changes colour mid-measurement. */
-async function coloursApplied(page: Page, colours: Record<string, unknown> | null) {
-	if (!colours) return;
-	const cssVar = (name: string) =>
-		page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
-	await expect.poll(() => cssVar("--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
-	await expect.poll(() => cssVar("--accent")).not.toMatch(/^(#7ed957|)$/);
-}
 
 const seeThrough = async (page: Page) => (await page.locator("html").getAttribute("data-transparent")) === "true";
 const titleBar = (page: Page) => page.getByRole("button", { name: /^(Maximise|Restore)$/ });
@@ -134,13 +115,13 @@ for (const { label, colours, ambient } of COLOURS.filter((c) => c.colours)) {
 	test(`a see-through window is glass from its very first frame${label}, after a reload too`, async ({ page }) => {
 		await recordBackground(page);
 		await seedDemo(page, { transparency: true, transparencyLevel: 40, ambient });
-		await seedColours(page, colours);
+		if (colours) await seedColours(page, colours);
 		// The first load works the colours out; the second starts from the ones it kept (index.html).
 		for (const load of ["first", "second"]) {
 			if (load === "first") await page.goto("/");
 			else await page.reload();
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-			await coloursApplied(page, colours);
+			if (colours) await coloursApplied(page);
 			if (ambient) await expect(page.getByTestId("album-backdrop")).toHaveAttribute("data-tint", "album");
 			await page.waitForTimeout(400);
 			const frames = await backgroundFrames(page);
@@ -168,11 +149,11 @@ for (const { label, colours, ambient } of COLOURS) {
 			ambient,
 			motion: "reduced",
 		});
-		await seedColours(page, colours);
+		if (colours) await seedColours(page, colours);
 		await page.goto("/");
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 		if (ambient) await expect(page.getByTestId("album-backdrop")).toHaveAttribute("data-tint", "album");
-		await coloursApplied(page, colours);
+		if (colours) await coloursApplied(page);
 		// Colours from the album: what they settle on after the start (SETTLE_MS in settings/apply.ts).
 		if (colours) await page.waitForTimeout(1_600);
 

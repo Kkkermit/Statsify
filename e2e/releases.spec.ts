@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enterDemo, noSeriousA11y, settled, trackErrors } from "./helpers";
-import { mockSpotify } from "./mock-spotify";
+import { enterDemo, noSeriousA11y, settled, setVisible, trackErrors } from "./helpers";
+import { daysAgo, mockSpotify, release } from "./mock-spotify";
 
 /**
  * New releases: albums and singles from the user's artists, in the demo and against the fake
@@ -10,30 +10,6 @@ import { mockSpotify } from "./mock-spotify";
 
 const main = (page: Page) => page.locator("#main");
 const cards = (page: Page) => main(page).getByRole("button", { name: /^Play / });
-
-/** A local calendar date `days` before today, as Spotify writes release dates. */
-function daysAgo(days: number): string {
-	const d = new Date();
-	d.setDate(d.getDate() - days);
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** A raw album or single by the fake catalogue's `artist<n>` ("Artist <n + 1>"). */
-function release(id: string, name: string, type: "album" | "single", date: string, artist = 1) {
-	return {
-		id,
-		type: "album",
-		album_type: type,
-		album_group: type,
-		name,
-		uri: `spotify:album:${id}`,
-		release_date: date,
-		release_date_precision: "day",
-		total_tracks: type === "single" ? 1 : 10,
-		images: [],
-		artists: [{ id: `artist${artist}`, name: `Artist ${artist + 1}`, uri: `spotify:artist:artist${artist}` }],
-	};
-}
 
 /**
  * Three artists, one playlist of five songs: a scan of eight requests. Artist 2 has ten older
@@ -51,15 +27,6 @@ const SMALL = {
 		},
 	},
 };
-
-/** Hide or show the window, as minimising it or switching tabs does. */
-async function setVisible(page: Page, visible: boolean) {
-	await page.evaluate((show) => {
-		Object.defineProperty(document, "visibilityState", { value: show ? "visible" : "hidden", configurable: true });
-		Object.defineProperty(document, "hidden", { value: !show, configurable: true });
-		document.dispatchEvent(new Event("visibilitychange"));
-	}, visible);
-}
 
 test.describe("in the demo", () => {
 	test("lists the new releases by week, fits the screen and passes axe [all sizes]", async ({ page }) => {

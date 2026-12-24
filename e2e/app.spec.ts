@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { enterDemo, noSeriousA11y, settled } from "./helpers";
+import { enterDemo, noSeriousA11y, settled, setVisible } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -274,14 +274,6 @@ function chunksFetched(page: Page): string[] {
 	return fetched;
 }
 
-/** Hide or show the window, as minimising it to the tray does. */
-const setVisible = (page: Page, visible: boolean) =>
-	page.evaluate((show) => {
-		Object.defineProperty(document, "visibilityState", { value: show ? "visible" : "hidden", configurable: true });
-		Object.defineProperty(document, "hidden", { value: !show, configurable: true });
-		document.dispatchEvent(new Event("visibilitychange"));
-	}, visible);
-
 /**
  * Code that start-up must never fetch: customise mode (with the widget gallery), the Overview's
  * extra widgets, New releases' page, its scan and the demo's releases, the menu of View options
@@ -449,8 +441,8 @@ for (const { name, seed, heading, later } of STARTUP) {
 		const loaded = await Promise.all(scripts);
 		const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 		console.log(`JavaScript to open ${name}: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-		// 267 KB in 25 files for the Overview in 1.4.0 with the full-screen player's code (fetched
-		// once the window has loaded), its layout and Overview widgets included; 268 KB with a tint,
+		// About 269 KB in 25 files for the Overview in 1.4.0 with the full-screen player's code (fetched
+		// once the window has loaded), its layout and Overview widgets included; 270 KB with a tint,
 		// whose code comes only then. Below 1.3.0's 272.3 KB in every case: no feature makes start-up
 		// heavier than it was. Code that only some pages or dialogs need belongs with them, not in
 		// start-up; what every page needs comes in one file, not a round trip per sliver of it.

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { cssVar, noSeriousA11y, seedColours, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -16,18 +16,7 @@ const OWN_GREEN = "#7ed957";
 const BLUE = "#4dabf7";
 const TINT_NAMES = ["--bg", "--surface-1", "--surface-2", "--surface-3", "--border", "--border-strong"];
 
-const cssVar = (page: Page, name: string) =>
-	page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
 const player = (page: Page) => page.getByRole("region", { name: "Player" });
-
-/** Seed `ss.colors` once per test (as seedDemo does the settings), so changes made in the app survive reloads. */
-async function seedColours(page: Page, colours: Record<string, unknown>) {
-	await page.addInitScript((c) => {
-		if (sessionStorage.getItem("colours-seeded")) return;
-		sessionStorage.setItem("colours-seeded", "1");
-		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
-	}, colours);
-}
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** A colour that is clearly red: red well above green and blue. */

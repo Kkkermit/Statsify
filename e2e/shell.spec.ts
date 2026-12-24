@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { seedDemo } from "./helpers";
+import { box, seedDemo } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
 /**
@@ -8,12 +8,6 @@ import { CLIENT_ID, mockSpotify } from "./mock-spotify";
  * and menus that fit short screens, names cut short in their rows, rows spaced alike, dialog
  * buttons that fit a small phone, title bar buttons whose ring and colours show.
  */
-
-const box = async (locator: Locator) => {
-	const b = await locator.boundingBox();
-	if (!b) throw new Error("not on screen");
-	return b;
-};
 
 /** The colour an element paints behind its content, as [r, g, b, a] (0-255), whatever notation the browser reports. */
 const background = (locator: Locator) =>
