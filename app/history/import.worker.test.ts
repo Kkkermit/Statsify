@@ -134,6 +134,17 @@ describe("import worker", () => {
 		]);
 	});
 
+	it("says a history file is damaged when it's the only one, rather than that it holds no history", async () => {
+		const cut = JSON.stringify([play("2024-01-01T10:00:00Z", "A"), play("2024-01-01T11:00:00Z", "B")]).slice(0, 300);
+		for (const contents of [cut, ""]) {
+			const posted = await runImport([new File([contents], "Streaming_History_Audio_2024.json")]);
+			expect(posted.at(-1)).toEqual({
+				type: "error",
+				message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file.",
+			});
+		}
+	});
+
 	it("says so when nothing in the selection is a streaming history", async () => {
 		const posted = await runImport([new File(["{}"], "YourLibrary.zip.txt")]);
 		expect(posted).toEqual([
