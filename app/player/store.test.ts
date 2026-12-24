@@ -434,6 +434,22 @@ describe("playing from the queue", () => {
 		expect(api.seek).toHaveBeenCalledWith(60_000);
 	});
 
+	it("a seek pressed during a long jump keeps its place against the looks after it lands", async () => {
+		vi.useFakeTimers();
+		const skips = heldSkips(1);
+		const jump = usePlayer.getState().playFromQueue(upcoming[0], 0);
+		const seek = usePlayer.getState().seek(60_000);
+		// Spotify takes its time over the skip: longer than a seek is usually given to land.
+		await vi.advanceTimersByTimeAsync(5_000);
+		skips[0].resolve();
+		await Promise.all([jump, seek]);
+		expect(api.seek).toHaveBeenCalledWith(60_000);
+		// A look answered before Spotify moved there still has the song from its start.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(1_000, { item: upcoming[0] }));
+		await usePlayer.getState().refresh();
+		expect(progress()).toBeGreaterThanOrEqual(60_000);
+	});
+
 	it("stops at a refusal and shows what Spotify plays after the skips it carried out", async () => {
 		vi.mocked(api.next).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new SpotifyError("Service unavailable", 503, "server"));
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(0, { item: upcoming[0] }));
