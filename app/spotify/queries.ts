@@ -4,7 +4,7 @@ import { forgetList, keepOnlyAccount, readList, saveList } from "../library/kept
 import { currentSession, rememberAccount, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import * as api from "./endpoints";
-import type { Playlist, PlaylistItem, SavedTrack, TimeRange, User } from "./types";
+import type { Playlist, PlaylistItem, RecentPlay, SavedTrack, TimeRange, User } from "./types";
 
 export const queryClient = new QueryClient({
 	defaultOptions: {
@@ -89,6 +89,11 @@ export function useTopArtists(range: TimeRange) {
 export function useRecentlyPlayed() {
 	const { scope, enabled } = useSession();
 	return useQuery({ queryKey: [scope, "recent"], queryFn: () => api.getRecentlyPlayed(), enabled, staleTime: 60_000 });
+}
+
+/** Show `plays`, just fetched to be saved, wherever recently played is: it isn't asked for again while a page stays open. */
+export function showRecentlyPlayed(plays: RecentPlay[]): void {
+	queryClient.setQueryData([sessionScope(), "recent"], plays);
 }
 
 /**

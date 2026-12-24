@@ -4,6 +4,7 @@
  */
 import { create } from "zustand";
 import { getRecentlyPlayed } from "../spotify/endpoints";
+import { showRecentlyPlayed } from "../spotify/queries";
 import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
 import { DatasetBuilder, FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
@@ -87,6 +88,7 @@ async function runSync(owner: string, session: number): Promise<number> {
 	let saving = false;
 	try {
 		const plays = await getRecentlyPlayed();
+		if (historySession() === session) showRecentlyPlayed(plays);
 		let added = 0;
 		saving = true;
 		await mutate(owner, (base) => {

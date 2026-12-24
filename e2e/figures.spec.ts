@@ -415,3 +415,30 @@ test("Recently played keeps Spotify's order and times, and says one play", async
 		"1 artist in 1 track",
 	);
 });
+
+test("Recently played left open shows new plays as they are saved, and Today turns to Yesterday", async ({ page }) => {
+	const evening = Date.UTC(2025, 0, 9, 22);
+	await page.clock.install({ time: evening });
+	await mockSpotify(page, { empty: true });
+	const play = (id: string, name: string, at: number) => ({
+		track: rawTrack(id, name, 200_000, 2001),
+		played_at: new Date(at).toISOString(),
+	});
+	let items = [play("t1", "First", evening - 5 * 60_000)];
+	await page.route(`${API}/me/player/recently-played**`, (route) => route.fulfill({ json: { items, next: null } }));
+	await page.goto("/recent");
+	const songs = (day: string) => page.getByRole("region", { name: day }).getByRole("row");
+	await expect(songs("Today")).toHaveText([/First.*9:55 PM/]);
+
+	// Played on a phone since: saved ten minutes later, and shown on the page as it is saved.
+	items = [play("t2", "Second", evening + 4 * 60_000), ...items];
+	await page.clock.fastForward("10:30");
+	await expect(page.getByRole("radio", { name: "Saved log (2)" })).toBeVisible();
+	await expect(songs("Today")).toHaveText([/Second.*10:04 PM/, /First.*9:55 PM/]);
+
+	await page.clock.fastForward("02:00:00");
+	await expect(songs("Yesterday")).toHaveCount(2);
+	await expect(page.getByRole("region", { name: "Today" })).toHaveCount(0);
+	await page.getByRole("radio", { name: "Saved log (2)" }).click();
+	await expect(page.getByRole("cell", { name: "Yesterday, 10:04 PM" })).toBeVisible();
+});
