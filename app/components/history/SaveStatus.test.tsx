@@ -61,7 +61,7 @@ describe("<SaveStatus />", () => {
 		const [shown] = useToasts.getState().toasts;
 		expect(shown).toMatchObject({ title: "Your account isn't on this app's user list", tone: "error" });
 		expect(shown.description).toMatch(/User Management/);
-		expect(shown.description).not.toMatch(/developer\.spotify\.com/);
+		expect(shown.description).not.toContain("developer.spotify.com");
 	});
 
 	it("says a save on this device failed, with its reason", async () => {
