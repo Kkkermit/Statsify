@@ -802,8 +802,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   `resolveStartPath()` itself. `main.tsx` fetches `startPage.ts` at once when a start page is set and
   prefetches the start page's code instead of the Overview's. An item opens only for its account
   (`demo`, or `user:<id>` from the tokens, known once Spotify has said): another account's, or one
-  not known yet (just after signing in), opens the Overview and stays chosen; a folder no longer on
-  the shelf opens the Overview, says so like the others (below) and is forgotten. A playlist, album or
+  not known yet (just after signing in), opens the Overview (which is what **Open on** in Settings
+  then shows, never the other account's item by name) and stays chosen; a folder no longer on the
+  shelf opens the Overview, says so like the others (below) and is forgotten. A playlist, album or
   artist page opened with `state.start` calls `useStartGone`: a 404 (or a 400 for an id Spotify can't read) forgets the start
   page with the toast "Road trip isn't available any more · Statsify will open on Overview" and
   "Choose another" (`/settings#layout`); offline, 5xx and 429 keep it. Only `startRoute.ts` is
