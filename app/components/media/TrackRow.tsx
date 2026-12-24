@@ -13,6 +13,9 @@ import { useTrackMenuItems } from "./useTrackMenuItems";
 
 export const ROW_HEIGHT = 64;
 
+/** Whether a click landed on one of a row's own controls (a link, a button, its menu). */
+const onControl = (target: EventTarget) => (target as Element).closest("button, a, input, [role='menuitem']") !== null;
+
 /** The line clipping a truncated artist link, if any. */
 function clippingLine(el: Element): HTMLElement | null {
 	for (let node = el.parentElement, i = 0; node && i < 4; node = node.parentElement, i++) {
@@ -117,14 +120,18 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			// A double-click on the Play button is one press, which its first click made: a second
 			// would play the song again, or in Up next, the song after it.
 			onDoubleClick={(e) => {
-				if (!tapToPlay && !playButton.current?.contains(e.target as Node)) onPlay(track);
+				if (playButton.current?.contains(e.target as Node)) return;
+				// A row that plays on a tap has played on the first click, unless it landed on a link
+				// or button (the title, which opens its stats), which a double-click still plays from.
+				if (tapToPlay && !onControl(e.target)) return;
+				onPlay(track);
 			}}
 			// Its links, buttons and menu keep their own jobs; a second click of a double-click is
 			// the same press.
 			onClick={
 				tapToPlay
 					? (e) => {
-							if (e.detail <= 1 && !(e.target as Element).closest("button, a, input, [role='menuitem']")) onPlay(track);
+							if (e.detail <= 1 && !onControl(e.target)) onPlay(track);
 						}
 					: undefined
 			}

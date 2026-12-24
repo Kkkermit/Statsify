@@ -192,10 +192,21 @@ test.describe("restarts and updates on the desktop", () => {
 		await mockSpotify(page, { settings: { theme: "oled" } });
 		await page.goto("/");
 		await expect(page.getByRole("heading", OVERVIEW)).toBeVisible();
-		// This version has saved everything, and noted it.
+		// This version has saved everything, and noted it. Start-up writes (the account, recently
+		// played) can follow the first page by a moment, each a save of its own: the copy has to
+		// stay as it is across two looks, or the next save would land while the older version runs.
+		let previous = -1;
 		await expect
-			.poll(() => page.evaluate(() => Number(localStorage.getItem("ss.kept"))))
-			.toBe(desktop.savedGeneration());
+			.poll(
+				async () => {
+					const kept = await page.evaluate(() => Number(localStorage.getItem("ss.kept")));
+					const settled = kept === desktop.savedGeneration() && kept === previous;
+					previous = kept;
+					return settled;
+				},
+				{ intervals: [300, 600] },
+			)
+			.toBe(true);
 		expect(desktop.savedGeneration()).toBeGreaterThan(0);
 
 		// An older Statsify, which keeps no copy, ran meanwhile: it refreshed the sign-in and
