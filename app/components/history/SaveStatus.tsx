@@ -7,6 +7,7 @@ import { errorMessage } from "../../lib/errors";
 import { formatRelative, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { toast } from "../../lib/notify";
+import { IS_MAC } from "../../lib/platform";
 import { SpotifyError } from "../../spotify/client";
 import { Button } from "../ui/Button";
 import { HistoryUnavailable } from "./HistoryUnavailable";
@@ -64,7 +65,7 @@ export function SaveStatus() {
 				<Database aria-hidden className="size-4 shrink-0 text-accent-text" />
 				{info.data ? (
 					<span className="min-w-0">
-						Saved on this PC in{" "}
+						Saved on this {IS_MAC ? "Mac" : "PC"} in{" "}
 						<span className="font-semibold break-all text-fg" data-tip={info.data.path}>
 							{info.data.path.split(/[\\/]/).pop()}
 						</span>{" "}
