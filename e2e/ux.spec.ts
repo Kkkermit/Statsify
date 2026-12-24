@@ -127,6 +127,19 @@ test("import results name every file, explain unreadable ones and count each sou
 	await expect(extended).toHaveText(/· 2 plays · imported /);
 });
 
+test("how an import ended is where you can see it on a laptop screen", async ({ page }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const choose = (contents: string) =>
+		page.locator('input[type="file"]').setInputFiles({ name: "Streaming_History_Audio_2024.json", mimeType: "application/json", buffer: Buffer.from(contents) });
+	await choose("[{ cut sho");
+	await expect(page.getByRole("alert").filter({ hasText: "Damaged or incomplete file" })).toBeInViewport({ ratio: 1 });
+	await page.getByRole("heading", { level: 1 }).scrollIntoViewIfNeeded();
+	await choose(JSON.stringify([{ ts: "2024-03-01T12:00:00Z", ms_played: 180_000, master_metadata_track_name: "Song", master_metadata_album_artist_name: "Band" }]));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeInViewport();
+	await expect(page.getByRole("link", { name: "See your insights" })).toBeInViewport({ ratio: 1 });
+});
+
 test("a history of only podcasts shows them in Insights, and can be deleted", async ({ page }) => {
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");

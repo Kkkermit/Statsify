@@ -41,6 +41,12 @@ export default function Import() {
 	const results = job.owner === owner ? job.results : null;
 	const error = job.owner === owner || job.owner === null ? job.error : null;
 	useEffect(watchImport, []);
+	// How it ended is under the drop area, which fills a laptop's window: bring it into view, or a
+	// failed import looks like nothing happened.
+	const outcome = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (error || results) outcome.current?.scrollIntoView({ block: "nearest" });
+	}, [error, results]);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
@@ -160,13 +166,13 @@ export default function Import() {
 					</div>
 
 					{error ? (
-						<div role="alert">
+						<div ref={outcome} role="alert">
 							<Notice tone="warning">{error}</Notice>
 						</div>
 					) : null}
 
 					{results ? (
-						<div className="card p-5 sm:p-6">
+						<div ref={outcome} className="card p-5 sm:p-6">
 							<h2 className="flex items-center gap-2 font-bold">
 								<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
 							</h2>
@@ -187,7 +193,8 @@ export default function Import() {
 										{results.map((r, i) => (
 											// By position: two files can share a name (a zip and a file from inside it, or two exports).
 											<tr key={i} className="border-t border-line">
-												<td className="max-w-48 py-2 pr-4 font-medium break-all">{r.name}</td>
+												{/* On a phone the figures scroll sideways rather than squeeze the name to two letters a line. */}
+												<td className="max-w-48 min-w-40 py-2 pr-4 font-medium break-all">{r.name}</td>
 												<td className="py-2 pr-4 text-muted">{r.error ?? kindLabel(r.kind)}</td>
 												<td className="py-2 pr-4 text-right tabular-nums">{formatNumber(r.added)}</td>
 												<td className="py-2 pr-4 text-right text-muted tabular-nums">{formatNumber(r.podcasts)}</td>
