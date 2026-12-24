@@ -117,6 +117,11 @@ const failed = new Set<string>();
 const queued = new Set<string>();
 const queue: (() => Promise<void>)[] = [];
 let running = 0;
+/**
+ * Counts sessions (see resetArtSession). A lookup still out when its session ends answers for
+ * nobody: it neither fills the next session's cache nor counts against its lookups.
+ */
+let artSession = 0;
 let saveTimer = 0;
 
 function ensureLoaded() {
@@ -170,9 +175,12 @@ export function resetArtSession(): void {
 	cache = emptyCache();
 	loaded = false;
 	failed.clear();
-	// Lookups still waiting were for the last session's rows; the next session's rows ask afresh.
+	// Lookups still waiting were for the last session's rows; the next session's rows ask afresh,
+	// without waiting behind the last session's that are still out.
+	artSession++;
 	queue.length = 0;
 	queued.clear();
+	running = 0;
 	version++;
 	listeners.forEach((l) => l());
 }
@@ -211,21 +219,23 @@ export function trackIdOf(uri: string | null | undefined): string | null {
 	return m ? m[1] : null;
 }
 
-function enqueue(key: string, job: () => Promise<void>) {
+/** `job` is told whether its session is still the current one, to check once its answer is in. */
+function enqueue(key: string, job: (current: () => boolean) => Promise<void>) {
 	if (queued.has(key) || failed.has(key)) return;
 	queued.add(key);
 	const session = currentSession();
+	const epoch = artSession;
 	queue.push(async () => {
 		try {
 			// Asked for by a session that has ended: under the next one's token, it's nobody's.
 			if (currentSession() !== session) return;
-			await job();
+			await job(() => epoch === artSession);
 		} catch (err) {
 			// A lookup cut short by the end of its session failed for nobody: the next one asks again.
-			if (err instanceof AuthError) return;
+			if (err instanceof AuthError || epoch !== artSession) return;
 			if (!(err instanceof SpotifyError && (err.status === 404 || err.status === 400))) failed.add(key);
 		} finally {
-			queued.delete(key);
+			if (epoch === artSession) queued.delete(key);
 		}
 	});
 	pump();
@@ -236,8 +246,9 @@ function pump() {
 		const job = queue.shift();
 		if (!job) return;
 		running++;
+		const epoch = artSession;
 		void job().finally(() => {
-			running--;
+			if (epoch === artSession) running--;
 			pump();
 		});
 	}
@@ -249,9 +260,10 @@ function fresh(entry: { img: string[]; at: number } | undefined): boolean {
 
 function requestTrack(id: string) {
 	if (fresh(cache.tracks[id])) return;
-	enqueue(`t:${id}`, async () => {
+	enqueue(`t:${id}`, async (current) => {
 		try {
 			const t = await api.getTrack(id);
+			if (!current()) return;
 			cache.tracks[id] = {
 				img: t ? imageLinks(t.album.images) : [],
 				artists: t ? t.artists.filter((a) => a.id).map((a) => [a.id, a.name]) : [],
@@ -260,7 +272,7 @@ function requestTrack(id: string) {
 			};
 			for (const a of t?.artists ?? []) if (a.id) cache.names[norm(a.name)] = a.id;
 		} catch (err) {
-			if (err instanceof SpotifyError && err.status === 404)
+			if (current() && err instanceof SpotifyError && err.status === 404)
 				cache.tracks[id] = { img: [], artists: [], at: Date.now() };
 			throw err;
 		} finally {
@@ -272,12 +284,13 @@ function requestTrack(id: string) {
 function requestArtist(id: string, needGenres = false) {
 	const known = cache.artists[id];
 	if (fresh(known) && (!needGenres || known?.genres)) return;
-	enqueue(`a:${id}`, async () => {
+	enqueue(`a:${id}`, async (current) => {
 		try {
 			const a = await api.getArtist(id);
+			if (!current()) return;
 			cache.artists[id] = { img: imageLinks(a.images), genres: a.genres.slice(0, 12).map((g) => g.slice(0, 60)), at: Date.now() };
 		} catch (err) {
-			if (err instanceof SpotifyError && err.status === 404) cache.artists[id] = { img: [], genres: [], at: Date.now() };
+			if (current() && err instanceof SpotifyError && err.status === 404) cache.artists[id] = { img: [], genres: [], at: Date.now() };
 			throw err;
 		} finally {
 			changed();
