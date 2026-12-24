@@ -360,8 +360,17 @@ test("the first page shows as its code arrives, not once the spinner has had 300
 	await seedDemo(page);
 	await page.goto("/settings");
 	await expect(page.getByRole("status").filter({ hasText: "Loading page" })).toBeVisible();
-	// From here time stands still: a reveal put off until a timer fires would never come.
-	await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+	// From here time stands still: a reveal put off until a timer fires would never come. The page's
+	// clock runs on while the test reads it, so the moment to stop at is a few milliseconds ahead,
+	// read again if a loaded machine has already passed it.
+	for (let tries = 0; ; tries++) {
+		try {
+			await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5);
+			break;
+		} catch (err) {
+			if (tries > 20 || !String(err).includes("past")) throw err;
+		}
+	}
 	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 
