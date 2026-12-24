@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
 
 /**
  * The macOS desktop app, through the fake desktop playing a Mac (`os: "macos"`): the window keeps
@@ -333,4 +334,19 @@ test.describe("customise mode on a Mac", () => {
 		expect(await desktop.materials()).toEqual([]);
 		expect(errors).toEqual([]);
 	});
+});
+
+test("starting Spotify hidden talks about a Mac: no tray, no PC", async ({ page }) => {
+	await mockSpotify(page, { devices: [] });
+	const desktop = await fakeDesktop(page, { os: "macos", launch: "not_installed", faults: { spotify_launch_hidden: { delayMs: 1_500, times: 1 } } });
+	await page.goto("/");
+	const player = page.getByRole("region", { name: "Player" });
+	await player.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(player.getByRole("status")).toHaveText("Starting Spotify in the background… Its window stays hidden.");
+	await expect(player.getByRole("alert")).toContainText("Spotify isn't installed on this Mac, so there's nothing to play on.");
+	await player.getByRole("button", { name: "Choose another device" }).click();
+	const dialog = page.getByRole("dialog", { name: "Connect to a device" });
+	await expect(dialog.getByText("No devices found. Open Spotify on your Mac, phone or speaker, then refresh.")).toBeVisible();
+	await expect(dialog.getByText("Spotify isn't installed on this Mac.")).toBeVisible();
+	expect(await desktop.unknown()).toEqual([]);
 });

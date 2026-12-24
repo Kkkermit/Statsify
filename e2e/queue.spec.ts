@@ -501,6 +501,19 @@ test.describe("Up next on Now playing", () => {
 		await expect.poll(() => skips(log)).toBe(2);
 	});
 
+	test("[all sizes] a tap on a song's name plays it, with a listening history that names open stats from elsewhere", async ({ page }) => {
+		const log = await mockSpotify(page);
+		const order = await playPlaylist(page);
+		// The plays Spotify shares are saved as the app runs: from then on, names in lists are buttons.
+		await expect(page.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("button", { name: order[2], exact: true })).toBeVisible();
+		// Within the app, so the history stays loaded.
+		await page.getByRole("region", { name: "Player" }).getByRole("link").filter({ visible: true }).first().click();
+		const upNext = page.getByRole("region", { name: "Up next" }).getByRole("table", { name: "Up next" });
+		await upNext.getByText(order[2], { exact: true }).click();
+		await expect(page.getByRole("heading", { level: 1, name: order[2] })).toBeVisible();
+		await expect.poll(() => skips(log)).toBe(2);
+	});
+
 	test("[all sizes] plays a song by skipping to it, and the playlist plays on", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);

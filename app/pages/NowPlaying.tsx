@@ -197,9 +197,12 @@ export default function NowPlaying() {
 							<Button variant="ghost" size="sm" icon={<MicVocal aria-hidden className="size-4" />} onClick={() => navigate("/lyrics")}>
 								Lyrics
 							</Button>
-							<Button variant="ghost" size="sm" icon={<Headphones aria-hidden className="size-4" />} onClick={() => preview(track)}>
-								Preview
-							</Button>
+							{/* Spotify has no preview of a local file. */}
+							{track.isLocal ? null : (
+								<Button variant="ghost" size="sm" icon={<Headphones aria-hidden className="size-4" />} onClick={() => preview(track)}>
+									Preview
+								</Button>
+							)}
 							<Button variant="ghost" size="sm" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(track.uri || track.url)}>
 								Open in Spotify
 							</Button>

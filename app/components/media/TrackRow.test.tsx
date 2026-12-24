@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDuration } from "../../lib/format";
 import { enterDemo, signOut } from "../../spotify/auth";
 import { getMyPlaylists, getPlaylistItems } from "../../spotify/endpoints";
@@ -52,6 +52,22 @@ describe("a song row's columns", () => {
 		expect(none.at(-1)).not.toContain(length);
 		// Number, song, and the ⋯ menu still there.
 		expect(none).toHaveLength(3);
+	});
+});
+
+describe("a local file, which Spotify only plays from its own list", () => {
+	it("doesn't play on a double-click, and has no preview", async () => {
+		const [track] = await demoTracks();
+		const onPlay = vi.fn();
+		const view = renderWithProviders(<TrackList label="Songs" tracks={[{ ...track, isLocal: true }]} onPlay={onPlay} />);
+		fireEvent.doubleClick(screen.getAllByRole("row")[0]);
+		expect(onPlay).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: /^More options/ }));
+		expect(await screen.findByRole("menuitem", { name: "Play 30-second preview" })).toBeDisabled();
+		view.unmount();
+		renderWithProviders(<TrackList label="Songs" tracks={[track]} onPlay={onPlay} />);
+		fireEvent.doubleClick(screen.getAllByRole("row")[0]);
+		expect(onPlay).toHaveBeenCalledTimes(1);
 	});
 });
 

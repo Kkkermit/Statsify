@@ -328,6 +328,39 @@ test("a name that is one very long word never pushes past the screen", async ({ 
 	expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
+test("a song with a long name keeps the full-screen player's controls on a laptop screen", async ({ page }) => {
+	await mockSpotify(page);
+	const name = "Symphony No. 9 in D Minor, Op. 125 “Choral”: IV. Presto – Allegro assai – Alla marcia – Andante maestoso – Allegro energico";
+	const artist = { id: "a", name: "Berliner Philharmoniker", uri: "spotify:artist:a" };
+	await page.route(/\/v1\/me\/player\?/, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			headers: { "access-control-allow-origin": "*" },
+			body: JSON.stringify({
+				device: { id: "d1", name: "Test PC", type: "Computer", is_active: true, is_restricted: false, volume_percent: 50, supports_volume: true },
+				is_playing: false,
+				progress_ms: 30_000,
+				shuffle_state: false,
+				repeat_state: "off",
+				context: null,
+				item: { id: "s9", type: "track", name, uri: "spotify:track:s9", duration_ms: 900_000, artists: [artist], album: { id: "al", name: "Symphonies", images: [], artists: [artist] } },
+			}),
+		}),
+	);
+	await page.goto("/now-playing");
+	await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+	await page.keyboard.press("f");
+	const player = page.getByRole("dialog", { name: /^Full-screen/ });
+	for (const view of ["cover", "both"]) {
+		await page.keyboard.press(view[0]);
+		await expect(player).toHaveAttribute("data-view", view);
+		await expect(player.getByRole("heading", { level: 2, name })).toBeVisible();
+		await expect(player.getByRole("button", { name: "Play", exact: true })).toBeInViewport({ ratio: 1 });
+		await expect(player.getByRole("slider", { name: "Seek" })).toBeInViewport({ ratio: 1 });
+	}
+});
+
 test("on a phone the Overview's Now Playing card centres the song under its centred cover", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await enterDemo(page, "/");
