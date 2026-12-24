@@ -260,8 +260,9 @@ test.describe("customise mode", () => {
 				.locator(":scope > li")
 				.filter({ has: page.locator("[data-drag-handle]", { hasText: name }) });
 		const main = page.getByRole("main");
-		// Pinned in the middle of the window, far from the edges that scroll.
-		await frame("Pinned").evaluate((el) => el.scrollIntoView({ block: "center" }));
+		// Pinned first in the window: the browser's scroll anchoring holds on to what is at the top. The
+		// widget below it is then clear of the bottom edge, where a drag scrolls the page.
+		await frame("Pinned").evaluate((el) => el.scrollIntoView({ block: "start" }));
 		const grip = await box(frame("Recently played").locator("[data-drag-handle]"));
 		const pinned = await box(frame("Pinned"));
 		const top = await main.evaluate((el) => el.scrollTop);
@@ -277,9 +278,8 @@ test.describe("customise mode", () => {
 		}
 		await page.mouse.up();
 		expect(await frames(page)).toEqual(["Now playing", "Top tracks", "Quick links", "Recently played", "Pinned"]);
-		// The page didn't run off under the pointer either (a few pixels at most, as the header may
-		// start near the window's edge, which scrolls).
-		expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThan(50);
+		// The page didn't run off under the pointer either.
+		expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThan(5);
 	});
 
 	test("choosing Customise on Insights brings its bar into view, below the summary on a phone", async ({ page }) => {
