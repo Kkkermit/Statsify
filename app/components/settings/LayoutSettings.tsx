@@ -4,7 +4,8 @@ import { useLocation } from "react-router";
 import { cn } from "../../lib/cn";
 import { announce } from "../../lib/notify";
 import type { StartPath } from "../../settings/layout";
-import { setStart, START_PATHS, useStart } from "../../settings/start";
+import { useShelf } from "../../library/shelf";
+import { HOME, setStart, START_PATHS, useStart } from "../../settings/start";
 import { defaultNav, setNavPrefs, useCheckedNav } from "../../settings/pageOptions";
 import { loadCustomise, startCustomise } from "../customise/customiseStore";
 import { ReorderList } from "../customise/ReorderList";
@@ -41,7 +42,14 @@ function afterReset(label: RefObject<HTMLElement | null>, message: string) {
 
 /** Settings › Layout: the Overview, the page Statsify opens on, the sidebar's pages and the phone's tabs. */
 export function LayoutSettings() {
-	const start = useStart();
+	const chosen = useStart();
+	const shelf = useShelf();
+	// A folder is called what it's called now, and one deleted since is no start page any more.
+	const folder =
+		chosen.kind === "folder" && chosen.account === shelf.account
+			? (shelf.folders.find((f) => f.id === chosen.id) ?? null)
+			: undefined;
+	const start = folder === null ? HOME : folder && chosen.kind !== "page" ? { ...chosen, name: folder.name } : chosen;
 	const nav = useCheckedNav();
 	const { hash } = useLocation();
 	const sidebarId = useId();

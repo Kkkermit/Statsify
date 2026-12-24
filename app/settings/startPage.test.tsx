@@ -128,10 +128,18 @@ describe("<StartRoute />", () => {
 		expect(screen.getAllByRole("heading", { name: "Overview" })).toHaveLength(2);
 	});
 
-	it("opens the Overview for a folder that has gone, and forgets it", async () => {
+	it("opens the Overview for a folder that has gone, says so once, and forgets it", async () => {
 		const app = await load({ start: item("folder", "gone") });
 		render(<RouterProvider router={router(app.StartRoute, ["/"])} />);
 		expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
 		await waitFor(() => expect(app.useLayout.getState().start).toEqual({ kind: "page", path: "/" }));
+		const { useToasts } = await import("../lib/notify");
+		expect(useToasts.getState().toasts).toEqual([
+			expect.objectContaining({
+				title: "Road trip isn't available any more",
+				description: "Statsify will open on Overview",
+				action: expect.objectContaining({ label: "Choose another" }) as unknown,
+			}),
+		]);
 	});
 });
