@@ -173,10 +173,12 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 error boundary. `App.tsx` sets up TanStack Query, Framer Motion (globally reduced when the user
 asks), the router, the tooltip layer, the right-click menu and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
-page). A **session boundary** clears the query cache, history, sync status, player, web player
-and artwork session whenever the session changes (status, or `session` in the auth store), and
-the playlists kept on this device when a sign-in ends, so one account's data never leaks into
-another's (or into the demo).
+page). A **session boundary** clears the query cache, history, sync status and player whenever
+the session changes (status, or `session` in the auth store), and the playlists kept on this
+device when a sign-in ends, so one account's data never leaks into another's (or into the demo).
+Modules that start-up doesn't load follow the auth store themselves instead (the history pictures
+in `media/art.ts`, the web player, the "sign in again" prompt), so the boundary doesn't bring them
+in.
 
 `AppShell` (in `components/layout/`) wires the long-running behaviour: playback polling, history
 loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the detail sheet, the
@@ -195,10 +197,13 @@ app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts 
 the first render reaches it. The full-screen player's code (one key away anywhere, about 16 KB)
 is fetched as soon as the window has loaded (`AppShell`): fetched on the first F instead, the
 window would turn solid for full screen before the player could draw. Dialogs any page can open
-(the details sheet, "Add to playlist", the Queue panel: `dialogs` in `routes.ts`) and the
-developer log's panel
+(the details sheet, "Add to playlist", the Queue panel, the device picker, "Sign in again", the
+keyboard shortcuts and the preview player: `dialogs` in `routes.ts`) and the developer log's panel
 load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
-once idle; one whose code can't be fetched says so with Try again.
+once idle; one whose code can't be fetched says so with Try again. Start-up code that only a
+session change needs stays out of it too: such modules follow the auth store themselves (see the
+session boundary above), and the kept playlists' cache is fetched only when there is something to
+empty.
 
 ### Sign-in (OAuth Authorization Code + PKCE)
 
@@ -300,9 +305,9 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   again from what storage holds, so a tab opened before an import can't undo it.
 - **Storage** (`history/storage.ts`): on the web (and for the demo everywhere) one IndexedDB record per
   account. On desktop, the SQLite database owned by Rust (`history/sqlite.ts` ↔
-  `src-tauri/src/history.rs`): `history_load` returns the whole history as one binary blob
-  ("SSH1" header, JSON string tables, then 8-byte-aligned columns; see `docs/DATABASE.md`) that is
-  decoded straight into typed arrays; saves send only the plays that changed (`history/diff.ts`),
+  `src-tauri/src/history.rs`; `storage.ts` loads that code only there): `history_load` returns the
+  whole history as one binary blob ("SSH1" header, JSON string tables, then 8-byte-aligned
+  columns; see `docs/DATABASE.md`) that is decoded straight into typed arrays; saves send only the plays that changed (`history/diff.ts`),
   with `expect: { plays, updatedAt }` of the history they were computed from. A whole history (a
   first save, or after a failed one) goes in 50k-row parts: all but the last to `history_stage`,
   which writes only the connection's TEMP database, and the last `history_apply` with
@@ -1399,7 +1404,7 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 231 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 269 KB in 25 files with its page and the full-screen player (an e2e test fails above 275 KB or 30 files) |
+| Initial JS (gzip)                 | about 227 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle; opening the Overview takes about 265 KB in 25 files with its page and the full-screen player (an e2e test fails above 270 KB or 30 files) |
 | JS heap after visiting every page | about 10 MB after garbage collection, browsing inside the app (an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders (an e2e test counts the updates) |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |

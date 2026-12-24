@@ -8,26 +8,26 @@ import { useInterval, usePageVisible } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
 import { usePlaybackPolling } from "../../player/polling";
+import { usePreview } from "../../player/preview";
 import { closeQueue, openQueue, useQueueView } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { checkReleasesLater } from "../../releases/later";
 import { dialogs, once, prefetchPage, preloadLikelyPages } from "../../routes";
 import { useAuth } from "../../spotify/auth";
+import { askConsent, closeConsent, useConsent } from "../../spotify/consent";
 import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
 import { useFullscreen } from "../../visuals/fullscreen";
-import { ConsentDialog } from "../auth/ConsentDialog";
 import { CustomiseEndsElsewhere } from "../customise/CustomiseButton";
 import { loadReorder } from "../customise/useReorder";
 import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
 import { useEntitySheet } from "../history/sheetStore";
 import { ScrollContext } from "../media/scroll";
 import { PlayerBar } from "../player/PlayerBar";
-import { PreviewDock } from "../player/PreviewDock";
 import { Spinner } from "../ui/Feedback";
 import { MobileNav } from "./MobileNav";
-import { LiveAnnouncer, ShortcutsDialog, Toasts } from "./Overlays";
+import { LiveAnnouncer, Toasts } from "./Overlays";
 import { Sidebar } from "./Sidebar";
 import { TitleBar } from "./TitleBar";
 import { TopBar } from "./TopBar";
@@ -181,6 +181,37 @@ function QueueOnDemand() {
 	return code ? <code.QueueDialog /> : null;
 }
 
+/** The 30-second preview's player, once a preview has started. */
+function PreviewOnDemand() {
+	const open = usePreview((s) => s.track !== null);
+	const code = useOnDemand(dialogs.preview, open, () => {
+		const { track, close, open: reopen } = usePreview.getState();
+		close();
+		if (track) couldNotOpen("the preview", () => reopen(track));
+	});
+	return code ? <code.PreviewDock /> : null;
+}
+
+/** The "sign in again" prompt, once a feature has asked for a permission the sign-in lacks. */
+function ConsentOnDemand() {
+	const open = useConsent((s) => s.feature !== null);
+	const code = useOnDemand(dialogs.consent, open, () => {
+		const feature = useConsent.getState().feature;
+		closeConsent();
+		if (feature) couldNotOpen("the “Sign in again” prompt", () => askConsent(feature));
+	});
+	return code ? <code.ConsentDialog /> : null;
+}
+
+/** The list of keyboard shortcuts, once it has been opened. */
+function ShortcutsOnDemand({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
+	const code = useOnDemand(dialogs.shortcuts, open, () => {
+		onClose();
+		couldNotOpen("the keyboard shortcuts", onOpen);
+	});
+	return code ? <code.ShortcutsDialog open={open} onClose={onClose} /> : null;
+}
+
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -223,16 +254,16 @@ export function AppShell() {
 					</div>
 					<PlayerBar />
 					<MobileNav />
-					<PreviewDock />
+					<PreviewOnDemand />
 				</div>
 				<Toasts />
 				<LiveAnnouncer />
-				<ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+				<ShortcutsOnDemand open={shortcutsOpen} onOpen={() => setShortcutsOpen(true)} onClose={() => setShortcutsOpen(false)} />
 				<EntitySheetOnDemand />
 				<QueueOnDemand />
 				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}
 				<AddToPlaylistOnDemand />
-				<ConsentDialog />
+				<ConsentOnDemand />
 				{immersive ? (
 					<Suspense fallback={null}>
 						<Immersive />

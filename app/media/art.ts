@@ -185,6 +185,13 @@ export function resetArtSession(): void {
 	listeners.forEach((l) => l());
 }
 
+// It follows the session itself rather than being reset by the app's session boundary, which
+// would bring this module into start-up for pages that show no history pictures. Loaded later,
+// it starts afresh all the same.
+useAuth.subscribe((state, previous) => {
+	if (state.status !== previous.status || state.session !== previous.session) resetArtSession();
+});
+
 /** Forget every remembered picture (Settings → Clear cached Spotify data). */
 export function clearArtCache(): void {
 	cache = emptyCache();

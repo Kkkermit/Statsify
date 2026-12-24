@@ -13,10 +13,8 @@ import { useHistory } from "./history/store";
 import { pages } from "./routes";
 import { keptRead, whenKeptRead } from "./lib/keptState";
 import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
-import { resetArtSession } from "./media/art";
 import { resetSyncStatus } from "./history/sync";
 import { usePlayer } from "./player/store";
-import { stopWebPlayer } from "./player/webPlayer";
 import { useApplySettings, useReducedMotion, useZoomShortcuts } from "./settings/apply";
 import { useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
@@ -117,9 +115,7 @@ function useSessionBoundary() {
 			queryClient.clear();
 			useHistory.getState().reset();
 			resetSyncStatus();
-			stopWebPlayer();
 			usePlayer.getState().resetAll();
-			resetArtSession();
 			// What this device kept of the account's library goes when its sign-in ends, not while a new
 			// one is under way (desktop): cancelled, the same sign-in carries on.
 			const now = useAuth.getState().status;

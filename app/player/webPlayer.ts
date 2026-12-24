@@ -4,7 +4,7 @@
  * DRM: Chrome/Edge/Firefox have it, but desktop WebViews (WebView2/WebKitGTK) usually don't,
  * so the desktop app normally controls the Spotify app instead.
  */
-import { getAccessToken, WEB_PLAYER_SCOPES } from "../spotify/auth";
+import { getAccessToken, useAuth, WEB_PLAYER_SCOPES } from "../spotify/auth";
 import { ensureScopes } from "../spotify/consent";
 import { transferPlayback } from "../spotify/endpoints";
 import { usePlayer } from "./store";
@@ -99,3 +99,10 @@ export function stopWebPlayer(): void {
 	instance = null;
 	usePlayer.setState({ webPlayerStatus: "off", webDeviceId: null });
 }
+
+// The session's player goes with the session (sign-out, another account, the demo). Followed here
+// rather than by the app's session boundary, which would bring this module into start-up: only the
+// device picker starts it, so nothing can be playing in this window before that loads it.
+useAuth.subscribe((state, previous) => {
+	if (state.status !== previous.status || state.session !== previous.session) stopWebPlayer();
+});
