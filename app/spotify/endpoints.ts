@@ -285,9 +285,12 @@ export async function getAlbum(id: string): Promise<Album> {
 	return album;
 }
 
+/** Spotify refuses a longer search ("Query exceeds maximum length of 250 characters"). */
+const SEARCH_MAX = 250;
+
 export async function search(q: string, signal?: AbortSignal): Promise<SearchResults> {
 	// Development Mode apps are capped at 10 results per type.
-	const data = await spotify<Raw>("/search", { query: { q, type: "track,artist,album,playlist", limit: 10 }, signal });
+	const data = await spotify<Raw>("/search", { query: { q: q.slice(0, SEARCH_MAX), type: "track,artist,album,playlist", limit: 10 }, signal });
 	return {
 		tracks: compact(entries(data?.tracks?.items).map((t) => N.track(t))),
 		artists: entries(data?.artists?.items).map(N.artist),
