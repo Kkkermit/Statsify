@@ -214,6 +214,14 @@ test.describe("the Overview's widgets", () => {
 		await expect(page.getByRole("button", { name: "Options for Top artists · 6 months", exact: true })).toBeFocused();
 		await page.keyboard.press("Alt+ArrowUp");
 		await expect(page.getByRole("button", { name: "Options for Top artists · 6 months", exact: true })).toBeFocused();
+		// Moved before When you listen, as it shows before Esc is pressed.
+		await expect.poll(() => h2s(page)).toEqual([
+			"Top tracks this month",
+			"Recently played",
+			"Top artists this month",
+			"Top artists · 6 months",
+			"When you listen",
+		]);
 		await page.keyboard.press("Escape");
 		await expect(bar(page)).toHaveCount(0);
 		expect(await h2s(page)).toEqual([

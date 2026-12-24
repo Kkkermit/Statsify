@@ -7,6 +7,7 @@
 import { create } from "zustand";
 import { couldNotOpen } from "../../lib/onDemand";
 import { once } from "../../routes";
+import { loadReorder } from "./useReorder";
 import type { LayoutState, SectionsPage } from "../../settings/layout";
 
 export type CustomisePage = "overview" | SectionsPage;
@@ -36,6 +37,8 @@ export const loadCustomise = once(() => import("./editor"));
  * fetches it on hover or focus); changes are saved as they're made.
  */
 export function startCustomise(page: CustomisePage, path: string): void {
+	// The moves' code too: an Alt + ↑ / ↓ pressed before it arrived, then Esc, would go unmade.
+	void loadReorder().catch(() => undefined);
 	loadCustomise().then(
 		(m) => m.begin(page, path),
 		() => couldNotOpen("customise mode", () => startCustomise(page, path)),
