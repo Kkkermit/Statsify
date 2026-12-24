@@ -29,6 +29,24 @@ async function recordPalettes(page: Page) {
 }
 const palettesSeen = (page: Page) => page.evaluate(() => (window as unknown as { __palettes: string[] }).__palettes);
 
+/** Note what the Lyrics and Both views show, from their first render on. Call before page.goto(). */
+async function recordLyricsViews(page: Page) {
+	await page.addInitScript(() => {
+		const seen: string[] = [];
+		(window as unknown as { __lyricsViews: string[] }).__lyricsViews = seen;
+		new MutationObserver(() => {
+			const player = document.querySelector('[role="dialog"][data-view="lyrics"], [role="dialog"][data-view="both"]');
+			if (!player) return;
+			const words = player.querySelector('[role="region"][aria-label="Lyrics"]');
+			const loading = player.querySelector('[role="status"][aria-label="Loading lyrics"]');
+			const shown = words ? "lyrics" : loading ? "loading" : "neither";
+			if (shown !== seen.at(-1)) seen.push(shown);
+		}).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-view"] });
+	});
+}
+/** What they showed since this was last asked. */
+const lyricsViewsSeen = (page: Page) => page.evaluate(() => (window as unknown as { __lyricsViews: string[] }).__lyricsViews.splice(0));
+
 test.describe("full-screen player", () => {
 	test("opens over the app in full screen, in the song's colours, and closes with Esc [all sizes]", async ({ page, isMobile }) => {
 		const errors = trackErrors(page);
@@ -128,10 +146,14 @@ test.describe("full-screen player", () => {
 	});
 
 	test("the lyrics page opens straight into full-screen lyrics", async ({ page }) => {
+		await recordLyricsViews(page);
 		await seedDemo(page);
 		await page.goto("/lyrics");
+		await expect(page.locator("#main").getByText("Word-synced")).toBeVisible();
 		await page.locator("#main").getByRole("button", { name: "Full-screen lyrics" }).click();
 		await expect(page.getByRole("dialog", { name: "Full-screen lyrics" })).toBeVisible();
+		// On the page already, they're there from the first frame, without loading again.
+		expect(await lyricsViewsSeen(page)).toEqual(["lyrics"]);
 	});
 
 	test("stays still with reduced motion", async ({ page }) => {
@@ -237,6 +259,89 @@ test.describe("full-screen player", () => {
 		}
 		expect(await art.getAttribute("src")).not.toBe(cover);
 		await expect.poll(() => waves(page).getAttribute("data-palette")).not.toBe(palette);
+	});
+});
+
+test.describe("full-screen lyrics' code, fetched apart from the player's", () => {
+	const code = /\/assets\/LyricsPanel-[\w-]+\.js$/;
+	/** Beside the words, for the word-synced song the demo opens on. */
+	const lyrics = (page: Page) => page.getByRole("dialog").getByText("Word-synced");
+	const failed = (page: Page) => page.locator("[data-toast]").filter({ hasText: "Couldn't open the lyrics" });
+
+	/** The demo, with this the view chosen last time. */
+	async function openDemo(page: Page, view: string) {
+		await seedDemo(page);
+		await page.addInitScript((v) => localStorage.setItem("ss.fullscreenView", v), view);
+		await page.goto("/");
+		await expect(page.getByRole("region", { name: "Player" }).getByRole("link", { name: "Open now playing" })).toBeVisible();
+	}
+
+	for (const { view, name } of [
+		{ view: "lyrics", name: "Full-screen lyrics" },
+		{ view: "both", name: "Full-screen player and lyrics" },
+	]) {
+		const dialog = (page: Page) => page.getByRole("dialog", { name, exact: true });
+
+		test(`${view}: on a slow connection it opens with the lyrics loading, never the cover or an empty space first`, async ({ page }) => {
+			let arrive = () => {};
+			const arrived = new Promise<void>((resolve) => (arrive = resolve));
+			await page.route(code, async (route) => {
+				await arrived;
+				await route.continue();
+			});
+			await recordLyricsViews(page);
+			await openDemo(page, view);
+			await page.keyboard.press("f");
+			await expect(dialog(page).getByRole("status", { name: "Loading lyrics" })).toBeVisible();
+			// The player works meanwhile.
+			await wakePlayerControls(page);
+			await dialog(page).getByRole("button", { name: "Play", exact: true }).click();
+			await expect(dialog(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+			arrive();
+			await expect(lyrics(page)).toBeVisible();
+			expect(await lyricsViewsSeen(page)).toEqual(["loading", "lyrics"]);
+			// Here from then on: the lyrics are there from the first frame.
+			await page.keyboard.press("Escape");
+			await expect(dialog(page)).toHaveCount(0);
+			await page.keyboard.press("f");
+			await expect(lyrics(page)).toBeVisible();
+			expect(await lyricsViewsSeen(page)).toEqual(["lyrics"]);
+		});
+
+		test(`${view}: when it can't be downloaded, the cover shows and says so, and Try again brings the lyrics`, async ({ page }) => {
+			const errors = trackErrors(page);
+			await page.route(code, (route) => route.abort());
+			await openDemo(page, view);
+			await page.keyboard.press("f");
+			await expect(failed(page)).toBeVisible();
+			const cover = page.getByRole("dialog", { name: "Full-screen player", exact: true });
+			await expect(cover.getByRole("img", { name: /cover$/ })).toBeVisible();
+			await wakePlayerControls(page);
+			await cover.getByRole("button", { name: "Play", exact: true }).click();
+			await expect(cover.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+			await page.unroute(code);
+			await failed(page).getByRole("button", { name: "Try again" }).click();
+			await expect(dialog(page)).toBeVisible();
+			await expect(lyrics(page)).toBeVisible();
+			expect(errors).toEqual([]);
+		});
+	}
+
+	test("switching to them when they can't be downloaded keeps the cover, and Try again opens them even once the player is closed", async ({ page }) => {
+		await page.route(code, (route) => route.abort());
+		await openDemo(page, "cover");
+		await page.keyboard.press("f");
+		const cover = page.getByRole("dialog", { name: "Full-screen player", exact: true });
+		await expect(cover).toBeVisible();
+		await page.keyboard.press("l");
+		await expect(failed(page)).toBeVisible();
+		await expect(cover.getByRole("img", { name: /cover$/ })).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(cover).toHaveCount(0);
+		await page.unroute(code);
+		await failed(page).getByRole("button", { name: "Try again" }).click();
+		await expect(page.getByRole("dialog", { name: "Full-screen lyrics" })).toBeVisible();
+		await expect(lyrics(page)).toBeVisible();
 	});
 });
 

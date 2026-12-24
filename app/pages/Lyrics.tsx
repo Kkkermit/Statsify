@@ -1,5 +1,6 @@
 import { Maximize2, MicVocal, Play } from "lucide-react";
-import { LyricsBadge, LyricsPanel, LyricsSkeleton, LyricsTiming } from "../components/lyrics/LyricsPanel";
+import { LyricsBadge, LyricsPanel, LyricsTiming } from "../components/lyrics/LyricsPanel";
+import { LyricsSkeleton } from "../components/lyrics/LyricsSkeleton";
 import { Artwork } from "../components/media/Artwork";
 import { ArtistLinks } from "../components/media/TrackRow";
 import { Button } from "../components/ui/Button";

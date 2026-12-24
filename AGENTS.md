@@ -201,16 +201,18 @@ after the page on screen has its code and the window has loaded, the next idle m
 Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
 app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once
 the first render reaches it (the start page's, when the Overview's address opens one: see Layout and
-customisation). The full-screen player's code (one key away anywhere, about 16 KB)
+customisation). The full-screen player's code (one key away anywhere, about 12 KB)
 is fetched as soon as the window has loaded (`AppShell`): fetched on the first F instead, the
-window would turn solid for full screen before the player could draw. Dialogs any page can open
+window would turn solid for full screen before the player could draw. What draws the words in its
+Lyrics and Both views (`LyricsPanel`, about 5 KB) comes with it only when F will open one of those
+views, or else once the player is open (`fullScreen` in `routes.ts`). Dialogs any page can open
 (the details sheet, "Add to playlist", the Queue panel, the device picker, "Sign in again", the
 keyboard shortcuts and the preview player: `dialogs` in `routes.ts`) and the developer log's panel
 load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
 once idle; one whose code can't be fetched says so with Try again (`couldNotOpen`), as do the
 full-screen player (the app stays on screen until its code is here: an error in the shell itself
-would take the player bar with it) and the background tint, whose maths is fetched again once back
-online. Start-up code that only a
+would take the player bar with it), its lyrics (the player shows the cover instead) and the
+background tint, whose maths is fetched again once back online. Start-up code that only a
 session change needs stays out of it too: such modules follow the auth store themselves (see the
 session boundary above), and the kept playlists' cache is fetched only when there is something to
 empty.
@@ -449,7 +451,10 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
 IndexedDB (found: 30 days, not found: 3 days) and lays it out on the track's timeline.
 `hasWords` / `useShowWords` say whether a view has words to lay out; the full-screen player's
 Lyrics and Both views show the cover with a `LyricsNotice` (why, and a way out) when it doesn't,
-keeping the last answer while the next song's lyrics load so the layout doesn't jump.
+keeping the last answer while the next song's lyrics load so the layout doesn't jump. The player
+looks the lyrics up in every view, but what draws them (`LyricsPanel`, the clock, the songs' nudges)
+is fetched apart from it: until it's here those views show `LyricsSkeleton`, as they do while the
+lyrics themselves load.
 `lrclib.ts` asks LRCLIB `/api/get` with title, artist, album and duration, then with a cleaned
 title, then `/api/search` picking the closest length; only song metadata is sent (no cookies, no
 Authorization header) and responses are size-capped and type-checked. `timeline.ts` and
@@ -1576,7 +1581,7 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 227 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes 269.1 KB in 25 files with its page and the full-screen player (1.3.0: 272.3 KB in 26); the same with album colours or the daily releases check on, 270.0 KB in 26 with a tint (`tint.ts`), and 269.5 KB in 28 with a playlist as the start page, whose page options come as one file (the `pageOptions` group). An e2e test fails above 272 KB (below 1.3.0's start-up in every case) or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code or View options. An Overview with every widget: 289 KB in 35 files |
+| Initial JS (gzip)                 | about 227 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes 267.0 KB in 25 files with its page and the full-screen player (1.3.0: 272.3 KB in 26); the same with album colours or the daily releases check on, 267.9 KB in 26 with a tint (`tint.ts`), and 267.7 KB in 29 with a playlist as the start page, whose page options come as one file (the `pageOptions` group). An e2e test fails above 272 KB (below 1.3.0's start-up in every case) or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: 287.5 KB in 35 files |
 | JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (15 to 20 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |

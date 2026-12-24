@@ -25,7 +25,7 @@ const VIEW_KEY = "ss.fullscreenView";
 const isImmersiveView = (v: string | null): v is ImmersiveView => v !== null && IMMERSIVE_VIEWS.includes(v);
 
 /** The view chosen last time, so F opens the one you like. */
-function rememberedView(): ImmersiveView {
+export function rememberedView(): ImmersiveView {
 	const v = appStorage.getItem(VIEW_KEY);
 	return isImmersiveView(v) ? v : "cover";
 }

@@ -6,17 +6,22 @@
  * picks up a load that's already under way.
  */
 import type { ComponentType } from "react";
+import type { LoadOnDemand } from "./lib/onDemand";
 
 type Loader = () => Promise<{ default: ComponentType }>;
 
 /** One load per page, shared by the route, hovers and the idle preload. A failed one can be tried again. */
-export function once<T>(load: () => Promise<T>): () => Promise<T> {
+export function once<T>(load: () => Promise<T>): LoadOnDemand<T> {
 	let loading: Promise<T> | null = null;
-	return () =>
-		(loading ??= load().catch((err: unknown) => {
-			loading = null;
-			throw err;
-		}));
+	const shared: LoadOnDemand<T> = () =>
+		(loading ??= load().then(
+			(module) => (shared.ready = module),
+			(err: unknown) => {
+				loading = null;
+				throw err;
+			},
+		));
+	return shared;
 }
 
 export const pages = {
@@ -56,6 +61,15 @@ export const dialogs = {
 	preview: once(() => import("./components/player/PreviewDock")),
 };
 
+/**
+ * The full-screen player, fetched once the window has loaded (AppShell), and the words its Lyrics and
+ * Both views show: fetched with it when it will open on one of them, or else once it's open.
+ */
+export const fullScreen = {
+	player: once(() => import("./components/immersive/Immersive")),
+	lyrics: once(() => import("./components/lyrics/LyricsPanel")),
+};
+
 /** Which page a path opens (the same table as the router in App.tsx). */
 const BY_PATH: [RegExp, Loader][] = [
 	[/^\/$/, pages.overview],
@@ -78,7 +92,7 @@ const BY_PATH: [RegExp, Loader][] = [
 ];
 
 /** Fetch code ahead of time. Never rejects: a failed load is tried again when it's needed. */
-function quietly(load: () => Promise<unknown>): Promise<void> {
+export function quietly(load: () => Promise<unknown>): Promise<void> {
 	return load().then(
 		() => undefined,
 		() => undefined,
