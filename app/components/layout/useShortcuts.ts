@@ -11,7 +11,7 @@ import { toggleLyrics } from "../lyrics/useLyricsToggle";
 const GO_TO: Record<string, string> = { o: "/", t: "/top", r: "/recent", i: "/insights", l: "/library", n: "/releases", s: "/settings" };
 const GO_WINDOW_MS = 1200;
 /** Controls that Space presses or toggles: on these it works the control, not play/pause. */
-const SPACE_ACTIVATES = 'button, summary, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="tab"], [role="option"]';
+const SPACE_ACTIVATES = 'button, summary, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role^="menuitem"], [role="tab"], [role="option"]';
 
 /** Whether Space is play/pause here, rather than working the control in focus. */
 const spacePlays = (e: KeyboardEvent) => e.key === " " && !(e.target instanceof Element && e.target.closest(SPACE_ACTIVATES));
