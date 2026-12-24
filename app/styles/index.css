@@ -914,6 +914,12 @@ html:has(#main) {
 	user-select: none;
 }
 
+/* Under Windows' and Linux's title bar (h-9), not over it: a toast would take the clicks meant for
+   Minimise, Maximise and Close. Full screen has no bar, and a dialog holds its own toasts. */
+[data-title-bar] ~ [data-toasts] {
+	top: 3.25rem;
+}
+
 /* Customise mode's bar holds Done and Cancel where toasts would cover them, and Esc there is Done,
    not a way to clear toasts: they rise from above the player instead (CustomiseBar sets the
    attribute). */

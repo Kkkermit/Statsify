@@ -75,6 +75,7 @@ export function TitleBar() {
 	return (
 		<div
 			data-tauri-drag-region
+			data-title-bar
 			className="chrome relative z-50 flex h-9 shrink-0 items-center justify-between border-b border-line"
 		>
 			<div data-tauri-drag-region className="flex items-center gap-2 pl-3 text-xs font-semibold text-muted">

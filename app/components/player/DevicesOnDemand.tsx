@@ -1,3 +1,4 @@
+import { useClosesOnMove } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { dialogs } from "../../routes";
 
@@ -6,6 +7,7 @@ import { dialogs } from "../../routes";
  * idle: nothing on the first screen needs it. `onOpen` opens it again from the "Couldn't open" toast.
  */
 export function DevicesOnDemand({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
+	useClosesOnMove(open, onClose);
 	const code = useOnDemand(dialogs.devices, open, () => {
 		onClose();
 		couldNotOpen("the devices", onOpen);

@@ -21,6 +21,8 @@ export function MobileNav() {
 	// The page the sheet was opened on: going anywhere else (a link, Back, a shortcut) closes it.
 	const [openOn, setOpenOn] = useState<string | null>(null);
 	const open = openOn === location.pathname;
+	// Closed for good, that is: it mustn't open by itself when that page comes back.
+	if (openOn !== null && !open) setOpenOn(null);
 	const moreRef = useRef<HTMLButtonElement>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
 	const status = useAuth((s) => s.status);

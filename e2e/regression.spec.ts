@@ -171,6 +171,45 @@ test("two tabs: a playlist being saved from one account's stats isn't made in th
 	expect(log.created).toEqual([]);
 });
 
+test("a menu open as another page opens keeps its focus, so Esc still closes it", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/library");
+	await page.getByRole("link", { name: "Focus Flow", exact: true }).click();
+	await expect(page.getByRole("heading", { level: 1, name: "Focus Flow" })).toBeFocused();
+	const account = page.getByRole("button", { name: "Account", exact: true });
+	await account.click();
+	const menu = page.getByRole("menu", { name: "Account" });
+	await expect(menu).toBeVisible();
+	await page.goBack();
+	await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+	// Longer than the page takes to move focus to its heading.
+	await page.waitForTimeout(400);
+	expect(await menu.evaluate((m) => m.contains(document.activeElement))).toBe(true);
+	await page.keyboard.press("Escape");
+	await expect(menu).toHaveCount(0);
+	await expect(account).toBeFocused();
+});
+
+test("Back closes a dialog over the page, rather than changing the page unseen behind it", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/library");
+	const heading = (name: string) => page.getByRole("heading", { level: 1, name });
+	const player = page.getByRole("region", { name: "Player" });
+	const dialogs = page.getByRole("dialog");
+	const overStreams = async (open: () => Promise<void>) => {
+		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Streams", exact: true }).click();
+		await expect(heading("Streams")).toBeFocused();
+		await open();
+		await expect(dialogs).toBeVisible();
+		await page.goBack();
+		await expect(heading("Library")).toBeFocused();
+		await expect(dialogs).toHaveCount(0);
+	};
+	await expect(heading("Library")).toBeVisible();
+	await overStreams(() => page.getByRole("main").getByRole("button", { name: /Show details$/ }).first().click());
+	await overStreams(() => player.getByRole("button", { name: /Change device/ }).click());
+});
+
 test("Alt + arrow on a playlist inside a pinned folder doesn't move the folder", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/library");

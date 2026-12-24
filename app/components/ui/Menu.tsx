@@ -205,6 +205,12 @@ export function Menu({
 							aria-label={label}
 							tabIndex={-1}
 							onKeyDown={onMenuKey}
+							onBlur={(e) => {
+								// Focus went elsewhere on the page: left open, it would hear neither Esc nor the arrow
+								// keys. Focus lost to another window has nowhere to go to, and leaves it open.
+								const to = e.relatedTarget;
+								if (to && !e.currentTarget.contains(to) && !buttonRef.current?.contains(to)) close(false);
+							}}
 							style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}
 							className={cn(
 								"fixed z-[70] w-60 animate-pop overflow-y-auto overscroll-contain rounded-xl border border-line-strong bg-surface-2 p-1.5 text-fg shadow-pop",

@@ -347,6 +347,31 @@ test.describe("toasts", () => {
 			});
 		await expect.poll(offsets).toEqual([0, 0]);
 	});
+
+	test("in the desktop app, a toast leaves the window's buttons free", async ({ page }) => {
+		await fakeDesktop(page);
+		await seedDemo(page);
+		await page.goto("/settings");
+		await page.getByRole("button", { name: "Clear cache" }).click();
+		const toast = page.locator("[data-toast]").filter({ hasText: "Cache cleared" });
+		await expect(toast).toBeVisible();
+		const bar = await box(page.getByRole("button", { name: "Close", exact: true }));
+		await expect.poll(async () => (await box(toast)).y).toBeGreaterThanOrEqual(bar.y + bar.height + 16);
+		// In customise mode they rise from the player instead, title bar or not.
+		await page.getByRole("link", { name: "Customise Overview" }).click();
+		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
+		await page.getByRole("button", { name: "Options for Top artists" }).click();
+		await page.getByRole("menuitem", { name: "Remove" }).click();
+		const removed = page.locator("[data-toast]").filter({ hasText: "Removed Top artists" });
+		await expect(removed).toBeVisible();
+		const player = await box(page.getByRole("region", { name: "Player" }));
+		await expect
+			.poll(async () => {
+				const t = await box(removed);
+				return Math.abs(player.y - (t.y + t.height) - 16);
+			})
+			.toBeLessThanOrEqual(2);
+	});
 });
 
 test.describe("signing in", () => {

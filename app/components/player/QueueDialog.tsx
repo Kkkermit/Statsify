@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router";
+import { useClosesOnMove } from "../../lib/hooks";
 import { closeQueue, useQueueView } from "../../player/queueView";
 import { usePlayer } from "../../player/store";
 import { TrackList } from "../media/TrackList";
@@ -21,16 +20,8 @@ export function QueueDialog() {
 	const failure = usePlayer((s) => s.error);
 	const refresh = usePlayer((s) => s.refresh);
 	const togglePlay = usePlayer((s) => s.togglePlay);
-	// A link in it (an artist, the playlist, a song menu's "Go to album") opens a page behind it, so
-	// the queue makes way once the app has moved: every move has a new key, even to the page already
-	// open. Closing it on the click instead would take the link away before the router handled it,
-	// and the browser would load the whole app again.
-	const { key } = useLocation();
-	const openedAt = useRef(key);
-	useEffect(() => {
-		if (open && openedAt.current !== key) closeQueue();
-		openedAt.current = key;
-	}, [open, key]);
+	// A link in it (an artist, the playlist, a song menu's "Go to album") opens a page behind it.
+	useClosesOnMove(open, closeQueue);
 
 	return (
 		<Dialog

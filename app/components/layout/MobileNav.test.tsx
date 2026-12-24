@@ -53,7 +53,11 @@ describe("<MobileNav /> More sheet", () => {
 		renderNav();
 		await user.click(screen.getByRole("button", { name: "More" }));
 		await user.click(screen.getByRole("link", { name: "Elsewhere" }));
-		expect(screen.getByRole("button", { name: "More" })).toHaveAttribute("aria-expanded", "false");
+		const more = screen.getByRole("button", { name: "More" });
+		expect(more).toHaveAttribute("aria-expanded", "false");
+		// For good: it doesn't open by itself once that page is shown again.
+		await user.click(screen.getByRole("link", { name: "Overview" }));
+		expect(more).toHaveAttribute("aria-expanded", "false");
 	});
 });
 
