@@ -133,6 +133,22 @@ test.describe("signed in", () => {
 		await expect(page.getByRole("region", { name: "On Spotify" }).getByText("No results for “zzzz”")).toBeVisible();
 	});
 
+	test("Try again on an artist's page brings back everything that failed with it", async ({ page }) => {
+		const fail: Record<string, number> = { "/artists/artist1": 403, "/me/top/tracks": 403 };
+		await mockSpotify(page, { fail });
+		await page.goto("/artist/artist1");
+		const again = page.getByRole("button", { name: "Try again" });
+		await expect(again).toHaveCount(1);
+		// Everything has failed by now, not only the artist.
+		await page.waitForLoadState("networkidle");
+		for (const path of Object.keys(fail)) delete fail[path];
+		await again.click();
+		await expect(page.getByRole("heading", { level: 1, name: "Artist 2" })).toBeVisible();
+		await expect(page.getByRole("region", { name: "Your ranking" }).getByText("#2")).toHaveCount(3);
+		await expect(page.getByRole("region", { name: "Albums and singles" }).getByRole("link").first()).toBeVisible();
+		await expect(again).toHaveCount(0);
+	});
+
 	test("a Wi-Fi sign-in page answering instead of Spotify reads as offline, not as an empty account", async ({ page }) => {
 		await mockSpotify(page, { portal: true });
 		await page.goto("/top/tracks");

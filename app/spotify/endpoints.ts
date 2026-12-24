@@ -87,6 +87,9 @@ export async function getPlaylist(id: string): Promise<Playlist> {
 	return N.playlist(await spotify(`/playlists/${encodeURIComponent(id)}`));
 }
 
+/** The most songs of a playlist that are loaded. */
+export const PLAYLIST_MAX = 10_000;
+
 /**
  * All items of a playlist. Uses the 2026 `/items` endpoint and falls back to the legacy
  * `/tracks` path for apps that still have it.
@@ -102,7 +105,7 @@ export async function getPlaylistItems(
 		const { items } = await collectPages<Raw>(`${path}?limit=50&additional_types=track,episode`, {
 			signal: options.signal,
 			session,
-			max: options.max ?? 10_000,
+			max: options.max ?? PLAYLIST_MAX,
 			concurrency: PAGES_AT_ONCE,
 			onPage: rows.onPage,
 		});

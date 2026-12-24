@@ -144,6 +144,8 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 	const folder = shelf.folders.find((f) => f.id === params.get("folder"));
 	const [q, setQ] = useBackState("q", "");
 	const [addTo, setAddTo] = useState<Playlist | null>(null);
+	/** Apart from its playlist: a dialog has to close, not vanish, to give focus back to the menu it came from. */
+	const [adding, setAdding] = useState(false);
 	const [naming, setNaming] = useState<"new" | "rename" | null>(null);
 	const [deleting, setDeleting] = useState(false);
 	const query = useDebounced(q, 150).trim().toLowerCase();
@@ -203,7 +205,17 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 							priority={i < 8}
 							subtitle={`${p.trackCount != null ? `${pluralize(p.trackCount, "track")} · ` : ""}${p.owner.name}`}
 							onPlay={() => void playContext(p.uri)}
-							menu={<PlaylistCardMenu playlist={p} folder={folder} onAddToFolder={() => setAddTo(p)} inRow={cards.view === "list"} />}
+							menu={
+								<PlaylistCardMenu
+									playlist={p}
+									folder={folder}
+									onAddToFolder={() => {
+										setAddTo(p);
+										setAdding(true);
+									}}
+									inRow={cards.view === "list"}
+								/>
+							}
 						/>
 					))}
 				</CardView>
@@ -214,7 +226,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 			) : (
 				<EmptyState icon={<Search />} title="No matching playlists">Try a different search or filter.</EmptyState>
 			)}
-			<AddToFolderDialog playlist={addTo} open={addTo !== null} onClose={() => setAddTo(null)} />
+			<AddToFolderDialog playlist={addTo} open={adding} onClose={() => setAdding(false)} />
 			<FolderNameDialog open={naming !== null} folder={naming === "rename" ? folder : undefined} onClose={() => setNaming(null)} />
 			{folder ? (
 				<Dialog open={deleting} onClose={() => setDeleting(false)} title={`Delete ${folder.name}?`} description="The folder goes; its playlists stay in your library and in Spotify.">

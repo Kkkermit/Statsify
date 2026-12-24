@@ -18,6 +18,7 @@ import { useDebounced } from "../lib/hooks";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { usePlaylistSort, type PlaylistSort } from "../settings/playlistPrefs";
+import { PLAYLIST_MAX } from "../spotify/endpoints";
 import { usePlaylist, usePlaylistItems } from "../spotify/queries";
 import type { PlaylistItem, Track } from "../spotify/types";
 import { FilterInput } from "../components/ui/FilterInput";
@@ -104,6 +105,9 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const positions = useMemo(() => new Map(all.map((item, i) => [item, i + 1])), [all]);
 	const totalMs = useMemo(() => all.reduce((n, i) => n + i.track.durationMs, 0), [all]);
 	const p = playlist.data;
+	// Spotify counts songs it no longer has without saying which they are, so they aren't in the list:
+	// said beside its count, which would otherwise not match the list's.
+	const missing = complete && !items.isFetching && all.length < PLAYLIST_MAX ? Math.max(0, (p?.trackCount ?? 0) - all.length) : 0;
 	const pinned = p ? shelf.isPinned({ kind: "playlist", id: p.id }) : false;
 
 	// A copy kept on this device still shows when Spotify can't be reached, not when it says the playlist is gone.
@@ -150,6 +154,12 @@ function PlaylistView({ id }: { id: string | undefined }) {
 								<span className="font-semibold text-fg">{p.owner.name}</span>
 								<span aria-hidden>·</span>
 								<span>{pluralize(p.trackCount ?? all.length, "track")}</span>
+								{missing ? (
+									<>
+										<span aria-hidden>·</span>
+										<span>{formatNumber(missing)} unavailable</span>
+									</>
+								) : null}
 							</>
 						) : (
 							// Not "0 tracks" while the playlist is still on its way.

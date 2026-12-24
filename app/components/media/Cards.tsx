@@ -52,6 +52,7 @@ export function MediaCard({
 					</span>
 				) : null}
 				{menu ? <div className="absolute top-2 right-2 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">{menu}</div> : null}
+				{/* Always shown on touch, which has no hover: unseen, it would still take a tap meant for the card. */}
 				{onPlay ? (
 					<button
 						type="button"
@@ -61,7 +62,7 @@ export function MediaCard({
 							e.preventDefault();
 							onPlay();
 						}}
-						className="absolute right-2 bottom-2 z-10 grid size-12 translate-y-2 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100"
+						className="absolute right-2 bottom-2 z-10 grid size-12 translate-y-2 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
 					>
 						<Play aria-hidden className="size-5 translate-x-px fill-current" />
 					</button>
