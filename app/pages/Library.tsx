@@ -342,7 +342,7 @@ function Albums() {
 	return (
 		<CardView options={cards}>
 			{data.map(({ album }, i) => (
-				<CardItem key={album.id} to={`/album/${album.id}`} images={album.images} title={album.name} priority={i < 8} subtitle={`${album.artists.map((a) => a.name).join(", ")}${album.releaseYear ? ` · ${album.releaseYear}` : ""}`} onPlay={() => void playContext(album.uri)} />
+				<CardItem key={album.id} to={`/album/${album.id}`} images={album.images} title={album.name} priority={i < 8} subtitle={[album.artists.map((a) => a.name).join(", "), album.releaseYear].filter(Boolean).join(" · ")} onPlay={() => void playContext(album.uri)} />
 			))}
 		</CardView>
 	);

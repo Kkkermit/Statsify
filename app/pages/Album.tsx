@@ -51,25 +51,29 @@ export default function Album() {
 						// Laid out like the playlist header: each fact its own item, the dots between them
 						// spaced evenly, and the artists one item (a gap would open before each comma).
 						<p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
-							<span>
-								{al.artists.map((a, i) => (
-									<span key={`${a.id}-${i}`}>
-										{i > 0 ? ", " : null}
-										{a.id ? (
-											<Link to={`/artist/${a.id}`} className="font-semibold text-fg hover:underline">
-												{a.name}
-											</Link>
-										) : (
-											<span className="font-semibold text-fg">{a.name}</span>
-										)}
-									</span>
-								))}
-							</span>
-							{[al.releaseDate ? formatReleaseDate(al.releaseDate) : null, `${pluralize(al.tracks.length, "track")}, ${formatListening(total)}`, al.label || null]
-								.filter((fact): fact is string => Boolean(fact))
-								.map((fact) => (
-									<Fragment key={fact}>
-										<span aria-hidden>·</span>
+							{[
+								al.artists.length
+									? al.artists.map((a, i) => (
+											<Fragment key={`${a.id}-${i}`}>
+												{i > 0 ? ", " : null}
+												{a.id ? (
+													<Link to={`/artist/${a.id}`} className="font-semibold text-fg hover:underline">
+														{a.name}
+													</Link>
+												) : (
+													<span className="font-semibold text-fg">{a.name}</span>
+												)}
+											</Fragment>
+										))
+									: null,
+								al.releaseDate ? formatReleaseDate(al.releaseDate) : null,
+								`${pluralize(al.tracks.length, "track")}, ${formatListening(total)}`,
+								al.label,
+							]
+								.filter(Boolean)
+								.map((fact, i) => (
+									<Fragment key={i}>
+										{i > 0 ? <span aria-hidden>·</span> : null}
 										<span>{fact}</span>
 									</Fragment>
 								))}

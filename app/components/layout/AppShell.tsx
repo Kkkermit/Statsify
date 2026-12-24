@@ -110,7 +110,7 @@ function useDesktopIntegration() {
 	// The player state is a new object on every poll; the tooltip text only changes with the song.
 	const tooltip = usePlayer((s) => {
 		const track = s.state?.item;
-		return track ? `${track.name} · ${track.artists.map((a) => a.name).join(", ")}` : "Statsify";
+		return track ? [track.name, track.artists.map((a) => a.name).join(", ")].filter(Boolean).join(" · ") : "Statsify";
 	});
 	useEffect(() => {
 		void setTrayTooltip(tooltip);

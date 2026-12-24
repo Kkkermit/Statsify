@@ -195,7 +195,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 						to={`/album/${a.id}`}
 						images={a.images}
 						title={a.name}
-						subtitle={`${a.artist}${a.releaseYear ? ` · ${a.releaseYear}` : ""}`}
+						subtitle={[a.artist, a.releaseYear].filter(Boolean).join(" · ")}
 						rank={i + 1}
 						priority={i < 6}
 						badge={<span className="text-xs text-subtle">{a.tracks === 1 ? "1 top track" : `${a.tracks} top tracks`}</span>}

@@ -6,7 +6,9 @@ import {
 	overviewRows,
 	sanitizeOverview,
 	setOverviewWidgets,
+	setWidgetOptions,
 	useLayout,
+	widgetOptions,
 	type WidgetInstance,
 } from "./layout";
 import {
@@ -25,7 +27,6 @@ import {
 	sanitizeSections,
 } from "./pageOptions";
 import { HOME, sanitizeStart, setStart } from "./start";
-import { setWidgetOptions, widgetOptions } from "./widgetOptions";
 
 const NAV_PATHS = NAV.map((n) => n.to);
 const w = (id: string, type: string, extra: Record<string, unknown> = {}) => ({
@@ -151,6 +152,7 @@ describe("the Overview's widgets", () => {
 		expect(widgetOptions({ type: "playlist", options: { playlistId: "../me", playlistName: "x" } })).toEqual({});
 		expect(widgetOptions({ type: "playlist", options: { playlistId: "abc", playlistName: "x".repeat(301) } })).toEqual({
 			playlistId: "abc",
+			playlistName: "x".repeat(300),
 		});
 	});
 

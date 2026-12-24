@@ -69,9 +69,7 @@ export function CustomiseBar({ add }: { add?: ReactNode }) {
 		const view = bar?.closest("main")?.getBoundingClientRect();
 		if (bar && view && bar.getBoundingClientRect().bottom > view.bottom) bar.scrollIntoView({ block: "start" });
 		announce(
-			page === "overview"
-				? `Move a widget by dragging its header, from its options menu, or with ${ALT_KEY_NAME} and the arrow keys. Choose Done or press Escape when you're finished.`
-				: `Move a section by dragging its header, from its options menu, or with ${ALT_KEY_NAME} and the arrow keys. Choose Done or press Escape when you're finished.`,
+			`Move a ${page === "overview" ? "widget" : "section"} by dragging its header, from its options menu, or with ${ALT_KEY_NAME} and the arrow keys. Choose Done or press Escape when you're finished.`,
 		);
 	}, [page]);
 

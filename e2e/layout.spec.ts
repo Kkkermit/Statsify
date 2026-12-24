@@ -147,7 +147,7 @@ test("Overview's sections sit the same distance below what comes before them", a
 		.locator("#main > div")
 		.first()
 		.evaluate((pageEl) =>
-			["top-tracks", "top-artists", "clock"].map((id) => {
+			["top-tracks", "top-artists", "listening-clock"].map((id) => {
 				const section = document.getElementById(`${id}-heading`)!.closest("section")!;
 				let block: Element = section;
 				while (block.parentElement !== pageEl) block = block.parentElement!;

@@ -14,10 +14,9 @@ export interface SectionDef {
 }
 
 /**
- * A page's sections in the order chosen for it, without those hidden. Give it the sections on the
- * page now, and in `defaults` every one the page knows, in their default order (a constant), when
- * some only show at times (Podcasts, with podcasts in the history): their places are kept while
- * they're away. While the page is customised (`CustomiseButton`), each sits in an edit frame.
+ * A page's sections in the order chosen for it, without those hidden. `sections` are those on the
+ * page now; `defaults` is every one it knows, in their default order: some only show at times
+ * (Podcasts, with podcasts in the history), and keep their places while they're away.
  */
 export function CustomisableSections({
 	page,
@@ -26,10 +25,9 @@ export function CustomisableSections({
 }: {
 	page: SectionsPage;
 	sections: SectionDef[];
-	defaults?: readonly string[];
+	defaults: readonly string[];
 }) {
-	const known = defaults ?? sections.map((s) => s.id);
-	const { order, hidden } = useSections(page, known);
+	const { order, hidden } = useSections(page, defaults);
 	const editing = useCustomising(page);
 	const plain = order.map((id) => {
 		const section = hidden.includes(id) ? undefined : sections.find((s) => s.id === id);
@@ -38,7 +36,7 @@ export function CustomisableSections({
 	// The page as it is for the moment the editor takes to draw.
 	return editing ? (
 		<Suspense fallback={plain}>
-			<SectionsEditor page={page} sections={sections} defaults={known} />
+			<SectionsEditor page={page} sections={sections} defaults={defaults} />
 		</Suspense>
 	) : (
 		plain

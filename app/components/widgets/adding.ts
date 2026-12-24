@@ -1,15 +1,14 @@
 /** Adding a widget: its id, the options it starts with, and which types can still be added. */
 import {
+	RANGES,
 	REPEATABLE_WIDGETS,
 	WIDGET_TYPES,
+	widgetOptions,
+	widgetTakes,
 	type WidgetInstance,
 	type WidgetOptions,
 	type WidgetType,
 } from "../../settings/layout";
-import type { TimeRange } from "../../spotify/types";
-import type { WidgetHost } from "./registry";
-
-const RANGES: TimeRange[] = ["short_term", "medium_term", "long_term"];
 
 /** A new widget's id: its type for the first of it (as the default Overview's are), then type-2, type-3… */
 export function newWidgetId(type: WidgetType, widgets: readonly Pick<WidgetInstance, "id">[]): string {
@@ -21,9 +20,9 @@ export function newWidgetId(type: WidgetType, widgets: readonly Pick<WidgetInsta
  * A second Top tracks (or artists, genres, albums) starts on a period the page doesn't show yet:
  * two lists of the same four weeks would say nothing new.
  */
-export function freshOptions(type: WidgetType, widgets: readonly WidgetInstance[], host: WidgetHost): WidgetOptions {
-	if (!host.takes(type, "range")) return {};
-	const used = widgets.filter((w) => w.type === type).map((w) => host.options(w).range ?? "short_term");
+export function freshOptions(type: WidgetType, widgets: readonly WidgetInstance[]): WidgetOptions {
+	if (!widgetTakes(type, "range")) return {};
+	const used = widgets.filter((w) => w.type === type).map((w) => widgetOptions(w).range ?? "short_term");
 	const range = RANGES.find((r) => !used.includes(r));
 	return range && range !== "short_term" ? { range } : {};
 }

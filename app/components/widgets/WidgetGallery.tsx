@@ -6,6 +6,7 @@ import {
 	setOverviewWidgets,
 	useLayout,
 	useOverviewWidgets,
+	WIDGET_TITLES,
 	type WidgetOptions,
 	type WidgetType,
 } from "../../settings/layout";
@@ -17,16 +18,13 @@ import { addableTypes, freshOptions, newWidgetId } from "./adding";
 import { ROW, ROW_BUTTON } from "./rows";
 import { CATALOG } from "./catalog";
 import { PlaylistPicker } from "./PlaylistPicker";
-import type { WidgetHost } from "./registry";
 
 function GalleryItem({
 	type,
-	title,
 	onPick,
 	present,
 }: {
 	type: WidgetType;
-	title: string;
 	onPick: () => void;
 	present: boolean;
 }) {
@@ -42,7 +40,7 @@ function GalleryItem({
 			</span>
 			<div className="min-w-0 flex-1">
 				<button type="button" onClick={onPick} data-widget-type={type} aria-describedby={about} className={ROW_BUTTON}>
-					{title}
+					{WIDGET_TITLES[type]}
 				</button>
 				<p id={about} className="text-sm text-muted">
 					{description}{" "}
@@ -62,12 +60,10 @@ function GalleryItem({
  * first); `onAdded` gets its id, for focus to move to it.
  */
 export function WidgetGallery({
-	host,
 	open,
 	onClose,
 	onAdded,
 }: {
-	host: WidgetHost;
 	open: boolean;
 	onClose: () => void;
 	onAdded: (id: string) => void;
@@ -80,12 +76,12 @@ export function WidgetGallery({
 			description="It goes at the end of the page; move it from its options menu."
 		>
 			{/* Mounted afresh on every opening, so it starts on the list. */}
-			{open ? <Gallery host={host} onClose={onClose} onAdded={onAdded} /> : null}
+			{open ? <Gallery onClose={onClose} onAdded={onAdded} /> : null}
 		</Dialog>
 	);
 }
 
-function Gallery({ host, onClose, onAdded }: { host: WidgetHost; onClose: () => void; onAdded: (id: string) => void }) {
+function Gallery({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
 	const widgets = useOverviewWidgets();
 	const [choosing, setChoosing] = useState(false);
 	const stepRef = useRef<HTMLDivElement>(null);
@@ -112,10 +108,10 @@ function Gallery({ host, onClose, onAdded }: { host: WidgetHost; onClose: () => 
 		const id = newWidgetId(type, now);
 		setOverviewWidgets([
 			...now,
-			{ id, type, width: CATALOG[type].widths[0], options: { ...freshOptions(type, now, host), ...options } },
+			{ id, type, width: CATALOG[type].widths[0], options: { ...freshOptions(type, now), ...options } },
 		]);
 		onClose();
-		announce(`Added ${options.playlistName ?? host.widgets[type].title} at the end of the page`);
+		announce(`Added ${options.playlistName ?? WIDGET_TITLES[type]} at the end of the page`);
 		onAdded(id);
 	};
 
@@ -140,7 +136,7 @@ function Gallery({ host, onClose, onAdded }: { host: WidgetHost; onClose: () => 
 					</h3>
 				</div>
 				<PlaylistPicker
-					onChoose={(p: Playlist) => add("playlist", { playlistId: p.id, playlistName: p.name.slice(0, 300) })}
+					onChoose={(p: Playlist) => add("playlist", { playlistId: p.id, playlistName: p.name })}
 				/>
 			</div>
 		);
@@ -151,7 +147,6 @@ function Gallery({ host, onClose, onAdded }: { host: WidgetHost; onClose: () => 
 					<GalleryItem
 						key={type}
 						type={type}
-						title={host.widgets[type].title}
 						present={widgets.some((w) => w.type === type)}
 						onPick={() => (type === "playlist" ? choose(true) : add(type))}
 					/>
