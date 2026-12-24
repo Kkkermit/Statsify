@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { enterDemo, noSeriousA11y, settled } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
 
 async function expectNoHorizontalScroll(page: Page) {
 	// The app shell scrolls inside <main>, which can scroll sideways while the page itself doesn't.
@@ -263,6 +264,24 @@ const BACKGROUND_RELEASES = {
 /** Chunks are named after their module plus a hash: /assets/Overview-a1b2c3d4.js. */
 const chunkOf = (url: string) => /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(url)?.[1];
 
+/** The chunks the page fetches from now on, by module name. */
+function chunksFetched(page: Page): string[] {
+	const fetched: string[] = [];
+	page.on("request", (request) => {
+		const chunk = chunkOf(request.url());
+		if (chunk) fetched.push(chunk);
+	});
+	return fetched;
+}
+
+/** Hide or show the window, as minimising it to the tray does. */
+const setVisible = (page: Page, visible: boolean) =>
+	page.evaluate((show) => {
+		Object.defineProperty(document, "visibilityState", { value: show ? "visible" : "hidden", configurable: true });
+		Object.defineProperty(document, "hidden", { value: !show, configurable: true });
+		document.dispatchEvent(new Event("visibilitychange"));
+	}, visible);
+
 /**
  * Code that start-up must never fetch: customise mode (with the widget gallery), the Overview's
  * extra widgets, New releases' page, its scan and the demo's releases, and the menu of View
@@ -270,14 +289,17 @@ const chunkOf = (url: string) => /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(url)?
  */
 const LATER = ["editor", "extraWidgets", "Releases", "ReleaseCard", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu"];
 
-test("stays light on memory after browsing every page", async ({ page, browserName }, info) => {
+test("stays light on memory after browsing every page, the Overview with every widget", async ({ page, browser, browserName }, info) => {
 	test.skip(browserName !== "chromium");
 	// The heap doesn't depend on the window's size: once is enough.
 	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	await seedStorage(page, { "ss.layout": layout({ overview: allWidgets(await demoPlaylistId(browser, "Focus Flow")) }) });
 	await enterDemo(page, "/");
+	await expect(page.getByRole("heading", { level: 2, name: "Quick links" })).toBeVisible();
 	await settled(page);
-	// Inside the app, as people browse: whatever a page leaves behind adds up.
-	for (const [path, heading] of ROUTES) {
+	// Inside the app, as people browse: whatever a page leaves behind adds up. New releases is on
+	// the tour (ROUTES), and the Overview with every widget starts and ends it.
+	for (const [path, heading] of [...ROUTES, ROUTES[0]]) {
 		await page.evaluate((to) => {
 			history.pushState(null, "", to);
 			dispatchEvent(new PopStateEvent("popstate"));
@@ -285,6 +307,7 @@ test("stays light on memory after browsing every page", async ({ page, browserNa
 		await expect(page.getByRole("heading", { level: 1, name: heading }).first()).toBeAttached();
 		await settled(page);
 	}
+	await expect(page.getByRole("heading", { level: 2, name: "Quick links" })).toBeVisible();
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send("HeapProfiler.collectGarbage");
 	const heapMb = (await cdp.send("Runtime.getHeapUsage")).usedSize / 1_048_576;
@@ -293,27 +316,105 @@ test("stays light on memory after browsing every page", async ({ page, browserNa
 	expect(heapMb).toBeLessThan(30);
 });
 
-test("rests while hidden, even with music playing", async ({ page }, info) => {
+test("rests while hidden, even with music playing, album colours, the daily releases check and every widget", async ({ page, browser }, info) => {
 	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	await seedStorage(page, {
+		...BACKGROUND_RELEASES,
+		"ss.layout": layout({ ...BACKGROUND_RELEASES["ss.layout"].state, overview: allWidgets(await demoPlaylistId(browser, "Focus Flow")) }),
+		"ss.colors": colours({ accentFrom: "album", tint: "album" }),
+	});
+	const fetched = chunksFetched(page);
 	// Time flows as usual until the test runs ten minutes of it at once.
 	await page.clock.install();
 	await enterDemo(page, "/");
+	await expect(page.getByRole("heading", { level: 2, name: "Quick links" })).toBeVisible();
 	const player = page.getByRole("region", { name: "Player" });
 	await player.getByRole("button", { name: "Play", exact: true }).click();
 	await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	// The playing song's colours are on the page (the default green is gone).
+	const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--accent").trim());
+	await expect.poll(accent).toMatch(/^#[0-9a-f]{6}$/);
+	await expect.poll(accent).not.toBe("#7ed957");
 	await player.getByRole("slider", { name: "Seek" }).evaluate((seek) => {
-		const ticks = { count: 0 };
-		(window as unknown as { ticks: typeof ticks }).ticks = ticks;
-		new MutationObserver((records) => (ticks.count += records.length)).observe(seek, { attributeFilter: ["aria-valuetext"] });
-		Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
-		Object.defineProperty(document, "hidden", { value: true, configurable: true });
-		document.dispatchEvent(new Event("visibilitychange"));
+		const counts = { ticks: 0, html: [] as string[] };
+		(window as unknown as { counts: typeof counts }).counts = counts;
+		new MutationObserver((records) => (counts.ticks += records.length)).observe(seek, { attributeFilter: ["aria-valuetext"] });
+		// Nothing on <html> changes while nobody sees it: no colours, no attributes.
+		new MutationObserver((records) => counts.html.push(...records.map((r) => r.attributeName ?? ""))).observe(document.documentElement, { attributes: true });
 	});
-	for (let minute = 0; minute < 10; minute++) await page.clock.runFor(60_000);
-	const ticks = await page.evaluate(() => (window as unknown as { ticks: { count: number } }).ticks.count);
+	await setVisible(page, false);
+	for (let minute = 0; minute < 10; minute++) {
+		await page.clock.runFor(60_000);
+		await page.waitForTimeout(50);
+	}
+	// The daily releases check woke two minutes in (and waits for the window to show).
+	expect(fetched).toContain("useReleases");
+	const counts = await page.evaluate(() => (window as unknown as { counts: { ticks: number; html: string[] } }).counts);
+	console.log(`Updates in ten hidden minutes: ${counts.ticks}`);
 	// The position moves when a poll brings a new one (every 30 s hidden: about 20 in these ten
 	// minutes), not every second for nobody to see: 600, all day long in the tray.
-	expect(ticks).toBeLessThan(40);
+	expect(counts.ticks).toBeLessThan(40);
+	expect(counts.html).toEqual([]);
+});
+
+test("asks Spotify for nothing but the player while hidden, with the daily releases check due and album colours", async ({ page }, info) => {
+	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	const log = await mockSpotify(page, { artistCount: 3, playlistSizes: [5], clocked: true });
+	await seedStorage(page, {
+		...BACKGROUND_RELEASES,
+		"ss.releases-seen": { "user:me": Date.UTC(2026, 0, 1) },
+		"ss.colors": colours({ accentFrom: "album" }),
+	});
+	const fetched = chunksFetched(page);
+	await page.clock.install();
+	await page.goto("/");
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	log.setPlaying(true);
+	await setVisible(page, false);
+	const from = log.requests.length;
+	// The daily check wakes two minutes after start-up, and waits for the window to show.
+	for (let minute = 0; minute < 10; minute++) {
+		await page.clock.runFor(60_000);
+		await page.waitForTimeout(100);
+	}
+	expect(fetched).toContain("useReleases");
+	const hidden = log.requests.slice(from).map((r) => r.path.replace(/\?.*/, ""));
+	console.log(`Requests in ten hidden minutes: ${hidden.length}`);
+	expect(log.artistAlbums).toEqual([]);
+	// The player's poll (every 30 s hidden) and the history sync (every 10 minutes), nothing else.
+	expect(hidden.filter((path) => !/^\/me\/player(\/|$)|^\/me\/player\/recently-played$/.test(path))).toEqual([]);
+	expect(hidden.length).toBeLessThanOrEqual(25);
+	// Shown again, the check goes ahead.
+	await setVisible(page, true);
+	await page.clock.runFor(5_000);
+	await expect.poll(() => log.artistAlbums.length, { timeout: 15_000 }).toBeGreaterThan(0);
+});
+
+test("stays idle with every widget on the Overview: next to no work in 30 quiet seconds", async ({ page, browser, browserName }, info) => {
+	test.skip(browserName !== "chromium");
+	test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+	await seedStorage(page, {
+		"ss.layout": layout({ overview: allWidgets(await demoPlaylistId(browser, "Focus Flow")) }),
+		// No waves: what's measured is the app's own work, not the WebGL backdrop's frames.
+		"ss.settings": { state: { motion: "full", albumBackground: "never", ambient: false }, version: 2 },
+	});
+	await enterDemo(page, "/");
+	await expect(page.getByRole("heading", { level: 2, name: "Quick links" })).toBeVisible();
+	await page.waitForLoadState("networkidle");
+	await settled(page);
+	// Let the page finish arriving (covers, the idle preload, entrance animations).
+	await page.waitForTimeout(5_000);
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Performance.enable");
+	const taskSeconds = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration")?.value ?? 0;
+	const before = await taskSeconds();
+	await page.waitForTimeout(30_000);
+	const busy = (await taskSeconds()) - before;
+	console.log(`Main-thread work in 30 idle seconds, every widget: ${(busy * 1000).toFixed(0)} ms`);
+	// About 0.05 s in December 2026 (the demo player's poll every 5 s and its renders, 1.3.0's
+	// default Overview much the same). 0.3 s leaves room for a busy machine; a widget that redraws
+	// every second, or an animation that never stops, costs several times that.
+	expect(busy).toBeLessThan(0.3);
 });
 
 const STARTUP: { name: string; seed?: (playlistId: string) => Record<string, unknown>; heading: RegExp; later: string[] }[] = [
