@@ -1,6 +1,6 @@
 import { Heart, Library, ListMusic, Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { Artwork } from "../components/media/Artwork";
 import { CardGrid, MediaCard } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
@@ -15,6 +15,15 @@ import { useMyPlaylists, useRecentlyPlayed, useSavedTracks, useSearch, useTopTra
 import type { Playlist, Track } from "../spotify/types";
 
 export default function Search() {
+	const { key, search } = useLocation();
+	const opened = useNavigationType() === "PUSH" && !search;
+	const [view, setView] = useState(key);
+	// Opened again over its own results (the Search link): a new search, where it would do nothing.
+	if (opened && view !== key) setView(key);
+	return <SearchView key={view} />;
+}
+
+function SearchView() {
 	const [params, setParams] = useSearchParams();
 	const [q, setQ] = useState(params.get("q") ?? "");
 	const [includeLiked, setIncludeLiked] = useState(false);
@@ -64,11 +73,12 @@ export default function Search() {
 			<form role="search" onSubmit={(e) => e.preventDefault()} className="mb-8">
 				<label className="flex h-14 items-center gap-3 rounded-full border border-line-strong bg-surface-2 px-5 transition-colors focus-within:border-fg">
 					<SearchIcon aria-hidden className="size-5 text-muted" />
-					<span className="sr-only">Search</span>
 					<input
 						ref={inputRef}
 						id="search-page-input"
 						type="search"
+						// Its label would read "Search Clear search", and "Searching" while it does: it holds those too.
+						aria-label="Search"
 						value={q}
 						onChange={(e) => setQ(e.target.value)}
 						placeholder="What do you want to find?"
@@ -76,7 +86,18 @@ export default function Search() {
 					/>
 					{remote.isFetching ? <Spinner label="Searching" /> : null}
 					{q ? (
-						<button type="button" aria-label="Clear search" data-tip="Clear search" onClick={() => setQ("")} className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg">
+						<button
+							type="button"
+							aria-label="Clear search"
+							data-tip="Clear search"
+							onClick={() => {
+								setQ("");
+								// The button goes with the text: without this, focus falls to the page, and the next
+								// search typed there would be read as shortcuts (L opens the lyrics, S shuffles).
+								inputRef.current?.focus();
+							}}
+							className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
+						>
 							<X aria-hidden className="size-5" />
 						</button>
 					) : null}

@@ -157,3 +157,20 @@ test("a folder's tile counts the playlists it shows, not ones gone from the libr
 	await tile.click();
 	await expect(page.getByText("2 playlists", { exact: true })).toBeVisible();
 });
+test("clearing the search leaves the cursor in it, so the next one is typed there and not at the app", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/search?q=night");
+	const field = page.getByRole("searchbox", { name: /^Search/ });
+	await expect(field).toHaveValue("night");
+	await page.getByRole("button", { name: "Clear search" }).click();
+	// L opens the lyrics and S shuffles, when no field has the cursor.
+	await page.keyboard.type("lost signals");
+	await expect(field).toHaveValue("lost signals");
+	await expect(page).toHaveURL(/\/search\?q=lost\+signals$/);
+
+	// The Search link over results starts a new search too.
+	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search", exact: true }).click();
+	await expect(field).toHaveValue("");
+	await expect(field).toBeFocused();
+	await expect(page).toHaveURL(/\/search$/);
+});
