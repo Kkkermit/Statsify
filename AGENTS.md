@@ -670,6 +670,75 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   changing `transparencyVars`; `settings/firstPaint.test.ts` runs it against hostile caches. The
   web build's CSP hashes the script (`vite.config.ts`), the desktop's Tauri.
 
+### Layout and customisation
+
+- **The layout** (`settings/layout.ts`): one persisted store, `ss.layout` (version 1, `anyVersion`,
+  `followOtherTabs`, a `merge` that checks what it must), kept per device, not per account; only an
+  item start page names its account (`demo` or `user:<id>`). It isn't part of `ss.settings`, whose
+  1.3.0 `sanitizeSettings` drops fields it doesn't know, and a missing key is the layout Statsify
+  always had. Start-up stays small: as the store loads only the Overview's widgets are checked, and
+  the shell reads the sidebar's order safely as stored (`useNavPrefs`). Every other part is kept as
+  stored and checked where it's read, by code that loads with what reads it: the start page in
+  `settings/start.ts`, a widget's options in `settings/widgetOptions.ts`, and sections, song lists,
+  card pages, New releases and the sidebar as Settings edits it in `settings/pageOptions.ts`
+  (`sanitizeLayout` there checks the whole layout). Never read a part straight from the store.
+- **The Overview** is a list of `WidgetInstance`s (`useOverviewWidgets`): at most 16, ids
+  `^[a-z0-9-]{1,24}$` (a default widget's id is its type), Top tracks, Top artists, Playlist and Top
+  albums allowed more than once. Options are kept as stored: read them with `widgetOptions(widget)`,
+  which keeps those the type takes, of the right kind (none: the widget's defaults, 4 weeks and 6
+  rows), and change them with `setWidgetOptions`. An empty list is kept (the page says how to get its
+  widgets back); one that isn't a list, or holds only junk, is the default, which matches the
+  Overview before 1.4.0. `overviewRows` pairs half-width widgets in order (one without a partner spans
+  its row) in an `@container` grid, never `grid-auto-flow: dense` or CSS `order`, so reading order is
+  the order seen (WCAG 2.4.3).
+- **Sections** of Insights, Now Playing and Artist: `CustomisableSections` with `useSections(page,
+  defaults)`. Saved ids the page doesn't know are left out; known ones missing from what was saved
+  (sections added since) take their default place (`mergeOrder`, which the sidebar's order uses too).
+- **Song lists, card pages, New releases**: `useSongListOptions()`, `useCardOptions(page)`,
+  `useReleasesPrefs()` and their setters in `pageOptions.ts`.
+- **The sidebar and phone tabs**: `nav.order` (each page keeps to its group), `nav.hidden` (never
+  Settings: it's where a page is shown again) and `nav.tabs` (four distinct pages, or the default),
+  edited in Settings › Layout (`components/settings/LayoutSettings.tsx`, through `useCheckedNav` and
+  `setNavPrefs`). `arrangeNav` in `components/layout/nav.ts` puts the links in order for the sidebar
+  and the More sheet, comparing what's stored only with its own paths; a group with every page
+  hidden goes. `NavItem.badge` is a component drawn inside the link (its words are part of the
+  link's name), told whether the link shows only its icon (`compact`).
+- **The start page** (`useStart`, `setStart`, `sanitizeStart` in `settings/start.ts`): a page from
+  `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu, which
+  then offers "Stop opening Statsify here").
+- **Customise mode** (`components/customise/`): `customiseStore.ts` holds which page is laid out
+  and its part of the layout when the mode began (Cancel puts it back). Changes are saved as they're
+  made. `CustomiseButton` sits in the page header (`aria-pressed` while customising); Settings ›
+  Layout's "Customise Overview" starts the mode and opens the Overview. Everything else is one chunk,
+  `loadCustomise` (`editor.ts`), fetched on the button's hover or focus; `startCustomise` waits for
+  it, so the bar and the editors are always here when the mode begins, and says so if it can't be
+  fetched. The page's editor (`editors.tsx`) draws `CustomiseBar` first, sticky over the items: a
+  region, "Customising Overview", with Add widget (the Overview), Reset to default, Cancel and Done.
+  Entering moves focus to its heading and says what to do; `<main>`'s `scroll-padding-top` follows
+  the bar (2.4.11), and `data-customising` on `<html>` moves toasts above the player, clear of its
+  buttons (`styles/index.css`). Esc is Done: a capture-phase listener that prevents the default, so
+  the shortcuts' Esc (leaving full screen on Windows) never runs as well; a menu, dialog or drag
+  takes Esc first. Another page (`CustomiseEndsElsewhere`, in the app shell) or a new session ends
+  the mode, keeping the changes. Each item is an `EditFrame`: its header is the drag handle, with one
+  menu (Move up, Move down, Move to top, Move to bottom, its own choices such as Width, then Remove or
+  Hide), Alt + ↑ / ↓ on the menu button, and the item below it `inert` (a preview that takes no clicks
+  or focus). Hidden sections wait in a "Hidden sections" tray with Show. Remove and Reset say so in a
+  toast with Undo. Nothing drags on touch: the menus do the moving there.
+- **Reordering** (`useReorder`), for pins, the Settings lists (`ReorderList`) and customise mode:
+  items are the list's children with `data-reorder-key`. The hook is the small part that loads at
+  start-up (the pins use it): it notes presses and Alt + ↑ / ↓ on the list and hands them, and the
+  menus' moves, to `reorder.ts`, fetched when a pointer first comes over such a list or with the idle
+  preload. Moves are announced ("Moved Focus Flow to position 2 of 3"), give focus back to the
+  control that had it, and count at once, so two quick presses both move. Dragging (mouse and pen
+  only, after 6 px): items move live as the pointer passes a neighbour's middle, in a column or in
+  reading order (`axis: "grid"`, rows of one or two), the list scrolls near its edge, Esc puts the
+  item back (`reorderActive()` while it lasts), a press let go before the code arrived is a click,
+  and the click that ends a drag is swallowed. Every drag has the same moves in a menu (WCAG 2.5.7).
+- **Menus with choices**: `ChoiceMenu` (`ui/ChoiceMenu.tsx`, a `Menu` that loads with the pages
+  that offer choices) draws items with `kind: "radio" | "checkbox"` and `checked` as
+  `menuitemradio` / `menuitemcheckbox` with `aria-checked`, and items next to each other with the
+  same `group` under it, as a `role="group"`. A plain `Menu` draws every item as an action.
+
 ### Developer log
 
 `lib/devlog.ts` records errors (uncaught, rejections, `console.error/warn`), console output,
@@ -1272,6 +1341,19 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
    paint, extend `index.html`'s inline script and its allow-lists too.
 4. Test `sanitizeSettings` in `settings/store.test.ts`, and the visible behaviour in an e2e
    spec.
+
+### Make a page customisable
+
+1. Give each section an id (`^[a-z0-9-]{1,24}$`, kept for good: saved layouts use it) and a title,
+   and list every section the page knows, in their default order, in a module constant.
+2. Add the page to `SectionsPage` (`settings/layout.ts`), `SECTION_PAGES` (`settings/pageOptions.ts`)
+   and `CUSTOMISE_NAMES` (`components/customise/editing.ts`).
+3. Render the sections with `<CustomisableSections page="…" sections={[…]} defaults={ALL} />`
+   (pass only those on the page now: one that shows only at times keeps its place while away), and
+   put `<CustomiseButton page="…" />` in the `PageHeader` actions. Put anything that must stay
+   first (a summary) outside it. For page options with choices (View options), use `ChoiceMenu`.
+4. Test it end to end: move, hide and show a section, the layout kept after a reload, and the
+   page's axe check in customise mode.
 
 ### Add a desktop command
 

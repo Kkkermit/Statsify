@@ -68,14 +68,14 @@ describe("<MobileNav /> tabs", () => {
 
 	it("keeps everything else under More, in the sidebar's order, without the hidden pages", async () => {
 		const user = userEvent.setup();
-		setNavPrefs({ order: ["/", "/top", "/insights", "/streams", "/recent", "/library", "/search", "/now-playing", "/settings", "/import"], hidden: ["/recent"] });
+		setNavPrefs({ order: ["/", "/top", "/insights", "/streams", "/recent", "/library", "/releases", "/search", "/now-playing", "/settings", "/import"], hidden: ["/recent"] });
 		renderNav();
 		await user.click(screen.getByRole("button", { name: "More" }));
 		const sheet = screen.getByRole("dialog", { name: "More" });
 		expect(
 			Array.from(sheet.querySelectorAll("a"))
 				.map((a) => a.getAttribute("href")),
-		).toEqual(["/insights", "/streams", "/now-playing", "/settings", "/import"]);
+		).toEqual(["/insights", "/streams", "/releases", "/now-playing", "/settings", "/import"]);
 	});
 
 	it("marks More as where you are only on a page it holds", async () => {

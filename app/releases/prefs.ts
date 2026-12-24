@@ -1,24 +1,21 @@
 /**
- * The New releases choices: the period shown, albums or singles, and checking once a day in the
- * background. Their home is the layout store (`layout.releases` in `settings/layout.ts`): until it
- * takes them, they're kept here, for as long as the page is open.
+ * The New releases choices (the period shown, albums or singles, checking once a day in the
+ * background), kept with the rest of the layout (`layout.releases`) and checked as they're read.
  */
-import { create } from "zustand";
-import type { KindFilter, Period } from "./releases";
+import { useLayout, type ReleasesPrefs } from "../settings/layout";
+import { DEFAULT_RELEASES, sanitizeReleases, setReleasesPrefs as save } from "../settings/pageOptions";
 
-export interface ReleasesPrefs {
-	days: Period;
-	kinds: KindFilter;
-	background: boolean;
-}
+export type { ReleasesPrefs };
 
-export const DEFAULT_RELEASES_PREFS: ReleasesPrefs = { days: 30, kinds: "all", background: true };
+export const DEFAULT_RELEASES_PREFS: ReleasesPrefs = DEFAULT_RELEASES;
 
 /** The choices, as a hook with a selector: `useReleasesPrefs((p) => p.days)`. */
-export const useReleasesPrefs = create<ReleasesPrefs>(() => ({ ...DEFAULT_RELEASES_PREFS }));
+export function useReleasesPrefs<T>(select: (prefs: ReleasesPrefs) => T): T {
+	return useLayout((s) => select(sanitizeReleases(s.releases)));
+}
 
-export const getReleasesPrefs = (): ReleasesPrefs => useReleasesPrefs.getState();
+export const getReleasesPrefs = (): ReleasesPrefs => sanitizeReleases(useLayout.getState().releases);
 
 export function setReleasesPrefs(patch: Partial<ReleasesPrefs>): void {
-	useReleasesPrefs.setState(patch);
+	save(patch);
 }

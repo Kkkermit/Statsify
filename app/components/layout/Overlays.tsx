@@ -156,7 +156,7 @@ const SHORTCUTS: { keys: string[]; what: string; withoutSingle?: string[] | null
 	{ keys: [MOD, "+ / −"], what: `Bigger or smaller interface (desktop app; ${MOD} 0 resets)` },
 	// One row with both keys: two rows both called "Search" read like a mistake.
 	{ keys: ["/", " or ", MOD, "K"], what: "Search", withoutSingle: [MOD, "K"] },
-	{ keys: ["G", "then O / T / R / I / L / S"], what: "Go to Overview, Top, Recent, Insights, Library, Settings", withoutSingle: null },
+	{ keys: ["G", "then O / T / R / I / L / N / S"], what: "Go to Overview, Top, Recent, Insights, Library, New releases, Settings", withoutSingle: null },
 	{ keys: ["?"], what: "Show this list", withoutSingle: null },
 ];
 

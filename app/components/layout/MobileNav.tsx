@@ -75,7 +75,7 @@ export function MobileNav() {
 								end={end}
 								{...prefetchOnIntent(to)}
 								className={({ isActive }) =>
-									cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors short:h-12 short:gap-0.5", isActive ? "text-fg" : "text-subtle")
+									cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors short:h-12 short:gap-0.5", isActive ? "text-fg" : "text-subtle")
 								}
 							>
 								{({ isActive }) => (

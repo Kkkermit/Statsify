@@ -11,7 +11,8 @@ import { queryClient, sessionScope } from "../spotify/queries";
 import * as endpoints from "../spotify/releaseEndpoints";
 import type { Artist, Playlist, User } from "../spotify/types";
 import { openReleasesDb, type Kept, type ReleasesDb } from "./db";
-import { getReleasesPrefs, useReleasesPrefs } from "./prefs";
+import { useLayout } from "../settings/layout";
+import { getReleasesPrefs } from "./prefs";
 import { countUnseen, dedupe, visibleReleases, type Release } from "./releases";
 import {
 	browserEnv,
@@ -156,7 +157,9 @@ function reset(): void {
 useAuth.subscribe((state, before) => {
 	if (state.session !== before.session || state.status !== before.status) reset();
 });
-useReleasesPrefs.subscribe(updateSummary);
+useLayout.subscribe((state, before) => {
+	if (state.releases !== before.releases) updateSummary();
+});
 
 /** What's kept for `account`, read once per session. */
 function open(account: string): Promise<Current | null> {
