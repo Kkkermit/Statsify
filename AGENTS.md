@@ -234,8 +234,8 @@ empty.
 - **A wrong Client ID** never comes back: Spotify shows *INVALID_CLIENT* on its own page. So the
   landing page shows the ID in use (masked, `maskClientId`) with **Change**, the desktop wait
   offers **Wrong Client ID?** (cancels and opens `/setup`) next to Cancel, and a failed sign-in
-  (`signInFailed` in the store, unless Spotify's sign-in service failed or couldn't be reached:
-  `mayBeClientId`) or a browser sign-in still pending on return (`hasAbandonedSignIn`) offers
+  (`signInFailed` in the store, unless Spotify's sign-in service failed or couldn't be reached, or
+  the desktop listener couldn't start: `mayBeClientId`) or a browser sign-in still pending on return (`hasAbandonedSignIn`) offers
   **Check your Client ID** with the redirect URI to compare
   (`components/auth/`). `/setup` is public, so it is where the ID is fixed: it opens with the
   saved ID selected (`state.editClientId`) and can clear it. A failed or cancelled desktop sign-in
