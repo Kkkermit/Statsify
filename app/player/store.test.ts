@@ -95,6 +95,15 @@ describe("seeking", () => {
 		expect(progress()).toBe(90_400);
 	});
 
+	it("shows the song starting over when a seek to its last second let it end on repeat one", async () => {
+		vi.useFakeTimers();
+		usePlayer.setState({ state: snapshot(30_000, { repeat: "track" }) });
+		await usePlayer.getState().seek(199_000);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(600, { repeat: "track" }));
+		await vi.advanceTimersByTimeAsync(1_600);
+		expect(liveProgress(usePlayer.getState().state)).toBeLessThan(5_000);
+	});
+
 	it("shows Spotify's position again when it refused the seek", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		vi.mocked(api.seek).mockRejectedValueOnce(new SpotifyError("Restricted", 403, "restricted"));
@@ -375,6 +384,27 @@ describe("presses close together", () => {
 		expect(sent.at(-1)).toBe("pause");
 		await answer();
 		await Promise.all(presses);
+	});
+
+	it("a device picked is the one the list shows at once, so going straight back is another move", async () => {
+		start();
+		const { sent, answer } = held();
+		const list = (active: string) => [PC, { ...PC, id: "tv", name: "TV" }].map((d) => ({ ...d, isActive: d.id === active }));
+		const active = () => queryClient.getQueryData<Device[]>(["user", "devices"])?.find((d) => d.isActive)?.id;
+		queryClient.setQueryData(["user", "devices"], list("pc"));
+		const there = usePlayer.getState().transfer("tv");
+		expect(active()).toBe("tv");
+		const back = usePlayer.getState().transfer("pc");
+		expect(active()).toBe("pc");
+		await answer();
+		await answer();
+		await Promise.all([there, back]);
+		expect(sent).toEqual(["device tv", "device pc"]);
+		// Not where the music is, after all.
+		vi.mocked(api.transferPlayback).mockRejectedValueOnce(offline());
+		await usePlayer.getState().transfer("tv");
+		expect(active()).toBe("pc");
+		queryClient.clear();
 	});
 
 	it("a song chosen while a playlist is still being shuffled plays, not the playlist", async () => {
