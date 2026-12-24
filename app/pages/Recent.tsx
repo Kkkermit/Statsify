@@ -177,6 +177,10 @@ export default function Recent() {
 											{row.name}
 										</button>
 										<p className="truncate text-muted">{row.artist}</p>
+										{/* Phones have no room for the When column. It wraps at 320 px: a cut date loses its time. */}
+										<p className="text-xs text-subtle sm:hidden">
+											{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
+										</p>
 									</td>
 									<td className="hidden px-4 py-2.5 whitespace-nowrap text-muted sm:table-cell">
 										{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}

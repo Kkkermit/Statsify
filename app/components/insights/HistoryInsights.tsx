@@ -1,5 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { EntityRef } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
@@ -33,8 +33,11 @@ function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; valu
 	);
 }
 
-/** The Listening history tab of Insights: everything from your saved plays, for a chosen period. */
-export function HistoryInsights({ ds }: { ds: Dataset }) {
+/**
+ * The Listening history tab of Insights: everything from your saved plays, for a chosen period.
+ * `onSections` says whether the period has any songs, and so sections (which Customise lays out).
+ */
+export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: (any: boolean) => void }) {
 	const now = useDailyNow();
 	const presets = useMemo(() => H.rangePresets(ds, now), [ds, now]);
 	const [presetId, setPresetId] = useState("all");
@@ -47,7 +50,10 @@ export function HistoryInsights({ ds }: { ds: Dataset }) {
 	const range = preset.range;
 	const data = useMemo(() => historyInsights(ds, range, deferredRankBy, now), [ds, range, deferredRankBy, now]);
 
-	if (!data.summary.plays) {
+	const hasSections = data.summary.plays > 0;
+	useEffect(() => onSections?.(hasSections), [onSections, hasSections]);
+
+	if (!hasSections) {
 		return (
 			<>
 				<RangeRow presets={presets} value={presetId} onChange={setPresetId} />

@@ -23,10 +23,14 @@ export default function Insights() {
 	const missing = history.phase === "ready" && !has;
 	const [tab, setTab] = useState<Tab>("history");
 	const active: Tab = has ? tab : "taste";
-	// Only the history's sections are laid out: the other tab ends customise mode, keeping the changes.
+	// A period without songs has no sections to lay out (nor has a history of only podcasts).
+	const [hasSections, setHasSections] = useState(true);
+	const arrangeable = active === "history" && hasSections && Boolean(dataset?.ts.length);
+	// Only the history's sections are laid out: the other tab ends customise mode, keeping the
+	// changes, and so does picking a period that has none.
 	useEffect(() => {
-		if (active !== "history" && useCustomise.getState().page === "insights") endCustomise();
-	}, [active]);
+		if (!arrangeable && useCustomise.getState().page === "insights") endCustomise();
+	}, [arrangeable]);
 
 	return (
 		<Page title="Insights">
@@ -50,7 +54,7 @@ export default function Insights() {
 									{ value: "taste", label: "Taste profile" },
 								]}
 							/>
-							{active === "history" && history.phase === "ready" ? <CustomiseButton page="insights" /> : null}
+							{arrangeable && history.phase === "ready" ? <CustomiseButton page="insights" /> : null}
 						</>
 					) : null
 				}
@@ -66,7 +70,7 @@ export default function Insights() {
 							year-by-year stats.
 						</ImportPrompt>
 					) : null}
-					<HistoryInsights ds={dataset} />
+					<HistoryInsights ds={dataset} onSections={setHasSections} />
 				</>
 			) : (
 				<>

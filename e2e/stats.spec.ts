@@ -479,4 +479,27 @@ test("the saved log gives each song its room on a 320 px phone", async ({ page }
 	const table = page.getByRole("table", { name: "Most recent 300 plays in your saved log" });
 	await expect(table.getByRole("row").nth(1)).toBeVisible();
 	expect(await whole(table, "tbody tr:nth-child(-n+6) td:first-child button")).toEqual([]);
+	// When it was played, whole too, though the When column has no room here.
+	await expect(table.getByRole("row").nth(1).getByText(/, \d+:\d\d [AP]M$/).filter({ visible: true })).toHaveCount(1);
+	expect(await whole(table, "tbody tr:nth-last-child(-n+6) td:first-child p:last-child")).toEqual([]);
+});
+
+test("the import summary keeps a file's name readable on a 320 px phone", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await page.locator('input[type="file"]').setInputFiles({
+		name: "Streaming_History_Audio_2024-2026_0.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(
+			JSON.stringify([
+				{ ts: "2024-03-01T12:00:00Z", ms_played: 180_000, master_metadata_track_name: "Song", master_metadata_album_artist_name: "Band" },
+			]),
+		),
+	});
+	const file = page.getByRole("cell", { name: "Streaming_History_Audio_2024-2026_0.json" });
+	await expect(file).toBeVisible();
+	// Two or three lines, not twenty of two letters.
+	expect((await file.boundingBox())!.height).toBeLessThan(100);
+	expect(await page.evaluate(() => document.querySelector("main")!.scrollWidth - document.querySelector("main")!.clientWidth)).toBeLessThanOrEqual(1);
 });

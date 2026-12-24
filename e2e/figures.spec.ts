@@ -243,6 +243,25 @@ test("a history of podcasts only is shown on Insights, and the song pages say so
 	await expect(page.getByText("No songs in your history yet")).toBeVisible();
 });
 
+test("Customise is there only where Insights has sections to lay out", async ({ page }) => {
+	await open(page, "/insights", [play("2023-09-05T10:00:00Z", 200_000, "Older", "E", "W")]);
+	const period = (name: string) => page.getByRole("radio", { name, exact: true }).click();
+	const customise = page.getByRole("button", { name: "Customise", exact: true });
+	const bar = page.getByRole("region", { name: "Customising Insights" });
+	await period("Last 30 days");
+	await expect(page.getByText("No plays in this period")).toBeVisible();
+	await expect(customise).toHaveCount(0);
+	await period("2023");
+	await customise.click();
+	await expect(bar).toBeVisible();
+	// Nothing left to lay out: the mode ends, rather than waiting unseen for a period that has some.
+	await period("Last 30 days");
+	await expect(bar).toHaveCount(0);
+	await period("All time");
+	await expect(customise).toHaveAttribute("aria-pressed", "false");
+	await expect(bar).toHaveCount(0);
+});
+
 test("importing one play and one episode says one play and one show", async ({ page }) => {
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");
