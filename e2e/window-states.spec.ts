@@ -14,6 +14,44 @@ import { backgroundFrames, clearBackgroundFrames, paintedAlpha, recordBackground
 
 const THEMES = ["midnight", "oled", "forest", "light", "contrast"] as const;
 
+/**
+ * 1.4.0's colours (`ss.colors`) at their strongest, beside the defaults: a tint of your own colour
+ * (which tints the canvas too, without the album's glass) or the album's, and the album's accent.
+ * They change the glass's colour, never how much of it there is or when.
+ */
+const COLOURS: { label: string; colours: Record<string, unknown> | null; ambient: boolean }[] = [
+	{ label: "", colours: null, ambient: true },
+	{
+		label: ", with a pink tint and the album's accent",
+		colours: { tint: "choice", tintColor: "#e64980", tintStrength: 3, accentFrom: "album" },
+		ambient: false,
+	},
+	{
+		label: ", with the album's tint and accent",
+		colours: { tint: "album", tintStrength: 3, accentFrom: "album" },
+		ambient: true,
+	},
+];
+
+/** `ss.colors` as the app keeps it, seeded once per test. Call before page.goto(). */
+async function seedColours(page: Page, colours: Record<string, unknown> | null) {
+	if (!colours) return;
+	await page.addInitScript((c) => {
+		if (sessionStorage.getItem("colours-seeded")) return;
+		sessionStorage.setItem("colours-seeded", "1");
+		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
+	}, colours);
+}
+
+/** Wait for the tint and the album's accent, when they're on, so nothing changes colour mid-measurement. */
+async function coloursApplied(page: Page, colours: Record<string, unknown> | null) {
+	if (!colours) return;
+	const cssVar = (name: string) =>
+		page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
+	await expect.poll(() => cssVar("--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
+	await expect.poll(() => cssVar("--accent")).not.toMatch(/^(#7ed957|)$/);
+}
+
 const seeThrough = async (page: Page) => (await page.locator("html").getAttribute("data-transparent")) === "true";
 const titleBar = (page: Page) => page.getByRole("button", { name: /^(Maximise|Restore)$/ });
 const player = (page: Page) => page.getByRole("dialog", { name: /^Full-screen/ });
@@ -92,7 +130,121 @@ test("a see-through window is glass from its very first frame, not a solid slab 
 	).toEqual([]);
 });
 
-test("the background holds still and looks the same with another window active, through moves, resizes and focus changes, in every window state", async ({
+for (const { label, colours, ambient } of COLOURS.filter((c) => c.colours)) {
+	test(`a see-through window is glass from its very first frame${label}, after a reload too`, async ({ page }) => {
+		await recordBackground(page);
+		await seedDemo(page, { transparency: true, transparencyLevel: 40, ambient });
+		await seedColours(page, colours);
+		// The first load works the colours out; the second starts from the ones it kept (index.html).
+		for (const load of ["first", "second"]) {
+			if (load === "first") await page.goto("/");
+			else await page.reload();
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			await coloursApplied(page, colours);
+			if (ambient) await expect(page.getByTestId("album-backdrop")).toHaveAttribute("data-tint", "album");
+			await page.waitForTimeout(400);
+			const frames = await backgroundFrames(page);
+			expect(frames.length).toBeGreaterThan(0);
+			expect(
+				frames.filter((f) => f.coverage !== 0.6),
+				`${load} load:\n${frames.map((f) => `${f.coverage} ${f.sig}`).join("\n")}`,
+			).toEqual([]);
+			await expectGlass(page, 40, `${load} load`);
+		}
+	});
+}
+
+for (const { label, colours, ambient } of COLOURS) {
+	test(`the background holds still and looks the same with another window active, through moves, resizes and focus changes, in every window state${label}`, async ({
+		page,
+	}) => {
+		const errors = trackErrors(page);
+		const desktop = await fakeDesktop(page);
+		await recordBackground(page);
+		await seedDemo(page, {
+			transparency: true,
+			transparencyLevel: 40,
+			desktopEffect: "acrylic",
+			ambient,
+			motion: "reduced",
+		});
+		await seedColours(page, colours);
+		await page.goto("/");
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		if (ambient) await expect(page.getByTestId("album-backdrop")).toHaveAttribute("data-tint", "album");
+		await coloursApplied(page, colours);
+		// Colours from the album: what they settle on after the start (SETTLE_MS in settings/apply.ts).
+		if (colours) await page.waitForTimeout(1_600);
+
+		// Keys and plain clicks only: the pointer never moves, so nothing is hovered and the
+		// screenshots can be compared pixel for pixel.
+		const states: [string, () => Promise<void>][] = [
+			["in a window", async () => {}],
+			[
+				"maximised",
+				async () => {
+					await titleBar(page).dispatchEvent("click");
+					await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
+				},
+			],
+			[
+				"full screen",
+				async () => {
+					await page.keyboard.press("F11");
+					await expect(titleBar(page)).toHaveCount(0);
+				},
+			],
+			[
+				"the full-screen player in full screen",
+				async () => {
+					await page.locator("body").press("f");
+					await expect(player(page)).toBeVisible();
+					await page.keyboard.press("b");
+					await expect(player(page)).toHaveAttribute("aria-label", "Full-screen player and lyrics");
+				},
+			],
+			[
+				"the full-screen player in a window",
+				async () => {
+					await page.keyboard.press("F11");
+					await expect(titleBar(page)).toBeVisible();
+					await expect(player(page)).toHaveCSS("top", "36px");
+				},
+			],
+		];
+		for (const [label, enter] of states) {
+			await enter();
+			// The player's controls fade once it's left alone: compare it faded both times.
+			if (await player(page).count()) await expect(player(page)).toHaveAttribute("data-idle", "true");
+			await page.waitForTimeout(300);
+			const focused = await page.screenshot({ animations: "disabled" });
+			await expectGlass(page, (await seeThrough(page)) ? 40 : null, label);
+			await clearBackgroundFrames(page);
+			await moveResizeAndClickAway(page, desktop);
+			await page.waitForTimeout(400);
+			expect(await backgroundFrames(page), `${label}: the background changed`).toEqual([]);
+			expect(
+				Buffer.compare(focused, await page.screenshot({ animations: "disabled" })) === 0,
+				`${label}: looks different while another window is active`,
+			).toBe(true);
+			await desktop.emit("tauri://focus", null);
+			expect(await noSidewaysScroll(page), `${label}: scrolls sideways`).toBe(true);
+		}
+		// The controls come back on movement; then the player is checked as people see it.
+		await page.mouse.move(20, 300);
+		await expect(player(page)).toHaveAttribute("data-idle", "false");
+		// Without the album's glass, the browser paints its own canvas colour behind the page (dark for
+		// a dark theme), where axe would assume white: give the page that colour (as a11y.spec.ts does).
+		if (!ambient) await page.addStyleTag({ content: "html { background-color: Canvas !important; }" });
+		await noSeriousA11y(page, `full-screen player in a see-through window${label}`);
+		expect(errors).toEqual([]);
+		expect(await desktop.unknown()).toEqual([]);
+		// Colours are the page's own business: the window's material was set once, whatever they did.
+		expect((await desktop.materials()).filter((m) => !m.startsWith("reassert"))).toEqual(["acrylic"]);
+	});
+}
+
+test("customise mode is the page's business: the glass holds still and the window's material is never asked for again", async ({
 	page,
 }) => {
 	const errors = trackErrors(page);
@@ -108,67 +260,29 @@ test("the background holds still and looks the same with another window active, 
 	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	await expect(page.getByTestId("album-backdrop")).toHaveAttribute("data-tint", "album");
+	await expect.poll(() => desktop.materials()).toEqual(["acrylic"]);
+	await clearBackgroundFrames(page);
 
-	// Keys and plain clicks only: the pointer never moves, so nothing is hovered and the
-	// screenshots can be compared pixel for pixel.
-	const states: [string, () => Promise<void>][] = [
-		["in a window", async () => {}],
-		[
-			"maximised",
-			async () => {
-				await titleBar(page).dispatchEvent("click");
-				await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
-			},
-		],
-		[
-			"full screen",
-			async () => {
-				await page.keyboard.press("F11");
-				await expect(titleBar(page)).toHaveCount(0);
-			},
-		],
-		[
-			"the full-screen player in full screen",
-			async () => {
-				await page.locator("body").press("f");
-				await expect(player(page)).toBeVisible();
-				await page.keyboard.press("b");
-				await expect(player(page)).toHaveAttribute("aria-label", "Full-screen player and lyrics");
-			},
-		],
-		[
-			"the full-screen player in a window",
-			async () => {
-				await page.keyboard.press("F11");
-				await expect(titleBar(page)).toBeVisible();
-				await expect(player(page)).toHaveCSS("top", "36px");
-			},
-		],
-	];
-	for (const [label, enter] of states) {
-		await enter();
-		// The player's controls fade once it's left alone: compare it faded both times.
-		if (await player(page).count()) await expect(player(page)).toHaveAttribute("data-idle", "true");
-		await page.waitForTimeout(300);
-		const focused = await page.screenshot({ animations: "disabled" });
-		await expectGlass(page, (await seeThrough(page)) ? 40 : null, label);
-		await clearBackgroundFrames(page);
-		await moveResizeAndClickAway(page, desktop);
-		await page.waitForTimeout(400);
-		expect(await backgroundFrames(page), `${label}: the background changed`).toEqual([]);
-		expect(
-			Buffer.compare(focused, await page.screenshot({ animations: "disabled" })) === 0,
-			`${label}: looks different while another window is active`,
-		).toBe(true);
-		await desktop.emit("tauri://focus", null);
-		expect(await noSidewaysScroll(page), `${label}: scrolls sideways`).toBe(true);
-	}
-	// The controls come back on movement; then the player is checked as people see it.
-	await page.mouse.move(20, 300);
-	await expect(player(page)).toHaveAttribute("data-idle", "false");
-	await noSeriousA11y(page, "full-screen player in a see-through window");
-	expect(errors).toEqual([]);
+	// In, a widget moved with the keys and one added from the gallery (a modal dialog), Reset, Done.
+	const bar = page.getByRole("region", { name: "Customising Overview" });
+	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
+	await expect(bar).toBeVisible();
+	await page.getByRole("button", { name: "Options for Top artists" }).focus();
+	await page.keyboard.press("Alt+ArrowUp");
+	await bar.getByRole("button", { name: "Add widget" }).click();
+	const gallery = page.getByRole("dialog", { name: "Add widget" });
+	await gallery.getByRole("button", { name: "Quick links", exact: true }).click();
+	await expect(gallery).toBeHidden();
+	await expectGlass(page, 40, "customising");
+	await bar.getByRole("button", { name: "Reset to default" }).click();
+	await bar.getByRole("button", { name: "Done" }).click();
+	await expect(bar).toHaveCount(0);
+	await page.waitForTimeout(400);
+	await expectGlass(page, 40, "after customising");
+	expect(await backgroundFrames(page), "the background changed").toEqual([]);
+	expect(await desktop.materials()).toEqual(["acrylic"]);
 	expect(await desktop.unknown()).toEqual([]);
+	expect(errors).toEqual([]);
 });
 
 test("a full-screen window that can't be see-through shows the album background you chose, never a bare canvas", async ({
