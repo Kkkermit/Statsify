@@ -11,7 +11,8 @@ import { Artwork, Equalizer, ExplicitBadge } from "./Artwork";
 import { openTrackStats } from "../history/openTrack";
 import { useTrackMenuItems } from "./useTrackMenuItems";
 
-export const ROW_HEIGHT = 64;
+/** View options' Comfortable or Compact rows: 64 or 48 px high (`rowHeight` in VirtualRows places them by it). */
+export type Density = "comfortable" | "compact";
 
 /** Whether a click landed on one of a row's own controls (a link, a button, its menu). */
 const onControl = (target: EventTarget) => (target as Element).closest("button, a, input, [role='menuitem']") !== null;
@@ -106,10 +107,14 @@ export interface TrackRowProps {
 	markPlaying?: boolean;
 	/** A tap or click anywhere on the row plays it (Up next), not only its Play button. */
 	tapToPlay?: boolean;
+	density?: Density;
+	/** The Length column (beside the ⋯ menu, from a phone's width up). */
+	showDuration?: boolean;
 }
 
 /** One track in a list. The number becomes a play button on hover/focus. */
-export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true, tapToPlay = false }: TrackRowProps) {
+export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true, tapToPlay = false, density, showDuration = true }: TrackRowProps) {
+	const compact = density === "compact";
 	const current = usePlayer((s) => markPlaying && s.state?.item?.uri === track.uri && Boolean(track.uri));
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const togglePlay = usePlayer((s) => s.togglePlay);
@@ -142,7 +147,9 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 					: undefined
 			}
 			className={cn(
-				"group grid h-16 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
+				"group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
+				// Compact keeps the two lines and their 24 px target spacing (WCAG 2.5.8): the artwork and the room around them shrink.
+				compact ? "h-12" : "h-16",
 				tapToPlay && "cursor-pointer",
 				showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
 				extra !== undefined && showAlbum && "@4xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_8rem_auto]",
@@ -173,7 +180,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			</div>
 
 			<div role="cell" className="flex min-w-0 items-center gap-3">
-				<Artwork images={track.album.images} size={44} className="size-11" />
+				<Artwork images={track.album.images} size={44} className={compact ? "size-9" : "size-11"} />
 				<div className="min-w-0">
 					<p className={cn("flex items-center gap-2 truncate font-semibold", current ? "text-accent-text" : "text-fg")}>
 						{hasHistory && track.kind === "track" ? (
@@ -228,7 +235,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				) : null}
 				{/* Not in a phone-wide list: the title needs the room more (with the length beside it, a
 				    320 px screen cuts the title to six letters). */}
-				<span className="hidden w-12 text-right text-sm text-muted tabular-nums @sm:block">{formatDuration(track.durationMs)}</span>
+				{showDuration ? <span className="hidden w-12 text-right text-sm text-muted tabular-nums @sm:block">{formatDuration(track.durationMs)}</span> : null}
 				<Menu label={`More options for ${track.name}`} items={menuItems} onOpenChange={setMenuOpen} />
 			</div>
 		</div>

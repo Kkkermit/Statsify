@@ -3,7 +3,7 @@ import { cn } from "../../lib/cn";
 import { Skeleton } from "../ui/Feedback";
 import type { Track } from "../../spotify/types";
 import type { VirtualRowsProps } from "./VirtualRows";
-import { TrackRow, type TrackRowProps } from "./TrackRow";
+import { TrackRow, type Density, type TrackRowProps } from "./TrackRow";
 
 const VIRTUALIZE_AFTER = 80;
 /** Rows shown plainly while the virtualiser's code loads: more than a tall window holds. */
@@ -45,26 +45,30 @@ interface TrackListProps {
 	tapToPlay?: boolean;
 	/** How many songs Spotify says the list holds, which can be more than have arrived so far. */
 	total?: number | null;
+	/** Rows and columns from a page's View options (`useSongListOptions`, which the page reads: not start-up code). */
+	density?: Density;
+	showDuration?: boolean;
 }
 
 /**
  * A track list on its way: rows of the same height and columns as TrackRow (number, artwork,
  * title and artist, album, length), so nothing moves when the songs arrive.
  */
-export function TrackListSkeleton({ rows = 8, showAlbum = true }: { rows?: number; showAlbum?: boolean }) {
+export function TrackListSkeleton({ rows = 8, showAlbum = true, density }: { rows?: number; showAlbum?: boolean; density?: Density }) {
 	return (
 		<div role="status" aria-label="Loading songs" className="@container">
 			{Array.from({ length: rows }, (_, i) => (
 				<div
 					key={i}
 					className={cn(
-						"grid h-16 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-2 sm:px-3",
+						"grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-2 sm:px-3",
+						density === "compact" ? "h-12" : "h-16",
 						showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
 					)}
 				>
 					<Skeleton className="mx-auto h-3 w-4" />
 					<div className="flex min-w-0 items-center gap-3">
-						<Skeleton className="size-11 shrink-0 rounded-md" />
+						<Skeleton className={cn("shrink-0 rounded-md", density === "compact" ? "size-9" : "size-11")} />
 						<div className="min-w-0 flex-1 space-y-2">
 							<Skeleton className="h-3.5 w-3/5" />
 							<Skeleton className="h-3 w-2/5" />
@@ -97,7 +101,7 @@ export function TrackList(props: TrackListProps) {
 			<div role="rowgroup">
 				{virtual ? (
 					<Suspense fallback={<PlainRows {...props} tracks={tracks.slice(0, FIRST_ROWS)} />}>
-						<VirtualRows tracks={tracks} row={(track, index) => rowProps(props, track, index)} />
+						<VirtualRows tracks={tracks} density={props.density} row={(track, index) => rowProps(props, track, index)} />
 					</Suspense>
 				) : (
 					<PlainRows {...props} />
@@ -118,6 +122,8 @@ function rowProps(props: TrackListProps, track: Track, index: number): TrackRowP
 		popularity: props.popularity,
 		markPlaying: props.markPlaying,
 		tapToPlay: props.tapToPlay,
+		density: props.density,
+		showDuration: props.showDuration,
 	};
 }
 

@@ -2,18 +2,23 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { Track } from "../../spotify/types";
 import { ScrollContext } from "./scroll";
-import { ROW_HEIGHT, TrackRow, type TrackRowProps } from "./TrackRow";
+import { TrackRow, type Density, type TrackRowProps } from "./TrackRow";
+
+/** A song row's height in px, as TrackRow draws it (`h-16`, or `h-12` when compact). */
+const rowHeight = (density: Density = "comfortable"): number => (density === "compact" ? 48 : 64);
 
 export interface VirtualRowsProps {
 	tracks: Track[];
 	row: (track: Track, index: number) => TrackRowProps;
+	density?: Density;
 }
 
 /**
  * The rows of a long song list near the screen, measured against the main scroll pane, so a
  * 10,000-song playlist keeps about 20 rows in the page.
  */
-export default function VirtualRows({ tracks, row }: VirtualRowsProps) {
+export default function VirtualRows({ tracks, row, density }: VirtualRowsProps) {
+	const height = rowHeight(density);
 	const scrollRef = useContext(ScrollContext);
 	const listRef = useRef<HTMLDivElement>(null);
 	const [margin, setMargin] = useState(0);
@@ -39,10 +44,17 @@ export default function VirtualRows({ tracks, row }: VirtualRowsProps) {
 	const virtualizer = useVirtualizer({
 		count: tracks.length,
 		getScrollElement: () => scrollRef?.current ?? null,
-		estimateSize: () => ROW_HEIGHT,
+		estimateSize: () => height,
 		overscan: 8,
 		scrollMargin: margin,
 	});
+	// Sizes are only estimated (rows are never measured): a new density places every row again.
+	const placed = useRef(height);
+	useLayoutEffect(() => {
+		if (placed.current === height) return;
+		placed.current = height;
+		virtualizer.measure();
+	}, [height, virtualizer]);
 
 	return (
 		<div ref={listRef} style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
@@ -57,7 +69,7 @@ export default function VirtualRows({ tracks, row }: VirtualRowsProps) {
 							top: 0,
 							left: 0,
 							right: 0,
-							height: ROW_HEIGHT,
+							height,
 							transform: `translateY(${item.start - margin}px)`,
 						}}
 					>
