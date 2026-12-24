@@ -36,6 +36,7 @@ describe("<Sidebar />", () => {
 				"/now-playing",
 				"/search",
 				"/library",
+				"/releases",
 				"/settings",
 				"/import",
 			],
@@ -51,13 +52,14 @@ describe("<Sidebar />", () => {
 			"/insights",
 			"/now-playing",
 			"/library",
+			"/releases",
 			"/settings",
 			"/import",
 		]);
 	});
 
 	it("drops a group whose pages are all hidden", () => {
-		setNavPrefs({ hidden: ["/library", "/search", "/now-playing"] });
+		setNavPrefs({ hidden: ["/library", "/releases", "/search", "/now-playing"] });
 		renderWithProviders(<Sidebar />);
 		const nav = screen.getByRole("navigation", { name: "Main" });
 		expect(Array.from(nav.querySelectorAll("p.eyebrow")).map((p) => p.textContent)).toEqual(["Stats", "App"]);

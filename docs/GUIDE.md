@@ -212,6 +212,8 @@ own (kept on this PC, for your account):
   **Move down** in its **⋯** menu (no dragging needed; on touch screens the **⋯** is always shown).
   Anywhere, focus a pin and press <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>. The order is
   remembered.
+- **Open Statsify here:** in a pin's **⋯** menu, makes Statsify start on that playlist or folder
+  (see [Your layout](#your-layout)).
 
 ### New releases
 
@@ -372,6 +374,34 @@ or you're working in another one. The window material comes back when you leave 
 
 **Settings → Data & about → Reset appearance** goes back to Midnight with the green accent, and
 turns album colours, the tint and the chart colour off.
+
+### Your layout
+
+Statsify remembers how you lay it out on each device (a layout on your laptop doesn't change your
+phone's).
+
+- **Customise the Overview:** **Customise** at the top of the Overview (or **Settings → Layout →
+  Customise Overview**). Each widget gets a header with a **⋯** menu:
+  - **Move** a widget by dragging its header (mouse or pen), from its menu (**Move up**, **Move
+    down**, **Move to top**, **Move to bottom**), or by pressing <kbd>Alt</kbd> <kbd>↑</kbd> /
+    <kbd>↓</kbd> on its **⋯** button. Half-width widgets sit side by side, in the order you read
+    them. On a touch screen, use the menus.
+  - **Width:** **Full width** or **Half width**.
+  - **Remove** takes a widget off the page (the message that says so has **Undo**); **Add widget**
+    in the bar at the top puts it back.
+  - **Reset to default** brings back the Overview as it came (with **Undo**), **Cancel** undoes
+    everything since you chose Customise, and **Done** (or <kbd>Esc</kbd>, or going to another page)
+    keeps your changes. They're saved as you make them.
+- **The sidebar:** **Settings → Layout → Sidebar** lists each group's pages: put them in another
+  order (drag, the **⋯** menu, or <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>) and switch off
+  those you don't use. Hidden pages are still a link or a keyboard shortcut away; Settings always
+  stays. **Reset sidebar** puts it back.
+- **Phone tabs:** **Settings → Layout → Phone tabs** picks the four pages along the bottom of a
+  phone screen; everything else is under **More**, in your sidebar's order.
+- **Open on:** **Settings → Layout → Open on** picks the page Statsify starts on. To start on a
+  pinned playlist or folder, choose **Open Statsify here** in its **⋯** menu in the sidebar
+  (**Stop opening Statsify here** goes back to the Overview). The Statsify logo always goes to the
+  Overview.
 
 ## Keyboard, charts and other details
 

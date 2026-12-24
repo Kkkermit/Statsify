@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from "react";
 
-/** A card of related settings, named by its heading. */
-export function SettingsGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+/** A card of related settings, named by its heading. With an `id`, a link can lead to it (its heading takes focus). */
+export function SettingsGroup({ id, title, description, children }: { id?: string; title: string; description?: string; children: ReactNode }) {
 	const headingId = useId();
 	return (
-		<section aria-labelledby={headingId} className="card p-5 sm:p-6">
-			<h2 id={headingId} className="text-lg font-bold">
+		<section id={id} aria-labelledby={headingId} className="card p-5 sm:p-6">
+			<h2 id={headingId} tabIndex={id ? -1 : undefined} className="text-lg font-bold outline-none">
 				{title}
 			</h2>
 			{description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}

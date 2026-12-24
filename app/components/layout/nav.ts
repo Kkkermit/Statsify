@@ -1,4 +1,5 @@
-import { Activity, ChartColumn, Disc3, History, House, Library, Search, Settings, Trophy, Upload, type LucideIcon } from "lucide-react";
+import { Activity, ChartColumn, Disc3, History, House, Library, Search, Settings, Sparkles, Trophy, Upload, type LucideIcon } from "lucide-react";
+import { releasesBadge } from "../releases/badge";
 import type { ReactNode } from "react";
 import { MOD_KEY } from "../ui/tips";
 
@@ -28,6 +29,7 @@ export const NAV: NavItem[] = [
 	{ to: "/recent", label: "Recently played", icon: History, group: "Stats", keys: "G R", tab: "Recent" },
 	{ to: "/insights", label: "Insights", icon: ChartColumn, group: "Stats", keys: "G I" },
 	{ to: "/library", label: "Library", icon: Library, group: "Music", keys: "G L" },
+	{ to: "/releases", label: "New releases", icon: Sparkles, group: "Music", keys: "G N", tab: "New", badge: releasesBadge },
 	{ to: "/search", label: "Search", icon: Search, group: "Music", keys: `${MOD_KEY}+K` },
 	{ to: "/now-playing", label: "Now playing", icon: Disc3, group: "Music", tab: "Playing" },
 	{ to: "/import", label: "Import history", icon: Upload, group: "App" },

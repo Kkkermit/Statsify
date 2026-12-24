@@ -2,6 +2,7 @@ import { LYRICS_PRIVACY_NOTE } from "../components/lyrics/LyricsPanel";
 import { AboutSettings, AccountSettings } from "../components/settings/AccountSettings";
 import { AccentPicker } from "../components/settings/AccentPicker";
 import { ColourSettings } from "../components/settings/ColourSettings";
+import { LayoutSettings } from "../components/settings/LayoutSettings";
 import { SettingRow, SettingsGroup, SliderSetting } from "../components/settings/SettingsLayout";
 import { ThemePicker } from "../components/settings/ThemePicker";
 import { Segmented, Slider, Switch } from "../components/ui/Controls";
@@ -211,6 +212,7 @@ export default function Settings() {
 					</SettingsGroup>
 				</div>
 
+				<LayoutSettings />
 				<AccountSettings />
 				<AboutSettings />
 			</div>
