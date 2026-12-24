@@ -8,6 +8,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorState, Spinner } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
 import { formatNumber } from "../lib/format";
+import { useBackState } from "../lib/backState";
 import { useDebounced } from "../lib/hooks";
 import { matchesTrack } from "../lib/search";
 import { usePlayer } from "../player/store";
@@ -26,7 +27,7 @@ export default function Search() {
 function SearchView() {
 	const [params, setParams] = useSearchParams();
 	const [q, setQ] = useState(params.get("q") ?? "");
-	const [includeLiked, setIncludeLiked] = useState(false);
+	const [includeLiked, setIncludeLiked] = useBackState("liked", false);
 	const term = useDebounced(q, 300).trim();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const playTracks = usePlayer((s) => s.playTracks);

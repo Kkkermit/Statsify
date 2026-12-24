@@ -1,5 +1,5 @@
 import { Disc3, Mic2, Music2, Play, Shuffle, Tags } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { NavLink, Navigate, useParams } from "react-router";
 import { decades, genreBreakdown, rankMovement, topAlbumsFromTracks, trackStats } from "../analytics/topLists";
 import { ChartFrame, ChartFrameSkeleton } from "../components/charts/ChartFrame";
@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, Notice, Skeleton } from "../components/ui/Feedb
 import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
 import { formatDuration, formatPercent, pluralize } from "../lib/format";
+import { useBackState } from "../lib/backState";
 import { useScrollMore } from "../lib/hooks";
 import { shuffled } from "../lib/shuffle";
 import { usePlayer } from "../player/store";
@@ -39,7 +40,7 @@ const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[]
 export default function Top() {
 	const { kind } = useParams();
 	const defaultRange = useSettings((s) => s.defaultRange);
-	const [range, setRange] = useState<DefaultRange>(defaultRange);
+	const [range, setRange] = useBackState<DefaultRange>("range", defaultRange);
 	const kindsRef = useRef<HTMLElement>(null);
 	useScrollMore(kindsRef, kind);
 	const current = KINDS.find((k) => k.id === kind);

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect, useRef } from "react";
-import { Link, MemoryRouter, Route, Routes } from "react-router";
+import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnnouncer } from "../../lib/notify";
 import { useRouteFocus } from "./useRouteFocus";
@@ -65,8 +65,83 @@ function CustomisingLike() {
 	);
 }
 
+/** Back and Forward, and a tab of the page on screen. */
+function History() {
+	const navigate = useNavigate();
+	return (
+		<>
+			<button onClick={() => void navigate(-1)}>Back</button>
+			<button onClick={() => void navigate(1)}>Forward</button>
+			<button onClick={() => void navigate("?tab=2", { replace: true })}>Tab</button>
+		</>
+	);
+}
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
+
+describe("where a page is scrolled to", () => {
+	/** `<main>` as a scroller 500 px high: jsdom lays nothing out. */
+	function scroller(height: number) {
+		const main = screen.getByRole("main");
+		const size = { height };
+		Object.defineProperty(main, "scrollHeight", { configurable: true, get: () => size.height });
+		Object.defineProperty(main, "clientHeight", { configurable: true, value: 500 });
+		main.scrollTo = ((to: ScrollToOptions) => {
+			main.scrollTop = Math.max(0, Math.min(to.top ?? 0, size.height - 500));
+			fireEvent.scroll(main);
+		}) as typeof main.scrollTo;
+		return { main, size, scroll: (top: number) => main.scrollTo({ top }) };
+	}
+	const click = (name: string) => fireEvent.click(screen.queryByRole("button", { name }) ?? screen.getByRole("link", { name }));
+	const shell = () =>
+		render(
+			<MemoryRouter>
+				<Shell />
+				<History />
+			</MemoryRouter>,
+		);
+
+	it("a link opens a page at its top; Back and Forward return to where each was left", () => {
+		shell();
+		const { main, scroll } = scroller(5000);
+		scroll(3000);
+		click("Plain page");
+		expect(main.scrollTop).toBe(0);
+		scroll(700);
+		// The page's own changes to its address leave it where it is.
+		click("Tab");
+		expect(main.scrollTop).toBe(700);
+		click("Back");
+		expect(main.scrollTop).toBe(3000);
+		click("Forward");
+		expect(main.scrollTop).toBe(700);
+	});
+
+	it("waits for a page still loading to be long enough, unless the reader has started to scroll it", () => {
+		shell();
+		const { main, size, scroll } = scroller(5000);
+		scroll(3000);
+		click("Plain page");
+		size.height = 800;
+		click("Back");
+		expect(main.scrollTop).toBe(0);
+		// It puts its search in its address as it opens (Search does): the wait goes on.
+		click("Tab");
+		size.height = 5000;
+		act(() => vi.advanceTimersByTime(100));
+		expect(main.scrollTop).toBe(3000);
+
+		click("Forward");
+		size.height = 800;
+		click("Back");
+		fireEvent.wheel(main);
+		scroll(200);
+		size.height = 5000;
+		act(() => vi.advanceTimersByTime(100));
+		expect(main.scrollTop).toBe(200);
+	});
+});
 
 describe("useRouteFocus", () => {
 	it("moves focus to the new page's heading after navigating", () => {
