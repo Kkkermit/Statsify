@@ -148,16 +148,68 @@ const key = (track: number, minute: number) => track * 100_000_000 + minute;
 const minuteOf = (ts: number) => Math.floor(ts / 60_000);
 
 /**
+ * Two "recently played" entries of one song closer than this are the same play: Spotify lists only
+ * plays of 30 s or more, so a genuine repeat ends at least that long after the play before it.
+ */
+const SYNCED_REPEAT_MS = 30_000;
+
+/** One song can't end more often than once a second: past that in three minutes, a file is making plays up. */
+const MAX_ENDINGS = 180;
+
+/**
+ * References to plays by (track, minute) key. A song can end more than once in a minute (skipped,
+ * then played again), so further ones are chained behind the first, without an array for each play.
+ */
+class PlayIndex {
+	private readonly heads = new Map<number, number>();
+	private readonly next = new Map<number, number>();
+
+	add(k: number, ref: number): void {
+		const head = this.heads.get(k);
+		if (head !== undefined) this.next.set(ref, head);
+		this.heads.set(k, ref);
+	}
+
+	/** The first play with this key; `after` gives the ones behind it. */
+	at(k: number): number | undefined {
+		return this.heads.get(k);
+	}
+
+	after(ref: number): number | undefined {
+		return this.next.get(ref);
+	}
+
+	remove(k: number, ref: number): void {
+		const next = this.next.get(ref);
+		this.next.delete(ref);
+		if (this.heads.get(k) === ref) {
+			if (next === undefined) this.heads.delete(k);
+			else this.heads.set(k, next);
+			return;
+		}
+		for (let r = this.heads.get(k); r !== undefined; r = this.next.get(r)) {
+			if (this.next.get(r) !== ref) continue;
+			if (next === undefined) this.next.delete(r);
+			else this.next.set(r, next);
+			return;
+		}
+	}
+}
+
+/**
  * Merges new plays into a dataset without rebuilding it: existing plays stay in their sorted
  * typed arrays and new plays are merge-inserted, so adding 50 synced plays to a 300k-play
  * history is a single linear copy.
  *
- * De-duplication:
- * - Exported plays match other exported plays ending within the same minute (the same play
- *   in both the account and extended exports, or the same file imported twice).
+ * De-duplication, which must never take a song played again for the play before it (a short song
+ * on repeat, a skip and then the whole song):
+ * - Plays from the extended history are the same play when the song and the second it ended are.
+ * - Plays from Account data are when the song, the minute it ended and the time played are: the
+ *   minute is all it says.
+ * - A play from each is the same play when they end within a minute of each other.
  * - Synced ("recently played") plays only have a start/end timestamp and assumed length, so
- *   they match an exported play within the track's duration, but another synced play only
- *   within the same minute, so genuine repeat plays are kept.
+ *   they match an exported play within the track's duration, but another synced play only within
+ *   seconds (SYNCED_REPEAT_MS).
  * - An exported play that matches a synced one replaces it: exports have the real listening
  *   time, skips and device.
  * - Likewise an extended-history play replaces the same play from Account data, which only
@@ -171,9 +223,9 @@ export class DatasetBuilder {
 	private platformIndex = new Map<string, number>();
 	private countryIndex = new Map<string, number>();
 	/** Keys of exported (accurate) plays -> reference (base index >= 0, added index as -(i+1)). */
-	private exported = new Map<number, number>();
+	private exported = new PlayIndex();
 	/** Keys of synced (estimated) plays -> reference (base index >= 0, added index as -(i+1)). */
-	private estimated = new Map<number, number>();
+	private estimated = new PlayIndex();
 	private droppedBase = new Set<number>();
 	private droppedAdded = new Set<number>();
 	private readonly base: Dataset;
@@ -221,8 +273,8 @@ export class DatasetBuilder {
 		const from = lowerBound(base.ts, dedupeFrom);
 		for (let i = from; i < base.ts.length; i++) {
 			const k = key(base.track[i], minuteOf(base.ts[i]));
-			if (base.flags[i] & FLAG.estimated) this.estimated.set(k, i);
-			else this.exported.set(k, i);
+			if (base.flags[i] & FLAG.estimated) this.estimated.add(k, i);
+			else this.exported.add(k, i);
 		}
 	}
 
@@ -293,13 +345,14 @@ export class DatasetBuilder {
 
 		if (isEstimated) {
 			for (let d = -window; d <= window; d++) {
-				if (this.exported.has(key(t, minute + d))) {
+				if (this.exported.at(key(t, minute + d)) !== undefined) {
 					this.duplicates++;
 					return false;
 				}
 			}
 			for (let d = -1; d <= 1; d++) {
-				if (this.estimated.has(key(t, minute + d))) {
+				for (let ref = this.estimated.at(key(t, minute + d)); ref !== undefined; ref = this.estimated.after(ref)) {
+					if (Math.abs(this.tsOf(ref) - p.ts) >= SYNCED_REPEAT_MS) continue;
 					this.duplicates++;
 					return false;
 				}
@@ -307,30 +360,34 @@ export class DatasetBuilder {
 		} else {
 			// A device is what an extended-history play has and an Account data play lacks.
 			const detailed = Boolean(p.platform);
-			let lessDetailed: number | undefined;
-			for (let d = -1; d <= 1; d++) {
+			/** The same play from Account data: one of this length before others, then the closest in time. */
+			let copy: { k: number; ref: number; sameLength: boolean } | undefined;
+			let compared = 0;
+			for (const d of [0, -1, 1]) {
 				const k = key(t, minute + d);
-				const ref = this.exported.get(k);
-				if (ref === undefined) continue;
-				if (!detailed || this.isDetailed(ref)) {
-					this.duplicates++;
-					return false;
+				for (let ref = this.exported.at(k); ref !== undefined; ref = this.exported.after(ref)) {
+					const other = this.isDetailed(ref);
+					const sameLength = this.msOf(ref) === ms;
+					const same = other ? !detailed || this.tsOf(ref) === p.ts : !detailed && d === 0 && sameLength;
+					if (same || ++compared > MAX_ENDINGS) {
+						this.duplicates++;
+						return false;
+					}
+					if (detailed && !other && (!copy || (sameLength && !copy.sameLength))) copy = { k, ref, sameLength };
 				}
-				lessDetailed ??= k;
 			}
-			// The only match is the same play from Account data: this copy has the rest, so it replaces it.
-			if (lessDetailed !== undefined) {
-				const ref = this.exported.get(lessDetailed) as number;
-				this.exported.delete(lessDetailed);
-				this.drop(ref);
+			// Already there from Account data: this copy has the rest, so it replaces that one.
+			if (copy) {
+				this.exported.remove(copy.k, copy.ref);
+				this.drop(copy.ref);
 				const account = this.ds.sources.find((x) => x.kind === "account" && x.plays > 0);
-				if (account && ref >= 0) account.plays -= 1;
+				if (account && copy.ref >= 0) account.plays -= 1;
 			}
 			for (let d = -window; d <= window; d++) {
 				const k = key(t, minute + d);
-				const ref = this.estimated.get(k);
+				const ref = this.estimated.at(k);
 				if (ref === undefined) continue;
-				this.estimated.delete(k);
+				this.estimated.remove(k, ref);
 				this.drop(ref);
 				const api = this.ds.sources.find((x) => x.kind === "api");
 				if (api && ref >= 0) api.plays = Math.max(0, api.plays - 1);
@@ -345,8 +402,7 @@ export class DatasetBuilder {
 		this.flags.push(p.flags & 0xff);
 		this.platform.push(this.internSmall(this.platformIndex, this.ds.platforms, p.platform ? clip(String(p.platform)) : null));
 		this.country.push(this.internSmall(this.countryIndex, this.ds.countries, p.country ? clip(String(p.country)) : null));
-		if (isEstimated) this.estimated.set(key(t, minute), -index - 1);
-		else this.exported.set(key(t, minute), -index - 1);
+		(isEstimated ? this.estimated : this.exported).add(key(t, minute), -index - 1);
 		this.added++;
 		return true;
 	}
@@ -356,6 +412,14 @@ export class DatasetBuilder {
 		if (ref >= 0) this.droppedBase.add(ref);
 		else this.droppedAdded.add(-ref - 1);
 		this.replaced++;
+	}
+
+	private tsOf(ref: number): number {
+		return ref >= 0 ? this.base.ts[ref] : this.ts[-ref - 1];
+	}
+
+	private msOf(ref: number): number {
+		return ref >= 0 ? this.base.ms[ref] : this.ms[-ref - 1];
 	}
 
 	/** Whether a stored play came with device details (extended history) rather than from Account data. */

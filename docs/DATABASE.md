@@ -41,7 +41,9 @@ automatically the first time an account loads.
   missed; importing your export fills any gaps.
 
 Plays are de-duplicated: the same play from two sources (or imported twice) is stored once, and
-a play recorded live is replaced by the more detailed exported one when you import.
+a play recorded live is replaced by the more detailed exported one when you import. A song played
+again is another play, however soon: two plays from the extended history are the same one only if
+they ended in the same second.
 
 ## Schema (version 3)
 

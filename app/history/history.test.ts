@@ -214,6 +214,55 @@ describe("export parsing", () => {
 		expect(again.finish().platform[0]).toBe(ds.platform[0]);
 	});
 
+	it("counts every play of a short song on repeat, and a skip before the whole song", () => {
+		const plays = [
+			// A 61 s loop four times, a 90 s song three times, then a song skipped at once and played again.
+			...[0, 61, 122, 183].map((s) => extended(new Date(Date.UTC(2024, 0, 1, 10) + s * 1000).toISOString(), "Rain", "Noise", 61_000)),
+			...[400, 490, 580].map((s) => extended(new Date(Date.UTC(2024, 0, 1, 10) + s * 1000).toISOString(), "Short", "Band", 90_000)),
+			extended("2024-01-01T11:00:02Z", "Again", "Band", 2_000, { skipped: true }),
+			extended("2024-01-01T11:00:50Z", "Again", "Band", 48_000),
+		];
+		const b = new DatasetBuilder(emptyDataset("me"));
+		expect(ingestRecords("Streaming_History_Audio_2024.json", plays, b)).toMatchObject({ added: 9, duplicates: 0 });
+		const ds = b.finish();
+		expect(H.summary(ds)).toMatchObject({ plays: 9, streams: 8, totalMs: 4 * 61_000 + 3 * 90_000 + 50_000 });
+		// The same export again, or another one that overlaps it, still adds nothing.
+		const again = new DatasetBuilder(ds);
+		expect(ingestRecords("Streaming_History_Audio_2024.json", plays, again)).toMatchObject({ added: 0, duplicates: 9 });
+		expect(again.finish().ts.length).toBe(9);
+	});
+
+	it("counts repeats once each across Account data and the extended history, in either order", () => {
+		const start = Date.UTC(2024, 0, 1, 10);
+		// [second it ended, ms played]: loops of a minute, and three endings of one song in a minute.
+		const ends = [[0, 61_000], [61, 61_000], [122, 61_000], [600, 5_000], [610, 9_000], [655, 45_000]];
+		const at = (s: number) => new Date(start + s * 1000).toISOString();
+		const detailed = ends.map(([s, ms]) => extended(at(s), "Rain", "Noise", ms));
+		const account = ends.map(([s, ms]) => ({ endTime: at(s).slice(0, 16).replace("T", " "), artistName: "Noise", trackName: "Rain", msPlayed: ms }));
+		for (const order of [[account, detailed], [detailed, account]]) {
+			let ds = emptyDataset("me");
+			for (const records of [...order, ...order]) {
+				const b = new DatasetBuilder(ds);
+				ingestRecords("x.json", records, b);
+				ds = b.finish();
+				expect(ds.ts.length).toBe(6);
+			}
+			expect([...ds.ts]).toEqual(ends.map(([s]) => start + s * 1000));
+			expect([...ds.ms]).toEqual(ends.map(([, ms]) => ms));
+			expect([...ds.platform].every((i) => ds.platforms[i] === "Windows")).toBe(true);
+		}
+	});
+
+	it("takes a file that ends one song thousands of times a minute in its stride", () => {
+		const records = Array.from({ length: 60_000 }, (_, i) => ({ endTime: "2024-01-01 10:00", artistName: "Noise", trackName: "Rain", msPlayed: i }));
+		const b = new DatasetBuilder(emptyDataset("me"));
+		const t0 = performance.now();
+		const res = ingestRecords("StreamingHistory0.json", records, b);
+		expect(performance.now() - t0).toBeLessThan(2_000);
+		expect(res.added).toBeLessThan(500);
+		expect(res.added + res.duplicates).toBe(60_000);
+	});
+
 	it("streams files out of a zip one entry at a time", () => {
 		const zip = zipSync({
 			"Spotify Extended Streaming History/Streaming_History_Audio_2024.json": strToU8(JSON.stringify([extended("2024-01-01T10:00:00Z", "A", "B", 1000)])),
@@ -253,6 +302,20 @@ describe("dataset", () => {
 		expect(dataset.flags[1] & FLAG.estimated).toBeTruthy();
 		expect(dataset.sources.find((s) => s.kind === "api")?.plays).toBe(1);
 		expect(mergeRecentPlays(dataset, plays).added).toBe(0);
+	});
+
+	it("saves every play of a short song on repeat from recently played, once", () => {
+		const track = { id: "1", kind: "track", name: "Rain", uri: "spotify:track:Rain000000000000000000", durationMs: 61_000, artists: [{ id: "b", name: "Noise", uri: "" }], album: { name: "Rain" } } as unknown as Track;
+		const plays: RecentPlay[] = [0, 61, 122, 183].map((s) => ({ playedAt: new Date(Date.UTC(2024, 4, 1, 12) + s * 1000).toISOString(), track }));
+		const { dataset, added } = mergeRecentPlays(emptyDataset("me"), plays);
+		expect(added).toBe(4);
+		// Asked again, with a time a moment out: nothing new.
+		const later = plays.map((p) => ({ ...p, playedAt: new Date(Date.parse(p.playedAt) + 900).toISOString() }));
+		expect(mergeRecentPlays(dataset, later).added).toBe(0);
+		// The export that covers them replaces each.
+		const b = new DatasetBuilder(dataset);
+		ingestRecords("Streaming_History_Audio_2024.json", plays.map((p) => extended(p.playedAt, "Rain", "Noise", 61_000)), b);
+		expect(b.finish().ts.length).toBe(4);
 	});
 
 	it("demo history always has plays in the last 24 hours and none in the future", { timeout: 20_000 }, () => {

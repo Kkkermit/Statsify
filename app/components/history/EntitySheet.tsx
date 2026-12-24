@@ -327,8 +327,9 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 						Recent plays
 					</h3>
 					<ol className="divide-y divide-line rounded-xl border border-line">
-						{detail.recent.map((p) => (
-							<li key={p.ts} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
+						{/* By position too: Account data tells time to the minute, so two plays can share one. */}
+						{detail.recent.map((p, i) => (
+							<li key={`${p.ts}-${i}`} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
 								<time dateTime={new Date(p.ts).toISOString()} className="text-fg">
 									{formatDate(p.ts, {
 										weekday: "short",
