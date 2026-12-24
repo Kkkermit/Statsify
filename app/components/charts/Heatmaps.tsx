@@ -1,7 +1,7 @@
 import { CalendarDays as CalendarIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
-import { dayStart, localDay, type CalendarDays, type HeatmapDetail } from "../../analytics/history";
+import { dayStart, localDay, weekdayOf, type CalendarDays, type HeatmapDetail } from "../../analytics/history";
 import { toDateInput } from "../../analytics/streams";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from "../../lib/format";
@@ -296,9 +296,6 @@ function levelOf(v: number, t: Thresholds): number {
 	for (let i = 0; i < t.bounds.length; i++) if (v < t.bounds[i]) return i;
 	return 4;
 }
-
-/** Monday-based weekday (0 = Monday) of a local day number. */
-const weekdayOf = (day: number) => (((day + 3) % 7) + 7) % 7;
 
 /**
  * Every day of the period as a square, a column per week (GitHub-style), with month names

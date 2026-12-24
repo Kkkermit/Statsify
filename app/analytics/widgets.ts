@@ -5,7 +5,7 @@
  * counts on the day it ended, as everywhere else.
  */
 import { rangeIndices, type Dataset } from "../history/dataset";
-import { dayStart, localDay, STREAM_MS } from "./history";
+import { dayStart, localDay, STREAM_MS, weekdayOf } from "./history";
 
 /** A song in one of these summaries. */
 export interface WidgetTrack {
@@ -82,9 +82,6 @@ export interface WeekSummary extends Totals {
 	/** Listening time on each day of the week, Monday first; days still to come are null. */
 	days: (number | null)[];
 }
-
-/** Monday = 0 (1970-01-01, local day 0, was a Thursday). */
-const weekdayOf = (day: number) => (((day + 3) % 7) + 7) % 7;
 
 /**
  * This week so far (from Monday, local time) next to the same days of last week, up to the same

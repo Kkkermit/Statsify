@@ -21,8 +21,6 @@ interface HistoryStore {
 	owner: string | null;
 	dataset: Dataset | null;
 	status: Status;
-	/** Set when a stored dataset was unreadable and had to be discarded. */
-	recovered: boolean;
 	/** When the load in progress started (`Date.now()`), for "taking longer than usual". */
 	loadingSince: number | null;
 	/**
@@ -57,7 +55,6 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 	owner: null,
 	dataset: null,
 	status: "idle",
-	recovered: false,
 	loadingSince: null,
 	storageError: null,
 	load: (owner) => {
@@ -65,14 +62,13 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 		if (state.owner === owner && state.status === "ready") return Promise.resolve();
 		if (loading && loading.owner === owner && loading.epoch === epoch) return loading.promise;
 		const myEpoch = epoch;
-		set({ owner, status: "loading", dataset: null, recovered: false, storageError: null, loadingSince: Date.now() });
+		set({ owner, status: "loading", dataset: null, storageError: null, loadingSince: Date.now() });
 		const promise = (async () => {
 			let ds: Dataset | null = null;
-			let recovered = false;
 			try {
 				const stored = await loadDataset(owner);
+				// A damaged one counts as none: the next save takes its place.
 				if (stored && isValidDataset(stored) && stored.owner === owner) ds = stored;
-				else if (stored) recovered = true;
 				if (!ds && owner === "demo") {
 					// Fetched only now: with no connection by then it fails, as storage that can't be read does.
 					const { generateDemoDataset } = await import("./demo");
@@ -86,7 +82,7 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 				}
 				return;
 			}
-			if (epoch === myEpoch && get().owner === owner) set({ dataset: ds, status: "ready", recovered, loadingSince: null });
+			if (epoch === myEpoch && get().owner === owner) set({ dataset: ds, status: "ready", loadingSince: null });
 		})().finally(() => {
 			if (loading?.promise === promise) loading = null;
 		});
@@ -111,7 +107,7 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 		epoch++;
 		loading = null;
 		stopActiveImport("Import cancelled because you signed out.");
-		set({ owner: null, dataset: null, status: "idle", recovered: false, storageError: null, loadingSince: null });
+		set({ owner: null, dataset: null, status: "idle", storageError: null, loadingSince: null });
 	},
 }));
 

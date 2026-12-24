@@ -277,6 +277,28 @@ describe("export parsing", () => {
 		expect(ingestRecords("x.json", [extended(at, "Song A", "Band", 200_000, { spotify_track_uri: uriOf("Other") })], b).added).toBe(1);
 	});
 
+	it("puts right a play that was counted twice once an export with its link is imported", () => {
+		const at = "2024-05-01T12:03:20Z";
+		const play = extended(at, "Song A", "Various Artists", 200_000);
+		const synced = mergeRecentPlays(emptyDataset("me"), [{ playedAt: at, track: webTrack("Song A", "Band", 200_000) }]).dataset;
+		for (const [records, change] of [
+			// Saved twice up to 1.3.0, which went by names alone.
+			[[{ ...play, spotify_track_uri: null }], { added: 0, upgraded: 0 }],
+			// Account data, which has no links.
+			[[{ endTime: "2024-05-01 12:03", artistName: "Various Artists", trackName: "Song A", msPlayed: 200_000 }], { added: 0, upgraded: 1 }],
+		] as const) {
+			const b = new DatasetBuilder(synced);
+			ingestRecords("x.json", [...records], b);
+			const twice = b.finish();
+			expect(twice.ts.length).toBe(2);
+			const again = new DatasetBuilder(twice);
+			expect(ingestRecords("Streaming_History_Audio_2024.json", [play], again)).toMatchObject(change);
+			const ds = again.finish();
+			expect([ds.ts.length, ds.flags[0] & FLAG.estimated]).toEqual([1, 0]);
+			expect(ds.sources.find((x) => x.kind === "api")?.plays).toBe(0);
+		}
+	});
+
 	it("saves a song whose artist has no name once, however often it's synced", () => {
 		const plays: RecentPlay[] = [{ playedAt: "2024-05-01T12:00:00Z", track: { ...webTrack("Demo tape", "", 200_000), uri: "" } }];
 		const { dataset, added } = mergeRecentPlays(emptyDataset("me"), plays);
