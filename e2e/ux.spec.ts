@@ -157,6 +157,43 @@ test("a folder's tile counts the playlists it shows, not ones gone from the libr
 	await tile.click();
 	await expect(page.getByText("2 playlists", { exact: true })).toBeVisible();
 });
+
+test("going back to a long playlist finds it where it was left, still searched", async ({ page }) => {
+	await mockSpotify(page, { playlistSizes: [400] });
+	await page.goto("/playlist/playlist0");
+	const main = page.getByRole("main");
+	const songs = main.getByRole("status").filter({ hasText: "track" });
+	await expect(songs).toHaveText("400 tracks");
+	await main.getByRole("searchbox", { name: "Search this playlist" }).fill("artist 1");
+	await expect(songs).toHaveText(/^\d+ of 400 tracks match/);
+	const matching = await songs.innerText();
+	await page.mouse.move(700, 500);
+	await page.mouse.wheel(0, 3000);
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(3000);
+	const row = main.getByRole("row").nth(12);
+	const song = (await row.getByText(/^Track \d+$/).innerText()).trim();
+	await expect(row).toBeInViewport();
+
+	await row.getByRole("link", { name: /^Artist/ }).click();
+	await expect(page.getByRole("heading", { level: 1, name: /^Artist \d+$/ })).toBeVisible();
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0);
+	await page.goBack();
+	await expect(songs).toHaveText(matching);
+	await expect(main.getByText(song, { exact: true })).toBeInViewport();
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(3000);
+});
+
+test("Top charts keeps its time range on the way back from an artist", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/artists");
+	const year = page.getByRole("radiogroup", { name: "Time range" }).getByRole("radio", { name: "Last year" });
+	await year.click();
+	await page.getByRole("main").locator("[data-card-link]").nth(3).click();
+	await expect(page.getByText("Artist", { exact: true }).first()).toBeVisible();
+	await page.goBack();
+	await expect(year).toHaveAttribute("aria-checked", "true");
+});
+
 test("clearing the search leaves the cursor in it, so the next one is typed there and not at the app", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/search?q=night");

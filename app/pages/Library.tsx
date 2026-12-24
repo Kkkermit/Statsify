@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { FilterInput } from "../components/ui/FilterInput";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { formatDate, formatNumber, pluralize } from "../lib/format";
+import { useBackState } from "../lib/backState";
 import { useDebounced } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { matchesTrack } from "../lib/search";
@@ -26,6 +27,7 @@ import type { Playlist } from "../spotify/types";
 
 type Tab = "playlists" | "liked" | "albums" | "artists";
 type Sort = "recent" | "name" | "size";
+type Owner = "all" | "mine" | "others";
 
 const TABS: { value: Tab; label: string }[] = [
 	{ value: "playlists", label: "Playlists" },
@@ -37,6 +39,9 @@ const isTab = (v: string | null): v is Tab => TABS.some((t) => t.value === v);
 
 export default function Library() {
 	const [params, setParams] = useSearchParams();
+	// Here rather than in the list, whose search starts afresh in each folder: the order carries over.
+	const [sort, setSort] = useBackState<Sort>("sort", "recent");
+	const [owner, setOwner] = useBackState<Owner>("owner", "all");
 	// An unknown ?tab= (an old or hand-typed link) falls back to playlists, so one tab is always selected.
 	const requested = params.get("tab");
 	const tab: Tab = isTab(requested) ? requested : "playlists";
@@ -53,7 +58,8 @@ export default function Library() {
 					</>
 				}
 			/>
-			{tab === "playlists" ? <Playlists /> : tab === "liked" ? <Liked /> : tab === "albums" ? <Albums /> : <Artists />}
+			{/* Keyed by folder: a search in the library must not hide what's in the folder opened from it. */}
+			{tab === "playlists" ? <Playlists key={params.get("folder")} sort={sort} onSort={setSort} owner={owner} onOwner={setOwner} /> : tab === "liked" ? <Liked /> : tab === "albums" ? <Albums /> : <Artists />}
 		</Page>
 	);
 }
@@ -129,16 +135,14 @@ function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; c
 	);
 }
 
-function Playlists() {
+function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort: Sort) => void; owner: Owner; onOwner: (owner: Owner) => void }) {
 	const { data, isPending, isError, error, refetch } = useMyPlaylists();
 	const { data: me } = useMe();
 	const playContext = usePlayer((s) => s.playContext);
 	const [params] = useSearchParams();
 	const shelf = useShelf();
 	const folder = shelf.folders.find((f) => f.id === params.get("folder"));
-	const [q, setQ] = useState("");
-	const [sort, setSort] = useState<Sort>("recent");
-	const [owner, setOwner] = useState<"all" | "mine" | "others">("all");
+	const [q, setQ] = useBackState("q", "");
 	const [addTo, setAddTo] = useState<Playlist | null>(null);
 	const [naming, setNaming] = useState<"new" | "rename" | null>(null);
 	const [deleting, setDeleting] = useState(false);
@@ -181,8 +185,8 @@ function Playlists() {
 			<div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={folder ? `Search ${pluralize(inFolder, "playlist")} in ${folder.name}` : `Search ${pluralize(data.length, "playlist")}`} />
 				<div className="flex flex-wrap gap-2">
-					<Segmented size="sm" label="Owner" value={owner} onChange={setOwner} options={[{ value: "all", label: "All" }, { value: "mine", label: "By you" }, { value: "others", label: "Followed" }]} />
-					<Segmented size="sm" label="Sort playlists" value={sort} onChange={setSort} options={[{ value: "recent", label: folder ? "Added" : "Recent" }, { value: "name", label: "A–Z" }, { value: "size", label: "Size" }]} />
+					<Segmented size="sm" label="Owner" value={owner} onChange={onOwner} options={[{ value: "all", label: "All" }, { value: "mine", label: "By you" }, { value: "others", label: "Followed" }]} />
+					<Segmented size="sm" label="Sort playlists" value={sort} onChange={onSort} options={[{ value: "recent", label: folder ? "Added" : "Recent" }, { value: "name", label: "A–Z" }, { value: "size", label: "Size" }]} />
 				</div>
 			</div>
 			<p className="sr-only" role="status">
@@ -247,7 +251,7 @@ function DeleteFolderButton({ folder, onDone }: { folder: Folder; onDone: () => 
 function Liked() {
 	const { data, isPending, isError, error, refetch, progress } = useSavedTracks();
 	const playTracks = usePlayer((s) => s.playTracks);
-	const [q, setQ] = useState("");
+	const [q, setQ] = useBackState("liked-q", "");
 	const query = useDebounced(q, 150).trim();
 	// Every song once loaded; until then, those that have arrived.
 	const saved = data?.items ?? progress.rows;

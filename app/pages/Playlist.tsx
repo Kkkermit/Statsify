@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "../components/ui
 import { Page } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
 import { formatDate, formatDuration, formatListening, formatNumber, formatPercent, pluralize } from "../lib/format";
+import { useBackState } from "../lib/backState";
 import { useDebounced } from "../lib/hooks";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
@@ -84,10 +85,10 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const items = usePlaylistItems(id);
 	const playContext = usePlayer((s) => s.playContext);
 	const playTracks = usePlayer((s) => s.playTracks);
-	const [q, setQ] = useState("");
+	const [q, setQ] = useBackState("q", "");
 	// Remembered per playlist, so coming back shows it the way it was left.
 	const { sort, desc, setSort, setDesc } = usePlaylistSort(id);
-	const [showStats, setShowStats] = useState(false);
+	const [showStats, setShowStats] = useBackState("stats", false);
 	const [foldering, setFoldering] = useState(false);
 	const shelf = useShelf();
 	const togglePin = usePinToggle();
@@ -169,7 +170,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 				</Button>
 				{/* On a phone these wrap under Play and Shuffle as compact rows, their icons in line with the page's edge. */}
 				<div className="flex flex-wrap items-center gap-1 max-sm:-ml-3 max-sm:w-full sm:gap-3">
-					<Button variant="ghost" className={SECONDARY} icon={<ChartColumn aria-hidden className="size-4" />} aria-expanded={showStats} aria-controls="playlist-stats" onClick={() => setShowStats((s) => !s)}>
+					<Button variant="ghost" className={SECONDARY} icon={<ChartColumn aria-hidden className="size-4" />} aria-expanded={showStats} aria-controls="playlist-stats" onClick={() => setShowStats(!showStats)}>
 						{showStats ? "Hide stats" : "Playlist stats"}
 					</Button>
 					{p && shelf.account ? (
