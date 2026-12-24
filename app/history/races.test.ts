@@ -15,7 +15,8 @@ vi.mock("../spotify/endpoints", async (orig) => ({
 
 const ep = await import("../spotify/endpoints");
 const { DatasetBuilder, emptyDataset, FLAG } = await import("./dataset");
-const { deleteDataset, loadDataset, saveDataset } = await import("./storage");
+const storage = await import("./storage");
+const { deleteDataset, loadDataset, saveDataset } = storage;
 const { useHistory, mutate } = await import("./store");
 const { mergeRecentPlays, syncRecentPlays } = await import("./sync");
 const { usePlayer } = await import("../player/store");
@@ -147,6 +148,24 @@ describe("history concurrency", () => {
 		await syncRecentPlays("tabs");
 		expect((await loadDataset("tabs"))?.ts.length).toBe(511);
 		expect(useHistory.getState().dataset?.ts.length).toBe(511);
+	});
+
+	it("a tab still opening the history shows what another tab saves meanwhile", async () => {
+		await seed("opening", 10);
+		const before = (await loadDataset("opening"))!;
+		const read = deferred<typeof before>();
+		vi.spyOn(storage, "loadDataset").mockReturnValueOnce(read.promise);
+		const opening = useHistory.getState().load("opening");
+		const other = new DatasetBuilder(before);
+		other.add({ ts: Date.UTC(2024, 0, 1), ms: 200_000, track: "Fresh", artist: "X", album: "Y", uri: null, flags: 0, platform: null, country: null });
+		await saveDataset(other.finish(), before);
+		const tab = new BroadcastChannel("ss.history");
+		tab.postMessage("opening");
+		await new Promise((r) => setTimeout(r, 20));
+		read.resolve(before);
+		await opening;
+		await vi.waitFor(() => expect(useHistory.getState().dataset?.ts.length).toBe(11));
+		tab.close();
 	});
 
 	it("history erased in another tab stays erased when this tab syncs", async () => {

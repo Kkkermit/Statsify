@@ -43,9 +43,8 @@ let writes: Promise<unknown> = Promise.resolve();
 /** The import in progress, until its plays are being saved: aborting it stops it, with the reason to tell. */
 let activeImport: AbortController | null = null;
 
-/** Why an import stopped without a fault, as its error's message. */
+/** What an import says when it was cancelled. */
 export const IMPORT_CANCELLED = "Import cancelled.";
-export const IMPORT_SIGNED_OUT = "Import cancelled because you signed out.";
 
 export class StaleSessionError extends Error {
 	constructor() {
@@ -111,7 +110,7 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 	reset: () => {
 		epoch++;
 		loading = null;
-		stopActiveImport(IMPORT_SIGNED_OUT);
+		stopActiveImport("Import cancelled because you signed out.");
 		set({ owner: null, dataset: null, status: "idle", recovered: false, storageError: null, loadingSince: null });
 	},
 }));
@@ -178,6 +177,8 @@ onHistoryChangedElsewhere((owner) => {
 			const s = useHistory.getState();
 			return epoch === session && s.owner === owner && s.status === "ready" && !s.storageError;
 		};
+		// Still opening: what it reads may be from just before that save.
+		await loading?.promise;
 		if (!current()) return;
 		const stored = await loadDataset(owner).catch(() => undefined);
 		if (stored === undefined || !current()) return;
@@ -195,7 +196,6 @@ export interface ImportProgress {
 
 function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress) => void, signal: AbortSignal): Promise<{ dataset: Dataset; results: FileResult[] }> {
 	return new Promise((resolve, reject) => {
-		signal.throwIfAborted();
 		const worker = new Worker(new URL("./import.worker.ts", import.meta.url), { type: "module" });
 		const finish = () => {
 			worker.terminate();
@@ -233,7 +233,8 @@ function stopActiveImport(message: string) {
 
 /**
  * Run an import in a Web Worker and persist the merged dataset. `onSaving` says when every file has
- * been read: from then on the plays are being saved, and there is nothing left to cancel.
+ * been read: from then on the plays are being saved, and there is nothing left to cancel (unless
+ * `onProgress` says they are being read again).
  */
 export async function importFiles(
 	files: File[],
@@ -245,6 +246,9 @@ export async function importFiles(
 	const job = new AbortController();
 	activeImport = job;
 	const saved = mutate(owner, async (base) => {
+		job.signal.throwIfAborted();
+		// Again on a second reading (another tab saved the history meanwhile), which can be cancelled too.
+		activeImport = job;
 		const out = await runWorker(files, base, onProgress, job.signal);
 		results = out.results;
 		if (activeImport === job) activeImport = null;
