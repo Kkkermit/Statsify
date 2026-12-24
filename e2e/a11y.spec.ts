@@ -1093,7 +1093,7 @@ test.describe("New releases", () => {
 	});
 });
 
-test.describe("Settings › Layout", () => {
+test.describe("the Layout settings", () => {
 	test("Reset sidebar and Reset tabs go once used, and focus stays in the group rather than falling off the page", async ({
 		page,
 	}) => {
@@ -1454,7 +1454,7 @@ test.describe("the start page", () => {
 		expect((await announced(page)).filter((t) => /overview|good (morning|afternoon|evening)/i.test(t))).toEqual([]);
 	});
 
-	test("the toast saying a start page has gone can be reached from the keyboard, and Choose another opens Settings › Layout", async ({
+	test("the toast saying a start page has gone can be reached from the keyboard, and Choose another opens the Layout settings", async ({
 		page,
 	}) => {
 		const log = await mockSpotify(page);
@@ -1487,7 +1487,7 @@ test.describe("phones and 200 % zoom", () => {
 		{ width: 320, height: 640, name: "a 320 px phone" },
 		{ width: 640, height: 360, name: "200 % zoom" },
 	])
-		test(`on ${size.name}, customise mode, the gallery, View options, New releases and Settings › Layout fit the window`, async ({
+		test(`on ${size.name}, customise mode, the gallery, View options, New releases and the Layout settings fit the window`, async ({
 			page,
 		}) => {
 			test.setTimeout(90_000);
