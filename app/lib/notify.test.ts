@@ -48,6 +48,15 @@ describe("toasts", () => {
 		expect(titles()).toEqual([]);
 	});
 
+	it("keep an Undo each: the same words twice are two changes to take back", () => {
+		const undone: string[] = [];
+		toast("Removed Top tracks", { action: { label: "Undo", run: () => undone.push("first") } });
+		toast("Removed Top tracks", { action: { label: "Undo", run: () => undone.push("second") } });
+		expect(titles()).toEqual(["Removed Top tracks", "Removed Top tracks"]);
+		for (const t of useToasts.getState().toasts) t.action?.run();
+		expect(undone).toEqual(["first", "second"]);
+	});
+
 	it("dismissed by hand, never come back", () => {
 		const id = toast("Saved");
 		useToasts.getState().hold(true);

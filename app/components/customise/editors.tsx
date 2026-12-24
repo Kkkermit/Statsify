@@ -1,8 +1,9 @@
 /** The editors of customise mode, which put a page's items in edit frames. */
 import { Eye, LayoutDashboard } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
-import { announce, toast } from "../../lib/notify";
+import { announce } from "../../lib/notify";
 import {
+	MAX_WIDGETS,
 	overviewRows,
 	setOverviewWidgets,
 	useLayout,
@@ -19,7 +20,7 @@ import { widgetLabel, widgetMenu } from "../widgets/widgetMenu";
 import type { SectionDef } from "./CustomisableSections";
 import { CustomiseBar } from "./CustomiseBar";
 import { EditFrame } from "./EditFrame";
-import { focusAfter, focusItem, moveAmong } from "./editing";
+import { focusAfter, focusItem, moveAmong, offerUndo, returnWidget } from "./editing";
 import { moveItem } from "./reorder";
 import { useReorder } from "./useReorder";
 
@@ -54,17 +55,18 @@ export function OverviewEditor({ render, host }: { render: (widget: WidgetInstan
 	});
 	const remove = (widget: WidgetInstance, index: number) => {
 		setOverviewWidgets(useLayout.getState().overview.filter((w) => w.id !== widget.id));
-		toast(`Removed ${label(widget)}`, {
-			action: {
-				label: "Undo",
-				run: () => {
-					const now = useLayout.getState().overview;
-					if (now.some((w) => w.id === widget.id)) return;
-					setOverviewWidgets([...now.slice(0, index), widget, ...now.slice(index)]);
-					focusItem(widget.id);
-				},
-			},
-		});
+		const undo = () => {
+			const back = returnWidget(useLayout.getState().overview, widget, index);
+			if (!back)
+				return offerUndo(
+					`No room for ${label(widget)}`,
+					undo,
+					`The Overview holds up to ${MAX_WIDGETS} widgets. Remove one, then choose Undo again.`,
+				);
+			setOverviewWidgets(back);
+			focusItem(back[Math.min(index, back.length - 1)].id);
+		};
+		offerUndo(`Removed ${label(widget)}`, undo);
 		focusAfter(listRef.current, index);
 	};
 	// A half-width widget without a partner spans its row, as on the page.

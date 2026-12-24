@@ -1,6 +1,8 @@
 /** Helpers for customise mode's editors (in its chunk, not at start-up). */
-import { useLayout } from "../../settings/layout";
-import { endCustomise, useCustomise, type CustomisePage, type LayoutPart } from "./customiseStore";
+import { toast, useToasts } from "../../lib/notify";
+import { MAX_WIDGETS, record, REPEATABLE_WIDGETS, useLayout, type WidgetInstance } from "../../settings/layout";
+import { newWidgetId } from "../widgets/adding";
+import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
 
 /** How the bar names the page ("Customising Overview"). */
 export const CUSTOMISE_NAMES: Record<CustomisePage, string> = {
@@ -10,22 +12,61 @@ export const CUSTOMISE_NAMES: Record<CustomisePage, string> = {
 	artist: "artist pages",
 };
 
-/** The part of the layout `page` has now, to put back later with `useLayout.setState`. */
-export function takePart(page: CustomisePage): LayoutPart {
+/**
+ * Notes the layout `page` has now, and returns what puts it back: that page's alone, so another
+ * page laid out in another tab meanwhile stays as it is.
+ */
+export function noteLayout(page: CustomisePage): () => void {
 	const { overview, sections } = useLayout.getState();
-	return page === "overview" ? { overview } : { sections };
+	if (page === "overview") return () => useLayout.setState({ overview });
+	return () => {
+		const { [page]: _, ...others } = record(useLayout.getState().sections) ?? {};
+		const mine = record(sections)?.[page];
+		const back = mine === undefined ? others : { ...others, [page]: mine };
+		useLayout.setState({ sections: sections || Object.keys(back).length ? back : undefined });
+	};
+}
+
+/** The toasts offering Undo for changes made since customise mode began. */
+let offers: number[] = [];
+
+/** Say what was done, with Undo. */
+export function offerUndo(title: string, undo: () => void, description?: string): void {
+	offers.push(toast(title, { description, action: { label: "Undo", run: undo } }));
 }
 
 /** Customise mode begins on `page` (at `path`), noting its layout for Cancel. */
 export function begin(page: CustomisePage, path: string): void {
-	useCustomise.setState({ page, path, before: takePart(page) });
+	offers = [];
+	useCustomise.setState({ page, path, putBack: noteLayout(page) });
 }
 
-/** Leave customise mode: Done keeps the changes, Cancel puts back the layout from when it began. */
+/**
+ * Leave customise mode: Done keeps the changes, Cancel puts back the layout from when it began. Its
+ * offers of Undo go with the changes: pressed after Cancel, one would bring back what was cancelled.
+ */
 export function leave(cancel: boolean): void {
-	const { before } = useCustomise.getState();
-	if (cancel && before) useLayout.setState(before);
+	const { putBack } = useCustomise.getState();
+	if (cancel && putBack) {
+		putBack();
+		offers.forEach(useToasts.getState().dismiss);
+	}
 	endCustomise();
+}
+
+/**
+ * The Overview with a removed widget back at its place (Undo), or null when the page is full: adding
+ * it then would push the last widget off. Added again since, it moves back rather than showing twice:
+ * the same one, or any of a type the page holds once. Another of its type under its id leaves it a new one.
+ */
+export function returnWidget(now: readonly WidgetInstance[], widget: WidgetInstance, index: number): WidgetInstance[] | null {
+	const same = JSON.stringify(widget);
+	const rest = now.filter((w) =>
+		REPEATABLE_WIDGETS.includes(w.type) ? JSON.stringify(w) !== same : w.type !== widget.type,
+	);
+	if (rest.length >= MAX_WIDGETS) return null;
+	const id = rest.some((w) => w.id === widget.id) ? newWidgetId(widget.type, rest) : widget.id;
+	return [...rest.slice(0, index), { ...widget, id }, ...rest.slice(index)];
 }
 
 /** The item in customise mode with this key (matched by value: a key from storage could break a selector). */

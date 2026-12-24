@@ -48,9 +48,10 @@ export const useToasts = create<ToastStore>()((set, get) => {
 		toasts: [],
 		push: (t) => {
 			// The same message again (a control pressed twice, a retry that fails the same way) gives
-			// the one showing its full time again instead of stacking a copy over the page.
+			// the one showing its full time again instead of stacking a copy over the page. Not one with
+			// Undo: it's for its own change, and two "Removed Top tracks" are two widgets to bring back.
 			const same = get().toasts.find(
-				(x) => x.tone === t.tone && x.title === t.title && x.description === t.description,
+				(x) => x.tone === t.tone && x.title === t.title && x.description === t.description && t.action?.label !== "Undo",
 			);
 			if (same) {
 				set((s) => ({ toasts: s.toasts.map((x) => (x.id === same.id ? { ...t, id: same.id, said: (x.said ?? 0) + 1 } : x)) }));
