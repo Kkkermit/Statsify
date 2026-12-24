@@ -505,8 +505,14 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!canControl(s, "seek")) return announce("Spotify doesn't allow seeking right now");
 			const mine = { ms, at: Date.now(), uri: s?.item?.uri ?? null };
 			pendingSeek = mine;
-			const undo = optimistic({ progressMs: ms, fetchedAt: mine.at });
-			if (jumpingThroughQueue() && !(await waitForJump())) return;
+			let undo = optimistic({ progressMs: ms, fetchedAt: mine.at });
+			if (jumpingThroughQueue()) {
+				if (!(await waitForJump())) return;
+				// Spotify moves there only now, however long the skips took: looks still showing the
+				// old place are told apart from here, and the song the jump landed on starts from it.
+				mine.at = Date.now();
+				undo = optimistic({ progressMs: ms, fetchedAt: mine.at });
+			}
 			const ok = await withDevice(() => api.seek(ms));
 			if (ok) return scheduleRefresh(get);
 			// Refused: the position Spotify reports is the real one, so stop overriding it.
