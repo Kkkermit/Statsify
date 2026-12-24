@@ -118,6 +118,9 @@ function holdRequests(seconds: number, session: number) {
 	quiet = { until: quiet.session === session ? Math.max(quiet.until, until) : until, session };
 }
 
+/** Whether requests are held back now, as Spotify asked. */
+export const rateLimited = () => quiet.session === currentSession() && quiet.until > Date.now();
+
 async function waitForQuiet(session: number, signal?: AbortSignal): Promise<void> {
 	const ms = quiet.session === session ? quiet.until - Date.now() : 0;
 	if (ms > 0) await wait(ms, signal);
