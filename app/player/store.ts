@@ -111,6 +111,11 @@ function stopJump(): Promise<boolean> {
 }
 /** When the user last changed playback locally; polls started earlier are stale. */
 let lastLocalChange = 0;
+/**
+ * Commands on their way to Spotify. A look asked for meanwhile can be answered before Spotify has
+ * carried them out: shown, it would take the press back, and a second press would count from there.
+ */
+let commandsOut = 0;
 let pollSeq = 0;
 let lastAppliedPoll = 0;
 /** When a poll's answer was last shown. */
@@ -225,6 +230,16 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 	 * `autostart` (actions that mean "play something"), the desktop app may start Spotify hidden
 	 * first; pausing, seeking, volume and the like never start it.
 	 */
+	/** Counts a command out until it settles (its session's, which a reset no longer counts). */
+	async function sending(gen: number, command: Promise<unknown>): Promise<void> {
+		commandsOut++;
+		try {
+			await command;
+		} finally {
+			if (gen === generation) commandsOut--;
+		}
+	}
+
 	async function withDevice(action: (deviceId?: string | null) => Promise<unknown>, { autostart = false, already, changesSong = false }: CommandOptions = {}): Promise<boolean> {
 		const gen = generation;
 		lastLocalChange = Date.now();
@@ -239,7 +254,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			return true;
 		};
 		try {
-			await action(undefined);
+			await sending(gen, action(undefined));
 			if (gen !== generation) return false;
 			return done();
 		} catch (err) {
@@ -253,7 +268,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		}
 		try {
 			await api.transferPlayback(device.id, false);
-			await action(device.id);
+			await sending(gen, action(device.id));
 			if (gen !== generation) return false;
 			return done();
 		} catch (retryErr) {
@@ -393,8 +408,9 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					state.fetchedAt = finishedAt - Math.min(400, Math.max(0, (finishedAt - startedAt) / 2));
 				}
 				// Drop results from a previous session, older than one already shown, taken before the
-				// user's latest local change reached Spotify, or in the middle of a jump through the queue.
-				if (gen !== generation || seq < lastAppliedPoll || startedAt < lastLocalChange || jumpingThroughQueue()) return;
+				// user's latest local change reached Spotify, answered while a command is still on its
+				// way (the look after it follows), or in the middle of a jump through the queue.
+				if (gen !== generation || seq < lastAppliedPoll || startedAt < lastLocalChange || commandsOut > 0 || jumpingThroughQueue()) return;
 				if (state && pendingSeek && state.fetchedAt - pendingSeek.at < SEEK_SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
 					const expected = pendingSeek.ms + (state.isPlaying ? state.fetchedAt - pendingSeek.at : 0);
 					if (Math.abs(state.progressMs - expected) > 2_500) state.progressMs = Math.max(0, Math.round(expected));
@@ -679,6 +695,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		resetAll: () => {
 			generation++;
 			lastLocalChange = 0;
+			commandsOut = 0;
 			lastPollAt = 0;
 			pollsOut.clear();
 			pendingSeek = null;

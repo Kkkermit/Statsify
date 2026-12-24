@@ -232,6 +232,24 @@ describe("a press on a view that is out of date", () => {
 		expect(usePlayer.getState().state?.isPlaying).toBe(true);
 	});
 
+	it("a look answered while a press is on its way doesn't take it back, so a second press counts from the first", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true }, repeat: "context" }) });
+		const sent = later();
+		vi.mocked(api.setRepeat).mockReturnValueOnce(sent.promise);
+		const first = usePlayer.getState().cycleRepeat();
+		expect(usePlayer.getState().state?.repeat).toBe("track");
+		// Asked after the press went out, answered before Spotify carried it out: still repeating all.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_100, { device: { ...PC, isActive: true }, repeat: "context" }));
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state?.repeat).toBe("track");
+		// So the next press turns repeat off, as the button said it would.
+		const second = usePlayer.getState().cycleRepeat();
+		sent.resolve();
+		await Promise.all([first, second]);
+		expect(vi.mocked(api.setRepeat).mock.calls.map(([mode]) => mode)).toEqual(["track", "off"]);
+		expect(usePlayer.getState().state?.repeat).toBe("off");
+	});
+
 	it("doesn't wait for that look when the view is current", async () => {
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
 		await usePlayer.getState().refresh();
