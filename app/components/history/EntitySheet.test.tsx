@@ -52,6 +52,15 @@ describe("<EntitySheet />", () => {
 		expect(stats).not.toHaveTextContent("0 minutes");
 	});
 
+	it("says a song wasn't played in the period it was opened from, with the period's own name", async () => {
+		const song = sortEntities(entityRows(ds, "track"), "streams")[0];
+		renderWithProviders(<EntitySheet />);
+		act(() => openEntity({ ref: song.ref, range: { from: 0, to: 1 }, rangeLabel: "Jan 6, 2025 – Jan 9, 2025" }));
+		expect(await screen.findByText(/not played\. The figures below are for all time\./)).toHaveTextContent(
+			"Jan 6, 2025 – Jan 9, 2025: not played.",
+		);
+	});
+
 	it("leaves focus to the dialog when it first opens", async () => {
 		const artist = sortEntities(entityRows(ds, "artist"), "streams")[0];
 		renderWithProviders(<EntitySheet />);
