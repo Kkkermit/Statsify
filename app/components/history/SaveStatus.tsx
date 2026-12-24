@@ -4,7 +4,7 @@ import { useHistory } from "../../history/store";
 import { storageInfo } from "../../history/storage";
 import { syncRecentPlays, useSyncStatus } from "../../history/sync";
 import { errorMessage } from "../../lib/errors";
-import { formatNumber, formatRelative } from "../../lib/format";
+import { formatRelative, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { toast } from "../../lib/notify";
 import { SpotifyError } from "../../spotify/client";
@@ -49,7 +49,7 @@ export function SaveStatus() {
 	const saveNow = async () => {
 		try {
 			const added = await syncRecentPlays(owner);
-			toast(added ? `Saved ${formatNumber(added)} new ${added === 1 ? "play" : "plays"}` : "You're up to date", {
+			toast(added ? `Saved ${pluralize(added, "new play")}` : "You're up to date", {
 				tone: "success",
 			});
 		} catch (err) {
@@ -68,7 +68,7 @@ export function SaveStatus() {
 						<span className="font-semibold break-all text-fg" data-tip={info.data.path}>
 							{info.data.path.split(/[\\/]/).pop()}
 						</span>{" "}
-						· {formatNumber(info.data.plays)} plays · {formatBytes(info.data.bytes)}
+						· {pluralize(info.data.plays, "play")} · {formatBytes(info.data.bytes)}
 					</span>
 				) : (
 					<span>Saved on this device.</span>

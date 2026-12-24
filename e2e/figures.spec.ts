@@ -107,6 +107,22 @@ test("Streams adds up a period's plays, and says one minute, not one minutes", a
 	expect(errors).toEqual([]);
 });
 
+test("plays from other years say which year", async ({ page }) => {
+	await open(page, "/streams?range=all");
+	const times = page.getByRole("region", { name: "Every play" }).locator("time:visible");
+	await expect(times).toHaveText([
+		"18 hours ago",
+		"18 hours ago",
+		"18 hours ago",
+		"Jan 7, 12:01 AM",
+		"Jan 6, 11:59 PM",
+		"Jan 6, 8:20 AM",
+		"Jan 6, 8:15 AM",
+		"Dec 5, 2024, 10:00 AM",
+		"Sep 5, 2023, 11:00 AM",
+	]);
+});
+
 test("a play a few minutes ahead of a slow clock is the latest play, not left out", async ({ page }) => {
 	await open(page, "/streams?range=24h", [...HISTORY, play("2025-01-10T12:04:00Z", 200_000, "Ahead", "F", "V")]);
 	const plays = page.getByRole("region", { name: "Every play" });
@@ -128,6 +144,14 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	// Eight plays say whether they were skipped (the Account data one doesn't); one was.
 	await expect(summary).toHaveText(/Skip rate\s*13%/);
 	await expect(page.getByRole("img", { name: "Completed vs skipped: Completed 87%, Skipped 13%" })).toBeVisible();
+
+	// The chart says a month as the rest of the page does (12 min, not "0.2 h"), over even steps.
+	await expect(page.getByRole("img", { name: /^Listening time over time/ })).toHaveAccessibleName(
+		/17 points\. Peak 12 min on January 2025\. Latest 12 min\./,
+	);
+	const overTime = page.getByRole("region", { name: "Listening over time" });
+	for (const step of ["0.25 h", "0.5 h", "0.75 h", "1 h"])
+		await expect(overTime.getByText(step, { exact: true })).toBeVisible();
 
 	// The calendar and the devices count streams, like every other "plays" here.
 	const calendar = await table(page, "Listening calendar");

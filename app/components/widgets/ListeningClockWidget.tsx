@@ -29,7 +29,7 @@ export function ListeningClockWidget({ widget, day }: WidgetProps) {
 		<Section
 			id={widget.id === "listening-clock" ? "clock" : widget.id}
 			title="When you listen"
-			description={`Listening time by hour of day, from ${history ? "last 90 days" : "your last 50 plays"}`}
+			description={`Listening time by hour of day, from ${history ? "the last 90 days" : "your last 50 plays"}`}
 		>
 			<ChartFrame
 				title="Listening clock"

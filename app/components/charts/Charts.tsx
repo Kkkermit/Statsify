@@ -174,6 +174,7 @@ export function AreaChart({
 	formatX,
 	formatTick,
 	formatValue,
+	formatAxis = formatValue,
 	label,
 	height = 240,
 }: {
@@ -181,6 +182,8 @@ export function AreaChart({
 	formatX: (t: number) => string;
 	formatTick?: (t: number) => string;
 	formatValue: (v: number) => string;
+	/** The value axis's round steps, when a value in full would be too long there. */
+	formatAxis?: (v: number) => string;
 	label: string;
 	height?: number;
 }) {
@@ -246,12 +249,12 @@ export function AreaChart({
 						<g key={t}>
 							<line x1={PAD.left} x2={PAD.left + innerW} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth="1" />
 							<text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-subtle text-[11px] tabular-nums">
-								{formatValue(t)}
+								{formatAxis(t)}
 							</text>
 						</g>
 					))}
 					{xTicks.map((i) => (
-						<text key={i} x={x(i)} y={height - 8} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} className="fill-subtle text-[11px]">
+						<text key={i} x={x(i)} y={height - 8} textAnchor={points.length === 1 ? "middle" : i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} className="fill-subtle text-[11px]">
 							{(formatTick ?? formatX)(points[i].t)}
 						</text>
 					))}

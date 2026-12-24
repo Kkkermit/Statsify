@@ -107,10 +107,18 @@ function describeWindow(id: StreamRangeId, w: Window): string {
 function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; window: Window; range: Range; rangeLabel: string; now: number }) {
 	const [shown, setShown] = useState(PAGE);
 	const plays = useMemo(() => playsInWindow(ds, w, shown), [ds, w, shown]);
+	const thisYear = new Date(now).getFullYear();
 	const when = (ts: number) =>
 		now - ts < 86_400_000
 			? formatRelative(ts, now)
-			: formatDate(ts, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+			: formatDate(ts, {
+					day: "numeric",
+					month: "short",
+					// A period can span years, whose days repeat.
+					...(new Date(ts).getFullYear() === thisYear ? {} : { year: "numeric" }),
+					hour: "numeric",
+					minute: "2-digit",
+				});
 	return (
 		<section aria-labelledby="plays-heading" className="card mt-6 p-5 sm:p-6">
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
