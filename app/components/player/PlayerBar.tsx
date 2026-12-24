@@ -1,6 +1,6 @@
 import { Crown, ListMusic, LoaderCircle, Maximize2, MicVocal, MonitorSpeaker, WifiOff, X } from "lucide-react";
 import { SPOTIFY_DOWNLOAD_URL } from "../../lib/env";
-import { openExternal } from "../../lib/platform";
+import { IS_MAC, openExternal } from "../../lib/platform";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { openQueue } from "../../player/queueView";
@@ -45,7 +45,7 @@ function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	if (launching) {
 		return (
 			<Banner role="status" icon={<LoaderCircle aria-hidden className="size-4 animate-spin text-accent-text" />}>
-				<span>Starting Spotify in the background… It stays hidden in the tray.</span>
+				<span>Starting Spotify in the background… {IS_MAC ? "Its window stays hidden." : "It stays hidden in the tray."}</span>
 			</Banner>
 		);
 	}
@@ -86,7 +86,7 @@ function IssueBanner({ onDevices }: { onDevices: () => void }) {
 				<span>Can't reach Spotify. Check your connection.</span>
 			) : issue === "no_spotify" ? (
 				<>
-					<span>Spotify isn't installed on this PC, so there's nothing to play on.</span>
+					<span>Spotify isn't installed on {IS_MAC ? "this Mac" : "this PC"}, so there's nothing to play on.</span>
 					<button type="button" className={link} onClick={() => void openExternal(SPOTIFY_DOWNLOAD_URL)}>
 						Get Spotify
 					</button>

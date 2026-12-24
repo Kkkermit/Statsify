@@ -1,6 +1,6 @@
 import { AppWindow, Laptop, LoaderCircle, RefreshCw } from "lucide-react";
 import { useSettings } from "../../settings/store";
-import { IS_DESKTOP } from "../../lib/platform";
+import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { isComputer } from "../../player/autostart";
 import { usePlayer } from "../../player/store";
 import { startWebPlayer } from "../../player/webPlayer";
@@ -10,6 +10,8 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Notice, Spinner } from "../ui/Feedback";
 import { DeviceList } from "./PlayerControls";
+
+const thisComputer = IS_MAC ? "this Mac" : "this PC";
 
 /** Choose where music plays: any Spotify Connect device, the Spotify app, or this window. */
 export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -48,8 +50,8 @@ export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () =>
 				) : (
 					<Notice icon={<Laptop />}>
 						{canStart
-							? "No devices found. Start Spotify on this PC in the background, or open it on your phone or speaker and refresh."
-							: "No devices found. Open Spotify on your PC, phone or speaker, then refresh."}
+							? `No devices found. Start Spotify on ${thisComputer} in the background, or open it on your phone or speaker and refresh.`
+							: `No devices found. Open Spotify on your ${IS_MAC ? "Mac" : "PC"}, phone or speaker, then refresh.`}
 					</Notice>
 				)}
 				<div className="flex flex-wrap gap-2">
@@ -90,7 +92,7 @@ export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () =>
 					) : null}
 				</div>
 				{webError ? <Notice tone="warning">{webError}</Notice> : null}
-				{issue === "no_spotify" ? <Notice tone="warning">Spotify isn't installed on this PC. Install it, or pick another device.</Notice> : null}
+				{issue === "no_spotify" ? <Notice tone="warning">Spotify isn't installed on {thisComputer}. Install it, or pick another device.</Notice> : null}
 				{issue === "spotify_offline" ? <Notice tone="warning">Spotify started but hasn't come online. If it's asking you to sign in, open it once.</Notice> : null}
 				<p className="text-xs leading-relaxed text-subtle">
 					Controlling playback requires Spotify Premium (a Spotify rule for all third-party apps). Without Premium you can still preview tracks and open them in Spotify.

@@ -420,8 +420,8 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   Spotify answered for another song (`Queue.currentUri`, or the song this one was relinked from,
   `currentLinkedFrom`) shows as loading and is asked for again once a second, while the window
   shows, until it catches up; after five answers (`CATCH_UP_TRIES`) its list shows as it is. A
-  tap anywhere on an Up next row plays it (`tapToPlay`; its links, buttons and open menu keep their
-  own jobs), and a row's Play button ignores the second click of a double-click. `PlayingFrom`
+  tap anywhere on an Up next row, its title included, plays it (`tapToPlay`; its links, buttons and
+  open menu keep their own jobs), and a row's Play button ignores the second click of a double-click. `PlayingFrom`
   names the context (a playlist of the user's, Liked Songs, the
   album or artist) without asking Spotify. The player bar's Queue button (tablet and up) opens the
   Queue panel (song playing, controls, Up next; loaded on first open, `dialogs.queue`); phones

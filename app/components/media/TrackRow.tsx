@@ -133,8 +133,10 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			onDoubleClick={(e) => {
 				if (!inRow(e) || playButton.current?.contains(e.target as Node)) return;
 				// A row that plays on a tap has played on the first click, unless it landed on a link
-				// or button (the title, which opens its stats), which a double-click still plays from.
+				// or button (an artist, its menu), which a double-click still plays from.
 				if (tapToPlay && !onControl(e.target)) return;
+				// Spotify starts no local file for an app (nor does its Play button), only skips to one.
+				if (track.isLocal && !tapToPlay) return;
 				onPlay(track);
 			}}
 			// Its links, buttons and menu keep their own jobs; a second click of a double-click is
@@ -183,7 +185,9 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				<Artwork images={track.album.images} size={44} className={compact ? "size-9" : "size-11"} />
 				<div className="min-w-0">
 					<p className={cn("flex items-center gap-2 truncate font-semibold", current ? "text-accent-text" : "text-fg")}>
-						{hasHistory && track.kind === "track" ? (
+						{/* A row that plays on a tap plays on its title too, most of what a phone shows to tap: the
+						    stats are in its ⋯ menu. */}
+						{hasHistory && track.kind === "track" && !tapToPlay ? (
 							<button
 								type="button"
 								onClick={() => openTrackStats(track)}

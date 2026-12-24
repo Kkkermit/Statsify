@@ -32,7 +32,7 @@ export function useTrackMenuItems(track: Track, open: boolean): MenuItem[] {
 	const showStats = () => openTrackStats(track);
 	return [
 		...(hasHistory && track.kind === "track" ? [{ label: "Your listening stats", icon: <ChartNoAxesColumn />, onSelect: showStats }] : []),
-		{ label: "Play 30-second preview", icon: <Headphones />, onSelect: () => preview(track) },
+		{ label: "Play 30-second preview", icon: <Headphones />, onSelect: () => preview(track), disabled: track.isLocal },
 		{ label: "Add to queue", icon: <ListPlus />, onSelect: () => void addToQueue(track), disabled: !track.uri || track.isLocal },
 		...(like.likable ? [likeItem(like, track)] : []),
 		...(canAddToPlaylist(track) ? [{ label: "Add to playlist…", icon: <CirclePlus />, onSelect: () => openAddToPlaylist(track) }] : []),
