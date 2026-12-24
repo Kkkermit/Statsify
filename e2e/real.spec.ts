@@ -458,6 +458,34 @@ test.describe("a wrong Client ID", () => {
 		expect(authorized[1].searchParams.get("client_id")).toBe(RIGHT_ID);
 	});
 
+	test("on the set-up page, Try again signs in with the ID in the field, and says so in view when it can't be right", async ({ page }) => {
+		const authorized = await signedOutWithWrongId(page);
+		await page.goto("/");
+		await page.getByRole("button", { name: "Connect Spotify" }).click();
+		await expect(page.getByText("INVALID_CLIENT: Invalid client")).toBeVisible();
+		await page.goBack();
+		await page.getByRole("button", { name: "Check your Client ID" }).click();
+		await expect(clientIdField(page)).toBeFocused();
+		// With nothing in the field there is nothing to sign in with: it says so rather than do nothing.
+		await page.getByRole("button", { name: "Clear saved ID" }).click();
+		await page.getByRole("button", { name: "Try again" }).click();
+		await expect(page.getByText(/doesn't look right/)).toBeInViewport({ ratio: 1 });
+		await expect(clientIdField(page)).toBeFocused();
+		// The right ID, pasted: "Try again" uses it, as "Save and sign in" does, not the one saved before.
+		await page.keyboard.insertText(RIGHT_ID);
+		await page.getByRole("button", { name: "Try again" }).click();
+		await expect.poll(() => authorized.length).toBe(2);
+		expect(authorized[1].searchParams.get("client_id")).toBe(RIGHT_ID);
+	});
+
+	test("a Client ID that can't be right is explained in view on a laptop, not below the window's edge", async ({ page }) => {
+		await page.goto("/setup");
+		await clientIdField(page).fill('"0123456789abcdef"');
+		// Playwright scrolls only as far as the button, as someone does who has just pasted the ID.
+		await page.getByRole("button", { name: "Save and sign in" }).click();
+		await expect(page.getByText(/doesn't look right/)).toBeInViewport({ ratio: 1 });
+	});
+
 	test("the landing page's Change link edits the ID; Clear and Back leave none saved", async ({ page }) => {
 		await signedOutWithWrongId(page);
 		await page.goto("/");
@@ -502,6 +530,20 @@ test.describe("a wrong Client ID", () => {
 		await expect(clientIdField(page)).toBeFocused();
 		await expect(clientIdField(page)).toHaveValue(RIGHT_ID);
 		expect(await desktop.unknown()).toEqual([]);
+	});
+
+	test("desktop: the wait started on the set-up page is in view there, and once cancelled isn't called unfinished", async ({ page }) => {
+		await fakeDesktop(page);
+		await signedOutWithWrongId(page);
+		await page.goto("/setup");
+		await clientIdField(page).press("Enter");
+		const waiting = page.getByRole("status").filter({ hasText: "Finish signing in" });
+		// The field keeps the focus, and on a laptop the wait opens past the window's edge.
+		await expect(waiting.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
+		await page.getByRole("link", { name: "Back" }).click();
+		await waiting.getByRole("button", { name: "Cancel" }).click();
+		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeFocused();
+		await expect(page.getByText("Sign-in didn't finish")).toHaveCount(0);
 	});
 
 	test("Spotify's sign-in service failing isn't blamed on the Client ID, on the web or the desktop", async ({ page, context }) => {

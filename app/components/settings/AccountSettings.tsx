@@ -1,5 +1,5 @@
 import { ExternalLink, KeyRound, LogIn, LogOut, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useHistory } from "../../history/store";
 import { DESKTOP_REDIRECT_URI, envClientId, isValidClientId, REPO_URL, webRedirectUri } from "../../lib/env";
 import { toast } from "../../lib/notify";
@@ -24,6 +24,11 @@ function ClientIdForm() {
 	const [draft, setDraft] = useState(clientId);
 	const [invalid, setInvalid] = useState(false);
 	const [confirming, setConfirming] = useState(false);
+	const errorRef = useRef<HTMLParagraphElement>(null);
+	// Focus goes to the field, which can sit right above the player bar with the reason behind it.
+	useEffect(() => {
+		if (invalid) errorRef.current?.scrollIntoView({ block: "nearest" });
+	}, [invalid]);
 	const save = () => {
 		set("clientId", draft.trim());
 		toast("Client ID saved", { tone: "success" });
@@ -75,7 +80,7 @@ function ClientIdForm() {
 							/>
 						</div>
 						{invalid ? (
-							<p id="settings-client-id-error" className="mt-2 text-sm text-danger">
+							<p ref={errorRef} id="settings-client-id-error" className="mt-2 text-sm text-danger">
 								That Client ID doesn't look right. It should be 32 letters and numbers.
 							</p>
 						) : null}

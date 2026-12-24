@@ -63,7 +63,13 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 		// Back from Spotify's error page, the browser may restore this page as it was left.
 		const check = () => setAbandoned(hasAbandonedSignIn());
 		window.addEventListener("pageshow", check);
-		return () => window.removeEventListener("pageshow", check);
+		// This page may have opened while the desktop app waited for a sign-in: one that has ended
+		// since (cancelled, say) isn't one that never came back.
+		const unsubscribe = useAuth.subscribe(check);
+		return () => {
+			window.removeEventListener("pageshow", check);
+			unsubscribe();
+		};
 	}, []);
 
 	const actions = (

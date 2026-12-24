@@ -247,6 +247,18 @@ test.describe("settings", () => {
 		if (s.y > f.y + f.height) expect(e.y).toBeLessThan(s.y);
 		else expect(Math.abs(s.height - f.height)).toBeLessThanOrEqual(1);
 	});
+
+	test("in Settings, the Client ID's error comes into view from behind the player bar [all sizes]", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/settings");
+		const field = page.getByRole("textbox", { name: "Spotify Client ID" });
+		await field.fill("not-a-client-id");
+		// Scrolled just far enough to reach the field, as someone coming down the page does.
+		await field.evaluate((el) => el.scrollIntoView({ block: "end" }));
+		await field.press("Enter");
+		await expect(field).toBeFocused();
+		await expect(page.getByText("That Client ID doesn't look right.")).toBeInViewport({ ratio: 1 });
+	});
 });
 
 test.describe("dialogs", () => {
