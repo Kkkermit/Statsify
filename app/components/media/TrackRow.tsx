@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Pause, Play, Sparkles } from "lucide-react";
-import { memo, useRef, useState, type ReactNode } from "react";
+import { memo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { formatDuration } from "../../lib/format";
@@ -15,6 +15,12 @@ export const ROW_HEIGHT = 64;
 
 /** Whether a click landed on one of a row's own controls (a link, a button, its menu). */
 const onControl = (target: EventTarget) => (target as Element).closest("button, a, input, [role='menuitem']") !== null;
+
+/**
+ * Whether a click landed on the row itself. Its open menu is drawn elsewhere (a portal), and a click
+ * there, between its items, still reaches the row through React.
+ */
+const inRow = (e: MouseEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node);
 
 /** The line clipping a truncated artist link, if any. */
 function clippingLine(el: Element): HTMLElement | null {
@@ -120,7 +126,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			// A double-click on the Play button is one press, which its first click made: a second
 			// would play the song again, or in Up next, the song after it.
 			onDoubleClick={(e) => {
-				if (playButton.current?.contains(e.target as Node)) return;
+				if (!inRow(e) || playButton.current?.contains(e.target as Node)) return;
 				// A row that plays on a tap has played on the first click, unless it landed on a link
 				// or button (the title, which opens its stats), which a double-click still plays from.
 				if (tapToPlay && !onControl(e.target)) return;
@@ -131,7 +137,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			onClick={
 				tapToPlay
 					? (e) => {
-							if (e.detail <= 1 && !onControl(e.target)) onPlay(track);
+							if (e.detail <= 1 && inRow(e) && !onControl(e.target)) onPlay(track);
 						}
 					: undefined
 			}

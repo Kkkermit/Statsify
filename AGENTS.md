@@ -372,11 +372,12 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   pause, next, previous, seek, shuffle, repeat, volume, transfer, play a list). Music always plays
   in a Spotify app (Spotify Connect), never in Statsify. `usePlaybackPolling` (`player/polling.ts`,
   mounted once in the app shell) polls every 5 s while visible, 3 s while lyrics are on screen and
-  playing, 30 s when hidden, plus once right when the song should end; a poll is skipped while one
-  is still out, and progress is interpolated in between. Views select only what they show (the
+  playing, 30 s when hidden, plus once right when the song should end and once whenever the window
+  hides or shows; a routine poll is skipped while one is still out, and progress is interpolated in between. Views select only what they show (the
   shell's `BackgroundWork` takes each poll; the shell itself doesn't re-render for it), and the
   time on show ticks on the second's boundary (`useProgressTick`) and holds rather than step back
-  for a poll less than a second behind (`shownProgress`, `HOLD_MS`; lyrics use `liveProgress`). After a local change, older polls are ignored, and after a seek,
+  for a poll less than a second behind (`shownProgress`, `HOLD_MS`; lyrics use `liveProgress`). After a local change, older polls are ignored, so is one answered while a command is still on
+  its way (`commandsOut`: it may predate it), and after a seek,
   polls still reporting the old position are ignored for 3 s. Play/Pause, Next or Previous acting
   on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
   1.5 s. Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
@@ -397,10 +398,14 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   the playlist or album, 20 at most), refetched when the song changes and after Shuffle or Repeat. Playing a
   song from it (`playFromQueue`) skips to it, as Spotify's own queue does, so the songs after it
   and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
-  one at a time, shows the song at once, drops polls until the skips are done, and ignores another
-  press meanwhile; a queue Spotify answered for another song (`Queue.currentUri`) shows as loading
-  until it catches up, and adding to the queue or shuffling waits for a jump. A row's Play button
-  ignores the second click of a double-click (the row's double-click plays it once). `PlayingFrom`
+  one at a time, shows the song at once and drops polls until the skips are done. Meanwhile
+  another choice from Up next is ignored; Next, Previous, a seek, adding to the queue and shuffling
+  wait for the jump; playing another list stops the skips still to go (`stopJump`). A queue
+  Spotify answered for another song (`Queue.currentUri`, or the song this one was relinked from,
+  `currentLinkedFrom`) shows as loading and is asked for again once a second, while the window
+  shows, until it catches up; after five answers (`CATCH_UP_TRIES`) its list shows as it is. A
+  tap anywhere on an Up next row plays it (`tapToPlay`; its links, buttons and open menu keep their
+  own jobs), and a row's Play button ignores the second click of a double-click. `PlayingFrom`
   names the context (a playlist of the user's, Liked Songs, the
   album or artist) without asking Spotify. The player bar's Queue button (tablet and up) opens the
   Queue panel (song playing, controls, Up next; loaded on first open, `dialogs.queue`); phones
