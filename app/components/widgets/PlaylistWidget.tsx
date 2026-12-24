@@ -1,7 +1,9 @@
 import { ListMusic, Play, Shuffle } from "lucide-react";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
 import { pluralize } from "../../lib/format";
 import { usePlayer } from "../../player/store";
+import { setWidgetOptions, useLayout } from "../../settings/layout";
 import { SpotifyError } from "../../spotify/client";
 import { usePlaylist, usePlaylistItems } from "../../spotify/queries";
 import { startCustomise } from "../customise/customiseStore";
@@ -24,6 +26,16 @@ export function PlaylistWidget({ widget, options }: WidgetProps) {
 	const { pathname } = useLocation();
 	const p = playlist.data;
 	const name = p?.name ?? playlistName ?? "Playlist";
+
+	// Renamed on Spotify since it was chosen: customise mode goes by the name kept with the widget. It
+	// follows Spotify's name alone: following the kept one too, two tabs with different copies of the
+	// playlist would write over each other for ever.
+	const spotifyName = p?.name;
+	useEffect(() => {
+		const kept = useLayout.getState().overview.find((w) => w.id === widget.id)?.options;
+		if (spotifyName && kept?.playlistId === playlistId && kept?.playlistName !== spotifyName)
+			setWidgetOptions(widget.id, { playlistName: spotifyName });
+	}, [widget.id, playlistId, spotifyName]);
 
 	if (!playlistId)
 		return (

@@ -19,23 +19,25 @@ import { MOBILE_TABS, NAV } from "../components/layout/nav";
 import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
 import type { TimeRange } from "../spotify/types";
 
-export const WIDGET_TYPES = [
-	"now-playing",
-	"key-stats",
-	"top-tracks",
-	"recent",
-	"top-artists",
-	"listening-clock",
-	"new-releases",
-	"pinned",
-	"playlist",
-	"this-week",
-	"on-this-day",
-	"top-genres",
-	"top-albums",
-	"quick-links",
-] as const;
-export type WidgetType = (typeof WIDGET_TYPES)[number];
+/** Every widget and what it's called: on its frame in customise mode, in the gallery (in this order) and in messages. */
+export const WIDGET_TITLES = {
+	"now-playing": "Now playing",
+	"key-stats": "Key stats",
+	"top-tracks": "Top tracks",
+	recent: "Recently played",
+	"top-artists": "Top artists",
+	"listening-clock": "Listening clock",
+	"new-releases": "New releases",
+	pinned: "Pinned",
+	playlist: "Playlist",
+	"this-week": "This week",
+	"on-this-day": "On this day",
+	"top-genres": "Top genres",
+	"top-albums": "Top albums",
+	"quick-links": "Quick links",
+};
+export type WidgetType = keyof typeof WIDGET_TITLES;
+export const WIDGET_TYPES = Object.keys(WIDGET_TITLES) as WidgetType[];
 
 /** Types the Overview can hold more than once (with other options); any other type, once. */
 export const REPEATABLE_WIDGETS: readonly WidgetType[] = ["top-tracks", "top-artists", "playlist", "top-albums"];
@@ -204,7 +206,7 @@ const WIDGET_OPTIONS: Partial<Record<WidgetType, readonly WidgetOption[]>> = {
 	"top-albums": ["range", "rows"],
 	"new-releases": ["rows"],
 };
-const RANGES = ["short_term", "medium_term", "long_term"];
+export const RANGES: readonly TimeRange[] = ["short_term", "medium_term", "long_term"];
 const ITEM_ID = /^[A-Za-z0-9]{1,64}$/;
 
 /** Whether a widget of this type takes this option (Range, Rows, or a playlist). */
@@ -214,12 +216,11 @@ export const widgetTakes = (type: WidgetType, option: WidgetOption): boolean =>
 /** The widget's options that its type takes and that are well formed; one missing means the widget's default. */
 export function widgetOptions({ type, options: o }: Pick<WidgetInstance, "type" | "options">): WidgetOptions {
 	const out: WidgetOptions = {};
-	if (widgetTakes(type, "range") && RANGES.includes(o.range as string)) out.range = o.range as WidgetOptions["range"];
+	if (widgetTakes(type, "range") && RANGES.includes(o.range as TimeRange)) out.range = o.range as TimeRange;
 	if (widgetTakes(type, "rows") && (o.rows === 6 || o.rows === 10)) out.rows = o.rows;
 	if (widgetTakes(type, "playlist") && typeof o.playlistId === "string" && ITEM_ID.test(o.playlistId)) {
 		out.playlistId = o.playlistId;
-		if (typeof o.playlistName === "string" && o.playlistName && o.playlistName.length <= 300)
-			out.playlistName = o.playlistName;
+		if (typeof o.playlistName === "string" && o.playlistName) out.playlistName = o.playlistName.slice(0, 300);
 	}
 	return out;
 }
@@ -283,6 +284,12 @@ export function setLayout(patch: Partial<LayoutState>): void {
 export const useOverviewWidgets = (): WidgetInstance[] => useLayout((s) => s.overview);
 export const setOverviewWidgets = (overview: WidgetInstance[]): void =>
 	setLayout({ overview: sanitizeOverview(overview) });
+
+/** Change one widget's options, keeping its others. */
+export const setWidgetOptions = (id: string, patch: WidgetOptions): void =>
+	setOverviewWidgets(
+		useLayout.getState().overview.map((w) => (w.id === id ? { ...w, options: { ...w.options, ...patch } } : w)),
+	);
 
 /**
  * Rows of the Overview: half-width widgets pair up in order, and one without a partner spans its

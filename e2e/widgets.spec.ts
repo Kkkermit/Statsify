@@ -93,7 +93,7 @@ test.describe("the Overview's widgets", () => {
 			return [
 				at(document.querySelector('a[href="/now-playing"], #main .card .eyebrow')),
 				at(document.querySelector('section[aria-label="Key stats"]')),
-				...["top-tracks", "recent", "top-artists", "clock"].map((id) => at(document.getElementById(`${id}-heading`))),
+				...["top-tracks", "recent", "top-artists", "listening-clock"].map((id) => at(document.getElementById(`${id}-heading`))),
 			];
 		});
 		expect(order.every((n) => n > 0)).toBe(true);

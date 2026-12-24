@@ -3,23 +3,22 @@ import { useMemo } from "react";
 import { genreBreakdown } from "../../analytics/topLists";
 import { formatPercent } from "../../lib/format";
 import { useTopArtists } from "../../spotify/queries";
-import { TIME_RANGES } from "../../spotify/types";
 import { BarList } from "../charts/Charts";
 import { EmptyState, ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
+import { PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
 /** The genres of your top artists for the widget's period, weighted by how high each artist ranks. */
 export function TopGenresWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term" } = options;
-	const period = TIME_RANGES.find((r) => r.value === range)?.label.toLowerCase();
 	const artists = useTopArtists(range);
 	const genres = useMemo(() => (artists.data ? genreBreakdown(artists.data, 8) : []), [artists.data]);
 	return (
 		<Section
 			id={widget.id}
 			title="Top genres"
-			description={`From your top artists over the ${period}`}
+			description={`From your top artists over ${PERIOD[range].span}`}
 			action={{ to: "/top/genres", label: "See all" }}
 		>
 			<div className="card p-5">

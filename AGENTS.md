@@ -101,7 +101,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | `player/`     | The playback store (Spotify Connect via the Web API), polling boost, starting Spotify hidden (desktop), resume-where-you-stopped, 30-second previews, the optional Web Playback SDK                                                                                                                                                                                                                                        |
 | `lyrics/`     | LRCLIB lookup, IndexedDB cache, LRC and Lyricsfile parsers, the word/line timeline, the animation-frame clock, demo lyrics                                                                                                                                                                                                                                                                                                 |
 | `visuals/`    | Album-colour palette extraction, the WebGL wave background, the app-wide backdrop, window full screen and the immersive player state, the Windows window material (policy and controller)                                                                                                                                                                                                                                 |
-| `settings/`   | The persisted settings store (validated and migrated), applying settings to `<html>`, the accent-colour token engine, per-playlist sort preferences; the layout (`layout.ts`: the store, the Overview's widgets and their options; `start.ts` the start page, which `startRoute.ts` and `startPage.ts` open, `pageOptions.ts` the other parts, `widgetOptions.ts` a widget's options) and the colours (`colors.ts`, the tint maths in `tint.ts`)                                                                                                                       |
+| `settings/`   | The persisted settings store (validated and migrated), applying settings to `<html>`, the accent-colour token engine, per-playlist sort preferences; the layout (`layout.ts`: the store, the Overview's widgets and their options; `start.ts` the start page, which `startRoute.ts` and `startPage.ts` open, `pageOptions.ts` the other parts) and the colours (`colors.ts`, the tint maths in `tint.ts`)                                                                                                                       |
 | `library/`    | Your own playlist folders and sidebar pins (kept locally per account); liking songs (`liked.ts`) and adding them to playlists (`addToPlaylist.ts`) in your Spotify library                                                                                                                                                                                                                                                 |
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
@@ -588,7 +588,7 @@ in them, and never deletes a playlist.
 `/releases` (`pages/Releases.tsx`, `components/releases/`, G then N) shows the albums and singles
 of the last 7, 14, 30 or 90 days from the user's artists, by week (from Monday), filtered by kind;
 each card plays the album (`playContext`) and links its artists, and its date is a `<time>`.
-`ReleasesWidget` shows the newest few for the Overview, and `ReleasesBadge` (`releasesBadge` for a
+`NewReleasesWidget` shows the newest few on the Overview, and `ReleasesBadge` (`releasesBadge` for a
 nav entry) the count of releases new since the user last looked, as part of the link's name ("New
 releases, 3 new"), a dot while the sidebar shows icons only. The code (`releases/`) loads with the
 page, the widget, or two minutes after start-up (`releases/later.ts`, the only part start-up holds).
@@ -726,16 +726,17 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   the state's prototype). Never read a part straight from the store.
 - **The Overview** is a list of `WidgetInstance`s (`useOverviewWidgets`): at most 16, ids
   `^[a-z0-9-]{1,24}$` (a default widget's id is its type), Top tracks, Top artists, Playlist and Top
-  albums allowed more than once. Options are checked as the store loads (`widgetOptions` in
-  `layout.ts`, which `widgetOptions.ts` passes on): only those the type takes, of the right kind
-  (none: the widget's defaults, 4 weeks and 6 rows), so nothing else is written back. Read them
-  with `widgetOptions(widget)` all the same, and change them with `setWidgetOptions`. An empty
+  albums allowed more than once. Options are checked as the store loads (`widgetOptions`): only
+  those the type takes, of the right kind (none: the widget's defaults, 4 weeks and 6 rows), so
+  nothing else is written back. Read them with `widgetOptions(widget)` all the same, which gives
+  them their types, and change them with `setWidgetOptions`. An empty
   list is kept (the page says how to get its widgets back); one that isn't a list, or holds only
   junk, is the default, which matches the Overview before 1.4.0. `overviewRows` pairs half-width
   widgets in order (one without a partner spans its row) in an `@container` grid, never
   `grid-auto-flow: dense` or CSS `order`, so reading order is the order seen (WCAG 2.4.3).
-- **Widgets** (`components/widgets/`): `registry.ts` names each type and draws the six of the
-  default Overview, which come with the page; every other type is in `extraWidgets.ts`, one file
+- **Widgets** (`components/widgets/`): each type is named in `settings/layout.ts`
+  (`WIDGET_TITLES`). `registry.ts` draws the six of the default Overview, which come with the page;
+  every other type is in `extraWidgets.ts`, one file
   fetched the first time the page holds one (`loadExtraWidgets`; a failed fetch stays failed until
   a widget's Try again, because widgets read it with `use()`). `Widget.tsx` puts each widget in its
   own error boundary (`ErrorState` with Try again, and Remove from Overview) and hands it its options
@@ -745,10 +746,10 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   (`AddWidget`, `WidgetGallery`, `PlaylistPicker`), each widget's name and menu choices
   (`widgetMenu.tsx`: Width, Rows, Range, Choose a playlist) and new ids (`adding.ts`: the type, then
   `type-2`…; another Top tracks starts on a period the page doesn't show yet). That code is in the
-  customise chunk, and what it needs from the page's side (names, the options' checks) comes as
-  `WIDGET_HOST`, passed to `OverviewEditor`, not imported: a module both the Overview and the
-  customise code import becomes a file of its own that opening the Overview waits for. For the same
-  reason the gallery's icons are ones the app starts with or nothing else uses. Widgets made from the
+  customise chunk and imports nothing from `registry.ts`: a module both the Overview and the
+  customise code import becomes a file of its own that opening the Overview waits for (one start-up
+  holds, as `layout.ts`, is fine). For the same reason the gallery's icons are ones the app starts
+  with or nothing else uses. Widgets made from the
   history (This week, On this day: `analytics/widgets.ts`) wait for it with `HistoryGate`, which
   shows their shape while it opens, its error, and the import nudge when there are no plays.
 - **Sections** of Insights, Now Playing and Artist: `CustomisableSections` with `useSections(page,
@@ -1527,15 +1528,14 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
 
 ### Add a widget
 
-1. Add its type to `WIDGET_TYPES` (`settings/layout.ts`; ids are kept for good: saved layouts use
-   them), to `REPEATABLE_WIDGETS` if the page may hold it more than once, and its options to
+1. Add its type and name to `WIDGET_TITLES` (`settings/layout.ts`; types are kept for good: saved
+   layouts use them), to `REPEATABLE_WIDGETS` if the page may hold it more than once, and its options to
    `WIDGET_OPTIONS` (`settings/layout.ts`) if it takes Range, Rows or a playlist.
 2. Write it as `components/widgets/<Name>Widget.tsx` taking `WidgetProps`: a `Section` whose `id` is
    the widget's id (two of a kind need two headings), its options from `props.options` (never
    `widget.options`), and its loading, empty and error states; a history widget goes inside
    `HistoryGate`. Pure figures go in `analytics/`, with tests.
-3. Register it: its name in `WIDGETS` (`registry.ts`) and its component in `EXTRA_WIDGETS`
-   (`extraWidgets.ts`). Only a widget of the default Overview is imported by the registry itself:
+3. Register its component in `EXTRA_WIDGETS` (`extraWidgets.ts`). Only a widget of the default Overview is imported by the registry itself:
    that code loads with the page, at start-up.
 4. Describe it in `catalog.ts`: what it shows, where its data comes from, an icon (one the app
    starts with or nothing else uses) and its widths, the one it's added with first.

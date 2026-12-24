@@ -8,7 +8,6 @@ import { Artwork } from "../components/media/Artwork";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { EmptyState, Notice } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
-import { WIDGET_HOST } from "../components/widgets/registry";
 import { Widget } from "../components/widgets/Widget";
 import { hasImportedHistory } from "../history/dataset";
 import { useHistory } from "../history/store";
@@ -162,7 +161,7 @@ export default function Overview() {
 			{editing ? (
 				// The page as it is for the moment the editor takes to draw.
 				<Suspense fallback={page}>
-					<OverviewEditor render={render} host={WIDGET_HOST} />
+					<OverviewEditor render={render} />
 				</Suspense>
 			) : (
 				page

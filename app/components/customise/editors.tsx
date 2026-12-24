@@ -15,7 +15,6 @@ import { setSections, useSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
 import { ALT_KEY_NAME } from "../ui/tips";
 import { AddWidget } from "../widgets/AddWidget";
-import type { WidgetHost } from "../widgets/registry";
 import { widgetLabel, widgetMenu } from "../widgets/widgetMenu";
 import type { SectionDef } from "./CustomisableSections";
 import { CustomiseBar } from "./CustomiseBar";
@@ -27,14 +26,14 @@ import { useReorder } from "./useReorder";
 /**
  * The Overview in customise mode: every widget in an edit frame, in the same rows as on the page
  * (half-width ones in pairs), to drag in reading order, move from its menu, change or remove, and
- * the gallery to add more. `host` is what the widgets' side needs from the page (registry.ts).
+ * the gallery to add more.
  */
-export function OverviewEditor({ render, host }: { render: (widget: WidgetInstance) => ReactNode; host: WidgetHost }) {
+export function OverviewEditor({ render }: { render: (widget: WidgetInstance) => ReactNode }) {
 	const widgets = useOverviewWidgets();
 	const listRef = useRef<HTMLOListElement>(null);
 	const hintId = useId();
 	const keys = widgets.map((w) => w.id);
-	const label = (w: WidgetInstance | undefined) => (w ? widgetLabel(w, host) : "widget");
+	const label = (w: WidgetInstance | undefined) => (w ? widgetLabel(w) : "widget");
 	const nameOf = (id: string) => label(useLayout.getState().overview.find((w) => w.id === id));
 	const reorder = useReorder({
 		listRef,
@@ -71,7 +70,7 @@ export function OverviewEditor({ render, host }: { render: (widget: WidgetInstan
 	};
 	// A half-width widget without a partner spans its row, as on the page.
 	const alone = new Set(overviewRows(widgets).flatMap((row) => (row.length === 1 ? [row[0].id] : [])));
-	const add = <AddWidget host={host} onAdded={focusItem} />;
+	const add = <AddWidget onAdded={focusItem} />;
 
 	if (!widgets.length)
 		return (
@@ -110,7 +109,7 @@ export function OverviewEditor({ render, host }: { render: (widget: WidgetInstan
 						hintId={hintId}
 						removeLabel="Remove"
 						onRemove={() => remove(w, i)}
-						options={widgetMenu(w, host)}
+						options={widgetMenu(w)}
 						className={alone.has(w.id) ? "@min-[58rem]:col-span-2" : undefined}
 					>
 						{render(w)}

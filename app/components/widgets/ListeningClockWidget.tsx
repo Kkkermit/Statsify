@@ -25,9 +25,8 @@ export function ListeningClockWidget({ widget, day }: WidgetProps) {
 	const hours: number[] = history ?? recentHours ?? Array<number>(24).fill(0);
 	const noHours = hours.every((ms) => ms === 0);
 	return (
-		// The first clock keeps the id it always had.
 		<Section
-			id={widget.id === "listening-clock" ? "clock" : widget.id}
+			id={widget.id}
 			title="When you listen"
 			description={`Listening time by hour of day, from ${history ? "the last 90 days" : "your last 50 plays"}`}
 		>

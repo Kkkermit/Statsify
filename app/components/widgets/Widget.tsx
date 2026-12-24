@@ -1,18 +1,17 @@
 import { Component, memo, Suspense, use, type ReactNode } from "react";
 import { announce } from "../../lib/notify";
-import { setOverviewWidgets, useLayout, type WidgetInstance } from "../../settings/layout";
-import { widgetOptions } from "../../settings/widgetOptions";
+import { setOverviewWidgets, useLayout, WIDGET_TITLES, widgetOptions, type WidgetInstance } from "../../settings/layout";
 import { Button } from "../ui/Button";
 import { ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
-import { loadExtraWidgets, retryExtraWidgets, WIDGETS, type WidgetProps } from "./registry";
+import { DEFAULT_WIDGETS, loadExtraWidgets, retryExtraWidgets, type WidgetProps } from "./registry";
 
 /**
  * The default six come with the page; any other waits for extraWidgets.ts (a failed fetch is tried
  * again on Retry). Each gets its options checked, so none reads them as stored.
  */
 function Draw({ widget, day }: Omit<WidgetProps, "options">) {
-	const Drawn = WIDGETS[widget.type].Component ?? use(loadExtraWidgets()).EXTRA_WIDGETS[widget.type];
+	const Drawn = DEFAULT_WIDGETS[widget.type] ?? use(loadExtraWidgets()).EXTRA_WIDGETS[widget.type];
 	return Drawn ? <Drawn widget={widget} day={day} options={widgetOptions(widget)} /> : null;
 }
 
@@ -33,7 +32,7 @@ class WidgetBoundary extends Component<
 	override render() {
 		const { widget, children } = this.props;
 		if (!this.state.error) return children;
-		const { title } = WIDGETS[widget.type];
+		const title = WIDGET_TITLES[widget.type];
 		return (
 			<Section id={`${widget.id}-failed`} title={title}>
 				<div className="card pb-6">
