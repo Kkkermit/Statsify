@@ -3,16 +3,24 @@
  * wrote it, for the tests that start the current code on top of it (`storeVersions.test.ts`,
  * `keptState.versions.test.ts`). Read from the tags with `git show <tag>:<path>`.
  *
- * v1.0.0 to v1.2.2 all keep the same keys, and every persisted store has the same name and version
+ * v1.0.0 to v1.3.0 all keep the same keys, and every persisted store has the same name and version
  * in all of them: settings 2 (with a `migrate`), shelf, lyrics offsets and playlist sorts 1, resume
- * and the ranking choices 0 (no version given), none of those four with a `migrate`. The sign-in
- * changed once: v1.0.0 wrote four fields, v1.1.0 added `login` and `clientId` (the current code
- * adds `account`). IndexedDB is the same in all of them too: `spotify-stats` version 1 (store
- * `datasets`, keyed by `owner`) and `ss.lyrics` version 1 (store `lyrics`).
+ * and the ranking choices 0 (no version given). Up to v1.2.2 only settings has a `migrate` (a store
+ * saved under another version is dropped); from v1.2.3 every store takes any version. The sign-in
+ * changed twice: v1.0.0 wrote four fields, v1.1.0 added `login` and `clientId`, v1.2.3 the
+ * `account` Spotify said it is. From v1.2.3 the desktop app also notes its saved copy's generation
+ * (`ss.kept`, desktop only). IndexedDB: `spotify-stats` version 1 (store `datasets`, keyed by
+ * `owner`) and `ss.lyrics` version 1 (store `lyrics`) in all of them, and from v1.3.0 the kept
+ * playlists, `ss.library` version 1 (stores `lists` and `index`).
+ *
+ * 1.4.0 adds keys of its own, which no release before it reads or writes (`newStorage`): the
+ * layout `ss.layout` and the colours `ss.colors` (persisted stores, version 1), when New releases
+ * was last looked at (`ss.releases-seen`), and New releases' cache, IndexedDB `ss.releases`. It
+ * adds nothing to the keys above: v1.3.0 rewrites `ss.settings` without the fields it doesn't know.
  */
 import type { Settings } from "../settings/store";
 
-export const RELEASES = ["v1.0.0", "v1.1.0", "v1.1.1", "v1.2.0", "v1.2.1", "v1.2.2"] as const;
+export const RELEASES = ["v1.0.0", "v1.1.0", "v1.1.1", "v1.2.0", "v1.2.1", "v1.2.2", "v1.3.0"] as const;
 export type Release = (typeof RELEASES)[number];
 
 export const CLIENT_ID = "0123456789abcdef0123456789abcdef";
@@ -54,7 +62,9 @@ export function releaseTokens(release: Release, now: number): Record<string, unk
 		expiresAt: now + 3_600_000,
 		scope: SCOPE,
 	};
-	return release === "v1.0.0" ? tokens : { ...tokens, login: "AbCdEfGhIjKlMnOp", clientId: OTHER_CLIENT_ID };
+	if (release === "v1.0.0") return tokens;
+	const login = { ...tokens, login: "AbCdEfGhIjKlMnOp", clientId: OTHER_CLIENT_ID };
+	return release === "v1.3.0" ? { ...login, account: "me" } : login;
 }
 
 export const SHELF = {
@@ -111,7 +121,72 @@ export function releaseStorage(release: Release, now: number): Record<string, st
 	};
 }
 
-/** The keys the desktop copy keeps, of those every release wrote. */
+/** 1.4.0's layout, every part changed from the defaults (`settings/layout.ts`). */
+export const LAYOUT = {
+	overview: [
+		{ id: "top-artists", type: "top-artists", width: "full", options: { range: "long_term" } },
+		{ id: "now-playing", type: "now-playing", width: "full", options: {} },
+		{ id: "recent", type: "recent", width: "half", options: { rows: 10 } },
+		{ id: "playlist-1", type: "playlist", width: "half", options: { playlistId: "pl1", playlistName: "Gym", rows: 6 } },
+		{ id: "new-releases", type: "new-releases", width: "full", options: {} },
+	],
+	sections: {
+		insights: { order: ["records", "charts", "habits"], hidden: ["podcasts"] },
+		"now-playing": { order: ["queue", "song"], hidden: ["lyrics"] },
+	},
+	songs: { density: "compact", album: false, added: true, duration: false },
+	cards: { library: { view: "list", size: "small" }, releases: { view: "grid", size: "small" } },
+	nav: {
+		order: [
+			"/",
+			"/insights",
+			"/top",
+			"/streams",
+			"/recent",
+			"/releases",
+			"/library",
+			"/search",
+			"/now-playing",
+			"/import",
+			"/settings",
+		],
+		hidden: ["/streams"],
+		tabs: ["/", "/releases", "/library", "/search"],
+	},
+	releases: { days: 90, kinds: "singles", background: false },
+	start: { kind: "playlist", id: "pl1", name: "Gym", account: "user:me" },
+};
+
+/** 1.4.0's colours, every one changed from the defaults (`settings/colors.ts`). */
+export const COLORS = {
+	accentFrom: "album",
+	tint: "choice",
+	tintColor: "#7048e8",
+	tintStrength: 3,
+	chartFrom: "choice",
+	chartColor: "#ff6b6b",
+};
+
+/** When each account last looked at New releases (`releases/seen.ts`). */
+export const releasesSeen = (now: number) => ({ "user:me": now - 86_400_000, demo: now - 2 * 86_400_000 });
+
+/** The keys 1.4.0 adds, as it writes them: an older release leaves them as they are. */
+export function newStorage(now: number): Record<string, string> {
+	return {
+		"ss.layout": persisted(LAYOUT, 1),
+		"ss.colors": persisted(COLORS, 1),
+		"ss.releases-seen": JSON.stringify(releasesSeen(now)),
+	};
+}
+
+/**
+ * The keys the desktop copy keeps, of those every release wrote, and of 1.4.0's own. The layout
+ * and the colours are choices made once and expected to stay, like the settings; when New
+ * releases was last looked at decides what is new, so losing it would count everything already
+ * seen as new again. Not kept: the colours worked out for the first paint (`ss.accentVars`, worked
+ * out again at start-up) and New releases' cache (IndexedDB, which the copy doesn't hold: checked
+ * again).
+ */
 export const KEPT_KEYS = [
 	"ss.settings",
 	"ss.auth",
@@ -122,9 +197,17 @@ export const KEPT_KEYS = [
 	"ss.streams-rankings",
 	"ss.fullscreenView",
 	"ss.sidebar-open-folders",
+	"ss.layout",
+	"ss.colors",
+	"ss.releases-seen",
 ];
 
-/** The persisted stores' versions in every release, which the current code must keep (see storeVersions.test.ts). */
+/**
+ * The persisted stores' versions in every release, which the current code must keep (see
+ * storeVersions.test.ts): the six every release has, and 1.4.0's layout and colours, which take
+ * whatever version saved them (an older release never wrote them, a newer one may number them
+ * differently).
+ */
 export const STORE_VERSIONS: Record<string, number> = {
 	"ss.settings": 2,
 	"ss.playlist-shelf": 1,
@@ -132,4 +215,6 @@ export const STORE_VERSIONS: Record<string, number> = {
 	"ss.playlist-sort": 1,
 	"ss.resume": 0,
 	"ss.streams-rankings": 0,
+	"ss.layout": 1,
+	"ss.colors": 1,
 };

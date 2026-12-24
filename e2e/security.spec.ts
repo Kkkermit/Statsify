@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { trackErrors } from "./helpers";
+import { noSeriousA11y, trackErrors } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
 /**
@@ -245,6 +245,141 @@ test.describe("tampered local storage", () => {
 			.getByRole("button", { name: /^Save to Spotify/ })
 			.click();
 		await expect(page.getByText(/^Saved “Top songs · .+” to your Spotify$/)).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	test("hostile values in 1.4.0's layout, colours, New releases' last look and colour cache: the app runs, nothing unknown reaches the page, nothing hostile is written", async ({
+		page,
+	}) => {
+		const errors = trackErrors(page);
+		await mockSpotify(page, { artistCount: 3, playlistSizes: [5] });
+		const deep = "[".repeat(20_000) + "]".repeat(20_000);
+		const seeded = {
+			// Written raw: JSON.stringify would drop "__proto__" keys.
+			"ss.layout":
+				'{"state":{"__proto__":{"start":{"kind":"page","path":"/library"},"nav":{"hidden":["/top"]},"overview":[]},' +
+				'"overview":[{"id":"<img src=x onerror=window.__xss=1>","type":"recent"},{"id":"evil","type":"javascript:alert(1)"},' +
+				'{"id":"top-tracks","type":"top-tracks","width":"url(x)","options":{"range":"url(javascript:alert(1))","rows":1e9,"__proto__":{"rows":10}}},' +
+				'{"id":"playlist-1","type":"playlist","options":{"playlistId":"../../me/player/play","playlistName":"<img src=x onerror=window.__xss=1>"}},' +
+				`{"id":"recent","type":"recent","options":{"rows":10,"deep":${deep}}},` +
+				Array.from({ length: 80 }, () => '{"id":"recent","type":"recent"}').join(",") +
+				'],"nav":{"order":["javascript:alert(1)",5,null,{"x":1},"/settings"],"hidden":["/settings","/insights"],"tabs":["https://evil.example","/","/","/library"]},' +
+				'"start":{"kind":"page","path":"javascript:alert(1)"},' +
+				`"sections":${deep},"songs":"${"x".repeat(300_000)}",` +
+				'"cards":{"__proto__":{"library":{"view":"list"}},"top":{"view":"<b>","size":1}},' +
+				'"releases":{"days":"<b>","kinds":"expression(alert(1))","background":"yes"},"future":{"part":1}},"version":1}',
+			"ss.colors":
+				'{"state":{"__proto__":{"accentFrom":"album"},"accentFrom":"url(x)","tint":"choice","tintColor":"red;}body{display:none",' +
+				'"tintStrength":99,"chartFrom":"expression(alert(1))","chartColor":"url(https://evil.example/x)"},"version":1}',
+			"ss.releases-seen":
+				'{"__proto__":5,"constructor":7,"<img src=x onerror=window.__xss=1>":1,"user:me":"yesterday","demo":-1}',
+			"ss.accentVars": JSON.stringify({
+				theme: "midnight",
+				album: "url(x)",
+				vars: {
+					"--bg": "#ff0000",
+					"--bg-alpha": "0",
+					"--surface-1": "url(https://evil.example/x)",
+					"--surface-2": "expression(alert(1))",
+					"--accent": "#ff0000;}body{display:none",
+					"--accent-text": "#000001",
+					"--tip-key": "#000000",
+					"--evil": "#123456",
+					"--heat-9": "#123456",
+					"--chart-1": "rgb(1 2 3) url(x)",
+					__proto__: "#123456",
+				},
+			}),
+		};
+		await page.addInitScript((values) => {
+			if (sessionStorage.getItem("tampered")) return;
+			sessionStorage.setItem("tampered", "1");
+			for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+		}, seeded);
+		const stored = (key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+		const sidebar = page.getByRole("navigation", { name: "Main" });
+
+		await page.goto("/");
+		await expect(page.getByRole("heading", { level: 1, name: /good (morning|afternoon|evening)|up late/i })).toBeVisible();
+		await expect(page.getByRole("main").locator('h2[id$="-heading"]').first()).toBeVisible();
+		await noSeriousA11y(page, "overview from a hostile layout");
+		// Only the names Statsify sets reach <html>, each with a plain value: no see-through level, tint
+		// or tooltip colour from the cache, and nothing read from it but colours.
+		const style = await page.evaluate(() => {
+			const s = document.documentElement.style;
+			return Object.fromEntries(Array.from({ length: s.length }, (_, i) => [s.item(i), s.getPropertyValue(s.item(i))]));
+		});
+		const APP_SETS =
+			/^(--(bg-alpha|surface-alpha|glass-blur|ui-zoom|accent(-hover|-ink|-text|-glow|-soft)?|chart-(1|ink)|heat-[1-5]|bg|surface-[123]|border(-strong)?|tip-bg)|font-size)$/;
+		expect(Object.keys(style).filter((name) => !APP_SETS.test(name))).toEqual([]);
+		expect(Object.values(style).join(" ")).not.toMatch(/url\(|expression|evil|display|;|\}/);
+		expect(style["--bg-alpha"]).toBe("1");
+		// The tint is worked out again, from a colour that isn't one: the default.
+		expect(style["--bg"]).not.toBe("#ff0000");
+		expect(
+			await page.evaluate(() =>
+				["start", "nav", "overview", "accentFrom", "rows", "library", "view"].filter((k) => k in Object.prototype),
+			),
+		).toEqual([]);
+		expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
+		// The sidebar as far as it was valid: Insights hidden, Settings never.
+		await expect(sidebar.getByRole("link", { name: "Settings" })).toBeVisible();
+		await expect(sidebar.getByRole("link", { name: "Insights" })).toHaveCount(0);
+		await expect(sidebar.getByRole("link", { name: "Streams" })).toBeVisible();
+		// Reading wrote nothing back: what storage holds is as it was, until the app has something to save.
+		for (const key of ["ss.layout", "ss.colors", "ss.releases-seen"])
+			expect(await stored(key), key).toBe(seeded[key as keyof typeof seeded]);
+		// The colour cache is worked out again: known names, plain colours, no album colour.
+		const cache = JSON.parse((await stored("ss.accentVars")) ?? "{}") as { vars: Record<string, string>; album?: unknown };
+		expect(cache.album).toBeUndefined();
+		for (const [name, value] of Object.entries(cache.vars)) {
+			expect(name).toMatch(APP_SETS);
+			expect(name).not.toBe("--bg-alpha");
+			expect(value).toMatch(/^(#[0-9a-f]{6}|rgb\([0-9 ./]+\))$/);
+		}
+
+		// What the app writes, once there is something to save, holds only what it checked.
+		await page.getByRole("button", { name: "Customise", exact: true }).first().click();
+		await page.getByRole("button", { name: "Options for Recently played" }).click();
+		await page.getByRole("menuitem", { name: "Move to top" }).click();
+		await page.getByRole("region", { name: "Customising Overview" }).getByRole("button", { name: "Done" }).click();
+		await page.goto("/settings");
+		const layout = page.getByRole("region", { name: "Layout" });
+		await layout.getByRole("switch", { name: "Show Streams" }).click();
+		await layout.getByRole("combobox", { name: "Open on" }).selectOption({ label: "Library" });
+		await page.getByRole("radiogroup", { name: "Tint strength" }).getByRole("radio", { name: "Strong" }).click();
+		await page.goto("/releases");
+		await expect(page.getByRole("heading", { level: 1, name: "New releases" })).toBeVisible();
+		await page.locator("#main").getByLabel("Period").selectOption({ label: "Last 90 days" });
+		await expect.poll(() => stored("ss.releases-seen")).not.toBe(seeded["ss.releases-seen"]);
+
+		const written = Object.fromEntries(
+			await Promise.all(["ss.layout", "ss.colors", "ss.releases-seen"].map(async (k) => [k, await stored(k)])),
+		) as Record<string, string>;
+		for (const [key, raw] of Object.entries(written)) expect(raw, key).not.toMatch(/__proto__|constructor|<img|url\(|expression|display|javascript:|evil/);
+		expect(JSON.parse(written["ss.colors"])).toEqual({
+			state: { accentFrom: "choice", tint: "choice", tintColor: "#4dabf7", tintStrength: 3, chartFrom: "accent", chartColor: "#4dabf7" },
+			version: 1,
+		});
+		expect(Object.keys(JSON.parse(written["ss.releases-seen"]))).toEqual(["user:me"]);
+		const state = (JSON.parse(written["ss.layout"]) as { state: Record<string, unknown> }).state;
+		// Too deep to write back, or huge: gone. The Overview, the sidebar, the start page and New
+		// releases' choices as they were saved, checked.
+		expect(Object.keys(state).sort()).toEqual(["cards", "future", "nav", "overview", "releases", "start"]);
+		expect(state.overview).toEqual([
+			{ id: "recent", type: "recent", width: "full", options: { rows: 10 } },
+			{ id: "top-tracks", type: "top-tracks", width: "full", options: {} },
+			{ id: "playlist-1", type: "playlist", width: "full", options: {} },
+		]);
+		expect(state.nav).toEqual({
+			order: ["/", "/top", "/streams", "/recent", "/insights", "/library", "/releases", "/search", "/now-playing", "/import", "/settings"],
+			hidden: ["/insights", "/streams"],
+			tabs: ["/", "/top", "/search", "/library"],
+		});
+		expect(state.start).toEqual({ kind: "page", path: "/library" });
+		expect(state.releases).toEqual({ days: 90, kinds: "all", background: true });
+		// A part nothing has changed yet stays as stored, as a newer version's would: what reads it checks it.
+		expect(state.cards).toEqual({ top: { view: "<b>", size: 1 } });
 		expect(errors).toEqual([]);
 	});
 });

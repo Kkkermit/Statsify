@@ -19,14 +19,16 @@ export type DesktopOs = "windows" | "macos" | "linux";
 /**
  * The system a desktop build runs on, from the platform the Tauri CLI built it for
  * (`TAURI_ENV_PLATFORM`: "windows", "darwin", "linux"). Only the end-to-end tests' fake desktop
- * runs without one: there a Mac's user agent means macOS, and anything else Windows, as before.
+ * runs without one: there the user agent it gives says which (a Mac's, or Linux's WebKitGTK), and
+ * anything else is Windows.
  */
 export function desktopOs(platform: string | undefined, userAgent: string): DesktopOs {
 	if (platform === "darwin") return "macos";
 	if (platform === "windows") return "windows";
 	if (platform) return "linux";
-	// "Macintosh", not "Mac OS X": iPhones and iPads say "like Mac OS X" too.
-	return /Macintosh/.test(userAgent) ? "macos" : "windows";
+	// "Macintosh", not "Mac OS X": iPhones and iPads say "like Mac OS X" too. Android says Linux too.
+	if (/Macintosh/.test(userAgent)) return "macos";
+	return /\bLinux\b/.test(userAgent) && !/Android/.test(userAgent) ? "linux" : "windows";
 }
 
 /**

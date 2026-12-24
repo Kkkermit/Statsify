@@ -224,9 +224,11 @@ and open the trace with `npx playwright show-trace`.
 
 Desktop-only behaviour runs against `e2e/fake-desktop.ts`, a fake Tauri bridge that answers and
 records the app's commands. It plays the Windows app; `fakeDesktop(page, { os: "macos" })` plays
-the Mac app instead (a Mac's user agent, which the app goes by when the build doesn't name its
-system), as `e2e/macos.spec.ts` does. It checks what the page does with the Mac's window (no
-buttons of its own, the drag region, close and full screen), not how macOS draws it.
+the Mac app instead and `{ os: "linux" }` the Linux app (each with its WebView's user agent, which
+the app goes by when the build doesn't name its system), as `e2e/macos.spec.ts` and the Linux
+round trip in `e2e/versions.spec.ts` do. It checks what the page does with the window (on a Mac no
+buttons of its own, the drag region, close and full screen; on Linux no window material or window
+theme), not how the system draws it.
 
 CI splits the tests between four jobs. To run one job's share, as CI does:
 

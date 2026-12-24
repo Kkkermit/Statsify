@@ -98,6 +98,8 @@ describe("the first paint", () => {
 					"--surface-4": "#123456",
 					"--bg2": "#123456",
 					"--tip-fg": "#123456",
+					// The tint never sets it (tint.ts): from the cache, nothing would take it away again.
+					"--tip-key": "#123456",
 					"--glass-blur": "#123456",
 					"--accent-soft": ["#123456"],
 					"--heat-1": "rgb(1 2 3) url(x)",

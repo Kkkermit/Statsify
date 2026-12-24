@@ -8,7 +8,8 @@
  *   `window_set_material`...). Every command is recorded; unknown ones are rejected and listed in
  *   `unknown`. The window's maximised, minimised and full-screen state can be set (`setWindow`);
  *   window events (`tauri://focus`, `tauri://resize`...) are sent with `emit`. It plays the
- *   Windows app unless `os: "macos"` asks for a Mac's (its user agent, and `app_info`).
+ *   Windows app unless `os: "macos"` or `os: "linux"` asks for another system's (its WebView's
+ *   user agent, `app_info` and where the history database lives).
  * - `fakeConnect(page, desktop, options)` sits in front of `mockSpotify` (call it after) and
  *   decides which devices are online: none or a phone at first, and "this PC" a while after
  *   Spotify was started. Player commands answer 404 NO_ACTIVE_DEVICE until a device is active,
@@ -28,7 +29,7 @@ export interface FakeDesktopOptions {
 	 * The system the app runs on (default "windows"). A real build knows it from the platform it was
 	 * built for; the web build the tests serve has none, so the app goes by the user agent (`desktopOs`).
 	 */
-	os?: "windows" | "macos";
+	os?: "windows" | "macos" | "linux";
 	/**
 	 * What the app's saved-state file (`app-state.json`, `state_load` / `state_save`) holds at
 	 * first. It is kept in the test, outside the page, so it outlasts reloads and a cleared
@@ -101,8 +102,24 @@ export interface FakeDesktop {
 /** The error message the Rust command returns when spawning Spotify fails. */
 const LAUNCH_ERROR = "Couldn't start Spotify: Access is denied. (os error 5)";
 
-/** What the Mac app's WebView (WKWebView) says it is. */
-const MAC_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+/**
+ * What each system's WebView says it is: WebView2, the Mac's WKWebView, Linux's WebKitGTK. Set
+ * for Windows too: the browser running the tests says what it runs on (Linux in CI, a Mac on a
+ * developer's), and the app would take the fake desktop for that system.
+ */
+const USER_AGENTS = {
+	windows:
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+	macos: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+	linux: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+};
+
+/** Where the history database is, as each system's shell reports it (`history_info`). */
+const HISTORY_PATHS = {
+	windows: "C:\\Users\\Test\\AppData\\Roaming\\statsify\\listening-history.sqlite3",
+	macos: "/Users/test/Library/Application Support/com.kkkermit.spotifystats/listening-history.sqlite3",
+	linux: "/home/test/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3",
+};
 
 /** Make the page think it runs inside the Tauri desktop app. Call before page.goto(). */
 export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}): Promise<FakeDesktop> {
@@ -157,9 +174,9 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 		await publish();
 	});
 	await page.addInitScript(
-		({ launch, launchDelayMs, launchError, os, macUserAgent, initialFaults }) => {
+		({ launch, launchDelayMs, launchError, os, userAgent, historyPath, initialFaults }) => {
 			type Callback = (data: unknown) => unknown;
-			if (os === "macos") Object.defineProperty(navigator, "userAgent", { get: () => macUserAgent, configurable: true });
+			Object.defineProperty(navigator, "userAgent", { get: () => userAgent, configurable: true });
 			const w = window as unknown as Record<string, unknown> & {
 				__fakeDesktopLaunched?: (b: string) => Promise<void>;
 				__fakeStateLoad?: () => Promise<unknown>;
@@ -242,17 +259,14 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 						// A raw response, as the shell sends the history; bytes cross from the test as numbers.
 						if (cmd === "history_load") return new Uint8Array(result.ok as number[]).buffer;
 						if (cmd !== "history_info") return result.ok;
-						return {
-							path: os === "macos" ? "/Users/test/Library/Application Support/com.kkkermit.spotifystats/listening-history.sqlite3" : "C:\\Users\\Test\\AppData\\Roaming\\statsify\\listening-history.sqlite3",
-							...(result.ok as object),
-						};
+						return { path: historyPath, ...(result.ok as object) };
 					}
 					case "state_load":
 						return w.__fakeStateLoad?.() ?? { generation: 0, entries: {} };
 					case "state_save":
 						return w.__fakeStateSave?.(args.changes) ?? 0;
 					case "app_info":
-						return os === "macos" ? { version: "1.0.0", os: "macos", arch: "aarch64" } : { version: "1.0.0", os: "windows", arch: "x86_64" };
+						return { version: "1.0.0", os, arch: os === "macos" ? "aarch64" : "x86_64" };
 					case "set_tray_tooltip":
 					case "oauth_cancel":
 					case "window_set_material":
@@ -337,7 +351,8 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 			launchDelayMs: options.launchDelayMs ?? 0,
 			launchError: LAUNCH_ERROR,
 			os: options.os ?? "windows",
-			macUserAgent: MAC_USER_AGENT,
+			userAgent: USER_AGENTS[options.os ?? "windows"],
+			historyPath: HISTORY_PATHS[options.os ?? "windows"],
 			initialFaults: (options.faults ?? {}) as Record<string, { delayMs?: number; error?: string; hang?: boolean; times?: number }>,
 		},
 	);

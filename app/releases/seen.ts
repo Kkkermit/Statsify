@@ -9,13 +9,16 @@ const KEY = "ss.releases-seen";
 /** Accounts remembered, the most recent kept. */
 const MAX_ACCOUNTS = 20;
 
-/** Every account's time, checked: storage can hold anything. */
+/** An account's key: "demo", or "user:<id>". */
+const ACCOUNT = /^(demo|user:.{1,75})$/;
+
+/** Every account's time, checked: storage can hold anything, and only these are written back. */
 function readAll(): Map<string, number> {
 	const raw = readJSON<unknown>(KEY, null);
 	const out = new Map<string, number>();
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
 	for (const [account, at] of Object.entries(raw)) {
-		if (account.length <= 80 && typeof at === "number" && Number.isFinite(at) && at >= 0) out.set(account, at);
+		if (ACCOUNT.test(account) && typeof at === "number" && Number.isFinite(at) && at >= 0) out.set(account, at);
 	}
 	return out;
 }

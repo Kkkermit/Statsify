@@ -101,13 +101,13 @@ index.html           entry page; its inline script applies the saved theme befor
 | `player/`     | The playback store (Spotify Connect via the Web API), polling boost, starting Spotify hidden (desktop), resume-where-you-stopped, 30-second previews, the optional Web Playback SDK                                                                                                                                                                                                                                        |
 | `lyrics/`     | LRCLIB lookup, IndexedDB cache, LRC and Lyricsfile parsers, the word/line timeline, the animation-frame clock, demo lyrics                                                                                                                                                                                                                                                                                                 |
 | `visuals/`    | Album-colour palette extraction, the WebGL wave background, the app-wide backdrop, window full screen and the immersive player state, the Windows window material (policy and controller)                                                                                                                                                                                                                                 |
-| `settings/`   | The persisted settings store (validated and migrated), applying settings to `<html>`, the accent-colour token engine, per-playlist sort preferences                                                                                                                                                                                                                                                                        |
+| `settings/`   | The persisted settings store (validated and migrated), applying settings to `<html>`, the accent-colour token engine, per-playlist sort preferences; the layout (`layout.ts`: the store, the Overview's widgets and their options; `start.ts` the start page, which `startRoute.ts` and `startPage.ts` open, `pageOptions.ts` the other parts, `widgetOptions.ts` a widget's options) and the colours (`colors.ts`, the tint maths in `tint.ts`)                                                                                                                       |
 | `library/`    | Your own playlist folders and sidebar pins (kept locally per account); liking songs (`liked.ts`) and adding them to playlists (`addToPlaylist.ts`) in your Spotify library                                                                                                                                                                                                                                                 |
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
 | `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
-| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
+| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
 
 Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
@@ -140,8 +140,10 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   format, so it survives reloads. `mock-spotify.ts` fakes the Web API,
   the accounts service, LRCLIB and image hosts with scriptable scenarios (`refresh: "rotating"`
   refuses a spent refresh token, as Spotify does); `fake-desktop.ts` fakes
-  the Tauri bridge (full screen and maximised included; the Windows app, or a Mac with
-  `os: "macos"`; the saved-state file; `setFault(cmd, { delayMs | error | hang | times })` makes
+  the Tauri bridge (full screen and maximised included; the Windows app, a Mac with
+  `os: "macos"` or Linux with `os: "linux"`, each with its WebView's user agent, which `desktopOs`
+  goes by when there is no build platform; the saved-state file;
+  `setFault(cmd, { delayMs | error | hang | times })` makes
   any app command slow, fail or never answer, reloads included) and Spotify Connect devices; `helpers.ts` has the shared helpers, `pixels.ts` the
   pixel measurements of the background specs.
 - `scripts/setupTests.ts`: Vitest set-up (jest-dom matchers, fake IndexedDB, jsdom polyfills for
@@ -596,7 +598,10 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
 - **Storage** (`db.ts`): IndexedDB `ss.releases` (stores `artists`, `playlists`, `meta`), one account
   at a time (another account's use empties it first), everything read checked, nothing written
   once the session has ended; the demo keeps it in memory. It's deleted with the library cache
-  (`clearLibraryCache`: a sign-in ending, Erase, Clear cache).
+  (`clearLibraryCache`: a sign-in ending, Erase, Clear cache), and another account's goes when
+  this session's account first uses the library cache (`claimReleases` in `library/cache.ts`), so
+  one that an older Statsify's sign-out left behind doesn't wait for the next account to open the
+  page. `ss.releases-seen` keeps only keys shaped like an account (`demo`, `user:<id>`).
 - **Choices** (`prefs.ts`): the period, kinds and the daily check, held in memory until the layout
   store (`settings/layout.ts`) takes them.
 
@@ -671,7 +676,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   page as painted while the tint maths loads. The script allow-lists theme and accent ids, and
   takes from the cache only exact names: `--accent(-hover|-ink|-text|-glow|-soft)`,
   `--chart-(1|ink)`, `--heat-[1-5]`, and while `ss.colors` has a tint on (never on High contrast)
-  `--bg`, `--surface-[123]`, `--border(-strong)`, `--tip-(bg|key)`; values only `#rrggbb` or
+  `--bg`, `--surface-[123]`, `--border(-strong)`, `--tip-bg`; values only `#rrggbb` or
   `rgb(...)`, never `--bg-alpha`. Keep it in step when adding a theme, an accent or tint token, or
   changing `transparencyVars`; `settings/firstPaint.test.ts` runs it against hostile caches. The
   web build's CSP hashes the script (`vite.config.ts`), the desktop's Tauri.
@@ -682,27 +687,32 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   `followOtherTabs`, a `merge` that checks what it must), kept per device, not per account; only an
   item start page names its account (`demo` or `user:<id>`). It isn't part of `ss.settings`, whose
   1.3.0 `sanitizeSettings` drops fields it doesn't know, and a missing key is the layout Statsify
-  always had. Start-up stays small: as the store loads only the Overview's widgets are checked, and
-  the shell reads the sidebar's order safely as stored (`useNavPrefs`). Every other part is kept as
-  stored and checked where it's read, by code that loads with what reads it: the start page in
-  `settings/start.ts`, a widget's options in `settings/widgetOptions.ts`, and sections, song lists,
-  card pages, New releases and the sidebar as Settings edits it in `settings/pageOptions.ts`
-  (`sanitizeLayout` there checks the whole layout). Never read a part straight from the store.
+  always had. Start-up stays small: as the store loads only the Overview's widgets (and their
+  options) are checked, and the shell reads the sidebar's order safely as stored (`useNavPrefs`).
+  Every other part is kept as stored, so a newer version's sidebar pages, tabs or start page
+  survive this one, and checked where it's read, by code that loads with what reads it: the start
+  page in `settings/start.ts`, and sections, song lists, card pages, New releases and the sidebar
+  as Settings edits it in `settings/pageOptions.ts` (`sanitizeLayout` there checks the whole
+  layout). A part is kept only if it writes back as JSON within 20,000 characters (`asStored`):
+  nested deeper than `JSON.stringify` goes, it would make every later change throw, and a
+  `__proto__` key is dropped (zustand copies the state with `Object.assign`, which would make it
+  the state's prototype). Never read a part straight from the store.
 - **The Overview** is a list of `WidgetInstance`s (`useOverviewWidgets`): at most 16, ids
   `^[a-z0-9-]{1,24}$` (a default widget's id is its type), Top tracks, Top artists, Playlist and Top
-  albums allowed more than once. Options are kept as stored: read them with `widgetOptions(widget)`,
-  which keeps those the type takes, of the right kind (none: the widget's defaults, 4 weeks and 6
-  rows), and change them with `setWidgetOptions`. An empty list is kept (the page says how to get its
-  widgets back); one that isn't a list, or holds only junk, is the default, which matches the
-  Overview before 1.4.0. `overviewRows` pairs half-width widgets in order (one without a partner spans
-  its row) in an `@container` grid, never `grid-auto-flow: dense` or CSS `order`, so reading order is
-  the order seen (WCAG 2.4.3).
+  albums allowed more than once. Options are checked as the store loads (`widgetOptions` in
+  `layout.ts`, which `widgetOptions.ts` passes on): only those the type takes, of the right kind
+  (none: the widget's defaults, 4 weeks and 6 rows), so nothing else is written back. Read them
+  with `widgetOptions(widget)` all the same, and change them with `setWidgetOptions`. An empty
+  list is kept (the page says how to get its widgets back); one that isn't a list, or holds only
+  junk, is the default, which matches the Overview before 1.4.0. `overviewRows` pairs half-width
+  widgets in order (one without a partner spans its row) in an `@container` grid, never
+  `grid-auto-flow: dense` or CSS `order`, so reading order is the order seen (WCAG 2.4.3).
 - **Widgets** (`components/widgets/`): `registry.ts` names each type and draws the six of the
   default Overview, which come with the page; every other type is in `extraWidgets.ts`, one file
   fetched the first time the page holds one (`loadExtraWidgets`; a failed fetch stays failed until
   a widget's Try again, because widgets read it with `use()`). `Widget.tsx` puts each widget in its
   own error boundary (`ErrorState` with Try again, and Remove from Overview) and hands it its options
-  already checked (`WidgetProps.options`, from `widgetOptions`), so no widget reads them as stored.
+  already checked (`WidgetProps.options`, from `widgetOptions`), so no widget reads them itself.
   What the gallery says about a type (description, where its data comes from, icon) and the widths
   it takes are in `catalog.ts`, with the rest of the widgets' customise code: the gallery
   (`AddWidget`, `WidgetGallery`, `PlaylistPicker`), each widget's name and menu choices
@@ -746,9 +756,10 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   Settings: it's where a page is shown again) and `nav.tabs` (four distinct pages, or the default),
   edited in Settings › Layout (`components/settings/LayoutSettings.tsx`, through `useCheckedNav` and
   `setNavPrefs`). `arrangeNav` in `components/layout/nav.ts` puts the links in order for the sidebar
-  and the More sheet, comparing what's stored only with its own paths; a group with every page
-  hidden goes. `NavItem.badge` is a component drawn inside the link (its words are part of the
-  link's name), told whether the link shows only its icon (`compact`).
+  and the More sheet, comparing what's stored only with its own paths, and never leaves Settings out
+  whatever is stored; a group with every page hidden goes. `NavItem.badge` is a component drawn
+  inside the link (its words are part of the link's name), told whether the link shows only its
+  icon (`compact`).
 - **The start page** (`useStart`, `setStart`, `sanitizeStart` in `settings/start.ts`): a page from
   `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu and in
   the ⋯ menu of a playlist's, album's or artist's header (`ItemMenu` in
@@ -881,7 +892,9 @@ the app abruptly when it shuts down or the installer updates it (tao answers `WM
 `process::exit`). The WebView could then lose its latest writes (a refresh token Spotify had
 already replaced: signed out at the next start) or all of its storage (no settings, no Client ID,
 no sign-in, while the history in SQLite was fine). So every write to a kept `ss.*` key
-(everything but `NOT_KEPT`: the artwork and accent caches and a sign-in in progress) also goes to
+(everything but `NOT_KEPT`: the artwork and colour caches and a sign-in in progress; the layout,
+the colours and New releases' last look are kept, `KEPT_KEYS` in `lib/releases.testdata.ts`)
+also goes to
 the shell at once (`ss.resume` at most every 30 s; everything when the window hides), removals as
 `null` (keys the shell would refuse, or values over 1 MB, stay in localStorage only), and Rust
 writes `app-state.json` in the local data folder (`app_local_data_dir`: on Windows not the roaming
@@ -1196,7 +1209,15 @@ modules that need context are welcome.
     behind by a tap), form errors.
   - `versions.spec.ts`: updating from v1.0.0 and v1.2.2 (their storage as recorded in
     `app/lib/releases.testdata.ts`), and switching to an older release and back: nothing reset,
-    nobody signed out.
+    nobody signed out. 1.3.0 and 1.4.0 side by side (1.3.0 → 1.4.0 → 1.3.0 → 1.4.0, on the web and
+    on the fake Windows and Linux desktops): the layout (the Overview, the sidebar and tabs, View
+    options, the page Statsify opens on, for its account only), colours and New releases' choices
+    made in 1.4.0 and everything 1.3.0 kept (sign-in, settings, history, pins, kept playlists),
+    1.3.0's own first-paint script (as released) on 1.4.0's colour cache, the shell's copy holding
+    1.4.0's keys, and another account's New releases going once 1.3.0 signed in as someone else. The release
+    data's `newStorage` and `KEPT_KEYS` say which of 1.4.0's keys the copy keeps and why; Vitest
+    starts every release's storage with them beside it (`storeVersions.test.ts`,
+    `keptState.versions.test.ts`).
   - `database.spec.ts`: the history database slow, failing (locked, newer version) then retried,
     never answering, returning a corrupt blob; saves of new plays and imports failing or slow, an
     answer lost, reloads mid-sync and mid-import: history afterwards = history before + new plays.
@@ -1233,7 +1254,11 @@ modules that need context are welcome.
     (`paintedAlpha`, `contrastBehind`, `recordBackground`) live in `e2e/pixels.ts`.
   - `security.spec.ts`: attacks from outside: another site framing the app, sign-in scopes and
     PKCE parameters (web and desktop), secrets in the developer log's system info, double
-    submits, and hostile values in every `ss.*` storage key.
+    submits, and hostile values in every `ss.*` storage key: in 1.4.0's layout, colours, New
+    releases' last look and colour cache too (`__proto__`, `url()`, `expression`, `--bg-alpha`,
+    huge and deeply nested values), where only the variables Statsify sets reach `<html>`, reading
+    writes nothing back, and what is written once there's something to save holds only what was
+    checked.
   - `ux.spec.ts`: what people notice in use: choices and new pins kept in view, whole values
     rather than clipped ones, loading states that don't claim "nothing", the import nudge while
     only synced plays exist, and the import summary's wording.
@@ -1257,6 +1282,19 @@ modules that need context are welcome.
     restart, a playlist changed, emptied or deleted elsewhere, local and unavailable songs, offline,
     a 429 mid-download, account switches and sign-outs (mid-download too), two tabs, a damaged or
     full store, and adds and likes reaching the kept copies.
+  - `customise.spec.ts`: customise mode on the Overview (Done, Esc, also in F11 on the Windows app,
+    Cancel and leaving by another page; dragging in reading order, Alt + arrows and the menus;
+    removing, adding and Reset with Undo), the layout kept after a reload and in a second tab,
+    Settings › Layout (the sidebar's order and hidden pages, the phone tabs), a pin's "Open
+    Statsify here", and moving with the menus alone at every size.
+  - `widgets.spec.ts`: the default Overview laid out as before 1.4.0 (without the extra widgets'
+    file), every widget in the gallery added, drawn and axe-clean, the gallery from the keyboard,
+    half-width pairs and one column on narrow screens, options kept after a reload, the Playlist
+    widget, a failing widget kept to itself, and an empty Overview.
+  - `colours.spec.ts`: the accent from the playing song's cover (changing at once, a
+    black-and-white cover and nothing playing giving yours back), High contrast ignoring album
+    colours and the tint, the tint chosen in Settings, album colours and tint on the first frame
+    after a reload, a chart colour of its own, and no extra window-material request on Windows.
   - `releases.spec.ts`: New releases in the demo (the weeks, axe and fitting the screen at every
     size, filters, Play and the artist link, the New marks until seen) and against the fake
     (`artistCount`, `releases` and `MockLog.artistAlbums` in `mock-spotify.ts`): one request a
@@ -1436,7 +1474,7 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
 
 1. Add its type to `WIDGET_TYPES` (`settings/layout.ts`; ids are kept for good: saved layouts use
    them), to `REPEATABLE_WIDGETS` if the page may hold it more than once, and its options to
-   `WIDGET_OPTIONS` (`settings/widgetOptions.ts`) if it takes Range, Rows or a playlist.
+   `WIDGET_OPTIONS` (`settings/layout.ts`) if it takes Range, Rows or a playlist.
 2. Write it as `components/widgets/<Name>Widget.tsx` taking `WidgetProps`: a `Section` whose `id` is
    the widget's id (two of a kind need two headings), its options from `props.options` (never
    `widget.options`), and its loading, empty and error states; a history widget goes inside

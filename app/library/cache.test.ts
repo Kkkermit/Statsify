@@ -237,6 +237,25 @@ describe("the library cache", () => {
 		expect(await readList("me", "playlist:p1")).toBeUndefined();
 	});
 
+	it("forgets New releases' cache of another account once this one's lists are used, and keeps this one's", async () => {
+		const keepReleases = async (account: string) => {
+			const d = await openDB("ss.releases", 1, {
+				upgrade: (db) => ["artists", "playlists", "meta"].forEach((store) => db.createObjectStore(store)),
+			});
+			await d.put("meta", account, "account");
+			d.close();
+		};
+		const releasesKept = async () => (await indexedDB.databases()).some((d) => d.name === "ss.releases");
+		await keepReleases("user:me");
+		await saveList("me", "liked", { version: null, total: 5, items, playlist: null });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(await releasesKept()).toBe(true);
+		// Signed out and in as someone else by a Statsify that doesn't know New releases (1.3.0).
+		await closeLibraryCacheForTests();
+		expect(await readList("someone-else", "liked")).toBeUndefined();
+		await vi.waitFor(async () => expect(await releasesKept()).toBe(false));
+	});
+
 	it("tells New releases each kept playlist's artists, without counting as opening it", async () => {
 		await closeLibraryCacheForTests();
 		await new Promise((done) => {

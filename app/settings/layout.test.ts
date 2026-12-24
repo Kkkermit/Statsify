@@ -126,7 +126,7 @@ describe("the Overview's widgets", () => {
 		expect(sanitizeOverview(huge)).toEqual(DEFAULT_OVERVIEW);
 	});
 
-	it("keeps options as stored, and reads only those the widget's type takes, of the right kind", () => {
+	it("keeps only the options the widget's type takes, of the right kind", () => {
 		const [tracks, recent, artists, playlist, clock] = sanitizeOverview([
 			w("top-tracks", "top-tracks", { options: { range: "long_term", rows: 10, playlistId: "abc" } }),
 			w("recent", "recent", { options: { range: "long_term", rows: 7 } }),
@@ -137,6 +137,9 @@ describe("the Overview's widgets", () => {
 			w("listening-clock", "listening-clock", { width: "wide", options: "all" }),
 		]);
 		expect(widgetOptions(tracks)).toEqual({ range: "long_term", rows: 10 });
+		// As the store loads: nothing else is kept, so nothing else is written back.
+		expect(tracks.options).toEqual({ range: "long_term", rows: 10 });
+		expect(recent.options).toEqual({});
 		expect(widgetOptions(recent)).toEqual({});
 		expect(widgetOptions(artists)).toEqual({});
 		expect(widgetOptions(playlist)).toEqual({
@@ -341,6 +344,33 @@ describe("the store", () => {
 		expect(s.songs).toEqual({ density: "compact" });
 		// Kept as stored ("x"), and read as nothing saved.
 		expect(sanitizeLayout(s).cards).toEqual({});
+	});
+
+	it('drops what it couldn\'t write back, and a "__proto__" key, so later changes still save, as stored', async () => {
+		const deep = "[".repeat(6_000) + "]".repeat(6_000);
+		useLayout.setState(useLayout.getInitialState(), true);
+		localStorage.setItem(
+			"ss.layout",
+			`{"state":{"__proto__":{"start":{"kind":"page","path":"/library"},"nav":{"hidden":["/top"]}},` +
+				`"sections":${deep},"cards":{"library":{"view":"list"},"junk":"${"x".repeat(30_000)}"},` +
+				`"overview":[{"id":"recent","type":"recent","options":{"rows":10,"deep":${deep}}},` +
+				`{"id":"top-tracks","type":"top-tracks","options":{"rows":10,"__proto__":{"range":"long_term"}}}],` +
+				`"songs":{"density":"compact"},"future":{"part":[1,2,3]}},"version":1}`,
+		);
+		await useLayout.persist.rehydrate();
+		const s = useLayout.getState();
+		expect(s.sections).toBeUndefined();
+		expect(s.cards).toBeUndefined();
+		expect(s.overview.map((x) => x.options)).toEqual([{ rows: 10 }, { rows: 10 }]);
+		// A newer version's part, and parts that fit, are kept as they were.
+		expect(s).toMatchObject({ songs: { density: "compact" }, future: { part: [1, 2, 3] } });
+		// A change saves, and nothing the "__proto__" held becomes part of the layout.
+		setOverviewWidgets([...s.overview].reverse());
+		const saved = JSON.parse(localStorage.getItem("ss.layout")!) as { state: Record<string, unknown> };
+		expect(Object.keys(saved.state).sort()).toEqual(["future", "overview", "songs"]);
+		expect(sanitizeStart(useLayout.getState().start)).toEqual(HOME);
+		expect(sanitizeNav(useLayout.getState().nav).hidden).toEqual([]);
+		expect(Object.getPrototypeOf(useLayout.getState())).toBe(Object.prototype);
 	});
 
 	it("takes a layout saved by another version (newer or older) rather than dropping it", async () => {

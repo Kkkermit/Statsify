@@ -1,15 +1,20 @@
 /**
  * Switching versions in the browser build (and what every build reads at start-up): the current
  * code started on what each release kept in localStorage (`releases.testdata.ts`) resets nothing,
- * and a persisted store keeps its data whatever version wrote it, older or newer.
+ * and a persisted store keeps its data whatever version wrote it, older or newer. That holds for
+ * 1.4.0's own keys too, after an older release ran beside them: it leaves them as they are.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	CLIENT_ID,
+	COLORS,
+	LAYOUT,
+	newStorage,
 	RANKINGS,
 	RELEASES,
 	releaseOffsets,
 	releaseResume,
+	releasesSeen,
 	releaseSorts,
 	releaseStorage,
 	releaseTokens,
@@ -35,12 +40,17 @@ async function startApp() {
 		import("./webStorage"),
 	]);
 	// The other persisted stores, which register themselves as they load.
-	await Promise.all([
+	const [, , , , , layout, colors, pageOptions, seen] = await Promise.all([
 		import("../library/shelf"),
 		import("../lyrics/offsets"),
 		import("../player/resume"),
 		import("../settings/playlistPrefs"),
 		import("../components/history/Rankings"),
+		import("../settings/layout"),
+		import("../settings/colors"),
+		// What reads the layout's other parts (checked as they're read), and New releases' last look.
+		import("../settings/pageOptions"),
+		import("../releases/seen"),
 	]);
 	const stores = storage.persistedStoresForTests() as unknown as StoreLike[];
 	const store = (name: string) => {
@@ -48,8 +58,24 @@ async function startApp() {
 		if (!found) throw new Error(`no store ${name}`);
 		return found;
 	};
-	return { auth, settings, storage, webStorage, stores, store, state: (name: string) => store(name).getState() };
+	return {
+		auth,
+		settings,
+		storage,
+		webStorage,
+		layout,
+		colors,
+		pageOptions,
+		seen,
+		stores,
+		store,
+		state: (name: string) => store(name).getState(),
+	};
 }
+
+/** The layout as the app reads it: every part checked, as the pages that show it check it. */
+const readLayout = (app: Awaited<ReturnType<typeof startApp>>) =>
+	app.pageOptions.sanitizeLayout(app.layout.useLayout.getState());
 
 function seed(values: Record<string, string>) {
 	for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
@@ -102,6 +128,9 @@ describe("the persisted stores", () => {
 			check: (s) => expect({ songs: s.songs, last: s.last }).toEqual(releaseResume(NOW)),
 		},
 		"ss.streams-rankings": { stored: RANKINGS, check: (s) => expect({ kind: s.kind, sort: s.sort }).toEqual(RANKINGS) },
+		// Every part of the layout, as stored: the parts other than the Overview are checked where they're read.
+		"ss.layout": { stored: LAYOUT, check: (s) => expect(JSON.parse(JSON.stringify(s))).toEqual(LAYOUT) },
+		"ss.colors": { stored: COLORS, check: (s) => expect(s).toMatchObject(COLORS) },
 	};
 
 	for (const [name, { stored, check }] of Object.entries(STATES)) {
@@ -166,6 +195,31 @@ describe("starting the current version on what each release kept", () => {
 		});
 	}
 
+	for (const release of RELEASES) {
+		it(`${release} run after this version: this version's layout, colours and New releases' last look are as it left them`, async () => {
+			// The older release ran beside 1.4.0's keys: it neither reads nor writes them.
+			seed({ ...releaseStorage(release, NOW), ...newStorage(NOW) });
+			const before = snapshot();
+			const app = await startApp();
+			expect(app.auth.useAuth.getState().status).toBe("signed-in");
+			expect(app.settings.useSettings.getState()).toMatchObject(SETTINGS);
+			expect(readLayout(app)).toEqual(LAYOUT);
+			expect(app.colors.useColors.getState()).toMatchObject(COLORS);
+			expect(app.seen.seenAt("user:me")).toBe(releasesSeen(NOW)["user:me"]);
+			expect(snapshot()).toEqual(before);
+		});
+	}
+
+	it("this version's keys missing (an older release's storage) are its defaults, and nothing is written for them", async () => {
+		seed(releaseStorage("v1.3.0", NOW));
+		const app = await startApp();
+		expect(readLayout(app)).toEqual(app.pageOptions.sanitizeLayout(undefined));
+		expect(app.layout.useLayout.getState().overview).toEqual(app.layout.defaultOverview());
+		expect(app.colors.useColors.getState()).toMatchObject(app.colors.DEFAULT_COLORS);
+		expect(app.seen.seenAt("user:me")).toBeUndefined();
+		for (const key of ["ss.layout", "ss.colors", "ss.releases-seen"]) expect(localStorage.getItem(key), key).toBeNull();
+	});
+
 	it("the demo stays the demo, with its own pins", async () => {
 		seed({ ...releaseStorage("v1.0.0", NOW), "ss.demo": "true" });
 		const app = await startApp();
@@ -203,6 +257,11 @@ describe("names from storage", () => {
 		);
 		localStorage.setItem("ss.lyrics-offsets", `{"state":{"byTrack":${proto('{"ms":300}')}{"ms":300}}},"version":1}`);
 		localStorage.setItem(
+			"ss.layout",
+			`{"state":{"__proto__":{"start":{"kind":"page","path":"/library"}},"overview":[{"__proto__":{"type":"pinned"},"id":"recent","type":"recent","options":{"__proto__":{"rows":10}}}]},"version":1}`,
+		);
+		localStorage.setItem("ss.colors", `{"state":{"__proto__":{"tint":"choice"},"chartFrom":"choice"},"version":1}`);
+		localStorage.setItem(
 			"ss.playlist-sort",
 			`{"state":{"byId":${proto('{"sort":"title","desc":true}')}{"sort":"title","desc":true}}},"version":1}`,
 		);
@@ -219,6 +278,12 @@ describe("names from storage", () => {
 			expect(Object.keys(table)).toEqual(["ok"]);
 		}
 		expect(shelf.ok.labels.ok).toEqual({ name: "Kept", image: undefined });
+		// Nothing a "__proto__" holds is read as the layout's or the colours'.
+		const layout = readLayout(app);
+		expect(layout.start).toEqual({ kind: "page", path: "/" });
+		expect(layout.overview.map((w) => [w.type, app.layout.record(w.options)?.rows])).toEqual([["recent", undefined]]);
+		expect(app.colors.useColors.getState()).toMatchObject({ tint: "off", chartFrom: "choice" });
+		for (const key of ["start", "type", "rows", "tint"]) expect(key in Object.prototype, key).toBe(false);
 	});
 });
 
