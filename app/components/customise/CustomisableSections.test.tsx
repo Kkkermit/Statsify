@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLayout } from "../../settings/layout";
 import { renderWithProviders } from "../testUtils";
-import { setSections } from "../../settings/pageOptions";
+import { useToasts } from "../../lib/notify";
+import { sanitizeSections, setSections } from "../../settings/pageOptions";
 import { CustomisableSections, type SectionDef } from "./CustomisableSections";
 import { endCustomise, loadCustomise, startCustomise } from "./customiseStore";
 import { leave, moveAmong } from "./editing";
@@ -88,6 +89,24 @@ describe("<CustomisableSections />", () => {
 		act(() => leave(true));
 		expect(shown()).toEqual(["Charts", "Records", "Habits"]);
 		expect(useLayout.getState().sections).toBeUndefined();
+	});
+});
+
+describe("Reset to default", () => {
+	it("pressed twice, still undoes to the layout there was", async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<CustomisableSections page="insights" sections={ON_PAGE} defaults={DEFAULTS} />, {
+			route: "/insights",
+		});
+		await customise();
+		await user.click(screen.getByRole("button", { name: "Options for Habits" }));
+		await user.click(screen.getByRole("menuitem", { name: "Hide" }));
+		await user.dblClick(screen.getByRole("button", { name: "Reset to default" }));
+		expect(sanitizeSections(useLayout.getState().sections).insights).toBeUndefined();
+		const undos = useToasts.getState().toasts.filter((t) => t.action?.label === "Undo");
+		expect(undos).toHaveLength(1);
+		act(() => undos[0].action?.run());
+		expect(sanitizeSections(useLayout.getState().sections).insights?.hidden).toEqual(["habits"]);
 	});
 });
 

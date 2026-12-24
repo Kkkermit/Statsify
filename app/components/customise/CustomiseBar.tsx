@@ -3,12 +3,12 @@ import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react
 import { isTypingTarget } from "../../lib/hooks";
 import { announce, toast } from "../../lib/notify";
 import { defaultOverview, setOverviewWidgets, useLayout } from "../../settings/layout";
-import { setSections } from "../../settings/pageOptions";
+import { sanitizeSections, setSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
 import { ALT_KEY_NAME } from "../ui/tips";
 import { useAuth } from "../../spotify/auth";
 import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
-import { CUSTOMISE_NAMES, leave, takePart } from "./editing";
+import { CUSTOMISE_NAMES, leave, noteLayout, offerUndo } from "./editing";
 import { reorderActive } from "./reorder";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -24,12 +24,17 @@ function finish(cancel: boolean) {
 
 /** Reset the page's layout to the default, with Undo in the toast. */
 function reset(page: CustomisePage) {
-	const before = takePart(page);
+	const putBack = noteLayout(page);
+	const name = capital(CUSTOMISE_NAMES[page]);
+	const isDefault =
+		page === "overview"
+			? JSON.stringify(useLayout.getState().overview) === JSON.stringify(defaultOverview())
+			: !sanitizeSections(useLayout.getState().sections)[page];
+	// Pressed twice, say: an Undo here would put back the default, in place of the first press's.
+	if (isDefault) return void toast(`${name}: already the default layout`);
 	if (page === "overview") setOverviewWidgets(defaultOverview());
 	else setSections(page, null);
-	toast(`${capital(CUSTOMISE_NAMES[page])} reset to default`, {
-		action: { label: "Undo", run: () => useLayout.setState(before) },
-	});
+	offerUndo(`${name} reset to default`, putBack);
 }
 
 /**

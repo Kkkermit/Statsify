@@ -8,23 +8,20 @@ import { create } from "zustand";
 import { couldNotOpen } from "../../lib/onDemand";
 import { once } from "../../routes";
 import { loadReorder } from "./useReorder";
-import type { LayoutState, SectionsPage } from "../../settings/layout";
+import type { SectionsPage } from "../../settings/layout";
 
 export type CustomisePage = "overview" | SectionsPage;
-
-/** The part of the layout customise mode changes on a page: the Overview's widgets, or the pages' sections. */
-export type LayoutPart = Pick<LayoutState, "overview"> | Pick<LayoutState, "sections">;
 
 interface CustomiseState {
 	/** The page being customised, or null. */
 	page: CustomisePage | null;
 	/** Where it began: going anywhere else ends it. */
 	path: string;
-	/** The page's layout when it began, for Cancel. */
-	before: LayoutPart | null;
+	/** Puts the page's layout back as it was when it began, for Cancel. */
+	putBack: (() => void) | null;
 }
 
-export const useCustomise = create<CustomiseState>()(() => ({ page: null, path: "", before: null }));
+export const useCustomise = create<CustomiseState>()(() => ({ page: null, path: "", putBack: null }));
 
 /** Whether this page is being customised. */
 export const useCustomising = (page: CustomisePage): boolean => useCustomise((s) => s.page === page);
@@ -53,4 +50,4 @@ export function startCustomise(page: CustomisePage, path: string): void {
 }
 
 /** Leave customise mode, keeping the changes (Cancel, which puts them back, is the bar's). */
-export const endCustomise = (): void => useCustomise.setState({ page: null, before: null });
+export const endCustomise = (): void => useCustomise.setState({ page: null, putBack: null });
