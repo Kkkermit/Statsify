@@ -1,5 +1,5 @@
 import { CircleCheck, CircleMinus, Download, ExternalLink, FileArchive, LoaderCircle, RefreshCw, ShieldCheck, Trash2, Upload } from "lucide-react";
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { SaveStatus } from "../components/history/SaveStatus";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { Badge } from "../components/ui/Controls";
@@ -10,9 +10,9 @@ import { toDateInput } from "../analytics/streams";
 import { downloadCsv, toCsv } from "../history/csv";
 import { FLAG, hasListening, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
 import { datasetBytes } from "../history/storage";
-import type { FileResult } from "../history/parse";
+import { forgetImport, refuseImport, startImport, useImportJob, watchImport } from "../history/importJob";
 import { kindLabel, sourceSummary } from "../history/parse";
-import { cancelImport, importFiles, useHistory, type ImportProgress } from "../history/store";
+import { cancelImport, useHistory } from "../history/store";
 import { cn } from "../lib/cn";
 import { SPOTIFY_DATA_REQUEST_URL } from "../lib/env";
 import { errorMessage } from "../lib/errors";
@@ -34,47 +34,27 @@ export default function Import() {
 	// servers failing): the connection is fine then, and checking it wouldn't help.
 	const refused = me.error instanceof SpotifyError && me.error.code !== "network" ? errorMessage(me.error) : null;
 	const [dragging, setDragging] = useState(false);
-	const [progress, setProgress] = useState<ImportProgress | null>(null);
-	const [busy, setBusy] = useState(false);
-	const [results, setResults] = useState<FileResult[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const job = useImportJob();
+	const busy = job.phase !== "idle" && job.owner === owner;
+	const { progress } = job;
+	// What an import into another account did is none of this one's business.
+	const results = job.owner === owner ? job.results : null;
+	const error = job.owner === owner || job.owner === null ? job.error : null;
+	useEffect(watchImport, []);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	const busyRef = useRef(false);
-	const run = async (files: File[]) => {
-		// One import at a time: a second drop while busy is ignored.
-		if (!files.length || busyRef.current) return;
-		if (!owner) {
-			// Dropped before Spotify said who is signed in (Choose files waits for it; a drop can't).
-			setError("Statsify can't tell yet which account to add this to: Spotify hasn't said who you are. Check your connection, then try again.");
-			return;
-		}
-		busyRef.current = true;
-		setBusy(true);
-		setError(null);
-		setResults(null);
-		try {
-			const { results: res, dataset: ds } = await importFiles(files, owner, setProgress);
-			setResults(res);
-			const added = res.reduce((n, r) => n + r.added, 0);
-			toast(added ? `Imported ${pluralize(added, "play")}` : "No new plays found", { tone: added ? "success" : "info", description: `${pluralize(ds.ts.length, "play")} in your history` });
-		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
-			if (message === "Import cancelled.") toast("Import cancelled", { description: "Your history wasn't changed." });
-			else setError(message);
-		} finally {
-			busyRef.current = false;
-			setBusy(false);
-			setProgress(null);
-		}
+	const run = (files: File[]) => {
+		if (!files.length) return;
+		if (owner) void startImport(files, owner);
+		// Dropped before Spotify said who is signed in (Choose files waits for it; a drop can't).
+		else refuseImport("Statsify can't tell yet which account to add this to: Spotify hasn't said who you are. Check your connection, then try again.");
 	};
 
 	const onDrop = (e: DragEvent) => {
 		e.preventDefault();
 		setDragging(false);
-		if (busy) return;
-		void run(Array.from(e.dataTransfer.files));
+		run(Array.from(e.dataTransfer.files));
 	};
 
 	const first = dataset?.ts.length ? dataset.ts[0] : null;
@@ -113,14 +93,15 @@ export default function Import() {
 						</span>
 						{busy ? (
 							<div role="status" aria-live="polite" className="w-full max-w-sm">
-								<p className="font-bold">Reading your history…</p>
+								<p className="font-bold">{job.phase === "saving" ? "Saving your history…" : "Reading your history…"}</p>
 								<p className="mt-1 truncate text-sm text-muted">
-									{progress ? `${progress.file} (${progress.index + 1} of ${progress.count}) · ${pluralize(progress.plays, "play")} so far` : "Preparing…"}
+									{job.phase === "saving" ? "Every file has been read." : progress ? `${progress.file} (${progress.index + 1} of ${progress.count}) · ${pluralize(progress.plays, "play")} so far` : "Preparing…"}
 								</p>
 								<div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3">
 									<div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress ? ((progress.index + 1) / progress.count) * 100 : 5}%` }} />
 								</div>
-								<Button variant="ghost" size="sm" className="mt-4" onClick={cancelImport}>
+								{/* Once it's being saved there's nothing left to cancel; the space stays, so nothing jumps. */}
+								<Button variant="ghost" size="sm" className={cn("mt-4", job.phase === "saving" && "invisible")} onClick={cancelImport}>
 									Cancel import
 								</Button>
 							</div>
@@ -166,7 +147,7 @@ export default function Import() {
 									tabIndex={-1}
 									aria-hidden
 									onChange={(e) => {
-										void run(Array.from(e.target.files ?? []));
+										run(Array.from(e.target.files ?? []));
 										e.target.value = "";
 									}}
 								/>
@@ -320,7 +301,11 @@ export default function Import() {
 						icon={<Trash2 aria-hidden className="size-4" />}
 						onClick={() => {
 							void clear().then(
-								() => toast("History deleted", { tone: "success" }),
+								() => {
+									// "Import complete" would speak of plays that are gone.
+									forgetImport();
+									toast("History deleted", { tone: "success" });
+								},
 								(err: unknown) => toast("Couldn't delete your history", { tone: "error", description: err instanceof Error ? err.message : String(err) }),
 							);
 							setConfirmDelete(false);

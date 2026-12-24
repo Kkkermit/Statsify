@@ -340,8 +340,11 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   at a time with size caps (zip-bomb safe) and count caps (a zip's directory can claim billions of
   entries; `LIMITS` in `parse.ts`), type-checked field by field, de-duplicated against existing
   plays (an exported play replaces the recorded one, and an extended-history play the same play
-  from Account data, whichever was imported first; one import reads extended files first). One
-  unreadable file never stops the others.
+  from Account data, whichever was imported first; one import reads extended files first). A song
+  played again is never taken for a duplicate: two extended-history plays are the same only if they
+  ended in the same second, two from Account data if the minute and the time played agree. One
+  unreadable file never stops the others. The import and what it did live in `history/importJob.ts`,
+  not in the page, so it goes on (and says how it ended) while other pages are open.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change.
