@@ -242,6 +242,46 @@ test.describe("customise mode", () => {
 		await expect(bar(page)).toBeVisible();
 	});
 
+	test("on a page scrolled down, a widget dragged up passes only what the pointer passes", async ({ page }) => {
+		await page.addInitScript(() => {
+			const overview = ["now-playing", "top-tracks", "quick-links", "pinned", "recent"].map((type) => ({
+				id: type,
+				type,
+				width: "full",
+				options: {},
+			}));
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview }, version: 1 }));
+		});
+		await openOverview(page);
+		await expect(page.getByRole("table", { name: "Recently played" }).getByRole("row").first()).toBeVisible();
+		await customise(page);
+		const frame = (name: string) =>
+			widgets(page)
+				.locator(":scope > li")
+				.filter({ has: page.locator("[data-drag-handle]", { hasText: name }) });
+		const main = page.getByRole("main");
+		// Pinned in the middle of the window, far from the edges that scroll.
+		await frame("Pinned").evaluate((el) => el.scrollIntoView({ block: "center" }));
+		const grip = await box(frame("Recently played").locator("[data-drag-handle]"));
+		const pinned = await box(frame("Pinned"));
+		const top = await main.evaluate((el) => el.scrollTop);
+		expect(top).toBeGreaterThan(200);
+		await page.mouse.move(grip.x + 60, grip.y + grip.height / 2);
+		await page.mouse.down();
+		// Just past Pinned's middle, then held there with a hand's small movements.
+		const y = pinned.y + pinned.height / 2 - 12;
+		await page.mouse.move(grip.x + 60, y, { steps: 12 });
+		for (let i = 0; i < 6; i++) {
+			await page.mouse.move(grip.x + 60 + (i % 2), y);
+			await page.waitForTimeout(30);
+		}
+		await page.mouse.up();
+		expect(await frames(page)).toEqual(["Now playing", "Top tracks", "Quick links", "Recently played", "Pinned"]);
+		// The page didn't run off under the pointer either (a few pixels at most, as the header may
+		// start near the window's edge, which scrolls).
+		expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThan(50);
+	});
+
 	test("removing and adding widgets, and Reset to default, each with Undo", async ({ page }) => {
 		await openOverview(page);
 		await customise(page);

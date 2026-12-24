@@ -13,6 +13,8 @@ import type { Press, Reorder } from "./useReorder";
 const THRESHOLD_PX = 6;
 /** Closer than this to the top or bottom of the box that scrolls, a drag scrolls it. */
 const EDGE_PX = 40;
+/** How far back the pointer must come before a drag undoes the move it just made. */
+const BACK_PX = 12;
 
 let dragging = 0;
 /** Whether an item is being dragged right now: Esc then cancels the drag, and nothing else. */
@@ -32,7 +34,7 @@ const items = (list: HTMLElement | null) => Array.from(list?.children ?? []) as 
 const itemFor = (list: HTMLElement | null, key: string) => items(list).find((el) => el.dataset.reorderKey === key);
 
 /** The box that scrolls the list: a drag near its edge scrolls it. */
-function scroller(el: Element | null): Element | null {
+function scroller(el: Element | null): HTMLElement | null {
 	for (let node = el?.parentElement; node; node = node.parentElement)
 		if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
 	return null;
@@ -116,8 +118,11 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 	const done = new AbortController();
 	let point = { x, y };
 	let active = false;
-	let box: Element | null = null;
+	let box: HTMLElement | null = null;
 	let frame = 0;
+	/** Which way the item last went (1: later, -1: earlier), and the furthest the pointer has been that way since. */
+	let way = 0;
+	let far = { x, y };
 
 	const follow = () => {
 		const els = items(r.listRef.current);
@@ -129,7 +134,18 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 			point.y,
 			axis === "grid",
 		);
-		if (from >= 0 && to !== from) place(r, key, from, to);
+		// Half-width items pair up anew with every move, and in some spots the new rows put the pointer
+		// where the item had just left: it would jump to and fro as long as the pointer stayed there. So
+		// it only goes back once the pointer does (in the page: scrolling counts).
+		const at = { x: point.x, y: point.y + (box?.scrollTop ?? 0) };
+		const furthest = way < 0 ? Math.min : Math.max;
+		far = { x: furthest(far.x, at.x), y: furthest(far.y, at.y) };
+		if (from < 0 || to === from) return;
+		const next = Math.sign(to - from);
+		if (next === -way && Math.abs(far.x - at.x) < BACK_PX && Math.abs(far.y - at.y) < BACK_PX) return;
+		way = next;
+		far = at;
+		place(r, key, from, to);
 	};
 	// Held near the top or bottom of the box that scrolls, the list scrolls, and the item follows.
 	const edgeScroll = () => {
@@ -147,6 +163,7 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 		cancelAnimationFrame(frame);
 		if (active) dragging--;
 		active = false;
+		if (box) box.style.overflowAnchor = "";
 		document.body.style.cursor = "";
 		r.setDragging(null);
 	};
@@ -180,6 +197,10 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 				active = true;
 				dragging++;
 				box = scroller(r.listRef.current);
+				// Chromium's scroll anchoring keeps what's on screen still as items change places above it. In
+				// a drag it would scroll the page back by the height of each neighbour passed: the item would
+				// never come nearer the pointer, so one nudge up sent it past every widget to the page's top.
+				if (box) box.style.overflowAnchor = "none";
 				r.setDragging(key);
 				document.body.style.cursor = "grabbing";
 			}

@@ -148,6 +148,29 @@ describe("useReorder: dragging", () => {
 		await waitFor(() => expect(said()).toBe("Moved A to position 3 of 3"));
 	});
 
+	it("stays put where the rows made by a move ask for the move back, until the pointer comes back", async () => {
+		render(<List grid />);
+		// B's middle is above the pointer while A is before it, and below it once A has moved after it
+		// (its row has grown with A gone from it).
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+			const moved = order()[0] === "b";
+			const [top, height] = { a: moved ? [140, 40] : [0, 40], b: moved ? [0, 140] : [40, 40], c: [180, 40] }[
+				this.dataset.reorderKey ?? "c"
+			] ?? [0, 0];
+			return { top, bottom: top + height, left: 0, right: 200, width: 200, height } as DOMRect;
+		});
+		await press(screen.getByRole("link", { name: "a" }), 20);
+		await moveTo(65);
+		expect(order()).toEqual(["b", "a", "c"]);
+		for (const y of [66, 65, 64, 65, 66]) {
+			await moveTo(y);
+			expect(order()).toEqual(["b", "a", "c"]);
+		}
+		await moveTo(50);
+		expect(order()).toEqual(["a", "b", "c"]);
+		await release();
+	});
+
 	it("puts the item back where it started on Esc, and keeps Esc from anything else", async () => {
 		render(<List />);
 		layOut();
