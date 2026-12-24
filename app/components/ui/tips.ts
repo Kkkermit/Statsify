@@ -29,6 +29,13 @@ export const MOD_KEY = IS_MAC ? "Meta" : "Control";
 /** What the Alt key is called in words: a Mac's keyboard says Option (the same key, `altKey`). */
 export const ALT_KEY_NAME = IS_MAC ? "Option" : "Alt";
 
+/**
+ * Sent on the window by code that moves a control without the page scrolling (an item put in
+ * another order): the tooltip showing for it follows it, rather than staying where it was and
+ * covering it.
+ */
+export const TIP_FOLLOW = "ss:tip-follow";
+
 /** Modifiers that make a shortcut more than a single key press (Shift doesn't: "?" is Shift + /). */
 const MODIFIERS = new Set(["Control", "Alt", "Meta"]);
 

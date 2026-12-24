@@ -61,6 +61,13 @@ export function Dialog({
 			onClose={() => {
 				if (!ref.current?.open) onClose();
 			}}
+			// Esc: the browser would close the dialog at once but report it a moment later, and a key
+			// pressed in between (Enter on the control that opened it) would find it still open in the
+			// app and open nothing. The app closes it instead, so its state follows the press.
+			onCancel={(e) => {
+				e.preventDefault();
+				onClose();
+			}}
 			onPointerDown={(e) => {
 				pressedBackdrop.current = e.target === ref.current;
 			}}

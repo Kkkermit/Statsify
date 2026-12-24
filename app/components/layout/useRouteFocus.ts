@@ -14,7 +14,7 @@ function isTextField(el: Element | null): boolean {
 
 /**
  * On navigation: scroll to the top and move focus to the page heading, which screen readers
- * read out. A page that puts focus in a text field itself (Search) keeps it there, and so does a
+ * read out (or, for a page opened in customise mode, its customise bar's heading). A page that puts focus in a text field itself (Search) keeps it there, and so does a
  * text field outside the page (the top bar's search, focused while a slow page arrives); the page
  * is announced instead.
  */
@@ -30,7 +30,12 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 		const id = window.setTimeout(() => {
 			const active = document.activeElement;
 			const typing = (isTypingTarget(active) && Boolean(scrollRef.current?.contains(active))) || isTextField(active);
-			const heading = typing ? null : document.querySelector<HTMLElement>("[data-page-heading]");
+			// A page opened in customise mode (Settings › Layout's "Customise Overview") has its
+			// customise bar take focus as it appears; its heading stays the place to be, not the page's.
+			const heading = typing
+				? null
+				: (document.querySelector<HTMLElement>("[data-customise-bar] h2") ??
+					document.querySelector<HTMLElement>("[data-page-heading]"));
 			heading?.focus({ preventScroll: true });
 			// Screen readers read the heading as it takes focus; announcing the page as well would
 			// say it twice. The announcement is for when focus stays put (a text field, no heading).

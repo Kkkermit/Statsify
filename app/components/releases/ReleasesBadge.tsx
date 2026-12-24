@@ -13,7 +13,11 @@ export function ReleasesBadge({ compact }: { compact: boolean }) {
 		<>
 			<span className="sr-only">, {unseen > 9 ? "more than 9" : unseen} new</span>
 			{compact ? (
-				<span aria-hidden className="absolute top-2 right-2 size-2 rounded-full bg-accent ring-2 ring-surface" />
+				// In a contrast theme a background is painted over in the Canvas colour: the dot keeps the text colour.
+				<span
+					aria-hidden
+					className="absolute top-2 right-2 size-2 rounded-full bg-accent ring-2 ring-surface forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none"
+				/>
 			) : (
 				<span
 					aria-hidden

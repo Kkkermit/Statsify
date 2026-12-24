@@ -14,6 +14,7 @@ import { hasImportedHistory } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { greeting } from "../lib/format";
 import { useDailyNow, useNow } from "../lib/hooks";
+import { announce } from "../lib/notify";
 import {
 	defaultOverview,
 	overviewRows,
@@ -98,7 +99,12 @@ export default function Overview() {
 						variant="outline"
 						size="sm"
 						icon={<RotateCcw aria-hidden className="size-4" />}
-						onClick={() => setOverviewWidgets(defaultOverview())}
+						onClick={() => {
+							setOverviewWidgets(defaultOverview());
+							// The button goes with the empty page: focus goes to the page's heading rather than being lost.
+							requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-page-heading]")?.focus());
+							announce("Overview restored to default");
+						}}
 					>
 						Restore default
 					</Button>

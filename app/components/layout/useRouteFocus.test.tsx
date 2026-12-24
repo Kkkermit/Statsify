@@ -13,6 +13,7 @@ function Shell() {
 			<nav>
 				<Link to="/plain">Plain page</Link>
 				<Link to="/search">Search page</Link>
+				<Link to="/customising">Customise a page</Link>
 				<input aria-label="Search everything" />
 				<input type="range" aria-label="Volume" />
 			</nav>
@@ -21,6 +22,7 @@ function Shell() {
 					<Route path="/" element={<h1>Home</h1>} />
 					<Route path="/plain" element={<Heading text="Plain" />} />
 					<Route path="/search" element={<SearchLike />} />
+					<Route path="/customising" element={<CustomisingLike />} />
 				</Routes>
 			</main>
 		</>
@@ -43,6 +45,22 @@ function SearchLike() {
 		<>
 			<Heading text="Search" />
 			<input ref={input} aria-label="Query" />
+		</>
+	);
+}
+
+/** Like a page opened in customise mode: its customise bar focuses its own heading as it appears. */
+function CustomisingLike() {
+	const bar = useRef<HTMLHeadingElement>(null);
+	useEffect(() => bar.current?.focus(), []);
+	return (
+		<>
+			<Heading text="Overview" />
+			<section data-customise-bar>
+				<h2 ref={bar} tabIndex={-1}>
+					Customising Overview
+				</h2>
+			</section>
 		</>
 	);
 }
@@ -96,6 +114,17 @@ describe("useRouteFocus", () => {
 		fireEvent.click(screen.getByRole("link", { name: "Plain page" }));
 		act(() => vi.advanceTimersByTime(200));
 		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
+	});
+
+	it("leaves focus on the customise bar of a page opened in customise mode", () => {
+		render(
+			<MemoryRouter>
+				<Shell />
+			</MemoryRouter>,
+		);
+		fireEvent.click(screen.getByRole("link", { name: "Customise a page" }));
+		act(() => vi.advanceTimersByTime(200));
+		expect(screen.getByRole("heading", { name: "Customising Overview" })).toHaveFocus();
 	});
 
 	it("announces the page only when focus doesn't move to its heading, so it's never said twice", () => {

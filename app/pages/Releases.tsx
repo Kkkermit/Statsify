@@ -185,8 +185,13 @@ export default function Releases() {
 							variant="outline"
 							size="sm"
 							icon={<RefreshCw aria-hidden className="size-4" />}
-							disabled={!account || checking}
-							onClick={() => void checkNow()}
+							disabled={!account}
+							// Not `disabled` while checking: that would throw keyboard focus off the button.
+							aria-disabled={checking || undefined}
+							className="aria-disabled:cursor-wait aria-disabled:opacity-50"
+							onClick={() => {
+								if (!checking) void checkNow();
+							}}
 						>
 							{checking ? "Checking…" : "Check now"}
 						</Button>

@@ -24,6 +24,18 @@ describe("<Dialog />", () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
+	it("says it's closing as Esc is pressed, not a moment later when the browser reports it", () => {
+		const onClose = vi.fn();
+		render(<Example onClose={onClose} />);
+		const dialog = screen.getByRole("dialog", { name: "New folder" });
+		// Esc: the browser sends cancel, then closes the dialog and reports the close later.
+		const cancel = new Event("cancel", { cancelable: true });
+		fireEvent(dialog, cancel);
+		expect(onClose).toHaveBeenCalledTimes(1);
+		// The app closes it (its open state follows at once): the browser's own close doesn't run.
+		expect(cancel.defaultPrevented).toBe(true);
+	});
+
 	it("stays open when a press that began inside ends on the backdrop (selecting text by dragging)", () => {
 		const onClose = vi.fn();
 		render(<Example onClose={onClose} />);

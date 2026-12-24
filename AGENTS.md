@@ -760,6 +760,17 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   whatever is stored; a group with every page hidden goes. `NavItem.badge` is a component drawn
   inside the link (its words are part of the link's name), told whether the link shows only its
   icon (`compact`).
+- **Focus and announcements while customising**: entering customise mode moves focus to the bar's
+  heading, and a page opened in customise mode keeps it there (`useRouteFocus` prefers the bar's
+  heading to the page's `h1`); Done, Esc and Cancel give it back to Customise. A move (Alt + ↑ / ↓,
+  or the menu's Move items) announces the new place and scrolls the moved control into view
+  (`scrollIntoView` "nearest", which respects the bar's scroll padding); code that moves a control
+  without scrolling dispatches `TIP_FOLLOW` (`ui/tips.ts`) on `window`, so its tooltip follows it.
+  A control that removes itself (Reset sidebar, Reset tabs, Restore default) moves focus to what
+  follows it (the group's label, the page's `h1`) and announces what it did. In a `short:` window
+  the bar scrolls with the page rather than sticking, and the scroll padding applies only while it
+  sticks. Windows contrast themes (`forced-colors`) keep switches' on/off and the New releases dot
+  visible (`styles/index.css`).
 - **The start page** (`useStart`, `setStart`, `sanitizeStart` in `settings/start.ts`): a page from
   `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu and in
   the ⋯ menu of a playlist's, album's or artist's header (`ItemMenu` in
@@ -1096,7 +1107,9 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   under the dialog. A dialog's buttons go in `DialogActions` (they wrap on a 320 px phone, with
   the same space above them in every dialog); a field that should have focus when its dialog
   opens takes `data-autofocus` (React's `autoFocus` runs before the dialog opens, and opening
-  focuses Close).
+  focuses Close). Esc is taken by the dialog itself (`cancel`), which calls `onClose`: the
+  browser would close it at once but report it a moment later, and a key pressed in between would
+  find it still open in the app.
 - **Tooltips** come from one layer (`components/ui/Tooltips.tsx`, helpers in `tips.ts`) reading
   `data-tip` (never `title`). Give every icon-only or ambiguous control one; don't add one that
   only repeats a visible label. `data-tip-state` adds a toggle's state ("Repeat: off": say it
@@ -1206,7 +1219,13 @@ modules that need context are welcome.
     More sheet, and what axe can't see: focus order out of menus,
     visible focus, truncated links, radio groups, single-key shortcuts, moving pins without
     dragging, hoverable tooltips (their state, key chips, contrast in every theme, no tips left
-    behind by a tap), form errors.
+    behind by a tap), form errors. For 1.4.0: axe in every theme with a strong tint, a custom
+    chart colour and 90 % see-through on the Overview with every widget, customise mode and the
+    widget gallery, View options, New releases, Insights with a hidden section and Settings ›
+    Layout and Colours; album accents from extreme covers; focus while moving items (in sight,
+    with its tooltip), after Reset and Restore default, and when a page opens in customise mode;
+    the customise bar at 200 % zoom; the New releases badge in the link's name everywhere; the
+    releases check's notices announced; Windows contrast themes; the start page's heading.
   - `versions.spec.ts`: updating from v1.0.0 and v1.2.2 (their storage as recorded in
     `app/lib/releases.testdata.ts`), and switching to an older release and back: nothing reset,
     nobody signed out. 1.3.0 and 1.4.0 side by side (1.3.0 → 1.4.0 → 1.3.0 → 1.4.0, on the web and

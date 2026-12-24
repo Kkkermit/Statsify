@@ -7,6 +7,13 @@ import { mockSpotify } from "./mock-spotify";
  * extreme accent colours, open dialogs, menus, sheets and the full-screen player, and the
  * keyboard and pointer behaviour axe can't see (focus order and visibility, dragging alternatives,
  * single-key shortcuts, tooltips). Demo mode.
+ *
+ * From 1.4.0 (the end of the file): the Overview with every widget, customise mode, the widget
+ * gallery, View options, New releases and Settings › Layout and Colours in every theme, plain, with
+ * a strong tint and see-through; album colours from the brightest, darkest and colourless covers;
+ * the focus ring on tinted panels; moving things (focus kept and in sight, clear of the customise
+ * bar, announced, Esc, the menus and hints, nothing on touch, no motion); focus where controls go
+ * away; the New releases badge, shortcut and dates; the start page; phones and 200 % zoom.
  */
 
 const THEMES = ["midnight", "oled", "forest", "light", "contrast"] as const;
@@ -633,5 +640,953 @@ test.describe("below the fold", () => {
 		const box = (await row.boundingBox())!;
 		await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
 		await expect(page.getByRole("dialog")).toBeVisible();
+	});
+});
+
+// 1.4.0: customise mode, widgets, View options, the start page, New releases and colours.
+
+/** Every widget type on the Overview, half-width where it can be: a long page with pairs. */
+const EVERY_WIDGET = [
+	"now-playing",
+	"key-stats",
+	"top-tracks",
+	"recent",
+	"top-artists",
+	"listening-clock",
+	"new-releases",
+	"pinned",
+	"this-week",
+	"on-this-day",
+	"top-genres",
+	"top-albums",
+	"quick-links",
+];
+const HALF = new Set(["top-tracks", "recent", "new-releases", "top-genres", "top-albums"]);
+
+/** Seed the Overview with every widget (once per test, as seedDemo does the settings). Call before page.goto(). */
+async function seedEveryWidget(page: Page) {
+	await page.addInitScript(
+		([types, half]) => {
+			if (sessionStorage.getItem("widgets-seeded")) return;
+			sessionStorage.setItem("widgets-seeded", "1");
+			const overview = types.map((type) => ({
+				id: type,
+				type,
+				width: half.includes(type) ? "half" : "full",
+				options: {},
+			}));
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview }, version: 1 }));
+		},
+		[EVERY_WIDGET, [...HALF]] as const,
+	);
+}
+
+/**
+ * Record what screen readers are told: each new text of a live region (the app's announcer, the
+ * toasts, any status or alert), from the first page load. Call before page.goto().
+ */
+async function recordAnnouncements(page: Page) {
+	await page.addInitScript(() => {
+		const said: string[] = [];
+		(window as unknown as { said: string[] }).said = said;
+		const last = new WeakMap<Element, string>();
+		new MutationObserver(() => {
+			const regions = document.querySelectorAll(
+				'[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]',
+			);
+			for (const region of regions) {
+				const text = region.textContent?.trim() ?? "";
+				if (text && text !== last.get(region)) said.push(text);
+				last.set(region, text);
+			}
+		}).observe(document, { subtree: true, childList: true, characterData: true });
+	});
+}
+const announced = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+
+/**
+ * Whether the focused control can be seen: inside `<main>`'s window and below the sticky customise
+ * bar, if one is up (WCAG 2.4.11 asks that it's never hidden; a control moved out of sight is too).
+ */
+const focusInSight = (page: Page) =>
+	page.evaluate(() => {
+		const el = document.activeElement;
+		if (!el || el === document.body) return "nothing focused";
+		const r = el.getBoundingClientRect();
+		const main = document.getElementById("main")!.getBoundingClientRect();
+		const bar = document.querySelector("[data-customise-bar]")?.getBoundingClientRect();
+		// Stuck to the top, the bar covers what scrolls under it; scrolling with the page, it covers nothing.
+		const stuck = bar && getComputedStyle(document.querySelector("[data-customise-bar]")!).position === "sticky";
+		const top = stuck && bar.top <= main.top + 16 ? Math.max(main.top, bar.bottom) : main.top;
+		return r.top >= top - 1 && r.bottom <= main.bottom + 1
+			? "in sight"
+			: `out of sight (${Math.round(r.top)}..${Math.round(r.bottom)}, window ${Math.round(top)}..${Math.round(main.bottom)})`;
+	});
+
+const customiseBar = (page: Page) => page.getByRole("region", { name: /^Customising / });
+
+async function startCustomising(page: Page) {
+	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
+	await expect(customiseBar(page)).toBeVisible();
+	await expect(customiseBar(page).getByRole("heading")).toBeFocused();
+}
+
+test.describe("moving things", () => {
+	test("a moved widget's menu button stays in sight, clear of the customise bar, and its tooltip moves with it", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await seedEveryWidget(page);
+		await recordAnnouncements(page);
+		await page.goto("/");
+		await expect(page.getByRole("region", { name: "Quick links", exact: true })).toBeVisible();
+		await startCustomising(page);
+		const options = page.getByRole("button", { name: "Options for Now playing" });
+		await options.focus();
+		// Alt + ↓ moves it down the long page: focus stays on it, and it stays where it can be seen.
+		for (let i = 2; i <= 8; i++) {
+			await page.keyboard.press("Alt+ArrowDown");
+			await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe(`Moved Now playing to position ${i} of 13`);
+			await expect(options).toBeFocused();
+			await expect.poll(() => focusInSight(page)).toBe("in sight");
+		}
+		// Back up: never under the bar that sticks to the top.
+		for (let i = 0; i < 3; i++) {
+			await page.keyboard.press("Alt+ArrowUp");
+			await expect(options).toBeFocused();
+			await expect.poll(() => focusInSight(page)).toBe("in sight");
+		}
+		// From its menu, all the way down and back.
+		for (const move of ["Move to bottom", "Move to top"]) {
+			await options.click();
+			await page.getByRole("menuitem", { name: move }).click();
+			await expect(options).toBeFocused();
+			await expect.poll(() => focusInSight(page)).toBe("in sight");
+		}
+		await expect
+			.poll(() => announced(page).then((s) => s.slice(-2)))
+			.toEqual(["Moved Now playing to position 13 of 13", "Moved Now playing to position 1 of 13"]);
+
+		// In Settings, a row moved up takes its tooltip along, rather than leaving it over the button.
+		await page.goto("/settings");
+		const streams = page
+			.getByRole("list", { name: "Stats pages" })
+			.getByRole("button", { name: "Options for Streams" });
+		await streams.focus();
+		await page.keyboard.press("Shift+Tab");
+		await page.keyboard.press("Tab");
+		const tip = page.getByRole("tooltip", { includeHidden: true });
+		await expect(tip).toContainText("Options for Streams");
+		await page.keyboard.press("Alt+ArrowUp");
+		await expect(streams).toBeFocused();
+		await expect
+			.poll(async () => {
+				const [t, b] = [await tip.boundingBox(), await streams.boundingBox()];
+				// Beside the button (above or below it, pointing at it), not over it.
+				const middle = b ? b.x + b.width / 2 : 0;
+				return t && b
+					? (t.y + t.height <= b.y || t.y >= b.y + b.height) && t.x < middle && t.x + t.width > middle
+					: false;
+			})
+			.toBe(true);
+	});
+});
+
+test.describe("moving things, more", () => {
+	test("in customise mode Tab reaches every widget's menu in the order on screen, never a preview, never under the bar", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await seedEveryWidget(page);
+		await page.goto("/");
+		await expect(page.getByRole("region", { name: "Quick links", exact: true })).toBeVisible();
+		await startCustomising(page);
+		// The frames in the page's order are the frames in reading order (top to bottom, then left to
+		// right in a row of two): no CSS order or dense packing (WCAG 2.4.3).
+		const frames = page.getByRole("list", { name: "Overview widgets" }).locator(":scope > li");
+		const boxes = await frames.evaluateAll((lis) =>
+			lis.map((li) => {
+				const r = li.getBoundingClientRect();
+				return { top: Math.round(r.top), left: Math.round(r.left) };
+			}),
+		);
+		const reading = [...boxes].sort((a, b) => a.top - b.top || a.left - b.left);
+		expect(boxes).toEqual(reading);
+		expect(new Set(boxes.map((b) => b.left)).size).toBe(2);
+
+		const reached: string[] = [];
+		for (let i = 0; i < 30 && reached.length < EVERY_WIDGET.length; i++) {
+			await page.keyboard.press("Tab");
+			const now = await page.evaluate(() => {
+				const el = document.activeElement!;
+				return { name: el.getAttribute("aria-label") ?? "", inert: Boolean(el.closest("[inert]")) };
+			});
+			expect(now.inert, `${now.name} is inside a preview`).toBe(false);
+			await expect.poll(() => focusInSight(page), now.name).toBe("in sight");
+			if (now.name.startsWith("Options for ")) reached.push(now.name.slice("Options for ".length));
+		}
+		expect(reached).toEqual(await frames.locator("[data-drag-handle] > span").allTextContents());
+		// Back up with Shift+Tab: under the stuck bar never.
+		for (let i = 1; i < reached.length; i++) {
+			await page.keyboard.press("Shift+Tab");
+			await expect.poll(() => focusInSight(page)).toBe("in sight");
+		}
+		await expect(page.getByRole("button", { name: `Options for ${reached[0]}` })).toBeFocused();
+	});
+
+	test("Esc puts a dragged row back and says so, and every row has its moves in a menu and a hint", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/settings");
+		const stats = page.getByRole("list", { name: "Stats pages" });
+		const rows = stats.locator(":scope > li");
+		const order = ["Overview", "Top charts", "Streams", "Recently played", "Insights"];
+		await expect(rows).toHaveText(order);
+		// Each row: a menu with the four moves (the single-click way, WCAG 2.5.7), and a description
+		// saying how to move it.
+		for (const name of order) {
+			const menu = stats.getByRole("button", { name: `Options for ${name}` });
+			await expect(menu).toHaveAccessibleDescription(
+				"Drag to reorder, use the options menu, or press Alt with the up or down arrow.",
+			);
+			await expect(menu).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+		}
+		await stats.getByRole("button", { name: "Options for Streams" }).click();
+		await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+			"Move up",
+			"Move down",
+			"Move to top",
+			"Move to bottom",
+		]);
+		await page.keyboard.press("Escape");
+
+		const from = (await rows.nth(2).boundingBox())!;
+		const to = (await rows.nth(0).boundingBox())!;
+		await page.mouse.move(from.x + 30, from.y + from.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(to.x + 30, to.y + 4, { steps: 10 });
+		await expect(rows).toHaveText(["Streams", "Overview", "Top charts", "Recently played", "Insights"]);
+		await page.keyboard.press("Escape");
+		await page.mouse.up();
+		await expect(rows).toHaveText(order);
+		await expect
+			.poll(() => announced(page).then((s) => s.at(-1)))
+			.toBe("Move cancelled. Streams is back at position 3");
+		// Esc cancelled the drag and nothing else: still on Settings, nothing else moved.
+		await expect(page).toHaveURL(/\/settings$/);
+		await expect(page.getByRole("button", { name: "Reset sidebar" })).toHaveCount(0);
+	});
+
+	test("on a touch screen nothing drags: a swipe over a widget's header or a Settings row scrolls instead [all sizes]", async ({
+		page,
+		context,
+	}, info) => {
+		test.skip(info.project.name !== "tablet", "A touch screen with room for the sidebar editor");
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/");
+		await startCustomising(page);
+		const cdp = await context.newCDPSession(page);
+		const swipe = async (x: number, y: number) => {
+			await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+			for (let i = 1; i <= 10; i++)
+				await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + i * 30 }] });
+			await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+		};
+		const titles = page
+			.getByRole("list", { name: "Overview widgets" })
+			.locator(":scope > li [data-drag-handle] > span");
+		const before = await titles.allTextContents();
+		const header = page.locator("[data-drag-handle]").filter({ hasText: "Key stats" });
+		const h = (await header.boundingBox())!;
+		await swipe(h.x + 40, h.y + h.height / 2);
+		await page.waitForTimeout(300);
+		expect(await titles.allTextContents()).toEqual(before);
+
+		await page.goto("/settings#layout");
+		const rows = page.getByRole("list", { name: "Stats pages" }).locator(":scope > li");
+		await expect(rows.first()).toBeInViewport();
+		const was = await rows.allTextContents();
+		const r = (await rows.nth(1).boundingBox())!;
+		await swipe(r.x + 40, r.y + r.height / 2);
+		await page.waitForTimeout(300);
+		expect(await rows.allTextContents()).toEqual(was);
+		// Not even for a moment: no drag began (and none was cancelled as the page scrolled).
+		expect((await announced(page)).filter((t) => /^Move/.test(t))).toEqual([]);
+	});
+
+	test("with reduced motion nothing animates as items move, and album colours change at once", async ({ page }) => {
+		await seedDemo(page, { motion: "reduced" });
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("colours-seeded")) return;
+			sessionStorage.setItem("colours-seeded", "1");
+			localStorage.setItem("ss.colors", JSON.stringify({ state: { accentFrom: "album", tint: "album" }, version: 1 }));
+		});
+		await page.goto("/");
+		await startCustomising(page);
+		// Every animation or transition that runs from here on (spinners and shimmer, which loop, aside).
+		await page.evaluate(() => {
+			const seen: string[] = [];
+			(window as unknown as { seen: string[] }).seen = seen;
+			const watch = () => {
+				for (const a of document.getAnimations())
+					if (a.playState === "running" && a.effect?.getTiming().iterations !== Infinity) {
+						const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
+						const what =
+							a instanceof CSSTransition
+								? a.transitionProperty
+								: a instanceof CSSAnimation
+									? a.animationName
+									: "script";
+						seen.push(`${what} on ${target?.tagName.toLowerCase()}.${String(target?.className).slice(0, 40)}`);
+					}
+				requestAnimationFrame(watch);
+			};
+			watch();
+		});
+		const seen = () => page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
+		await page.getByRole("button", { name: "Options for Top artists" }).focus();
+		await page.keyboard.press("Alt+ArrowUp");
+		await page.getByRole("button", { name: "Options for Now playing" }).click();
+		await page.getByRole("menuitem", { name: "Move to bottom" }).click();
+		const header = page.locator("[data-drag-handle]").filter({ hasText: "Listening clock" });
+		const h = (await header.boundingBox())!;
+		await page.mouse.move(h.x + 40, h.y + h.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(h.x + 40, h.y - 250, { steps: 8 });
+		await page.mouse.up();
+		await customiseBar(page).getByRole("button", { name: "Done" }).click();
+		const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--accent").trim());
+		await expect.poll(accent).toMatch(/^#[0-9a-f]{6}$/);
+		const first = await accent();
+		const player = page.getByRole("region", { name: "Player" });
+		// The demo's third song has an album of its own.
+		for (let i = 0; i < 2; i++) {
+			await page.waitForTimeout(1_600);
+			await player.getByRole("button", { name: "Next", exact: true }).click();
+		}
+		await expect.poll(accent).not.toBe(first);
+		await page.waitForTimeout(300);
+		expect(await seen()).toEqual([]);
+	});
+});
+
+test.describe("New releases", () => {
+	test("the count of new releases is part of the link's name: in the sidebar, with icons only, as a phone tab and under More", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		// Last looked five days ago, New releases as the second phone tab, and the widget on the Overview
+		// (which fetches what feeds the count).
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("releases-seeded")) return;
+			sessionStorage.setItem("releases-seeded", "1");
+			localStorage.setItem("ss.releases-seen", JSON.stringify({ demo: Date.now() - 5 * 86_400_000 }));
+			const overview = [{ id: "new-releases", type: "new-releases", width: "full", options: {} }];
+			const nav = { order: [], hidden: [], tabs: ["/", "/releases", "/search", "/library"] };
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview, nav }, version: 1 }));
+		});
+		await page.goto("/");
+		await expect(
+			page.getByRole("region", { name: "New releases", exact: true }).getByRole("link").first(),
+		).toBeVisible();
+		const nav = page.getByRole("navigation", { name: "Main" });
+		await expect(nav.getByRole("link", { name: /^New releases ?, 2 new$/ })).toBeVisible();
+		// A tablet's width: icons only, a dot for the count, the same name.
+		await page.setViewportSize({ width: 820, height: 1000 });
+		await expect(nav.getByRole("link", { name: /^New releases ?, 2 new$/ })).toBeVisible();
+		// A phone: the tab says what it opens, not just "New".
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(nav.getByRole("link", { name: /^Releases ?, 2 new$/ })).toBeVisible();
+		await page.evaluate(() => {
+			const ss = JSON.parse(localStorage.getItem("ss.layout")!);
+			ss.state.nav.tabs = ["/", "/top", "/search", "/library"];
+			localStorage.setItem("ss.layout", JSON.stringify(ss));
+			window.dispatchEvent(new StorageEvent("storage", { key: "ss.layout" }));
+		});
+		await nav.getByRole("button", { name: "More", exact: true }).click();
+		await expect(
+			page.getByRole("dialog", { name: "More" }).getByRole("link", { name: /^New releases ?, 2 new$/ }),
+		).toBeVisible();
+	});
+
+	test("G then N opens it only while single-key shortcuts are on, and every date is a <time>", async ({ page }) => {
+		await seedDemo(page, { motion: "reduced" });
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("widget-seeded")) return;
+			sessionStorage.setItem("widget-seeded", "1");
+			const overview = [{ id: "new-releases", type: "new-releases", width: "full", options: {} }];
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview }, version: 1 }));
+		});
+		await page.goto("/settings");
+		const nav = page.getByRole("navigation", { name: "Main" });
+		await nav.getByRole("link", { name: /^New releases/ }).hover();
+		await expect(page.getByRole("tooltip", { includeHidden: true })).toHaveText("New releasesGthenN");
+		await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.locator("body").press("g");
+		await page.locator("body").press("n");
+		await page.waitForTimeout(300);
+		await expect(page).toHaveURL(/\/settings$/);
+		await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.locator("body").press("g");
+		await page.locator("body").press("n");
+		await expect(page.getByRole("heading", { level: 1, name: "New releases" })).toBeVisible();
+
+		// Dates as machine-readable <time>s, on cards, in the list view and in the widget alike.
+		const valid = (times: string[]) => times.every((t) => /^\d{4}-\d{2}(-\d{2})?$/.test(t));
+		const main = page.locator("#main");
+		await expect(main.locator("time")).toHaveCount(8);
+		expect(valid(await main.locator("time").evaluateAll((ts) => ts.map((t) => t.getAttribute("datetime") ?? "")))).toBe(
+			true,
+		);
+		await page.getByRole("button", { name: "View options", exact: true }).click();
+		await page.getByRole("menuitemradio", { name: "List" }).click();
+		await expect(main.locator("time")).toHaveCount(8);
+		expect(valid(await main.locator("time").evaluateAll((ts) => ts.map((t) => t.getAttribute("datetime") ?? "")))).toBe(
+			true,
+		);
+		await page.goto("/");
+		const widget = page.getByRole("region", { name: "New releases", exact: true });
+		await expect(widget.locator("time")).toHaveCount(6);
+		expect(
+			valid(await widget.locator("time").evaluateAll((ts) => ts.map((t) => t.getAttribute("datetime") ?? ""))),
+		).toBe(true);
+	});
+
+	test("a check Spotify asks to slow down says so as it happens (WCAG 4.1.3), not again on every visit", async ({
+		page,
+	}) => {
+		await mockSpotify(page, { artistCount: 3, playlistSizes: [5], releases: { status: 429, retryAfter: 120 } });
+		await recordAnnouncements(page);
+		await page.goto("/releases");
+		const notice = /^Spotify asked Statsify to slow down, so checking carries on at \d/;
+		await expect(page.locator("#main").getByText(notice)).toBeVisible({ timeout: 20_000 });
+		await expect.poll(() => announced(page).then((s) => s.filter((t) => notice.test(t)))).toHaveLength(1);
+		// Still waiting after a reload: on screen to read, but nothing new to announce.
+		await page.reload();
+		await expect(page.locator("#main").getByText(notice)).toBeVisible();
+		await page.waitForTimeout(1_000);
+		expect((await announced(page)).filter((t) => notice.test(t))).toEqual([]);
+	});
+
+	test("Check now keeps keyboard focus while it checks, and says only when it starts and when it's done", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/releases");
+		const main = page.locator("#main");
+		await expect(main.getByText(/^Checked /)).toBeVisible();
+		const check = main.getByRole("button", { name: "Check now" });
+		await check.focus();
+		await page.keyboard.press("Enter");
+		await expect
+			.poll(() => announced(page).then((s) => s.filter((t) => /check|releases|artist/i.test(t))))
+			.toEqual(["Checking for new releases", "Done: 8 releases in the last 30 days"]);
+		// Still on the button (it was out of reach while checking, not gone), ready to press again.
+		await expect(main.getByRole("button", { name: "Check now" })).toBeFocused();
+		await expect(check).not.toHaveAttribute("aria-disabled");
+	});
+});
+
+test.describe("Settings › Layout", () => {
+	test("Reset sidebar and Reset tabs go once used, and focus stays in the group rather than falling off the page", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/settings");
+		const layout = page.getByRole("region", { name: "Layout" });
+		const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim());
+
+		await layout
+			.getByRole("list", { name: "Stats pages" })
+			.getByRole("button", { name: "Options for Streams" })
+			.focus();
+		await page.keyboard.press("Alt+ArrowUp");
+		const resetSidebar = layout.getByRole("button", { name: "Reset sidebar" });
+		await resetSidebar.focus();
+		await page.keyboard.press("Enter");
+		await expect(resetSidebar).toHaveCount(0);
+		await expect.poll(focusedText).toBe("Sidebar");
+		await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe("Sidebar reset to default");
+		// Tab carries on from there, into the lists.
+		await page.keyboard.press("Tab");
+		await expect(layout.getByRole("list", { name: "Stats pages" }).getByRole("switch").first()).toBeFocused();
+
+		await layout.getByRole("combobox", { name: "First tab" }).selectOption({ label: "Streams" });
+		const resetTabs = layout.getByRole("button", { name: "Reset tabs" });
+		await resetTabs.focus();
+		await page.keyboard.press("Enter");
+		await expect(resetTabs).toHaveCount(0);
+		await expect.poll(focusedText).toBe("Phone tabs");
+		await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe("Phone tabs reset to default");
+	});
+});
+
+test.describe("customise mode", () => {
+	test("Customise Overview in Settings opens the Overview with focus on the customise bar, and says how it works", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/settings");
+		await page.getByRole("link", { name: "Customise Overview" }).click();
+		const heading = customiseBar(page).getByRole("heading", { name: "Customising Overview" });
+		await expect(heading).toBeFocused();
+		// Past the moment a new page takes focus to its own heading: it stays on the bar.
+		await page.waitForTimeout(400);
+		await expect(heading).toBeFocused();
+		expect(await announced(page)).toContain(
+			"Move a widget by dragging its header, from its options menu, or with Alt and the arrow keys. Choose Done or press Escape when you're finished.",
+		);
+	});
+
+	test("on Insights, Done, Esc and Cancel each give focus back to Customise and say what happened", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/insights");
+		const button = page.getByRole("button", { name: "Customise", exact: true });
+		for (const [leave, said] of [
+			["Done", "Insights saved"],
+			["Escape", "Insights saved"],
+			["Cancel", "Insights put back as it was"],
+		] as const) {
+			await startCustomising(page);
+			await expect(button).toHaveAttribute("aria-pressed", "true");
+			await expect
+				.poll(() => announced(page).then((s) => s.at(-1)))
+				.toBe(
+					"Move a section by dragging its header, from its options menu, or with Alt and the arrow keys. Choose Done or press Escape when you're finished.",
+				);
+			if (leave === "Escape") await page.keyboard.press("Escape");
+			else await customiseBar(page).getByRole("button", { name: leave }).click();
+			await expect(customiseBar(page)).toHaveCount(0);
+			await expect(button).toBeFocused();
+			await expect(button).toHaveAttribute("aria-pressed", "false");
+			await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe(said);
+		}
+	});
+
+	test("an empty Overview's Restore default leaves focus on the page's heading", async ({ page }) => {
+		await seedDemo(page, { motion: "reduced" });
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("empty-seeded")) return;
+			sessionStorage.setItem("empty-seeded", "1");
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview: [] }, version: 1 }));
+		});
+		await recordAnnouncements(page);
+		await page.goto("/");
+		const restore = page.getByRole("button", { name: "Restore default" });
+		await restore.focus();
+		await page.keyboard.press("Enter");
+		await expect(page.getByRole("region", { name: "Key stats" })).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+		await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe("Overview restored to default");
+	});
+});
+
+test.describe("short windows", () => {
+	test("at 200 % zoom the customise bar scrolls with the page instead of covering half of it", async ({ page }) => {
+		// A 1280 × 720 laptop screen at 200 %.
+		await page.setViewportSize({ width: 640, height: 360 });
+		await seedDemo(page, { motion: "reduced" });
+		await page.goto("/");
+		await startCustomising(page);
+		const main = page.locator("#main");
+		const padding = () => main.evaluate((el) => el.style.scrollPaddingTop);
+		expect(await padding()).toBe("");
+		// Focus moving down the page, through the bar and every widget's menu, stays in sight.
+		const last = page.getByRole("button", { name: "Options for Listening clock" });
+		for (let i = 0; i < 12 && !(await last.evaluate((el) => el === document.activeElement)); i++) {
+			await page.keyboard.press("Tab");
+			await expect.poll(() => focusInSight(page)).toBe("in sight");
+		}
+		await expect(last).toBeFocused();
+		await main.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+		await expect(customiseBar(page)).not.toBeInViewport();
+		// The same window made taller: the bar sticks again, and focus keeps below it.
+		await page.setViewportSize({ width: 640, height: 900 });
+		await expect.poll(padding).not.toBe("");
+		await main.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+		await expect(customiseBar(page)).toBeInViewport();
+	});
+});
+
+/**
+ * The focus ring (`--accent-text`) against the background and every panel, as the page has them
+ * now (tinted or not): at least 3:1 on each (WCAG 1.4.11). Customise mode's frame headers, menus
+ * and the Hidden tray are the second surface; hovered rows the third.
+ */
+async function ringStandsOut(page: Page, label: string) {
+	const { ring, surfaces } = await page.evaluate(() => {
+		const root = getComputedStyle(document.documentElement);
+		const get = (name: string) => root.getPropertyValue(name).trim();
+		return { ring: get("--accent-text"), surfaces: ["--bg", "--surface-1", "--surface-2", "--surface-3"].map(get) };
+	});
+	for (const surface of surfaces)
+		expect(await contrastOf(page, ring, surface), `${label}: focus ring ${ring} on ${surface}`).toBeGreaterThanOrEqual(
+			3,
+		);
+}
+
+/** See-through, the browser paints its own canvas behind the page; axe would assume white, so give it that colour. */
+const paintCanvas = (page: Page) => page.addStyleTag({ content: "html { background-color: Canvas !important; }" });
+
+test.describe("1.4.0 in every theme", () => {
+	for (const theme of THEMES) {
+		test(`${theme}: widgets, customise mode, View options, New releases and Settings pass axe, plain, tinted and see-through`, async ({
+			page,
+		}) => {
+			test.setTimeout(150_000);
+			const errors = trackErrors(page);
+			await seedDemo(page, { theme, motion: "reduced" });
+			await seedEveryWidget(page);
+			await page.goto("/");
+			await expect(page.getByRole("region", { name: "Quick links", exact: true })).toBeVisible();
+			// axe judges only what's on screen: a tall window puts the whole page there.
+			await page.setViewportSize({ width: 1366, height: 4200 });
+			await settled(page);
+			await noSeriousA11y(page, `${theme}: Overview with every widget`);
+
+			await startCustomising(page);
+			await noSeriousA11y(page, `${theme}: customise mode`);
+			await page.getByRole("button", { name: "Options for Top tracks" }).click();
+			await expect(page.getByRole("menu", { name: "Options for Top tracks" })).toBeVisible();
+			await noSeriousA11y(page, `${theme}: a widget's menu`);
+			await page.keyboard.press("Escape");
+			await customiseBar(page).getByRole("button", { name: "Add widget" }).click();
+			await expect(page.getByRole("dialog", { name: "Add widget" })).toBeVisible();
+			await noSeriousA11y(page, `${theme}: widget gallery`);
+			await page.keyboard.press("Escape");
+			await customiseBar(page).getByRole("button", { name: "Done" }).click();
+			await page.setViewportSize({ width: 1366, height: 768 });
+
+			for (const path of ["/top/tracks", "/library"]) {
+				await page.goto(path);
+				await page.getByRole("button", { name: "View options", exact: true }).click();
+				await expect(page.getByRole("menu", { name: "View options" })).toBeVisible();
+				await noSeriousA11y(page, `${theme}: View options on ${path}`);
+				await page.keyboard.press("Escape");
+			}
+
+			await page.goto("/releases");
+			await expect(page.locator("#main time").first()).toBeVisible();
+			await settled(page);
+			await noSeriousA11y(page, `${theme}: New releases`);
+
+			// An Insights section hidden: the Hidden tray, with its Show button.
+			await page.goto("/insights");
+			await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeVisible();
+			await startCustomising(page);
+			await page.getByRole("button", { name: "Options for Records" }).click();
+			await page.getByRole("menuitem", { name: "Hide" }).click();
+			await expect(page.getByRole("button", { name: "Show Records" })).toBeVisible();
+			await settled(page);
+			await noSeriousA11y(page, `${theme}: Insights in customise mode, a section hidden`);
+			await page.getByRole("button", { name: "Show Records" }).click();
+			await page.keyboard.press("Escape");
+
+			// A strong tint and a chart colour of its own, chosen in Settings › Colours.
+			await page.goto("/settings");
+			await page.setViewportSize({ width: 1366, height: 3200 });
+			await page
+				.getByRole("radiogroup", { name: "Background tint" })
+				.getByRole("radio", { name: "Your colour" })
+				.click();
+			await page.getByRole("radiogroup", { name: "Tint colour" }).getByRole("radio", { name: "Purple" }).click();
+			await page.getByRole("radiogroup", { name: "Tint strength" }).getByRole("radio", { name: "Strong" }).click();
+			await page.getByRole("radiogroup", { name: "Chart colour" }).getByRole("radio", { name: "Your colour" }).click();
+			await page.getByRole("radiogroup", { name: "Your chart colour" }).getByRole("radio", { name: "Yellow" }).click();
+			await settled(page);
+			await noSeriousA11y(page, `${theme}: Settings › Colours and Layout, tinted`);
+			await ringStandsOut(page, `${theme} tinted`);
+			await page.goto("/");
+			await expect(page.getByRole("region", { name: "Quick links", exact: true })).toBeVisible();
+			await page.setViewportSize({ width: 1366, height: 4200 });
+			await settled(page);
+			await noSeriousA11y(page, `${theme}: Overview with every widget, tinted`);
+
+			// And 90 % see-through over that.
+			await page.evaluate(() => {
+				const saved = JSON.parse(localStorage.getItem("ss.settings")!);
+				saved.state = { ...saved.state, transparency: true, transparencyLevel: 90 };
+				localStorage.setItem("ss.settings", JSON.stringify(saved));
+			});
+			await page.reload();
+			await expect(page.getByRole("region", { name: "Quick links", exact: true })).toBeVisible();
+			await settled(page);
+			await paintCanvas(page);
+			await noSeriousA11y(page, `${theme}: Overview with every widget, tinted, 90 % see-through`);
+			await ringStandsOut(page, `${theme} tinted, see-through`);
+			expect(errors).toEqual([]);
+		});
+	}
+});
+
+test.describe("album colours from extreme covers", () => {
+	/**
+	 * Covers of one flat colour for the fake catalogue's songs from the second on (Next steps 13
+	 * songs): the brightest and darkest colours there are, and those with no colour at all, which
+	 * leave your own accent.
+	 */
+	const COVERS = [
+		{ album: "album13", fill: "#ffff00", name: "yellow", colourful: true },
+		{ album: "album26", fill: "#ffffff", name: "white", colourful: false },
+		{ album: "album39", fill: "#1a0033", name: "near-black purple", colourful: true },
+		{ album: "album52", fill: "#000000", name: "black", colourful: false },
+		{ album: "album65", fill: "#ccffcc", name: "pale green", colourful: true },
+		{ album: "album78", fill: "#808080", name: "grey", colourful: false },
+	];
+	for (const theme of THEMES) {
+		test(`${theme}: the accent and a strong tint from the brightest, darkest and colourless covers pass axe, and the focus ring stands out`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			const errors = trackErrors(page);
+			await mockSpotify(page, { settings: { theme, motion: "reduced", accent: "blue" } });
+			await page.route("https://i.scdn.co/**", (route) => {
+				const cover = COVERS.find((c) => route.request().url().endsWith(`/${c.album}-64`));
+				if (!cover) return route.fallback();
+				return route.fulfill({
+					status: 200,
+					contentType: "image/svg+xml",
+					headers: { "access-control-allow-origin": "*" },
+					body: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${cover.fill}"/></svg>`,
+				});
+			});
+			await page.addInitScript(() => {
+				if (sessionStorage.getItem("colours-seeded")) return;
+				sessionStorage.setItem("colours-seeded", "1");
+				localStorage.setItem(
+					"ss.colors",
+					JSON.stringify({ state: { accentFrom: "album", tint: "album", tintStrength: 3 }, version: 1 }),
+				);
+			});
+			await page.goto("/");
+			const player = page.getByRole("region", { name: "Player" });
+			const song = player.locator('a[href^="/album/"]');
+			await expect(song).toHaveText("Track 1");
+			const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--accent").trim());
+			// The first song has no cover: your own accent.
+			await expect.poll(accent).toMatch(/^#[0-9a-f]{6}$/);
+			const own = await accent();
+			let before = own;
+			for (const [i, cover] of COVERS.entries()) {
+				// Past the settle time for quick skips.
+				await page.waitForTimeout(1_600);
+				await player.getByRole("button", { name: "Next", exact: true }).click();
+				await expect(song).toHaveText(`Track ${14 + 13 * i}`);
+				if (theme === "contrast" || !cover.colourful) {
+					// High contrast keeps your own; a black, white or grey cover has no colour to give.
+					await expect.poll(accent, { message: cover.name }).toBe(own);
+				} else await expect.poll(accent, { message: cover.name }).not.toBe(before);
+				before = await accent();
+				await settled(page);
+				await noSeriousA11y(page, `${theme}, ${cover.name} cover`);
+				await ringStandsOut(page, `${theme}, ${cover.name} cover`);
+			}
+			expect(errors).toEqual([]);
+		});
+	}
+});
+
+test.describe("View options", () => {
+	test("choices are radio and checkbox items in labelled groups, the keyboard moves through all of them, and a choice is kept", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await page.goto("/library?tab=liked");
+		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+		const button = page.getByRole("button", { name: "View options", exact: true });
+		await button.focus();
+		await page.keyboard.press("Enter");
+		const menu = page.getByRole("menu", { name: "View options" });
+		await expect(menu.getByRole("group", { name: "Density" }).getByRole("menuitemradio")).toHaveText([
+			"Comfortable",
+			"Compact",
+		]);
+		const columns = menu.getByRole("group", { name: "Columns" }).getByRole("menuitemcheckbox");
+		await expect(columns).toHaveText(["Album", "Date added", "Length"]);
+		await expect(menu.getByRole("menuitemradio", { name: "Comfortable" })).toHaveAttribute("aria-checked", "true");
+		await expect(menu.getByRole("menuitemradio", { name: "Compact" })).toHaveAttribute("aria-checked", "false");
+		for (const item of await columns.all()) await expect(item).toHaveAttribute("aria-checked", /^(true|false)$/);
+		// The first item has focus; the arrows go on through the next group, End and Home to either end.
+		await expect(menu.getByRole("menuitemradio", { name: "Comfortable" })).toBeFocused();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("ArrowDown");
+		await expect(menu.getByRole("menuitemcheckbox", { name: "Album" })).toBeFocused();
+		await page.keyboard.press("End");
+		await expect(menu.getByRole("menuitemcheckbox", { name: "Length" })).toBeFocused();
+		await page.keyboard.press("Home");
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press(" ");
+		await expect(menu).toBeHidden();
+		await expect(button).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(menu.getByRole("menuitemradio", { name: "Compact" })).toHaveAttribute("aria-checked", "true");
+		await expect(menu.getByRole("menuitemradio", { name: "Comfortable" })).toHaveAttribute("aria-checked", "false");
+		await page.keyboard.press("Escape");
+		await expect(button).toBeFocused();
+	});
+});
+
+test.describe("the start page", () => {
+	test("Statsify opening on a start page puts focus on that page's heading, and says nothing of the Overview", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/settings");
+		await page.getByRole("combobox", { name: "Open on" }).selectOption({ label: "Insights" });
+		await page.goto("/");
+		const heading = page.getByRole("heading", { level: 1, name: "Insights" });
+		await expect(heading).toBeFocused();
+		await expect(page).toHaveTitle(/^Insights/);
+		await page.waitForTimeout(400);
+		await expect(heading).toBeFocused();
+		expect((await announced(page)).filter((t) => /overview|good (morning|afternoon|evening)/i.test(t))).toEqual([]);
+	});
+
+	test("the toast saying a start page has gone can be reached from the keyboard, and Choose another opens Settings › Layout", async ({
+		page,
+	}) => {
+		const log = await mockSpotify(page);
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("start-seeded")) return;
+			sessionStorage.setItem("start-seeded", "1");
+			const start = { kind: "playlist", id: "playlist1", name: "Road trip", account: "user:me" };
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { start }, version: 1 }));
+			const auth = localStorage.getItem("ss.auth");
+			if (auth) localStorage.setItem("ss.auth", JSON.stringify({ ...JSON.parse(auth), account: "me" }));
+		});
+		log.deletePlaylist("playlist1");
+		await page.goto("/");
+		const toast = page.locator("[data-toast]").filter({ hasText: "Road trip isn't available any more" });
+		await expect(toast).toBeVisible();
+		// Focus is on the page's heading (the error); Tab goes on through the page and the player to it.
+		await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+		const choose = toast.getByRole("button", { name: "Choose another" });
+		for (let i = 0; i < 40 && !(await choose.evaluate((el) => el === document.activeElement)); i++)
+			await page.keyboard.press("Tab");
+		await expect(choose).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/\/settings#layout$/);
+		await expect(page.getByRole("region", { name: "Layout" }).getByRole("heading", { name: "Layout" })).toBeFocused();
+	});
+});
+
+test.describe("phones and 200 % zoom", () => {
+	for (const size of [
+		{ width: 320, height: 640, name: "a 320 px phone" },
+		{ width: 640, height: 360, name: "200 % zoom" },
+	])
+		test(`on ${size.name}, customise mode, the gallery, View options, New releases and Settings › Layout fit the window`, async ({
+			page,
+		}) => {
+			test.setTimeout(90_000);
+			await page.setViewportSize(size);
+			await seedDemo(page, { motion: "reduced" });
+			await page.goto("/");
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			/** Nothing reaches past the window's right edge, and every menu or dialog open sits inside it. */
+			const fits = async (label: string) => {
+				const report = await page.evaluate(() => {
+					const main = document.getElementById("main");
+					const sideways = Math.max(
+						document.documentElement.scrollWidth - window.innerWidth,
+						main ? main.scrollWidth - main.clientWidth : 0,
+					);
+					const outside = Array.from(
+						document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], dialog[open]'),
+					)
+						.filter((el) => el.checkVisibility())
+						.map((el) => ({ el, r: el.getBoundingClientRect() }))
+						.filter(
+							({ r }) =>
+								r.left < 0 || r.top < 0 || r.right > window.innerWidth + 0.5 || r.bottom > window.innerHeight + 0.5,
+						)
+						.map(({ el }) => el.getAttribute("aria-label") ?? el.tagName);
+					return { sideways, outside };
+				});
+				expect(report, label).toEqual({ sideways: 0, outside: [] });
+			};
+			await startCustomising(page);
+			await fits("customise mode");
+			await page.getByRole("button", { name: "Options for Top tracks" }).click();
+			await expect(page.getByRole("menu", { name: "Options for Top tracks" })).toBeVisible();
+			await fits("a widget's menu");
+			await page.getByRole("menu").getByRole("menuitem", { name: "Move to bottom" }).click();
+			await customiseBar(page).getByRole("button", { name: "Add widget" }).click();
+			await expect(page.getByRole("dialog", { name: "Add widget" })).toBeVisible();
+			await fits("the widget gallery");
+			await noSeriousA11y(page, `${size.name}: the widget gallery`);
+			await page.keyboard.press("Escape");
+			await customiseBar(page).getByRole("button", { name: "Done" }).click();
+
+			await page.goto("/library");
+			await page.getByRole("button", { name: "View options", exact: true }).click();
+			await expect(page.getByRole("menu", { name: "View options" })).toBeVisible();
+			await fits("View options");
+			await page.keyboard.press("Escape");
+			await page.goto("/releases");
+			await expect(page.locator("#main time").first()).toBeVisible();
+			await fits("New releases");
+			await page.goto("/settings#layout");
+			await expect(page.getByRole("region", { name: "Layout" }).getByRole("heading", { name: "Layout" })).toBeFocused();
+			await fits("Settings › Layout");
+			await page.getByRole("list", { name: "Music pages" }).getByRole("button", { name: "Options for Search" }).click();
+			await expect(page.getByRole("menu", { name: "Options for Search" })).toBeVisible();
+			await fits("a Settings row's menu");
+			await noSeriousA11y(page, `${size.name}: Settings › Layout with a row's menu open`);
+		});
+});
+
+test.describe("Windows contrast themes", () => {
+	test("switches show whether they're on, and the New releases dot shows on the icons-only sidebar", async ({
+		page,
+	}) => {
+		await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+		await seedDemo(page, { motion: "reduced" });
+		await page.addInitScript(() => {
+			if (sessionStorage.getItem("releases-seeded")) return;
+			sessionStorage.setItem("releases-seeded", "1");
+			localStorage.setItem("ss.releases-seen", JSON.stringify({ demo: Date.now() - 5 * 86_400_000 }));
+			const overview = [{ id: "new-releases", type: "new-releases", width: "full", options: {} }];
+			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview }, version: 1 }));
+		});
+		await page.goto("/settings");
+		/** The colours a switch is painted in: its track, and its knob. */
+		const paint = (name: string) =>
+			page.getByRole("switch", { name }).evaluate((el) => ({
+				track: getComputedStyle(el).backgroundColor,
+				knob: getComputedStyle(el.querySelector("span")!).backgroundColor,
+			}));
+		await page.getByRole("switch", { name: "Show Streams" }).click();
+		const off = await paint("Show Streams");
+		const on = await paint("Show Insights");
+		const shared = await paint("Single-key shortcuts");
+		// The knob stands out from its track, and on looks different from off.
+		for (const look of [off, on, shared]) expect(look.knob).not.toBe(look.track);
+		expect(on.track).not.toBe(off.track);
+		expect(shared).toEqual(on);
+
+		// A tablet's width: icons only, and a dot on New releases for the releases new since the last look.
+		await page.setViewportSize({ width: 820, height: 1000 });
+		await page.goto("/");
+		const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^New releases ?, 2 new$/ });
+		await expect(link).toBeVisible();
+		const colours = await link.evaluate((a) => ({
+			dot: getComputedStyle(a.querySelector("span.rounded-full")!).backgroundColor,
+			behind: getComputedStyle(a.closest("aside, nav")!).backgroundColor,
+		}));
+		expect(colours.dot).not.toBe(colours.behind);
+		expect(colours.dot).not.toBe("rgba(0, 0, 0, 0)");
 	});
 });

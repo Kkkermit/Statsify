@@ -233,6 +233,12 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 	const toggleStart = (pin: PinRef) => {
 		const name = nameOf(pin);
 		const on = !startsHere(pin);
+		// The start page takes the ids Statsify makes and Spotify's: a pin kept from an older version or
+		// an edited file can hold another, which would be dropped as it's read back, toast or not.
+		if (on && !/^[A-Za-z0-9]{1,64}$/.test(pin.id)) {
+			toast(`Statsify can't open on ${name}`, { tone: "error" });
+			return;
+		}
 		setLayout({ start: on ? { kind: pin.kind, id: pin.id, name, account } : { kind: "page", path: "/" } });
 		toast(on ? `Statsify will open on ${name}` : "Statsify will open on Overview", { tone: "success" });
 	};

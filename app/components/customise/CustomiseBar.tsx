@@ -76,18 +76,22 @@ export function CustomiseBar({ add }: { add?: ReactNode }) {
 	}, []);
 
 	// Focus moving down the page stops below the bar, not under it; toasts keep clear of it too
-	// (`data-customising`, styles/index.css).
+	// (`data-customising`, styles/index.css). In a short window (a phone on its side, 200 % zoom)
+	// the bar scrolls with the page instead: stuck to the top it would cover half of what's left.
 	useLayoutEffect(() => {
 		const bar = barRef.current;
 		const main = bar?.closest<HTMLElement>("main");
 		if (!bar || !main) return;
-		const fit = () => (main.style.scrollPaddingTop = `${bar.offsetHeight + 16}px`);
+		const fit = () =>
+			(main.style.scrollPaddingTop = getComputedStyle(bar).position === "sticky" ? `${bar.offsetHeight + 16}px` : "");
 		fit();
 		const observer = new ResizeObserver(fit);
 		observer.observe(bar);
+		window.addEventListener("resize", fit);
 		document.documentElement.dataset.customising = "";
 		return () => {
 			observer.disconnect();
+			window.removeEventListener("resize", fit);
 			main.style.scrollPaddingTop = "";
 			delete document.documentElement.dataset.customising;
 		};
@@ -99,7 +103,7 @@ export function CustomiseBar({ add }: { add?: ReactNode }) {
 			ref={barRef}
 			aria-labelledby={headingId}
 			data-customise-bar
-			className="sticky top-2 z-30 mb-6 rounded-2xl border border-line-strong bg-surface shadow-card"
+			className="sticky top-2 z-30 mb-6 rounded-2xl border border-line-strong bg-surface shadow-card short:static"
 		>
 			<div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
 				<div className="min-w-0 flex-1 basis-56">
