@@ -1,6 +1,6 @@
 import { AnimatePresence, m } from "framer-motion";
 import { ExternalLink, Headphones, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNow } from "../../lib/hooks";
 import { openExternal } from "../../lib/platform";
 import { embedUrl, usePreview } from "../../player/preview";
@@ -32,7 +32,10 @@ export function PreviewDock() {
 		if (audioRef.current) audioRef.current.volume = volume;
 	}, [volume, track]);
 
-	useEffect(() => {
+	// Listening from the commit that shows the dock, not after it's painted: the dock's code arrives
+	// on its own when the first preview starts, so its effects no longer run within the click that
+	// opened it, and Esc pressed as it appears would otherwise do nothing.
+	useLayoutEffect(() => {
 		if (!track) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") close();
