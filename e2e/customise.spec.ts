@@ -270,7 +270,7 @@ test.describe("customise mode", () => {
 	});
 });
 
-test.describe("Settings › Layout", () => {
+test.describe("the Layout settings", () => {
 	test("orders and hides the sidebar's pages, picks the phone's tabs, and opens the Overview in customise mode", async ({
 		page,
 	}) => {

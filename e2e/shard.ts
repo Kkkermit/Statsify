@@ -54,9 +54,12 @@ function lines(suites: JsonSuite[]): string[] {
 
 const mine = lines(list()).filter((_, i) => i % total === shard - 1);
 writeFileSync(out, `${mine.join("\n")}\n`);
-const picked = lines(list("--test-list", out)).length;
-if (mine.length === 0 || picked !== mine.length) {
-	console.error(`Shard ${shard}/${total}: wrote ${mine.length} tests, but Playwright picks ${picked} of them.`);
+const picked = new Set(lines(list("--test-list", out)));
+if (mine.length === 0 || picked.size !== mine.length) {
+	console.error(`Shard ${shard}/${total}: wrote ${mine.length} tests, but Playwright picks ${picked.size} of them.`);
+	// The list's separator in a title (a describe or a test called "Settings › Layout") splits it
+	// in the wrong place: such a test can't be picked from a list, so name it.
+	for (const line of mine.filter((l) => !picked.has(l))) console.error(`  not picked: ${line}`);
 	process.exit(1);
 }
 console.log(`Shard ${shard}/${total}: ${mine.length} tests in ${out}.`);

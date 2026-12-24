@@ -1340,7 +1340,8 @@ label)` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `se
   - `e2e/shard.ts <n> <total> <file>` writes the `n`th of `total` lists of tests, dealt out in
     turn (Playwright's `--shard` cuts consecutive runs, which gave one job all the slowest specs),
     for `npx playwright test --test-list <file>`; it fails if Playwright doesn't pick every test
-    it wrote. CI's jobs serve a build made once (`E2E_PREBUILT=1` skips the build in the
+    it wrote, and names those it didn't. A test list separates titles with ` › `, so no `describe`
+    or test title may contain it (write "the Layout settings", not "Settings › Layout"). CI's jobs serve a build made once (`E2E_PREBUILT=1` skips the build in the
     config's web server) and run two workers each.
 - **Rust** (`cargo test` in `src-tauri/`): unit tests in each module (schema, migrations,
   validation, the binary format, random saves checked against a model, a 200k-play history, the
