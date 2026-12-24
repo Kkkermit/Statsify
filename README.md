@@ -73,7 +73,8 @@ or click **Explore the demo** to look around with fictional data first.
   song that's playing (<kbd>F</kbd>).
 - **Make it yours:** five themes (Midnight, OLED black, Forest, Light, High contrast), or Midnight
   and Light following your system; nine accent colours or any colour you pick (text in it is
-  adjusted to stay readable); interface size from 75 % to 150 %; and a see-through window
+  adjusted to stay readable); an accent and background tint that can follow the playing song's
+  cover, and a chart colour of your own; interface size from 75 % to 150 %; and a see-through window
   (0–90 %) tinted by the playing song's colours. On Windows, choose what shows through: the apps
   behind the window (Clear), the same frosted (Acrylic) or a tint of your wallpaper (Mica).
 - **At home on a Mac:** the desktop app has the Mac's own window, with the traffic lights, rounded

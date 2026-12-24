@@ -1,6 +1,7 @@
 import { LYRICS_PRIVACY_NOTE } from "../components/lyrics/LyricsPanel";
 import { AboutSettings, AccountSettings } from "../components/settings/AccountSettings";
 import { AccentPicker } from "../components/settings/AccentPicker";
+import { ColourSettings } from "../components/settings/ColourSettings";
 import { SettingRow, SettingsGroup, SliderSetting } from "../components/settings/SettingsLayout";
 import { ThemePicker } from "../components/settings/ThemePicker";
 import { Segmented, Slider, Switch } from "../components/ui/Controls";
@@ -27,6 +28,7 @@ export default function Settings() {
 				<SettingsGroup title="Appearance" description="Themes, colours and transparency, your way.">
 					<ThemePicker />
 					<AccentPicker />
+					<ColourSettings />
 					<SliderSetting
 						label="Interface size"
 						value={`${Math.round(s.uiScale * 100)}%`}

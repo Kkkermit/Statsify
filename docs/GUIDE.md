@@ -294,6 +294,20 @@ or you're working in another one. The window material comes back when you leave 
   green and blue values. Buttons, highlights, the logo, charts and heatmaps all follow it. Text in
   your colour is made a little lighter or darker where needed so it stays easy to read on every
   theme (Settings says when).
+- **Accent from:** **Your colour** (above) or **Album**: buttons, highlights and charts take the
+  colours of the song that's playing, changing as soon as the song does (or, when you skip
+  through several, once you stop for a moment). Pausing keeps them. With nothing playing for a
+  few seconds, or a black-and-white cover, your own accent comes back.
+- **Background tint:** **Off**, **Your colour** (pick it, any colour but Mono) or **Album**: a
+  hint of colour in the background, panels and borders, **Subtle**, **Medium** or **Strong**. Each
+  theme keeps its light and dark, and text keeps its contrast: a tint that would cost some is
+  softened. **Album** follows the song like the accent does, and with nothing playing (or a
+  black-and-white cover) the background is the theme's own again. On a see-through window with
+  album colours, the glass takes the song's colours and the panels the tint.
+- **Chart colour:** charts and heatmaps in the accent, or in a colour of their own (made lighter
+  or darker where needed so they stand out on every theme).
+- **High contrast** keeps its own colours: no album accent and no background tint (Settings says
+  so). Your accent and chart colour still apply, as bright as High contrast needs.
 - **Interface size:** 75 % to 150 %, or <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>−</kbd> /
   <kbd>0</kbd> in the desktop app (your browser's zoom does the same on the web).
 - **Transparent background:** the window (or, on the web, the page) turns see-through, as much
@@ -333,7 +347,8 @@ or you're working in another one. The window material comes back when you leave 
   battery saver turns it off, Windows shows a plain colour instead of Mica or Acrylic.
   macOS and Linux have no window materials, so the setting isn't shown there.
 
-**Settings → Data & about → Reset appearance** goes back to Midnight with the green accent.
+**Settings → Data & about → Reset appearance** goes back to Midnight with the green accent, and
+turns album colours, the tint and the chart colour off.
 
 ## Keyboard, charts and other details
 

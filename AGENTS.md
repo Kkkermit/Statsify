@@ -589,12 +589,43 @@ in them, and never deletes a playlist.
 - **Accent token engine** (`settings/accent.ts`): any colour (nine presets or a custom one)
   becomes every accent token (button fill and ink, accent text, glows, chart and heatmap colours)
   for the active theme. Lightness is adjusted in OKLCH (hue kept) until each token meets its WCAG
-  target against that theme's surfaces (text ≥ 4.5:1, ink on accent ≥ 4.5:1, charts ≥ 3:1). The
-  result is cached in `ss.accentVars`, which `index.html`'s inline script applies before first
-  paint, together with the theme and the see-through level (`--bg-alpha` / `--surface-alpha`, the
+  target against that theme's surfaces (text ≥ 4.5:1, ink on accent and on chart bars ≥ 4.5:1,
+  charts ≥ 3:1), or against the tinted ones (`accentTokens(hex, theme, table)`). `SURFACES` there
+  and `TOKENS` in `tint.ts` repeat each theme's surfaces, text and track colours from `index.css`:
+  keep them in step.
+- **Colours** (`settings/colors.ts`, its own store `ss.colors`, so `ss.settings` keeps its version
+  and an older Statsify keeps these for a newer one): where the accent comes from (your choice or
+  the playing song's cover), a background tint (off, your colour or the album's, three strengths)
+  and a chart colour of its own (`--chart-1`, `--chart-ink`, `--heat-1..5`). The defaults change
+  nothing; Reset appearance resets them too.
+  - **Tint** (`settings/tint.ts`, fetched only while a tint is on): each surface keeps its OKLab
+    lightness and takes chroma 0.012, 0.022 or 0.032 at the tint's hue (the canvas, panels,
+    borders and Light's dark tooltip), lowered until muted text ≥ 7:1 (6.5:1 on Light's third
+    surface, 6.7:1 untinted), subtle text ≥ 4.5:1, the slider track ≥ 3:1 and tooltip text ≥ 7:1
+    (`tint.test.ts` checks every theme, preset, 200 hues and each strength). A grey lends no hue
+    (no tint); OLED's black stays black. See-through with the album backdrop, `--bg` stays
+    untinted: the backdrop's own canvas is the glass, already tinted with the album.
+  - **Album colours** (`useAlbumColour` in `apply.ts`): the 64 px cover the backdrop reads, through
+    the same palette cache; `pickAlbumAccent` takes its most colourful colour (OKLCH C ≥ 0.05; a
+    black-and-white cover gives none and your accent stays). They swap at once (no transitions),
+    wait for 1.5 s of quiet after quick skips, stay through a pause, give way to yours 5 s after
+    nothing plays (or a sign-out), keep the first paint's colour until the player first answers,
+    and change nothing while the window is hidden (no cover is read): they catch up when it shows.
+    Never on High contrast, which Settings says. Performance mode keeps them; they never touch the
+    window material.
+- **First paint**: the colours are cached in `ss.accentVars` (`{ theme, vars, album }`): written
+  at once, but at most every 30 s while album colours drive them, and when the window hides or
+  the page goes. `index.html`'s inline script applies them before first paint, together with the
+  theme and the see-through level (`--bg-alpha` / `--surface-alpha`, from the settings with the
   same maths as `transparencyVars`), so there is no flash of the wrong colours or of a solid
-  window. That script allow-lists theme and accent ids and the variable names and values it
-  accepts: keep it in step when adding a theme or accent token, or changing `transparencyVars`.
+  window; `apply.ts` starts from the cached album colour until the player answers, and leaves the
+  page as painted while the tint maths loads. The script allow-lists theme and accent ids, and
+  takes from the cache only exact names: `--accent(-hover|-ink|-text|-glow|-soft)`,
+  `--chart-(1|ink)`, `--heat-[1-5]`, and while `ss.colors` has a tint on (never on High contrast)
+  `--bg`, `--surface-[123]`, `--border(-strong)`, `--tip-(bg|key)`; values only `#rrggbb` or
+  `rgb(...)`, never `--bg-alpha`. Keep it in step when adding a theme, an accent or tint token, or
+  changing `transparencyVars`; `settings/firstPaint.test.ts` runs it against hostile caches. The
+  web build's CSP hashes the script (`vite.config.ts`), the desktop's Tauri.
 
 ### Developer log
 
