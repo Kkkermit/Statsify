@@ -6,6 +6,7 @@ import { toDateInput } from "../../analytics/streams";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from "../../lib/format";
 import { Segmented } from "../ui/Controls";
+import { leaveUnlessTouch } from "./pointer";
 
 /** Five steps of the accent colour, faintest to strongest. Empty cells are drawn hollow instead. */
 const STEPS = ["var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)", "var(--heat-5)"];
@@ -142,14 +143,15 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 				onKeyDown={onKey}
 				onFocus={() => setActive((a) => a ?? stats.peak)}
 				onBlur={() => setActive(null)}
-				onPointerLeave={() => setActive(null)}
+				onPointerLeave={leaveUnlessTouch(() => setActive(null))}
+				onPointerCancel={() => setActive(null)}
 				className="relative overflow-x-auto rounded-lg pb-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
 			>
 				<div
 					role="img"
 					aria-label={`${label}. Busiest: ${WEEKDAYS[stats.peak.r]} ${hourRange(stats.peak.c)}, ${formatListening(stats.max)}.`}
 					className="grid min-w-[40rem] gap-[3px]"
-					style={{ gridTemplateColumns: `2.75rem repeat(24, minmax(0, 1fr)) 4rem` }}
+					style={{ gridTemplateColumns: `2.75rem repeat(24, minmax(0, 1fr)) 4.75rem` }}
 				>
 					<div />
 					{PARTS.map((p) => (
@@ -202,7 +204,8 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 							})}
 							<div
 								className={cn(
-									"flex items-center justify-end text-xs tabular-nums",
+									// Room for "46 h 11 min" on one line.
+									"flex items-center justify-end text-xs whitespace-nowrap tabular-nums",
 									r === stats.busiestDay ? "font-bold text-fg" : "text-muted",
 								)}
 							>
@@ -455,9 +458,16 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 				aria-label={`${label}. Use the arrow keys to move between days and Enter to see a day's plays.`}
 				tabIndex={0}
 				onKeyDown={onKey}
-				onFocus={() => setFocus((f) => f ?? (view.best >= 0 ? view.best : view.to))}
+				// Start from the best day with the keyboard only: a press on a day focuses the calendar too,
+				// and bringing the best day into view then would slide the day out from under the pointer.
+				onFocus={(e) => {
+					if (e.target === e.currentTarget && e.target.matches(":focus-visible"))
+						setFocus((f) => f ?? (view.best >= 0 ? view.best : view.to));
+				}}
 				onBlur={() => setFocus(null)}
-				className="overflow-x-auto rounded-lg pb-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
+				// Room on the right for the last week's picked day, which grows: it would scroll the day names a
+				// little out of view.
+				className="overflow-x-auto rounded-lg pr-1 pb-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
 			>
 				{/* Read by keyboard through the region above and as a table under "Show as table". */}
 				<div

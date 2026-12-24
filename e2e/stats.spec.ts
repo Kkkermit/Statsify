@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
+import type { PlayRow } from "./fake-history";
 import { enterDemo, seedDemo, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
@@ -134,6 +136,83 @@ test("Insights on a phone: the calendar opens on the latest weeks, hours and dat
 
 	const forgotten = page.getByRole("region", { name: "Forgotten favourites" });
 	expect(await whole(forgotten, "li:nth-child(-n+5) button > span:nth-child(2) > span:first-child")).toEqual([]);
+});
+
+test("the listening heatmap keeps each day's total on one line", async ({ page }) => {
+	// 46 Mondays with an hour each, and one with eleven minutes: the longest a total gets before it's in days.
+	const monday = Date.UTC(2024, 0, 1, 12);
+	const plays = Array.from(
+		{ length: 47 },
+		(_, i): PlayRow => [monday + i * 7 * 86_400_000, i ? 3_600_000 : 660_000, "Song", "Band", "LP", null, 32, "Windows", "GB", null, null],
+	);
+	await fakeDesktop(page, { history: { me: plays } });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/insights");
+	const heatmap = page.getByRole("region", { name: "When you listen", exact: true });
+	await expect(heatmap.getByText("46 h 11 min", { exact: true })).toBeVisible();
+	expect(await labelLayout(heatmap, "^46 h 11 min$")).toEqual({ count: 1, wrapped: [], overlaps: [] });
+});
+
+/** Insights on 24 December 2025, with a little listening then and the most on 10 January. */
+async function openCalendar(page: Page) {
+	await page.clock.setFixedTime(Date.UTC(2025, 11, 24, 12));
+	const play = (when: string, ms: number): PlayRow => [Date.parse(when), ms, "Song", "Band", "LP", null, 32, "Windows", "GB", null, null];
+	await fakeDesktop(page, {
+		history: {
+			me: [
+				play("2025-01-10T12:00:00Z", 4 * 3_600_000),
+				play("2025-12-23T10:00:00Z", 3_600_000),
+				play("2025-12-24T10:00:00Z", 1_800_000),
+			],
+		},
+	});
+	// Its settings ask for reduced motion: the picked day grows at once.
+	await mockSpotify(page, { empty: true });
+	await page.goto("/insights");
+	await settled(page);
+	return page.getByRole("region", { name: /^Listening calendar\. Use the arrow keys/ });
+}
+
+test("the calendar's day names stay whole when the arrow keys reach its last week", async ({ page }) => {
+	const calendar = await openCalendar(page);
+	await calendar.focus();
+	await page.keyboard.press("End");
+	await expect(calendar.locator("[data-day].ring-2")).toBeInViewport();
+	for (const key of ["ArrowUp", "ArrowDown", "ArrowDown", "ArrowUp"]) await page.keyboard.press(key);
+	expect(await calendar.evaluate((el) => el.scrollLeft)).toBe(0);
+});
+
+test("a day of the calendar opens on the first click where the calendar scrolls sideways", async ({ page }) => {
+	await page.setViewportSize({ width: 700, height: 800 });
+	const calendar = await openCalendar(page);
+	// It opens on the latest weeks; the best day, where the keyboard starts, is months out of view.
+	await calendar.locator(`[data-day="${Date.UTC(2025, 11, 23) / 86_400_000}"]`).click();
+	await expect(page).toHaveURL(/\/streams\?range=custom&from=2025-12-23&to=2025-12-23$/);
+});
+
+test("pointing at a chart, or tapping it, says what is there, and a tap's answer stays [all sizes]", async ({ page, hasTouch }) => {
+	const point = async (chart: Locator, x: number, y: number) => {
+		await chart.scrollIntoViewIfNeeded();
+		const box = (await chart.boundingBox())!;
+		const at = [box.x + box.width * x, box.y + box.height * y] as const;
+		await (hasTouch ? page.touchscreen.tap(...at) : page.mouse.move(...at));
+	};
+	await enterDemo(page, "/insights");
+	await settled(page);
+	const overTime = page.getByRole("region", { name: "Listening over time" });
+	await point(overTime.getByRole("img"), 0.5, 0.5);
+	await expect(overTime.getByRole("status")).toHaveText(/^[A-Z][a-z]+ \d{4}: \d+ h/);
+
+	// The hour tapped, not the busiest one, which is where the keyboard starts.
+	const week = page.getByRole("region", { name: "When you listen", exact: true });
+	await point(week.locator('[data-cell="0-3"]'), 0.5, 0.5);
+	await expect(week.locator("p[aria-live]")).toContainText("Monday, 3 AM–4 AM");
+
+	await page.goto("/streams?range=1m");
+	await settled(page);
+	const streams = page.getByRole("region", { name: "Streams · Last month" });
+	await point(streams.getByRole("img"), 0.02, 0.5);
+	await expect(streams.getByRole("status")).toHaveText(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ · .*: \d+ streams?$/);
 });
 
 test("a lone Top albums takes the whole row of the top lists", async ({ page }) => {

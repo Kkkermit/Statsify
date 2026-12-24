@@ -468,8 +468,8 @@ phone's).
   <kbd>←</kbd> / <kbd>→</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> and <kbd>Esc</kbd> keep working. The
   list (the keyboard button in the top bar, or **Keyboard shortcuts** in the right-click menu)
   then says **Off** next to the ones that don't.
-- **Charts:** most charts have a **Table** button with the same numbers. Hover a chart, or reach it
-  with <kbd>Tab</kbd> and use <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Home</kbd> / <kbd>End</kbd> for the
+- **Charts:** most charts have a **Table** button with the same numbers. Hover or tap a chart, or
+  reach it with <kbd>Tab</kbd> and use <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Home</kbd> / <kbd>End</kbd> for the
   ends), to read each value; the heatmap and calendar also take <kbd>↑</kbd> / <kbd>↓</kbd>, and
   <kbd>Enter</kbd> on a calendar day opens its plays on **Streams**. On a phone the calendar opens
   on its latest weeks; swipe it for earlier ones.

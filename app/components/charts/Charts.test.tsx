@@ -83,6 +83,16 @@ describe("<AreaChart /> by keyboard", () => {
 		expect(status).toHaveTextContent("Month 11: 20 h");
 		expect(status.closest('[role="img"]')).toBeNull();
 	});
+
+	it("goes to its first and last point with Home and End, without scrolling the page away", () => {
+		render(<AreaChart points={points} label="Listening" formatX={(t) => `Month ${new Date(t).getUTCMonth() + 1}`} formatValue={(v) => `${v} h`} />);
+		const chart = screen.getByRole("img", { name: /^Listening\./ });
+		// fireEvent returns false when the key's own action was prevented.
+		expect(fireEvent.keyDown(chart, { key: "Home" })).toBe(false);
+		expect(screen.getByRole("status")).toHaveTextContent("Month 1: 0 h");
+		expect(fireEvent.keyDown(chart, { key: "End" })).toBe(false);
+		expect(screen.getByRole("status")).toHaveTextContent("Month 12: 22 h");
+	});
 });
 
 describe("<BarList />", () => {

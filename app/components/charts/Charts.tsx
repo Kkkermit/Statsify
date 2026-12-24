@@ -4,6 +4,7 @@ import { cn } from "../../lib/cn";
 import { formatCompact, wholePercents } from "../../lib/format";
 import { Skeleton } from "../ui/Feedback";
 import { ChartStatus, ChartTooltip } from "./ChartFrame";
+import { leaveUnlessTouch } from "./pointer";
 import { COLUMN_GAP, LABEL_CHAR_PX, labelStep, niceTicks } from "./scale";
 
 export function StatTile({
@@ -216,8 +217,11 @@ export function AreaChart({
 		if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
 			e.preventDefault();
 			setActive((a) => Math.max(0, Math.min(points.length - 1, (a ?? points.length - 1) + (e.key === "ArrowRight" ? 1 : -1))));
-		} else if (e.key === "Home") setActive(0);
-		else if (e.key === "End") setActive(points.length - 1);
+		} else if (e.key === "Home" || e.key === "End") {
+			// Prevented too: the page would jump to its top or bottom, taking the chart out of sight.
+			e.preventDefault();
+			setActive(e.key === "Home" ? 0 : points.length - 1);
+		}
 	};
 
 	const last = points[points.length - 1];
@@ -233,8 +237,11 @@ export function AreaChart({
 				tabIndex={0}
 				role="img"
 				aria-label={`${label}. ${points.length} points. Peak ${formatValue(peak.v)} on ${formatX(peak.t)}. Latest ${last ? formatValue(last.v) : "none"}. Use left and right arrow keys to explore.`}
+				// A tap may bring no move at all.
+				onPointerDown={(e) => onMove(e.clientX)}
 				onPointerMove={(e) => onMove(e.clientX)}
-				onPointerLeave={() => setActive(null)}
+				onPointerLeave={leaveUnlessTouch(() => setActive(null))}
+				onPointerCancel={() => setActive(null)}
 				onBlur={() => setActive(null)}
 				onKeyDown={onKey}
 			>
@@ -344,7 +351,7 @@ export function ColumnChart({
 
 	return (
 		// As in AreaChart, the live region sits beside the image, not inside it.
-		<div className="relative" onPointerLeave={() => setActive(null)}>
+		<div className="relative" onPointerLeave={leaveUnlessTouch(() => setActive(null))} onPointerCancel={() => setActive(null)}>
 			<div
 				ref={ref}
 				role="img"
