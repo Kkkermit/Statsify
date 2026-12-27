@@ -32,6 +32,30 @@ test.describe("first run", () => {
 		await expect(page.getByLabel("Client ID")).toHaveAccessibleDescription(/doesn't look right/);
 	});
 
+	test("the landing page's feature cards rise in as they scroll into view, and are there at once with reduced motion", async ({ page }, info) => {
+		test.skip(info.project.name !== "desktop", "Runs once, on the desktop project");
+		const cards = page.getByRole("region", { name: "Features" }).getByRole("listitem");
+		const shown = () => cards.evaluateAll((items) => items.filter((item) => getComputedStyle(item).opacity === "1").length);
+		// Short enough that every card starts below the fold.
+		await page.setViewportSize({ width: 1366, height: 600 });
+		await page.goto("/");
+		await expect(cards).toHaveCount(6);
+		expect(await shown()).toBe(0);
+		for (const card of await cards.all()) await card.scrollIntoViewIfNeeded();
+		await expect.poll(shown).toBe(6);
+
+		// The system's setting, then the app's own.
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await page.reload();
+		await expect(cards).toHaveCount(6);
+		expect(await shown()).toBe(6);
+		await page.emulateMedia({ reducedMotion: null });
+		await page.evaluate(() => localStorage.setItem("ss.settings", JSON.stringify({ state: { motion: "reduced" }, version: 2 })));
+		await page.reload();
+		await expect(cards).toHaveCount(6);
+		expect(await shown()).toBe(6);
+	});
+
 	test("demo mode opens the dashboard", async ({ page }) => {
 		await page.goto("/");
 		await page.getByRole("button", { name: "Explore the demo" }).first().click();

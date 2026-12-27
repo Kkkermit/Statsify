@@ -1,6 +1,6 @@
 import { m } from "framer-motion";
 import { ChartColumn, FlaskConical, History, Library, Lock, Palette, Play, Sparkles, Upload } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { Logo, Wordmark } from "../components/brand/Logo";
 import { Button } from "../components/ui/Button";
@@ -30,6 +30,33 @@ const STEPS = [
 	{ n: 3, title: "Explore", body: "Dig into your stats, find share-worthy insights and play your music." },
 ];
 
+/**
+ * The list's items play `animate-rise` as they scroll into view: until then it is paused. (With
+ * reduced motion it is over from the start, so they are simply there.)
+ */
+function useRiseOnScroll() {
+	const listRef = useRef<HTMLUListElement>(null);
+	useLayoutEffect(() => {
+		if (!listRef.current) return;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const { isIntersecting, target } of entries) {
+					if (!isIntersecting) continue;
+					(target as HTMLElement).style.animationPlayState = "running";
+					observer.unobserve(target);
+				}
+			},
+			{ rootMargin: "0px 0px -40px" },
+		);
+		for (const item of listRef.current.children) {
+			(item as HTMLElement).style.animationPlayState = "paused";
+			observer.observe(item);
+		}
+		return () => observer.disconnect();
+	}, []);
+	return listRef;
+}
+
 export default function Landing() {
 	useDocumentTitle("Welcome");
 	const navigate = useNavigate();
@@ -37,6 +64,7 @@ export default function Landing() {
 	const signingIn = status === "signing-in";
 	const connectRef = useRef<HTMLButtonElement>(null);
 	const wasSigningIn = useRef(false);
+	const featuresRef = useRiseOnScroll();
 	// Cancelling removes the buttons that had focus: put it back on "Connect Spotify".
 	useEffect(() => {
 		if (wasSigningIn.current && !signingIn && (document.activeElement === document.body || !document.activeElement)) connectRef.current?.focus();
@@ -119,22 +147,15 @@ export default function Landing() {
 						<h2 id="features-heading" className="sr-only">
 							Features
 						</h2>
-						<ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+						<ul ref={featuresRef} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 							{FEATURES.map(({ icon: Icon, title, body }, i) => (
-								<m.li
-									key={title}
-									initial={{ opacity: 0, y: 20 }}
-									whileInView={{ opacity: 1, y: 0 }}
-									viewport={{ once: true, margin: "-40px" }}
-									transition={{ delay: (i % 3) * 0.08, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-									className="card card-interactive p-6"
-								>
+								<li key={title} style={{ animationDelay: `${(i % 3) * 80}ms` }} className="card card-interactive animate-rise p-6">
 									<span aria-hidden className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-text">
 										<Icon className="size-5" />
 									</span>
 									<h3 className="mt-4 text-lg font-bold">{title}</h3>
 									<p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>
-								</m.li>
+								</li>
 							))}
 						</ul>
 					</section>

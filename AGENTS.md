@@ -33,7 +33,7 @@ with no account and no network; the end-to-end tests use it.
 | Build         | Vite 8 (Rolldown), Tailwind CSS 4 through `@tailwindcss/vite` (no Tailwind config file) |
 | Server state  | TanStack Query 5                                                                        |
 | Client state  | Zustand 5 (some stores persisted to `localStorage`)                                     |
-| Lists, motion | TanStack Virtual; Framer Motion (`LazyMotion` + `domAnimation`) and CSS keyframes       |
+| Lists, motion | TanStack Virtual; Framer Motion (`LazyMotion` + `domMin`) and CSS keyframes             |
 | Storage (web) | `localStorage` (small state), IndexedDB via `idb` (history, lyrics cache)               |
 | Imports       | `fflate` (zip) in a Web Worker                                                          |
 | Icons, font   | `lucide-react`, Figtree (bundled via `@fontsource-variable`, no network fonts)          |
@@ -1116,7 +1116,10 @@ The code works around these; don't "fix" code that looks odd without checking th
   (`-m-1 p-1`, `scroll-px-1`), and `<main>` has `scroll-py-2`, so a ring at an edge is never cut.
 - Cards with a title use `p-5 sm:p-6`; a section's "See all" link takes `-ml-3`, so wrapped under
   its title its text starts where the title does (`e2e/layout.spec.ts` measures these rules).
-- Motion: Framer Motion through `LazyMotion` (use `m.` components) or CSS keyframes. Everything
+- Motion: Framer Motion through `LazyMotion` (use `m.` components) or CSS keyframes. To keep
+  start-up small only its animations are loaded (`domMin`): `whileHover`, `whileTap`,
+  `whileFocus`, `whileInView`, `drag` and `layout` do nothing, so use CSS for those (the landing
+  page's cards rise in on scroll with `animate-rise`, held until they're in view). Everything
   must respect reduced motion (system or the app setting, `data-motion="reduced"`) and
   performance mode (`data-perf`), which also removes blur, glow (`--accent-glow`) and decorative
   animation (the playing bars, the lyrics' breathing dots; `index.css`), keeping only spinners and
@@ -1225,7 +1228,8 @@ modules that need context are welcome.
   something does _not_ happen), or with `page.clock` for the app's own long timers. CI splits the
   tests between four jobs with `e2e/shard.ts` (below).
   - `app.spec.ts`: demo mode end to end: every route renders without errors, axe-clean, no
-    horizontal scroll, at every size; player, library, import, settings and the skip link;
+    horizontal scroll, at every size; the landing page's cards coming into view; player, library,
+    import, settings and the skip link;
     the Performance budget (desktop project only): memory after touring every page with every
     widget on the Overview, start-up code per first page and colour choice (and the chunks it
     must not fetch), nothing rendered, restyled or asked of Spotify while hidden (album colours,
