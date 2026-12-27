@@ -62,6 +62,28 @@ the same commit.
 
 The Rust checks run with `cargo` inside `src-tauri/` (see [Rust checks](#rust-checks)).
 
+### Two TypeScript versions
+
+TypeScript 7 checks the types, and TypeScript 6 is there for ESLint: typescript-eslint is built on
+the compiler API of TypeScript 6, which 7 replaced. `package.json` has both, under the names
+[typescript-eslint's docs](https://typescript-eslint.io/packages/parser#experimental-native-backends)
+give them:
+
+| Dependency                               | Version | Used by                                     |
+| ---------------------------------------- | ------- | ------------------------------------------- |
+| `@typescript/native` (npm: `typescript`) | 7       | `npm run typecheck`, `npm run build` and CI |
+| `typescript`                             | 6       | ESLint                                      |
+
+- Both have a `tsc` command. After `npm ci`, `npx tsc` is TypeScript 7's, but installing
+  `typescript` on its own can change that, so the npm scripts run 7's by its path.
+- Dependabot keeps `typescript` on 6 and skips npm aliases, so update TypeScript 7 by hand:
+  `npm install --save-dev @typescript/native@npm:typescript@latest`.
+- Once typescript-eslint
+  [supports TypeScript 7](https://typescript-eslint.io/users/dependency-versions#typescript), one
+  is enough: move `typescript` to 7, and remove `@typescript/native`, its path in the `typecheck`
+  script and the `ignore` rule in `.github/dependabot.yml`. Then run `npm ci`: removing a package
+  that shares the `tsc` command deletes it.
+
 ## Run it
 
 ### Web app

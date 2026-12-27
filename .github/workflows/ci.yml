@@ -93,8 +93,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # npm run build is tsc -b && vite build. The types are checked in the checks job, side by
-      # side with this one, so the end-to-end jobs get the build sooner.
+      # npm run build checks the types first. The checks job does that, side by side with this one,
+      # so the end-to-end jobs get the build sooner.
       - run: npx vite build
       - name: Upload the web build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
