@@ -57,10 +57,16 @@ export function Toasts() {
 			onBlur={(e) => {
 				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold(e.currentTarget.matches(":hover"));
 			}}
+			// A press the stack itself takes (below) leaves focus where closing the toast put it.
+			onMouseDown={(e) => {
+				if (e.target === e.currentTarget) e.preventDefault();
+			}}
 			// Over an open dialog they rise from the bottom: at the top they'd cover its title and Close,
 			// which on a tablet or phone fill the top of the screen.
+			// A toast on its way out is inert, and presses go through it: the stack takes them meanwhile,
+			// or a double-click on Dismiss would press the top bar's button behind it.
 			className={cn(
-				"pointer-events-none fixed right-4 left-4 z-[80] flex flex-col items-center gap-2 sm:left-auto sm:items-end",
+				"pointer-events-none fixed right-4 left-4 z-[80] flex flex-col items-center gap-2 has-[>[inert]]:pointer-events-auto sm:left-auto sm:items-end",
 				dialog ? "bottom-4" : "top-4",
 			)}
 		>

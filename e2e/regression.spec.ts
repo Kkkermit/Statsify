@@ -378,6 +378,32 @@ test("Back closes a dialog over the page, rather than changing the page unseen b
 	await overStreams(() => player.getByRole("button", { name: /Change device/ }).click());
 });
 
+test("a double-click on what closes a toast or a preview presses nothing behind it", async ({ page }) => {
+	// On a phone's screen a toast covers the top bar's Account button, and a preview the songs.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedDemo(page);
+	await page.goto("/settings");
+	await page.getByRole("button", { name: "Clear cache" }).click();
+	await page.getByRole("button", { name: "Dismiss notification" }).dblclick();
+	await expect(page.locator("[data-toast]")).toHaveCount(0);
+	await expect(page.getByRole("menu")).toHaveCount(0);
+	// The keyboard goes on from the page.
+	await expect(page.getByRole("main")).toBeFocused();
+
+	await page.goto("/library?tab=liked");
+	const player = page.getByRole("region", { name: "Player" });
+	await expect(player).toContainText("Cherry Cola");
+	// Once every song is in: a menu opened while they still arrive closes.
+	await expect(page.getByRole("status").filter({ hasText: /^\d+ songs$/ })).toBeVisible({ timeout: 20_000 });
+	await page.getByRole("button", { name: /^More options for/ }).nth(3).click();
+	await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
+	const close = page.getByRole("button", { name: "Close preview" });
+	await close.dblclick();
+	await expect(close).toHaveCount(0);
+	await expect(page.getByRole("menu")).toHaveCount(0);
+	await expect(player).toContainText("Cherry Cola");
+});
+
 test("Alt + arrow on a playlist inside a pinned folder doesn't move the folder", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/library");

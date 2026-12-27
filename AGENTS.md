@@ -1119,7 +1119,9 @@ The code works around these; don't "fix" code that looks odd without checking th
 - Motion: Framer Motion through `LazyMotion` (use `m.` components) or CSS keyframes. To keep
   start-up small only its animations are loaded (`domMin`): `whileHover`, `whileTap`,
   `whileFocus`, `whileInView`, `drag` and `layout` do nothing, so use CSS for those (the landing
-  page's cards rise in on scroll with `animate-rise`, held until they're in view). Everything
+  page's cards rise in on scroll with `animate-rise`, held until they're in view). What
+  `AnimatePresence` is taking away is `inert` and presses go through it: something round or behind
+  it has to take them (the toasts' stack, the preview's box, the More sheet's scrim). Everything
   must respect reduced motion (system or the app setting, `data-motion="reduced"`) and
   performance mode (`data-perf`), which also removes blur, glow (`--accent-glow`) and decorative
   animation (the playing bars, the lyrics' breathing dots; `index.css`), keeping only spinners and
@@ -1267,8 +1269,9 @@ modules that need context are welcome.
     timing, dragging and keyboard-moving pins.
   - `regression.spec.ts`: races and bad networks: saves and imports that outlive their page, two tabs sharing
     storage, going offline and back, requests that never answer, quick full-screen toggling,
-    held shortcut keys, a seek set without pointer or keys (a screen reader), focus while a
-    page's code is still downloading, page code prefetched once on hover and idle.
+    held shortcut keys, a double-click on what closes a toast or a preview, a seek set without
+    pointer or keys (a screen reader), focus while a page's code is still downloading, page code
+    prefetched once on hover and idle.
   - `a11y.spec.ts`: WCAG 2.2 AA beyond plain pages: every theme opaque and 90 % see-through,
     with the extreme accents (Mono, yellow, black; one test per theme and look) and the focus
     ring's contrast, open menus, dialogs, sheets, toasts and the full-screen player, the phone's
