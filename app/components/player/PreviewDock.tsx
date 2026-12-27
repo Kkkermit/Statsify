@@ -45,54 +45,67 @@ export function PreviewDock() {
 	return (
 		<AnimatePresence>
 			{track ? (
-				<m.aside
+				// On its way out the dock is inert, and presses go through it: this box takes them meanwhile,
+				// or a double-click on Close would play the song in the list behind it.
+				<div
 					key={track.id}
-					aria-label={`Preview: ${track.name}`}
-					initial={{ opacity: 0, y: 24, scale: 0.97 }}
-					animate={{ opacity: 1, y: 0, scale: 1 }}
-					exit={{ opacity: 0, y: 16, scale: 0.97 }}
-					transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-50 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-pop sm:right-5"
+					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-50 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-5"
 				>
-					<div className="flex items-center gap-3 p-3">
-						<Artwork images={track.album.images} size={48} className="size-12" />
-						<div className="min-w-0 flex-1">
-							<p className="flex items-center gap-1.5 text-xs font-semibold text-accent-text">
-								<Headphones aria-hidden className="size-3.5" /> Preview
-							</p>
-							<p className="truncate text-sm font-semibold">{track.name}</p>
-							<p className="truncate text-xs text-muted">{track.artists.map((a) => a.name).join(", ")}</p>
+					<m.aside
+						aria-label={`Preview: ${track.name}`}
+						initial={{ opacity: 0, y: 24, scale: 0.97 }}
+						animate={{ opacity: 1, y: 0, scale: 1 }}
+						exit={{ opacity: 0, y: 16, scale: 0.97 }}
+						transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+						className="overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-pop"
+					>
+						<div className="flex items-center gap-3 p-3">
+							<Artwork images={track.album.images} size={48} className="size-12" />
+							<div className="min-w-0 flex-1">
+								<p className="flex items-center gap-1.5 text-xs font-semibold text-accent-text">
+									<Headphones aria-hidden className="size-3.5" /> Preview
+								</p>
+								<p className="truncate text-sm font-semibold">{track.name}</p>
+								<p className="truncate text-xs text-muted">{track.artists.map((a) => a.name).join(", ")}</p>
+							</div>
+							<IconButton label="Open in Spotify" size="sm" onClick={() => void openExternal(track.uri || track.url)}>
+								<ExternalLink aria-hidden className="size-4" />
+							</IconButton>
+							<IconButton label="Close preview" size="sm" onClick={close}>
+								<X aria-hidden className="size-4" />
+							</IconButton>
 						</div>
-						<IconButton label="Open in Spotify" size="sm" onClick={() => void openExternal(track.uri || track.url)}>
-							<ExternalLink aria-hidden className="size-4" />
-						</IconButton>
-						<IconButton label="Close preview" size="sm" onClick={close}>
-							<X aria-hidden className="size-4" />
-						</IconButton>
-					</div>
-					{demo ? (
-						<div className="flex items-center gap-3 border-t border-line px-4 py-3 text-sm text-muted">
-							<Equalizer playing={remaining > 0} />
-							<span className="flex-1">Demo preview (no audio)</span>
-							<span className="tabular-nums" aria-live="off">
-								0:{String(remaining).padStart(2, "0")}
-							</span>
-						</div>
-					) : track.previewUrl ? (
-						<div className="border-t border-line px-3 py-2">
-							<audio ref={audioRef} src={track.previewUrl} autoPlay controls className="h-10 w-full" onEnded={close} />
-						</div>
-					) : (
-						<iframe
-							aria-label={`Spotify preview of ${track.name}`}
-							data-tip={`Spotify preview of ${track.name}`}
-							src={embedUrl(track)}
-							className="block h-20 w-full border-0"
-							allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-							loading="lazy"
-						/>
-					)}
-				</m.aside>
+						{demo ? (
+							<div className="flex items-center gap-3 border-t border-line px-4 py-3 text-sm text-muted">
+								<Equalizer playing={remaining > 0} />
+								<span className="flex-1">Demo preview (no audio)</span>
+								<span className="tabular-nums" aria-live="off">
+									0:{String(remaining).padStart(2, "0")}
+								</span>
+							</div>
+						) : track.previewUrl ? (
+							<div className="border-t border-line px-3 py-2">
+								<audio
+									ref={audioRef}
+									src={track.previewUrl}
+									autoPlay
+									controls
+									className="h-10 w-full"
+									onEnded={close}
+								/>
+							</div>
+						) : (
+							<iframe
+								aria-label={`Spotify preview of ${track.name}`}
+								data-tip={`Spotify preview of ${track.name}`}
+								src={embedUrl(track)}
+								className="block h-20 w-full border-0"
+								allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+								loading="lazy"
+							/>
+						)}
+					</m.aside>
+				</div>
 			) : null}
 		</AnimatePresence>
 	);
