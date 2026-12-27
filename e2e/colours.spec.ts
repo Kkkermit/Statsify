@@ -262,10 +262,12 @@ test.describe("chart colour", () => {
 
 		await page.goto("/streams");
 		await expect(page.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
+		// One with plays: at some times of day the demo has none in the chart's first, partial day.
 		const column = page
 			.getByRole("img", { name: /Highest/ })
 			.first()
 			.locator(".bg-chart")
+			.filter({ visible: true })
 			.first();
 		await expect(column).toBeVisible();
 		const [r, g, b] = rgb(red);
