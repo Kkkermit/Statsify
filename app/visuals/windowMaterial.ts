@@ -2,7 +2,7 @@
  * The material Windows draws behind the see-through desktop window (Settings → Window material:
  * Clear, Acrylic or Mica), and whether the page lets it show.
  *
- * Why it works this way (Windows 11, WebView2, Tauri 2 with window-vibrancy 0.8):
+ * Why it works this way (Windows 11, WebView2, Tauri 2 with window-vibrancy):
  * - Mica and Acrylic are DWM system backdrops. Windows draws them only while the window's frame
  *   is drawn active and a flat, dark colour otherwise. The desktop shell keeps the frame drawn
  *   active while a material is on (src-tauri/src/window_material.rs), so a material looks the same
