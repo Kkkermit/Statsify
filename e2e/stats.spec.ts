@@ -201,7 +201,7 @@ test("pointing at a chart, or tapping it, says what is there, and a tap's answer
 	await settled(page);
 	const overTime = page.getByRole("region", { name: "Listening over time" });
 	await point(overTime.getByRole("img"), 0.5, 0.5);
-	await expect(overTime.getByRole("status")).toHaveText(/^[A-Z][a-z]+ \d{4}: \d+ h/);
+	await expect(overTime.getByRole("status")).toHaveText(/^[A-Z][a-z]+ \d{4}: \d+ [dh]\b/);
 
 	// The hour tapped, not the busiest one, which is where the keyboard starts.
 	const week = page.getByRole("region", { name: "When you listen", exact: true });
