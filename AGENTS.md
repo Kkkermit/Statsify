@@ -29,7 +29,7 @@ with no account and no network; the end-to-end tests use it.
 
 | Layer         | Choice                                                                                  |
 | ------------- | --------------------------------------------------------------------------------------- |
-| UI            | React 19, TypeScript 6 (strict), React Router 8 (lazy routes)                           |
+| UI            | React 19, TypeScript 7 (strict), React Router 8 (lazy routes)                           |
 | Build         | Vite 8 (Rolldown), Tailwind CSS 4 through `@tailwindcss/vite` (no Tailwind config file) |
 | Server state  | TanStack Query 5                                                                        |
 | Client state  | Zustand 5 (some stores persisted to `localStorage`)                                     |
@@ -56,7 +56,7 @@ npm run desktop:build     # desktop installers for this OS
 npm run typecheck         # tsc -b (app, node and site configs)
 npm run lint              # eslint .
 npm test                  # vitest run (unit + component)
-npm run build             # tsc -b && vite build -> dist/
+npm run build             # typecheck + vite build -> dist/
 npm run preview           # serve dist/ on http://127.0.0.1:4173
 npm run e2e               # Playwright: builds, previews on :4173, runs desktop/tablet/phone
 E2E_PORT=4801 npm run e2e # the same on another port (several runs on one machine)
@@ -1627,6 +1627,8 @@ Linux; check again when you touch these paths):
 - `cargo` builds need `dist/index.html` to exist (see Commands).
 - `package.json` pins `playwright-core` to `@playwright/test`'s version (`"$@playwright/test"` in
   `overrides`), so bumping `@playwright/test` (by hand or by Dependabot) moves both.
+- `package.json` has two TypeScripts: `@typescript/native` (7) checks the types, `typescript` (6)
+  is for ESLint ([why, and how to update them](docs/DEVELOPMENT.md#two-typescript-versions)).
 - Not every file is Prettier-formatted yet; format files you add, but don't reformat whole files
   you only touch lightly.
 - In CSS, write a `-webkit-` property before its unprefixed twin: written after it, the build's
