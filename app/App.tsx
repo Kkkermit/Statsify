@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { domAnimation, LazyMotion, MotionConfig } from "framer-motion";
+import { domMin, LazyMotion, MotionConfig } from "framer-motion";
 import { lazy, useEffect, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
@@ -145,7 +145,7 @@ export default function App() {
 	const reduced = useReducedMotion();
 	return (
 		<QueryClientProvider client={queryClient}>
-			<LazyMotion features={domAnimation} strict>
+			<LazyMotion features={domMin} strict>
 				<MotionConfig reducedMotion={reduced ? "always" : "never"}>
 					<RouterProvider router={router} />
 					<TooltipLayer />

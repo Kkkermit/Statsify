@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { LazyMotion, domAnimation } from "framer-motion";
+import { LazyMotion, domMin } from "framer-motion";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePreview } from "../../player/preview";
 import { useAuth } from "../../spotify/auth";
@@ -27,7 +27,7 @@ describe("PreviewDock", () => {
 		vi.useFakeTimers();
 		useAuth.setState({ status: "demo" });
 		render(
-			<LazyMotion features={domAnimation}>
+			<LazyMotion features={domMin}>
 				<PreviewDock />
 			</LazyMotion>,
 		);
