@@ -33,7 +33,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 # called directly so switching materials removes the previous one, plus the Win32 calls that
 # keep the material drawn while the window isn't active.
 [target.'cfg(windows)'.dependencies]
-window-vibrancy = "0.8"
+window-vibrancy = "0.9"
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
