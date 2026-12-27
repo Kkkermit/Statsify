@@ -29,9 +29,11 @@ serde_json = { version = "1", features = ["raw_value"] }
 # Listening history: SQLite compiled in, so there is nothing extra to install.
 rusqlite = { version = "0.44", features = ["bundled"] }
 
-# The window material on Windows (src/window_material.rs): the same window-vibrancy Tauri uses,
-# called directly so switching materials removes the previous one, plus the Win32 calls that
-# keep the material drawn while the window isn't active.
+# The window material on Windows (src/window_material.rs): window-vibrancy, called directly so
+# switching materials removes the previous one, plus the Win32 calls that keep the material drawn
+# while the window isn't active. It needn't be the version Tauri uses: Tauri calls its own only for
+# window effects (`windowEffects`, `set_effects`), which Statsify doesn't use, and on Windows the
+# crate keeps no state that two versions could disagree on.
 [target.'cfg(windows)'.dependencies]
 window-vibrancy = "0.9"
 windows-sys = { version = "0.101", features = [
