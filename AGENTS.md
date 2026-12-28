@@ -530,7 +530,7 @@ effects, in the same commit as the views that read the same state, so no frame s
 disagreeing (glass on glass, or a solid slab), and nothing in the page follows window focus, moves
 or resizes (`window-states.spec.ts`). `fullscreen.ts` handles window
 full screen (Tauri API on desktop, Fullscreen API on the web) and the immersive player (cover,
-lyrics or both), a modal that keeps focus inside.
+lyrics or both), a modal that keeps focus inside and shows the player bar's banner (no device, no Premium, offline), which it covers.
 
 **Covers that lean toward the pointer** (`components/media/tilt.ts`, `TiltCover.tsx`): the main
 covers (Now Playing page and card, the full-screen Cover and Both views, album, playlist and
@@ -1184,7 +1184,7 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   opens takes `data-autofocus` (React's `autoFocus` runs before the dialog opens, and opening
   focuses Close). Esc is taken by the dialog itself (`cancel`), which calls `onClose`: the
   browser would close it at once but report it a moment later, and a key pressed in between would
-  find it still open in the app. A dialog about something on the page makes way when the app moves
+  find it still open in the app. It ignores the second click of the double-click that opened it. A dialog about something on the page makes way when the app moves
   to another address (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a
   dialog leave the keys to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes
   when focus goes elsewhere, and `useRouteFocus` leaves focus in one that's open.

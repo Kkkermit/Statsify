@@ -37,11 +37,14 @@ export function Dialog({
 	const ref = useRef<HTMLDialogElement>(null);
 	/** The last press began on the backdrop (outside the box), not inside it. */
 	const pressedBackdrop = useRef(false);
+	/** Whether it has been clicked since it opened. */
+	const clicked = useRef(false);
 	const titleId = useId();
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
 		if (open && !el.open) {
+			clicked.current = false;
 			el.showModal();
 			// Opening focuses the dialog's first control, its Close button. React's autoFocus can't
 			// help: it runs before the dialog opens, while nothing in it can take focus. A control
@@ -67,6 +70,15 @@ export function Dialog({
 			onCancel={(e) => {
 				e.preventDefault();
 				onClose();
+			}}
+			// A double-click on what opened it (a song's title, in a list people double-click to play)
+			// ends in here: that second click must not close it, nor press what came up under the pointer.
+			onClickCapture={(e) => {
+				if (e.detail > 1 && !clicked.current) {
+					e.preventDefault();
+					e.stopPropagation();
+				}
+				clicked.current = true;
 			}}
 			onPointerDown={(e) => {
 				pressedBackdrop.current = e.target === ref.current;

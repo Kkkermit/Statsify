@@ -50,6 +50,25 @@ describe("<Dialog />", () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
+	it("ignores the second click of the double-click that opened it, on its backdrop or on a control under the pointer", () => {
+		for (const target of ["backdrop", "Close"]) {
+			const onClose = vi.fn();
+			const { unmount } = render(<Example onClose={onClose} />);
+			const el = target === "Close" ? screen.getByRole("button", { name: "Close" }) : screen.getByRole("dialog", { name: "New folder" });
+			fireEvent.pointerDown(el);
+			fireEvent.click(el, { detail: 2 });
+			expect(onClose).not.toHaveBeenCalled();
+			// A press of its own works, and so do quick ones after it.
+			fireEvent.pointerDown(el);
+			fireEvent.click(el, { detail: 1 });
+			expect(onClose).toHaveBeenCalledTimes(1);
+			fireEvent.pointerDown(el);
+			fireEvent.click(el, { detail: 2 });
+			expect(onClose).toHaveBeenCalledTimes(2);
+			unmount();
+		}
+	});
+
 	it("keeps the close button whole beside a long, unbroken title", () => {
 		render(
 			<Dialog open onClose={() => undefined} title={"Delete " + "x".repeat(300) + "?"}>
