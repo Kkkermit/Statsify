@@ -304,7 +304,6 @@ function captureFetch(): void {
 
 let installed = false;
 
-/** Start capturing (once, at start-up). */
 export function installDevlog(): void {
 	if (installed || typeof window === "undefined") return;
 	installed = true;

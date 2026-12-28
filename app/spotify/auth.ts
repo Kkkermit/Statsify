@@ -48,7 +48,6 @@ const TOKEN_URL = "https://accounts.spotify.com/api/token";
 const TOKENS_KEY = "ss.auth";
 const PENDING_KEY = "ss.auth.pending";
 const DEMO_KEY = "ss.demo";
-/** A sign-in not finished within this time has to start again. */
 const PENDING_TTL = 10 * 60_000;
 const ALPHANUMERIC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -125,7 +124,6 @@ function storedSession(): Pick<AuthStore, "status" | "tokens"> {
 
 const sameLogin = (a: Tokens, b: Tokens) => (a.login ?? "") === (b.login ?? "");
 
-/** Whether the access token is good for another minute. */
 const usable = (tokens: Tokens) => tokens.expiresAt - Date.now() > 60_000;
 
 /** Whether storage holds a sign-in, perhaps one the saved copy has just put back and the app hasn't taken yet. */
@@ -142,7 +140,6 @@ export const useAuth = create<AuthStore>()((set) => ({
 	setError: (error) => set({ error, signInFailed: false }),
 }));
 
-/** Bumped on every sign-in, sign-out and switch to the demo. */
 let sessionEpoch = 0;
 let refreshing: { epoch: number; promise: Promise<string> } | null = null;
 
