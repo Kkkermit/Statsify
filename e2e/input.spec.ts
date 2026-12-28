@@ -390,3 +390,35 @@ test("clearing the search leaves the cursor in it, so the next one is typed ther
 	await expect(field).toBeFocused();
 	await expect(page).toHaveURL(/\/search$/);
 });
+
+test.describe("a phone turned mid-task", () => {
+	const upright = { width: 390, height: 844 };
+	const sideways = { width: 844, height: 390 };
+
+	test("a menu whose button leaves the screen closes and gives it the focus back", async ({ page }) => {
+		await page.setViewportSize(upright);
+		await seedDemo(page);
+		await visit(page);
+		const more = page.getByRole("button", { name: /^More options for/ }).first();
+		await more.evaluate((el) => el.scrollIntoView({ block: "center" }));
+		await more.click();
+		await expect(page.getByRole("menuitem").first()).toBeFocused();
+		await page.setViewportSize({ width: 568, height: 320 });
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		await expect(more).toBeFocused();
+	});
+
+	test("the More sheet closes where the sidebar takes over, and stays closed on the way back", async ({ page }) => {
+		await page.setViewportSize(upright);
+		await seedDemo(page);
+		await visit(page);
+		await page.getByRole("button", { name: "More", exact: true }).click();
+		const sheet = page.locator("#more-sheet");
+		await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
+		await page.setViewportSize(sideways);
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole("main")).toBeFocused();
+		await page.setViewportSize(upright);
+		await expect(page.getByRole("button", { name: "More", exact: true })).toHaveAttribute("aria-expanded", "false");
+	});
+});
