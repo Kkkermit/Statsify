@@ -40,7 +40,7 @@ function Heading({ text }: { text: string }) {
 	);
 }
 
-/** Like the Search page: it focuses its own field as it opens. */
+/** Focuses its own field as it opens, as the Search page does. */
 function SearchLike() {
 	const input = useRef<HTMLInputElement>(null);
 	useEffect(() => input.current?.focus(), []);
@@ -52,7 +52,7 @@ function SearchLike() {
 	);
 }
 
-/** Like a page opened in customise mode: its customise bar focuses its own heading as it appears. */
+/** Its customise bar focuses its own heading as it appears. */
 function CustomisingLike() {
 	const bar = useRef<HTMLHeadingElement>(null);
 	useEffect(() => bar.current?.focus(), []);
@@ -68,7 +68,6 @@ function CustomisingLike() {
 	);
 }
 
-/** Back and Forward, and a tab of the page on screen. */
 function History() {
 	const navigate = useNavigate();
 	return (
@@ -84,7 +83,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("where a page is scrolled to", () => {
-	/** `<main>` as a scroller 500 px high: jsdom lays nothing out. */
+	/** jsdom lays nothing out: `<main>` as a scroller 500 px high. */
 	function scroller(height: number) {
 		const main = screen.getByRole("main");
 		const size = { height };
@@ -112,7 +111,7 @@ describe("where a page is scrolled to", () => {
 		click("Plain page");
 		expect(main.scrollTop).toBe(0);
 		scroll(700);
-		// The page's own changes to its address leave it where it is.
+		// A page's own changes to its address leave it where it is.
 		click("Tab");
 		expect(main.scrollTop).toBe(700);
 		click("Back");
@@ -129,7 +128,7 @@ describe("where a page is scrolled to", () => {
 		size.height = 800;
 		click("Back");
 		expect(main.scrollTop).toBe(0);
-		// It puts its search in its address as it opens (Search does): the wait goes on.
+		// The page puts its search in its address as it opens (as Search does): the wait goes on.
 		click("Tab");
 		size.height = 5000;
 		act(() => vi.advanceTimersByTime(100));
@@ -196,7 +195,7 @@ describe("useRouteFocus", () => {
 			</MemoryRouter>,
 		);
 		fireEvent.click(screen.getByRole("link", { name: "Plain page" }));
-		// Pressing / (or clicking into search) before the page settles: typing goes there.
+		// "/" pressed before the page settled: typing goes there.
 		screen.getByRole("textbox", { name: "Search everything" }).focus();
 		act(() => vi.advanceTimersByTime(200));
 		expect(screen.getByRole("textbox", { name: "Search everything" })).toHaveFocus();
@@ -214,7 +213,7 @@ describe("useRouteFocus", () => {
 		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
 	});
 
-	it("leaves focus in an open menu, which would no longer hear Esc without it", () => {
+	it("leaves focus in an open menu, which wouldn't hear Esc without it", () => {
 		render(
 			<MemoryRouter>
 				<Shell />

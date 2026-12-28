@@ -59,7 +59,7 @@ describe("<MobileNav /> More sheet", () => {
 		const account = within(sheet).getByRole("button", { name: "Use my Spotify account" });
 		press(account, 1300);
 		expect(more).toHaveAttribute("aria-expanded", "true");
-		// Too late to be the same double tap, or somewhere else, it is meant.
+		// Later than a double tap, or somewhere else, it is meant.
 		press(account, 1600);
 		expect(more).toHaveAttribute("aria-expanded", "false");
 		press(more, 2000);
@@ -74,7 +74,7 @@ describe("<MobileNav /> More sheet", () => {
 		await user.click(screen.getByRole("link", { name: "Elsewhere" }));
 		const more = screen.getByRole("button", { name: "More" });
 		expect(more).toHaveAttribute("aria-expanded", "false");
-		// For good: it doesn't open by itself once that page is shown again.
+		// It doesn't open by itself once that page is shown again.
 		await user.click(screen.getByRole("link", { name: "Overview" }));
 		expect(more).toHaveAttribute("aria-expanded", "false");
 	});
@@ -104,7 +104,6 @@ describe("<MobileNav /> tabs", () => {
 	it("marks More as where you are only on a page it holds", async () => {
 		setNavPrefs({ tabs: ["/top", "/search", "/library", "/settings"] });
 		renderWithProviders(<MobileNav />, { route: "/" });
-		// Overview is under More now: More shows as the current section there.
 		expect(screen.getByRole("button", { name: "More" })).toHaveClass("text-fg");
 	});
 });

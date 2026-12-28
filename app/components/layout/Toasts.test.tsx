@@ -2,16 +2,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { toast, useToasts } from "../../lib/notify";
 import { Dialog } from "../ui/Dialog";
-import { useSettings } from "../../settings/store";
-import { Toasts } from "./Overlays";
-import { ShortcutsDialog } from "./ShortcutsDialog";
+import { Toasts } from "./Toasts";
 
 afterEach(() => {
 	useToasts.getState().hold(false);
 	useToasts.setState({ toasts: [] });
 });
 
-/** Every live region (explicit or implied by the role) that holds this element. */
+/** Every live region, explicit or implied by a role, that holds this element. */
 function liveRegionsAround(el: Element): Element[] {
 	const out: Element[] = [];
 	for (let node: Element | null = el; node; node = node.parentElement) {
@@ -31,7 +29,6 @@ describe("Toasts", () => {
 		expect(liveRegionsAround(screen.getByText("Saved"))).toHaveLength(1);
 		const error = screen.getByText("Couldn't save");
 		expect(liveRegionsAround(error)).toHaveLength(1);
-		// Errors say so in words, not only with a red icon.
 		expect(error.closest("p")).toHaveTextContent("Error: Couldn't save");
 	});
 
@@ -52,7 +49,7 @@ describe("Toasts", () => {
 			.join(" ");
 		watch.disconnect();
 		expect(screen.getAllByText("You're offline")).toHaveLength(1);
-		// The live region reads out what is added to it ("additions"): the words have to be added again.
+		// Live regions read out additions only, so the words have to be added again.
 		expect(added).toContain("Error: You're offline");
 	});
 
@@ -72,7 +69,7 @@ describe("Toasts", () => {
 			toast("Copied");
 		});
 		const dialog = screen.getByRole("dialog", { name: "Developer log" });
-		// A modal dialog covers the page and makes it inert: the toast has to be in the dialog.
+		// A modal dialog makes the page under it inert.
 		expect(dialog).toContainElement(screen.getByText("Copied"));
 		expect(liveRegionsAround(screen.getByText("Copied"))).toHaveLength(1);
 		// Esc closes the dialog there, so the toast doesn't offer it.
@@ -99,29 +96,5 @@ describe("Toasts", () => {
 		expect(second).toHaveFocus();
 		act(() => fireEvent.click(second));
 		expect(document.getElementById("main")).toHaveFocus();
-	});
-});
-
-describe("ShortcutsDialog", () => {
-	afterEach(() => useSettings.getState().set("singleKeyShortcuts", true));
-
-	const row = (what: string) => screen.getByText(what, { selector: "dt" }).closest("div") as HTMLElement;
-
-	it("lists every key while single-key shortcuts are on", () => {
-		render(<ShortcutsDialog open onClose={() => undefined} />);
-		expect(row("Play / pause")).toHaveTextContent("Space");
-		expect(row("Search")).toHaveTextContent("/ or CtrlK");
-	});
-
-	it("says which shortcuts are off while single-key ones are, and keeps those that still work", () => {
-		useSettings.getState().set("singleKeyShortcuts", false);
-		render(<ShortcutsDialog open onClose={() => undefined} />);
-		expect(row("Play / pause")).toHaveTextContent(/Off$/);
-		expect(row("Play / pause")).not.toHaveTextContent("Space");
-		expect(row("Show this list")).toHaveTextContent(/Off$/);
-		// Ctrl + K still searches; "/" doesn't.
-		expect(row("Search")).toHaveTextContent(/CtrlK$/);
-		expect(row("Search")).not.toHaveTextContent("/");
-		expect(row("Next track")).toHaveTextContent("Shift→");
 	});
 });

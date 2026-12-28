@@ -26,15 +26,13 @@ export function Sidebar() {
 	const signIn = useSignIn();
 	const keys = useKeyShortcuts();
 	const singleKeys = useSettings((s) => s.singleKeyShortcuts);
-	// Below the lg breakpoint the sidebar shows icons only, whatever the setting, so links need tooltips.
+	// Below lg the sidebar shows icons only, whatever the setting.
 	const iconOnly = !useMediaQuery("(min-width: 64rem)") || collapsedSetting;
-	// With their labels showing, links only get a tip that adds their shortcut.
+	// With labels showing, a tip has only the shortcut to add.
 	const shortcutWorks = (sequence?: string) => Boolean(sequence && (singleKeys || !sequence.split(" ").some(isSingleKey)));
-	// Its scrollbar is hidden, so a fade at the bottom says the pins below are there to scroll to.
+	// Its scrollbar is hidden: a fade at the bottom says there are pins below.
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const pins = useShelf().pins.length;
-	// In the order chosen in Settings › Layout, each in its group, those hidden left out (a group
-	// with none left goes; App always has Settings, which can't be hidden, and the pins).
 	const { order, hidden } = useNavPrefs();
 	const links = arrangeNav(order, hidden);
 	const section = useSection();
@@ -97,7 +95,7 @@ export function Sidebar() {
 												aria-hidden
 												className={cn(
 													"absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-all duration-300",
-													// Exclusive, so the bar grows in: cn() doesn't merge, and h-5 beside h-0 would win.
+													// Exclusive: cn() doesn't merge, and h-5 beside h-0 would win.
 													section.to === to ? "h-5 opacity-100" : "h-0 opacity-0",
 												)}
 											/>
@@ -109,7 +107,7 @@ export function Sidebar() {
 								))}
 							</ul>
 						</div>
-						{/* Pins go last, so the main links never move as pins come and go. */}
+						{/* Last, so the main links don't move as pins come and go. */}
 						{group === "App" ? <SidebarPins collapsed={iconOnly} /> : null}
 					</Fragment>
 				))}
@@ -121,7 +119,7 @@ export function Sidebar() {
 						<Artwork images={me?.images} size={36} round className="size-9" alt="" />
 						<div className={cn("hidden min-w-0 flex-1", !collapsedSetting && "lg:block")}>
 							<p className="truncate text-sm font-semibold">{me?.displayName ?? "Signed in"}</p>
-							{/* 24 px tall at least (WCAG 2.5.8), though its text is small: touch laptops get this sidebar too. */}
+							{/* 24 px tall at least (WCAG 2.5.8): touch laptops get this sidebar too. */}
 							<button type="button" onClick={() => signOut()} className="inline-flex min-h-6 items-center gap-1 text-xs text-muted hover:text-fg">
 								<LogOut aria-hidden className="size-3" /> Sign out
 							</button>
