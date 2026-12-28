@@ -1,9 +1,6 @@
 /**
- * The app's pages, each in its own lazily loaded chunk, and prefetching that code before it's
- * needed: when someone shows intent (hovers or focuses a link to the page) and, once the app is
- * idle after start-up, for the pages people usually open next. Every caller shares one load per
- * page, so a page whose code is already here costs nothing, and the route itself (React.lazy)
- * picks up a load that's already under way.
+ * The app's pages, each a chunk of its own, and prefetching that code: for a link someone is about
+ * to follow and, once the app is idle after start-up, for the pages people usually open next.
  */
 import { useSyncExternalStore, type ComponentType } from "react";
 import type { LoadOnDemand } from "./lib/onDemand";
@@ -14,7 +11,7 @@ const listeners = new Set<() => void>();
 /** A load was asked for or has ended. Told a moment later: React asks for a page's code while it renders. */
 const tell = () => queueMicrotask(() => listeners.forEach((listener) => listener()));
 
-/** One load per page, shared by the route, hovers and the idle preload. A failed one can be tried again. */
+/** One load, shared by everyone who asks for it. A failed one is tried again the next time. */
 export function once<T>(load: () => Promise<T>): LoadOnDemand<T> {
 	let promise: Promise<T> | null = null;
 	const ended = () => {
@@ -62,10 +59,7 @@ export const pages = {
 	notFound: once(() => import("./pages/NotFound")),
 };
 
-/**
- * Dialogs any page can open, not needed to start: each is fetched the first time it opens
- * (useOnDemand), or with the likely next pages once the app is idle, so it's usually here by then.
- */
+/** Dialogs any page can open, fetched the first time one opens (useOnDemand) or with `preloadLikelyPages`. */
 export const dialogs = {
 	entitySheet: once(() => import("./components/history/EntitySheet")),
 	addToPlaylist: once(() => import("./components/library/AddToPlaylistDialog")),
@@ -79,8 +73,8 @@ export const dialogs = {
 };
 
 /**
- * The full-screen player, fetched once the window has loaded (AppShell), and the words its Lyrics and
- * Both views show: fetched with it when it will open on one of them, or else once it's open.
+ * The full-screen player, fetched once the window has loaded (AppShell), and the words of its Lyrics
+ * and Both views, fetched with it if it will open on one of them, or else once it's open.
  */
 export const fullScreen = {
 	player: once(() => import("./components/immersive/Immersive")),
@@ -108,7 +102,7 @@ const BY_PATH: [RegExp, Loader][] = [
 	[/^\/callback$/, pages.callback],
 ];
 
-/** Fetch code ahead of time. Never rejects: a failed load is tried again when it's needed. */
+/** Fetch code ahead of time: a failed load is tried again when it's needed. */
 export function quietly(load: () => Promise<unknown>): Promise<void> {
 	return load().then(
 		() => undefined,
@@ -118,7 +112,7 @@ export function quietly(load: () => Promise<unknown>): Promise<void> {
 
 const loaderOf = (pathname: string) => BY_PATH.find(([pattern]) => pattern.test(pathname))?.[1];
 
-/** Load the code of the page `path` opens, if it isn't here yet. Never rejects. */
+/** Load the code of the page `path` opens. Never rejects. */
 export function prefetchPage(path: string): Promise<void> {
 	const load = loaderOf(path.split(/[?#]/)[0]);
 	return load ? quietly(load) : Promise.resolve();
@@ -130,34 +124,31 @@ const onLoads = (listener: () => void) => {
 	return () => void listeners.delete(listener);
 };
 
-/** Whether the page in the address bar is waiting for its code (the one before it stays on screen meanwhile). */
+/** Whether the page in the address bar waits for its code; the page before stays on screen meanwhile. */
 export const usePageLoading = (): boolean => useSyncExternalStore(onLoads, pageIsLoading);
 
 /**
- * Start fetching the first page's code as the app starts, while it sets itself up, rather than
- * once the first render reaches it (a good part of a second on a slow phone). Signed out, every
- * page but set-up and the sign-in callback is the landing page.
+ * Fetch the first page's code as the app starts rather than once the first render reaches it.
+ * Signed out, every page but set-up and the sign-in callback is the landing page.
  */
 export function prefetchFirstPage(path: string, signedOut: boolean): Promise<void> {
 	if (!signedOut || path === "/setup" || path === "/callback") return prefetchPage(path);
 	return quietly(pages.landing);
 }
 
-/** A pointer passing over a link on its way somewhere else isn't intent; resting on it this long is. */
+/** Shorter than this, a pointer is only passing over a link on its way somewhere else. */
 const HOVER_INTENT_MS = 60;
 
 /**
- * Get the code of the page a link opens while someone is about to follow it, whichever link in the
- * app it is. A mouse or pen moved onto the link and resting there, or keyboard focus, counts. A
- * finger doesn't, since it may be there to scroll, nor does a still pointer when the page is redrawn
- * under it (`pointerover` is reported again then, so this follows `pointermove`). Only code, never
- * what the page asks Spotify for: most links rested on aren't followed, and the requests Spotify
- * allows are few. Returns a function that stops it.
+ * Get the code of the page a link opens once a mouse or pen rests on it, or it has keyboard focus. A
+ * finger doesn't count, since it may be there to scroll, nor does a still pointer when the page is
+ * redrawn under it (`pointerover` is reported again then, so this follows `pointermove`). Only code,
+ * never Spotify's data: most links rested on aren't followed, and the requests Spotify allows are few.
  */
 export function prefetchLinks(): () => void {
 	let link: Element | null = null;
 	let timer = 0;
-	/** Forget the last link; the path of this one when it's another link into the app. */
+	/** Forget the last link. Gives the path of this one if it's another link into the app. */
 	const follow = (e: Event): string | null => {
 		const next = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
 		if (next === link) return null;
@@ -182,7 +173,7 @@ export function prefetchLinks(): () => void {
 	};
 }
 
-/** Props that load a page's code the same way, for a button that opens one (`prefetchLinks` sees to links). */
+/** Props that do as `prefetchLinks` does for a button that opens a page. */
 export function prefetchOnIntent(to: string): { onPointerEnter: () => void; onPointerLeave: () => void; onFocus: () => void } {
 	let timer = 0;
 	return {
@@ -195,35 +186,26 @@ export function prefetchOnIntent(to: string): { onPointerEnter: () => void; onPo
 	};
 }
 
-/**
- * Where people usually go from the overview: the phone tabs, the other main stats, and what a cover
- * or a name opens (on a touch screen nothing says so before the tap).
- */
-export const LIKELY_NEXT = ["/top", "/library", "/search", "/now-playing", "/streams", "/insights", "/playlist/", "/artist/", "/album/"];
+/** Where people usually go from the Overview: the phone tabs, the other main stats, and what a cover or name opens. */
+const LIKELY_NEXT = ["/top", "/library", "/search", "/now-playing", "/streams", "/insights", "/playlist/", "/artist/", "/album/"];
 
 interface NetworkInformationLike {
 	saveData?: boolean;
 	effectiveType?: string;
 }
 
-/** The person asked to save data, or the connection is too slow to spend on guesses. */
 function frugal(): boolean {
 	const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
 	return Boolean(connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? ""));
 }
 
-/**
- * Start-up work goes on after the page's code arrives (its data, the history, deferred charts);
- * fetching and running other pages' code then would slow it down on a slow machine.
- */
+/** After the page's code arrives, its data, the history and its charts still need the machine. */
 const SETTLE_MS = 2_000;
 
 /**
- * Once the page on screen has its code, the window has loaded and start-up work has settled,
- * fetch the likely next pages when the browser is next idle, so they never compete with what's on
- * screen or delay the first paint. They load side by side: one after another, the last could still
- * be on its way when someone opens it on a slow connection. `also` loads other code then too (the
- * dialogs any page can open). Returns a function that stops it.
+ * Fetch the likely next pages, and the code in `also`, at the first idle moment after start-up has
+ * settled. They load side by side: one after another, the last could still be on its way on a slow
+ * connection when someone opens it. Returns a function that stops it.
  */
 export function preloadLikelyPages(
 	current: string,

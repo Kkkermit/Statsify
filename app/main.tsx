@@ -11,7 +11,7 @@ import { hasStart, loadStartPage } from "./settings/startRoute";
 import { followStoredSession, storedSessionContinues, takeStoredSession, useAuth } from "./spotify/auth";
 import "./styles/index.css";
 
-/** Inside another page's frame (any origin)? Some sandboxed frames refuse even to compare. */
+/** Whether this is inside another page's frame. Some sandboxed frames refuse even to compare. */
 function framed(): boolean {
 	try {
 		return window.top !== window.self;
@@ -22,16 +22,15 @@ function framed(): boolean {
 
 const root = createRoot(document.getElementById("root")!);
 
-// Statsify never runs inside another site's frame: that page could cover it and steer the
-// signed-in user's clicks (clickjacking). A <meta> CSP can't set frame-ancestors, and static
-// hosts don't always send headers, so the app refuses to start there itself.
+// Another site framing the app could steer the signed-in user's clicks (clickjacking). A <meta> CSP
+// can't set frame-ancestors, and static hosts don't always send headers.
 if (framed()) {
 	root.render(<Framed />);
 } else {
-	// First, so the developer log sees everything from startup on.
+	// First, so the developer log sees everything.
 	installDevlog();
 	const { pathname, search, hash } = location;
-	// The start page's code, when this address opens it rather than the Overview.
+	// The start page's code, if this address opens it rather than the Overview.
 	void (
 		pathname + search + hash === "/" && hasStart()
 			? loadStartPage().then(
@@ -44,10 +43,9 @@ if (framed()) {
 }
 
 /**
- * The saved copy put back another account's session than the one the app started on, or
- * answered after the app was on screen: whatever ran ran under the session storage had then, so
- * this one is new (caches and per-account state reset). Stores that clear themselves on a new
- * session get the restored values back before they're read again.
+ * For another account's session, or one put back after the app was on screen: a new session, so
+ * per-account state is reset. Stores that clear themselves on a new session get the restored values
+ * back before they're read again.
  */
 async function takeNewSession() {
 	followStoredSession(false);
@@ -56,9 +54,8 @@ async function takeNewSession() {
 }
 
 async function start() {
-	// Desktop: put back the settings and sign-in the WebView's storage lost (Windows ends the app
-	// abruptly when it shuts down or updates), before the first render reads them; or, if the
-	// saved copy is slow to answer, as soon as it does.
+	// Desktop: put back the settings and sign-in the WebView's storage lost before the first render
+	// reads them, or as soon as the saved copy answers if it is slow.
 	try {
 		onLateRestore(() => void takeNewSession());
 		if ((await restoreKeptState()).length > 0) {

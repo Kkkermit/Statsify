@@ -22,7 +22,6 @@ import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
 import { queryClient } from "./spotify/queries";
 
-// Loaders shared with prefetching (routes.ts): a page fetched on hover or while idle is ready here.
 const Landing = lazy(pages.landing);
 const Setup = lazy(pages.setup);
 const Callback = lazy(pages.callback);
@@ -100,16 +99,14 @@ const router = (
 );
 
 /**
- * Wipe per-account state whenever the session changes (sign in/out, demo on/off), including a
- * change that keeps the status: another tab signing in as someone else.
+ * Clears what belongs to an account whenever the session changes, even if its status doesn't:
+ * another tab can sign in as someone else.
  */
 function useSessionBoundary() {
 	const status = useAuth((s) => s.status);
 	const session = useAuth((s) => s.session);
-	// A sign-out this app never saw (made in another version, or one only the desktop's saved copy
-	// holds) left the account's kept lists behind: once the saved state is in, a start without a
-	// sign-in keeps none. A saved copy that answered after the app went on screen signed out may
-	// have just put the sign-in back, which the app takes only after this hears the copy is in.
+	// Another version, or the desktop's saved copy alone, may have signed out: the kept lists are
+	// still there then. Not decided before that copy is read, as it may put a sign-in back.
 	useEffect(() => {
 		let live = true;
 		void whenKeptRead(20_000).then(() => {
@@ -126,14 +123,12 @@ function useSessionBoundary() {
 			useHistory.getState().reset();
 			resetSyncStatus();
 			usePlayer.getState().resetAll();
-			// What this device kept of the account's library goes when its sign-in ends, not while a new
-			// one is under way (desktop): cancelled, the same sign-in carries on.
+			// The kept library goes when its sign-in ends, not while a new one is under way (desktop):
+			// if that is cancelled, the same sign-in carries on.
 			const now = useAuth.getState().status;
 			if (now === "signed-out" || now === "demo") void clearLibraryCache();
-			// The details sheet names songs by their index in this session's history: other songs in the next one.
+			// The sheet names songs by their index in this session's history.
 			useEntitySheet.getState().close();
-			// Nor does a song left previewing play to the next account (or the demo), nor does the
-			// full-screen player left open cover the page the next session opens on.
 			usePreview.getState().close();
 			void closeImmersive();
 		};
@@ -142,9 +137,7 @@ function useSessionBoundary() {
 
 export default function App() {
 	useApplySettings();
-	// Here rather than in the app shell: the title bar (and the solid full-screen page) shows on
-	// the landing and set-up pages too, and the window can go full screen there (on a Mac, the
-	// green button).
+	// Not in the app shell: the landing and set-up pages have a title bar and full screen too.
 	useWindowFullscreenSync();
 	useMacWindowClose();
 	useZoomShortcuts();
