@@ -8,7 +8,7 @@ import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from 
 import { Segmented } from "../ui/Controls";
 import { leaveUnlessTouch } from "./pointer";
 
-/** Five steps of the accent colour, faintest to strongest. Empty cells are drawn hollow instead. */
+/** Faintest to strongest. Cells with no listening are drawn hollow instead. */
 const STEPS = ["var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)", "var(--heat-5)"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -19,14 +19,13 @@ const PARTS = [
 	{ label: "Evening", from: 18 },
 ];
 
-/** No listening: an outlined square with a faint fill, clearly different from the faintest step. */
 const EMPTY_CELL = "bg-[color-mix(in_srgb,var(--text)_4%,transparent)] shadow-[inset_0_0_0_1px_var(--border-strong)]";
 
 function hourRange(h: number): string {
 	return `${hourLabel(h)}–${hourLabel((h + 1) % 24)}`;
 }
 
-/** Arrow keys move a cell in a rows x cols grid. Returns null for other keys. */
+/** Null for keys that don't move. */
 function moveCell(e: KeyboardEvent, r: number, c: number, rows: number, cols: number): { r: number; c: number } | null {
 	const k = e.key;
 	if (k === "ArrowRight") return { r, c: Math.min(cols - 1, c + 1) };
@@ -38,7 +37,7 @@ function moveCell(e: KeyboardEvent, r: number, c: number, rows: number, cols: nu
 	return null;
 }
 
-/** Short amounts for the key: "12 min", "1.5 h". */
+/** "12 min", "1.5 h". */
 function short(ms: number): string {
 	const min = Math.round(ms / 60_000);
 	if (min < 60) return `${min} min`;
@@ -56,7 +55,6 @@ function Swatch({ color }: { color: string | null }) {
 	);
 }
 
-/** "No listening" plus a Less → More scale, or labelled steps when amounts are given. */
 function Legend({ steps }: { steps?: string[] }) {
 	return (
 		<ul aria-label="Key" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted">
@@ -86,10 +84,7 @@ function Legend({ steps }: { steps?: string[] }) {
 	);
 }
 
-/**
- * When you listen: weekdays down the side, hours of the day across, with the parts of the day
- * marked above. Hollow squares had no listening. Totals per day on the right and per hour below.
- */
+/** Weekdays down the side, hours across; totals per day on the right and per hour below. */
 export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: string }) {
 	const { ms, plays, weekdayCount } = detail;
 	const [active, setActive] = useState<{ r: number; c: number } | null>(null);
@@ -119,7 +114,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 		const avg = weekdayCount[r] > 1 ? `, about ${formatListening(v / weekdayCount[r])} a week` : "";
 		return `${WEEKDAYS[r]}, ${hourRange(c)}: ${formatListening(v)}, ${pluralize(plays[r][c], "play")}${avg}`;
 	};
-	// On a phone the grid scrolls sideways: keep the cell the arrow keys reach in view.
+	// On a phone the grid scrolls sideways.
 	const region = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const el = region.current;
@@ -251,7 +246,6 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 						</>
 					) : (
 						<>
-							{/* Hours and dates never break across lines: "7 PM–" then "8 PM" reads as two things. */}
 							Busiest hour:{" "}
 							<span className="font-semibold whitespace-nowrap text-fg">
 								{WEEKDAYS[stats.peak.r]}s, {hourRange(stats.peak.c)}
@@ -268,19 +262,18 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 	);
 }
 
-interface Thresholds {
-	/** Upper bounds (ms) of the first four colour steps; anything above is the fifth. */
-	bounds: number[];
-}
 
-/** Colour steps from the spread of active days, so one marathon day doesn't wash out the rest. */
-function thresholds(values: Float64Array): Thresholds {
+/**
+ * Upper bounds (ms) of the first four colour steps, from the spread of active days, so one marathon day doesn't
+ * wash out the rest.
+ */
+function colourBounds(values: Float64Array): number[] {
 	const nonZero = Array.from(values)
 		.filter((v) => v > 0)
 		.sort((a, b) => a - b);
-	if (!nonZero.length) return { bounds: [1, 1, 1, 1] };
+	if (!nonZero.length) return [1, 1, 1, 1];
 	const q = (p: number) => nonZero[Math.min(nonZero.length - 1, Math.floor(p * nonZero.length))];
-	// Round so the key reads cleanly: 5 minutes under an hour, half hours above.
+	// Rounded so the key reads cleanly.
 	const round = (v: number) => {
 		const unit = v < 3_600_000 ? 5 * 60_000 : 30 * 60_000;
 		return Math.max(5 * 60_000, Math.round(v / unit) * unit);
@@ -288,19 +281,16 @@ function thresholds(values: Float64Array): Thresholds {
 	const bounds = [q(0.2), q(0.45), q(0.7), q(0.9)].map(round);
 	for (let i = 1; i < bounds.length; i++)
 		if (bounds[i] <= bounds[i - 1]) bounds[i] = bounds[i - 1] + (bounds[i - 1] < 3_600_000 ? 5 * 60_000 : 30 * 60_000);
-	return { bounds };
+	return bounds;
 }
 
-function levelOf(v: number, t: Thresholds): number {
+function levelOf(v: number, bounds: number[]): number {
 	if (v <= 0) return -1;
-	for (let i = 0; i < t.bounds.length; i++) if (v < t.bounds[i]) return i;
+	for (let i = 0; i < bounds.length; i++) if (v < bounds[i]) return i;
 	return 4;
 }
 
-/**
- * Every day of the period as a square, a column per week (GitHub-style), with month names
- * on top. Hollow squares are days without listening. Click a day to see its plays.
- */
+/** A square a day, a column a week. Clicking a day shows its plays. */
 export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; label: string; now: number }) {
 	const navigate = useNavigate();
 	const lastDay = days.firstDay + days.ms.length - 1;
@@ -309,7 +299,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 		const last = new Date(dayStart(lastDay)).getFullYear();
 		return Array.from({ length: last - first + 1 }, (_, i) => last - i);
 	}, [days.firstDay, lastDay]);
-	// Up to about a year fits in one view; longer spans are shown a year at a time.
+	// Longer spans are shown a year at a time.
 	const multiYear = lastDay - days.firstDay > 370;
 	const [yearPick, setYear] = useState<number | null>(null);
 	const year = multiYear ? (yearPick !== null && years.includes(yearPick) ? yearPick : years[0]) : null;
@@ -322,7 +312,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 			to = Math.min(lastDay, localDay(new Date(year, 11, 31, 12).getTime()));
 		}
 		const slice = days.ms.subarray(from - days.firstDay, to - days.firstDay + 1);
-		const t = thresholds(slice);
+		const bounds = colourBounds(slice);
 		const gridStart = from - weekdayOf(from);
 		const weeks = Math.ceil((to - gridStart + 1) / 7);
 		let active = 0;
@@ -334,7 +324,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 			if (v > 0) active++;
 			if (best < 0 || v > days.ms[best - days.firstDay]) best = d;
 		}
-		// Month labels: on the first week column that holds the 1st of a month (or the first column).
+		// A month's label goes on the first week that holds its 1st (the first column has one too).
 		const months: { col: number; text: string }[] = [];
 		let lastMonth = -1;
 		for (let col = 0; col < weeks; col++) {
@@ -349,25 +339,22 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 				break;
 			}
 		}
-		// Drop a label crowded by the next one.
 		const spaced = months.filter((m, i) => !months[i + 1] || months[i + 1].col - m.col >= 3);
-		return { from, to, t, gridStart, weeks, active, total, best, months: spaced, span: to - from + 1 };
+		return { from, to, bounds, gridStart, weeks, active, total, best, months: spaced, span: to - from + 1 };
 	}, [days, lastDay, year]);
 
 	const [focus, setFocus] = useState<number | null>(null);
 	const today = localDay(now);
-	// Where the calendar is wider than the screen (phones), the latest weeks are the ones to see
-	// first: start the latest year scrolled to its end, not on January.
+	// Wider than the screen (on phones), the latest year starts scrolled to its end, not on January.
 	const scroller = useRef<HTMLDivElement>(null);
 	const latest = year === null || year === years[0];
 	useLayoutEffect(() => {
 		const el = scroller.current;
 		if (el) el.scrollLeft = latest ? el.scrollWidth : 0;
-		}, [latest, view.weeks]);
-		// ...and keep the day the arrow keys reach in view.
-		useEffect(() => {
+	}, [latest, view.weeks]);
+	useEffect(() => {
 		if (focus !== null) scroller.current?.querySelector(`[data-day="${focus}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-		}, [focus]);
+	}, [focus]);
 	const dayText = (d: number) =>
 		formatDate(dayStart(d), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 	const describe = (d: number) => {
@@ -395,7 +382,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 		const d = view.gridStart + next.c * 7 + next.r;
 		setFocus(Math.min(view.to, Math.max(view.from, d)));
 	};
-	const b = view.t.bounds;
+	const b = view.bounds;
 	const legend = [
 		`Under ${short(b[0])}`,
 		`${short(b[0])}–${short(b[1])}`,
@@ -454,18 +441,17 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 				aria-label={`${label}. Use the arrow keys to move between days and Enter to see a day's plays.`}
 				tabIndex={0}
 				onKeyDown={onKey}
-				// Start from the best day with the keyboard only: a press on a day focuses the calendar too,
-				// and bringing the best day into view then would slide the day out from under the pointer.
+				// With the keyboard only: a press on a day focuses the calendar too, and bringing the best day into view
+				// would slide the pressed one out from under the pointer.
 				onFocus={(e) => {
 					if (e.target === e.currentTarget && e.target.matches(":focus-visible"))
 						setFocus((f) => f ?? (view.best >= 0 ? view.best : view.to));
 				}}
 				onBlur={() => setFocus(null)}
-				// Room on the right for the last week's picked day, which grows: it would scroll the day names a
-				// little out of view.
+				// Room on the right for the last week's picked day, which grows.
 				className="overflow-x-auto rounded-lg pr-1 pb-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
 			>
-				{/* Read by keyboard through the region above and as a table under "Show as table". */}
+				{/* Read out by the region above, and as a table under "Table". */}
 				<div
 					aria-hidden
 					className="grid gap-[3px]"
@@ -490,7 +476,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 								const d = view.gridStart + col * 7 + r;
 								if (d < view.from || d > view.to) return <div key={col} aria-hidden />;
 								const v = days.ms[d - days.firstDay];
-								const level = levelOf(v, view.t);
+								const level = levelOf(v, view.bounds);
 								return (
 									<button
 										type="button"
