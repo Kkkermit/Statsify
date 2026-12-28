@@ -192,13 +192,18 @@ page at its top, Back and Forward return to where that page was left (waiting up
 the user scrolls first). What a page shows (its period, list or tab) is in its address (`useAddressState`,
 `lib/addressState.ts`, which leaves out what the page starts with), so links can lead to it; how it's looked at
 (a search, a sort) comes back with it through `useBackState` (`lib/backState.ts`), a `useState` kept in memory per
-history entry until the session changes. Pages are lazy-loaded, and a crash inside a page shows a
+history entry until the session changes. Pages are lazy-loaded: the page before stays on
+screen while the next one's code downloads, with a progress line under the top bar (`usePageLoading` in
+`routes.ts`). A crash inside a page shows a
 route-level error while navigation and the player keep working.
 
 **Prefetching** (`routes.ts`): every page's loader is wrapped so the route (`React.lazy`), hovers
 and the idle preload share one load per page (loaded code is never fetched again; a failed load is
-tried again next time). Links in the sidebar, its pins, the phone tabs and the More sheet spread
-`prefetchOnIntent(to)`: 60 ms of hover, or keyboard focus, starts loading that page. Two seconds
+tried again next time). `prefetchLinks` (one listener, in `App.tsx`) covers every link in the app: 60 ms
+of a mouse or pen resting on it, or keyboard focus, starts loading its page's code, and 200 ms, except
+with Save-Data or on 2G, asks Spotify for the album or artist it opens (`prefetchDetails` in
+`spotify/queries.ts`: one request, never for a playlist's songs). Touch prefetches nothing: a finger may
+be there to scroll. Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
 after the page on screen has its code and the window has loaded, the next idle moment fetches
 `LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights) side by side, never with
 Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
@@ -1225,7 +1230,7 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 ### Loading, empty and error states
 
 Every data view handles all three, using `components/ui/Feedback.tsx`: `Skeleton*` or `Spinner`
-while loading (song lists and card grids use `TrackListSkeleton` and `CardGridSkeleton` from
+while loading, which fade in after 150 ms so a quick answer doesn't flash one (`.loader`; song lists and card grids use `TrackListSkeleton` and `CardGridSkeleton` from
 `components/media/`, stat tiles and chart cards `StatTileSkeleton` and `ChartFrameSkeleton` from
 `components/charts/`, the same rows, grid and cards as what arrives, so nothing jumps; a page heading still
 waiting for its name says what's coming to screen readers), `EmptyState` (what's missing and what to do: import history, play something...)

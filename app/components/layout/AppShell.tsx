@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
@@ -13,7 +13,7 @@ import { closeQueueWindow, hideQueuePanel, openQueueWindow, QUEUE_PANEL, toggleQ
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { checkReleasesLater } from "../../releases/later";
-import { dialogs, fullScreen, prefetchPage, preloadLikelyPages, quietly } from "../../routes";
+import { dialogs, fullScreen, preloadLikelyPages, quietly, usePageLoading } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { askConsent, closeConsent, useConsent } from "../../spotify/consent";
 import { useAccountId } from "../../spotify/queries";
@@ -25,7 +25,6 @@ import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
 import { useEntitySheet } from "../history/sheetStore";
 import { ScrollContext } from "../media/scroll";
 import { PlayerBar } from "../player/PlayerBar";
-import { Spinner } from "../ui/Feedback";
 import { MobileNav } from "./MobileNav";
 import { LiveAnnouncer, Toasts } from "./Overlays";
 import { Sidebar } from "./Sidebar";
@@ -54,21 +53,15 @@ function usePreloadPlayer() {
 }
 
 /**
- * The spinner while a page's code loads. React reveals a page that suspended no sooner than 300 ms
- * after its spinner appeared unless the shell renders again (it throttles Suspense reveals), and
- * nothing re-renders the shell by itself: it does once the code is here, so the page shows at once.
+ * The line under the top bar while a page's code downloads: the page before it stays until then
+ * (the router navigates in a transition), and without this a click on a slow connection seems to do
+ * nothing. Out of the layout, so nothing moves when it comes and goes.
  */
-function PageLoading({ onLoaded }: { onLoaded: () => void }) {
-	useEffect(() => {
-		let live = true;
-		void prefetchPage(window.location.pathname).then(() => live && onLoaded());
-		return () => {
-			live = false;
-		};
-	}, [onLoaded]);
+function PageProgress() {
 	return (
-		<div className="grid h-[60vh] place-items-center">
-			<Spinner label="Loading page" />
+		<div role="status" className="loader pointer-events-none relative z-10 -mb-0.5 h-0.5 shrink-0">
+			<span className="sr-only">Loading page</span>
+			<span aria-hidden className="block size-full origin-left animate-progress bg-accent-text" />
 		</div>
 	);
 }
@@ -243,7 +236,9 @@ function ShortcutsOnDemand({ open, onOpen, onClose }: { open: boolean; onOpen: (
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	const [shortcutsOpen, setShortcutsOpen] = useState(false);
-	const [, showPage] = useReducer((n: number) => n + 1, 0);
+	// Here rather than in PageProgress: React shows a page that suspended no sooner than 300 ms after
+	// its fallback, unless the shell renders again, which it does when the code is here.
+	const pageLoading = usePageLoading();
 	// Once the page on screen is ready and the app is idle, fetch the code of the likely next ones.
 	// Reordering's code too (pins, customise mode), so a first drag or Alt + arrow doesn't wait for it.
 	useEffect(() => preloadLikelyPages(window.location.pathname, { also: [...Object.values(dialogs), loadReorder] }), []);
@@ -278,10 +273,11 @@ export function AppShell() {
 						<div className="flex min-w-0 flex-1 flex-col">
 							{/* Outside the scroller, so pages never slide under a see-through bar. */}
 							<TopBar onShortcuts={() => setShortcutsOpen(true)} />
+							{pageLoading ? <PageProgress /> : null}
 							{/* A scrollbar's room kept always, as the top bar keeps it: pages line up with the bar, scrolling or not.
 							    Scroll padding: a control tabbed to at the top or bottom edge stops short of it, with its focus ring in view. */}
 							<main ref={scrollRef} id="main" tabIndex={-1} className="relative min-h-0 flex-1 scroll-py-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus:outline-none">
-								<Suspense fallback={<PageLoading onLoaded={showPage} />}>
+								<Suspense fallback={null}>
 									<Outlet />
 								</Suspense>
 							</main>

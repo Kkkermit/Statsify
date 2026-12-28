@@ -10,7 +10,7 @@ import { Page } from "../components/ui/Layout";
 import { formatListening, formatReleaseDate, pluralize } from "../lib/format";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
-import { useAlbum } from "../spotify/queries";
+import { useAlbum, useListedAlbum } from "../spotify/queries";
 import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
 import { SongViewOptions } from "../components/pageOptions/ViewOptions";
@@ -23,38 +23,40 @@ export default function Album() {
 	const addToQueue = usePlayer((s) => s.addToQueue);
 	const songs = useSongListOptions();
 	const al = album.data;
+	const listed = useListedAlbum(id);
+	const head = al ?? listed;
 	useStartGone("album", id, album.error);
 	if (album.isError) return <Page title="Album"><ErrorState pageHeading error={album.error} onRetry={() => void album.refetch()} /></Page>;
 	const total = al?.tracks.reduce((n, t) => n + t.durationMs, 0) ?? 0;
 
 	return (
-		<Page title={al?.name ?? "Album"}>
+		<Page title={head?.name ?? "Album"}>
 			<header className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end">
-				{al ? (
+				{head ? (
 					<TiltCover className="w-fit shrink-0 rounded-xl">
-						<Artwork images={al.images} size={224} priority className="size-44 shadow-pop sm:size-56" alt={`Cover of ${al.name}`} />
+						<Artwork images={head.images} size={224} priority className="size-44 shadow-pop sm:size-56" alt={`Cover of ${head.name}`} />
 					</TiltCover>
 				) : (
 					<Skeleton className="size-44 rounded-xl sm:size-56" />
 				)}
 				<div className="min-w-0">
-					<p className="eyebrow">{al?.albumType === "single" ? "Single" : al?.albumType === "compilation" ? "Compilation" : "Album"}</p>
+					<p className="eyebrow">{head?.albumType === "single" ? "Single" : head?.albumType === "compilation" ? "Compilation" : "Album"}</p>
 					<h1 tabIndex={-1} data-page-heading className="mt-2 text-3xl font-extrabold tracking-tight text-balance outline-none sm:text-5xl">
 						{/* Focus lands here on navigation: until the name arrives, it says what's coming. */}
-						{al?.name ?? (
+						{head?.name ?? (
 							<>
 								<span className="sr-only">Loading album</span>
 								<Skeleton className="h-10 w-2/3" />
 							</>
 						)}
 					</h1>
-					{al ? (
+					{head ? (
 						// Laid out like the playlist header: each fact its own item, the dots between them
 						// spaced evenly, and the artists one item (a gap would open before each comma).
 						<p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
 							{[
-								al.artists.length
-									? al.artists.map((a, i) => (
+								head.artists.length
+									? head.artists.map((a, i) => (
 											<Fragment key={`${a.id}-${i}`}>
 												{i > 0 ? ", " : null}
 												{a.id ? (
@@ -67,9 +69,9 @@ export default function Album() {
 											</Fragment>
 										))
 									: null,
-								al.releaseDate ? formatReleaseDate(al.releaseDate) : null,
-								`${pluralize(al.tracks.length, "track")}, ${formatListening(total)}`,
-								al.label,
+								head.releaseDate ? formatReleaseDate(head.releaseDate) : null,
+								al ? `${pluralize(al.tracks.length, "track")}, ${formatListening(total)}` : <Skeleton className="h-4 w-28" />,
+								al?.label,
 							]
 								.filter(Boolean)
 								.map((fact, i) => (
@@ -79,7 +81,9 @@ export default function Album() {
 									</Fragment>
 								))}
 						</p>
-					) : null}
+					) : (
+						<Skeleton className="mt-3 h-5 w-60 max-w-full" />
+					)}
 				</div>
 			</header>
 			<div className="mb-6 flex flex-wrap items-center gap-3">

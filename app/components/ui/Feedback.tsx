@@ -7,7 +7,7 @@ import { Button } from "./Button";
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
 	return (
-		<span role="status" className="inline-flex items-center gap-2 text-muted">
+		<span role="status" className="loader inline-flex items-center gap-2 text-muted">
 			<LoaderCircle aria-hidden className="size-5 animate-spin" />
 			<span className="sr-only">{label}</span>
 		</span>
@@ -15,7 +15,7 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-	return <span aria-hidden className={cn("skeleton block", className)} />;
+	return <span aria-hidden className={cn("loader skeleton block", className)} />;
 }
 
 export function SkeletonRows({ rows = 6 }: { rows?: number }) {

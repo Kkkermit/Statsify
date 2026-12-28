@@ -5,22 +5,38 @@
  * page, so a page whose code is already here costs nothing, and the route itself (React.lazy)
  * picks up a load that's already under way.
  */
-import type { ComponentType } from "react";
+import { useSyncExternalStore, type ComponentType } from "react";
 import type { LoadOnDemand } from "./lib/onDemand";
 
-type Loader = () => Promise<{ default: ComponentType }>;
+type Loader = LoadOnDemand<{ default: ComponentType }>;
+
+const listeners = new Set<() => void>();
+/** A load was asked for or has ended. Told a moment later: React asks for a page's code while it renders. */
+const tell = () => queueMicrotask(() => listeners.forEach((listener) => listener()));
 
 /** One load per page, shared by the route, hovers and the idle preload. A failed one can be tried again. */
 export function once<T>(load: () => Promise<T>): LoadOnDemand<T> {
-	let loading: Promise<T> | null = null;
-	const shared: LoadOnDemand<T> = () =>
-		(loading ??= load().then(
-			(module) => (shared.ready = module),
+	let promise: Promise<T> | null = null;
+	const ended = () => {
+		shared.loading = false;
+		tell();
+	};
+	const shared: LoadOnDemand<T> = () => {
+		tell();
+		if (promise) return promise;
+		shared.loading = true;
+		return (promise = load().then(
+			(module) => {
+				ended();
+				return (shared.ready = module);
+			},
 			(err: unknown) => {
-				loading = null;
+				promise = null;
+				ended();
 				throw err;
 			},
 		));
+	};
 	return shared;
 }
 
@@ -100,12 +116,22 @@ export function quietly(load: () => Promise<unknown>): Promise<void> {
 	);
 }
 
+const loaderOf = (pathname: string) => BY_PATH.find(([pattern]) => pattern.test(pathname))?.[1];
+
 /** Load the code of the page `path` opens, if it isn't here yet. Never rejects. */
 export function prefetchPage(path: string): Promise<void> {
-	const pathname = path.split(/[?#]/)[0];
-	const load = BY_PATH.find(([pattern]) => pattern.test(pathname))?.[1];
+	const load = loaderOf(path.split(/[?#]/)[0]);
 	return load ? quietly(load) : Promise.resolve();
 }
+
+const pageIsLoading = () => loaderOf(window.location.pathname)?.loading === true;
+const onLoads = (listener: () => void) => {
+	listeners.add(listener);
+	return () => void listeners.delete(listener);
+};
+
+/** Whether the page in the address bar is waiting for its code (the one before it stays on screen meanwhile). */
+export const usePageLoading = (): boolean => useSyncExternalStore(onLoads, pageIsLoading);
 
 /**
  * Start fetching the first page's code as the app starts, while it sets itself up, rather than
@@ -119,13 +145,39 @@ export function prefetchFirstPage(path: string, signedOut: boolean): Promise<voi
 
 /** A pointer passing over a link on its way somewhere else isn't intent; resting on it this long is. */
 const HOVER_INTENT_MS = 60;
+/** And this long, enough to spend a request to Spotify on. */
+const DATA_INTENT_MS = 200;
 
 /**
- * Props for a link that start loading its page's code on hover or keyboard focus, so the page
- * is usually ready by the time the click lands.
- *
- *   <NavLink to={to} {...prefetchOnIntent(to)}>
+ * Get what a link opens while someone is about to follow it, whichever link in the app it is: its
+ * page's code, then (`data`, given the path) what the page asks Spotify for. A mouse or pen resting
+ * on the link or keyboard focus counts; a finger doesn't, since it may be there to scroll. Returns a
+ * function that stops it.
  */
+export function prefetchLinks(data: (path: string) => void): () => void {
+	let link: Element | null = null;
+	let timers: number[] = [];
+	const follow = (e: PointerEvent | FocusEvent) => {
+		const target = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
+		if (target === link || ("pointerType" in e && e.pointerType === "touch")) return;
+		link = target;
+		timers.forEach(window.clearTimeout);
+		const path = target?.getAttribute("href");
+		if (!target || !path) return;
+		timers = [window.setTimeout(() => void prefetchPage(path), e.type === "focusin" ? 0 : HOVER_INTENT_MS)];
+		// A click or a tap focuses the link too, and opens it by itself.
+		if (!frugal() && (e.type !== "focusin" || target.matches(":focus-visible"))) timers.push(window.setTimeout(() => data(path), DATA_INTENT_MS));
+	};
+	document.addEventListener("pointerover", follow);
+	document.addEventListener("focusin", follow);
+	return () => {
+		timers.forEach(window.clearTimeout);
+		document.removeEventListener("pointerover", follow);
+		document.removeEventListener("focusin", follow);
+	};
+}
+
+/** Props that load a page's code the same way, for a button that opens one (`prefetchLinks` sees to links). */
 export function prefetchOnIntent(to: string): { onPointerEnter: () => void; onPointerLeave: () => void; onFocus: () => void } {
 	let timer = 0;
 	return {

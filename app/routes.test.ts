@@ -1,5 +1,6 @@
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { once, prefetchFirstPage, prefetchOnIntent, prefetchPage, pages, preloadLikelyPages } from "./routes";
+import { once, prefetchFirstPage, prefetchOnIntent, prefetchPage, pages, prefetchLinks, preloadLikelyPages, usePageLoading } from "./routes";
 
 // Which page modules were evaluated, in order. A module's code runs once per test file, so each
 // test below uses pages no other test loads.
@@ -13,8 +14,12 @@ const { loaded, page } = vi.hoisted(() => {
 });
 vi.mock("./pages/Top", page("top"));
 vi.mock("./pages/Playlist", page("playlist"));
+vi.mock("./pages/Album", page("album"));
+vi.mock("./pages/Artist", page("artist"));
 vi.mock("./pages/Library", page("library"));
 vi.mock("./pages/Search", page("search"));
+vi.mock("./pages/Recent", page("recent"));
+vi.mock("./pages/Streams", page("streams"));
 vi.mock("./pages/Landing", page("landing"));
 vi.mock("./pages/Setup", page("setup"));
 vi.mock("./pages/Settings", page("settings"));
@@ -52,6 +57,17 @@ describe("prefetching a page's code", () => {
 		await expect(prefetchPage("/nope")).resolves.toBeUndefined();
 	});
 
+	it("says the page in the address bar is loading while its code is on its way, not one fetched ahead", async () => {
+		const seen: boolean[] = [];
+		renderHook(() => seen.push(usePageLoading()));
+		await act(() => prefetchPage("/recent"));
+		expect(seen).toEqual([false]);
+		window.history.pushState({}, "", "/streams");
+		await act(() => prefetchPage("/streams"));
+		await vi.waitFor(() => expect(seen).toEqual([false, true, false]));
+		window.history.pushState({}, "", "/");
+	});
+
 	it("waits for a resting pointer, not one passing over, and loads at once on focus", async () => {
 		const library = prefetchOnIntent("/library");
 		library.onPointerEnter();
@@ -62,6 +78,48 @@ describe("prefetching a page's code", () => {
 		await loadedSoFar(["library"]);
 		prefetchOnIntent("/search?q=x").onFocus();
 		await loadedSoFar(["library", "search"]);
+	});
+});
+
+describe("following links", () => {
+	const data = vi.fn();
+	let stop = () => {};
+	beforeEach(() => {
+		document.body.innerHTML = `<a href="/album/one"><span>One</span></a><a href="/artist/two">Two</a><a href="https://example.com/">Out</a><p>Text</p>`;
+		stop = prefetchLinks(data);
+	});
+	afterEach(() => {
+		stop();
+		data.mockReset();
+		document.body.innerHTML = "";
+	});
+	const over = (selector: string, pointerType = "mouse") => document.querySelector(selector)!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType }));
+
+	it("gets a page's code, then its data, for a pointer that stays on any link to it", async () => {
+		over("[href='/album/one']");
+		await loadedSoFar(["album"]);
+		// Within the link, still the same rest.
+		over("span");
+		expect(data).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(data).toHaveBeenCalledExactlyOnceWith("/album/one"));
+	});
+
+	it("does nothing for a pointer passing over, a finger, or a link out of the app", async () => {
+		over("[href='/artist/two']");
+		over("p");
+		over("[href='/artist/two']", "touch");
+		over("[href='https://example.com/']");
+		await sleep(300);
+		expect(loaded).toEqual([]);
+		expect(data).not.toHaveBeenCalled();
+	});
+
+	it("spends no requests to Spotify with Save-Data on, only the page's code", async () => {
+		Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true });
+		over("[href='/artist/two']");
+		await sleep(300);
+		expect(loaded).toEqual(["artist"]);
+		expect(data).not.toHaveBeenCalled();
 	});
 });
 

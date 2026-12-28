@@ -81,6 +81,7 @@
 	--animate-eq: eq 1.1s ease-in-out infinite;
 	--animate-eq-soft: eq-soft 1.6s ease-in-out infinite;
 	--animate-shimmer: shimmer 1.6s linear infinite;
+	--animate-progress: progress 8s var(--ease-out-expo) both;
 
 	--breakpoint-xs: 26rem;
 	--breakpoint-3xl: 120rem;
@@ -101,6 +102,15 @@
 	from {
 		opacity: 0;
 		transform: scale(0.94);
+	}
+}
+/* Nobody knows how long is left: quick at first, then ever slower, never reaching the end. */
+@keyframes progress {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(0.9);
 	}
 }
 @keyframes eq {
@@ -441,6 +451,16 @@
 	[data-glass="true"]:not([data-perf="true"]) :is(.card, .chrome) {
 		-webkit-backdrop-filter: blur(var(--glass-blur));
 		backdrop-filter: blur(var(--glass-blur));
+	}
+
+	/* Loaders (skeletons, spinners) appear once a wait is long enough to notice, in room kept from
+	   the start: a quick answer goes straight to its content, without a flash of grey. A transition
+	   rather than an animation, whose delay reduced motion takes away (below). */
+	.loader {
+		transition: opacity 150ms ease 150ms;
+		@starting-style {
+			opacity: 0;
+		}
 	}
 
 	.skeleton {
