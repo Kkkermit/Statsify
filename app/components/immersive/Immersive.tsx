@@ -19,7 +19,7 @@ import { Artwork } from "../media/Artwork";
 import { TiltCover } from "../media/TiltCover";
 import { AlbumLink, ArtistLinks } from "../media/TrackRow";
 import { DevicesOnDemand } from "../player/DevicesOnDemand";
-import { IssueBanner } from "../player/PlayerBar";
+import { IssueBanner } from "../player/IssueBanner";
 import { ProgressBar, TransportControls, VolumeControl } from "../player/PlayerControls";
 import { IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
