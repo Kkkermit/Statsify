@@ -132,10 +132,10 @@ export default function Import() {
 								>
 									Choose files
 								</Button>
-								{/* The steps are beside this from `xl`, and under it, past the saved history, below. */}
+								{/* The steps are beside this where there's room, else under it, past the saved history. */}
 								<button
 									type="button"
-									className="min-h-6 text-sm font-semibold text-muted underline underline-offset-2 hover:text-fg xl:hidden"
+									className="min-h-6 text-sm font-semibold text-muted underline underline-offset-2 hover:text-fg @4xl:hidden"
 									onClick={() => {
 										const steps = document.getElementById("how-heading")?.closest("section");
 										steps?.querySelector("button")?.focus({ preventScroll: true });

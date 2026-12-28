@@ -187,4 +187,3 @@ export function MostPlayedAlbums({ albums, releases }: { albums: EntityRow[]; re
 		</ChartFrame>
 	);
 }
-
