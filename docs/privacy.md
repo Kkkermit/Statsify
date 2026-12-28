@@ -47,6 +47,7 @@ Statsify asks Spotify only for what its features use:
   if Spotify can't be reached it says so and keeps you signed in, so nothing is left behind that you
   think is gone. Your settings, Client ID, folders and pins stay.
 - **Only the history:** **Import history → Delete history** removes the imported and saved plays.
+  Statsify then goes on saving new ones, starting with the last 50 that Spotify lists.
 - **Only what you kept of your export:** **Import history → Kept from your export** removes any part, or
   all of them.
 - **The files themselves:** when you [uninstall Statsify](install.md#uninstalling), the Windows
