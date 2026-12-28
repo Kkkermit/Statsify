@@ -190,7 +190,7 @@ export default function Setup() {
 										id="client-id"
 										value={value}
 										onChange={(e) => setValue(clientIdIn(e.target.value))}
-										onBlur={() => setTouched(true)}
+										onBlur={() => setTouched(Boolean(value.trim()))}
 										autoComplete="off"
 										spellCheck={false}
 										inputMode="text"
@@ -202,7 +202,9 @@ export default function Setup() {
 								</div>
 								<p ref={helpRef} id="client-id-help" className={touched && !valid ? "mt-2 scroll-mb-4 text-sm text-danger" : "mt-2 scroll-mb-4 text-sm text-subtle"}>
 									{touched && !valid
-										? "That doesn't look right. A Client ID is 32 letters and numbers."
+										? value.trim()
+											? "That doesn't look right. A Client ID is 32 letters and numbers."
+											: "Paste your Client ID here first: 32 letters and numbers, from your Spotify app."
 										: buildId && !value.trim()
 											? `Leave it empty to use this build's Client ID (${maskClientId(buildId)}).`
 											: "Stored only on this device. You can change it here, or in Settings once you're signed in."}
