@@ -1,0 +1,341 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DatasetBuilder, emptyDataset, type Dataset, type SourceKind } from "../history/dataset";
+import {
+	artistNotes,
+	audienceGroups,
+	coverageOf,
+	notPlayed,
+	playlistInsights,
+	recapNames,
+	searchInsights,
+	searchTerms,
+	withName,
+	yearInHistory,
+} from "./insights";
+import type { LibraryPart, PastSearch, RecapEntry, SavedSong, Wrapped } from "./types";
+
+const NOW = new Date(2026, 5, 15, 12).getTime();
+const DAY = 86_400_000;
+const link = (id: string, kind = "track") => `spotify:${kind}:${id.padEnd(22, "0")}`;
+
+type Play = [ts: number, track: string, artist: string, uri?: string | null, ms?: number];
+function history(plays: Play[], kind: SourceKind = "extended"): Dataset {
+	const b = new DatasetBuilder(emptyDataset("me"));
+	for (const [ts, track, artist, uri = null, ms = 200_000] of plays)
+		b.add({ ts, ms, track, artist, album: "Tides", uri, flags: 0, platform: null, country: null });
+	const ds = b.finish();
+	return { ...ds, sources: [{ kind, label: "test", plays: plays.length, importedAt: NOW }] };
+}
+
+const song = (name: string, artist = "Mara Vale", uri: string | null = null): SavedSong => ({
+	name,
+	artist,
+	album: null,
+	uri,
+});
+const library = (part: Partial<LibraryPart>): LibraryPart => ({
+	songs: [],
+	albums: [],
+	artists: [],
+	shows: [],
+	episodes: [],
+	hiddenSongs: [],
+	hiddenArtists: [],
+	...part,
+});
+const list = (name: string, songs: number[], over = {}) => ({
+	name,
+	changedAt: null,
+	followers: 0,
+	songs,
+	others: 0,
+	...over,
+});
+const search = (query: string, at = NOW, opened: string[] = []): PastSearch => ({ at, query, opened });
+const entry = (over: Partial<RecapEntry>): RecapEntry => ({
+	name: null,
+	artist: null,
+	uri: null,
+	streams: null,
+	ms: null,
+	...over,
+});
+const names = (rows: { song: SavedSong }[]) => rows.map((r) => r.song.name);
+
+describe("what the history can answer for", () => {
+	it("is everything once the extended history is in, a year with Account data, and nothing from saved plays alone", () => {
+		const play: Play[] = [[NOW - 400 * DAY, "Harbour", "Mara Vale"]];
+		expect(coverageOf(history(play))).toEqual({ from: NOW - 400 * DAY, full: true });
+		expect(coverageOf(history(play, "account"))).toEqual({ from: NOW - 400 * DAY, full: false });
+		expect(coverageOf(history(play, "api"))).toBeNull();
+		expect(coverageOf(emptyDataset("me"))).toBeNull();
+		expect(coverageOf(null)).toBeNull();
+	});
+});
+
+describe("saved but not played", () => {
+	const ds = history([
+		[NOW - 500 * DAY, "Harbour", "Mara Vale", link("harbour")],
+		[NOW - 400 * DAY, "Undertow", "Mara Vale", link("undertow")],
+		[NOW - 2 * DAY, "Ember", "Mara Vale", link("ember")],
+		// A skip is a play: it isn't a song never tried.
+		[NOW - DAY, "Skipped", "Mara Vale", link("skipped"), 4_000],
+	]);
+
+	it("finds the songs the history never saw, by link, then by name and artist", () => {
+		const rows = notPlayed(
+			ds,
+			{
+				library: library({
+					songs: [
+						song("Never", "Mara Vale", link("never")),
+						song("Renamed since", "Mara Vale", link("ember")),
+						song(" EMBER ", "mara vale", link("ember-single")),
+						song("Ember", "Someone Else", link("other")),
+						song("Skipped", "Mara Vale", link("skipped")),
+						song("No link"),
+					],
+				}),
+			},
+			NOW,
+		);
+		expect(names(rows.never)).toEqual(["Never", "Ember", "No link"]);
+		expect(rows.lapsed).toEqual([]);
+	});
+
+	it("tells songs not played for a year, the longest ago first, with when that was", () => {
+		const rows = notPlayed(
+			ds,
+			{ library: library({ songs: [song("Undertow"), song("Harbour"), song("Ember")] }) },
+			NOW,
+		);
+		expect(rows.lapsed.map((r) => [r.song.name, r.lastTs])).toEqual([
+			["Harbour", NOW - 500 * DAY],
+			["Undertow", NOW - 400 * DAY],
+		]);
+		expect(ds.tracks[rows.lapsed[0].track ?? -1].n).toBe("Harbour");
+		expect(rows.saved).toBe(3);
+	});
+
+	it("puts a song saved in the most places first, once however often it's saved, and leaves hidden ones out", () => {
+		const songs = [
+			song("One list", "A", link("a")),
+			song("Three", "A", link("b")),
+			song("Hidden", "A", link("c")),
+			song("By a hidden artist", "Zed"),
+		];
+		const rows = notPlayed(
+			ds,
+			{
+				library: library({
+					songs: [song("Liked", "A", link("d")), song("three", "a", link("b-single"))],
+					hiddenSongs: [song("Hidden", "A", link("c"))],
+					hiddenArtists: [{ name: "zed", by: null, uri: null }],
+				}),
+				playlists: { songs, lists: [list("Mix", [0, 1, 2, 3, 1]), list("Late", [1])] },
+			},
+			NOW,
+		);
+		expect(rows.never.map((r) => [r.song.name, r.liked, r.lists])).toEqual([
+			["three", true, 2],
+			["Liked", true, 0],
+			["One list", false, 1],
+		]);
+	});
+});
+
+describe("playlists", () => {
+	const songs = [song("Everywhere"), song("Twice"), song("Once"), song("Repeated in one")];
+	const part = {
+		songs,
+		lists: [
+			list("New", [0, 1, 3, 3], { changedAt: NOW - DAY }),
+			list("Old", [0], { changedAt: NOW - 900 * DAY, others: 9 }),
+			list("Undated", [0, 1, 2]),
+			list("Empty", [], { changedAt: NOW - 1000 * DAY }),
+		],
+	};
+
+	it("says which songs are in the most, which haven't changed for longest and which are biggest", () => {
+		const out = playlistInsights(part, 3);
+		expect(out.shared.map((s) => [s.song.name, s.lists])).toEqual([
+			["Everywhere", 3],
+			["Twice", 2],
+		]);
+		expect(out.untouched.map((l) => l.name)).toEqual(["Empty", "Old", "New"]);
+		// Episodes and local files count too.
+		expect(out.biggest.map((l) => l.name)).toEqual(["Old", "New", "Undated"]);
+	});
+});
+
+describe("searches", () => {
+	it("groups a search however it was typed, shown as the last time, and leaves single letters out of the list", () => {
+		const terms = searchTerms(
+			[
+				search("Beyoncé"),
+				search("b"),
+				search("the  beatles"),
+				search(" beyonce "),
+				search("BEYONCE"),
+				search("Abba"),
+				search("The Beatles"),
+			],
+			2,
+		);
+		expect(terms).toEqual([
+			{ text: "Beyoncé", count: 3 },
+			{ text: "the beatles", count: 2 },
+		]);
+	});
+
+	it("counts them all, when in the day by the local clock, and how many led to something", () => {
+		const at = (h: number) => new Date(2026, 6, 1, h, 30).getTime();
+		const out = searchInsights(
+			{
+				searches: [
+					search("a", at(23), [link("x")]),
+					search("bb", at(9)),
+					search("cc", at(9)),
+					search("dd", at(0), [link("y")]),
+				],
+			},
+			5,
+		)!;
+		expect(out.total).toBe(4);
+		expect(out.opened).toBe(0.5);
+		expect(out.since).toBe(at(0));
+		expect([out.hours[0], out.hours[9], out.hours[23]]).toEqual([1, 2, 1]);
+		expect(out.hours.reduce((a, b) => a + b)).toBe(4);
+		expect(out.perDay).toBeCloseTo(4 / 7);
+		const fortnight = [search("aa", NOW - 14 * DAY), ...Array.from({ length: 27 }, () => search("bb", NOW))];
+		expect(searchInsights({ searches: fortnight }, 5)!.perDay).toBeCloseTo(2);
+		expect(searchInsights({ searches: [] }, 5)).toBeNull();
+	});
+});
+
+describe("Spotify's recaps next to the history", () => {
+	it("adds up the calendar year in local time, and says when the history starts after January", () => {
+		const eve = new Date(2025, 11, 31, 23, 58).getTime();
+		const ds = history([
+			[new Date(2025, 2, 3).getTime(), "Harbour", "Mara Vale", null, 100_000],
+			[eve, "Harbour", "Mara Vale", null, 200_000],
+			[eve + 5 * 60_000, "Harbour", "Mara Vale", null, 300_000],
+		]);
+		expect(yearInHistory(ds, 2025)).toEqual({ ms: 300_000, from: new Date(2025, 2, 3).getTime() });
+		expect(yearInHistory(ds, 2026)).toEqual({ ms: 300_000, from: null });
+		expect(yearInHistory(ds, 2024)).toBeNull();
+		expect(yearInHistory(null, 2025)).toBeNull();
+	});
+
+	it("names what comes as a link alone from the history, the library, or another recap", () => {
+		const ds = history([[NOW, "Harbour", "Mara Vale", link("harbour")]]);
+		const wrapped = {
+			year: 2025,
+			topSongs: [entry({ uri: link("harbour") }), entry({ uri: link("saved") }), entry({ uri: link("unknown") })],
+			topArtists: [entry({ uri: link("mara", "artist") }), entry({ uri: link("isla", "artist") })],
+		} as Wrapped;
+		const known = recapNames(ds, {
+			recaps: {
+				wrapped: [wrapped],
+				months: [
+					{
+						month: "2026-05",
+						streams: 1,
+						ms: 1,
+						topSongs: [],
+						topArtists: [entry({ uri: link("isla", "artist"), name: "Isla Moss" })],
+						topGenres: [],
+					},
+				],
+			},
+			library: library({
+				songs: [song("Saved", "Someone", link("saved"))],
+				artists: [{ name: "Mara Vale", by: null, uri: link("mara", "artist") }],
+			}),
+		});
+		expect(wrapped.topSongs.map((e) => withName(e, known)).map((e) => [e.name, e.artist])).toEqual([
+			["Harbour", "Mara Vale"],
+			["Saved", "Someone"],
+			[null, null],
+		]);
+		expect(wrapped.topArtists.map((e) => withName(e, known).name)).toEqual(["Mara Vale", "Isla Moss"]);
+	});
+});
+
+describe("in the listener's own time zone", () => {
+	afterEach(() => vi.unstubAllEnvs());
+
+	// One instant: still 31 December in Los Angeles, already 1 January in Auckland.
+	const instant = Date.UTC(2026, 0, 1, 3, 30);
+	it.each([
+		["America/Los_Angeles", 19, 2025],
+		["Pacific/Auckland", 16, 2026],
+	])("%s: hours of the day and years are the local ones", (zone, hour, year) => {
+		vi.stubEnv("TZ", zone);
+		expect(searchInsights({ searches: [search("aa", instant)] }, 5)?.hours.indexOf(1)).toBe(hour);
+		const ds = history([[instant, "Harbour", "Mara Vale"]]);
+		expect(yearInHistory(ds, year)?.ms).toBe(200_000);
+		expect(yearInHistory(ds, year === 2025 ? 2026 : 2025)).toBeNull();
+	});
+});
+
+describe("how Spotify sorts listeners", () => {
+	const taste = {
+		notes: [],
+		audiences: [
+			{ artist: "Zed", group: "Light Listeners" },
+			{ artist: "Isla Moss", group: "Super Listeners" },
+			{ artist: "Ana", group: "Night Owls" },
+			{ artist: "Bo", group: "Light listeners" },
+			{ artist: "Mara Vale", group: "Previously Active Listeners" },
+		],
+	};
+
+	it("groups the artists, the closest listeners first, and keeps a group it doesn't know under Spotify's name", () => {
+		expect(audienceGroups(taste).map((g) => [g.id ?? g.name, g.artists])).toEqual([
+			["super", ["Isla Moss"]],
+			["light", ["Bo", "Zed"]],
+			["previous", ["Mara Vale"]],
+			["Night Owls", ["Ana"]],
+		]);
+	});
+
+	it("knows one artist's group, and each search that was for them once", () => {
+		const uri = link("isla", "artist");
+		const searches = {
+			searches: [search("isla moss"), search("isl", NOW, [uri]), search("Isla Moss", NOW, [uri]), search("moss")],
+		};
+		expect(artistNotes({ taste, searches }, { name: "Isla Moss", uri })).toEqual({ group: "super", searches: 3 });
+		expect(artistNotes({ taste }, { name: "Nobody", uri: link("nobody", "artist") })).toEqual({
+			group: null,
+			searches: 0,
+		});
+		expect(artistNotes({ taste }, { name: "Ana", uri: link("ana", "artist") }).group).toBeNull();
+	});
+});
+
+describe("on a large account", () => {
+	it("works out 50,000 saved songs and 50,000 searches against 300,000 plays in well under a second", () => {
+		const songs = Array.from({ length: 50_000 }, (_, i) =>
+			song(`Song ${i}`, `Artist ${i % 4_000}`, link(String(i).padStart(22, "s"))),
+		);
+		const tracks = songs.slice(0, 30_000).map((s, i) => ({ n: s.name, a: i % 4_000, al: 0, u: s.uri }));
+		const plays = 300_000;
+		const ds: Dataset = {
+			...history([[NOW, "x", "x"]]),
+			tracks,
+			artists: Array.from({ length: 4_000 }, (_, i) => `Artist ${i}`),
+			ts: Float64Array.from({ length: plays }, (_, i) => NOW - (plays - i) * 600_000),
+			ms: new Uint32Array(plays).fill(200_000),
+			track: Uint32Array.from({ length: plays }, (_, i) => (i * 7) % tracks.length),
+		};
+		const searches = Array.from({ length: 50_000 }, (_, i) => search(`Artist ${i % 900}`, NOW - i * 60_000));
+		const started = performance.now();
+		const rows = notPlayed(ds, { library: library({ songs }) }, NOW);
+		const found = searchInsights({ searches }, 10)!;
+		const took = performance.now() - started;
+		expect(rows.never).toHaveLength(20_000);
+		expect(found.terms).toHaveLength(10);
+		expect(took).toBeLessThan(1_000);
+	});
+});

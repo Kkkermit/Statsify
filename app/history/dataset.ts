@@ -159,7 +159,7 @@ function clip(s: string): string {
 }
 
 /** What a song is known by. Clipped as names are kept, and an artist without a name is the unknown one. */
-const songKey = (name: string, artist: string) => `${norm(clip(name))}\u0001${norm(clip(artist)) || UNKNOWN_ARTIST_KEY}`;
+export const songKey = (name: string, artist: string) => `${norm(clip(name))}\u0001${norm(clip(artist)) || UNKNOWN_ARTIST_KEY}`;
 
 /** Plays outside this window are rejected as corrupt (Spotify launched in 2008). */
 const MIN_TS = Date.UTC(2006, 0, 1);
