@@ -179,6 +179,18 @@ describe("telling one play from another", () => {
 		expect(res.added + res.duplicates).toBe(60_000);
 	});
 
+	it("takes one song under thousands of names, each played for a day, in its stride", () => {
+		const records = Array.from({ length: 10_000 }, (_, i) =>
+			exportedPlay(new Date(Date.UTC(2020, 0, 1) + i * 600_000).toISOString(), `Rain ${i}`, "Noise", 86_400_000, { spotify_track_uri: trackUri("Rain") }),
+		);
+		const t0 = performance.now();
+		const ds = datasetFromExport(records);
+		expect(performance.now() - t0).toBeLessThan(2_000);
+		expect(ds.ts.length).toBe(10_000);
+		const again = new DatasetBuilder(ds);
+		expect(ingestRecords("again.json", records, again)).toMatchObject({ added: 0, duplicates: 10_000 });
+	});
+
 	it("replaces a synced play with the exported one, which knows how long it lasted and that it was skipped", () => {
 		const start = Date.UTC(2025, 5, 1, 9, 0, 0);
 		const synced = mergeRecentPlays(emptyDataset("u"), [{ playedAt: new Date(start).toISOString(), track: webTrack("Song", "Artist", 180_000) }]).dataset;
