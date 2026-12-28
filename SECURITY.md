@@ -37,6 +37,7 @@ In scope, for example:
 - parsing of Spotify data exports (zip and JSON) and of lyrics from LRCLIB;
 - rendering of data from Spotify or LRCLIB (track, playlist and artist names, links);
 - secrets leaking into the developer log or its exports;
+- the desktop app's updates: what it accepts as a new version, and how releases are signed;
 - the release workflow and supply chain (`.github/workflows/`).
 
 Out of scope:
@@ -72,6 +73,10 @@ Out of scope:
 - The desktop sign-in listener binds the loopback interface only, accepts nothing but
   `GET /callback` with the expected `state` and a loopback `Host` header, closes after the first
   such callback, and stops waiting after five minutes.
+- The desktop app installs an update only if it was signed with the maintainer's private key, which is
+  kept as an encrypted repository secret, and only as the version its signature names, so an old
+  release can't pass for a new one. It looks for updates at one fixed address on GitHub, downloads
+  nothing until you ask, and the page can't choose what is downloaded or run.
 - The desktop window gets least-privilege Tauri capabilities and a strict Content Security
   Policy; the web build ships a CSP that allows its one inline script by hash, and refuses to run
   inside another site's frame (clickjacking). If you host the web build, also send

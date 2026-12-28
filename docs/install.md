@@ -80,11 +80,27 @@ and compare the two:
 
 ## Updating
 
-Statsify doesn't update itself yet. Download the new version and install it over the old one. Your
-history, settings and sign-in are kept.
+Statsify tells you when a new version is out: once in a message, and with an **Update to** button at the
+top of the window. Select it to see what's new, then choose **Update and restart**. It downloads while
+you go on using Statsify, which then closes and opens again as the new version. Your history, settings
+and sign-in are kept.
 
-On Windows, if the old version's uninstaller asks, leave **Delete the application data** unticked:
-ticked, it erases your history and settings too.
+- **Nothing happens without you.** Statsify only asks GitHub whether there's a new version. It never
+  downloads or installs one until you choose to.
+- **Not now?** Leave the button, or choose **Skip this version** to hear only about the one after it.
+- **Look yourself:** **Settings → Data & about → Updates**. **Check for updates** there turns the
+  checking off.
+- **It's checked first.** An update is installed only if it was signed with the key of Statsify's maker
+  and is the version it says it is.
+
+Some copies can't replace themselves, and get a **Download** button instead: the portable `.exe`, the
+`.deb`, and the versions before this was added (1.5.0 and older, which don't tell you either). On a Mac,
+Statsify has to be in Applications, not still on its disk image.
+
+### By hand
+
+Download the new version and install it over the old one. On Windows, if the old version's uninstaller
+asks, leave **Delete the application data** unticked: ticked, it erases your history and settings too.
 
 [What's new](https://kkkermit.github.io/Statsify/#changelog) lists the changes in each version.
 
