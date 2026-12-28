@@ -101,6 +101,8 @@ describe("counts in words", () => {
 		expect(formatAverage(1.25)).toBe("1.3");
 		expect(formatAverage(3)).toBe("3");
 		expect(formatAverage(12.6)).toBe("13");
+		expect(formatAverage(0)).toBe("0");
+		expect(formatAverage(0.01)).toBe("< 0.1");
 	});
 
 	it("splits a whole into percentages that add up to 100", () => {
