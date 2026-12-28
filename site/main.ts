@@ -72,7 +72,7 @@ function showDownloads(release: Release | undefined, system: System): void {
 				? `Version ${version} for Windows 10 and 11`
 				: `Version ${version} for Apple silicon and Intel Macs`;
 	} else if (system === "linux") {
-		// Two formats to choose from, so the button leads to the choice rather than a file.
+		// Two formats, so the button leads to the choice rather than to a file.
 		hero.textContent = "Download for Linux";
 		meta.textContent = `Version ${version}, as a Debian package or an AppImage`;
 	} else {
@@ -259,7 +259,7 @@ function setupSearch(): void {
 	});
 }
 
-/* Buy me a coffee, in the corner: shown while the hero, the support box and the footer are all out of view */
+/* Buy me a coffee, in the corner while the hero, the support box and the footer are out of view */
 
 function setupCoffee(): void {
 	const coffee = document.querySelector<HTMLElement>("[data-coffee]");
