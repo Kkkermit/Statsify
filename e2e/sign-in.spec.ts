@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { argsOf, fakeDesktop, finishSignIn, openedUrls } from "./fake-desktop";
-import { box, noSeriousA11y, overviewHeading, seedLayout, seedStorage, storedJson, trackErrors } from "./helpers";
+import { box, holdAnswers, noSeriousA11y, overviewHeading, seedLayout, seedStorage, storedJson, trackErrors } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 import { html, json } from "./respond";
 
@@ -135,6 +135,23 @@ test.describe("a wrong Client ID", () => {
 		await page.getByRole("button", { name: "Save and sign in" }).click();
 		await expect.poll(() => authorized.length).toBe(2);
 		expect(authorized[1].searchParams.get("client_id")).toBe(RIGHT_ID);
+	});
+
+	test("mashing Connect while Spotify is slow starts one sign-in, and coming back can start another", async ({
+		page,
+	}) => {
+		const authorized = await signedOutWithUnknownId(page);
+		await page.goto("/");
+		const answer = await holdAnswers(page, "https://accounts.spotify.com/authorize**");
+		const { x, y } = await box(page.getByRole("button", { name: "Connect Spotify" }));
+		for (let i = 0; i < 6; i++) await page.mouse.click(x + 20, y + 20, { delay: 30 });
+		answer();
+		await expect(page.getByText("INVALID_CLIENT: Invalid client")).toBeVisible();
+		expect(authorized.length).toBe(1);
+
+		await page.goBack();
+		await page.getByRole("button", { name: "Connect Spotify" }).click();
+		await expect.poll(() => authorized.length).toBe(2);
 	});
 
 	test("on the set-up page, Try again signs in with the ID in the field, and says so in view when it can't be right", async ({
