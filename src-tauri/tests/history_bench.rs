@@ -1,11 +1,9 @@
-//! Time and peak heap of the history commands on a large history, called through the IPC
-//! layer (mock runtime) with the argument shapes the UI sends. A benchmark, not part of the
-//! normal run:
+//! Time and peak heap of the history commands on a large history. Not part of the normal run:
 //!
 //!     cargo test --release --test history_bench -- --ignored --nocapture
 //!
-//! CPU time (Linux) is the process's, all threads, so it holds up better than wall time on a
-//! busy machine. The heap figures count Rust's allocations only, not SQLite's page cache.
+//! CPU time (Linux) is the process's, all threads, and holds up better than wall time on a busy
+//! machine. The heap figures count Rust's allocations, not SQLite's page cache.
 
 mod common;
 
@@ -13,12 +11,9 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Instant;
 
-use common::{invoke_request, open_main, APP_ORIGIN};
-use spotify_stats_lib::history::{self, HistoryDb};
-use tauri::ipc::InvokeResponseBody;
-use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime};
+use common::{app_in, call, invoke_request, load_history, send, TempDir, APP_ORIGIN};
+use serde_json::{json, Value};
 use tauri::webview::InvokeRequest;
-use tauri::WebviewWindow;
 
 /// The system allocator, counting live and peak bytes.
 struct Counting;
@@ -66,7 +61,7 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOC: Counting = Counting;
 
-/// CPU time this process has used, in ms (user and system, every thread; 10 ms steps).
+/// CPU time this process has used, in ms (10 ms steps).
 fn cpu_ms() -> Option<f64> {
     let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
     let fields: Vec<&str> = stat[stat.rfind(')')? + 2..].split(' ').collect();
@@ -74,8 +69,8 @@ fn cpu_ms() -> Option<f64> {
     Some(ticks * 10.0)
 }
 
-/// Run `f` `times` times and print the time each took on average (wall and CPU) and the most
-/// heap one held beyond what was live before.
+/// Run `f` `times` times and print the average time and the most heap held beyond what was live
+/// before.
 fn measure<T>(label: &str, times: u32, mut f: impl FnMut() -> T) -> T {
     let before = LIVE.load(Relaxed);
     PEAK.store(before, Relaxed);
@@ -99,11 +94,11 @@ const PLAYS: usize = 200_000;
 const SONGS: usize = 20_000;
 const T0: f64 = 1_600_000_000_000.0;
 
-/// A play as `allRows` in app/history/diff.ts sends it; `variant` renames every song.
-fn row(i: usize, variant: usize) -> serde_json::Value {
+/// A play as the UI sends it (`PlayRow` in `app/history/diff.ts`); `variant` renames every song.
+fn row(i: usize, variant: usize) -> Value {
     let s = (i * 7919) % SONGS;
     let country = ["GB", "US", "DE", "FR", "SE"][i % 5];
-    serde_json::json!([
+    json!([
         T0 + (i as f64) * 120_000.0,
         (i * 37 % 240_000) as f64,
         format!("Song number {s} (Remastered 2011) {variant}"),
@@ -118,129 +113,83 @@ fn row(i: usize, variant: usize) -> serde_json::Value {
     ])
 }
 
-fn apply_request(
-    replace: bool,
-    insert: Vec<serde_json::Value>,
-    delete: Vec<serde_json::Value>,
-) -> InvokeRequest {
-    change_request(serde_json::json!({ "replace": replace, "insert": insert, "delete": delete }))
+fn apply_request(replace: bool, insert: Vec<Value>, delete: Vec<Value>) -> InvokeRequest {
+    change_request(json!({ "replace": replace, "insert": insert, "delete": delete }))
 }
 
-/// `history_apply` with these fields of `change`, and the meta every save carries.
-fn change_request(mut change: serde_json::Value) -> InvokeRequest {
-    change["meta"] = serde_json::json!({ "sources": [{ "kind": "extended", "label": "Extended streaming history", "plays": PLAYS, "importedAt": 1 }],
+/// `history_apply` with these fields of `change`.
+fn change_request(mut change: Value) -> InvokeRequest {
+    change["meta"] = json!({ "sources": [{ "kind": "extended", "label": "Extended streaming history", "plays": PLAYS, "importedAt": 1 }],
         "podcastMs": 0, "podcastPlays": 0, "updatedAt": 1_700_000_000_000.0 });
-    let body = serde_json::json!({ "owner": "me", "change": change });
+    let body = json!({ "owner": "me", "change": change });
     invoke_request(APP_ORIGIN, "history_apply", body)
 }
 
-/// A whole history as the UI saves it (`sqliteSave`): 50k-play parts staged, and the last one
-/// sent with the save that swaps them all in.
+/// A whole history as `sqliteSave` sends it: 50k plays a part, all but the last staged.
 fn save_requests(variant: usize) -> Vec<InvokeRequest> {
-    let rows: Vec<serde_json::Value> = (0..PLAYS).map(|i| row(i, variant)).collect();
-    let chunks: Vec<&[serde_json::Value]> = rows.chunks(50_000).collect();
+    let rows: Vec<Value> = (0..PLAYS).map(|i| row(i, variant)).collect();
+    let chunks: Vec<&[Value]> = rows.chunks(50_000).collect();
     let (last, staged) = chunks.split_last().unwrap();
     let id = format!("rewrite-{variant}");
     let mut requests: Vec<InvokeRequest> = staged
         .iter()
         .enumerate()
         .map(|(k, chunk)| {
-            let body = serde_json::json!({ "owner": "me", "stage": { "id": id, "first": k == 0, "insert": chunk } });
+            let body =
+                json!({ "owner": "me", "stage": { "id": id, "first": k == 0, "insert": chunk } });
             invoke_request(APP_ORIGIN, "history_stage", body)
         })
         .collect();
     let plays = PLAYS - last.len();
-    requests.push(change_request(serde_json::json!({
+    requests.push(change_request(json!({
         "replace": true, "insert": last, "delete": [], "staged": { "id": id, "plays": plays }
     })));
     requests
 }
 
-fn send(webview: &WebviewWindow<MockRuntime>, request: InvokeRequest) -> InvokeResponseBody {
-    get_ipc_response(webview, request).unwrap()
-}
-
-fn load(webview: &WebviewWindow<MockRuntime>) -> usize {
-    let request = invoke_request(
-        APP_ORIGIN,
-        "history_load",
-        serde_json::json!({ "owner": "me" }),
-    );
-    match send(webview, request) {
-        InvokeResponseBody::Raw(bytes) => bytes.len(),
-        other => panic!("expected a binary answer, got {other:?}"),
-    }
-}
-
 #[test]
 #[ignore = "a benchmark: run with --release --ignored --nocapture"]
 fn large_history() {
-    let dir = std::env::temp_dir().join(format!("ss-bench-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let db = HistoryDb::new();
-    db.set_path(dir.join(history::FILE_NAME));
-    let (_app, webview) = open_main(
-        mock_builder()
-            .manage(db)
-            .invoke_handler(tauri::generate_handler![
-                history::history_load,
-                history::history_apply,
-                history::history_stage,
-                history::history_delete,
-                history::history_info
-            ]),
-        mock_context(noop_assets()),
-    );
+    let dir = TempDir::new("bench");
+    let (_app, window) = app_in(&dir);
 
     // Requests are built beforehand and handed over whole, so only the command is measured.
     let mut first = Some(save_requests(0));
     measure("first save: 200k plays, 20k songs", 1, || {
         for request in first.take().unwrap() {
-            send(&webview, request);
+            send(&window, request).unwrap();
         }
     });
-    let bytes = measure("load 200k plays (average of 5)", 5, || load(&webview));
+    let bytes = measure("load 200k plays (average of 5)", 5, || {
+        load_history(&window, "me").unwrap().len()
+    });
     println!("  {} KB sent to the UI", bytes / 1024);
     let sync: Vec<_> = (PLAYS..PLAYS + 50).map(|i| row(i, 0)).collect();
     let mut sync = Some(apply_request(false, sync, vec![]));
     measure("sync: 50 new plays", 1, || {
-        send(&webview, sync.take().unwrap())
+        send(&window, sync.take().unwrap()).unwrap()
     });
-    // An import replacing 5,000 plays with plays of other songs.
     let mut import = Some(apply_request(
         false,
         (0..5_000).map(|i| row(i, 1)).collect(),
         (0..5_000).map(|i| row(i, 0)).collect(),
     ));
     measure("import: 5k plays replaced", 1, || {
-        send(&webview, import.take().unwrap())
+        send(&window, import.take().unwrap()).unwrap()
     });
-    // What the UI does after a save failed: rewrite everything. Here every song is renamed, so
-    // the old ones are dropped.
+    // Every song is renamed, so the old ones are dropped.
     let mut rewrite = Some(save_requests(2));
     measure("full rewrite of an existing history", 1, || {
         for request in rewrite.take().unwrap() {
-            send(&webview, request);
+            send(&window, request).unwrap();
         }
     });
-    let info = send(
-        &webview,
-        invoke_request(APP_ORIGIN, "history_info", serde_json::json!({})),
-    );
-    let info: serde_json::Value = info.deserialize().unwrap();
+    let info = call(&window, "history_info", json!({})).unwrap();
     println!(
         "  database and log: {} KB",
         info["bytes"].as_u64().unwrap() / 1024
     );
     measure("erase the account", 1, || {
-        send(
-            &webview,
-            invoke_request(
-                APP_ORIGIN,
-                "history_delete",
-                serde_json::json!({ "owner": "me" }),
-            ),
-        )
+        call(&window, "history_delete", json!({ "owner": "me" })).unwrap()
     });
-    std::fs::remove_dir_all(&dir).ok();
 }

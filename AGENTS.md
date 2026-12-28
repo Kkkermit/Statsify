@@ -120,10 +120,11 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `src/main.rs`               | Entry point; hides the console window in Windows release builds                                                                  |
 | `src/lib.rs`                | `run()`: plugins (window state without decorations), tray and history-path set-up, the Dock's reopen on macOS; `with_commands` (every command and its state); `app_info`, `open_devtools` |
 | `src/oauth.rs`              | Loopback OAuth listener (`oauth_listen`, `oauth_cancel`)                                                                         |
-| `src/history.rs`            | Listening-history SQLite database (`history_load/stage/apply/delete/info`), schema and migrations, the binary load format              |
+| `src/history.rs`            | The listening history (`history_load/stage/apply/delete/info`) and the binary load format; `src/history/database.rs` is its SQLite file: schema and migrations, opening it, the shared connection; `src/history/tests/` has files as every released version made them |
 | `src/account_data.rs`       | What was kept of a data export (`account_data_load/save/delete`): one JSON text per account, in the history database |
 | `src/app_state.rs`          | A copy of the UI's saved state (`state_load/save`): `app-state.json` in the local data folder, written atomically with a generation, restored when the WebView's storage lost it; a newer format is refused untouched |
 | `src/spotify_app.rs`        | Starting the Spotify app hidden (`spotify_launch_hidden`): a pure `plan()` per OS, process spawning, the "already running" check |
+| `src/lock.rs`               | `lock()`: takes a mutex whether or not it is poisoned |
 | `src/tray.rs`               | Tray icon and menu (`set_tray_tooltip`); forwards playback actions to the UI as `tray-action` events                             |
 | `src/window_material.rs`    | Mica / Acrylic behind the window (`window_set_material`): a pure `plan()`, and on Windows the window subclass that keeps it drawn while inactive |
 | `assets/oauth-done.html`    | The page the browser shows after a successful sign-in                                                                            |
@@ -133,7 +134,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `tauri.conf.json`           | Window, bundle targets, identifier (fixes the data folder; never change it), CSP                                                 |
 | `tauri.macos.conf.json`     | macOS: the same main window with the system's frame (traffic lights over the title bar); merged over `tauri.conf.json` on a Mac  |
 | `windows/installer-hooks.nsh` | NSIS hooks (`bundle > windows > nsis > installerHooks`): after installing, and after the finish page makes the desktop shortcut, tell Windows to redraw icons (an updated exe otherwise leaves a blank shortcut icon) |
-| `tests/`                    | Integration tests through Tauri's IPC layer with the mock runtime: history commands, what was kept of an export, the sign-in listener, the launcher, launch-plan edge cases, the window material's arguments, the saved state across restarts, every command refusing remote origins, the app killed mid-save (`process_kill.rs`); a history benchmark |
+| `tests/`                    | Integration tests through Tauri's IPC layer with the mock runtime: history commands, what was kept of an export, the sign-in listener, the launcher, the window material's arguments, the saved state across restarts, the app killed mid-save (`process_kill.rs`), and what holds for every command (`every_command_ipc.rs`: remote origins and bad arguments refused, answers off the main thread); a history benchmark. `common/` has the mock app under the shipped config, calls and temp folders |
 
 ### `e2e/`, `scripts/`, `docs/`
 
@@ -1093,7 +1094,7 @@ webview zoom, and opening `https://`
 and `spotify:` links. `capabilities/macos.json` adds, on macOS only, `destroy` for the close
 button the UI answers there, so Windows and Linux get nothing more. Window materials go through
 the app's own `window_set_material`, not Tauri's `set_effects` (not granted). App commands need no entry (there is
-no app manifest), but only the app's own origin can call them; `tests/remote_origins_ipc.rs` checks
+no app manifest), but only the app's own origin can call them; `tests/every_command_ipc.rs` checks
 that every registered command refuses remote origins under the shipped config. **CSP**: `tauri.conf.json` limits scripts to the app itself and network access to
 Spotify's API and accounts hosts, LRCLIB and the IPC channel; images and media to Spotify's CDNs;
 frames to `open.spotify.com` (preview embeds). The web build gets an equivalent CSP from
@@ -1697,14 +1698,13 @@ modules that need context are welcome.
    return `Result<T, String>`, and make it `async` with `spawn_blocking` if it does any I/O or
    waits. Register it in `with_commands` in `lib.rs` (take `AppHandle<R>` / `WebviewWindow<R>`
    generic over `R: Runtime`, so the IPC tests can call it), and add it to the list in
-   `tests/remote_origins_ipc.rs`.
+   `tests/every_command_ipc.rs`.
 2. Call it from the UI through a function in `lib/platform.ts` (or a module using
    `invokeDesktop`) that degrades in the browser; summarise large arguments in `summarizeArgs`
    so the developer log stays small and private.
 3. Answer it in `e2e/fake-desktop.ts`'s `handle()` (unknown commands are rejected and listed).
 4. Test it through the IPC layer like `src-tauri/tests/history_ipc.rs`, with the helpers in
-   `tests/common/` (the exact argument shapes the UI sends, rejection of remote origins), plus unit
-   tests for the logic.
+   `tests/common/` (the exact argument shapes the UI sends), plus unit tests for the logic.
 5. If the UI needs a new Tauri core or plugin API (not your command), add the narrowest permission
    to `capabilities/default.json` (or, for one system only, a capability with `platforms`, like
    `capabilities/macos.json`). Update the command table in this file.
