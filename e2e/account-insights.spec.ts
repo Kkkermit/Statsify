@@ -3,9 +3,10 @@ import { noSeriousA11y, seedDemo, settleAnimations, settled, trackErrors } from 
 import { mockSpotify } from "./mock-spotify";
 
 /**
- * What was kept from a Spotify export, where it shows: Insights' Spotify data tab and the searches on
- * the Search page (the Overview's widget is in widgets.spec.ts, the tab at every size in
- * app.spec.ts). Without anything kept, none of it shows. The demo has every part.
+ * What was kept from a Spotify export, where it shows: Insights' Spotify data tab, the searches on
+ * the Search page and the line on an artist's page (the Overview's widget is in widgets.spec.ts,
+ * the tab at every size in app.spec.ts). Without anything kept, none of it shows.
+ * The demo has every part.
  */
 
 const SECTIONS = [
@@ -193,4 +194,18 @@ test("the empty Search page offers what was searched for most, without moving an
 	// On a touch screen focus in the box would bring up the keyboard, over the results.
 	const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
 	await expect(touch ? h1(page) : box).toBeFocused();
+});
+
+test("an artist's page says how Spotify counts you, and how often you searched for them", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/insights?tab=export");
+	const first = region(page, "How Spotify sees you")
+		.getByRole("list", { name: "Super listener" })
+		.getByRole("button")
+		.first();
+	const name = (await first.textContent())!;
+	await page.goto(`/search?q=${encodeURIComponent(name)}`);
+	await page.getByRole("main").getByRole("link", { name, exact: true }).first().click();
+	await expect(h1(page)).toHaveText(name);
+	await expect(region(page, `You and ${name}`)).toContainText("Spotify counts you among their super listeners.");
 });

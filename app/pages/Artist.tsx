@@ -1,5 +1,5 @@
 import { Disc3, ExternalLink, Play } from "lucide-react";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { artistAlbums } from "../analytics/entities";
 import { artistHistory } from "../analytics/history";
@@ -31,6 +31,9 @@ import { CustomisableSections, type SectionDef } from "../components/customise/C
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
+
+// An extra: without it (its code couldn't be fetched) the page is still whole.
+const ArtistNote = lazy(() => import("../components/history/ArtistNote").catch(() => ({ default: () => null })));
 
 /** Every section an artist's page knows, in their default order (ids are kept in saved layouts). */
 const SECTIONS = ["ranking", "history", "in-top", "liked", "songs", "albums"];
@@ -186,6 +189,10 @@ export default function Artist() {
 							) : null}
 							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
 						</div>
+						{/* Last, so nothing you're reading moves as it comes. */}
+						<Suspense>
+							<ArtistNote name={a?.name ?? ""} uri={a?.uri ?? ""} />
+						</Suspense>
 					</div>
 				</Section>
 			),
