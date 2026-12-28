@@ -4,6 +4,7 @@
  * and one that fails meanwhile still says so.
  */
 import { create } from "zustand";
+import type { FoundData } from "../accountData/types";
 import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
 import type { FileResult } from "./parse";
@@ -16,10 +17,12 @@ export interface ImportJob {
 	phase: "idle" | "reading" | "saving";
 	progress: ImportProgress | null;
 	results: FileResult[] | null;
+	/** What the files held besides plays, until the user has chosen what to keep. */
+	found: FoundData | null;
 	error: string | null;
 }
 
-const IDLE: ImportJob = { owner: null, phase: "idle", progress: null, results: null, error: null };
+const IDLE: ImportJob = { owner: null, phase: "idle", progress: null, results: null, found: null, error: null };
 
 export const useImportJob = create<ImportJob>(() => IDLE);
 
@@ -61,7 +64,7 @@ export async function startImport(files: File[], owner: string): Promise<void> {
 	tell({ ...IDLE, owner, phase: "reading" });
 	let end: Partial<ImportJob> = {};
 	try {
-		const { results, dataset } = await importFiles(
+		const { results, dataset, found } = await importFiles(
 			files,
 			owner,
 			// "reading" each time: the files are read again if another tab saved the history meanwhile.
@@ -69,7 +72,7 @@ export async function startImport(files: File[], owner: string): Promise<void> {
 			() => tell({ phase: "saving" }),
 		);
 		if (!live()) return;
-		end = { owner, results };
+		end = { owner, results, found };
 		const added = results.reduce((n, r) => n + r.added, 0);
 		toast(added ? `Imported ${pluralize(added, "play")}` : "No new plays found", {
 			tone: added ? "success" : "info",
