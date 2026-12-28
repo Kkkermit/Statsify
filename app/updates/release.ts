@@ -1,4 +1,5 @@
 import { REPO_URL } from "../lib/env";
+import { asRecord, isNumber, pick } from "../lib/validate";
 
 /** One part of the release notes, such as "New features". */
 export interface NotesSection {
@@ -45,10 +46,7 @@ function parseNotes(text: unknown): NotesSection[] {
 
 /** The shell's answer, checked: what it holds came from the network. Throws what to tell the user. */
 export function parseRelease(raw: unknown): AppRelease {
-	const { version, newer, notes, published, method } = (raw && typeof raw === "object" ? raw : {}) as Record<
-		string,
-		unknown
-	>;
+	const { version, newer, notes, published, method } = asRecord(raw) ?? {};
 	if (typeof version !== "string" || !VERSION.test(version)) {
 		throw new Error("GitHub didn't say what the latest version is. Try again later.");
 	}
@@ -56,8 +54,8 @@ export function parseRelease(raw: unknown): AppRelease {
 		version,
 		newer: newer === true,
 		notes: parseNotes(notes),
-		published: typeof published === "number" && Number.isFinite(published) && published > 0 ? published : null,
-		method: method === "install" || method === "move" ? method : "download",
+		published: isNumber(published) && published > 0 ? published : null,
+		method: pick(method, ["install", "move"], "download" as AppRelease["method"]),
 	};
 }
 

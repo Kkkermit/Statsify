@@ -48,7 +48,6 @@ const MAX_VALUE_BYTES = 1024 * 1024;
  */
 const READ_AGAIN_MS = 10_000;
 
-/** Reads that may be unanswered at once. */
 const MAX_READS = 2;
 
 /** What the shell accepts (`valid_key` in app_state.rs): any other key would fail the whole save. */
@@ -185,7 +184,6 @@ export function keepDefault(key: string, value: () => string): void {
 	defaults.set(key, value);
 }
 
-/** Save every pending change now. */
 export function flushKept(): Promise<void> {
 	if (timer) {
 		clearTimeout(timer);

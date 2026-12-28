@@ -1,9 +1,6 @@
 import { toast } from "./notify";
 
-/**
- * Copy text and confirm with a toast (none if `done` is empty). Resolves to whether it was copied:
- * the clipboard can be missing (insecure page) or refused (permissions), which a toast says.
- */
+/** Copies `text`, with a toast saying `done` (none if empty). False, and a toast, if the clipboard is missing or refuses. */
 export async function copyText(text: string, done: string): Promise<boolean> {
 	try {
 		if (!navigator.clipboard) throw new Error("Clipboard unavailable");

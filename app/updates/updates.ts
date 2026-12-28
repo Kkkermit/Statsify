@@ -8,7 +8,9 @@ import { historySettled } from "../history/store";
 import { flushKept } from "../lib/keptState";
 import { toast } from "../lib/notify";
 import { appInfo, invokeDesktop } from "../lib/platform";
+import { sleep } from "../lib/sleep";
 import { readJSON, writeJSON } from "../lib/storage";
+import { asRecord } from "../lib/validate";
 import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
 import { useUpdateOffer } from "./offer";
@@ -46,9 +48,9 @@ interface Memory {
 }
 
 function memory(): Memory {
-	const raw = readJSON<Record<string, unknown> | null>(MEMORY_KEY, null);
+	const saved = asRecord(readJSON<unknown>(MEMORY_KEY, null));
 	const text = (key: keyof Memory) => {
-		const value = raw && typeof raw === "object" ? raw[key] : null;
+		const value = saved?.[key];
 		return typeof value === "string" && value.length <= 64 ? value : null;
 	};
 	return { skipped: text("skipped"), offered: text("offered"), ran: text("ran") };
@@ -108,8 +110,7 @@ export function cancelDownload(): void {
 	if (download.started) stopDownload();
 }
 
-const atMost = (ms: number, work: Promise<unknown>) =>
-	Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms))]);
+const atMost = (ms: number, work: Promise<unknown>) => Promise.race([work, sleep(ms)]);
 
 /** Download the new version, install it and restart into it. */
 export async function installUpdate(): Promise<void> {
