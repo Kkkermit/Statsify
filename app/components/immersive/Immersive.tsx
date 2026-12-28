@@ -205,7 +205,7 @@ export default function Immersive() {
 				</div>
 			)}
 
-			<Controls idle={idle} className="flex items-center gap-3 px-4 pt-4 sm:px-8 sm:pt-6">
+			<Controls idle={idle} className="flex items-center gap-3 px-4 pt-4 sm:px-8 sm:pt-6 short:pt-2!">
 				<Segmented
 					size="sm"
 					label="Full-screen view"
@@ -247,7 +247,7 @@ export default function Immersive() {
 					)}
 				</div>
 			) : layout === "cover" ? (
-				<div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 content-center-safe items-center gap-8 overflow-y-auto px-6 pt-4 pb-10 md:grid-cols-[auto_minmax(0,1fr)] md:gap-14 lg:px-12">
+				<div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 content-center-safe items-center gap-8 overflow-y-auto px-6 pt-4 pb-10 md:grid-cols-[auto_minmax(0,1fr)] md:gap-14 lg:px-12 sideways:grid-cols-[auto_minmax(0,1fr)] sideways:pt-2! sideways:pb-4!">
 					{/* The shadow is lighter on a light scheme, so that the text over it keeps 4.5:1. */}
 					<TiltCover className="mx-auto rounded-2xl">
 						<Artwork
@@ -256,24 +256,24 @@ export default function Immersive() {
 							size={640}
 							priority
 							alt={`${track.album.name} cover`}
-							className="aspect-square w-[min(72vw,44vh)] animate-pop rounded-2xl shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:w-[min(40vw,64vh)] [[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
+							className="aspect-square w-[min(72vw,44vh)] animate-pop sideways:w-[min(36vw,60vh)]! rounded-2xl shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:w-[min(40vw,64vh)] [[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
 						/>
 					</TiltCover>
-					<div className="min-w-0 text-center md:text-left">
+					<div className="min-w-0 text-center md:text-left sideways:text-left">
 						<TrackTitle track={track} playing={playing} />
 						{view !== "cover" ? <LyricsNotice state={lyrics} className="mt-6" /> : null}
-						<Controls idle={idle} className="mt-10 max-w-xl space-y-5 max-md:mx-auto">
+						<Controls idle={idle} className="mt-10 max-w-xl space-y-5 max-md:mx-auto sideways:mt-3! sideways:space-y-2!">
 							<ProgressBar />
 							<TransportControls size="lg" />
-							<div className="flex justify-center md:justify-start">
+							<div className="flex justify-center md:justify-start sideways:justify-start">
 								<VolumeControl />
 							</div>
 						</Controls>
 					</div>
 				</div>
 			) : layout === "both" ? (
-				<div className="mx-auto grid min-h-0 w-full max-w-[120rem] flex-1 grid-rows-[auto_minmax(0,1fr)] gap-x-12 gap-y-3 px-4 pt-3 pb-6 sm:px-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:grid-rows-1 md:pt-0 lg:px-12">
-					<section aria-label="Now playing" className="flex min-w-0 items-center gap-4 md:flex-col md:justify-center-safe md:gap-0 md:overflow-y-auto md:py-4">
+				<div className="mx-auto grid min-h-0 w-full max-w-[120rem] flex-1 grid-rows-[auto_minmax(0,1fr)] gap-x-12 gap-y-3 px-4 pt-3 pb-6 sm:px-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:grid-rows-1 md:pt-0 lg:px-12 sideways:grid-cols-2! sideways:grid-rows-1! sideways:gap-x-6! sideways:pt-0! sideways:pb-3!">
+					<section aria-label="Now playing" className="flex min-w-0 items-center gap-4 md:flex-col md:justify-center-safe md:gap-0 md:overflow-y-auto md:py-4 sideways:grid! sideways:grid-cols-[auto_minmax(0,1fr)] sideways:content-center-safe sideways:gap-3! sideways:overflow-y-auto sideways:py-1!">
 						<TiltCover className="shrink-0 rounded-xl md:rounded-2xl">
 							<Artwork
 								key={track.id}
@@ -281,12 +281,12 @@ export default function Immersive() {
 								size={640}
 								priority
 								alt={`${track.album.name} cover`}
-								className="aspect-square w-16 shrink-0 animate-pop rounded-xl shadow-card md:w-[min(30vw,44vh)] md:rounded-2xl md:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:[[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
+								className="aspect-square w-16 shrink-0 animate-pop sideways:w-20! rounded-xl shadow-card md:w-[min(30vw,44vh)] md:rounded-2xl md:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:[[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
 							/>
 						</TiltCover>
-						<div className="min-w-0 md:mt-8 md:w-[min(30vw,44vh)] md:min-w-72">
+						<div className="min-w-0 md:mt-8 md:w-[min(30vw,44vh)] md:min-w-72 sideways:contents">
 							<TrackTitle track={track} playing={playing} compact />
-							<Controls idle={idle} className="mt-8 space-y-4 max-md:hidden">
+							<Controls idle={idle} className="mt-8 space-y-4 max-md:hidden sideways:col-span-2 sideways:mt-0! sideways:block! sideways:space-y-2!">
 								<ProgressBar />
 								<TransportControls />
 								<VolumeControl />
@@ -296,7 +296,7 @@ export default function Immersive() {
 					<section aria-label="Lyrics" className="flex min-h-0 min-w-0 flex-col [container-type:inline-size]">
 						<div className="flex justify-end md:pt-2">{lyricsTools}</div>
 						{lyricsPanel}
-						<Controls idle={idle} className="space-y-3 md:hidden">
+						<Controls idle={idle} className="space-y-3 md:hidden sideways:hidden">
 							<ProgressBar />
 							<TransportControls />
 						</Controls>
@@ -304,9 +304,9 @@ export default function Immersive() {
 				</div>
 			) : (
 				<div className="flex min-h-0 flex-1 flex-col">
-					<div className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 sm:px-6 lg:px-10">
+					<div className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 sm:px-6 lg:px-10 short:pt-1!">
 						<Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14" />
-						<div className="min-w-0 flex-[1_1_14rem]">
+						<div className="min-w-0 flex-[1_1_14rem] sideways:flex-[1_1_8rem]!">
 							<h2 className="truncate text-lg font-extrabold">{track.name}</h2>
 							<p className="truncate text-sm text-muted">
 								<ArtistLinks track={track} />
@@ -315,7 +315,7 @@ export default function Immersive() {
 						{lyricsTools}
 					</div>
 					{lyricsPanel}
-					<Controls idle={idle} className="mx-auto w-full max-w-3xl space-y-3 px-6 pb-6">
+					<Controls idle={idle} className="mx-auto w-full max-w-3xl space-y-3 px-6 pb-6 short:space-y-1! short:pb-3!">
 						<ProgressBar />
 						<TransportControls />
 					</Controls>

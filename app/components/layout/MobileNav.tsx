@@ -57,8 +57,19 @@ export function MobileNav() {
 			setOpenOn(null);
 			moreRef.current?.focus();
 		};
+		// Turned on its side, a phone or tablet can be wide enough for the sidebar, which hides the sheet and its button.
+		const wide = window.matchMedia("(min-width: 48rem)");
+		const onWide = () => {
+			if (!wide.matches) return;
+			setOpenOn(null);
+			document.getElementById("main")?.focus({ preventScroll: true });
+		};
 		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+		wide.addEventListener("change", onWide);
+		return () => {
+			window.removeEventListener("keydown", onKey);
+			wide.removeEventListener("change", onWide);
+		};
 	}, [open]);
 
 	const trapTab = (e: KeyboardEvent) => {
