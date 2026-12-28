@@ -14,7 +14,7 @@ import { ButtonLink, IconButton } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
-import { HOUR } from "../analytics/calendar";
+import { daysEarlier, HOUR } from "../analytics/calendar";
 import {
 	bucketFor,
 	firstDay,
@@ -164,11 +164,10 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		{ by: 1, name: "Next", icon: ChevronRight, end: w.to > now },
 	];
 	const step = (by: number) => {
-		const moved = (time: number) => {
-			const d = new Date(time);
-			return d.setDate(d.getDate() + by * span);
-		};
-		const to = { from: Math.max(moved(w.from), firstDay()), to: moved(w.to - 1) + 1 };
+		const moved = (days: number) => ({ from: Math.max(daysEarlier(w.from, days), firstDay()), to: daysEarlier(w.to - 1, days) + 1 });
+		let to = moved(-by * span);
+		// The day before is one the calendar skipped, which stands for the day after it: go one further.
+		if (to.from === w.from) to = moved(-by * (span + 1));
 		const next = current();
 		next.set("range", "custom");
 		next.set("from", toDateInput(to.from));

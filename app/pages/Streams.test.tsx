@@ -91,6 +91,22 @@ describe("Streams", () => {
 		expect(sunday.rows.slice(0, 4)).toEqual(["12:00 AM00 min", "1:00 AM GMT+113 min", "1:00 AM GMT13 min", "2:00 AM00 min"]);
 	});
 
+	it("steps over a day the calendar skipped", async () => {
+		// Samoa went from Thursday 29 to Saturday 31 December 2011.
+		vi.stubEnv("TZ", "Pacific/Apia");
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		b.add({ ts: new Date(2011, 11, 20, 12).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		const user = userEvent.setup();
+		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2011-12-31&to=2011-12-31" });
+		await user.click(screen.getByRole("button", { name: "Previous day" }));
+		expect(screen.getByLabelText("From")).toHaveValue("2011-12-29");
+		expect(screen.getByLabelText("to")).toHaveValue("2011-12-29");
+		await user.click(screen.getByRole("button", { name: "Next day" }));
+		expect(screen.getByLabelText("From")).toHaveValue("2011-12-31");
+		expect(screen.getByLabelText("to")).toHaveValue("2011-12-31");
+	});
+
 	it("steps by the length of the period", async () => {
 		useHistory.setState({ owner: "demo", status: "ready", dataset: generateDemoDataset(), storageError: null });
 		const user = userEvent.setup();

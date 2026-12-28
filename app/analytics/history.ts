@@ -3,7 +3,7 @@
  * plays take milliseconds. Days and hours are the user's local time, and a play counts when it ended.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset, type ShowKind } from "../history/dataset";
-import { bucketOfDay, bucketStart, DAY, dayStart, localDay, nextBucket, startOfLastDays, weekdayOf, type Bucket } from "./calendar";
+import { bucketOfDay, bucketStart, DAY, dayStart, isNextDay, localDay, nextBucket, startOfLastDays, weekdayOf, type Bucket } from "./calendar";
 
 export interface Range {
 	from?: number;
@@ -127,7 +127,7 @@ export function summary(ds: Dataset, range: Range = {}, now = Date.now()): Summa
 	let run = 0;
 	let runStart = 0;
 	for (let i = 0; i < days.length; i++) {
-		if (i > 0 && days[i] - days[i - 1] === 1) run++;
+		if (i > 0 && isNextDay(days[i - 1], days[i])) run++;
 		else {
 			run = 1;
 			runStart = days[i];
@@ -136,9 +136,11 @@ export function summary(ds: Dataset, range: Range = {}, now = Date.now()): Summa
 	}
 	// A streak is still current if the last listen was today or yesterday.
 	let current = 0;
-	if (days.length && localDay(now) - days[days.length - 1] <= 1) {
+	const today = localDay(now);
+	const last = days[days.length - 1];
+	if (days.length && (last >= today || isNextDay(last, today))) {
 		current = 1;
-		for (let i = days.length - 1; i > 0 && days[i] - days[i - 1] === 1; i--) current++;
+		for (let i = days.length - 1; i > 0 && isNextDay(days[i - 1], days[i]); i--) current++;
 	}
 	return {
 		totalMs,

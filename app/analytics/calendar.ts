@@ -18,6 +18,12 @@ export function dayStart(day: number): number {
 	return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
 }
 
+/** Whether the calendar had local day `day`. Samoa had no 30 December 2011: its dates give the day after instead. */
+export const dayExists = (day: number) => localDay(dayStart(day)) === day;
+
+/** Whether no day came between local days `a` and `b`. */
+export const isNextDay = (a: number, b: number) => b - a === 1 || (b - a === 2 && !dayExists(a + 1));
+
 /** The same time on the clock `days` days earlier. 24-hour steps are an hour out when the clocks change in between. */
 export function daysEarlier(t: number, days: number): number {
 	const d = new Date(t);
