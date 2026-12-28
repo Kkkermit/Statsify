@@ -12,7 +12,7 @@ import { usePreview } from "../../player/preview";
 import { closeQueueWindow, hideQueuePanel, openQueueWindow, QUEUE_BUTTON, QUEUE_PANEL, toggleQueue, useQueueBeside, useQueueWindow } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
-import { checkReleasesLater } from "../../releases/later";
+import { checkReleasesAfterStartup } from "../../releases/startupCheck";
 import { dialogs, fullScreen, preloadLikelyPages, quietly, usePageLoading } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { askConsent, closeConsent, useConsent } from "../../spotify/consent";
@@ -141,7 +141,7 @@ function BackgroundWork() {
 	useHistorySync();
 	useDesktopIntegration();
 	useResumePlayback();
-	useEffect(checkReleasesLater, []);
+	useEffect(checkReleasesAfterStartup, []);
 	return null;
 }
 

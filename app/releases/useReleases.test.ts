@@ -6,7 +6,7 @@ import { SpotifyError } from "../spotify/client";
 import * as endpoints from "../spotify/releaseEndpoints";
 import { BREAKS_MS } from "./scan";
 import { markSeen, seenAt } from "./seen";
-import { useReleasesSummary } from "./summary";
+import { useUnseenReleases } from "./unseen";
 import {
 	CHECK_NOW_COOLDOWN,
 	refreshReleases,
@@ -156,16 +156,16 @@ describe("New releases in the demo", () => {
 		await refreshReleases("demo");
 		await finish();
 		// Out one and three days ago: found (on a first check) when they came out.
-		expect(useReleasesSummary.getState().unseen).toBe(2);
+		expect(useUnseenReleases.getState().unseen).toBe(2);
 		const page = renderHook(() => useSeenSince("demo"));
 		expect(page.result.current).toBe(NOW - 5 * 86_400_000);
-		expect(useReleasesSummary.getState().unseen).toBe(0);
+		expect(useUnseenReleases.getState().unseen).toBe(0);
 		expect(seenAt("demo")).toBe(Date.now());
 		act(() => page.unmount());
-		expect(useReleasesSummary.getState().unseen).toBe(0);
+		expect(useUnseenReleases.getState().unseen).toBe(0);
 		// The period chosen counts too.
 		markSeen("demo", NOW - 40 * 86_400_000);
 		setReleasesPrefs({ days: 7 });
-		expect(useReleasesSummary.getState().unseen).toBe(4);
+		expect(useUnseenReleases.getState().unseen).toBe(4);
 	});
 });

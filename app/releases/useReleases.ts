@@ -28,7 +28,7 @@ import {
 	type ScanMode,
 } from "./scan";
 import { markSeen, seenAt } from "./seen";
-import { useReleasesSummary } from "./summary";
+import { useUnseenReleases } from "./unseen";
 
 /** Time between the scan's requests. */
 export const PACE_MS = 1_000;
@@ -111,7 +111,7 @@ function updateSummary(): void {
 	const { days, kinds } = getReleasesPrefs();
 	const seen = view.account ? seenAt(view.account) : undefined;
 	const unseen = viewers > 0 ? 0 : countUnseen(visibleReleases(view.releases, days, kinds, Date.now()), seen);
-	if (useReleasesSummary.getState().unseen !== unseen) useReleasesSummary.setState({ unseen });
+	if (useUnseenReleases.getState().unseen !== unseen) useUnseenReleases.setState({ unseen });
 }
 
 function publish(patch: Partial<ReleasesView> = {}): void {
@@ -162,7 +162,7 @@ function reset(): void {
 	current = null;
 	opening = null;
 	useReleasesView.setState(INITIAL);
-	useReleasesSummary.setState({ unseen: 0 });
+	useUnseenReleases.setState({ unseen: 0 });
 }
 
 // Another account's releases must never show, nor its scan carry on, in a new session.

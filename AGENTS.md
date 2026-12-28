@@ -689,7 +689,7 @@ each card plays the album (`playContext`) and links its artists, and its date is
 `NewReleasesWidget` shows the newest few on the Overview, and `ReleasesBadge` (a nav
 entry's `badge`) the count of releases new since the user last looked, as part of the link's name ("New
 releases, 3 new"), a dot while the sidebar shows icons only. The code (`releases/`) loads with the
-page, the widget, or two minutes after start-up (`releases/later.ts`, the only part start-up holds).
+page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the only part start-up holds).
 
 - **Artists** (`artists.ts`): the playlists kept on this device (`library/keptArtists.ts` reads the
   cache's database directly: no request), the user's own and collaborative playlists that aren't

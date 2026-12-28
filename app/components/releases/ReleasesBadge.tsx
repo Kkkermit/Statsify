@@ -1,8 +1,8 @@
-import { useReleasesSummary } from "../../releases/summary";
+import { useUnseenReleases } from "../../releases/unseen";
 
 /** The New releases link's count: a dot where only icons show (the narrow sidebar, a phone tab). */
 export function ReleasesBadge({ compact }: { compact: boolean }) {
-	const unseen = useReleasesSummary((s) => s.unseen);
+	const unseen = useUnseenReleases((s) => s.unseen);
 	if (unseen <= 0) return null;
 	return (
 		<>
