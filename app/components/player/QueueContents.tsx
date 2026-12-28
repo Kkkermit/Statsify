@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { usePlayer } from "../../player/store";
+import { unnamed } from "../../player/unnamed";
 import { TrackList } from "../media/TrackList";
 import { ErrorState, Spinner } from "../ui/Feedback";
 import { PlayingFrom } from "./PlayingFrom";
@@ -11,6 +12,7 @@ export function QueueContents({ controls }: { controls?: ReactNode }) {
 	const context = usePlayer((s) => s.state?.context ?? null);
 	const loaded = usePlayer((s) => s.loaded);
 	const failure = usePlayer((s) => s.error);
+	const mystery = usePlayer((s) => unnamed(s.state));
 	const refresh = usePlayer((s) => s.refresh);
 	const togglePlay = usePlayer((s) => s.togglePlay);
 
@@ -46,5 +48,9 @@ export function QueueContents({ controls }: { controls?: ReactNode }) {
 		);
 	// Spotify didn't say what's playing.
 	if (failure) return <ErrorState error={failure} onRetry={() => void refresh()} />;
-	return <p className="text-sm text-muted">Nothing is playing. Play something, and what comes next shows here.</p>;
+	return (
+		<p className="text-sm text-muted">
+			{mystery ? `${mystery.title}. ${mystery.detail}` : "Nothing is playing. Play something, and what comes next shows here."}
+		</p>
+	);
 }
