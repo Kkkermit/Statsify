@@ -1,12 +1,7 @@
 /**
- * "Start Spotify hidden automatically": player/autostart.ts, and its use in player/store.ts.
- *
- * A small fake Spotify Connect world stands in for the Web API and the Rust launcher:
- * - `sim.others` are devices that are online anyway (a phone, a speaker, another PC...).
- * - Launching Spotify (when `sim.launchResult.ok`) makes the PC come online `sim.bootMs` later
- *   (null: never, e.g. it is stuck on its login screen).
- * - Player commands fail with NO_ACTIVE_DEVICE until something is active, like the real API.
- * Fake timers drive the clock, so the 25-second waits take no real time.
+ * `autostart.ts` and its use in `store.ts`, against a fake Spotify Connect: `sim.others` are online
+ * anyway, launching Spotify brings this PC online `sim.bootMs` later (null: never), and commands
+ * fail with `no_active_device` until a device is active, as Spotify's do.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Endpoints from "../spotify/endpoints";
@@ -18,7 +13,7 @@ const env = vi.hoisted(() => ({ desktop: true }));
 
 vi.mock("../lib/platform", async (original) => ({
 	...(await original<typeof Platform>()),
-	// Read on every use, so a test can switch between the desktop and the web build.
+	// Read on every use, so a test can switch to the web build.
 	get IS_DESKTOP() {
 		return env.desktop;
 	},
@@ -46,7 +41,7 @@ const api = await import("../spotify/endpoints");
 const platform = await import("../lib/platform");
 const { SpotifyError } = await import("../spotify/client");
 const { queryClient } = await import("../spotify/queries");
-const { AUTOSTART, canAutostart, isComputer, resetAutostart, startSpotifyHidden } = await import("./autostart");
+const { AUTOSTART, canAutostart, isComputer, resetAutostartForTests, startSpotifyHidden } = await import("./autostart");
 const { usePlayer } = await import("./store");
 const { useResume } = await import("./resume");
 const { useSettings } = await import("../settings/store");
@@ -67,7 +62,7 @@ function dev(id: string, type: string, extra: Partial<Device> = {}): Device {
 		...extra,
 	};
 }
-/** This PC's Spotify app, once it has been started and has come online. */
+/** This PC's Spotify app, once started and online. */
 const PC = dev("pc", "Computer", { name: "DESKTOP-PC" });
 const PHONE = dev("phone", "Smartphone", { name: "Pixel" });
 const SPEAKER = dev("speaker", "Speaker", { name: "Kitchen" });
@@ -94,7 +89,7 @@ function listed(): Device[] {
 
 const noActiveDevice = () => new SpotifyError("Player command failed: No active device found", 404, "no_active_device");
 
-/** Like the real API: a command goes to `deviceId`, or else to the active device. */
+/** Goes to `deviceId`, or else to the active device. */
 function command(deviceId?: string | null): void {
 	const target = deviceId ?? sim.active;
 	if (!target || !listed().some((d) => d.id === target && !d.isRestricted)) throw noActiveDevice();
@@ -121,7 +116,7 @@ const player = () => usePlayer.getState();
 const launches = () => vi.mocked(platform.launchSpotifyHidden).mock.calls.length;
 const transfers = () => vi.mocked(api.transferPlayback).mock.calls;
 const playCalls = () => vi.mocked(api.play).mock.calls.map(([req]) => req);
-/** Polls made by the wait, i.e. device lookups after the first `n` (made by the presses). */
+/** Device lookups made by the wait, after the first `n` (made by the presses). */
 const pollsAfter = (n: number) => deviceCalls.length - n;
 
 function deferred<T>() {
@@ -144,7 +139,7 @@ beforeEach(() => {
 	};
 	deviceCalls = [];
 	env.desktop = true;
-	resetAutostart();
+	resetAutostartForTests();
 	usePlayer.getState().resetAll();
 	useSettings.setState({ startSpotifyHidden: true, resumeSongs: true });
 	useAuth.setState({
@@ -181,9 +176,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	// Drop anything still waiting so it can't touch the next test.
+	// Anything still waiting mustn't touch the next test.
 	usePlayer.getState().resetAll();
-	resetAutostart();
+	resetAutostartForTests();
 	vi.clearAllTimers();
 	vi.useRealTimers();
 });
@@ -235,9 +230,8 @@ describe("startSpotifyHidden", () => {
 		const outcome = startSpotifyHidden();
 		await advance(3_000);
 		await expect(outcome).resolves.toHaveProperty("device");
-		// The developer log batches its updates into the next frame.
+		// The developer log puts its updates off to the next frame.
 		await advance(100);
-		// Each poll's deadline guard is cleared once that poll answers, not left for the full wait.
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
@@ -274,13 +268,11 @@ describe("startSpotifyHidden", () => {
 		sim.launchResult = { ok: false, reason: "not_installed" };
 		await expect(startSpotifyHidden()).resolves.toEqual({ error: "not_installed" });
 		sim.launchResult = { ok: false, reason: "failed", message: "Couldn't start Spotify: access denied" };
-		// The reason from the desktop app is kept, for the "Couldn't start Spotify" toast.
 		await expect(startSpotifyHidden()).resolves.toEqual({ error: "failed", message: "Couldn't start Spotify: access denied" });
 		sim.launchResult = { ok: false, reason: "unsupported" };
 		await expect(startSpotifyHidden()).resolves.toMatchObject({ error: "failed" });
 		await advance(60_000);
 		expect(deviceCalls).toEqual([]);
-		// A failed launch doesn't start the cooldown: every attempt tries again.
 		expect(launches()).toBe(3);
 	});
 
@@ -291,8 +283,7 @@ describe("startSpotifyHidden", () => {
 		await expect(first).resolves.toHaveProperty("device");
 		expect(launches()).toBe(1);
 
-		// Spotify was quit a few seconds later: no 30 s wait (and the desktop app itself
-		// won't start a second copy if one is still running).
+		// Quit a few seconds later.
 		await advance(5_000);
 		sim.launchedAt = null;
 		const second = startSpotifyHidden();
@@ -306,7 +297,6 @@ describe("startSpotifyHidden", () => {
 		const first = startSpotifyHidden();
 		await advance(AUTOSTART.timeoutMs);
 		await expect(first).resolves.toEqual({ error: "timeout" });
-		// The user signs in to Spotify; it comes online at t = 27 s.
 		sim.bootMs = 27_000;
 		const second = startSpotifyHidden();
 		await advance(2_000);
@@ -359,8 +349,7 @@ describe("startSpotifyHidden", () => {
 		await expect(outcome).resolves.toHaveProperty("device.id", "pc");
 	});
 
-	// `spotify()` waits out 429s (Retry-After up to 30 s, three times), so a single device lookup
-	// can take minutes, or never answer.
+	// A request that sits out rate limits can take minutes.
 	it("a slow, rate-limited device lookup can't stretch the wait past the timeout", async () => {
 		sim.bootMs = null;
 		vi.mocked(api.getDevices).mockImplementationOnce(() => new Promise((r) => setTimeout(() => r([]), 90_000)));
@@ -370,7 +359,7 @@ describe("startSpotifyHidden", () => {
 		expect(result).toEqual({ error: "timeout" });
 	});
 
-	// A caller from a new session can arrive before the old attempt has noticed it was cancelled.
+	// It can arrive before the old attempt has noticed that it was cancelled.
 	it("a caller that isn't cancelled doesn't inherit an earlier caller's cancellation", async () => {
 		let oldSessionOver = false;
 		void startSpotifyHidden(() => oldSessionOver);
@@ -425,7 +414,6 @@ describe("Play with nothing to play on", () => {
 		expect(player().launching).toBe(false);
 		expect(transfers()).toEqual([]);
 		expect(playCalls()).toHaveLength(1);
-		// The optimistic "playing" is rolled back.
 		expect(player().state?.isPlaying).toBe(false);
 	});
 
@@ -492,8 +480,7 @@ describe("rapid presses", () => {
 		expect(launches()).toBe(1);
 		// Four looked for a device: the Plays between the first and the last gave way unsent.
 		expect(pollsAfter(4)).toBe(3); // one shared wait, not four
-		// One move to this PC and one command: the latest press (Previous); the others had
-		// joined the same wait and are dropped instead of all replaying afterwards.
+		// Only the latest press (Previous) goes out.
 		expect(transfers()).toEqual([["pc", false]]);
 		expect(playCalls().filter((r) => r?.deviceId === "pc")).toHaveLength(0);
 		expect(vi.mocked(api.next).mock.calls.filter(([id]) => id === "pc")).toHaveLength(0);
@@ -586,7 +573,7 @@ describe("session changes", () => {
 		expect(player().issue).toBeNull();
 		expect(player().launching).toBe(false);
 		expect(player().devices).toEqual([]);
-		// The wait stopped at the next tick: the press's own lookup plus one poll.
+		// The press's own lookup, and one poll.
 		expect(deviceCalls).toHaveLength(2);
 	});
 
@@ -618,7 +605,7 @@ describe("session changes", () => {
 		expect(player().launching).toBe(false);
 		expect(player().issue).toBeNull();
 
-		// The new session's Play works normally. Spotify was started 4 s ago, so it waits for it.
+		// Spotify was started 4 s ago, so this Play waits for it.
 		sim.bootMs = 6_000;
 		const next = player().togglePlay();
 		await settle();
@@ -642,7 +629,6 @@ describe("session changes", () => {
 		expect(player().launching).toBe(false);
 	});
 
-	// The new session's press must not join the old session's attempt and get "cancelled" back.
 	it("Play straight after a session change isn't swallowed by the old session's wait", async () => {
 		sim.bootMs = 3_500;
 		const first = player().togglePlay();
@@ -758,7 +744,7 @@ describe("which device", () => {
 		expect(transfers()).toEqual([["pc", false]]);
 	});
 
-	// Spotify can keep flagging a phone "active" long after it stopped playing.
+	// Spotify can keep calling a phone active long after it stopped playing.
 	it("a computer already online stops the launch even when a phone is flagged active", async () => {
 		sim.others = [{ ...PHONE, isActive: true }, OTHER_PC];
 		const press = player().togglePlay();
@@ -840,7 +826,7 @@ describe("startSpotify (devices dialog)", () => {
 		expect(playCalls().at(-1)).toEqual({ deviceId: "pc" });
 	});
 
-	// The devices dialog closes only when startSpotify reports success.
+	// The devices dialog closes only when it reports success.
 	it("returns false when the transfer to the new device fails", async () => {
 		vi.mocked(api.transferPlayback).mockRejectedValueOnce(
 			new SpotifyError("Premium required", 403, "premium_required"),
@@ -934,7 +920,7 @@ describe("playback state around the retry", () => {
 		expect(player().state?.isPlaying).toBe(true);
 	});
 
-	// The state still says "playing" for a few seconds after Spotify was quit (from the tray, say).
+	// For a few seconds after Spotify was quit, the state still says "playing".
 	it("Pause with no device doesn't start Spotify", async () => {
 		usePlayer.setState({ state: snapshot(true) });
 		const press = player().togglePlay();

@@ -42,9 +42,7 @@ describe("usePlaybackPolling", () => {
 		const refreshed = vi.fn(async () => undefined);
 		usePlayer.setState({ poll: polled, refresh: refreshed, state: snapshot(0) });
 		render(<Shell />);
-		// The first look as the app starts.
 		expect(polled).toHaveBeenCalledTimes(1);
-		// A routine look skips while one is out, and one started before a press is dropped.
 		for (const state of ["hidden", "visible"]) {
 			Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
 			act(() => void document.dispatchEvent(new Event("visibilitychange")));
