@@ -492,8 +492,9 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   then the rest of the playlist or album, 20 at most). The store asks for it again (`queueChanged`)
   when a look at the player shows another song, list, shuffle or repeat, or the song starting over;
   it's also asked for every 30 s while it shows and music plays (songs queued on another device),
-  and never while the window is hidden. The API marks no song as queued by hand and can't remove or
-  move one. `player/queue.ts` holds what Statsify knows beyond Spotify's answers:
+  and never while the window is hidden. A look that fails leaves the list of the song playing on
+  show; for another song it's an error with Try again. The API marks no song as queued by hand and
+  can't remove or move one. `player/queue.ts` holds what Statsify knows beyond Spotify's answers:
   - A song just added can be missing from the next ones: `untilAdded` looks again until it's there.
   - Just after a song change the answer still follows the song before: Up next shows what comes
     after the new song in it (`placeOf`) and asks again once a second until it's in step; after
@@ -504,10 +505,11 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
 - **Playing from the queue** (`playFromQueue`): the Web API has no "skip to", so it sends one Next
   per song before the one chosen, one at a time, shows that song at once and drops polls until the
   skips are done; what comes after it plays on. `skipsTo` counts them on a list Spotify gave within
-  the last second, or asks for a new one, and allows for one that is a song behind; a song that has
-  left the queue says so. Paused music starts. Meanwhile another choice from Up next is ignored;
-  Next, Previous, a seek, adding to the queue and shuffling wait for the jump; playing another list
-  stops the skips still to go (`readyForList`).
+  the last second, or asks for a new one, and allows for one that is a song behind. Right after
+  Next or Previous it waits for that press and always asks: the song and list on show may be the
+  ones left. A song that has left the queue says so. Paused music starts. Meanwhile another choice
+  from Up next is ignored; Next, Previous, a seek, adding to the queue and shuffling wait for the
+  jump; playing another list stops the skips still to go (`readyForList`).
 - **Up next's rows**: a tap anywhere on one, its title included, plays it (`tapToPlay`; its links,
   buttons and open menu keep their own jobs), and its Play button ignores the second click of a
   double-click. `PlayingFrom` names the context (a playlist of the user's, Liked Songs, the album or
