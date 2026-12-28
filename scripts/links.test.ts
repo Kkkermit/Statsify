@@ -82,6 +82,9 @@ function addresses(pattern: RegExp): { file: string; address: string }[] {
 	);
 }
 
+const linksTo = (...starts: string[]) =>
+	addresses(/https:\/\/[^\s"'<>)`\\]+/g).filter(({ address }) => starts.some((start) => address.startsWith(start)));
+
 describe("links to the documentation", () => {
 	it("between Markdown files lead to a file, and to a heading in it", () => {
 		const broken: string[] = [];
@@ -102,8 +105,8 @@ describe("links to the documentation", () => {
 	it("by their address on GitHub lead to a file, and to a heading in it", () => {
 		const broken: string[] = [];
 		// The release workflow writes the repository's name as a variable.
-		const here = `(?:${REPOSITORY}|https://github\\.com/\\$\\{GITHUB_REPOSITORY\\})`;
-		const links = addresses(new RegExp(`${here}(?:/(?:blob|tree)/main[^\\s"'<>)\`\\\\]*|#[^\\s"'<>)\`\\\\]+)`, "g"));
+		const here = [REPOSITORY, "https://github.com/${GITHUB_REPOSITORY}"];
+		const links = linksTo(...here.flatMap((url) => [`${url}/blob/main`, `${url}/tree/main`, `${url}#`]));
 		for (const { file, address } of links) {
 			const [url, hash = ""] = address.split("#");
 			// GitHub's own name for where the README starts.
@@ -142,7 +145,7 @@ describe("links to the documentation", () => {
 		};
 
 		const broken: string[] = [];
-		const links = addresses(new RegExp(`${WEBSITE}[^\\s"'<>)\`\\\\]*`, "g"));
+		const links = linksTo(WEBSITE);
 		for (const { file, address } of links) {
 			const why = whyNot(address.slice(WEBSITE.length));
 			if (why) broken.push(`${file}: ${address} (${why})`);

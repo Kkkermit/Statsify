@@ -347,7 +347,7 @@ fn files_from_every_released_schema_open_with_everything_kept() {
             assert_eq!(
                 loaded_from(&blob),
                 expected(&data, owner),
-                "{owner}, version {version}, log {log}"
+                "version {version}, log {log}"
             );
             let sources: serde_json::Value = serde_json::from_str(stored.1).unwrap();
             let extras: serde_json::Value = serde_json::from_str(stored.5).unwrap();

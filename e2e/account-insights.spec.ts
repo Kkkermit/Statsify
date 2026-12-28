@@ -199,7 +199,7 @@ test("on a small phone at the largest interface size, the tab fits and songs kee
 	await openTab(page, { uiScale: 1.5 });
 	expect(await sidewaysScroll(page)).toBe(0);
 	const song = page.getByRole("list", { name: "Never played" }).getByRole("button").first();
-	const where = song.getByText(/^Liked|playlists?$/);
+	const where = song.getByText(/^(Liked|\d+ playlists?)/);
 	const [row, meta] = await Promise.all([box(song), box(where)]);
 	expect(meta.x + meta.width).toBeLessThanOrEqual(row.x + row.width);
 	expect((await box(song.locator(".line-clamp-2"))).width).toBeGreaterThan(80);
