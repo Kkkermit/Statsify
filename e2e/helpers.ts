@@ -164,6 +164,17 @@ export async function leaveApp(page: Page): Promise<void> {
 	await page.goto("/__app-closed");
 }
 
+/** Leave `login`'s sign-in in storage, for the next page load. The mock's `switchAccount` answers as them. */
+export const storeSignIn = (page: Page, login: string): Promise<void> =>
+	page.evaluate((id) => {
+		const tokens = { accessToken: id, refreshToken: id, expiresAt: Date.now() + 3_600_000, scope: "", login: id };
+		localStorage.setItem("ss.auth", JSON.stringify(tokens));
+	}, login);
+
+/** The song a "More options" button is for. */
+export const songOf = async (more: Locator): Promise<string> =>
+	(await more.getAttribute("aria-label"))!.replace("More options for ", "");
+
 /** The full-screen player, whichever view it shows. */
 export const fullScreenPlayer = (page: Page): Locator => page.getByRole("dialog", { name: /^Full-screen/ });
 
@@ -193,6 +204,13 @@ export const jsonFile = (name: string, contents: unknown) => ({
 	buffer: Buffer.from(typeof contents === "string" ? contents : JSON.stringify(contents)),
 });
 
+/** A Spotify export for `setInputFiles`. */
+export const zipFile = (bytes: Uint8Array) => ({
+	name: "my_spotify_data.zip",
+	mimeType: "application/zip",
+	buffer: Buffer.from(bytes),
+});
+
 /** An Extended streaming history file of `n` plays, one an hour from New Year's Day. */
 export const historyFile = (n: number, year = 2024) =>
 	jsonFile(
@@ -218,8 +236,10 @@ export function trackErrors(page: Page): string[] {
 	return errors;
 }
 
+type UrlMatch = string | RegExp | ((url: URL) => boolean);
+
 /** Hold back every answer to requests for `url` until the function it returns is called. */
-export async function holdAnswers(page: Page, url: string | RegExp): Promise<() => void> {
+export async function holdAnswers(page: Page, url: UrlMatch): Promise<() => void> {
 	let answer = () => {};
 	const answered = new Promise<void>((resolve) => (answer = resolve));
 	await page.route(url, async (route) => {
@@ -228,6 +248,13 @@ export async function holdAnswers(page: Page, url: string | RegExp): Promise<() 
 	});
 	return answer;
 }
+
+/** Answer requests for `url` only after `ms`, as over a slow connection. */
+export const delayAnswers = (page: Page, url: UrlMatch, ms: number) =>
+	page.route(url, async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, ms));
+		await route.fallback();
+	});
 
 /** Let entrance animations finish, so contrast is measured at full opacity. */
 export async function settleAnimations(page: Page): Promise<void> {

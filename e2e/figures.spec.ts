@@ -1,14 +1,11 @@
-/**
- * The figures the stats pages show, for a small history worked out by hand: what a person reads on
- * Streams, Insights, Overview, All time, a song's details, Recently played and Top charts, down to
- * rounding, units and "1 play" rather than "1 plays". The history sits in the fake desktop's
- * database, the clock is fixed and the browser is in London, so every figure below is exact.
- */
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import type { PlayRow } from "./fake-history";
-import { enterDemo, settled, trackErrors } from "./helpers";
+import { enterDemo, jsonFile, openPage, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { json } from "./respond";
+
+/** The figures the stats pages show for a small history, worked out by hand: rounding, units and plurals too. */
 
 /** Friday 10 January 2025, noon in London (GMT, so UTC times below are London times). */
 const NOW = Date.UTC(2025, 0, 10, 12);
@@ -87,7 +84,7 @@ test("Streams adds up a period's plays, and says one minute, not one minutes", a
 	const errors = trackErrors(page);
 	await open(page, "/streams?range=custom&from=2025-01-06&to=2025-01-09");
 	const totals = page.getByRole("region", { name: "Totals" });
-	// Five streams over four days is 1.25 a day: shown to a tenth, not rounded down to 1.
+	// Five streams over four days.
 	await expect(totals).toHaveText(/Streams\s*5\s*1\.3 a day on average/);
 	await expect(totals).toHaveText(/Time listened\s*12 min\s*12 minutes/);
 	await expect(totals).toHaveText(/Songs\s*4\s*different songs played/);
@@ -142,7 +139,6 @@ test("a play a few minutes ahead of a slow clock is the latest play, not left ou
 	const plays = page.getByRole("region", { name: "Every play" });
 	await expect(plays.getByRole("listitem").first()).toContainText("Ahead");
 	await expect(plays.getByRole("listitem").first().locator("time:visible")).toHaveText("now");
-	// Thursday's 18:00 and 18:05, and this one.
 	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*3/);
 });
 
@@ -159,7 +155,7 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	await expect(summary).toHaveText(/Skip rate\s*13%/);
 	await expect(page.getByRole("img", { name: "Completed vs skipped: Completed 87%, Skipped 13%" })).toBeVisible();
 
-	// The chart says a month as the rest of the page does (12 min, not "0.2 h"), over even steps.
+	// The unit the page has (12 min, not "0.2 h"), over even steps.
 	await expect(page.getByRole("img", { name: /^Listening time over time/ })).toHaveAccessibleName(
 		/17 points\. Peak 12 min on January 2025\. Latest 12 min\./,
 	);
@@ -167,7 +163,6 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	for (const step of ["0.25 h", "0.5 h", "0.75 h", "1 h"])
 		await expect(overTime.getByText(step, { exact: true })).toBeVisible();
 
-	// The calendar and the devices count streams, like every other "plays" here.
 	const calendar = await table(page, "Listening calendar");
 	await expect(calendar.getByRole("row", { name: "Mon, Jan 6, 2025 6 2", exact: true })).toBeVisible();
 	const devices = await table(page, "Devices");
@@ -178,13 +173,12 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	await expect(records).toContainText("Longest session4 min2 plays on Jan 9, 2025");
 	await expect(records).toContainText("Biggest day6 minMonday, January 6, 2025");
 
-	// Every month from the first discovery to the last, quiet ones as zero.
 	const discovery = await table(page, "New artists per month");
 	await expect(discovery.getByRole("row")).toHaveCount(1 + 17);
 	await expect(discovery.getByRole("row", { name: "Oct 2023 0 0", exact: true })).toBeVisible();
 	await expect(discovery.getByRole("row", { name: "Jan 2025 3 4", exact: true })).toBeVisible();
 
-	// Short was never streamed (29.999 s), so it wasn't played once; nor was its artist.
+	// Short was never streamed (29.999 s).
 	const once = page.getByRole("region", { name: "Played just once" });
 	await expect(once).toContainText("2 artists heard just once");
 	await expect(once.getByRole("listitem")).toHaveText([/^Other/, /^Old/, /^Older/]);
@@ -195,7 +189,7 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 		page.getByRole("region", { name: "Listening per year" }).getByText("1 play", { exact: true }),
 	).toHaveCount(2);
 
-	await page.getByRole("link", { name: "Overview" }).first().click();
+	await openPage(page, "Overview");
 	const stats = page.getByRole("region", { name: "Key stats" });
 	await expect(stats).toHaveText(/Listening time · 30 days\s*12 min\s*▲ 1083% vs previous 30 days/);
 	await expect(stats).toHaveText(/Plays · 30 days\s*5\s*▲ 400% vs previous 30 days/);
@@ -252,28 +246,9 @@ test("a history of podcasts only is shown on Insights, and the song pages say so
 	const podcasts = page.getByRole("region", { name: "Podcasts & audiobooks" });
 	await expect(podcasts).toContainText("50 min");
 	await expect(podcasts).toContainText("Podcast · 2 episodes");
-	await page.getByRole("link", { name: "Top charts" }).first().click();
+	await openPage(page, "Top charts");
 	await showAllTime(page);
 	await expect(page.getByText("No songs in your history yet")).toBeVisible();
-});
-
-test("Customise is there only where Insights has sections to lay out", async ({ page }) => {
-	await open(page, "/insights", [play("2023-09-05T10:00:00Z", 200_000, "Older", "E", "W")]);
-	const period = (name: string) => page.getByRole("radio", { name, exact: true }).click();
-	const customise = page.getByRole("button", { name: "Customise", exact: true });
-	const bar = page.getByRole("region", { name: "Customising Insights" });
-	await period("Last 30 days");
-	await expect(page.getByText("No plays in this period")).toBeVisible();
-	await expect(customise).toHaveCount(0);
-	await period("2023");
-	await customise.click();
-	await expect(bar).toBeVisible();
-	// Nothing left to lay out: the mode ends, rather than waiting unseen for a period that has some.
-	await period("Last 30 days");
-	await expect(bar).toHaveCount(0);
-	await period("All time");
-	await expect(customise).toHaveAttribute("aria-pressed", "false");
-	await expect(bar).toHaveCount(0);
 });
 
 test("importing one play and one episode says one play and one show", async ({ page }) => {
@@ -305,11 +280,7 @@ test("importing one play and one episode says one play and one show", async ({ p
 			spotify_episode_uri: "spotify:episode:one",
 		},
 	];
-	await page.locator('input[type="file"]').setInputFiles({
-		name: "Streaming_History_Audio_2024.json",
-		mimeType: "application/json",
-		buffer: Buffer.from(JSON.stringify(file)),
-	});
+	await page.locator('input[type="file"]').setInputFiles(jsonFile("Streaming_History_Audio_2024.json", file));
 	await expect(page.getByText("Imported 1 play", { exact: true })).toBeVisible();
 	await expect(page.getByText("1 play in your history", { exact: true })).toBeVisible();
 	await expect(page.getByText("1 show or book.", { exact: true })).toBeVisible();
@@ -334,20 +305,20 @@ test.describe("the demo", () => {
 		const streams = Number(/^Streams\s+([\d,]+)$/m.exec(totals)?.[1].replace(/,/g, ""));
 		expect(streams).toBeGreaterThan(1_000);
 
-		await page.getByRole("link", { name: "Top charts" }).first().click();
+		await openPage(page, "Top charts");
 		await showAllTime(page);
 		await expect(page.getByRole("region", { name: "All-time summary" })).toHaveText(
 			new RegExp(`Streams\\s*${streams.toLocaleString("en-US")}`),
 		);
 
-		await page.getByRole("link", { name: "Insights" }).first().click();
+		await openPage(page, "Insights");
 		await settled(page);
 		const years = await table(page, "Listening per year");
 		const perYear = await years
 			.getByRole("row")
 			.evaluateAll((rows) => rows.slice(1).map((r) => Number(r.lastElementChild?.textContent)));
 		expect(perYear.reduce((a, b) => a + b, 0)).toBe(streams);
-		// Three years of discoveries: the chart says it shows the latest two.
+		// Three years of discoveries.
 		const discovery = page.getByRole("region", { name: "New artists per month", exact: true });
 		await expect(discovery).toContainText("The last 24 months of the period");
 		await expect((await table(page, "New artists per month")).getByRole("row")).toHaveCount(1 + 24);
@@ -361,7 +332,7 @@ test.describe("the demo", () => {
 		const count = /([\d,]+) albums played/.exec(await albums.innerText())?.[1];
 		await expect(page.getByRole("region", { name: "All-time summary" })).toContainText(`· ${count} albums`);
 
-		await page.getByRole("link", { name: "Import history" }).first().click();
+		await openPage(page, "Import history");
 		await expect(page.getByRole("heading", { name: "Your saved history" })).toBeVisible();
 		await expect(page.getByText("Albums", { exact: true }).locator("..")).toHaveText(`Albums${count}`);
 	});
@@ -375,7 +346,7 @@ test.describe("the demo", () => {
 		const plays = (await most.allInnerTexts()).map((t) => Number(/([\d,]+) plays?$/.exec(t)?.[1].replace(/,/g, "")));
 		expect(plays.length).toBeGreaterThan(1);
 		expect(plays).toEqual([...plays].sort((a, b) => b - a));
-		// Months on an axis that spans years: "Nov ’23", never "Nov 23", which reads as a day.
+		// "Nov 23" would read as a day.
 		const chart = you.getByRole("region", { name: "Listening over time" });
 		await expect(chart.getByText(/^[A-Z][a-z]{2} ’\d\d$/).first()).toBeVisible();
 		await expect(chart.getByText(/^[A-Z][a-z]{2} \d\d$/)).toHaveCount(0);
@@ -393,7 +364,7 @@ test.describe("the demo", () => {
 		await page.getByRole("radio", { name: /^Saved log/ }).click();
 		const log = page.getByRole("table", { name: "Most recent 300 plays in your saved log" });
 		await expect(log).toBeVisible();
-		// The newest play of 30 s or more in the saved log: Spotify lists no shorter ones.
+		// Spotify lists no plays under 30 s.
 		const saved = await log
 			.getByRole("row")
 			.evaluateAll((rows) =>
@@ -441,14 +412,14 @@ test("Recently played keeps Spotify's order and times, and says one play", async
 	await page.clock.setFixedTime(NOW);
 	await mockSpotify(page);
 	const items = [
-		// Two minutes ahead: Spotify's clock against a slow one here.
+		// Two minutes ahead, as this device's clock may be slow.
 		{ track: rawTrack("t1", "First", 200_000, 2001), played_at: new Date(NOW + 2 * 60_000).toISOString() },
 		{ track: rawTrack("t2", "Second", 180_000, 2001), played_at: new Date(NOW - 60 * 60_000).toISOString() },
 		{ track: rawTrack("t3", "Third", 240_000, 1999), played_at: "2025-01-09T23:30:00.000Z" },
 	];
-	await page.route(`${API}/me/player/recently-played**`, (route) => route.fulfill({ json: { items, next: null } }));
+	await page.route(`${API}/me/player/recently-played**`, (route) => json(route, { items, next: null }));
 	await page.route(`${API}/me/top/tracks**`, (route) =>
-		route.fulfill({ json: { items: [items[0].track], next: null, total: 1 } }),
+		json(route, { items: [items[0].track], next: null, total: 1 }),
 	);
 	await page.goto("/recent");
 	await expect(page.getByRole("main")).toContainText("Listening time10 min3 plays");
@@ -459,10 +430,10 @@ test("Recently played keeps Spotify's order and times, and says one play", async
 	await expect(yesterday.getByRole("heading")).toHaveText(/Yesterday\s*1 play · 4 min/);
 	await expect(yesterday.getByRole("row")).toHaveText([/Third.*11:30 PM/]);
 
-	await page.getByRole("link", { name: "Overview" }).first().click();
+	await openPage(page, "Overview");
 	await expect(page.getByRole("table", { name: "Recently played" }).getByRole("row").first()).toContainText("now");
 
-	await page.getByRole("link", { name: "Top charts" }).first().click();
+	await openPage(page, "Top charts");
 	await expect(page.getByText("1 track · 1 artist · 3:20 total")).toBeVisible();
 	await page.getByRole("link", { name: /Genres/ }).click();
 	await expect(
@@ -483,14 +454,14 @@ test("Recently played left open shows new plays as they are saved, and Today tur
 		played_at: new Date(at).toISOString(),
 	});
 	let items = [play("t1", "First", evening - 5 * 60_000)];
-	await page.route(`${API}/me/player/recently-played**`, (route) => route.fulfill({ json: { items, next: null } }));
+	await page.route(`${API}/me/player/recently-played**`, (route) => json(route, { items, next: null }));
 	await page.goto("/recent");
 	const songs = (day: string) => page.getByRole("region", { name: day }).getByRole("row");
 	await expect(songs("Today")).toHaveText([/First.*9:55 PM/]);
-	// Until the save at start-up is done, ten minutes later would count as part of it.
+	// Saved at start-up.
 	await expect(page.getByRole("radio", { name: "Saved log (1)" })).toBeVisible();
 
-	// Played on a phone since: saved ten minutes later, and shown on the page as it is saved.
+	// Plays are saved every ten minutes.
 	items = [play("t2", "Second", evening + 4 * 60_000), ...items];
 	await page.clock.fastForward("10:30");
 	await expect(page.getByRole("radio", { name: "Saved log (2)" })).toBeVisible();

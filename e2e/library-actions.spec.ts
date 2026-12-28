@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { noSeriousA11y, openPage, playerBar, seedDemo, trackErrors } from "./helpers";
+import { box, noSeriousA11y, openPage, playerBar, seedDemo, songOf, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { webApiError } from "./respond";
 
 /** Liking songs (Liked Songs) and adding them to playlists: demo mode and the signed-in fake. */
 
@@ -23,6 +24,12 @@ async function likedCount(page: Page): Promise<number> {
 	return Number((await status.innerText()).replace(/\D/g, ""));
 }
 
+/** Open "Add to playlist" for the song on Now Playing. */
+async function openAddToPlaylist(page: Page) {
+	await page.getByRole("button", { name: "Add to playlist" }).click();
+	return page.getByRole("dialog", { name: "Add to playlist" });
+}
+
 const likedStatus = (page: Page, n: number) =>
 	expect(page.getByRole("status").filter({ hasText: /^[\d,]+ songs$/ })).toHaveText(
 		`${n.toLocaleString("en-US")} songs`,
@@ -42,7 +49,6 @@ test.describe("liking songs (demo)", () => {
 		await expect(page.getByText(was ? "Removed from Liked Songs" : "Saved to Liked Songs")).toBeVisible();
 		await likedStatus(page, was ? count - 1 : count + 1);
 
-		// By keyboard too, and back to where it started.
 		await heart.focus();
 		await page.keyboard.press("Enter");
 		await expect(heart).toHaveAttribute("aria-pressed", String(was));
@@ -63,7 +69,6 @@ test.describe("liking songs (demo)", () => {
 		await expect(page.getByText(saving ? "Saved to Liked Songs" : "Removed from Liked Songs")).toBeVisible();
 		await expect(more).toBeFocused();
 
-		// The answer is remembered: the menu knows straight away next time.
 		await more.click();
 		await expect(
 			page.getByRole("menuitem", { name: saving ? "Remove from Liked Songs" : "Save to Liked Songs" }),
@@ -79,7 +84,7 @@ test.describe("liking songs (demo)", () => {
 			.getByRole("table", { name: "Liked songs" })
 			.getByRole("button", { name: /^More options for/ })
 			.first();
-		const name = ((await first.getAttribute("aria-label")) ?? "").replace("More options for ", "");
+		const name = await songOf(first);
 		await first.focus();
 		await page.keyboard.press("Enter");
 		await page.getByRole("menuitem", { name: "Remove from Liked Songs" }).click();
@@ -99,13 +104,11 @@ test.describe("adding to playlists (demo)", () => {
 		await seedDemo(page);
 		await page.goto("/now-playing");
 		const song = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
-		await page.getByRole("button", { name: "Add to playlist" }).click();
-		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		const dialog = await openAddToPlaylist(page);
 		await expect(dialog).toBeVisible();
 		const list = dialog.getByRole("list", { name: "Your playlists" });
 		await expect(list.getByRole("button", { name: /^Focus Flow/ })).toBeVisible();
 		await noSeriousA11y(page, "add to playlist dialog");
-		// Your own playlists (collaborative ones too); not the ones others made.
 		await expect(list.getByRole("button", { name: /^Dance Floor Fillers.*Collaborative/ })).toBeVisible();
 		await expect(list.getByRole("button", { name: /^Deep Cuts/ })).toHaveCount(0);
 		await expect(list.getByRole("button", { name: /^Discover Mix/ })).toHaveCount(0);
@@ -125,7 +128,7 @@ test.describe("adding to playlists (demo)", () => {
 				.last(),
 		).toBeVisible();
 
-		// The playlist's songs are loaded now, so adding the song again asks first.
+		// The playlist's songs are loaded now.
 		await page.goBack();
 		await page.getByRole("button", { name: "Add to playlist" }).click();
 		const again = list.getByRole("button", { name: /^Focus Flow.*Has this song$/ });
@@ -145,12 +148,11 @@ test.describe("adding to playlists (demo)", () => {
 
 	test("opening Add to playlist puts the cursor in the filter, ready to type", async ({ page }) => {
 		await seedDemo(page, { motion: "reduced" });
-		// Your playlists are known (the Library has loaded them), so the filter is there as it opens.
+		// Loads your playlists, so the filter is there as it opens.
 		await page.goto("/library");
 		await expect(page.getByRole("link", { name: "Focus Flow", exact: true })).toBeVisible();
 		await openPage(page, "Now playing");
-		await page.getByRole("button", { name: "Add to playlist" }).click();
-		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		const dialog = await openAddToPlaylist(page);
 		await expect(dialog.getByRole("searchbox", { name: "Filter your playlists" })).toBeFocused();
 		await page.keyboard.type("focus");
 		await expect(dialog.getByRole("list", { name: "Your playlists" }).getByRole("button")).toHaveCount(1);
@@ -159,29 +161,24 @@ test.describe("adding to playlists (demo)", () => {
 	test("the filter spans the dialog, and the list fades at the edge where more playlists are", async ({ page }) => {
 		await seedDemo(page, { motion: "reduced" });
 		await page.goto("/now-playing");
-		await page.getByRole("button", { name: "Add to playlist" }).click();
-		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		const dialog = await openAddToPlaylist(page);
 		const list = dialog.getByRole("list", { name: "Your playlists" });
 		await expect(list.getByRole("button", { name: /^Focus Flow/ })).toBeVisible();
-		// As wide as the rows under it, not a fixed 20rem with a gap beside it.
-		const filter = dialog.getByRole("searchbox", { name: "Filter your playlists" });
-		// Measured once the dialog's layout has settled (its code arrives when it first opens).
+		// Measured once the dialog's layout has settled, as its code arrives when it first opens.
 		const gap = async () => {
-			const [box, rows] = [(await filter.locator("..").boundingBox())!, (await dialog.getByRole("button", { name: "New playlist" }).boundingBox())!];
-			return Math.abs(box.width - rows.width);
+			const field = await box(dialog.getByRole("searchbox", { name: "Filter your playlists" }).locator(".."));
+			return Math.abs(field.width - (await box(dialog.getByRole("button", { name: "New playlist" }))).width);
 		};
 		await expect.poll(gap).toBeLessThanOrEqual(20);
-		// More below: the bottom edge fades, so the list doesn't look like it ends there.
 		const more = () => list.evaluate((el) => (el as HTMLElement).dataset.moreY ?? "none");
 		await expect.poll(more).toBe("end");
 		await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
 		await expect.poll(more).toBe("start");
-		// A row brought into view (as WebKit does for the row Tab reaches: the nearest edge, where
-		// Chromium centres it) stops clear of the faded edge.
+		// WebKit brings the row Tab reaches to the nearest edge, where Chromium centres it.
 		await list.evaluate((el) => el.scrollTo({ top: 0 }));
 		const seventh = list.getByRole("button").nth(6);
 		await seventh.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
-		const [row, edge] = [(await seventh.boundingBox())!, (await list.boundingBox())!];
+		const [row, edge] = [await box(seventh), await box(list)];
 		expect(row.y + row.height).toBeLessThanOrEqual(edge.y + edge.height - 40);
 	});
 
@@ -189,8 +186,7 @@ test.describe("adding to playlists (demo)", () => {
 		await seedDemo(page);
 		await page.goto("/now-playing");
 		const song = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
-		await page.getByRole("button", { name: "Add to playlist" }).click();
-		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		const dialog = await openAddToPlaylist(page);
 		await dialog.getByRole("button", { name: "New playlist" }).click();
 		const name = dialog.getByRole("textbox", { name: "Name of the new playlist" });
 		await expect(name).toBeFocused();
@@ -202,10 +198,9 @@ test.describe("adding to playlists (demo)", () => {
 		await expect(name).toHaveAccessibleDescription("Give the playlist a name.");
 		await expect(name).toBeFocused();
 		await noSeriousA11y(page, "new playlist form error");
-		// The dialog fits the screen, whatever its size.
-		const box = (await dialog.boundingBox())!;
-		expect(box.x).toBeGreaterThanOrEqual(0);
-		expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+		const edges = await box(dialog);
+		expect(edges.x).toBeGreaterThanOrEqual(0);
+		expect(edges.x + edges.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
 		await name.fill("Road trip");
 		await page.keyboard.press("Enter");
@@ -213,7 +208,7 @@ test.describe("adding to playlists (demo)", () => {
 		await expect(page.getByText("Added to “Road trip”")).toBeVisible();
 		await page.getByRole("button", { name: "Open", exact: true }).click();
 		await expect(page.getByRole("heading", { level: 1, name: "Road trip" })).toBeVisible();
-		// Exactly: on a phone the "New private playlist, with …" toast is still showing.
+		// On a phone the "New private playlist, with …" toast is still showing.
 		await expect(page.getByText("Private playlist", { exact: true })).toBeVisible();
 		await expect(page.getByRole("status").filter({ hasText: /tracks?$/ })).toHaveText("1 track");
 	});
@@ -226,11 +221,11 @@ test.describe("signed in", () => {
 		expect(await likedCount(page)).toBe(120);
 		const heart = playerHeart(page);
 		expect(await pressed(heart)).toBe(true);
-		const checks = () => log.requests.filter((r) => r.method === "GET" && r.path.startsWith("/me/library/contains"));
-		// One check, for the playing song only: 120 rows on screen ask nothing.
-		expect(checks().map((r) => new URL(r.path, "https://x").searchParams.get("uris"))).toEqual([
-			"spotify:track:track0",
-		]);
+		const asked = () =>
+			log.requests
+				.filter((r) => r.method === "GET" && r.path.startsWith("/me/library/contains"))
+				.map((r) => new URL(r.path, "https://api.spotify.com").searchParams.get("uris"));
+		expect(asked()).toEqual(["spotify:track:track0"]);
 
 		await heart.click();
 		await expect(heart).toHaveAttribute("aria-pressed", "false");
@@ -243,28 +238,19 @@ test.describe("signed in", () => {
 			{ method: "PUT", uris: ["spotify:track:track0"] },
 		]);
 
-		// A row's menu asks about that song when it opens.
 		const more = page
 			.getByRole("table", { name: "Liked songs" })
 			.getByRole("button", { name: "More options for Track 5", exact: true });
 		await more.click();
 		await expect(page.getByRole("menuitem", { name: "Remove from Liked Songs" })).toBeEnabled();
-		expect(checks().map((r) => new URL(r.path, "https://x").searchParams.get("uris"))).toEqual([
-			"spotify:track:track0",
-			"spotify:track:track4",
-		]);
+		expect(asked()).toEqual(["spotify:track:track0", "spotify:track:track4"]);
 	});
 
 	test("when Spotify refuses, the heart goes back and says so", async ({ page }) => {
 		await mockSpotify(page, { scope: ALL_SCOPES });
 		await page.route("https://api.spotify.com/v1/me/library?**", (route) =>
 			route.request().method() === "DELETE"
-				? route.fulfill({
-						status: 500,
-						contentType: "application/json",
-						headers: { "access-control-allow-origin": "*" },
-						body: JSON.stringify({ error: { status: 500, message: "Something broke" } }),
-					})
+				? webApiError(route, 500, "Something broke")
 				: route.fallback(),
 		);
 		await page.goto("/");
@@ -279,8 +265,7 @@ test.describe("signed in", () => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page, { scope: ALL_SCOPES, sharedPlaylists: true });
 		await page.goto("/now-playing");
-		await page.getByRole("button", { name: "Add to playlist" }).click();
-		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		const dialog = await openAddToPlaylist(page);
 		const list = dialog.getByRole("list", { name: "Your playlists" });
 		await expect(list.getByRole("button", { name: /^Shared Playlist.*Collaborative/ })).toBeVisible();
 		await expect(list.getByRole("button", { name: /^Their Playlist/ })).toHaveCount(0);
@@ -307,7 +292,7 @@ test.describe("signed in", () => {
 		await page.route(/\/v1\/playlists\/[^/]+\/items$/, async (route) => {
 			if (route.request().method() !== "POST") return route.fallback();
 			await new Promise((resolve) => setTimeout(resolve, 1_500));
-			if (answer === "fail") return route.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ error: { status: 500, message: "Something broke" } }) });
+			if (answer === "fail") return webApiError(route, 500, "Something broke");
 			return route.fallback();
 		});
 		await page.goto("/now-playing");
@@ -317,13 +302,11 @@ test.describe("signed in", () => {
 		await list.getByRole("button", { name: /^Playlist 2/ }).click();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toBeHidden();
-		// Opened again before Spotify answered the first add: that answer leaves this one open.
 		await page.getByRole("button", { name: "Add to playlist" }).click();
 		await expect(page.getByText("Added to “Playlist 2”")).toBeVisible();
 		await expect(dialog).toBeVisible();
 		expect(log.added).toEqual([{ playlist: "playlist1", uris: ["spotify:track:track0"] }]);
 
-		// A failure after closing is said in a message, not in a dialog that's gone.
 		answer = "fail";
 		await list.getByRole("button", { name: /^Playlist 3/ }).click();
 		await page.keyboard.press("Escape");
@@ -336,17 +319,11 @@ test.describe("signed in", () => {
 		await mockSpotify(page, { scope: ALL_SCOPES });
 		await page.route(/\/v1\/playlists\/[^/]+\/items$/, (route) =>
 			route.request().method() === "POST"
-				? route.fulfill({
-						status: 500,
-						contentType: "application/json",
-						headers: { "access-control-allow-origin": "*" },
-						body: JSON.stringify({ error: { status: 500, message: "Something broke" } }),
-					})
+				? webApiError(route, 500, "Something broke")
 				: route.fallback(),
 		);
 		await page.goto("/now-playing");
-		await page.getByRole("button", { name: "Add to playlist" }).click();
-		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
+		const dialog = await openAddToPlaylist(page);
 		await dialog.getByRole("list", { name: "Your playlists" }).getByRole("button", { name: /^Playlist 3/ }).click();
 		await expect(dialog.getByRole("alert")).toHaveText(
 			"Couldn't add the song to “Playlist 3”. Spotify had a problem. Its servers aren't answering properly right now. Try again in a minute.",

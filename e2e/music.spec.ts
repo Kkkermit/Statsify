@@ -13,7 +13,7 @@ import {
 	trackErrors,
 } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { json, webApiError } from "./respond";
+import { apiPath, json, webApiError } from "./respond";
 
 /** Playlist, album, artist, Library, Search and Now Playing pages as laid out; the player is in player.spec.ts. */
 
@@ -82,7 +82,7 @@ test.describe("Now Playing with no song to show", () => {
 		await mockSpotify(page);
 		let refused = true;
 		await page.route(
-			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player",
+			apiPath("/me/player"),
 			(route) => (refused ? webApiError(route, 403, "Forbidden") : route.fallback()),
 		);
 		await page.goto("/now-playing");

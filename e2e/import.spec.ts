@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { enterDemo, historyFile, jsonFile, openPage, settled, trackErrors } from "./helpers";
+import { enterDemo, historyFile, holdAnswers, jsonFile, openPage, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
 
@@ -126,12 +126,7 @@ test("a history of only podcasts shows them in Insights, and can be deleted", as
 test("an import goes on while other pages are open, and is where it was on coming back", async ({ page }) => {
 	const errors = trackErrors(page);
 	await mockSpotify(page, { empty: true });
-	let arrive = () => undefined as void;
-	const held = new Promise<void>((resolve) => (arrive = resolve));
-	await page.route("**/import.worker-*.js", async (route) => {
-		await held;
-		return route.continue();
-	});
+	const arrive = await holdAnswers(page, "**/import.worker-*.js");
 	await page.goto("/import");
 	await page.locator('input[type="file"]').setInputFiles(historyFile(30));
 	const reading = page.getByRole("status").filter({ hasText: "Reading your export…" });
