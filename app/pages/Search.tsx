@@ -1,5 +1,5 @@
 import { Folder, Heart, Library, ListMusic, Search as SearchIcon, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { ArtistNames } from "../components/media/ArtistNames";
 import { Artwork } from "../components/media/Artwork";
@@ -18,6 +18,9 @@ import { useShelf } from "../library/shelf";
 import { usePlayer } from "../player/store";
 import { useMyPlaylists, useRecentlyPlayed, useSavedTracks, useSearch, useTopTracks } from "../spotify/queries";
 import type { Playlist, Track } from "../spotify/types";
+
+// An extra: without it (its code couldn't be fetched) the page is still whole.
+const PastSearches = lazy(() => import("../components/search/PastSearches").catch(() => ({ default: () => null })));
 
 export default function Search() {
 	const { key, search } = useLocation();
@@ -117,9 +120,21 @@ function SearchView() {
 			</form>
 
 			{term.length < 2 ? (
-				<EmptyState icon={<SearchIcon />} title="Start typing to search">
-					Search songs, artists, albums and playlists. Results from your own library show first. Statsify's pages and settings are here too, by name.
-				</EmptyState>
+				<>
+					<EmptyState icon={<SearchIcon />} title="Start typing to search">
+						Search songs, artists, albums and playlists. Results from your own library show first. Statsify's pages and settings are here too, by name.
+					</EmptyState>
+					<Suspense>
+						<PastSearches
+							onPick={(query) => {
+								setQ(query);
+								// The chip goes as its results come. On a touch screen the box would bring the keyboard up over them.
+								const touch = window.matchMedia("(pointer: coarse)").matches;
+								(touch ? document.querySelector<HTMLElement>("[data-page-heading]") : inputRef.current)?.focus();
+							}}
+						/>
+					</Suspense>
+				</>
 			) : (
 				<>
 					{places.length ? (
