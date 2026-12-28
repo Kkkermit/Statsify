@@ -33,7 +33,8 @@ export function redactText(text: string): string {
 	return text
 		.replace(/\bBearer\s+[^\s"',;]+/gi, `Bearer ${MASK}`)
 		.replace(/(^|[?&#])([\w-]+)=[^&#\s"'<>]*/g, (match, sep: string, key: string) => (SECRET_KEY.test(key) ? `${sep}${key}=${MASK}` : match))
-		.replace(/"([\w-]+)"(\s*:\s*)"(?:[^"\\]|\\.)*"/g, (match, key: string, colon: string) => (SECRET_KEY.test(key) ? `"${key}"${colon}"${MASK}"` : match));
+		// The closing quote is missing from an answer that was cut off.
+		.replace(/"([\w-]+)"(\s*:\s*)"(?:[^"\\]|\\.)*(?:"|\\?$)/g, (match, key: string, colon: string) => (SECRET_KEY.test(key) ? `"${key}"${colon}"${MASK}"` : match));
 }
 
 export const redactHead = (text: string) => redactText(text.length > MAX_SCAN_CHARS ? text.slice(0, MAX_SCAN_CHARS) : text);
