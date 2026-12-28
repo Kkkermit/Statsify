@@ -37,8 +37,8 @@ export function ClientIdInUse({ className }: { className?: string }) {
 function RedirectHint() {
 	return (
 		<p className="mt-1 text-muted">
-			A wrong Client ID makes Spotify answer “INVALID_CLIENT: Invalid client”. “Invalid redirect URI” means your Spotify app's Redirect URIs need{" "}
-			<code className="text-fg [overflow-wrap:anywhere]">{IS_DESKTOP ? DESKTOP_REDIRECT_URI : webRedirectUri()}</code>, exactly.
+			A wrong Client ID makes Spotify answer “INVALID_CLIENT: Invalid client”. “Invalid redirect URI” means your Spotify app's Redirect URIs need exactly this one:{" "}
+			<code className="text-fg [overflow-wrap:anywhere]">{IS_DESKTOP ? DESKTOP_REDIRECT_URI : webRedirectUri()}</code>
 		</p>
 	);
 }
