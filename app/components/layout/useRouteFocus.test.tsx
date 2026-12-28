@@ -158,6 +158,26 @@ describe("useRouteFocus", () => {
 		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
 	});
 
+	it("does so for a link to the page it's on, but not as the page changes its own address", () => {
+		render(
+			<MemoryRouter initialEntries={["/plain"]}>
+				<Shell />
+				<Link to="/plain?day=2">Another day</Link>
+				<History />
+			</MemoryRouter>,
+		);
+		const press = (role: "link" | "button", name: string) => {
+			const control = screen.getByRole(role, { name });
+			control.focus();
+			fireEvent.click(control);
+			act(() => vi.advanceTimersByTime(200));
+			return control;
+		};
+		press("link", "Another day");
+		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
+		expect(press("button", "Tab")).toHaveFocus();
+	});
+
 	it("leaves focus in a text field the page focused itself", () => {
 		render(
 			<MemoryRouter>

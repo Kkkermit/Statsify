@@ -47,7 +47,7 @@ import {
 	formatTime,
 	pluralize,
 } from "../lib/format";
-import { useInterval } from "../lib/hooks";
+import { useArrival, useInterval } from "../lib/hooks";
 import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
 
@@ -412,6 +412,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 export default function Streams() {
 	const dataset = useHistory((s) => s.dataset);
 	const history = useHistoryPhase();
+	const arrival = useArrival();
 
 	return (
 		<Page title="Streams">
@@ -427,7 +428,8 @@ export default function Streams() {
 			) : history.phase === "loading" ? (
 				<HistorySkeleton />
 			) : history.phase === "unavailable" ? null : dataset && dataset.ts.length > 0 ? (
-				<StreamsView ds={dataset} />
+				// A day opened from a period starts with its own lists, not the period's filter.
+				<StreamsView key={arrival} ds={dataset} />
 			) : hasListening(dataset) ? (
 				<OnlyPodcasts />
 			) : (

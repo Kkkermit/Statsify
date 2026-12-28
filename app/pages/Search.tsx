@@ -1,6 +1,6 @@
 import { Folder, Heart, Library, ListMusic, Search as SearchIcon, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ArtistNames } from "../components/media/ArtistNames";
 import { Artwork } from "../components/media/Artwork";
 import { CardGrid, MediaCard } from "../components/media/Cards";
@@ -12,7 +12,7 @@ import { Page, PageHeader, Section } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
 import { formatNumber } from "../lib/format";
 import { useBackState } from "../lib/backState";
-import { useDebounced } from "../lib/hooks";
+import { useArrival, useDebounced } from "../lib/hooks";
 import { matchesText, matchesTrack } from "../lib/search";
 import { useShelf } from "../library/shelf";
 import { usePlayer } from "../player/store";
@@ -23,14 +23,9 @@ import type { Playlist, Track } from "../spotify/types";
 const PastSearches = lazy(() => import("../components/search/PastSearches").catch(() => ({ default: () => null })));
 
 export default function Search() {
-	const { key } = useLocation();
-	// What's typed replaces the address it's typed at.
-	const typed = useNavigationType() === "REPLACE";
-	const [view, setView] = useState(key);
-	// Another search over this one's results (the Search link, a song's "Find on Spotify", Back): it
-	// starts from its own address, where these results would put theirs back.
-	if (!typed && view !== key) setView(key);
-	return <SearchView key={view} />;
+	// Another search over this one's results (the Search link, a song's "Find on Spotify", Back) starts
+	// from its own address, where these results would put theirs back.
+	return <SearchView key={useArrival()} />;
 }
 
 /** Its sides go with what it starts with, an icon or a cover. */
