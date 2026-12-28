@@ -36,6 +36,7 @@ describe("settings", () => {
 			motion: "reduced",
 			performance: true,
 			closeToTray: true,
+			checkForUpdates: false,
 			startSpotifyHidden: false,
 			resumeSongs: false,
 			previewVolume: 0.2,

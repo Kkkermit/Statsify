@@ -12,6 +12,7 @@ import { IS_DESKTOP } from "../../lib/platform";
 import { toggleWindowFullscreen, useFullscreen, WINDOW_FULLSCREEN_KEYS } from "../../visuals/fullscreen";
 import { Menu } from "../ui/Menu";
 import { openShortcuts } from "./shortcutsStore";
+import { UpdateLink } from "./UpdateLink";
 
 export function TopBar() {
 	const fullscreen = useFullscreen((f) => f.windowFullscreen);
@@ -65,6 +66,7 @@ export function TopBar() {
 				)}
 
 				<div className="ml-auto flex items-center gap-1">
+					<UpdateLink />
 					{/* A toggle keeps its name and says it's on with aria-pressed; the tip says what a press does. */}
 					<IconButton
 						label="Full screen"

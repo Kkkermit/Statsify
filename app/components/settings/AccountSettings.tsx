@@ -1,4 +1,4 @@
-import { ExternalLink, FolderDown, KeyRound, LogIn, LogOut, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDownToLine, ExternalLink, FolderDown, KeyRound, LogIn, LogOut, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { updateAccountData } from "../../accountData/storage";
 import { useHistory } from "../../history/store";
@@ -14,6 +14,7 @@ import { clientId as activeClientId, signOut, useAuth } from "../../spotify/auth
 import { queryClient, useMe } from "../../spotify/queries";
 import { useSignIn } from "../../spotify/useSignIn";
 import { Button, ButtonLink } from "../ui/Button";
+import { Switch } from "../ui/Controls";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Notice } from "../ui/Feedback";
 import { SettingRow, SettingsGroup } from "./SettingsLayout";
@@ -200,9 +201,11 @@ export function AccountSettings() {
 	);
 }
 
-/** Cache and appearance resets, the version, and where the source lives. */
+/** Cache and appearance resets, updates, the version, and where the source lives. */
 export function AboutSettings() {
 	const reset = useSettings((s) => s.reset);
+	const set = useSettings((s) => s.set);
+	const checkForUpdates = useSettings((s) => s.checkForUpdates);
 	const [version, setVersion] = useState<string | null>(null);
 	useEffect(() => {
 		void appInfo().then((info) => setVersion(info ? `${info.version} · ${info.os} ${info.arch}` : null));
@@ -242,10 +245,25 @@ export function AboutSettings() {
 					Reset
 				</Button>
 			</SettingRow>
+			{IS_DESKTOP ? (
+				<Switch
+					label="Check for updates"
+					description="Asks GitHub every few hours whether there's a new version. Nothing is downloaded or installed until you say so."
+					checked={checkForUpdates}
+					onChange={(v) => set("checkForUpdates", v)}
+				/>
+			) : null}
 			<SettingRow label="Statsify" description={version ? `Version ${version}` : "Web version"}>
-				<Button variant="ghost" size="sm" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(REPO_URL)}>
-					GitHub
-				</Button>
+				<div className="flex flex-wrap gap-2">
+					{IS_DESKTOP ? (
+						<ButtonLink to="/updates" variant="outline" size="sm" icon={<ArrowDownToLine aria-hidden className="size-4" />}>
+							Updates
+						</ButtonLink>
+					) : null}
+					<Button variant="ghost" size="sm" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(REPO_URL)}>
+						GitHub
+					</Button>
+				</div>
 			</SettingRow>
 			<div className="pt-4">
 				<Notice>Statsify is open source and not affiliated with Spotify AB. It talks only to Spotify and, for lyrics, to LRCLIB, which gets a song's title, artist, album and length. Everything else stays on this device.</Notice>

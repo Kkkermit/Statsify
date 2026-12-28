@@ -23,6 +23,9 @@
 		"e2e",
 		"scripts/filenames.test.ts",
 		"scripts/tauri-config.test.ts",
+		"scripts/update-manifest.ts",
+		"scripts/update-manifest.test.ts",
+		"scripts/links.test.ts",
 		"site/vite.config.ts",
 		"site/playwright.config.ts",
 		"site/e2e"
