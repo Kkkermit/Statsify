@@ -13,7 +13,7 @@ import { Badge } from "../ui/Controls";
 import { Dialog, DialogActions } from "../ui/Dialog";
 
 /** What the history on this device holds, to export or delete. `keepsExport`: other parts of an export are kept too. */
-export function SavedHistory({ dataset, keepsExport }: { dataset: Dataset; keepsExport: boolean }) {
+export function SavedHistory({ dataset, keepsExport, onDeleted }: { dataset: Dataset; keepsExport: boolean; onDeleted: () => void }) {
 	const importing = useImportJob((s) => s.phase !== "idle");
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const total = useMemo(() => dataset.ms.reduce((n, v) => n + v, 0), [dataset]);
@@ -90,7 +90,10 @@ export function SavedHistory({ dataset, keepsExport }: { dataset: Dataset; keeps
 						icon={<Trash2 aria-hidden className="size-4" />}
 						onClick={() => {
 							void deleteHistory().then(
-								() => toast("History deleted", { tone: "success" }),
+								() => {
+									toast("History deleted", { tone: "success" });
+									onDeleted();
+								},
 								(err: unknown) => toast("Couldn't delete your history", { tone: "error", description: err instanceof Error ? err.message : String(err) }),
 							);
 							setConfirmDelete(false);
