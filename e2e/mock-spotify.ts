@@ -568,8 +568,11 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			if (path === "/search") {
 				const q = (url.searchParams.get("q") ?? "").toLowerCase();
 				const hit = (n: string) => n.toLowerCase().includes(q);
+				// `artist:"Name"` finds every artist whose name has those words ("Artist 1", "Artist 10").
+				const by = /^artist:"([^"]*)"$/.exec(q)?.[1];
+				const wanted = (t: Raw) => (by === undefined ? hit(t.name) : t.artists.some((a: Raw) => a.name.toLowerCase().includes(by)));
 				return json(route, {
-					tracks: { items: empty ? [] : cat.tracks.filter((t) => hit(t.name)).slice(0, 10) },
+					tracks: { items: empty ? [] : cat.tracks.filter(wanted).slice(0, 10) },
 					artists: { items: empty ? [] : cat.artists.filter((a) => hit(a.name)).slice(0, 10) },
 					albums: { items: [] },
 					playlists: { items: empty ? [] : [null, ...cat.playlists.map((p) => p.meta).filter((p) => hit(p.name))].slice(0, 10) },

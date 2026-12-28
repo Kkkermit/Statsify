@@ -551,6 +551,9 @@ screen, three requests at once, cached in `ss.art` (capped; misses retried after
 one album share its cover, and one look-up (`albumCover` in `analytics/entities.ts`).
 An artist's page takes your most played songs' and albums' covers from the artist's releases, which
 it loads anyway, and looks up only an album those don't list (`components/history/MostPlayed.tsx`).
+Its other songs (`spotify/artistSongs.ts`) are those you've liked, from the copy of Liked Songs on
+this device (never downloaded for it), and, with fewer than five of your own to show, up to ten that
+one search finds (`artist:"Name"`, kept to that artist's id: namesakes match too).
 **Playlists kept on this device** (`library/cache.ts`, loaders in `spotify/queries.ts`): the
 user's playlists, each opened playlist and Liked Songs are kept in IndexedDB (`ss.library`), so
 they open at once, after a restart too, while Spotify is asked whether they changed. A playlist is

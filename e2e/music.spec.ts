@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { box, enterDemo, seedDemo, trackErrors } from "./helpers";
+import { box, enterDemo, keptLists, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
@@ -353,6 +353,31 @@ test("an artist's chart is as tall as the chart, whatever is beside or below it"
 	await expect.poll(async () => (await card("Your most played songs")).x).toBe((await card("Listening over time")).x);
 	const rows = you.getByRole("list", { name: "Most played tracks" }).getByRole("listitem");
 	expect((await box(rows.last())).x).toBeGreaterThan((await box(rows.first())).x);
+});
+
+test("an artist's page has the songs you've liked, and one search for those of an artist you hardly know", async ({ page }) => {
+	const errors = trackErrors(page);
+	const log = await mockSpotify(page);
+	const searches = () => log.requests.filter((r) => r.path.startsWith("/search")).length;
+	await page.goto("/artist/artist1");
+	const songs = page.getByRole("region", { name: "Songs", exact: true });
+	await expect(songs.getByRole("row").first()).toBeVisible();
+	// The name alone finds Artist 20 to 29 too.
+	for (const row of await songs.getByRole("row").all()) await expect(row.getByRole("link", { name: "Artist 2", exact: true })).toBeVisible();
+	expect(searches()).toBe(1);
+	await expect(page.getByRole("region", { name: "Songs you've liked" })).toHaveCount(0);
+
+	// Once Liked Songs have loaded, the copy kept on this device says which are the artist's, after a restart too.
+	await page.goto("/library?tab=liked");
+	await expect(page.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toBeVisible();
+	await expect.poll(() => keptLists(page)).toContain("me:liked");
+	log.requests.length = 0;
+	await page.goto("/artist/artist1");
+	const liked = page.getByRole("region", { name: "Songs you've liked" });
+	await expect(liked.getByRole("row")).toHaveCount(3);
+	await expect(liked.getByRole("row").nth(2)).toContainText("Track 82");
+	expect(log.requests.filter((r) => r.path.startsWith("/me/tracks"))).toEqual([]);
+	expect(errors).toEqual([]);
 });
 
 test("on small cards the play button and the menu keep apart, and leave the cover to open the playlist [all sizes]", async ({

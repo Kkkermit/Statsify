@@ -1,5 +1,5 @@
 import { Disc3, ExternalLink, Play } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { artistAlbums, findEntity } from "../analytics/entities";
 import { artistHistory } from "../analytics/history";
@@ -13,7 +13,7 @@ import { AreaChart, StatTile, StatTileSkeleton } from "../components/charts/Char
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
-import { TrackList } from "../components/media/TrackList";
+import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { Badge } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
@@ -23,6 +23,8 @@ import { cn } from "../lib/cn";
 import { formatCompact, formatDate, formatListening, formatNumber } from "../lib/format";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
+import { useSections } from "../settings/pageOptions";
+import { useArtistSongs, useLikedHere } from "../spotify/artistSongs";
 import { useArtist, useArtistAlbums, useTopTracks } from "../spotify/queries";
 import { TIME_RANGES, type AlbumRef, type Track } from "../spotify/types";
 import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
@@ -31,9 +33,29 @@ import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
 
 /** Every section an artist's page knows, in their default order (ids are kept in saved layouts). */
-const SECTIONS = ["ranking", "history", "in-top", "albums"];
+const SECTIONS = ["ranking", "history", "in-top", "liked", "songs", "albums"];
 
 const NO_RELEASES: AlbumRef[] = [];
+
+/** With fewer songs of your own to show, Spotify's search is asked for some. */
+const ENOUGH_SONGS = 5;
+
+const LIKED_SHOWN = 5;
+
+function LikedSongs({ artist, songs }: { artist: string; songs: Track[] }) {
+	const playTracks = usePlayer((s) => s.playTracks);
+	const [all, setAll] = useState(false);
+	return (
+		<Section id="liked" title="Songs you've liked" description="From your Liked Songs, as Statsify last loaded them">
+			<TrackList label={`Songs you've liked by ${artist}`} tracks={all ? songs : songs.slice(0, LIKED_SHOWN)} onPlay={(t) => void playTracks(songs, t)} />
+			{songs.length > LIKED_SHOWN ? (
+				<Button variant="outline" size="sm" className="mt-3" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+					{all ? "Show fewer" : `Show all ${formatNumber(songs.length)}`}
+				</Button>
+			) : null}
+		</Section>
+	);
+}
 
 export default function Artist() {
 	const { id } = useParams();
@@ -77,6 +99,12 @@ export default function Artist() {
 		return ref?.kind === "artist" && dataset ? { ref, albums: artistAlbums(dataset, ref.artist, 4).filter((al) => al.streams > 0) } : null;
 	}, [dataset, a]);
 	const releases = albums.isPending ? undefined : (albums.data ?? NO_RELEASES);
+
+	const liked = useLikedHere(id);
+	const { hidden } = useSections("artist", SECTIONS);
+	const settled = phase !== "loading" && liked.ready && ![short, medium, long].some((q) => q.isPending);
+	const few = settled && Math.max(history?.tracks.length ?? 0, inTop.length, liked.songs.length) < ENOUGH_SONGS;
+	const found = useArtistSongs(a, few && !hidden.includes("songs"));
 
 	// All that failed with it: the rest of the page would otherwise come back without its ranks and albums.
 	const retry = () => {
@@ -200,6 +228,25 @@ export default function Artist() {
 			content: (
 				<Section id="in-top" title="In your top tracks">
 					<TrackList label={`Your top tracks by ${a?.name ?? "this artist"}`} tracks={inTop} onPlay={(t) => void playTracks(inTop, t)} />
+				</Section>
+			),
+		});
+	if (liked.songs.length) sections.push({ id: "liked", title: "Songs you've liked", content: <LikedSongs key={id} artist={a?.name ?? "this artist"} songs={liked.songs} /> });
+	if (a && (few || found.data))
+		sections.push({
+			id: "songs",
+			title: "Songs",
+			content: (
+				<Section id="songs" title="Songs" description="Some of their songs, from Spotify's search">
+					{found.isPending ? (
+						<TrackListSkeleton rows={10} />
+					) : found.isError ? (
+						<ErrorState error={found.error} onRetry={() => void found.refetch()} />
+					) : found.data.length ? (
+						<TrackList label={`Songs by ${a.name}`} tracks={found.data} onPlay={(t) => void playTracks(found.data, t)} />
+					) : (
+						<p className="text-sm text-muted">Spotify's search didn't find any songs by this artist.</p>
+					)}
 				</Section>
 			),
 		});
