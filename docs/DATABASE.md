@@ -4,6 +4,11 @@ The desktop app keeps every play in one SQLite file on your PC. Nothing is uploa
 The file belongs to you: open it with any SQLite tool (for example
 [DB Browser for SQLite](https://sqlitebrowser.org)), back it up, or query it yourself.
 
+- [Where it is](#where-it-is) and [what goes in](#what-goes-in)
+- [Backups and moving PCs](#backups-and-moving-pcs)
+- [Schema](#schema-version-3) and [example queries](#example-queries)
+- For developers: [load format](#load-format) and [design notes](#design-notes)
+
 ## Where it is
 
 | OS      | Path                                                                        |
@@ -135,15 +140,25 @@ FROM plays WHERE ms_played >= 30000 GROUP BY day ORDER BY day;
 
 ## Backups and moving PCs
 
-Quit Statsify (with **Keep running in the tray** on, closing the window only hides it: choose
-**Quit** in the tray menu), then copy `listening-history.sqlite3`: as it quits, the app folds its
-write-ahead log into that file. If `listening-history.sqlite3-wal` is there too (the app didn't get to quit
-normally), copy it as well, and always keep the two together: an old `listening-history.sqlite3`
-next to a newer `-wal` would mix two histories. To restore, put the files back in the same folder
-before starting the app. (On macOS and Linux a file put back while the app runs is picked up;
-Windows doesn't let anything replace it while the app has it open.) Copy `app-state.json` too ([where it is](#where-it-is)) to keep your settings and folders (it also signs you in, so keep the
-copy somewhere private). You can also export a CSV of any period from the Streams page, or everything from the Import
-page.
+To back up:
+
+1. Quit Statsify. With **Keep running in the tray** on, closing the window only hides it: choose
+   **Quit** in the tray menu.
+2. Copy `listening-history.sqlite3` from [its folder](#where-it-is). As it quits, the app folds its
+   write-ahead log into that file. If `listening-history.sqlite3-wal` is there too (the app didn't get
+   to quit normally), copy it as well.
+3. To keep your settings, folders and pins, copy `app-state.json` too. It also signs you in, so keep
+   the copy somewhere private, and leave it out for a second PC you'll use alongside this one: two PCs
+   sharing one sign-in sign each other out.
+
+To restore, or to move to another PC, put the files in the same folders there before you start
+Statsify. Always keep a `-wal` file with the database it was copied with: an old
+`listening-history.sqlite3` next to a newer `-wal` would mix two histories. (On macOS and Linux a file
+put back while the app runs is picked up; Windows doesn't let anything replace it while the app has it
+open.)
+
+You can also export your plays as CSV: any period from the Streams page, or everything from the
+Import page.
 
 ## Load format
 
