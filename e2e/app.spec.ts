@@ -264,6 +264,7 @@ const allWidgets = (playlistId: string) =>
 		["playlist", "full", { playlistId, playlistName: "Focus Flow" }],
 		["this-week", "half"],
 		["on-this-day", "half"],
+		["never-played", "half"],
 		["top-genres", "half"],
 		["top-albums", "half"],
 		["quick-links", "full"],

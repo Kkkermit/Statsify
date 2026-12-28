@@ -5,6 +5,7 @@
 import {
 	Activity,
 	Album,
+	Archive,
 	Bookmark,
 	CalendarCheck,
 	Clock,
@@ -96,6 +97,12 @@ export const CATALOG: Record<WidgetType, CatalogEntry> = {
 		description: "What you played on today's date in earlier years.",
 		source: "Your listening history",
 		icon: Hourglass,
+		widths: HALF_FIRST,
+	},
+	"never-played": {
+		description: "Songs you liked or put in a playlist, but have never played.",
+		source: "What you kept from your Spotify export",
+		icon: Archive,
 		widths: HALF_FIRST,
 	},
 	"top-genres": {
