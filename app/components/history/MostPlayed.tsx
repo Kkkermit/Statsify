@@ -26,7 +26,7 @@ type ByName = Map<string, AlbumRef> | undefined;
 
 const releaseKey = (name: string) => foldText(name.trim());
 
-/** Releases by name, as the history names albums. Undefined while Spotify is asked. */
+/** Releases by name, as the history names albums. Undefined until Spotify has said. */
 function useByName(releases: AlbumRef[] | undefined): ByName {
 	return useMemo(() => {
 		if (!releases) return undefined;
@@ -116,7 +116,7 @@ function Row({ item, album, releases, rank, plays, top, sub, size, current, onPl
 
 /**
  * Your most played songs by an artist (`songs`: most played first; playing one goes on with those
- * after it). `releases`: the artist's, undefined while Spotify is asked.
+ * after it). `releases`: the artist's, undefined until Spotify has said.
  */
 export function MostPlayedSongs({ artist, songs, ds, releases, className }: { artist: string; songs: RankedTrack[]; ds: Dataset; releases: AlbumRef[] | undefined; className?: string }) {
 	const playUris = usePlayer((s) => s.playUris);
