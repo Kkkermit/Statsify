@@ -32,6 +32,7 @@ it("puts the error screen in place of the page that crashed, and the next page i
 		</MemoryRouter>,
 	);
 	expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+	expect(document.title).toBe("Something went wrong · Statsify");
 
 	await userEvent.click(screen.getByRole("link", { name: "Library" }));
 	expect(await screen.findByRole("heading", { name: "Your library" })).toBeInTheDocument();
