@@ -11,7 +11,7 @@ vi.mock("../spotify/endpoints", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { useAuth } = await import("../spotify/auth");
-const { resetArtSession, useArt, useKnownIds } = await import("./art");
+const { resetArtSession, useArt, useArtistGenres, useKnownIds } = await import("./art");
 
 const TRACK = "4uLU6hMCjMI75M1A2tKUQC";
 
@@ -120,6 +120,32 @@ describe("the saved picture cache", () => {
 	});
 });
 
+describe("songs that share an album's cover", () => {
+	const OTHER = "1111111111111111111111";
+	const album = { uri: `spotify:track:${OTHER}`, image: null };
+	const withCover = (url: string) => ({ album: { id: "al", images: [{ url, width: 640, height: 640 }] }, artists: [] }) as unknown as Track;
+
+	it("ask for it once, with the song that stands for the album", async () => {
+		vi.mocked(api.getTrack).mockResolvedValue(withCover("https://i.scdn.co/image/album"));
+		const songs = [TRACK, "2222222222222222222222", OTHER].map((id) => renderHook(() => useArt({ kind: "track", uri: `spotify:track:${id}`, album })));
+		for (const s of songs) await waitFor(() => expect(s.result.current?.[0]?.url).toBe("https://i.scdn.co/image/album"));
+		expect(vi.mocked(api.getTrack).mock.calls).toEqual([[OTHER]]);
+	});
+
+	it("keep a cover already known for the song itself, and ask for its own when the album's fails", async () => {
+		seedCache({ v: 1, tracks: { [TRACK]: { img: ["https://i.scdn.co/image/own"], artists: [], at: Date.now() } }, artists: {}, names: {} });
+		const known = renderHook(() => useArt({ kind: "track", uri: `spotify:track:${TRACK}`, album }));
+		expect(known.result.current?.[0]?.url).toBe("https://i.scdn.co/image/own");
+		expect(api.getTrack).not.toHaveBeenCalled();
+		vi.mocked(api.getTrack).mockImplementation(async (id) => {
+			if (id === OTHER) throw new Error("Something broke");
+			return withCover("https://i.scdn.co/image/song");
+		});
+		const song = renderHook(() => useArt({ kind: "track", uri: "spotify:track:2222222222222222222222", album }));
+		await waitFor(() => expect(song.result.current?.[0]?.url).toBe("https://i.scdn.co/image/song"));
+	});
+});
+
 describe("lookups that fail", () => {
 	const subject = { kind: "track", uri: `spotify:track:${TRACK}` } as const;
 
@@ -132,6 +158,14 @@ describe("lookups that fail", () => {
 		expect(api.getTrack).toHaveBeenCalledTimes(1);
 		window.dispatchEvent(new Event("online"));
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(2));
+	});
+
+	it("stop counting as still being looked up", async () => {
+		vi.mocked(api.getTrack).mockRejectedValueOnce(new Error("Something broke"));
+		const artists = [{ name: "Mara Vale", uri: `spotify:track:${TRACK}` }];
+		const { result } = renderHook(() => useArtistGenres(artists));
+		expect(result.current.pending).toBe(1);
+		await waitFor(() => expect(result.current.pending).toBe(0));
 	});
 
 	it("cut short by a new session, aren't counted against the next one", async () => {

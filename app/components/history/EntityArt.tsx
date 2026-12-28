@@ -1,4 +1,5 @@
-import type { EntityRow } from "../../analytics/entities";
+import { albumCover, type EntityRow } from "../../analytics/entities";
+import { useHistory } from "../../history/store";
 import { cn } from "../../lib/cn";
 import { useArt } from "../../media/art";
 import { Artwork } from "../media/Artwork";
@@ -16,10 +17,11 @@ export function EntityArt({
 	size?: number;
 	className?: string;
 }) {
+	const ds = useHistory((s) => s.dataset);
 	const images = useArt(
 		row.ref.kind === "artist"
 			? { kind: "artist", name: row.name, uri: row.uri }
-			: { kind: row.ref.kind, uri: row.uri, image: row.image },
+			: { kind: row.ref.kind, uri: row.uri, image: row.image, album: ds && albumCover(ds, row) },
 	);
 	// Artists are round: drop any corner class meant for covers.
 	const classes = row.ref.kind === "artist" ? className.replace(/\brounded-\S+/g, "") : className;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DatasetBuilder, emptyDataset, FLAG } from "../history/dataset";
+import { DatasetBuilder, emptyDataset, FLAG, UNKNOWN_ALBUM } from "../history/dataset";
 import { formatAgo } from "../lib/format";
 import { trackIdOf } from "../media/art";
 import { clampScale, sanitizeSettings } from "../settings/store";
-import { entityDetail, entityRows, findEntity, findTrack, genreShares, sortEntities, type EntityRow } from "./entities";
+import { albumCover, entityDetail, entityRows, findEntity, findTrack, genreShares, sortEntities, type EntityRow } from "./entities";
 import { resolveWindow } from "./streams";
 import { calendarDays, heatmapDetail, localDay } from "./history";
 
@@ -64,6 +64,42 @@ describe("rankings", () => {
 		const songs = entityRows(ds, "track", { from: T0 + 4 * DAY, to: T0 + 11 * DAY });
 		expect(songs.find((r) => r.name === "One")).toMatchObject({ streams: 1, firstTs: T0 + 10 * DAY });
 		expect(songs.find((r) => r.name === "Three")).toBeUndefined();
+	});
+});
+
+describe("covers", () => {
+	const ds = dataset();
+	const row = (kind: "track" | "album", name: string) => entityRows(ds, kind).find((r) => r.name === name)!;
+
+	it("are looked up once per album, with its most played song, as the album's own row is", () => {
+		const one = { uri: row("track", "One").uri, image: null };
+		expect(albumCover(ds, row("track", "Two"))).toEqual(one);
+		expect(albumCover(ds, row("track", "One"))).toEqual(one);
+		const alpha = entityRows(ds, "album").find((r) => r.artist === "Alpha")!;
+		expect(albumCover(ds, alpha)).toEqual(one);
+		expect(alpha.uri).toBe(one.uri);
+		// Another artist's "Greatest Hits" has its own.
+		expect(albumCover(ds, row("track", "Three"))?.uri).toBe(row("track", "Three").uri);
+	});
+
+	it("need no look-up when a play of any song from the album came with its artwork", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		const play = { ms: 200_000, artist: "Alpha", album: "LP", flags: 0, platform: null, country: null };
+		b.add({ ...play, ts: T0, track: "One", uri: "spotify:track:one" });
+		b.add({ ...play, ts: T0 + DAY, track: "Two", uri: "spotify:track:two", image: "https://i.scdn.co/image/lp" });
+		const synced = b.finish();
+		const one = entityRows(synced, "track").find((r) => r.name === "One")!;
+		expect(albumCover(synced, one)?.image).toBe("https://i.scdn.co/image/lp");
+	});
+
+	it("aren't shared for an unknown album, an artist, or a row from another dataset", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		for (const track of ["One", "Two"])
+			b.add({ ts: T0, ms: 200_000, track, artist: "Alpha", album: UNKNOWN_ALBUM, uri: `spotify:track:${track}`, flags: 0, platform: null, country: null });
+		const account = b.finish();
+		for (const r of entityRows(account, "track")) expect(albumCover(account, r)).toBeNull();
+		expect(albumCover(ds, entityRows(ds, "artist")[0])).toBeNull();
+		expect(albumCover(account, row("track", "Two"))).toBeNull();
 	});
 });
 

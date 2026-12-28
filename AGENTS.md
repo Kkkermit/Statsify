@@ -547,7 +547,8 @@ there's no transform at all, so grids cost no extra compositing layers. Wrap new
 
 `media/art.ts` fills in covers and artist photos for history items: Development Mode has no batch
 lookups, so it fetches one `/tracks/{id}` (then `/artists/{id}`) at a time, only for rows on
-screen, three requests at once, cached in `ss.art` (capped; misses retried after a week).
+screen, three requests at once, cached in `ss.art` (capped; misses retried after a week). Songs on
+one album share its cover, and one look-up (`albumCover` in `analytics/entities.ts`).
 **Playlists kept on this device** (`library/cache.ts`, loaders in `spotify/queries.ts`): the
 user's playlists, each opened playlist and Liked Songs are kept in IndexedDB (`ss.library`), so
 they open at once, after a restart too, while Spotify is asked whether they changed. A playlist is
