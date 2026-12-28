@@ -11,7 +11,7 @@ vi.mock("../spotify/endpoints", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { useAuth } = await import("../spotify/auth");
-const { resetArtSession, useArt, useArtistGenres, useKnownIds, useLinkNames } = await import("./art");
+const { resetArtSession, trackIdOf, useArt, useArtistGenres, useKnownIds, useLinkNames } = await import("./art");
 
 const TRACK = "4uLU6hMCjMI75M1A2tKUQC";
 
@@ -31,6 +31,15 @@ beforeEach(() => {
 afterEach(() => {
 	useAuth.setState({ status: "signed-out", tokens: null });
 	resetArtSession();
+});
+
+describe("trackIdOf", () => {
+	it("takes track ids only from track links", () => {
+		expect(trackIdOf("spotify:track:4uLU6hMCjMI75M1A2tKUQC")).toBe("4uLU6hMCjMI75M1A2tKUQC");
+		expect(trackIdOf("spotify:episode:4uLU6hMCjMI75M1A2tKUQC")).toBeNull();
+		expect(trackIdOf("spotify:track:../../me")).toBeNull();
+		expect(trackIdOf(null)).toBeNull();
+	});
 });
 
 describe("the saved picture cache", () => {

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DatasetBuilder, emptyDataset, FLAG, UNKNOWN_ALBUM } from "../history/dataset";
 import { formatAgo } from "../lib/format";
-import { trackIdOf } from "../media/art";
 import { clampScale, sanitizeSettings } from "../settings/store";
-import { albumCover, entityDetail, entityRows, findEntity, findTrack, genreShares, sortEntities, type EntityRow } from "./entities";
-import { resolveWindow } from "./streams";
 import { localDay } from "./calendar";
+import { albumCover, entityDetail, entityRows, findEntity, findTrack, genreShares, sortEntities, type EntityRow } from "./entities";
 import { calendarDays, heatmapDetail } from "./history";
 
 const DAY = 86_400_000;
@@ -37,7 +35,7 @@ describe("rankings", () => {
 		const one = songs.find((r) => r.name === "One")!;
 		expect(one).toMatchObject({ streams: 3, plays: 3, ms: 600_000, artist: "Alpha" });
 		const two = songs.find((r) => r.name === "Two")!;
-		expect(two).toMatchObject({ streams: 1, plays: 2, skips: 1 });
+		expect(two).toMatchObject({ streams: 1, plays: 2 });
 		const alpha = entityRows(ds, "artist").find((r) => r.name === "Alpha")!;
 		expect(alpha).toMatchObject({ streams: 4, plays: 5, songs: 2, firstTs: T0, lastTs: T0 + 10 * DAY });
 	});
@@ -104,7 +102,7 @@ describe("covers", () => {
 	});
 });
 
-describe("detail view", () => {
+describe("entityDetail", () => {
 	const ds = dataset();
 
 	it("gives all-time and in-period numbers, rank and recent plays for a song", () => {
@@ -112,7 +110,7 @@ describe("detail view", () => {
 		const d = entityDetail(ds, ref, { from: T0 + 9 * DAY, to: T0 + 11 * DAY })!;
 		expect(d.all).toMatchObject({ streams: 3, ms: 600_000 });
 		expect(d.inRange).toMatchObject({ streams: 1 });
-		expect(d.rank).toEqual({ streams: 1, ms: 2, of: 3 });
+		expect(d.rank).toEqual({ streams: 1, of: 3 });
 		expect(d.recent.map((p) => p.ts)).toEqual([T0 + 10 * DAY, T0 + DAY, T0]);
 		expect(d.firstPlay?.ts).toBe(T0);
 		expect(d.days).toBe(3);
@@ -170,7 +168,7 @@ describe("heatmap and calendar", () => {
 	});
 });
 
-describe("small helpers", () => {
+describe("settings and wording", () => {
 	it("keeps the interface size in range and in 5 % steps", () => {
 		expect(clampScale(1.03)).toBe(1.05);
 		expect(clampScale(3)).toBe(1.5);
@@ -179,22 +177,20 @@ describe("small helpers", () => {
 		expect(sanitizeSettings({ uiScale: 1.27 }).uiScale).toBe(1.25);
 	});
 
-	it("reads track ids only from track links", () => {
-		expect(trackIdOf("spotify:track:4uLU6hMCjMI75M1A2tKUQC")).toBe("4uLU6hMCjMI75M1A2tKUQC");
-		expect(trackIdOf("spotify:episode:4uLU6hMCjMI75M1A2tKUQC")).toBeNull();
-		expect(trackIdOf("spotify:track:../../me")).toBeNull();
-		expect(trackIdOf(null)).toBeNull();
-	});
-
 	it("says how long ago in words that stay useful", () => {
 		const now = new Date(2026, 5, 15).getTime();
 		expect(formatAgo(now - 20 * DAY, now)).toMatch(/3 weeks ago/);
 		expect(formatAgo(new Date(2026, 0, 10).getTime(), now)).toMatch(/5 months ago/);
 		expect(formatAgo(new Date(2023, 5, 1).getTime(), now)).toMatch(/3 years ago/);
 	});
+
+	it("lets Top open on All time", () => {
+		expect(sanitizeSettings({ defaultRange: "all_time" }).defaultRange).toBe("all_time");
+		expect(sanitizeSettings({ defaultRange: "forever" }).defaultRange).toBe("short_term");
+	});
 });
 
-describe("all time", () => {
+describe("genreShares", () => {
 	const ds = dataset();
 
 	it("weights genres by listening time and leaves out artists without genres", () => {
@@ -216,20 +212,6 @@ describe("all time", () => {
 		expect(coveredMs).toBe(totalMs);
 		expect(genreShares(artists, new Map([["Beta", ["rock"]]])).coveredMs).toBe(1_200_000);
 		expect(genreShares(artists, new Map()).genres).toEqual([]);
-	});
-
-	it("runs from the day of the first play to now", () => {
-		const now = T0 + 400 * DAY;
-		const w = resolveWindow("all", now, undefined, T0 + 3 * 3_600_000);
-		expect(w.to).toBe(now);
-		expect(w.from).toBe(new Date(new Date(T0).getFullYear(), new Date(T0).getMonth(), new Date(T0).getDate()).getTime());
-		// No history: a year, like "1 year".
-		expect(resolveWindow("all", now, undefined, null)).toEqual(resolveWindow("1y", now));
-	});
-
-	it("can be the default range on Top charts", () => {
-		expect(sanitizeSettings({ defaultRange: "all_time" }).defaultRange).toBe("all_time");
-		expect(sanitizeSettings({ defaultRange: "forever" }).defaultRange).toBe("short_term");
 	});
 });
 

@@ -16,10 +16,17 @@ describe("resolveWindow", () => {
 	it("gives each preset the right span ending now", () => {
 		expect(resolveWindow("24h", NOW)).toEqual({ from: NOW - D, to: NOW });
 		expect(resolveWindow("1w", NOW)).toEqual({ from: NOW - 7 * D, to: NOW });
-		// Calendar months: 31 March minus a month is the end of February.
+		// 31 March less a month is the end of February.
 		expect(new Date(resolveWindow("1m", NOW).from)).toEqual(new Date(2025, 1, 28, 15, 30));
 		expect(new Date(resolveWindow("6m", NOW).from)).toEqual(new Date(2024, 8, 30, 15, 30));
 		expect(new Date(resolveWindow("1y", NOW).from)).toEqual(new Date(2024, 2, 31, 15, 30));
+	});
+
+	it("runs All time from the day of the first play to now", () => {
+		const first = new Date(2024, 0, 1, 15).getTime();
+		expect(resolveWindow("all", NOW, undefined, first)).toEqual({ from: new Date(2024, 0, 1).getTime(), to: NOW });
+		// No history: a year.
+		expect(resolveWindow("all", NOW, undefined, null)).toEqual(resolveWindow("1y", NOW));
 	});
 
 	it("turns a custom range into whole local days, either way round", () => {
