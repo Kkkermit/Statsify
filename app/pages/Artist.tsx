@@ -1,14 +1,15 @@
 import { Disc3, ExternalLink, Play } from "lucide-react";
 import { useMemo } from "react";
 import { useParams } from "react-router";
-import { findEntity } from "../analytics/entities";
+import { artistAlbums, findEntity } from "../analytics/entities";
 import { artistHistory } from "../analytics/history";
 import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
+import { MostPlayedAlbums, MostPlayedSongs } from "../components/history/MostPlayed";
 import { openEntity } from "../components/history/sheetStore";
 import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { monthTick } from "../components/charts/bucketLabels";
 import { ChartFrame } from "../components/charts/ChartFrame";
-import { AreaChart, BarList, StatTile, StatTileSkeleton } from "../components/charts/Charts";
+import { AreaChart, StatTile, StatTileSkeleton } from "../components/charts/Charts";
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
@@ -18,11 +19,12 @@ import { Badge } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
 import { Page, Section } from "../components/ui/Layout";
 import { useHistory } from "../history/store";
-import { formatCompact, formatDate, formatListening, formatNumber, pluralize } from "../lib/format";
+import { cn } from "../lib/cn";
+import { formatCompact, formatDate, formatListening, formatNumber } from "../lib/format";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { useArtist, useArtistAlbums, useTopTracks } from "../spotify/queries";
-import { TIME_RANGES, type Track } from "../spotify/types";
+import { TIME_RANGES, type AlbumRef, type Track } from "../spotify/types";
 import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { ItemMenu } from "../components/pageOptions/StartHere";
@@ -30,6 +32,8 @@ import { useStartGone } from "../components/pageOptions/useStartGone";
 
 /** Every section an artist's page knows, in their default order (ids are kept in saved layouts). */
 const SECTIONS = ["ranking", "history", "in-top", "albums"];
+
+const NO_RELEASES: AlbumRef[] = [];
 
 export default function Artist() {
 	const { id } = useParams();
@@ -68,6 +72,11 @@ export default function Artist() {
 	});
 
 	const history = useMemo(() => (dataset && a ? artistHistory(dataset, a.name) : null), [dataset, a]);
+	const played = useMemo(() => {
+		const ref = dataset && a ? findEntity(dataset, "artist", a.name) : null;
+		return ref?.kind === "artist" && dataset ? { ref, albums: artistAlbums(dataset, ref.artist, 4).filter((al) => al.streams > 0) } : null;
+	}, [dataset, a]);
+	const releases = albums.isPending ? undefined : (albums.data ?? NO_RELEASES);
 
 	// All that failed with it: the rest of the page would otherwise come back without its ranks and albums.
 	const retry = () => {
@@ -81,20 +90,36 @@ export default function Artist() {
 			id: "ranking",
 			title: "Your ranking",
 			content: (
-				<section aria-label="Your ranking" className="mt-10 grid grid-cols-1 gap-4 first:mt-0 xs:grid-cols-3 lg:mt-12">
-					{ranks.map((r) => (
-						<StatTile
-							key={r.label}
-							label={`Top tracks rank · ${r.label.toLowerCase()}`}
-							value={r.unknown ? "–" : r.rank ? `#${r.rank}` : "Not ranked"}
-							sub={r.unknown ?? undefined}
-						/>
-					))}
+				<section aria-label="Your ranking" className="card mt-10 p-5 first:mt-0 sm:px-6 lg:mt-12">
+					{ranks.some((r) => r.rank || r.unknown) ? (
+						<>
+							<p className="text-sm font-medium text-muted">Their highest place in your top tracks</p>
+							<dl className="mt-3 grid grid-cols-3 gap-3 sm:gap-6">
+								{ranks.map((r) => (
+									<div key={r.label} className="flex min-w-0 flex-col-reverse justify-end">
+										<dt className="mt-1 text-xs text-muted sm:text-sm">{r.label}</dt>
+										{r.rank ? (
+											<dd className="text-3xl font-extrabold tracking-tight">#{r.rank}</dd>
+										) : (
+											<dd className="flex min-h-9 items-center text-sm font-semibold sm:text-base">{r.unknown ?? "Not ranked"}</dd>
+										)}
+									</div>
+								))}
+							</dl>
+						</>
+					) : (
+						<p className="text-sm text-muted">
+							<span className="font-semibold text-fg">Not ranked.</span> None of their songs are in your top 50 for the last 4 weeks, 6 months or year.
+						</p>
+					)}
 				</section>
 			),
 		},
 	];
-	if (history)
+	if (history && played && dataset) {
+		const chart = history.series.length > 1;
+		// The songs beside the chart and the albums, where there are any.
+		const beside = history.tracks.length > 0 && (chart || played.albums.length > 0);
 		sections.push({
 			id: "history",
 			title: "Your listening",
@@ -104,47 +129,50 @@ export default function Artist() {
 					title={`You and ${a?.name}`}
 					description="From your listening history"
 					action={
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => {
-								const ref = dataset && a ? findEntity(dataset, "artist", a.name) : null;
-								if (ref) openEntity({ ref });
-							}}
-						>
+						<Button variant="outline" size="sm" onClick={() => openEntity({ ref: played.ref })}>
 							All your stats
 						</Button>
 					}
 				>
-					<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
-						<StatTile label="Listening time" value={formatListening(history.ms)} />
-						<StatTile label="Plays" value={formatNumber(history.plays)} />
-						<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among all your artists" />
-						<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
-					</div>
-					<div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-						{history.series.length > 1 ? (
-							<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
-								<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
-							</ChartFrame>
-						) : null}
-						<ChartFrame title="Your most played">
-							<BarList label="Most played tracks" items={history.tracks.map((t) => ({ key: t.name, label: t.name, value: t.plays, display: pluralize(t.plays, "play") }))} />
-						</ChartFrame>
+					{/* By the section's own width: a sidebar on either side leaves it half a laptop's window. */}
+					<div className="@container/you">
+						<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
+							<StatTile label="Listening time" value={formatListening(history.ms)} />
+							<StatTile label="Plays" value={formatNumber(history.plays)} />
+							<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among your artists" />
+							<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
+						</div>
+						<div className={cn("mt-6 grid grid-cols-1 items-start gap-6", beside && "@4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr]")}>
+							{chart ? (
+								<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
+									<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
+								</ChartFrame>
+							) : null}
+							{history.tracks.length ? (
+								<MostPlayedSongs
+									artist={a?.name ?? ""}
+									songs={history.tracks}
+									ds={dataset}
+									releases={releases}
+									className={beside ? "@4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1" : undefined}
+								/>
+							) : null}
+							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
+						</div>
 					</div>
 				</Section>
 			),
 		});
-	else if (phase === "unavailable") sections.push({ id: "history", title: "Your listening", content: <HistoryUnavailable className="mt-8 first:mt-0" /> });
+	} else if (phase === "unavailable") sections.push({ id: "history", title: "Your listening", content: <HistoryUnavailable className="mt-8 first:mt-0" /> });
 	// Until the history has opened, and the artist's name has come to look for in it, nothing says there is none.
 	else if (phase === "loading" || (dataset?.ts.length && !a))
 		sections.push({
 			id: "history",
 			title: "Your listening",
 			content: (
-				<div role="status" aria-label="Loading your history with this artist" className="mt-10 first:mt-0 lg:mt-12">
+				<div role="status" aria-label="Loading your history with this artist" className="@container mt-10 first:mt-0 lg:mt-12">
 					<Skeleton className="mb-4 h-7 w-64 max-w-full" />
-					<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+					<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
 						{Array.from({ length: 4 }, (_, i) => (
 							<StatTileSkeleton key={i} />
 						))}

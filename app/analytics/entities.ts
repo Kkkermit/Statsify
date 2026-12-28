@@ -237,6 +237,12 @@ export function sortEntities(rows: EntityRow[], sort: EntitySort): EntityRow[] {
 	return [...rows].sort((a, b) => by[sort](a, b) || collator.compare(a.name, b.name));
 }
 
+/** An artist's albums, the most streamed first. */
+export function artistAlbums(ds: Dataset, artist: number, limit: number): EntityRow[] {
+	const albums = entityRows(ds, "album").filter((r) => r.ref.kind === "album" && r.ref.artist === artist);
+	return sortEntities(albums, "streams").slice(0, limit);
+}
+
 interface EntitySeriesPoint {
 	t: number;
 	streams: number;
@@ -345,13 +351,7 @@ export function entityDetail(ds: Dataset, ref: EntityRef, range?: Range): Entity
 	});
 
 	const songs = ref.kind === "track" ? [] : sortEntities(entityRows(ds, "track").filter((r) => r.ref.kind === "track" && belongs(r.ref.track)), "streams").slice(0, 10);
-	const albums =
-		ref.kind === "artist"
-			? sortEntities(
-					entityRows(ds, "album").filter((r) => r.ref.kind === "album" && r.ref.artist === ref.artist),
-					"streams",
-				).slice(0, 6)
-			: [];
+	const albums = ref.kind === "artist" ? artistAlbums(ds, ref.artist, 6) : [];
 
 	return {
 		all,

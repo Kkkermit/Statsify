@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enterDemo, seedDemo } from "./helpers";
+import { box, enterDemo, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
@@ -305,6 +305,54 @@ test("a card's play button shows wherever it can be pressed: on touch always, el
 		await play.hover();
 	}
 	await expect.poll(seen).toBe("1");
+});
+
+test("an artist's most played songs and albums show their covers, open and play [all sizes]", async ({ page }) => {
+	const errors = trackErrors(page);
+	await enterDemo(page, "/top/artists");
+	await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
+	const songs = page.getByRole("list", { name: "Most played tracks" });
+	const albums = page.getByRole("list", { name: "Most played albums" });
+	for (const list of [songs, albums]) {
+		await list.scrollIntoViewIfNeeded();
+		const rows = await list.getByRole("listitem").count();
+		expect(rows).toBeGreaterThan(0);
+		await expect.poll(() => list.locator("img").evaluateAll((all) => all.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(rows);
+	}
+	// The row opens your stats, the button on its cover plays.
+	const second = songs.getByRole("listitem").nth(1);
+	const name = await second.getByRole("button").last().innerText();
+	const { width, height } = await box(second);
+	await second.click({ position: { x: width - 16, y: height / 2 } });
+	await expect(page.getByRole("dialog").getByRole("heading", { name })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await second.hover();
+	await second.getByRole("button", { name: `Play ${name}` }).click();
+	await expect(page.getByRole("region", { name: "Player" })).toContainText(name);
+	await expect(second.getByRole("button", { name: `Pause ${name}` })).toBeAttached();
+	expect(errors).toEqual([]);
+});
+
+test("an artist's chart is as tall as the chart, whatever is beside or below it", async ({ page }) => {
+	await enterDemo(page, "/top/artists");
+	await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
+	const you = page.getByRole("region", { name: "You and The Static Atlas" });
+	const card = (name: string) => box(you.getByRole("region", { name }));
+	await expect(you.getByRole("region", { name: "Listening over time" })).toBeVisible();
+	const [chart, songs] = [await card("Listening over time"), await card("Your most played songs")];
+	expect(songs.x).toBeGreaterThan(chart.x + chart.width);
+	expect(songs.height).toBeGreaterThan(chart.height + 100);
+	// The albums take the room under it.
+	const albums = await card("Your most played album");
+	expect(albums.x).toBe(chart.x);
+	expect(albums.y - (chart.y + chart.height)).toBeLessThanOrEqual(24);
+
+	// Narrower (or with something docked beside the page), one under the other, songs in two columns.
+	await page.setViewportSize({ width: 1100, height: 768 });
+	await expect.poll(async () => (await card("Your most played songs")).x).toBe((await card("Listening over time")).x);
+	const rows = you.getByRole("list", { name: "Most played tracks" }).getByRole("listitem");
+	expect((await box(rows.last())).x).toBeGreaterThan((await box(rows.first())).x);
 });
 
 test("on small cards the play button and the menu keep apart, and leave the cover to open the playlist [all sizes]", async ({

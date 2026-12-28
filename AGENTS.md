@@ -549,6 +549,8 @@ there's no transform at all, so grids cost no extra compositing layers. Wrap new
 lookups, so it fetches one `/tracks/{id}` (then `/artists/{id}`) at a time, only for rows on
 screen, three requests at once, cached in `ss.art` (capped; misses retried after a week). Songs on
 one album share its cover, and one look-up (`albumCover` in `analytics/entities.ts`).
+An artist's page takes your most played songs' and albums' covers from the artist's releases, which
+it loads anyway, and looks up only an album those don't list (`components/history/MostPlayed.tsx`).
 **Playlists kept on this device** (`library/cache.ts`, loaders in `spotify/queries.ts`): the
 user's playlists, each opened playlist and Liked Songs are kept in IndexedDB (`ss.library`), so
 they open at once, after a restart too, while Spotify is asked whether they changed. A playlist is
