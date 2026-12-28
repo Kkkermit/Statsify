@@ -408,6 +408,26 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
 });
 
+test("the keys that scroll work before anything has focus, in the app and on the pages outside it", async ({ page }) => {
+	const scrolled = () => page.evaluate(() => Math.max(...[...document.querySelectorAll("main, :has(> main)")].map((el) => el.scrollTop)));
+	await page.goto("/");
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await page.keyboard.press("PageDown");
+	await expect.poll(scrolled).toBeGreaterThan(200);
+	// Set-up opens on its heading, which screen readers read out, and scrolls from there.
+	await page.getByRole("button", { name: "Connect Spotify" }).click();
+	await expect(page.getByRole("heading", { name: "Connect to Spotify" })).toBeFocused();
+	await page.getByRole("link", { name: "Back" }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+
+	await seedDemo(page);
+	await page.goto("/");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Demo");
+	await expect(page.locator("body")).toBeFocused();
+	await page.keyboard.press("PageDown");
+	await expect.poll(scrolled).toBeGreaterThan(200);
+});
+
 test("a slow double-click on a song's title opens its stats and leaves them open", async ({ page }) => {
 	// Wide enough for the titles to be beside the dialog, not under it.
 	await page.setViewportSize({ width: 1920, height: 1080 });

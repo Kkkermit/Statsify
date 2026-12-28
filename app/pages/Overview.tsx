@@ -1,4 +1,4 @@
-import { RotateCcw, Sparkles, Upload } from "lucide-react";
+import { ExternalLink, RotateCcw, Sparkles, Upload } from "lucide-react";
 import { Fragment, lazy, Suspense } from "react";
 import { useLocation } from "react-router";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
@@ -12,10 +12,12 @@ import { Widget } from "../components/widgets/Widget";
 import { hasImportedHistory } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
+import { SPOTIFY_DASHBOARD_URL } from "../lib/env";
 import { errorMessage } from "../lib/errors";
 import { greeting } from "../lib/format";
 import { useDailyNow, useNow } from "../lib/hooks";
 import { announce } from "../lib/notify";
+import { openExternal } from "../lib/platform";
 import {
 	defaultOverview,
 	overviewRows,
@@ -152,9 +154,14 @@ export default function Overview() {
 					<Notice tone="warning">
 						<p className="font-semibold">{refused.title}</p>
 						<p className="mt-1 text-muted">{refused.detail}</p>
-						<Button variant="outline" size="sm" className="mt-3" onClick={() => void queryClient.invalidateQueries()}>
-							Try again
-						</Button>
+						<div className="mt-3 flex flex-wrap gap-2">
+							<Button variant="outline" size="sm" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SPOTIFY_DASHBOARD_URL)}>
+								Open the dashboard
+							</Button>
+							<Button variant="outline" size="sm" onClick={() => void queryClient.invalidateQueries()}>
+								Try again
+							</Button>
+						</div>
 					</Notice>
 				</div>
 			) : null}

@@ -58,6 +58,32 @@ export function useDebounced<T>(value: T, ms = 250): T {
 	return debounced;
 }
 
+const SCROLL_KEYS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " "];
+
+/**
+ * Give the keys that scroll to the page while nothing has focus: when the app has just opened, or
+ * what had focus is gone. They scroll what has focus, or else the window, which never scrolls here.
+ */
+export function useScrollKeys(): void {
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (!SCROLL_KEYS.includes(e.key) || e.defaultPrevented || (document.activeElement ?? document.body) !== document.body) return;
+			document.getElementById("main")?.focus({ preventScroll: true });
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
+}
+
+/** Put focus on the heading of a page outside the app shell, reached from another page: screen readers read it out. */
+export function useArrivalFocus(heading: RefObject<HTMLElement | null>): void {
+	const { key } = useLocation();
+	const arrive = useEffectEvent(() => {
+		if (key !== "default") heading.current?.focus({ preventScroll: true });
+	});
+	useEffect(() => arrive(), []);
+}
+
 export function useMediaQuery(query: string): boolean {
 	return useSyncExternalStore(
 		(onChange) => {
