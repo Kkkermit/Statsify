@@ -10,7 +10,7 @@ import { Dialog, DialogActions } from "../ui/Dialog";
 import { Skeleton } from "../ui/Feedback";
 import { KEPT_INSIGHTS, keptParts, PART_TEXT, partFigures } from "./partText";
 
-/** Whether `loading` has gone on long enough to show: opening what's kept takes a moment, and most people have nothing. */
+/** Opening what's kept takes a moment, and most people have nothing: only a longer wait shows a skeleton. */
 function useSlow(loading: boolean): boolean {
 	const [slow, setSlow] = useState(false);
 	useEffect(() => {
@@ -28,7 +28,6 @@ const failed = (title: string) => (err: unknown) => {
 	toast(title, { tone: "error", description: err instanceof Error ? err.message : String(err) });
 };
 
-/** The parts of their export the user has kept, each with a way to take it back. Nothing until there are some. */
 export function KeptParts({ kept, onEmpty }: { kept: ReturnType<typeof useKeptData>; onEmpty: () => void }) {
 	const slow = useSlow(kept.loading);
 	if (kept.error)
@@ -82,7 +81,7 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 				},
 			},
 		});
-		// The button pressed has gone with its row: the keyboard goes on from the next one.
+		// The button pressed goes with its row: focus moves to the next one.
 		const next = ids[at + 1] ?? ids[at - 1];
 		if (next) buttons.current.get(next)?.focus();
 		else onEmpty();

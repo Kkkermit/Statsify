@@ -4,11 +4,10 @@ import { setCardOptions, setSongListOptions, useCardOptions, useSongListOptions 
 import { ChoiceMenu } from "../ui/ChoiceMenu";
 import type { MenuItem } from "../ui/Menu";
 
-/** The columns a song list can show or hide (Date added only where songs have one: playlists, Liked Songs). */
-export type SongColumn = "album" | "added" | "duration";
+/** "added" only where songs have a date: playlists and Liked Songs. */
+type SongColumn = "album" | "added" | "duration";
 const COLUMN_NAMES: Record<SongColumn, string> = { album: "Album", added: "Date added", duration: "Length" };
 
-/** The pages' round outlined controls (the sort direction beside it on a playlist). */
 const BUTTON =
 	"grid size-10 shrink-0 place-items-center rounded-full border border-line-strong text-muted transition-colors hover:text-fg aria-expanded:bg-surface-3 aria-expanded:text-fg";
 
@@ -32,7 +31,7 @@ const radio = (group: string, label: string, checked: boolean, onSelect: () => v
 	onSelect,
 });
 
-/** View options of a song list, shared by every one of them; `columns` are those this one has. */
+/** Every song list shares these choices; `columns` are those this one has. */
 export function SongViewOptions({ columns }: { columns: readonly SongColumn[] }) {
 	const options = useSongListOptions();
 	return (
