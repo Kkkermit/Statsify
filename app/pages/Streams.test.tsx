@@ -1,14 +1,28 @@
-import { screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { BrowserRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "../components/testUtils";
 import { emptyDataset } from "../history/dataset";
 import { DatasetBuilder } from "../history/datasetBuilder";
 import { generateDemoDataset } from "../history/demo";
 import { useHistory } from "../history/store";
 import Streams from "./Streams";
 
+/** In the app's own router: the page reads the address itself as well. */
+function renderAt(route: string) {
+	window.history.replaceState(null, "", route);
+	return render(
+		<QueryClientProvider client={new QueryClient()}>
+			<BrowserRouter>
+				<Streams />
+			</BrowserRouter>
+		</QueryClientProvider>,
+	);
+}
+
 afterEach(() => {
+	window.history.replaceState(null, "", "/");
 	useHistory.getState().reset();
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
@@ -17,7 +31,7 @@ afterEach(() => {
 describe("Streams", () => {
 	it("offers the import as a single link when there is no history yet", () => {
 		useHistory.setState({ owner: "demo", status: "ready", dataset: null, storageError: null });
-		renderWithProviders(<Streams />, { route: "/streams" });
+		renderAt("/streams");
 		expect(screen.getByRole("heading", { name: "No listening history yet" })).toBeInTheDocument();
 		const link = screen.getByRole("link", { name: "Import your Spotify history" });
 		expect(link).toHaveAttribute("href", "/import");
@@ -31,7 +45,7 @@ describe("Streams", () => {
 	it("pages through every play, and starts over when the range changes", { timeout: 15_000 }, async () => {
 		const user = userEvent.setup();
 		useHistory.setState({ owner: "demo", status: "ready", dataset: generateDemoDataset(), storageError: null });
-		renderWithProviders(<Streams />, { route: "/streams?range=all" });
+		renderAt("/streams?range=all");
 		const log = () => screen.getByRole("region", { name: "Every play" });
 		const rows = () => within(log()).getAllByRole("listitem").length;
 		expect(rows()).toBe(50);
@@ -51,7 +65,7 @@ describe("Streams", () => {
 		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
 		const user = userEvent.setup();
 		// Over the hour the clocks go forward in the United States, too.
-		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2024-03-10&to=2024-03-10" });
+		renderAt("/streams?range=custom&from=2024-03-10&to=2024-03-10");
 		const dates = () => ["From", "to"].map((name) => (screen.getByLabelText(name) as HTMLInputElement).value);
 		const back = screen.getByRole("button", { name: "Previous day" });
 		await user.click(back);
@@ -72,7 +86,7 @@ describe("Streams", () => {
 		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
 		const user = userEvent.setup();
 		const hours = async (route: string) => {
-			const { unmount } = renderWithProviders(<Streams />, { route });
+			const { unmount } = renderAt(route);
 			const chart = screen.getByRole("region", { name: /^Streams · / });
 			const label = within(chart).getByRole("img").getAttribute("aria-label");
 			await user.click(within(chart).getByRole("button", { name: "Table" }));
@@ -98,7 +112,7 @@ describe("Streams", () => {
 		b.add({ ts: new Date(2011, 11, 20, 12).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
 		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
 		const user = userEvent.setup();
-		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2011-12-31&to=2011-12-31" });
+		renderAt("/streams?range=custom&from=2011-12-31&to=2011-12-31");
 		await user.click(screen.getByRole("button", { name: "Previous day" }));
 		expect(screen.getByLabelText("From")).toHaveValue("2011-12-29");
 		expect(screen.getByLabelText("to")).toHaveValue("2011-12-29");
@@ -114,14 +128,34 @@ describe("Streams", () => {
 			b.add({ ts: new Date(2024, 2, 12, 12, minute).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
 		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
 		// Next, from the ten days before, leads here.
-		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2024-03-11&to=2024-03-20" });
+		renderAt("/streams?range=custom&from=2024-03-11&to=2024-03-20");
 		expect(screen.getByRole("region", { name: "Totals" })).toHaveTextContent("Streams42 a day on average");
+	});
+
+	it("takes a step for each press, however fast, and stops at the first play and today", () => {
+		vi.useFakeTimers({ now: new Date(2024, 2, 12, 15), toFake: ["Date"] });
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		for (const day of [2, 11])
+			b.add({ ts: new Date(2024, 2, day, 12).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		renderAt("/streams?range=custom&from=2024-03-07&to=2024-03-07");
+		// Before the page has drawn the step before.
+		const press = (name: string, times: number) =>
+			act(() => {
+				for (let i = 0; i < times; i++) screen.getByRole("button", { name }).click();
+			});
+		press("Previous day", 3);
+		expect(screen.getByLabelText("From")).toHaveValue("2024-03-04");
+		press("Previous day", 9);
+		expect(screen.getByLabelText("From")).toHaveValue("2024-03-02");
+		press("Next day", 30);
+		expect(screen.getByLabelText("From")).toHaveValue("2024-03-12");
 	});
 
 	it("steps by the length of the period", async () => {
 		useHistory.setState({ owner: "demo", status: "ready", dataset: generateDemoDataset(), storageError: null });
 		const user = userEvent.setup();
-		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2025-10-20&to=2025-10-26" });
+		renderAt("/streams?range=custom&from=2025-10-20&to=2025-10-26");
 		await user.click(screen.getByRole("button", { name: "Next 7 days" }));
 		expect(screen.getByLabelText("From")).toHaveValue("2025-10-27");
 		expect(screen.getByLabelText("to")).toHaveValue("2025-11-02");
