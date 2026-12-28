@@ -123,8 +123,8 @@ for (const { seed, path, width, height } of RUNS) {
 		const steps: string[] = [];
 		const loading = new Set<unknown>();
 		page.on("request", (request) => loading.add(request));
-		for (const done of ["requestfinished", "requestfailed"] as const)
-			page.on(done, (request) => loading.delete(request));
+		page.on("requestfinished", (request) => loading.delete(request));
+		page.on("requestfailed", (request) => loading.delete(request));
 		await page.addInitScript(() => {
 			// Links out of the app would open tabs, and Back on its first page would leave it.
 			window.open = () => null;
