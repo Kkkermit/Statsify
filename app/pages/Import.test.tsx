@@ -79,7 +79,7 @@ it("offers each part with what it holds, keeps the ticked ones and leads to them
 	]);
 	const library = within(card).getByRole("checkbox", { name: "Saved library" });
 	expect(library).toHaveAccessibleDescription(/\d+ songs, \d+ albums, .*3 hidden songs, 2 hidden artists/);
-	await waitFor(() => expect(library).toHaveAccessibleDescription(/Updates what you kept on Mar 3, 2026\.$/));
+	await waitFor(() => expect(library).toHaveAccessibleDescription(/Replaces what you kept on Mar 3, 2026\.$/));
 	expect(within(card).getByRole("checkbox", { name: "Searches" })).toHaveAccessibleDescription(
 		/^640 searches .* Kept on this device only\. Adds to what you kept on Mar 3, 2026\.$/,
 	);
@@ -88,6 +88,11 @@ it("offers each part with what it holds, keeps the ticked ones and leads to them
 	);
 	expect(within(card).getByRole("checkbox", { name: "Join date & followers" })).toHaveAccessibleDescription(
 		/^Joined Mar 12, 2014, 128 followers, 41 following, 1 blocked/,
+	);
+
+	// Ad interests replace too, but none are kept yet.
+	expect(card).toHaveTextContent(
+		"Keeping Saved library replaces what you kept before. If this export is the older one, untick it.",
 	);
 
 	await user.click(within(card).getByRole("button", { name: "Untick all" }));

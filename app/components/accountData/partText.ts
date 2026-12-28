@@ -19,33 +19,54 @@ interface PartText {
 	adds: string;
 	/** Says more about the person than about their music: the offer says that it stays on this device. */
 	personal?: boolean;
-	/** A later export adds to what is kept rather than replacing it. */
-	grows?: boolean;
+	/** What keeping it from another export does to what is kept (as `mergePart` does it). */
+	again: "Adds to" | "Updates" | "Replaces";
 }
 
 export const PART_TEXT: Record<PartId, PartText> = {
-	library: { name: "Saved library", adds: "Songs you saved but never played, and what you've hidden." },
-	playlists: { name: "Playlists", adds: "How your playlists overlap, and which you've left alone." },
+	library: {
+		name: "Saved library",
+		adds: "Songs you saved but never played, and what you've hidden.",
+		again: "Replaces",
+	},
+	playlists: {
+		name: "Playlists",
+		adds: "How your playlists overlap, and which you've left alone.",
+		again: "Replaces",
+	},
 	searches: {
 		name: "Searches",
 		adds: "What you look for most and when, and past searches on the Search page.",
 		personal: true,
-		grows: true,
+		again: "Adds to",
 	},
-	recaps: { name: "Wrapped & Sound Capsule", adds: "Spotify's own yearly and monthly recaps.", grows: true },
-	taste: { name: "Taste profile", adds: "How Spotify describes your taste, and whose listener it counts you as." },
-	profile: { name: "Join date & followers", adds: "How long you've been on Spotify, and your followers." },
+	recaps: {
+		name: "Wrapped & Sound Capsule",
+		adds: "Spotify's own yearly and monthly recaps.",
+		again: "Adds to",
+	},
+	taste: {
+		name: "Taste profile",
+		adds: "How Spotify describes your taste, and whose listener it counts you as.",
+		again: "Updates",
+	},
+	profile: {
+		name: "Join date & followers",
+		adds: "How long you've been on Spotify, and your followers.",
+		again: "Updates",
+	},
 	requests: {
 		name: "Prompts & voice requests",
 		adds: "What you've asked Spotify for in words.",
 		personal: true,
-		grows: true,
+		again: "Adds to",
 	},
-	podcasts: { name: "Podcast ratings & comments", adds: "What you rated and wrote.", grows: true },
+	podcasts: { name: "Podcast ratings & comments", adds: "What you rated and wrote.", again: "Adds to" },
 	interests: {
 		name: "Ad interests",
 		adds: "What Spotify thinks you're into, used to choose your ads.",
 		personal: true,
+		again: "Replaces",
 	},
 };
 
@@ -121,6 +142,25 @@ const PRIVATE: Record<PrivateKind, string> = {
 	creator: "Spotify for Artists data",
 };
 const listed = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
+
+/** Up to three parts by name: "Saved library, Playlists and 7 more". */
+export function someParts(ids: PartId[]): string {
+	const names = ids.map((id) => PART_TEXT[id].name);
+	return listed.format(names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names);
+}
+
+/**
+ * What keeping `ids` would replace, or null. An export doesn't say when it was made, so only the
+ * user knows whether this one is newer than what they kept.
+ */
+export function replacing(ids: PartId[], kept: AccountData | null): string | null {
+	const names = keptParts(kept)
+		.filter((id) => ids.includes(id) && PART_TEXT[id].again === "Replaces")
+		.map((id) => PART_TEXT[id].name);
+	if (!names.length) return null;
+	return `Keeping ${either.format(names)} replaces what you kept before. If this export is the older one, untick ${names.length > 1 ? "them" : "it"}.`;
+}
 
 /** The private files an import didn't open: "payments, messages and your address". */
 export const leftAlone = (kinds: FoundData["leftAlone"]): string =>

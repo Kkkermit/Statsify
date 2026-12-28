@@ -137,7 +137,7 @@ export default function Import() {
 										{/* Nothing can be dropped from a touch screen. */}
 										<span className="hidden pointer-coarse:inline">Add your Spotify data</span>
 									</p>
-									<p className="mt-1 text-sm text-muted">The .zip from Spotify, or the .json files inside it</p>
+									<p className="mt-1 text-sm text-muted">The .zip from Spotify, just as it is, or the .json files inside it</p>
 								</div>
 								<Button
 									ref={chooseRef}

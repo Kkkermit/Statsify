@@ -45,6 +45,7 @@ test("choose what to keep from an export: a subset, after a reload, removed, bro
 		/^40 songs, 6 albums, 5 artists, 1 podcast, 1 episode, 1 hidden song, 1 hidden artist/,
 	);
 	await expect(offer(page)).toContainText("Left unopened: payments, messages,");
+	await expect(offer(page)).not.toContainText("replaces what you kept before");
 	expect(await page.content()).not.toContain(SECRET);
 
 	for (const name of ["Searches", "Ad interests"]) await offer(page).getByRole("checkbox", { name }).uncheck();
@@ -67,10 +68,13 @@ test("choose what to keep from an export: a subset, after a reload, removed, bro
 	await kept(page).getByRole("button", { name: "Remove Taste profile" }).click();
 	await expect(parts(page)).toHaveCount(6);
 
-	// The same export again: what's kept is brought up to date, and what was left out can still be chosen.
+	// The same export again: it says what it would replace, and what was left out can still be chosen.
 	await importZip(page);
+	await expect(offer(page)).toContainText(
+		"Keeping Saved library or Playlists replaces what you kept before. If this export is the older one, untick them.",
+	);
 	await expect(offer(page).getByRole("checkbox", { name: "Playlists" })).toHaveAccessibleDescription(
-		/Updates what you kept on /,
+		/Replaces what you kept on /,
 	);
 	await expect(offer(page).getByRole("checkbox", { name: "Searches" })).not.toHaveAccessibleDescription(/you kept on/);
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
@@ -152,7 +156,7 @@ test("a full disk is said beside the button, and the choices are still there for
 	const found = card(page, "In your export");
 	await expect(found).toBeInViewport();
 	// Nothing about plays: there were none.
-	await expect(page.getByText("Your export has been read")).toBeVisible();
+	await expect(page.getByText("Found Saved library, Playlists and 7 more")).toBeVisible();
 	await expect(main(page).getByRole("table")).toHaveCount(0);
 	await found.getByRole("checkbox", { name: "Searches" }).uncheck();
 	await page.evaluate(() => {
@@ -286,7 +290,12 @@ test("the desktop app keeps parts in its database, and says when it can't save o
 	await desktop.setFault("account_data_save", { error: "The disk is full.", times: 1 });
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
 	await expect(offer(page).getByRole("alert")).toHaveText("Nothing was kept. The disk is full.");
+	expect(desktop.accountData.size).toBe(0);
 	await offer(page).getByRole("button", { name: "Try again" }).click();
+	await expect(parts(page)).toHaveCount(9);
+	const saved = JSON.parse(desktop.accountData.get("me")!) as { parts: Record<string, unknown> };
+	expect(Object.keys(saved.parts)).toHaveLength(9);
+	await page.reload();
 	await expect(parts(page)).toHaveCount(9);
 
 	await desktop.setFault("account_data_load", { error: "The database is locked by another program.", times: 1 });

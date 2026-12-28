@@ -1,11 +1,11 @@
-import { Check, CircleCheck, FileWarning, LoaderCircle, ShieldCheck } from "lucide-react";
+import { Check, CircleCheck, FileWarning, LoaderCircle, Replace, ShieldCheck } from "lucide-react";
 import { useEffect, useId, useRef, type Ref } from "react";
 import type { AccountData, FoundData, PartId } from "../../accountData/types";
 import { declineFound, keepFound, partsOnOffer, tickParts, useImportJob } from "../../history/importJob";
 import { formatDate, pluralize } from "../../lib/format";
 import { Button, ButtonLink } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
-import { KEPT_INSIGHTS, leftAlone, PART_TEXT, partFigures } from "./partText";
+import { KEPT_INSIGHTS, leftAlone, PART_TEXT, partFigures, replacing } from "./partText";
 
 /** A part on offer: its name, what it holds and what it adds. The whole row ticks it. */
 function PartRow({
@@ -20,7 +20,7 @@ function PartRow({
 	disabled: boolean;
 }) {
 	const ticked = useImportJob((s) => !s.unticked.includes(id));
-	const { name, adds, personal, grows } = PART_TEXT[id];
+	const { name, adds, personal, again } = PART_TEXT[id];
 	const rowId = useId();
 	return (
 		<li>
@@ -50,7 +50,7 @@ function PartRow({
 					<span id={`${rowId}-adds`} className="mt-0.5 block text-muted">
 						{adds}
 						{personal ? " Kept on this device only." : null}
-						{keptOn ? ` ${grows ? "Adds to" : "Updates"} what you kept on ${formatDate(keptOn)}.` : null}
+						{keptOn ? ` ${again} what you kept on ${formatDate(keptOn)}.` : null}
 					</span>
 				</span>
 			</label>
@@ -105,6 +105,7 @@ export function ExportOffer({
 	const headingId = useId();
 	const ids = partsOnOffer(found);
 	const chosen = ids.filter((id) => !unticked.includes(id)).length;
+	const replaces = replacing(ids, kept);
 	return (
 		<section ref={ref} aria-labelledby={headingId} tabIndex={-1} className="card p-5 outline-none sm:p-6">
 			<div className="flex items-center justify-between gap-4">
@@ -125,6 +126,11 @@ export function ExportOffer({
 			<p className="mt-1 text-sm text-muted">
 				Tick what to keep. It shows in Insights, stays on this device, and you can remove it whenever you like.
 			</p>
+			{replaces ? (
+				<Notice icon={<Replace />} className="mt-4">
+					{replaces}
+				</Notice>
+			) : null}
 			<ul className="mt-3">
 				{ids.map((id) => (
 					<PartRow key={id} id={id} found={found} keptOn={kept?.importedAt[id]} disabled={keeping} />

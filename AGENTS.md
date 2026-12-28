@@ -391,7 +391,9 @@ at start-up.
 - **On the Import page** (`components/accountData/`): the parts found wait in memory, with what the
   user unticked, until some are kept (`keepFound`) or none, or the session ends; leaving the page or
   a later import doesn't drop them. "Kept from your export" lists what `useKeptData()` has, with
-  Remove for each. `partText.ts` has the parts' names, figures and explanations.
+  Remove for each. `partText.ts` has the parts' names, figures and explanations. An export carries no
+  date to compare, so the offer names the parts that replace what is kept (`replacing`) and leaves it
+  to the user whether this one is newer; keep each part's `again` in step with `mergePart`.
 
 ### Analytics
 

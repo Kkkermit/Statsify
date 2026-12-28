@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { partSize } from "../accountData/parts";
 import { keepParts } from "../accountData/store";
 import { PART_IDS, type FoundData, type PartId } from "../accountData/types";
+import { someParts } from "../components/accountData/partText";
 import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
 import { currentSession, useAuth } from "../spotify/auth";
@@ -136,15 +137,16 @@ export function declineFound(): void {
 	});
 }
 
-/** What a finished import says, wherever the user is by then. `more`: there are parts to choose from. */
-function sayDone(results: FileResult[], plays: number, more: boolean, openImport: () => void): void {
+/** What a finished import says, wherever the user is by then. `parts` came with it; `more`: some, its own or earlier ones, wait to be chosen. */
+function sayDone(results: FileResult[], plays: number, parts: PartId[], more: boolean, openImport: () => void): void {
 	const action = more && !watched ? { label: "Choose", run: openImport } : undefined;
-	if (more && !results.length) {
-		toast("Your export has been read", { description: "Choose what to keep from it.", action });
-		return;
-	}
 	const added = results.reduce((n, r) => n + r.added, 0);
 	const shows = results.reduce((n, r) => n + r.podcasts, 0);
+	if (parts.length && !added && !shows) {
+		const description = `${results.length ? "No new plays. " : ""}Choose what to keep from your export.`;
+		toast(`Found ${someParts(parts)}`, { tone: "success", description, action });
+		return;
+	}
 	const title = added
 		? `Imported ${pluralize(added, "play")}`
 		: shows
@@ -189,7 +191,7 @@ export async function startImport(files: File[], owner: string, openImport: () =
 		const before = waiting(owner).found ?? null;
 		const all = found ? { ...found, parts: { ...before?.parts, ...found.parts } } : before;
 		end = { owner, results, found: all };
-		sayDone(results, dataset.ts.length, partsOnOffer(all).length > 0, openImport);
+		sayDone(results, dataset.ts.length, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
 	} catch (err) {
 		if (!live() || err instanceof StaleSessionError) return;
 		const message = err instanceof Error ? err.message : String(err);

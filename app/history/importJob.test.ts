@@ -235,8 +235,8 @@ describe("what an import finds besides plays", () => {
 		const said = () => useToasts.getState().toasts.at(-1)!;
 		await importParts({ library }, null);
 		expect(said()).toMatchObject({
-			title: "Your export has been read",
-			description: "Choose what to keep from it.",
+			title: "Found Saved library",
+			description: "Choose what to keep from your export.",
 			action: { label: "Choose" },
 		});
 		said().action!.run();
@@ -249,6 +249,15 @@ describe("what an import finds besides plays", () => {
 		await importParts({ library }, 0, 2);
 		expect(said()).toMatchObject({ title: "Imported 2 podcast or audiobook plays", action: undefined });
 		leave();
+		// What it found, never "nothing", when only the plays were there already.
+		await importParts({ library, searches, interests }, 0);
+		expect(said()).toMatchObject({
+			title: "Found Saved library, Searches and Ad interests",
+			description: "No new plays. Choose what to keep from your export.",
+		});
+		// Nothing in this one, though the last one's parts still wait.
+		await importParts(null, 0);
+		expect(said()).toMatchObject({ title: "No new plays found", action: { label: "Choose" } });
 		declineFound();
 		await importParts(null, 0);
 		expect(said()).toMatchObject({ title: "No new plays found", action: undefined });
