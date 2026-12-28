@@ -116,10 +116,9 @@ export function fill(template: string, values: Record<string, string>): string {
 		if (!(name in values)) throw new Error(`Nothing to fill in for {{${name}}}`);
 		return values[name];
 	};
-	return template
-		.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (_, html?: string, text?: string) =>
-			html ? value(html) : escapeHtml(value(text ?? "")),
-		);
+	return template.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (_, html?: string, text?: string) =>
+		html ? value(html) : escapeHtml(value(text ?? "")),
+	);
 }
 
 /** The parts every page shares: what goes in the head, the icons, the header and the footer. */
@@ -204,10 +203,7 @@ const qaHtml = (questions: { title: string; html: string }[]) =>
 
 /** The home page's Troubleshooting and FAQ, from the same documents. */
 export function homeHelp(files: Files): Record<"troubleshooting" | "topics" | "faq", string> {
-	const troubleshooting = questionGroupsOf(
-		parse(files.docs.troubleshooting),
-		targetsFor("troubleshooting", files, ""),
-	);
+	const troubleshooting = questionGroupsOf(parse(files.docs.troubleshooting), targetsFor("troubleshooting", files, ""));
 	const id = (group: { id: string }) => escapeHtml(`t-${group.id}`);
 	return {
 		troubleshooting: troubleshooting

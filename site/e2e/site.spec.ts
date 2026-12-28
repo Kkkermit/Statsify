@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -6,14 +7,22 @@ const MAC =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
-/** Opens the page and collects its errors (the build's releases come from e2e/releases.json). */
-async function open(page: Page): Promise<string[]> {
+/** The user documents, each of which is a page: the lower-case files in docs/, and the list of them. */
+const DOCS = [
+	"docs/",
+	...readdirSync("docs")
+		.filter((f) => /^[a-z0-9-]+\.md$/.test(f))
+		.map((f) => `docs/${f.replace(/md$/, "html")}`),
+];
+
+/** Opens a page and collects its errors (the build's releases come from e2e/releases.json). */
+async function open(page: Page, path = "/"): Promise<string[]> {
 	const errors: string[] = [];
 	page.on("pageerror", (e) => errors.push(e.message));
 	page.on("console", (m) => {
 		if (m.type() === "error") errors.push(m.text());
 	});
-	await page.goto("/");
+	await page.goto(path);
 	return errors;
 }
 
@@ -233,29 +242,47 @@ test.describe("getting started", () => {
 test.describe("help", () => {
 	test("search finds answers in help and the FAQ, and says when nothing matches", async ({ page }) => {
 		await open(page);
-		const search = page.getByRole("searchbox", { name: "Search troubleshooting and the FAQ" });
+		const search = page.getByRole("searchbox", { name: "Search the help and documentation" });
 		await search.fill("redirect uri");
-		await expect(page.locator("[data-search-status]")).toHaveText(/^\d+ answers?$/);
+		await expect(page.locator("[data-search-status]")).toHaveText(/^\d+ answers?, \d+ sections? in the documentation$/);
 		const visible = page.locator(".qa:visible");
 		await expect(visible.first()).toContainText(/redirect/i);
-		await expect(page.locator("#t-playing")).toBeHidden();
+		await expect(page.locator("#t-playing-music")).toBeHidden();
 		await search.fill("premium");
 		await expect(page.locator("#faq .qa:visible").first()).toContainText("Premium");
 		await search.fill("zzzz nothing");
 		await expect(page.getByText("Nothing matches that.")).toBeVisible();
+		await expect(page.locator("[data-search-status]")).toHaveText("0 answers");
 		await search.fill("");
-		await expect(page.locator("#t-playing")).toBeVisible();
+		await expect(page.locator("#t-playing-music")).toBeVisible();
 		await expect(page.getByText("Nothing matches that.")).toBeHidden();
 	});
 
 	test("opens a handful of matches by itself, and closes them again", async ({ page }) => {
 		await open(page);
-		const search = page.getByRole("searchbox", { name: "Search troubleshooting and the FAQ" });
+		const search = page.getByRole("searchbox", { name: "Search the help and documentation" });
 		await search.fill("damaged");
 		const answer = page.locator(".qa", { hasText: "is damaged and can't be opened" });
 		await expect(answer).toHaveAttribute("open", "");
 		await search.fill("");
 		await expect(answer).not.toHaveAttribute("open", "");
+	});
+
+	test("search finds sections of the documentation, the ones named after it first", async ({ page }) => {
+		const errors = await open(page);
+		const search = page.getByRole("searchbox", { name: "Search the help and documentation" });
+		const found = page.locator("[data-search-pages]");
+		await expect(found).toBeHidden();
+		await search.fill("window material");
+		await expect(page.locator("[data-search-status]")).toHaveText(/\d+ sections? in the documentation$/);
+		await expect(found.getByRole("heading", { name: "In the documentation" })).toBeVisible();
+		await expect(page.getByText("Nothing matches that.")).toBeHidden();
+		const first = found.getByRole("listitem").first();
+		await expect(first).toHaveText("Window material Make it yours");
+		await first.getByRole("link").click();
+		await expect(page).toHaveURL(/\/docs\/customising\.html#window-material$/);
+		await expect(page.getByRole("heading", { name: "Window material" })).toBeInViewport();
+		expect(errors).toEqual([]);
 	});
 });
 
@@ -294,5 +321,131 @@ test.describe("navigation", () => {
 		await expect(skip).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(page.locator("main")).toBeFocused();
+	});
+});
+
+test.describe("the documentation", () => {
+	for (const scheme of ["dark", "light"] as const) {
+		test(`renders every page, accessible in ${scheme} mode [all sizes]`, async ({ page }) => {
+			test.slow();
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+			for (const path of DOCS) {
+				const errors = await open(page, path);
+				await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+				await expect(page).toHaveTitle(/Statsify documentation$/);
+				await expect(page.locator('.docs-menu a[aria-current="page"]')).toHaveCount(1);
+				await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+				await noSeriousA11y(page, `${path} ${scheme}`);
+				await noSidewaysScroll(page);
+				expect(errors, path).toEqual([]);
+			}
+		});
+	}
+
+	test("never scrolls sideways, from a small phone to a large screen", async ({ page }) => {
+		test.slow();
+		for (const path of DOCS) {
+			await page.goto(path);
+			for (const width of [320, 768, 1024, 1366, 2560]) {
+				await page.setViewportSize({ width, height: 900 });
+				await noSidewaysScroll(page);
+			}
+		}
+	});
+
+	test("every link between pages leads to a page, and to a heading on it", async ({ page, request, baseURL }) => {
+		const links = new Set<string>();
+		for (const path of ["/", ...DOCS]) {
+			await page.goto(path);
+			const found = await page.locator("a[href]").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
+			for (const href of found) if (new URL(href).origin === baseURL) links.add(href);
+		}
+		expect(links.size).toBeGreaterThan(DOCS.length);
+		const pages = new Map<string, string>();
+		const broken: string[] = [];
+		for (const href of links) {
+			const { pathname, hash } = new URL(href);
+			if (!pages.has(pathname)) {
+				const response = await request.get(pathname);
+				// The preview answers a page it doesn't have with the home page.
+				const html = response.ok() ? await response.text() : "";
+				pages.set(pathname, pathname === "/" || html.includes('class="wrap docs"') ? html : "");
+			}
+			const html = pages.get(pathname) ?? "";
+			if (!html || (hash && !html.includes(`id="${decodeURIComponent(hash.slice(1))}"`))) broken.push(href);
+		}
+		expect(broken).toEqual([]);
+	});
+
+	test("the menu stays beside the page, marks it and lists its sections", async ({ page }) => {
+		await open(page, "docs/install.html");
+		const menu = page.getByRole("navigation", { name: "Documentation" });
+		await expect(page.getByText("All pages")).toBeHidden();
+		await expect(menu.getByRole("link", { name: "Install Statsify" })).toHaveAttribute("aria-current", "page");
+		await menu.getByRole("link", { name: "Updating" }).click();
+		await expect(page).toHaveURL(/#updating$/);
+		await expect(page.getByRole("heading", { name: "Updating" })).toBeInViewport();
+		await expect(menu.getByRole("link", { name: "Install Statsify" })).toBeInViewport();
+		await menu.getByRole("link", { name: "Your library" }).click();
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your library");
+	});
+
+	test("the menu opens above the page on a phone, and closes on a section [all sizes]", async ({ page, isMobile }) => {
+		test.skip(!isMobile, "Wide screens have the menu beside the page.");
+		await open(page, "docs/faq.html");
+		const menu = page.getByRole("navigation", { name: "Documentation" });
+		await expect(menu).toBeHidden();
+		await page.getByText("All pages").click();
+		await menu.getByRole("link", { name: "Is there a phone app?" }).click();
+		await expect(menu).toBeHidden();
+		await expect(page.getByRole("heading", { name: "Is there a phone app?" })).toBeInViewport();
+		await page.getByText("All pages").click();
+		await menu.getByRole("link", { name: "Privacy" }).click();
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
+	});
+
+	test("a heading links to itself", async ({ page }) => {
+		await open(page, "docs/privacy.html");
+		await page.getByRole("heading", { name: "Permissions" }).getByRole("link").click();
+		await expect(page).toHaveURL(/privacy\.html#permissions$/);
+	});
+
+	test("Next goes through every page in the menu's order, and Previous back", async ({ page }) => {
+		await open(page, "docs/");
+		const pager = page.getByRole("navigation", { name: "Previous and next" });
+		const menu = await page.locator(".docs-menu nav a:not(.docs-sections a)").allTextContents();
+		expect(menu).toHaveLength(DOCS.length);
+		await expect(pager.getByRole("link", { name: /^Previous/ })).toHaveCount(0);
+		for (const title of menu.slice(1)) {
+			await pager.getByRole("link", { name: `Next ${title}`, exact: true }).click();
+			await expect(page.locator('.docs-menu a[aria-current="page"]')).toHaveText(title);
+		}
+		await expect(pager.getByRole("link", { name: /^Next/ })).toHaveCount(0);
+		await pager.getByRole("link", { name: `Previous ${menu.at(-2)}`, exact: true }).click();
+		await expect(page.locator('.docs-menu a[aria-current="page"]')).toHaveText(menu.at(-2) ?? "");
+	});
+
+	test("copies a command, and shows the pictures", async ({ page, context }) => {
+		await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+		await open(page, "docs/spotify-setup.html");
+		await page.getByRole("button", { name: "Copy address" }).click();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://127.0.0.1:43821/callback");
+		await page.goto("docs/features.html");
+		const picture = page.getByRole("img", { name: /^Statsify's Overview/ });
+		await picture.scrollIntoViewIfNeeded();
+		await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(2160);
+	});
+
+	test.describe("without JavaScript", () => {
+		test.use({ javaScriptEnabled: false });
+		test("has its menu, beside the page or behind All pages [all sizes]", async ({ page, isMobile }) => {
+			await page.goto("docs/troubleshooting.html");
+			const link = page.getByRole("navigation", { name: "Documentation" }).getByRole("link", { name: "FAQ" });
+			if (isMobile) await page.getByText("All pages").click();
+			await link.click();
+			await expect(page.getByRole("heading", { level: 1 })).toHaveText("FAQ");
+			await expect(page.getByRole("heading", { name: "Is Statsify free?" })).toBeVisible();
+			await expect(page.getByRole("button", { name: "Copy" })).toHaveCount(0);
+		});
 	});
 });

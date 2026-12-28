@@ -239,9 +239,9 @@ function setupSearch(): void {
 		const rest = found.length - MOST_SECTIONS;
 		if (rest > 0) list.append(el("li", "", `And ${rest} more. Another word narrows it down.`));
 		empty.hidden = !words.length || matches.length + found.length > 0;
-		const answers = count(matches.length, "answer", "answers");
-		const more = found.length ? `, and ${count(found.length, "section", "sections")} in the documentation` : "";
-		status.textContent = words.length ? answers + more : "";
+		const says = found.length ? [`${count(found.length, "section", "sections")} in the documentation`] : [];
+		if (matches.length || !found.length) says.unshift(count(matches.length, "answer", "answers"));
+		status.textContent = words.length ? says.join(", ") : "";
 		// A few matches open by themselves, so the answer is right there.
 		if (words.length && matches.length <= 3) {
 			for (const { item } of matches) {
