@@ -1,5 +1,6 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { settingHash, settingsIndex } from "../components/settings/settingsIndex";
 import { renderWithProviders } from "../components/testUtils";
 import type * as Platform from "../lib/platform";
 import { useShelfStore } from "../library/shelf";
@@ -37,6 +38,23 @@ describe("Settings", () => {
 		for (const name of ["Appearance", "Motion & performance", "Stats & playback", "Lyrics", "Account", "Data & about"]) {
 			expect(await screen.findByRole("region", { name })).toBeInTheDocument();
 		}
+	});
+
+	it.each([
+		["the browser", {}],
+		["Windows", { desktop: true, materials: true }],
+		["a Mac", { desktop: true, mac: true }],
+	])("has every setting in the search's index by the name it goes by, in %s", (_, on) => {
+		Object.assign(build, on);
+		const { container } = renderWithProviders(<Settings />);
+		const text = (selector: string) => Array.from(container.querySelectorAll(selector), (el) => el.textContent ?? "");
+		const indexed = settingsIndex().map((s) => s.name);
+		const names = text("h2, p, label");
+		expect(indexed.filter((name) => !names.includes(name))).toEqual([]);
+		// The other way round: a new setting has to be findable. These two go by their group's name.
+		const rows = text("p.font-medium, label.font-medium").filter((name) => !["Demo mode", "Statsify"].includes(name));
+		expect(rows.filter((name) => !indexed.includes(name))).toEqual([]);
+		expect(new Set(indexed.map(settingHash)).size).toBe(indexed.length);
 	});
 
 	it("keeps the slider controls reachable by their names", () => {

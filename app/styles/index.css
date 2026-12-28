@@ -458,6 +458,14 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* A setting a link led to (useLinkedSetting.ts): marked until focus moves on, however it was followed. */
+	[data-found]:focus {
+		width: fit-content;
+		border-radius: 0.25rem;
+		outline: 2px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+
 	.sr-only-focusable:not(:focus):not(:focus-within) {
 		@apply sr-only;
 	}

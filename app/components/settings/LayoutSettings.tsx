@@ -1,6 +1,5 @@
 import { LayoutDashboard } from "lucide-react";
-import { useEffect, useId, useRef, type RefObject } from "react";
-import { useLocation } from "react-router";
+import { useId, useRef, type RefObject } from "react";
 import { announce } from "../../lib/notify";
 import { useShelf } from "../../library/shelf";
 import type { StartPath } from "../../settings/layout";
@@ -54,24 +53,11 @@ export function LayoutSettings() {
 				? HOME
 				: { ...chosen, name: folder?.name ?? chosen.name };
 	const nav = useCheckedNav();
-	const { hash } = useLocation();
 	const sidebarId = useId();
 	const tabsId = useId();
 	const sidebarRef = useRef<HTMLParagraphElement>(null);
 	const tabsRef = useRef<HTMLParagraphElement>(null);
 	const defaults = defaultNav();
-
-	// Linked to (`/settings#layout`, "Choose another" when a start page has gone): once the page has
-	// settled on its heading, bring this group into view and put focus on its heading.
-	useEffect(() => {
-		if (hash !== "#layout") return;
-		const id = window.setTimeout(() => {
-			const heading = document.querySelector<HTMLElement>("#layout h2");
-			heading?.focus({ preventScroll: true });
-			heading?.scrollIntoView({ block: "start" });
-		}, 200);
-		return () => window.clearTimeout(id);
-	}, [hash]);
 
 	const startValue = start.kind === "page" ? start.path : "item";
 	const startOptions =
@@ -98,7 +84,7 @@ export function LayoutSettings() {
 	const arranged = arrangeNav(nav.order, []);
 
 	return (
-		<SettingsGroup id="layout" title="Layout" description="What goes where, kept on this device.">
+		<SettingsGroup title="Layout" description="What goes where, kept on this device.">
 			<SettingRow
 				label="Overview"
 				description="Put its widgets in another order, change their width, add or remove them."

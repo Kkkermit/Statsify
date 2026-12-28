@@ -139,3 +139,25 @@ test("Back finds a ranking opened out, filtered and scrolled as it was left", as
 	await expect(rows).toHaveCount(shown);
 	await expect(rows.last()).toBeInViewport();
 });
+
+test("the search finds Statsify's pages, a setting and a folder, and leads to each", async ({ page }) => {
+	await seedDemo(page);
+	await page.addInitScript(() =>
+		localStorage.setItem("ss.playlist-shelf", JSON.stringify({ state: { byAccount: { demo: { pins: [], folders: [{ id: "f1", name: "Size matters", playlists: [] }] } } }, version: 1 })),
+	);
+	await page.goto("/");
+	const top = page.getByRole("textbox", { name: "Search Spotify and your library" });
+	await top.fill("size");
+	await top.press("Enter");
+	const places = page.getByRole("navigation", { name: "Pages and settings" });
+	await expect(page.getByRole("region", { name: "In your library" }).getByRole("link", { name: "Size matters" })).toHaveAttribute("href", "/library?folder=f1");
+	await places.getByRole("link", { name: "Interface size" }).click();
+	await expect(page).toHaveURL(/\/settings#interface-size$/);
+	const name = page.getByRole("main").getByText("Interface size", { exact: true });
+	await expect(name).toBeFocused();
+	await expect(name).toBeInViewport();
+	await page.goBack();
+	await page.getByRole("searchbox", { name: "Search", exact: true }).fill("insi");
+	await places.getByRole("link", { name: "Insights" }).click();
+	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
+});
