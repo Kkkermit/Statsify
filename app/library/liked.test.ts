@@ -1,3 +1,6 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useToasts } from "../lib/notify";
 import { useSettings } from "../settings/store";
@@ -6,7 +9,7 @@ import { closeConsent, useConsent } from "../spotify/consent";
 import { likedKey, queryClient } from "../spotify/queries";
 import type { SavedTrack, Track } from "../spotify/types";
 import { clearLibraryCache, readList, saveList } from "./cache";
-import { canLike, setLiked } from "./liked";
+import { canLike, setLiked, useLiked } from "./liked";
 
 const song = (id: string, extra: Partial<Track> = {}): Track => ({
 	id,
@@ -103,6 +106,23 @@ describe("liking songs", () => {
 		requests[0].answer(ok());
 		await vi.waitFor(() => expect(toasts()).toEqual(["success: Saved to Liked Songs"]));
 		expect(cached(track.uri)).toBe(true);
+	});
+
+	it("quick clicks each count, though they come before the heart is drawn again", async () => {
+		const requests = controlledFetch();
+		const track = song("s9");
+		queryClient.setQueryData(likedKey("user", track.uri), true);
+		const { result } = renderHook(() => useLiked(track), {
+			wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
+		});
+		act(() => {
+			for (let i = 0; i < 4; i++) result.current.toggle();
+		});
+		await flush();
+		requests[0].answer(ok());
+		await vi.waitFor(() => expect(requests.map((r) => r.method)).toEqual(["DELETE", "PUT"]));
+		requests[1].answer(ok());
+		await vi.waitFor(() => expect(result.current.liked).toBe(true));
 	});
 
 	it("sends one change at a time, and only what's still wanted", async () => {
