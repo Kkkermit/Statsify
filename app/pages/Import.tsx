@@ -54,6 +54,12 @@ export default function Import() {
 		// "Choose files" goes while an import runs, and focus with it.
 		if (document.activeElement === document.body) card.focus({ preventScroll: true });
 	}, [ended]);
+	// Cancelled, an import has nothing to show, and "Cancel import" goes with the focus.
+	const wasBusy = useRef(false);
+	useEffect(() => {
+		if (wasBusy.current && !busy && document.activeElement === document.body) chooseRef.current?.focus({ preventScroll: true });
+		wasBusy.current = busy;
+	}, [busy]);
 
 	return (
 		<Page title="Import history">
@@ -119,7 +125,7 @@ export default function Import() {
 						<ExportKept ids={keptIds} />
 					) : null}
 
-					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={stillKept.length > 0} /> : null}
+					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={stillKept.length > 0} onDeleted={() => chooseRef.current?.focus()} /> : null}
 
 					<KeptParts kept={kept} onEmpty={() => chooseRef.current?.focus()} />
 				</div>
