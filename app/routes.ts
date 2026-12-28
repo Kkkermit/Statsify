@@ -59,6 +59,7 @@ export const pages = {
 	lyrics: once(() => import("./pages/Lyrics")),
 	importHistory: once(() => import("./pages/Import")),
 	settings: once(() => import("./pages/Settings")),
+	updates: once(() => import("./pages/Updates")),
 	notFound: once(() => import("./pages/NotFound")),
 };
 
@@ -104,6 +105,7 @@ const BY_PATH: [RegExp, Loader][] = [
 	[/^\/lyrics$/, pages.lyrics],
 	[/^\/import$/, pages.importHistory],
 	[/^\/settings$/, pages.settings],
+	[/^\/updates$/, pages.updates],
 	[/^\/setup$/, pages.setup],
 	[/^\/callback$/, pages.callback],
 ];
@@ -136,10 +138,10 @@ export const usePageLoading = (): boolean => useSyncExternalStore(onLoads, pageI
 /**
  * Start fetching the first page's code as the app starts, while it sets itself up, rather than
  * once the first render reaches it (a good part of a second on a slow phone). Signed out, every
- * page but set-up and the sign-in callback is the landing page.
+ * page but set-up, the sign-in callback and updates is the landing page.
  */
 export function prefetchFirstPage(path: string, signedOut: boolean): Promise<void> {
-	if (!signedOut || path === "/setup" || path === "/callback") return prefetchPage(path);
+	if (!signedOut || ["/setup", "/callback", "/updates"].includes(path)) return prefetchPage(path);
 	return quietly(pages.landing);
 }
 

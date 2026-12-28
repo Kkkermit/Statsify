@@ -45,6 +45,8 @@ export interface FakeDesktopOptions {
 	 * outside the page (`FakeDesktop.history`), so it outlasts reloads like the real file.
 	 */
 	history?: Record<string, PlayRow[]>;
+	/** What `update_check` answers (default: the running version, 1.0.0, is the latest). */
+	release?: Record<string, unknown>;
 }
 
 /**
@@ -99,6 +101,8 @@ export interface FakeDesktop {
 	history: FakeHistoryDb;
 	/** What was kept of a data export, in the same database: the JSON per account (`account_data_*`). */
 	accountData: Map<string, string>;
+	/** Finish the update that is downloading (a quarter of its 40 MB is here), or have it fail with `error`. */
+	endDownload: (error?: string) => Promise<void>;
 }
 
 /** The error message the Rust command returns when spawning Spotify fails. */
@@ -185,13 +189,14 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 		await publish();
 	});
 	await page.addInitScript(
-		({ launch, launchDelayMs, launchError, os, userAgent, historyPath, initialFaults }) => {
+		({ launch, launchDelayMs, launchError, os, userAgent, historyPath, release, initialFaults }) => {
 			type Callback = (data: unknown) => unknown;
 			Object.defineProperty(navigator, "userAgent", { get: () => userAgent, configurable: true });
 			const w = window as unknown as Record<string, unknown> & {
 				__fakeDesktopLaunched?: (b: string) => Promise<void>;
 				__fakeStateLoad?: () => Promise<unknown>;
 				__fakeStateSave?: (changes: unknown) => Promise<number>;
+				__fakeEndDownload?: (error?: string) => void;
 				__fakeFaultTable?: Record<string, PageFault>;
 				__fakeFaultUsed?: (cmd: string) => Promise<void>;
 				__fakeHistory?: (cmd: string, args: unknown) => Promise<{ ok?: unknown; error?: string }>;
@@ -284,6 +289,23 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 						return w.__fakeStateLoad?.() ?? { generation: 0, entries: {} };
 					case "state_save":
 						return w.__fakeStateSave?.(args.changes) ?? 0;
+					case "update_check":
+						return release;
+					case "update_download":
+						emit("update-progress", { received: 0, total: null });
+						emit("update-progress", { received: 10_000_000, total: 40_000_000 });
+						return new Promise((resolve, reject) => {
+							w.__fakeEndDownload = (error?: string) => {
+								w.__fakeEndDownload = undefined;
+								if (error === undefined) resolve(null);
+								else reject(error);
+							};
+						});
+					case "update_cancel":
+						w.__fakeEndDownload?.("cancelled");
+						return null;
+					case "update_install":
+						return null;
 					case "app_info":
 						return { version: "1.0.0", os, arch: os === "macos" ? "aarch64" : "x86_64" };
 					case "set_tray_tooltip":
@@ -372,6 +394,7 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 			os: options.os ?? "windows",
 			userAgent: USER_AGENTS[options.os ?? "windows"],
 			historyPath: HISTORY_PATHS[options.os ?? "windows"],
+			release: options.release ?? { version: "1.0.0", newer: false, notes: "", published: null, method: "install" },
 			initialFaults: (options.faults ?? {}) as Record<string, { delayMs?: number; error?: string; hang?: boolean; times?: number }>,
 		},
 	);
@@ -380,6 +403,10 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 		history,
 		accountData,
 		launches,
+		endDownload: async (error) => {
+			await page.waitForFunction(() => "__fakeEndDownload" in window && window.__fakeEndDownload !== undefined);
+			await page.evaluate((e) => (window as unknown as { __fakeEndDownload: (error?: string) => void }).__fakeEndDownload(e), error);
+		},
 		calls: () => page.evaluate(() => (window as unknown as { __tauriCalls: TauriCall[] }).__tauriCalls.slice()),
 		unknown: () => page.evaluate(() => (window as unknown as { __tauriUnknown: string[] }).__tauriUnknown.slice()),
 		emit: (event, payload) =>

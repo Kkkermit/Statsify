@@ -4,7 +4,7 @@ import { NAV } from "./nav";
 
 const LIBRARY = "/library";
 /** Pages the sidebar has no link of their own for, by the one they belong to. */
-const PARENTS: Record<string, string> = { playlist: LIBRARY, lyrics: "/now-playing" };
+const PARENTS: Record<string, string> = { playlist: LIBRARY, lyrics: "/now-playing", updates: "/settings" };
 /** The section each album and artist page was opened in, by its history entry, so Back finds it again. */
 const openedIn = new Map<string, string>();
 let latest = LIBRARY;

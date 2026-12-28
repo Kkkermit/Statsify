@@ -33,6 +33,8 @@ export interface Settings {
 	performance: boolean;
 	desktopEffect: DesktopEffect;
 	closeToTray: boolean;
+	/** Look for new versions by itself (desktop only). */
+	checkForUpdates: boolean;
 	defaultRange: DefaultRange;
 	previewVolume: number;
 	/** User-supplied Spotify Client ID (public identifier, not a secret). */
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	// Clear: apps behind the window show through. Mica only tints with the wallpaper.
 	desktopEffect: "none",
 	closeToTray: false,
+	checkForUpdates: true,
 	defaultRange: "short_term",
 	previewVolume: 0.6,
 	clientId: "",
@@ -124,6 +127,7 @@ export function sanitizeSettings(raw: unknown): Settings {
 		performance: bool(r.performance, d.performance),
 		desktopEffect: pick(r.desktopEffect, ["mica", "acrylic", "none"], d.desktopEffect),
 		closeToTray: bool(r.closeToTray, d.closeToTray),
+		checkForUpdates: bool(r.checkForUpdates, d.checkForUpdates),
 		defaultRange: pick(r.defaultRange, ["short_term", "medium_term", "long_term", "all_time"], d.defaultRange),
 		previewVolume: num(r.previewVolume, 0, 1, d.previewVolume),
 		clientId: typeof r.clientId === "string" && r.clientId.length <= 64 ? r.clientId.trim() : d.clientId,

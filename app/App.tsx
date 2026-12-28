@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { lazy, useEffect, type ReactNode } from "react";
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { lazy, useEffect, useEffectEvent, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
 import { useMacWindowClose } from "./components/layout/useMacWindowClose";
 import { ContextMenu } from "./components/devlog/ContextMenu";
@@ -21,6 +21,7 @@ import { StartRoute } from "./settings/startRoute";
 import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
 import { queryClient } from "./spotify/queries";
+import { checkForUpdatesLater } from "./updates/later";
 
 // Loaders shared with prefetching (routes.ts): a page fetched on hover or while idle is ready here.
 const Landing = lazy(pages.landing);
@@ -41,20 +42,31 @@ const NowPlaying = lazy(pages.nowPlaying);
 const LyricsPage = lazy(pages.lyrics);
 const ImportPage = lazy(pages.importHistory);
 const SettingsPage = lazy(pages.settings);
+const UpdatesPage = lazy(pages.updates);
 const NotFound = lazy(pages.notFound);
 
-/** Signed-out visitors see the landing page at "/" and are sent there from anywhere else. */
+/** Signed-out visitors see the landing page at "/", can update the app, and are sent to "/" from anywhere else. */
 function RequireSession({ children }: { children: ReactNode }) {
 	const status = useAuth((s) => s.status);
 	const location = useLocation();
 	if (status === "signed-out" || status === "signing-in") {
+		if (location.pathname === "/updates") return <UpdatesPage />;
 		return location.pathname === "/" ? <Landing /> : <Navigate to="/" replace />;
 	}
 	return <>{children}</>;
 }
 
+/** Looks for new versions of the desktop app, signed in or not: a new version may be what fixes signing in. */
+function UpdateChecks() {
+	const navigate = useNavigate();
+	const open = useEffectEvent(() => void navigate("/updates"));
+	useEffect(() => checkForUpdatesLater(() => open()), []);
+	return null;
+}
+
 const router = (
 	<BrowserRouter>
+		<UpdateChecks />
 		<RouteErrorBoundary fullScreen>
 			<Routes>
 				<Route path="/callback" element={<Callback />} />
@@ -91,6 +103,7 @@ const router = (
 						<Route path="lyrics" element={<LyricsPage />} />
 						<Route path="import" element={<ImportPage />} />
 						<Route path="settings" element={<SettingsPage />} />
+						<Route path="updates" element={<UpdatesPage />} />
 						<Route path="*" element={<NotFound />} />
 					</Route>
 				</Route>
