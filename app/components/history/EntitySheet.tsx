@@ -191,7 +191,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 					<span className="font-semibold">{entry.rangeLabel ?? "In this period"}:</span>{" "}
 					{pluralize(inRange.streams, "stream")} · {formatListening(inRange.ms)}
 				</p>
-			) : entry.range ? (
+			) : entry.range?.from !== undefined || entry.range?.to !== undefined ? (
 				<p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-muted">
 					<span className="font-semibold text-fg">{entry.rangeLabel ?? "In this period"}:</span> not played. The figures below are for all time.
 				</p>

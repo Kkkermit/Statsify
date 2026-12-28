@@ -61,6 +61,14 @@ describe("<EntitySheet />", () => {
 		);
 	});
 
+	it("doesn't say a song wasn't played when opened from all time, a period without bounds", async () => {
+		const song = sortEntities(entityRows(ds, "track"), "streams")[0];
+		renderWithProviders(<EntitySheet />);
+		act(() => openEntity({ ref: song.ref, range: {}, rangeLabel: "All time" }));
+		expect(await screen.findByRole("region", { name: "All-time stats" })).toBeInTheDocument();
+		expect(screen.queryByText(/not played/)).toBeNull();
+	});
+
 	it("leaves focus to the dialog when it first opens", async () => {
 		const artist = sortEntities(entityRows(ds, "artist"), "streams")[0];
 		renderWithProviders(<EntitySheet />);
