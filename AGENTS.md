@@ -107,7 +107,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
 | `updates/`    | New versions of the desktop app: when to check, what is offered (`offer.ts`, the small part start-up holds), downloading and installing (`updates.ts`), checking the shell's answer (`release.ts`) |
-| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log and its masking (`redact`), checks for untrusted values (`validate`), safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
+| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log and its masking (`redact`), checks for untrusted values (`validate`), safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), IndexedDB connections (`database`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Updates, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
 | `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `accountData/` (choosing what to keep of an export, and what was kept), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
@@ -1034,8 +1034,8 @@ installed until the user says so.
   opening `/updates` checks too, while no newer version is known. A failed check is said on that page
   only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and by the top
   bar's link until it's installed or skipped.
-- **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
-  the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
+- **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), and
+  doesn't update while an import still runs. Then the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
   replaces the AppImage itself (`replace_appimage`), since Tauri's updater moves the old one away before
   it writes the new one. Cancel counts at any moment before that, also before the
   shell has started the download. `/updates` opens signed out too, since a new version may be what
@@ -1226,7 +1226,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   version, so going back to one would reset it (`lib/storeVersions.test.ts` pins them). Change
   shapes compatibly instead (the store's `merge` validates every field), and give every store
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
-  in `lib/olderVersions.testdata.ts`. IndexedDB:
+  in `lib/olderVersions.testdata.ts`. IndexedDB, opened through `database()` (`lib/database.ts`),
+  which opens it again after the browser closed it:
   `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device),
   `ss.releases` (New releases), `ss.account-data` (what was kept of a data export).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
@@ -1502,8 +1503,8 @@ modules that need context are welcome.
     `restartAfter` changes storage from a page of the same origin that runs no app code, as a real
     restart would (a page still running writes back as it unloads).
   - `updates.spec.ts`: new versions on the fake desktop (`release`, `endDownload`): offered once, the
-    download cancelled, refused or cut short, saving before installing, skipped versions, copies that
-    can't replace themselves, signed out, the check's timing, and none of it in the demo or on the web.
+    download cancelled, refused or cut short, saving before installing, an import still running, skipped
+    versions, copies that can't replace themselves, signed out, the check's timing, and none of it in the demo or on the web.
   - `lyrics.spec.ts`, `fullscreen.spec.ts`, `streams.spec.ts`, `devlog.spec.ts`: lyrics in time with the
     song and every lyrics state; the full-screen player, its views' code and the album colours behind the
     app; Streams' ranges and its database round trip; the right-click menu and the developer log.

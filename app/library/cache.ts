@@ -4,6 +4,7 @@
  * a time. Best-effort: without storage, or with a malformed list (which is dropped), lists load from Spotify.
  */
 import { openDB, type IDBPDatabase } from "idb";
+import { database } from "../lib/database";
 import { isStorageFull } from "../lib/storage";
 import type { Playlist, PlaylistItem } from "../spotify/types";
 import { LIBRARY_DB } from "./keptLists";
@@ -50,31 +51,10 @@ interface ListRecord {
 
 type Key = [account: string, list: ListId];
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
+const { open: db, close } = database(LIBRARY_DB, { [LISTS]: undefined, [INDEX]: undefined });
 /** The account `claim` has made the only one with lists stored. */
 let owner: string | null = null;
 let queue: Promise<unknown> = Promise.resolve();
-
-function db(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(LIBRARY_DB, 1, {
-		upgrade(d) {
-			if (!d.objectStoreNames.contains(LISTS)) d.createObjectStore(LISTS);
-			if (!d.objectStoreNames.contains(INDEX)) d.createObjectStore(INDEX);
-		},
-		// A newer version of the app opened in another tab needs this connection closed to upgrade.
-		blocking() {
-			void dbPromise?.then((d) => d.close());
-			dbPromise = null;
-		},
-		terminated() {
-			dbPromise = null;
-		},
-	}).catch((err: unknown) => {
-		dbPromise = null;
-		throw err;
-	});
-	return dbPromise;
-}
 
 /** One write at a time: `updateList` reads a list before writing it. */
 function serially<T>(task: () => Promise<T>): Promise<T> {
@@ -354,8 +334,6 @@ export function clearLibraryCache(): Promise<void> {
 /** For tests: the next use opens the database afresh, as a new page would. */
 export async function closeLibraryCacheForTests(): Promise<void> {
 	await queue;
-	const open = dbPromise;
-	dbPromise = null;
 	owner = null;
-	(await open?.catch(() => null))?.close();
+	await close();
 }
