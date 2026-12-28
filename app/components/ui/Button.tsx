@@ -6,7 +6,7 @@ type Variant = "primary" | "ghost" | "outline" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-	"inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap select-none rounded-full transition-[background-color,color,border-color,transform,box-shadow] duration-200 ease-out active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100";
+	"inline-flex items-center justify-center gap-2 font-semibold select-none rounded-full transition-[background-color,color,border-color,transform,box-shadow] duration-200 ease-out active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100";
 
 const variants: Record<Variant, string> = {
 	primary: "bg-accent text-accent-ink hover:bg-accent-hover hover:shadow-glow",
@@ -16,23 +16,33 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-	sm: "h-9 px-4 text-sm",
-	md: "h-11 px-5 text-sm",
-	lg: "h-13 px-7 text-base",
+	sm: "px-4 text-sm",
+	md: "px-5 text-sm",
+	lg: "px-7 text-base",
 };
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+const oneLine: Record<Size, string> = { sm: "h-9", md: "h-11", lg: "h-13" };
+const wrapping: Record<Size, string> = { sm: "min-h-9 py-1.5", md: "min-h-11 py-2", lg: "min-h-13 py-2.5" };
+
+interface Look {
 	variant?: Variant;
 	size?: Size;
 	icon?: ReactNode;
+	/** Let a label too long for a small phone take a second line. */
+	wrap?: boolean;
 }
 
+const look = ({ variant = "primary", size = "md", wrap }: Look, className?: string) =>
+	cn(base, variants[variant], sizes[size], wrap ? wrapping[size] : cn("whitespace-nowrap", oneLine[size]), className);
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & Look;
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-	{ variant = "primary", size = "md", icon, className, children, type = "button", ...rest },
+	{ variant, size, icon, wrap, className, children, type = "button", ...rest },
 	ref,
 ) {
 	return (
-		<button ref={ref} type={type} className={cn(base, variants[variant], sizes[size], className)} {...rest}>
+		<button ref={ref} type={type} className={look({ variant, size, wrap }, className)} {...rest}>
 			{icon}
 			{children}
 		</button>
@@ -40,15 +50,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 export function ButtonLink({
-	variant = "primary",
-	size = "md",
+	variant,
+	size,
 	icon,
+	wrap,
 	className,
 	children,
 	...rest
-}: ComponentProps<typeof Link> & { variant?: Variant; size?: Size; icon?: ReactNode }) {
+}: ComponentProps<typeof Link> & Look) {
 	return (
-		<Link className={cn(base, variants[variant], sizes[size], className)} {...rest}>
+		<Link className={look({ variant, size, wrap }, className)} {...rest}>
 			{icon}
 			{children}
 		</Link>

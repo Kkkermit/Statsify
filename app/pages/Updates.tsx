@@ -50,6 +50,7 @@ function DownloadButton({
 	return (
 		<Button
 			variant={primary ? "primary" : "outline"}
+			wrap
 			icon={<ExternalLink aria-hidden className="size-4" />}
 			onClick={() => void openExternal(releaseUrl(version))}
 		>
@@ -92,6 +93,7 @@ function GetUpdate({ release }: { release: AppRelease }) {
 			<div className="flex flex-wrap gap-2">
 				{method === "install" ? (
 					<Button
+						wrap
 						icon={<ArrowDownToLine aria-hidden className="size-4" />}
 						disabled={busy !== null}
 						onClick={() => void installUpdate()}
@@ -139,7 +141,8 @@ function Notes({ release }: { release: AppRelease }) {
 				<Button
 					variant="ghost"
 					size="sm"
-					className="-ml-4"
+					wrap
+					className="-ml-4 text-left"
 					icon={<ExternalLink aria-hidden className="size-4" />}
 					onClick={() => void openExternal(releaseUrl(release.version))}
 				>
@@ -230,6 +233,7 @@ function WebUpdates() {
 			/>
 			<Button
 				variant="outline"
+				wrap
 				icon={<ExternalLink aria-hidden className="size-4" />}
 				onClick={() => void openExternal(`${REPO_URL}/releases/latest`)}
 			>

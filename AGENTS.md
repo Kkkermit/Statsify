@@ -1266,6 +1266,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   and pushes the page sideways on phones. Short windows count too: the `short:` variant (480 px high
   or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px, and sheets and menus
   never grow past the window (they scroll inside).
+- A button whose label may be longer than a 320 px phone is wide takes `wrap` (`Button`, `ButtonLink`), and
+  grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
   the page's edges at every width; keep them in step.

@@ -101,7 +101,7 @@ export default function Setup() {
 					Open the Spotify Developer Dashboard, sign in with your Spotify account and choose <strong className="text-fg">Create app</strong>. Any name works, for example “My Stats”. The account that creates it needs{" "}
 					<strong className="text-fg">Spotify Premium</strong>; if yours doesn't have it, someone with Premium can create the app and add you in step 3.
 					<div className="mt-3">
-						<Button variant="outline" size="sm" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SPOTIFY_DASHBOARD_URL)}>
+						<Button variant="outline" size="sm" wrap icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SPOTIFY_DASHBOARD_URL)}>
 							Open the dashboard
 						</Button>
 					</div>
