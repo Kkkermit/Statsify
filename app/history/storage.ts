@@ -1,10 +1,6 @@
 /**
- * Where listening history is kept.
- *
- * - Desktop app: a SQLite database file in the app's data folder (see docs/DATABASE.md),
- *   written incrementally. History saved by earlier versions in the WebView's IndexedDB is
- *   moved into it the first time an account loads.
- * - Browser build, and demo mode everywhere: IndexedDB, one record per account.
+ * Where listening history is kept: IndexedDB, one record per account, in the browser and for the demo;
+ * the SQLite database (`sqlite.ts`) on the desktop.
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { IS_DESKTOP } from "../lib/env";
@@ -44,15 +40,10 @@ async function idbDelete(owner: string): Promise<void> {
 	await (await db()).delete(STORE, owner);
 }
 
-/** The desktop database holds real accounts; the demo's generated history stays in IndexedDB. */
 const usesDatabase = (owner: string) => IS_DESKTOP && owner !== "demo";
 
 let sqliteCode: Promise<typeof Sqlite> | null = null;
-/**
- * The desktop database's code (`sqlite.ts`, and the diffs its saves send): only the desktop app's
- * own accounts use it, so the browser build and the demo never fetch it. Loaded once; a failed
- * load is tried again next time.
- */
+/** Loaded on first use, so the browser build and the demo never fetch it. */
 function sqlite(): Promise<typeof Sqlite> {
 	return (sqliteCode ??= import("./sqlite").catch((err: unknown) => {
 		sqliteCode = null;
@@ -60,18 +51,15 @@ function sqlite(): Promise<typeof Sqlite> {
 	}));
 }
 
-/**
- * Load `owner`'s history, or null if there is none. Throws if storage can't be read, so the
- * caller doesn't mistake "unreadable" for "empty" and overwrite real history.
- */
+/** Null when there is none. Throws when storage can't be read: taken for empty, it would be overwritten. */
 export async function loadDataset(owner: string): Promise<Dataset | null> {
-	// The demo's history is generated, so an unreadable one is simply made again.
+	// The demo's can be generated again.
 	if (owner === "demo") return idbLoad(owner).catch(() => null);
 	if (!usesDatabase(owner)) return idbLoad(owner);
 	const database = await sqlite();
 	const stored = await database.sqliteLoad(owner);
 	if (stored) return stored;
-	// First run with the database: bring over history saved by an earlier version, if readable.
+	// Desktop versions before the database kept history in IndexedDB.
 	const legacy = await idbLoad(owner).catch(() => null);
 	if (legacy && isValidDataset(legacy) && legacy.owner === owner) {
 		await database.sqliteSave(legacy, null);
@@ -81,10 +69,7 @@ export async function loadDataset(owner: string): Promise<Dataset | null> {
 	return null;
 }
 
-/**
- * Another tab saved (or erased) this account's history after it was read here, or on the desktop,
- * the database no longer holds the history a save was computed from.
- */
+/** Storage no longer holds the history a save was computed from: another tab changed it, or on the desktop the file. */
 export class HistoryChangedError extends Error {
 	constructor() {
 		super("Listening history was changed in another tab.");
@@ -92,20 +77,16 @@ export class HistoryChangedError extends Error {
 	}
 }
 
-/**
- * Tells the app's other browser tabs that an account's history was saved or erased here (they each
- * keep it in memory). Never on the desktop, which has one window.
- */
+/** Tells the app's other browser tabs whose history changed. */
 const tabs = !IS_DESKTOP && typeof BroadcastChannel === "function" ? new BroadcastChannel("ss.history") : null;
 
-/** Call `changed` when another tab has saved or erased `owner`'s history. */
 export function onHistoryChangedElsewhere(changed: (owner: string) => void): void {
 	tabs?.addEventListener("message", (event: MessageEvent<unknown>) => {
 		if (typeof event.data === "string") changed(event.data);
 	});
 }
 
-/** Whether `stored` is still the history `prev` was read from (an unreadable record is fair game). */
+/** Whether `stored` is still the history `prev` was read from. A damaged record may be overwritten. */
 function unchangedSince(stored: unknown, prev: Dataset | null): boolean {
 	if (stored === undefined || stored === null) return prev === null;
 	if (!isValidDataset(stored)) return true;
@@ -113,10 +94,8 @@ function unchangedSince(stored: unknown, prev: Dataset | null): boolean {
 }
 
 /**
- * Save `next`. `prev` is what storage held before (null if nothing), for incremental writes.
- * In the browser every tab of the app keeps the whole history in memory and writes all of it, so
- * the write is refused (HistoryChangedError) if storage no longer holds `prev`: otherwise a tab
- * opened before an import would put back the history from before it on its next sync.
+ * Saves `next`, computed from `prev` (null when storage held nothing). Throws HistoryChangedError if
+ * storage no longer holds `prev`: a tab opened before an import would otherwise undo it at its next sync.
  */
 export async function saveDataset(next: Dataset, prev: Dataset | null = null): Promise<void> {
 	if (usesDatabase(next.owner)) {
@@ -148,13 +127,13 @@ export async function deleteDataset(owner: string): Promise<void> {
 	}
 }
 
-/** Where the history lives and how big it is (desktop only). */
+/** Null in the browser. */
 export async function storageInfo(): Promise<StorageInfo | null> {
 	if (!IS_DESKTOP) return null;
 	return sqlite().then((database) => database.sqliteInfo()).catch(() => null);
 }
 
-/** Rough on-disk size, shown on the Import page. */
+/** Rough size in storage. */
 export function datasetBytes(ds: Dataset): number {
 	const strings =
 		ds.tracks.reduce((n, t) => n + t.n.length + (t.u?.length ?? 0) + (t.i?.length ?? 0) + 12, 0) +

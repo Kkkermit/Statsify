@@ -1,14 +1,9 @@
 /**
- * Parsers for Spotify's "Download your data" exports.
- *
- * - Extended streaming history (Streaming_History_Audio_*.json): lifetime, per play, with
- *   skips/shuffle/platform/country.
- * - Account data (StreamingHistory_music_*.json / StreamingHistory*.json, _podcast_, _audiobook_):
- *   last ~year, minute precision, no URIs.
- * - Video history (Streaming_History_Video_*.json): video podcasts.
- * Podcast and audiobook plays are logged per show, apart from music, so they never skew music
- * stats. What else Account data holds (library, playlists, searches...) is for
- * `accountData/reader.ts`, in the same pass over the files (`import.worker.ts`).
+ * The plays in Spotify's data exports:
+ * - Extended streaming history (Streaming_History_Audio_*.json, and _Video_ for video podcasts): a
+ *   lifetime, with skips, shuffle, device and country.
+ * - Account data (StreamingHistory_music_*.json, _podcast_, _audiobook_): the last year, to the minute,
+ *   without links or albums. `accountData/reader.ts` reads what else it holds.
  */
 import { FLAG, UNKNOWN_ALBUM, UNKNOWN_ARTIST, type SourceInfo, type SourceKind } from "./dataset";
 import type { DatasetBuilder } from "./datasetBuilder";
@@ -34,7 +29,7 @@ export function normalizePlatform(raw: unknown): string | null {
 	return "Other";
 }
 
-export type ExportKind = "extended" | "account" | "unknown";
+type ExportKind = "extended" | "account" | "unknown";
 
 export function detectKind(records: unknown): ExportKind {
 	if (!Array.isArray(records) || records.length === 0) return "unknown";
@@ -45,7 +40,7 @@ export function detectKind(records: unknown): ExportKind {
 	return "unknown";
 }
 
-/** Account-data timestamps are "YYYY-MM-DD HH:mm" in UTC. */
+/** Account data's times are "YYYY-MM-DD HH:mm" in UTC. */
 export function parseAccountTime(s: string): number {
 	return Date.parse(`${s.replace(" ", "T")}:00Z`);
 }
@@ -54,9 +49,9 @@ export interface FileResult {
 	name: string;
 	kind: ExportKind;
 	added: number;
-	/** Already in the history (including plays this file upgraded). */
+	/** Already in the history, `upgraded` included. */
 	duplicates: number;
-	/** Synced or Account data plays replaced by this file's more detailed copy of the same listen. */
+	/** Replaced a synced or Account data copy, which said less. */
 	upgraded: number;
 	podcasts: number;
 	ignored: number;
@@ -71,7 +66,7 @@ const str = (v: unknown): string | null => (typeof v === "string" && v.length > 
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{22}$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
-/** An extended-history record: a song play, or a podcast or audiobook play logged per show. */
+/** A record of the extended history: a play of a song, podcast or audiobook. */
 function ingestExtended(r: Raw, builder: DatasetBuilder, result: FileResult): void {
 	const ms = typeof r.ms_played === "number" ? r.ms_played : 0;
 	const ts = Date.parse(str(r.ts) ?? "");
@@ -106,8 +101,8 @@ function ingestExtended(r: Raw, builder: DatasetBuilder, result: FileResult): vo
 }
 
 /**
- * How many records just like this one came before it in its file. Account data is to the minute, so
- * a song under a minute on repeat is the same record twice. Never more than fit in that minute.
+ * Counts the records just like this one before it in its file (`RawPlay.repeat`): to the minute, a
+ * song under a minute on repeat is the same record twice. Never more than fit in that minute.
  */
 function repeatCounter(): (end: string, song: string, ms: number) => number {
 	let minute = "";
@@ -122,11 +117,11 @@ function repeatCounter(): (end: string, song: string, ms: number) => number {
 	};
 }
 
-/** An account-data record: a song play (no album, URI or device), or a podcast or audiobook play. */
+/** A record of Account data: a play of a song, podcast or audiobook. */
 function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult, repeats: ReturnType<typeof repeatCounter>, audiobooks: boolean): void {
 	const ms = typeof r.msPlayed === "number" ? r.msPlayed : 0;
 	const end = str(r.endTime);
-	// Spotify doesn't say what an audiobook's keys are: these are the ones its other files use.
+	// Spotify doesn't document an audiobook's keys: these are the ones its other files use.
 	const book = str(r.audiobookName) ?? str(r.audiobookTitle) ?? str(r.audiobook_title) ?? str(r.bookName) ?? str(r.bookTitle);
 	if (book || audiobooks) {
 		const title = book ?? str(r.podcastName) ?? str(r.title) ?? str(r.name);
@@ -172,19 +167,18 @@ export function ingestRecords(name: string, records: unknown, builder: DatasetBu
 	result.upgraded = builder.replaced - before.replaced;
 	result.added = builder.added - before.added - result.upgraded;
 	result.duplicates = builder.duplicates - before.dup + result.upgraded + (builder.podcastDuplicates - before.podDup);
-	// Plays the builder refused (no usable time or name) are ignored too.
 	result.ignored += builder.rejected - before.rejected;
 	return result;
 }
 
-/** One source per export kind in an import, counting every play it now provides. */
+/** What an import adds to `Dataset.sources`: one per kind of export, counting every play it now provides. */
 export function importSources(results: FileResult[], importedAt: number): SourceInfo[] {
 	const plays = new Map<"extended" | "account", number>();
 	for (const r of results) if (r.kind !== "unknown") plays.set(r.kind, (plays.get(r.kind) ?? 0) + r.added + r.upgraded);
 	return [...plays].map(([kind, n]) => ({ kind, label: kindLabel(kind), plays: n, importedAt }));
 }
 
-/** One entry per kind of source, for display: an export imported again adds to it, dated by the latest import. */
+/** One entry per kind of source, dated by the latest import. */
 export function sourceSummary(sources: SourceInfo[]): SourceInfo[] {
 	const byKind = new Map<SourceInfo["kind"], SourceInfo>();
 	for (const s of sources) {
@@ -194,10 +188,10 @@ export function sourceSummary(sources: SourceInfo[]): SourceInfo[] {
 	return [...byKind.values()];
 }
 
-/** A file's name without the folders a zip keeps it in. */
+/** Without the folders a zip keeps the file in. */
 export const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
-/** Which files inside an export hold plays. */
+/** Whether a file holds plays, by its name. */
 export function isHistoryFile(name: string): boolean {
 	const base = baseName(name);
 	if (!base.toLowerCase().endsWith(".json")) return false;

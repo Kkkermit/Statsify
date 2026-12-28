@@ -1,8 +1,4 @@
-/**
- * Synthetic ~3-year listening history over the fictional demo catalogue, with realistic
- * daily rhythms, sessions, skips, shuffle, devices and changing tastes, so every insight
- * in demo mode has something to show.
- */
+/** Three made-up years of listening to the demo's catalogue, varied enough for every insight to show something. */
 import { demoCatalog, mulberry32 } from "../spotify/demo/data";
 import { emptyDataset, FLAG, type Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
@@ -42,7 +38,7 @@ export function generateDemoDataset(now = Date.now()): Dataset {
 	const builder = new DatasetBuilder(emptyDataset("demo"));
 	const tracks = cat.tracks;
 
-	// Four "eras" with different favourite artists, so tastes visibly drift over time.
+	// Four eras with different favourite artists, so tastes drift over time.
 	const eras = [0, 1, 2, 3].map((era) => {
 		const r = mulberry32(100 + era);
 		const artistBoost = new Map<string, number>();
@@ -77,7 +73,6 @@ export function generateDemoDataset(now = Date.now()): Dataset {
 	start.setHours(0, 0, 0, 0);
 	const hourTable: [number, number][] = HOUR_WEIGHTS.map((w, h) => [h, w]);
 
-	// Up to and including today (plays after `now` are cut below), so the newest periods always have plays.
 	for (let d = 0; d <= days; d++) {
 		const dayStart = start.getTime() + d * DAY;
 		if (dayStart > now) break;
@@ -85,8 +80,7 @@ export function generateDemoDataset(now = Date.now()): Dataset {
 		const weekend = date.getDay() === 0 || date.getDay() === 6;
 		const season = 1 + 0.25 * Math.sin((date.getMonth() / 12) * Math.PI * 2);
 		const growth = 0.7 + (d / days) * 0.6;
-		// Podcasts on some weekday mornings and an audiobook at night, from their own random
-		// stream so they don't change the generated music.
+		// Podcasts on some weekday mornings and an audiobook at night, from random numbers of their own.
 		if (!weekend && prng() < 0.4) {
 			const show = PODCASTS[Math.floor(prng() * PODCASTS.length)];
 			const ms = Math.floor((18 + prng() * 30) * 60_000);
@@ -98,7 +92,7 @@ export function generateDemoDataset(now = Date.now()): Dataset {
 			const end = dayStart + (22 + prng()) * 3_600_000;
 			if (end <= now) builder.addPodcast(ms, end, "The Quiet Orchard", "audiobook");
 		}
-		// A few days without music, but never the last two: "Last 24 hours" must never be empty.
+		// A few days have no music, but never the last two, so "Last 24 hours" always has plays.
 		if (rng() < 0.06 && d < days - 1) continue;
 		const era = Math.min(3, Math.floor((d / days) * 4));
 		const sessions = 1 + Math.floor(rng() * (weekend ? 4 : 3));

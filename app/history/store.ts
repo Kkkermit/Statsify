@@ -1,12 +1,6 @@
 /**
- * The active listening-history dataset for the signed-in account (or the demo).
- *
- * Concurrency rules (imports, syncs and deletes can overlap with sign-out/account switches):
- * - `load()` returns the in-flight load, so callers never mistake "still loading" for "empty".
- * - Every write goes through `mutate()`, which runs writes one at a time, applies them to the
- *   dataset as it is when the write starts, and refuses to commit if the session changed. If
- *   another tab saved the history meanwhile, the write starts again from what that tab saved.
- * - `reset()` (session change) bumps an epoch and stops a running import.
+ * The listening history of the signed-in account (or the demo). Imports, syncs and deletes can overlap
+ * each other, a sign-out and other tabs, so every write goes through `mutate()`.
  */
 import { create } from "zustand";
 import type { FoundData } from "../accountData/types";
@@ -22,15 +16,12 @@ interface HistoryStore {
 	owner: string | null;
 	dataset: Dataset | null;
 	status: Status;
-	/** When the load in progress started (`Date.now()`), for "taking longer than usual". */
+	/** When the load in progress started. */
 	loadingSince: number | null;
-	/**
-	 * Set when history storage couldn't be read at all (e.g. the database file is locked).
-	 * Writes are refused until a retry succeeds, so real history is never overwritten.
-	 */
+	/** Why storage couldn't be read. Writes are refused meanwhile, so real history is never overwritten. */
 	storageError: string | null;
+	/** Returns the load in flight, if there is one. */
 	load: (owner: string) => Promise<void>;
-	/** Try loading again after a storage error. */
 	retry: () => Promise<void>;
 	clear: () => Promise<void>;
 	reset: () => void;
@@ -39,10 +30,9 @@ interface HistoryStore {
 let epoch = 0;
 let loading: { owner: string; epoch: number; promise: Promise<void> } | null = null;
 let writes: Promise<unknown> = Promise.resolve();
-/** The import in progress, until its plays are being saved: aborting it stops it, with the reason to tell. */
+/** Aborts the import in progress, with the reason to show. Null once its plays are being saved. */
 let activeImport: AbortController | null = null;
 
-/** What an import says when it was cancelled. */
 export const IMPORT_CANCELLED = "Import cancelled.";
 
 export class StaleSessionError extends Error {
@@ -68,10 +58,9 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 			let ds: Dataset | null = null;
 			try {
 				const stored = await loadDataset(owner);
-				// A damaged one counts as none: the next save takes its place.
+				// A damaged history counts as none: the next save takes its place.
 				if (stored && isValidDataset(stored) && stored.owner === owner) ds = stored;
 				if (!ds && owner === "demo") {
-					// Fetched only now: with no connection by then it fails, as storage that can't be read does.
 					const { generateDemoDataset } = await import("./demo");
 					ds = generateDemoDataset();
 					await saveDataset(ds).catch(() => undefined);
@@ -124,9 +113,9 @@ export function historySession(): number {
 }
 
 /**
- * Apply a change to `owner`'s dataset. `fn` receives the latest dataset and returns the new
- * one (or null for "no change"). Throws StaleSessionError if the session changed since
- * `session` (capture it before any slow work), or if another account is active.
+ * Changes `owner`'s history: `fn` gets the latest one and returns the new one, or null for no change.
+ * Writes run one at a time, and `fn` runs again if another tab saved meanwhile. Throws
+ * StaleSessionError once the session is no longer `session` (`historySession()` before any slow work).
  */
 export function mutate(
 	owner: string,
@@ -152,7 +141,6 @@ export function mutate(
 				await saveDataset(next, base);
 			} catch (err) {
 				if (!(err instanceof HistoryChangedError) || attempt >= 3) throw err;
-				// Another tab saved this history meanwhile: show that, and make the change on top of it.
 				const stored = await loadDataset(owner);
 				base = stored && isValidDataset(stored) && stored.owner === owner ? stored : null;
 				if (epoch !== myEpoch || useHistory.getState().owner !== owner) throw new StaleSessionError();
@@ -165,8 +153,7 @@ export function mutate(
 	});
 }
 
-// Another tab saved or erased the history on screen here (an import, usually): show what it holds now,
-// in turn with this tab's own writes. A save made meanwhile from the old one is refused and made again.
+// In turn with this tab's own writes.
 onHistoryChangedElsewhere((owner) => {
 	void enqueue(async () => {
 		const session = epoch;
@@ -174,7 +161,7 @@ onHistoryChangedElsewhere((owner) => {
 			const s = useHistory.getState();
 			return epoch === session && s.owner === owner && s.status === "ready" && !s.storageError;
 		};
-		// Still opening: what it reads may be from just before that save.
+		// What a load in flight reads may be from just before the other tab's save.
 		await loading?.promise;
 		if (!current()) return;
 		const stored = await loadDataset(owner).catch(() => undefined);
@@ -235,9 +222,8 @@ function stopActiveImport(message: string) {
 }
 
 /**
- * Run an import in a Web Worker and persist the merged dataset. `onSaving` says when every file has
- * been read: from then on the plays are being saved, and there is nothing left to cancel (unless
- * `onProgress` says they are being read again).
+ * Imports files in a Web Worker and saves the merged history. From `onSaving` on there is nothing left
+ * to cancel, unless `onProgress` says the files are being read again.
  */
 export async function importFiles(
 	files: File[],
@@ -251,7 +237,7 @@ export async function importFiles(
 	activeImport = job;
 	const saved = mutate(owner, async (base) => {
 		job.signal.throwIfAborted();
-		// Again on a second reading (another tab saved the history meanwhile), which can be cancelled too.
+		// A second reading (see `mutate`) can be cancelled too.
 		activeImport = job;
 		const out = await runWorker(files, base, onProgress, job.signal);
 		results = out.results;
@@ -260,13 +246,12 @@ export async function importFiles(
 		onSaving?.();
 		return out.dataset;
 	});
-	// Stopped while it still waits its turn (the history opening, a sync being saved): say so now, not then.
+	// Cancelled while it waits its turn, it says so at once.
 	const stopped = new Promise<never>((_, reject) => job.signal.addEventListener("abort", () => reject(job.signal.reason as Error)));
 	const dataset = await Promise.race([saved, stopped]);
 	return { dataset: dataset ?? useHistory.getState().dataset ?? emptyDataset(owner), results, found };
 }
 
-/** Stop a running import (the dataset is left unchanged). */
 export function cancelImport(): void {
 	stopActiveImport(IMPORT_CANCELLED);
 }

@@ -1,6 +1,6 @@
 import { FLAG, rangeIndices, type Dataset } from "./dataset";
 
-/** Neutralise spreadsheet formulas (CSV injection) and quote fields that need it. */
+/** Quoted if need be, and with a leading quote that stops a spreadsheet running it as a formula. */
 function csvField(raw: string): string {
 	const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
 	return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -30,10 +30,7 @@ export function toCsv(ds: Dataset, from?: number, to?: number): string {
 	return lines.join("\n");
 }
 
-/**
- * Download a CSV file. It starts with a byte order mark: Excel on Windows takes a file without one
- * for the PC's old code page and turns "Beyoncé" into "BeyoncÃ©". Other programs skip it.
- */
+/** Starts the file with a byte order mark, without which Excel on Windows reads "Beyoncé" as "BeyoncÃ©". */
 export function downloadCsv(name: string, csv: string): void {
 	downloadText(name, `\ufeff${csv}`, "text/csv;charset=utf-8");
 }

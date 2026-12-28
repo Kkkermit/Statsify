@@ -32,29 +32,26 @@ export interface RawPlay {
 
 const UNKNOWN_ALBUM_KEY = norm(UNKNOWN_ALBUM);
 
-/** Plays outside this window are rejected as corrupt (Spotify launched in 2008). */
+/** Plays before Spotify existed, or in the future, are rejected as corrupt. */
 const MIN_TS = Date.UTC(2006, 0, 1);
 const maxTs = () => Date.now() + 2 * 86_400_000;
 
-/** Numeric (track, minute) key: much cheaper than string keys for 100k+ plays. */
+/** A number: string keys are much slower for this many plays. */
 const key = (track: number, minute: number) => track * 100_000_000 + minute;
 const minuteOf = (ts: number) => Math.floor(ts / 60_000);
 
-/**
- * Two "recently played" entries of one song closer than this are the same play: Spotify lists only
- * plays of 30 s or more, so a genuine repeat ends at least that long after the play before it.
- */
+/** "Recently played" lists only plays of 30 s or more: two of one song that end closer together are one play. */
 const SYNCED_REPEAT_MS = 30_000;
 
-/** One song can't end more often than once a second: past that in three minutes, a file is making plays up. */
+/** More plays of one song than can end in three minutes, a second apart: the file is making them up. */
 const MAX_ENDINGS = 180;
 
-/** The longest a play can say it lasted when looking for its other copies (a corrupt one can say 49 days). */
+/** The longest a play is taken to have lasted when looking for its other copies: a corrupt one can say 49 days. */
 const MAX_LENGTH = 86_400_000;
 
 /**
- * References to plays by (track, minute) key. A song can end more than once in a minute (skipped,
- * then played again), so further ones are chained behind the first, without an array for each play.
+ * References to plays (see `DatasetBuilder.exported`) by track and minute. Several plays of a song can
+ * end in one minute: they are chained behind the first, without an array for each play.
  */
 class PlayIndex {
 	private readonly heads = new Map<number, number>();
@@ -66,7 +63,7 @@ class PlayIndex {
 		this.heads.set(k, ref);
 	}
 
-	/** The first play with this key; `after` gives the ones behind it. */
+	/** The first play with this key: `after` gives the others. */
 	at(k: number): number | undefined {
 		return this.heads.get(k);
 	}
@@ -93,37 +90,30 @@ class PlayIndex {
 }
 
 /**
- * Merges new plays into a dataset without rebuilding it: existing plays stay in their sorted
- * typed arrays and new plays are merge-inserted, so adding 50 synced plays to a 300k-play
- * history is a single linear copy.
- *
- * De-duplication, which must never take a song played again for the play before it (a short song
- * on repeat, a skip and then the whole song):
- * - Plays from the extended history are the same play when the song and the second it ended are,
- *   unless one lasted under a second: a song skipped the moment it started again.
- * - Plays from Account data are when the song, the minute it ended and the time played are: the
- *   minute is all it says. A file that lists such a play twice means two (see `RawPlay.repeat`).
- * - A play from each is the same play when they end within a minute of each other.
- * - Synced ("recently played") plays only have a start/end timestamp and assumed length, so
- *   they match an exported play within the track's duration, but another synced play only within
- *   seconds (SYNCED_REPEAT_MS).
- * - An exported play that matches a synced one replaces it: exports have the real listening
- *   time, skips and device.
- * - Likewise an extended-history play replaces the same play from Account data, which only
- *   knows the song and the minute. Account data usually arrives weeks before the extended
- *   history, so it is often imported first.
+ * Merges plays into a copy of a dataset, leaving out the ones it has. A song played again must never
+ * be taken for the play before it (a short song on repeat, a skip and then the whole song), so two
+ * plays of one song are the same when:
+ * - both are from the extended history and ended in the same second, unless one lasted under a
+ *   second: a song skipped the moment it started again;
+ * - both are from Account data, which only has the minute, and ended in the same one after playing
+ *   as long. A file that lists such a play twice means two (`RawPlay.repeat`);
+ * - one is from each, and they ended within a minute of each other;
+ * - one is synced ("recently played" has a time and no more) and the exported one ended within the
+ *   song's length of it, or the other synced one within SYNCED_REPEAT_MS.
+ * The copy that says more replaces the other: an exported play the synced one, an extended-history
+ * play the one from Account data, which people often import weeks earlier.
  */
 export class DatasetBuilder {
 	private trackIndex = new Map<string, number>();
-	/** Tracks by Spotify link: more than one when a song came under two names (see `sameSong`). */
+	/** Several tracks have one link when a song came under two names (see `sameSong`). */
 	private linkIndex = new Map<string, number[]>();
 	private artistIndex = new Map<string, number>();
 	private albumIndex = new Map<string, number>();
 	private platformIndex = new Map<string, number>();
 	private countryIndex = new Map<string, number>();
-	/** Keys of exported (accurate) plays -> reference (base index >= 0, added index as -(i+1)). */
+	/** References: the index of a play in `base`, or `-(i + 1)` for the added play `i`. */
 	private exported = new PlayIndex();
-	/** Keys of synced (estimated) plays -> reference (base index >= 0, added index as -(i+1)). */
+	/** The synced plays. */
 	private estimated = new PlayIndex();
 	private droppedBase = new Set<number>();
 	private droppedAdded = new Set<number>();
@@ -146,10 +136,7 @@ export class DatasetBuilder {
 	private podcastSeen = new Set<string>();
 	private podcastsChanged = false;
 
-	/**
-	 * @param dedupeFrom only plays at or after this time are indexed for duplicate checks.
-	 * Small incremental merges (recently played) pass a recent cut-off to stay cheap.
-	 */
+	/** Only plays from `dedupeFrom` on are checked for duplicates, which keeps a small merge of new plays cheap. */
 	constructor(base: Dataset, dedupeFrom = Number.NEGATIVE_INFINITY) {
 		this.base = base;
 		this.podcasts = { shows: [...(base.podcasts?.shows ?? [])], plays: [...(base.podcasts?.plays ?? [])] };
@@ -165,7 +152,7 @@ export class DatasetBuilder {
 		};
 		this.podcasts.shows.forEach((s, i) => this.showIndex.set(`${s.k}\u0001${norm(s.n)}`, i));
 		for (const [minute, , show] of this.podcasts.plays) this.podcastSeen.add(`${minute}|${show}`);
-		// Clipped as new names are: a history saved by an earlier version may hold longer ones.
+		// Clipped as new names are: a history an older version saved can hold longer ones.
 		this.ds.artists.forEach((a, i) => this.artistIndex.set(norm(clip(a)), i));
 		this.ds.albums.forEach((a, i) => this.albumIndex.set(norm(clip(a)), i));
 		this.ds.platforms.forEach((p, i) => this.platformIndex.set(p, i));
@@ -193,7 +180,7 @@ export class DatasetBuilder {
 		return idx;
 	}
 
-	/** Like `intern`, for the byte-indexed tables: UNKNOWN when there is no value or no room. */
+	/** For the tables indexed by a byte: UNKNOWN without a value, or without room for it. */
 	private internSmall(map: Map<string, number>, list: string[], value: string | null): number {
 		if (!value) return UNKNOWN;
 		let idx = map.get(value);
@@ -231,7 +218,7 @@ export class DatasetBuilder {
 				known.u = uri;
 				this.link(uri, idx);
 			}
-			// Account data has no albums: a later export (or a synced play) that names it fills it in.
+			// Account data has no albums: whatever names one later fills it in.
 			if (this.ds.albums[known.al] === UNKNOWN_ALBUM && album && norm(album) !== UNKNOWN_ALBUM_KEY) {
 				known.al = this.intern(this.albumIndex, this.ds.albums, album);
 			}
@@ -242,7 +229,7 @@ export class DatasetBuilder {
 		return idx;
 	}
 
-	/** Returns true when the play was stored (new, or an upgrade of a synced or Account data play). */
+	/** False when the play is one the history has, or is corrupt. */
 	add(p: RawPlay): boolean {
 		if (typeof p.track !== "string" || !p.track.trim() || !Number.isFinite(p.ts) || p.ts < MIN_TS || p.ts > maxTs()) {
 			this.rejected++;
@@ -264,9 +251,9 @@ export class DatasetBuilder {
 				return false;
 			}
 		} else {
-			// A device is what an extended-history play has and an Account data play lacks.
+			// Only the extended history gives a device.
 			const detailed = Boolean(p.platform);
-			/** The same play from Account data: one of this length before others, then the closest in time. */
+			/** The same play from Account data: one that lasted as long before others, then the closest in time. */
 			let copy: { k: number; ref: number; sameLength: boolean } | undefined;
 			let compared = 0;
 			let alike = 0;
@@ -280,7 +267,7 @@ export class DatasetBuilder {
 						if (detailed) same = other && this.tsOf(ref) === p.ts && (sameLength || Math.min(this.msOf(ref), ms) >= 1000);
 						else same = other || (d === 0 && sameLength && ++alike > (p.repeat ?? 0));
 						if (same || ++compared > MAX_ENDINGS) {
-							// Counted twice up to 1.3.0 when the two were under different names: put right here.
+							// Versions up to 1.3.0 kept both when a song came under two names: the synced one goes.
 							if (detailed && same) this.dropSynced(this.syncedAt(songs, p.ts));
 							this.duplicates++;
 							return false;
@@ -289,15 +276,14 @@ export class DatasetBuilder {
 					}
 				}
 			}
-			// Already there from Account data: this copy has the rest, so it replaces that one.
 			if (copy) {
 				this.exported.remove(copy.k, copy.ref);
 				this.drop(copy.ref);
 				const account = this.ds.sources.find((x) => x.kind === "account" && x.plays > 0);
 				if (account && copy.ref >= 0) account.plays -= 1;
 			}
-			// That one took its synced play's place when it came. One still there is this play's own only if
-			// it ended with it: a later one may be the song played again after both exports were made.
+			// A copy already took the synced play's place. One still there is this same play only if it ended
+			// with it: otherwise it's the song played again after both exports were made.
 			const synced = copy ? this.syncedAt(songs, p.ts) : this.within(this.estimated, songs, minute, window);
 			this.dropSynced(synced);
 			if (copy || synced) this.replaced++;
@@ -316,9 +302,8 @@ export class DatasetBuilder {
 	}
 
 	/**
-	 * A track, and any others with its Spotify link. They are one song under two names: an export
-	 * gives a compilation's songs the album's artist where the Web API gives their own, and artists
-	 * and songs are renamed between one export and the next.
+	 * A track and any others with its Spotify link, which are one song under two names: exports give a
+	 * compilation's songs the album's artist, the Web API their own, and artists and songs get renamed.
 	 */
 	private sameSong(t: number, uri: string | null): number[] {
 		const link = uri ?? this.ds.tracks[t].u;
@@ -339,7 +324,7 @@ export class DatasetBuilder {
 		return undefined;
 	}
 
-	/** The synced play of `songs` that ended at `ts`, give or take what two reports of one play can differ by. */
+	/** The synced play of `songs` that ended at `ts`, within SYNCED_REPEAT_MS. */
 	private syncedAt(songs: number[], ts: number): { k: number; ref: number } | undefined {
 		for (let d = -1; d <= 1; d++) {
 			for (const song of songs) {
@@ -352,7 +337,6 @@ export class DatasetBuilder {
 		return undefined;
 	}
 
-	/** Leave out a play an exported one replaces (a base index >= 0, or an added one as -(i+1)). */
 	private drop(ref: number): void {
 		if (ref >= 0) this.droppedBase.add(ref);
 		else this.droppedAdded.add(-ref - 1);
@@ -374,15 +358,12 @@ export class DatasetBuilder {
 		return ref >= 0 ? this.base.ms[ref] : this.ms[-ref - 1];
 	}
 
-	/** Whether a stored play came with device details (extended history) rather than from Account data. */
+	/** Whether a stored play is from the extended history, not Account data. */
 	private isDetailed(ref: number): boolean {
 		return ref >= 0 ? this.base.platform[ref] !== UNKNOWN : this.platform[-ref - 1] !== UNKNOWN;
 	}
 
-	/**
-	 * A podcast episode or audiobook chapter. With a time and show it is logged per show and
-	 * de-duplicated (importing the same export twice changes nothing); without, only totals.
-	 */
+	/** A podcast episode or audiobook chapter. Without a time it only counts in the totals. */
 	addPodcast(ms: number, ts?: number, show?: string | null, kind: ShowKind = "podcast"): boolean {
 		const played = Number.isFinite(ms) && ms > 0 ? Math.min(Math.round(ms), 86_400_000) : 0;
 		if (ts !== undefined && Number.isFinite(ts) && ts >= MIN_TS && ts <= maxTs()) {
@@ -414,14 +395,13 @@ export class DatasetBuilder {
 		this.ds.sources.push(source);
 	}
 
-	/** Net plays added (new plays, excluding upgrades of plays already stored). */
+	/** New plays, without those that replaced a copy. */
 	get netAdded(): number {
 		return this.added - this.replaced;
 	}
 
 	finish(): Dataset {
 		const base = this.base;
-		// Once plays are logged per show the log is the whole story; without one, only totals exist.
 		const log = this.podcasts;
 		if (this.podcastsChanged) log.plays.sort((a, b) => a[0] - b[0]);
 		if (log.plays.length) {
