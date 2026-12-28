@@ -1,6 +1,6 @@
 import { Disc3, Mic2, Music2, Play, Shuffle, Tags } from "lucide-react";
 import { useMemo, useRef } from "react";
-import { NavLink, Navigate, useParams } from "react-router";
+import { NavLink, Navigate, useLocation, useParams } from "react-router";
 import { decades, genreBreakdown, rankMovement, topAlbumsFromTracks, trackStats } from "../analytics/topLists";
 import { ChartFrame, ChartFrameSkeleton } from "../components/charts/ChartFrame";
 import { BarList, ColumnChart, Meter, StatTile } from "../components/charts/Charts";
@@ -41,12 +41,14 @@ const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[]
 
 export default function Top() {
 	const { kind } = useParams();
+	const { key } = useLocation();
 	const defaultRange = useSettings((s) => s.defaultRange);
 	const [range, setRange, chosenRange] = useAddressState<DefaultRange>("range", defaultRange, (v) => RANGE_OPTIONS.some((r) => r.value === v));
 	const kindsRef = useRef<HTMLElement>(null);
 	useScrollMore(kindsRef, kind);
 	const current = KINDS.find((k) => k.id === kind);
-	if (!current) return <Navigate to="/top/tracks" replace />;
+	// A redirect goes once: the key makes a second press of the link, before the first has got there, go again.
+	if (!current) return <Navigate key={key} to="/top/tracks" replace />;
 	const allTime = range === "all_time";
 	const rangeLabel = allTime ? "All time" : (TIME_RANGES.find((r) => r.value === range) ?? TIME_RANGES[0]).label;
 
