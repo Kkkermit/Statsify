@@ -837,6 +837,23 @@ describe("playing from the queue", () => {
 			expect(api.next).toHaveBeenCalledTimes(2);
 		});
 
+		it("counts from the song Next goes to while that press is still on its way", async () => {
+			vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
+			await usePlayer.getState().refresh();
+			shownFor(0);
+			const [skip] = heldSkips(1);
+			// Spotify carries the skip out as it answers it.
+			vi.mocked(api.getQueue).mockImplementation(async () => (skipped ? { upcoming: upcoming.slice(1), currentUri: upcoming[0].uri, full: false } : { upcoming, currentUri: track.uri, full: false }));
+			let skipped = false;
+			const next = usePlayer.getState().next();
+			const jump = usePlayer.getState().playFromQueue(upcoming[2], 2);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			skipped = true;
+			skip.resolve();
+			await Promise.all([next, jump]);
+			expect(api.next).toHaveBeenCalledTimes(1 + 2);
+		});
+
 		it("skips to another copy of the song that plays already", async () => {
 			shownFor(10_000);
 			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(1), track], currentUri: track.uri, full: false });

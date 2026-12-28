@@ -142,8 +142,8 @@ const markSkip = () => {
 	pollBeforeSkip = pollSeq;
 };
 const skipUnseen = () => lastAppliedPoll <= pollBeforeSkip;
-/** What a command changes: "toggle" is Play and Pause, "skip" Next and Previous, "list" a song or list played. */
-type CommandKind = "toggle" | "list" | "skip" | "seek" | "shuffle" | "repeat" | "volume" | "queue" | "device";
+/** What a command changes: "toggle" is Play and Pause, "skip" Next and Previous, "jump" a song chosen in Up next, "list" a song or list played. */
+type CommandKind = "toggle" | "list" | "skip" | "jump" | "seek" | "shuffle" | "repeat" | "volume" | "queue" | "device";
 interface Command {
 	kind: CommandKind;
 	/** Its place among all presses. */
@@ -343,7 +343,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 	async function withDevice(action: (deviceId?: string | null) => Promise<unknown>, { command, autostart = false, already }: CommandOptions): Promise<boolean | null> {
 		const gen = generation;
 		// Until a poll shows the new song, the one on show is out of date.
-		const changesSong = command.kind === "skip" || command.kind === "list";
+		const changesSong = ["skip", "jump", "list"].includes(command.kind);
 		const changesPlayer = command.kind !== "queue";
 		if (changesPlayer) lastLocalChange = Date.now();
 		// A change of song is marked as it goes out and again as it lands: a poll answered between
@@ -826,8 +826,9 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const before = get().state;
 			const paused = !before?.isPlaying;
 			const ended = !paused && liveProgress(before) >= (before.item?.durationMs ?? Number.POSITIVE_INFINITY);
-			// With a song on its way into the queue, the list on show is no good to count on.
-			const shown = currentLine().out.some((c) => c.kind === "queue") ? undefined : shownQueue();
+			// With a song on its way into the queue, or a skip that no look has shown yet, the list on show
+			// is no good to count on.
+			const shown = currentLine().out.some((c) => c.kind === "queue") || (skipUnseen() && !jumpedFrom) ? undefined : shownQueue();
 			const takeBack = optimistic({ item: track, isPlaying: true, progressMs: 0, fetchedAt: Date.now() });
 			changeShown(track.uri, (upcoming) => upcoming.slice(nearest(upcoming, track.uri, position) + 1));
 			/** Null: the song has left the queue. */
@@ -844,7 +845,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					// A skip while paused can stay paused, and a song chosen here is to be heard.
 					if (paused && wanted()) await api.play({ deviceId }).catch(unlessPlaying);
 				},
-				{ command: pressed("skip") },
+				{ command: pressed("jump") },
 			).finally(() => {
 				window.clearTimeout(slow);
 				if (jump === mine) jump = null;
