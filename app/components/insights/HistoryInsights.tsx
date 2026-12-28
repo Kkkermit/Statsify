@@ -80,7 +80,7 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 			title: "Your top lists",
 			content: <TopListsSection data={data} periodLabel={preset.label} rankBy={rankBy} onRankBy={setRankBy} shownBy={deferredRankBy} open={open} />,
 		},
-		{ id: "records", title: "Records", content: <RecordsSection records={data.records} /> },
+		{ id: "records", title: "Records", content: <RecordsSection records={data.records} ds={ds} /> },
 		{ id: "habits", title: "Listening habits", content: <HabitsSection data={data} /> },
 		{ id: "discovery", title: "Discovery", content: <DiscoverySection points={data.discovery} /> },
 		{ id: "least-played", title: "Least played & forgotten", content: <LongTailSection periodLabel={preset.label} data={data} ds={ds} open={open} /> },
