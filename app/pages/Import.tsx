@@ -38,8 +38,9 @@ export default function Import() {
 	const error = mine || job.owner === null ? job.error : null;
 	const found = mine && !busy ? job.found : null;
 	const offered = partsOnOffer(found).length > 0;
-	const keptIds = mine ? job.kept : null;
 	const kept = useKeptData();
+	const stillKept = keptParts(kept.data);
+	const keptIds = mine ? (job.kept?.filter((id) => stillKept.includes(id)) ?? []) : [];
 	useEffect(watchImport, []);
 	// How it ended shows under the drop area, which fills a laptop's window: scroll to it, or nothing seems to happen.
 	const outcome = useRef<HTMLDivElement>(null);
@@ -82,7 +83,7 @@ export default function Import() {
 								<h2 id="import-complete" className="flex items-center gap-2 font-bold">
 									<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
 								</h2>
-								<ButtonLink to="/insights" size="sm" variant={offered || keptIds ? "outline" : "primary"}>
+								<ButtonLink to="/insights" size="sm" variant={offered || keptIds.length ? "outline" : "primary"}>
 									See your insights
 								</ButtonLink>
 							</div>
@@ -114,11 +115,11 @@ export default function Import() {
 							title={results ? "Also in your export" : "In your export"}
 							onDecline={() => (outcome.current ?? chooseRef.current)?.focus()}
 						/>
-					) : keptIds ? (
+					) : keptIds.length ? (
 						<ExportKept ids={keptIds} />
 					) : null}
 
-					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={keptParts(kept.data).length > 0} /> : null}
+					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={stillKept.length > 0} /> : null}
 
 					<KeptParts kept={kept} onEmpty={() => chooseRef.current?.focus()} />
 				</div>

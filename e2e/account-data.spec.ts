@@ -94,6 +94,33 @@ test("choose what to keep from an export: a subset, after a reload, removed, bro
 	expect(errors).toEqual([]);
 });
 
+test("a part goes once however it's clicked, and the page no longer says it was kept", async ({ page }) => {
+	const errors = trackErrors(page);
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await importZip(page);
+	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
+	await expect(parts(page)).toHaveCount(9);
+	await kept(page).getByRole("button", { name: "Remove Playlists" }).dblclick({ delay: 30 });
+	await expect(card(page, "Kept 8 parts of your export")).toBeVisible();
+	await expect(page.getByText("Removed Playlists")).toHaveCount(1);
+	// Held down, Enter removes the part it was pressed on, not those that take its place.
+	await kept(page).getByRole("button", { name: "Remove Saved library" }).focus();
+	for (let i = 0; i < 3; i++) await page.keyboard.down("Enter");
+	await page.keyboard.up("Enter");
+	await expect(page.getByText("Removed Saved library")).toHaveCount(1);
+	await expect(kept(page).getByRole("button", { name: "Remove Searches" })).toBeFocused();
+	for (let i = 0; i < 3; i++) await page.keyboard.down("Enter");
+	await page.keyboard.up("Enter");
+	await expect(parts(page)).toHaveCount(6);
+	await expect(card(page, "Kept 6 parts of your export")).not.toContainText("Playlists");
+	await kept(page).getByRole("button", { name: "Remove all" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Remove all" }).click();
+	await expect(kept(page)).toHaveCount(0);
+	await expect(card(page, /^Kept \d/)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test("the demo keeps an export's parts with its sample", async ({ page }) => {
 	const errors = trackErrors(page);
 	await enterDemo(page, "/import");

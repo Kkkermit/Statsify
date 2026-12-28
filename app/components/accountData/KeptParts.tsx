@@ -62,8 +62,11 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 	const buttons = useRef(new Map<PartId, HTMLButtonElement>());
 	const ids = keptParts(data);
 	const { owner } = data;
+	const removing = useRef(new Set<PartId>());
 
 	const remove = async (id: PartId) => {
+		if (removing.current.has(id)) return;
+		removing.current.add(id);
 		const session = currentSession();
 		const at = ids.indexOf(id);
 		try {
@@ -71,6 +74,8 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 		} catch (err) {
 			failed("Couldn't remove it")(err);
 			return;
+		} finally {
+			removing.current.delete(id);
 		}
 		toast(`Removed ${PART_TEXT[id].name}`, {
 			action: {
@@ -118,7 +123,14 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 							size="sm"
 							className="-mr-4 shrink-0"
 							aria-label={`Remove ${PART_TEXT[id].name}`}
-							onClick={() => void remove(id)}
+							// The row after it comes up under the pointer, and takes the focus: the rest of a double-click,
+							// or of a key held down, isn't for that one.
+							onClick={(e) => {
+								if (e.detail <= 1) void remove(id);
+							}}
+							onKeyDown={(e) => {
+								if (e.repeat && e.key === "Enter") e.preventDefault();
+							}}
 						>
 							Remove
 						</Button>
