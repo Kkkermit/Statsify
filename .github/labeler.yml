@@ -1,5 +1,4 @@
-# Labels a pull request by the files it changes (used by .github/workflows/labeler.yml). The
-# release notes group changes by these labels (.github/release.yml).
+# The labels a pull request gets for the files it changes (.github/workflows/labeler.yml).
 desktop:
   - changed-files:
       - any-glob-to-any-file: ["src-tauri/**"]

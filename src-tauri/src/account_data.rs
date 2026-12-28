@@ -1,10 +1,8 @@
-//! The parts of a Spotify data export the user chose to keep (`app/accountData/`), in the
-//! listening-history database: one JSON text per account, which only the UI reads. Here they
-//! outlast the WebView's own storage, as the history does.
+//! What the user chose to keep of a Spotify data export (`app/accountData/`): one JSON text per
+//! account, in the history database.
 //!
-//! The table is made by the first save rather than by a schema version: an older Statsify refuses
-//! a file whose version it doesn't know, but takes no notice of a table it doesn't know. Keeping
-//! and erasing it never touches the history, nor the other way round.
+//! The first save makes the table, rather than a new schema version: an older Statsify refuses a file
+//! whose version it doesn't know, but ignores a table it doesn't know.
 
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::de::IgnoredAny;
@@ -17,8 +15,7 @@ CREATE TABLE IF NOT EXISTS account_data (
     data  TEXT NOT NULL                -- JSON: what was kept of a data export
 );
 "#;
-/// Largest JSON accepted: several times what a very large library, its playlists and years of
-/// searches come to.
+/// Largest JSON accepted: several times what a very large library and years of searches take.
 const MAX_JSON: usize = 64 * 1024 * 1024;
 
 fn has_table(conn: &Connection) -> rusqlite::Result<bool> {
@@ -58,14 +55,13 @@ fn load(conn: &Connection, owner: &str) -> Result<Option<String>, Failure> {
 fn save(conn: &mut Connection, owner: &str, json: &str) -> Result<(), Failure> {
     check_owner(owner)?;
     check_json(json)?;
-    // A part the user removes is gone from the file too: what the old text leaves free is
-    // overwritten, and the log, which still has it, emptied. (Compacting the file as `delete`
-    // does would copy the whole history for every change.)
+    // A part the user removes must leave no trace: secure_delete overwrites the old text, and the
+    // checkpoint empties the log. VACUUM would copy the whole history for every change.
     conn.pragma_update(None, "secure_delete", "ON")?;
     let saved = replace(conn, owner, json);
     let _ = conn.pragma_update(None, "secure_delete", "OFF");
     saved?;
-    // Saved by now, so failing here (another program reading) fails nothing: quitting empties it.
+    // Another program reading the file can stop this. Quitting empties the log then.
     let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
     Ok(())
 }
@@ -87,11 +83,10 @@ fn delete(conn: &Connection, owner: &str) -> Result<(), Failure> {
         return Ok(());
     }
     conn.execute("DELETE FROM account_data WHERE owner = ?1", [owner])?;
-    // As erasing the history does, also when nothing was left to erase: see `history::delete`.
+    // Also when there was nothing to delete, for the reason in `history::delete`.
     Ok(conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?)
 }
 
-/// What is kept for an account, as it was saved; null for nothing.
 #[tauri::command]
 pub async fn account_data_load(
     db: tauri::State<'_, HistoryDb>,

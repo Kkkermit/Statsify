@@ -1,6 +1,4 @@
-# Weekly dependency updates, grouped so each ecosystem opens at most a couple of PRs a week.
-# package.json pins exact versions (.npmrc save-exact), and the workflow actions are pinned to
-# commit SHAs; Dependabot keeps both styles when it updates them.
+# Grouped, so each ecosystem opens at most a couple of pull requests a week.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -15,8 +13,7 @@ updates:
       npm-runtime:
         dependency-type: production
         update-types: [minor, patch]
-    # typescript stays on 6 for ESLint, and Dependabot skips npm aliases, so TypeScript 7
-    # (@typescript/native) is updated by hand: "Two TypeScript versions" in docs/DEVELOPMENT.md.
+    # ESLint needs TypeScript 6 ("Two TypeScript versions" in docs/DEVELOPMENT.md).
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]

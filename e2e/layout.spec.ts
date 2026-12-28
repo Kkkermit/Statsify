@@ -1,17 +1,23 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { box, seedDemo } from "./helpers";
+import {
+	box,
+	customiseBar,
+	ROUTES,
+	seedDemo,
+	settled,
+	sidewaysScroll,
+	startCustomising,
+	trackErrors,
+	visit,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { json } from "./respond";
+
+/** Alignment rules the pages share, measured in pixels. */
 
 /**
- * Alignment rules the pages share, measured in pixels: what a page paints stays inside its
- * gutters, a heading's link lines up with the heading, sections and rows of a kind are spaced
- * and set alike, tiles in a row start level, and no focus ring is cut off.
- */
-
-/**
- * Everything the page paints (text, images, icons, fields, boxes with a fill or border) that
- * reaches past the page's gutters, by more than a pixel. Rows that scroll sideways are left
- * out: they bleed to the screen's edge on purpose and hide the rest.
+ * Everything the page paints that reaches past its gutters by more than a pixel. Rows that scroll sideways
+ * are left out: they bleed to the screen's edge on purpose.
  */
 const pastGutters = (page: Page) =>
 	page
@@ -77,9 +83,8 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 	for (const path of DEMO)
 		test(`demo ${path}`, async ({ page }) => {
 			await seedDemo(page, { motion: "reduced" });
-			await page.goto(path);
-			await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-			await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+			await visit(page, path);
+			await settled(page);
 			await expect.poll(() => pastGutters(page)).toEqual([]);
 		});
 
@@ -93,7 +98,7 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 			await mockSpotify(page, { hostile: true, playlistSizes: [8, 8, 8, 8, 30] });
 			await page.goto(path);
 			await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-			await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+			await settled(page);
 			await expect.poll(() => pastGutters(page)).toEqual([]);
 		});
 
@@ -101,8 +106,7 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 		await mockSpotify(page);
 		const artist = { id: "long", type: "artist", uri: "spotify:artist:long", name: "W".repeat(33), images: [], genres: [] };
 		const track = { id: "t", type: "track", uri: "spotify:track:t", name: "Song", duration_ms: 200_000, artists: [artist], album: { id: "al", name: "Album", images: [], artists: [artist] } };
-		const answer = (path: RegExp, body: unknown) =>
-			page.route(path, (route) => route.fulfill({ json: body, headers: { "access-control-allow-origin": "*" } }));
+		const answer = (path: RegExp, body: unknown) => page.route(path, (route) => json(route, body));
 		await answer(/\/v1\/artists\/long$/, artist);
 		await answer(/\/recently-played/, { items: [{ track, played_at: "2026-01-02T03:04:05.000Z", context: null }], next: null });
 		await page.goto("/artist/long");
@@ -119,7 +123,7 @@ test("on a phone, a See all that wraps under its section's title starts where th
 	const link = section.getByRole("link", { name: "See all" });
 	const [title, linkBox] = await Promise.all([box(section.getByRole("heading", { level: 2 })), box(link)]);
 	expect(linkBox.y).toBeGreaterThan(title.y + title.height);
-	// Its text, not its padding, which only widens the target.
+	// Its padding only widens the target.
 	const text = await link.evaluate((el) => {
 		const range = document.createRange();
 		range.selectNodeContents(el.firstChild!);
@@ -141,7 +145,7 @@ test("on a phone, a playlist's other actions sit in short rows, their icons in l
 	const title = await box(page.getByRole("heading", { level: 1 }));
 	const [statsBox, openBox, icon] = await Promise.all([box(stats), box(open), box(stats.locator("svg"))]);
 	expect(Math.abs(icon.x - title.x)).toBeLessThanOrEqual(1);
-	// Four actions in two rows of buttons no taller than they need to be.
+	// Four actions in two rows.
 	expect(statsBox.height).toBeLessThanOrEqual(36);
 	expect(openBox.y + openBox.height - statsBox.y).toBeLessThanOrEqual(2 * 36 + 8);
 });
@@ -175,11 +179,9 @@ test("the bar for customising Insights stands clear of the summary above it", as
 		await page.goto(path);
 		const above = page.getByRole("region", { name: summary, exact: true });
 		await expect(above).toBeVisible();
-		await page.getByRole("button", { name: "Customise", exact: true }).click();
-		const bar = page.getByRole("region", { name: /^Customising / });
-		await expect(bar).toBeVisible();
+		await startCustomising(page);
 		await page.locator("#main").evaluate((main) => main.scrollTo(0, 0));
-		const [tiles, barBox] = await Promise.all([box(above), box(bar)]);
+		const [tiles, barBox] = await Promise.all([box(above), box(customiseBar(page))]);
 		expect(barBox.y - (tiles.y + tiles.height)).toBeGreaterThanOrEqual(16);
 	}
 });
@@ -187,7 +189,7 @@ test("the bar for customising Insights stands clear of the summary above it", as
 test("the Overview's stand-in for a missing profile picture has its icon in the middle", async ({ page }) => {
 	await mockSpotify(page);
 	await page.route("https://api.spotify.com/v1/me", (route) =>
-		route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { id: "me", display_name: "Test User", images: [] } }),
+		json(route, { id: "me", display_name: "Test User", images: [] }),
 	);
 	await page.goto("/");
 	const picture = page.getByRole("heading", { level: 1, name: /Test$/ }).locator("div:has(> svg)");
@@ -223,9 +225,8 @@ test.describe("settings", () => {
 			box(group.getByText(/^Makes text, artwork and controls bigger or smaller/)),
 			box(group.getByText("Blurs what's behind panels. Uses a little more GPU.")),
 		]);
-		// One line each at this width, so the heights are the line heights.
+		// One line each at this width.
 		expect(hint.height).toBe(description.height);
-		// The explanation sits under the name, above the slider, as it does in every other row.
 		expect(hint.y).toBeLessThan((await box(page.getByRole("slider", { name: "Interface size" }))).y);
 	});
 
@@ -269,14 +270,12 @@ test("on a phone, a chart's explanation takes the card's width, not a column bes
 	]);
 	expect(explanation.y).toBeGreaterThanOrEqual(title.y + title.height);
 	expect(explanation.x + explanation.width).toBeGreaterThan(table.x + table.width - 1);
-	// The button doesn't push the explanation down: it sits on the title's line.
 	expect(Math.abs(table.y + table.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(1);
 });
 
 /**
- * The focused control, if something that scrolls (a row that scrolls sideways, the lyrics, the
- * page itself) clips its focus ring: the ring of the focused element or, where its own would be
- * hidden, of the nearest box around it that draws one.
+ * The focused control, if something that scrolls clips its focus ring: its own, or that of the nearest box
+ * around it that draws one.
  */
 const clippedRing = (page: Page) =>
 	page.evaluate(() => {
@@ -324,8 +323,7 @@ test.describe("focus rings are whole, wherever a control sits", () => {
 		const kinds = page.getByRole("navigation", { name: "Chart type" });
 		await expect(kinds).toBeVisible();
 		expect(await tabThrough(page, 6)).toEqual([]);
-		// Brought into view for the keyboard only: a press on the sliver that shows doesn't slide
-		// the row out from under the pointer.
+		// A press on the sliver that shows doesn't slide the row out from under the pointer.
 		await page.goto("/top/tracks");
 		const link = kinds.getByRole("link", { name: "Genres & eras" });
 		const [row, genres] = await Promise.all([box(kinds), box(link)]);
@@ -352,3 +350,20 @@ test.describe("focus rings are whole, wherever a control sits", () => {
 		expect(await tabThrough(page, 10)).toEqual([]);
 	});
 });
+
+for (const [name, width, height] of [
+	["a 320 px phone or 400 % zoom", 320, 640],
+	["4K", 3840, 2160],
+] as const) {
+	test(`${name}: every page fits without horizontal scrolling`, async ({ page }) => {
+		const errors = trackErrors(page);
+		await page.setViewportSize({ width, height });
+		await seedDemo(page);
+		for (const [path] of ROUTES) {
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			expect(await sidewaysScroll(page), path).toBeLessThanOrEqual(1);
+		}
+		expect(errors).toEqual([]);
+	});
+}

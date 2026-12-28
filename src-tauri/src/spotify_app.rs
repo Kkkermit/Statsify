@@ -1,142 +1,145 @@
-//! Start the Spotify app hidden, so Statsify can play music without Spotify's window.
+//! Start the Spotify app hidden. Statsify is a remote control: music plays in the Spotify app, so the
+//! UI asks for it when Play is pressed and no Spotify device is online.
 //!
-//! Statsify is a remote: music plays in the Spotify app (Spotify Connect). When Play is
-//! pressed and no Spotify device is online, the UI asks for the app to be started in the
-//! background, waits for it to come online and moves playback to it.
-//!
-//! - Windows: the spotify.com installer (`%APPDATA%\Spotify\Spotify.exe`) or the Microsoft
-//!   Store app (its `Spotify.exe` alias in `%LOCALAPPDATA%\Microsoft\WindowsApps`), started
-//!   with `--minimized` (the flag Spotify's own "open at login, minimised" option uses).
+//! - Windows: the spotify.com installer or the Microsoft Store app, with `--minimized` (the flag
+//!   Spotify's own "open at login, minimised" option uses).
 //! - macOS: `open -g -j -a Spotify` (in the background, hidden).
 //! - Linux: `spotify` on the PATH, the Flatpak or the Snap.
 //!
-//! Nothing from the UI reaches the command line: the program and arguments are fixed here.
+//! Nothing from the UI reaches the command line: the programs and arguments are fixed here.
+
+#[cfg(test)]
+mod tests;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+use crate::lock::lock;
 
 /// How to start Spotify on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LaunchPlan {
-    pub program: PathBuf,
-    pub args: Vec<&'static str>,
-    /// Which install was found, for the UI and logs.
-    pub via: &'static str,
+struct LaunchPlan {
+    program: PathBuf,
+    args: Vec<&'static str>,
+    /// Which install was found, for the UI.
+    via: &'static str,
 }
 
-/// Work out how to start Spotify hidden. Pure: the environment and file checks are passed in,
-/// so every platform's rules can be tested anywhere.
-pub fn plan(
-    os: &str,
-    env: &dyn Fn(&str) -> Option<String>,
-    exists: &dyn Fn(&Path) -> bool,
-) -> Option<LaunchPlan> {
-    // Folders from the environment must be absolute for the target OS (checked by hand,
-    // not with the host's `Path::is_absolute`, so every platform's rules test anywhere).
-    let absolute = |v: &str| match os {
-        "windows" => {
-            let b = v.as_bytes();
-            v.starts_with(r"\\")
-                || (b.len() >= 3
-                    && b[0].is_ascii_alphabetic()
-                    && b[1] == b':'
-                    && matches!(b[2], b'\\' | b'/'))
+impl LaunchPlan {
+    fn minimized(program: PathBuf, via: &'static str) -> Self {
+        LaunchPlan {
+            program,
+            args: vec!["--minimized"],
+            via,
         }
-        _ => v.starts_with('/'),
-    };
-    let var = |name: &str| env(name).filter(|v| absolute(v)).map(PathBuf::from);
+    }
+}
+
+type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
+type Exists<'a> = &'a dyn Fn(&Path) -> bool;
+
+/// How to start Spotify hidden on `os`, or None if it isn't installed. The environment and the file
+/// checks are passed in, so every system's rules can be tested on any of them.
+fn plan(os: &str, env: Env, exists: Exists) -> Option<LaunchPlan> {
     match os {
-        "windows" => {
-            let installer = var("APPDATA").map(|d| d.join("Spotify").join("Spotify.exe"));
-            if let Some(p) = installer.filter(|p| exists(p)) {
-                return Some(LaunchPlan {
-                    program: p,
-                    args: vec!["--minimized"],
-                    via: "installer",
-                });
-            }
-            // The Store app: its app execution alias, then the per-package alias (which keeps
-            // working when the user turns the short alias off in Settings).
-            let apps = var("LOCALAPPDATA").map(|d| d.join("Microsoft").join("WindowsApps"));
-            let store = apps.into_iter().flat_map(|d| {
-                [
-                    d.join("Spotify.exe"),
-                    d.join("SpotifyAB.SpotifyMusic_zpdnekdrzrea0")
-                        .join("Spotify.exe"),
-                ]
-            });
-            store.into_iter().find(|p| exists(p)).map(|p| LaunchPlan {
-                program: p,
-                args: vec!["--minimized"],
-                via: "store",
-            })
-        }
-        "macos" => {
-            let system = PathBuf::from("/Applications/Spotify.app");
-            let user = var("HOME").map(|h| h.join("Applications").join("Spotify.app"));
-            let found = exists(&system) || user.as_deref().is_some_and(exists);
-            found.then(|| LaunchPlan {
-                program: PathBuf::from("/usr/bin/open"),
-                args: vec!["-g", "-j", "-a", "Spotify"],
-                via: "app",
-            })
-        }
-        "linux" => {
-            if let Some(path) = env("PATH") {
-                for dir in path.split(':').filter(|d| d.starts_with('/')) {
-                    let candidate = Path::new(dir).join("spotify");
-                    if exists(&candidate) {
-                        return Some(LaunchPlan {
-                            program: candidate,
-                            args: vec!["--minimized"],
-                            via: "path",
-                        });
-                    }
-                }
-            }
-            let mut flatpaks = vec![PathBuf::from(
-                "/var/lib/flatpak/exports/bin/com.spotify.Client",
-            )];
-            if let Some(home) = var("HOME") {
-                flatpaks.push(home.join(".local/share/flatpak/exports/bin/com.spotify.Client"));
-            }
-            if let Some(p) = flatpaks.into_iter().find(|p| exists(p)) {
-                return Some(LaunchPlan {
-                    program: p,
-                    args: vec!["--minimized"],
-                    via: "flatpak",
-                });
-            }
-            let snap = PathBuf::from("/snap/bin/spotify");
-            exists(&snap).then(|| LaunchPlan {
-                program: snap,
-                args: vec!["--minimized"],
-                via: "snap",
-            })
-        }
+        "windows" => plan_windows(env, exists),
+        "macos" => plan_macos(env, exists),
+        "linux" => plan_linux(env, exists),
         _ => None,
     }
 }
 
-/// Start the plan's program detached from Statsify (it keeps running if Statsify closes).
+/// A folder named by an environment variable. A relative one would lead to a program in Statsify's
+/// working folder, so it is ignored. `Path::is_absolute` goes by the host's rules, not by `os`'s.
+fn folder(env: Env, name: &str, is_absolute: fn(&str) -> bool) -> Option<PathBuf> {
+    env(name).filter(|v| is_absolute(v)).map(PathBuf::from)
+}
+
+fn is_absolute_on_windows(path: &str) -> bool {
+    match path.as_bytes() {
+        [b'\\', b'\\', ..] => true,
+        [drive, b':', b'\\' | b'/', ..] => drive.is_ascii_alphabetic(),
+        _ => false,
+    }
+}
+
+fn is_absolute_on_unix(path: &str) -> bool {
+    path.starts_with('/')
+}
+
+fn plan_windows(env: Env, exists: Exists) -> Option<LaunchPlan> {
+    let installer = folder(env, "APPDATA", is_absolute_on_windows)
+        .map(|dir| dir.join("Spotify").join("Spotify.exe"));
+    if let Some(program) = installer.filter(|p| exists(p)) {
+        return Some(LaunchPlan::minimized(program, "installer"));
+    }
+    let apps = folder(env, "LOCALAPPDATA", is_absolute_on_windows)?
+        .join("Microsoft")
+        .join("WindowsApps");
+    // The Store app's alias, then its per-package one, which keeps working when the user turns the
+    // first off in Settings.
+    let package = apps.join("SpotifyAB.SpotifyMusic_zpdnekdrzrea0");
+    [apps.join("Spotify.exe"), package.join("Spotify.exe")]
+        .into_iter()
+        .find(|p| exists(p))
+        .map(|program| LaunchPlan::minimized(program, "store"))
+}
+
+fn plan_macos(env: Env, exists: Exists) -> Option<LaunchPlan> {
+    let user = folder(env, "HOME", is_absolute_on_unix)
+        .map(|home| home.join("Applications").join("Spotify.app"));
+    let installed =
+        exists(Path::new("/Applications/Spotify.app")) || user.as_deref().is_some_and(exists);
+    installed.then(|| LaunchPlan {
+        program: PathBuf::from("/usr/bin/open"),
+        args: vec!["-g", "-j", "-a", "Spotify"],
+        via: "app",
+    })
+}
+
+fn plan_linux(env: Env, exists: Exists) -> Option<LaunchPlan> {
+    let path = env("PATH").unwrap_or_default();
+    let on_path = path
+        .split(':')
+        .filter(|dir| is_absolute_on_unix(dir))
+        .map(|dir| Path::new(dir).join("spotify"))
+        .find(|p| exists(p));
+    if let Some(program) = on_path {
+        return Some(LaunchPlan::minimized(program, "path"));
+    }
+    let user_flatpak = folder(env, "HOME", is_absolute_on_unix)
+        .map(|home| home.join(".local/share/flatpak/exports/bin/com.spotify.Client"));
+    let flatpak = [PathBuf::from(
+        "/var/lib/flatpak/exports/bin/com.spotify.Client",
+    )]
+    .into_iter()
+    .chain(user_flatpak)
+    .find(|p| exists(p));
+    if let Some(program) = flatpak {
+        return Some(LaunchPlan::minimized(program, "flatpak"));
+    }
+    let snap = PathBuf::from("/snap/bin/spotify");
+    exists(&snap).then(|| LaunchPlan::minimized(snap, "snap"))
+}
+
+/// Start the plan's program, which keeps running if Statsify closes.
 fn spawn(plan: &LaunchPlan) -> std::io::Result<()> {
     let mut cmd = Command::new(&plan.program);
     cmd.args(&plan.args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    // Not Statsify's working folder (on Windows that would keep Statsify's install folder
-    // in use for as long as Spotify runs).
+    // Windows keeps a program's working folder in use for as long as it runs, and Statsify's could
+    // be its own install folder.
     if let Some(dir) = plan.program.parent() {
         cmd.current_dir(dir);
     }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        // Its own process group: Ctrl+C or closing the terminal Statsify was started from
-        // doesn't take Spotify down with it.
+        // Its own process group, or Ctrl+C in the terminal Statsify was started from ends it too.
         cmd.process_group(0);
     }
     #[cfg(target_os = "linux")]
@@ -144,36 +147,34 @@ fn spawn(plan: &LaunchPlan) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: no console, not tied to Statsify.
+        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         cmd.creation_flags(0x0000_0008 | 0x0000_0200);
     }
     let mut child = cmd.spawn()?;
     if plan.program == Path::new("/usr/bin/open") {
-        // `open` returns as soon as it has asked Spotify to start: a failure shows at once
-        // instead of the UI waiting for a device that never comes.
+        // `open` returns as soon as it has asked Spotify to start, so a failure can be reported.
         let status = child.wait()?;
         if !status.success() {
             return Err(std::io::Error::other(format!("open exited with {status}")));
         }
         return Ok(());
     }
-    // Reap it when it exits (Spotify itself may run for hours).
+    // Reap it when it exits, or it stays behind as a zombie.
     std::thread::spawn(move || {
         let _ = child.wait();
     });
     Ok(())
 }
 
-/// Is Spotify already running? Then it isn't started again: a second launch can bring its
-/// window to the front (and `open -j` would hide a window the user is looking at). It may just
-/// be signed out or still starting; the UI waits for it either way.
+/// Whether Spotify is running, even if it is signed out or still starting. Starting it again can
+/// bring its window to the front, and `open -j` would hide a window the user is looking at.
 #[cfg(target_os = "linux")]
 fn spotify_running() -> bool {
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return false;
     };
-    // The program actually running, not just the process name: a script called `spotify`
-    // runs as its shell. Only this user's processes can be read, which is what we want.
+    // Compare the program, not the process name: a script called `spotify` runs as its shell. Only
+    // this user's processes can be read.
     entries.flatten().any(|e| {
         e.file_name()
             .to_str()
@@ -197,7 +198,7 @@ fn spotify_running() -> bool {
 #[cfg(windows)]
 fn spotify_running() -> bool {
     use std::os::windows::process::CommandExt;
-    // CREATE_NO_WINDOW: tasklist is a console program; without it a console would flash.
+    // Without it, a console window flashes.
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     // A relative value would run a tasklist.exe from the working folder.
     let root = std::env::var("SystemRoot")
@@ -222,8 +223,8 @@ fn spotify_running() -> bool {
     false
 }
 
-/// The AppImage's GTK hook sets these for Statsify's own bundled GTK; Spotify must get the
-/// desktop's. List variables only lose their entries inside the AppImage.
+/// Remove what the AppImage's GTK hook sets for Statsify's own bundled GTK, or Spotify would load
+/// modules from the AppImage. List variables lose only their entries inside it.
 #[cfg(target_os = "linux")]
 fn strip_appimage_env(cmd: &mut Command) {
     let Some(appdir) =
@@ -263,10 +264,9 @@ fn strip_appimage_env(cmd: &mut Command) {
     }
 }
 
-/// On Linux only an executable file counts (a folder or a plain file named `spotify` on the
-/// PATH is skipped, as a shell would). macOS checks for the Spotify.app folder; on Windows
-/// `exists` also sees Microsoft Store execution aliases (std falls back to the link itself).
-fn installed(p: &Path) -> bool {
+/// On Linux only an executable file counts, as for a shell searching the PATH. On macOS Spotify.app
+/// is a folder, and on Windows the Microsoft Store's aliases are links only `exists` sees.
+fn is_installed(p: &Path) -> bool {
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -276,9 +276,8 @@ fn installed(p: &Path) -> bool {
     p.exists()
 }
 
-/// Start Spotify hidden. Ok(which install, or "running") or Err("not_installed") / Err(reason).
-/// The checks wait on child processes (tasklist, pgrep, open), so they run on a blocking
-/// worker thread, never the main (UI) thread.
+/// Start Spotify hidden. Answers with the install that was started, or "running"; fails with
+/// "not_installed" or a sentence for the UI.
 #[tauri::command]
 pub async fn spotify_launch_hidden() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(launch_hidden)
@@ -286,25 +285,21 @@ pub async fn spotify_launch_hidden() -> Result<String, String> {
         .map_err(|e| format!("Couldn't start Spotify: {e}"))?
 }
 
-/// The installs Statsify started lately, and when. Spotify can take a few seconds to show up
-/// as running (a launcher script, a sandbox), so a request in that time is told it is starting
-/// rather than starting a second copy, which could bring its window up.
+/// The installs Statsify started lately, and when. Behind a launcher script or a sandbox, Spotify
+/// takes a few seconds to show up as running.
 static STARTED: Mutex<Vec<(PathBuf, Instant)>> = Mutex::new(Vec::new());
+/// How long an install that was started counts as starting.
 const STARTING: Duration = Duration::from_secs(10);
 
 fn launch_hidden() -> Result<String, String> {
-    // One launch at a time, so requests arriving together can't all find Spotify not running
-    // and each start it. Nothing else takes this lock.
-    let mut started = STARTED.lock().unwrap_or_else(PoisonError::into_inner);
+    // Held to the end, or requests arriving together would each find Spotify not running.
+    let mut started = lock(&STARTED);
     if spotify_running() {
         return Ok("running".into());
     }
-    // Lossy: one folder named in another encoding mustn't hide the rest of the PATH.
+    // Lossy, so that one folder named in another encoding doesn't hide the rest of the PATH.
     let env = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
-    let exists = |p: &Path| installed(p);
-    let Some(plan) = plan(std::env::consts::OS, &env, &exists) else {
-        return Err("not_installed".into());
-    };
+    let plan = plan(std::env::consts::OS, &env, &is_installed).ok_or("not_installed")?;
     started.retain(|(_, at)| at.elapsed() < STARTING);
     if started.iter().any(|(program, _)| *program == plan.program) {
         return Ok(plan.via.into());
@@ -312,153 +307,4 @@ fn launch_hidden() -> Result<String, String> {
     spawn(&plan).map_err(|e| format!("Couldn't start Spotify: {e}"))?;
     started.push((plan.program.clone(), Instant::now()));
     Ok(plan.via.into())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::{HashMap, HashSet};
-
-    fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
-        let map: HashMap<String, String> = pairs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
-        move |k: &str| map.get(k).cloned()
-    }
-
-    fn files(paths: &[&str]) -> impl Fn(&Path) -> bool {
-        let set: HashSet<PathBuf> = paths.iter().map(PathBuf::from).collect();
-        move |p: &Path| set.contains(p)
-    }
-
-    #[test]
-    fn windows_prefers_the_installer_then_the_store_app() {
-        let env = env_of(&[
-            ("APPDATA", "C:/Users/me/AppData/Roaming"),
-            ("LOCALAPPDATA", "C:/Users/me/AppData/Local"),
-        ]);
-        let installer = "C:/Users/me/AppData/Roaming/Spotify/Spotify.exe";
-        let store = "C:/Users/me/AppData/Local/Microsoft/WindowsApps/Spotify.exe";
-        let p = plan("windows", &env, &files(&[installer, store])).unwrap();
-        assert_eq!(
-            (p.program, p.args, p.via),
-            (PathBuf::from(installer), vec!["--minimized"], "installer")
-        );
-        let p = plan("windows", &env, &files(&[store])).unwrap();
-        assert_eq!((p.program, p.via), (PathBuf::from(store), "store"));
-        assert_eq!(plan("windows", &env, &files(&[])), None);
-        assert_eq!(plan("windows", &env_of(&[]), &files(&[installer])), None);
-    }
-
-    #[test]
-    fn macos_opens_the_app_hidden_in_the_background() {
-        let p = plan(
-            "macos",
-            &env_of(&[("HOME", "/Users/me")]),
-            &files(&["/Users/me/Applications/Spotify.app"]),
-        )
-        .unwrap();
-        assert_eq!(p.program, PathBuf::from("/usr/bin/open"));
-        assert_eq!(p.args, vec!["-g", "-j", "-a", "Spotify"]);
-        assert_eq!(
-            plan("macos", &env_of(&[("HOME", "/Users/me")]), &files(&[])),
-            None
-        );
-    }
-
-    #[test]
-    fn linux_checks_the_path_then_flatpak_then_snap() {
-        let env = env_of(&[
-            ("PATH", "relative/bin:/usr/local/bin:/usr/bin"),
-            ("HOME", "/home/me"),
-        ]);
-        assert_eq!(
-            plan("linux", &env, &files(&["/usr/bin/spotify"]))
-                .unwrap()
-                .via,
-            "path"
-        );
-        // A relative PATH entry is never used.
-        assert_eq!(plan("linux", &env, &files(&["relative/bin/spotify"])), None);
-        assert_eq!(
-            plan(
-                "linux",
-                &env,
-                &files(&["/home/me/.local/share/flatpak/exports/bin/com.spotify.Client"])
-            )
-            .unwrap()
-            .via,
-            "flatpak"
-        );
-        assert_eq!(
-            plan("linux", &env, &files(&["/snap/bin/spotify"]))
-                .unwrap()
-                .via,
-            "snap"
-        );
-        assert_eq!(plan("linux", &env, &files(&[])), None);
-    }
-
-    /// A real program called `spotify` counts as running; a script with that name doesn't
-    /// (it runs as its shell), so tests and scripts can't fool the check.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn running_check_looks_at_the_program_not_the_name() {
-        let dir = std::env::temp_dir().join(format!("ss-running-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        // A real program, from no system tool (some systems' coreutils pick their tool from the
-        // file name): this test binary itself, copied as `spotify`, running the helper below.
-        let fake = dir.join("spotify");
-        std::fs::copy(std::env::current_exe().unwrap(), &fake).unwrap();
-        assert!(
-            !spotify_running(),
-            "no real Spotify should be running during tests"
-        );
-        let mut child = Command::new(&fake)
-            .args([
-                "--exact",
-                "spotify_app::tests::sleep_helper",
-                "--test-threads=1",
-            ])
-            .env("SS_SLEEP_HELPER", "1")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-        let seen = (0..100).any(|_| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            spotify_running()
-        });
-        child.kill().unwrap();
-        child.wait().unwrap();
-        assert!(seen, "a program named spotify is seen");
-
-        let script = dir.join("script").join("spotify");
-        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
-        std::fs::write(&script, "#!/bin/sh\nsleep 5\n").unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut child = Command::new(&script).spawn().unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        let fooled = spotify_running();
-        child.kill().unwrap();
-        child.wait().unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(!fooled, "a script named spotify isn't");
-    }
-
-    /// Does nothing in a normal run; the running-check test starts a copy of this binary with
-    /// SS_SLEEP_HELPER set, so it stays alive for a while as a program called spotify.
-    #[test]
-    fn sleep_helper() {
-        if std::env::var_os("SS_SLEEP_HELPER").is_some() {
-            std::thread::sleep(std::time::Duration::from_secs(10));
-        }
-    }
-
-    #[test]
-    fn other_platforms_are_not_supported() {
-        assert_eq!(plan("android", &env_of(&[]), &|_| true), None);
-    }
 }

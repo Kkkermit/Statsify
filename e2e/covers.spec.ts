@@ -1,11 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { seedDemo, trackErrors } from "./helpers";
+import { box, seedDemo, sidewaysScroll, trackErrors } from "./helpers";
 
-/**
- * Covers that lean toward the pointer: on for a mouse with motion welcome, off with reduced motion
- * or in performance mode, and never in the way of clicks or the page's width. Demo mode, desktop
- * (a mouse); touch screens never get it (see app/components/media/tilt.ts).
- */
+/** Covers that lean toward the pointer (app/components/media/tilt.ts). */
 
 const mainCover = (page: Page) =>
 	page
@@ -15,14 +11,14 @@ const mainCover = (page: Page) =>
 /** The transform on the part of the cover that leans (the artwork's parent). */
 const lean = (cover: Locator) => cover.evaluate((img) => getComputedStyle(img.parentElement!).transform);
 const centreX = async (cover: Locator) => {
-	const box = (await cover.boundingBox())!;
-	return box.x + box.width / 2;
+	const { x, width } = await box(cover);
+	return x + width / 2;
 };
 
-/** Move the mouse to a point on the cover, in fractions of its size, in a few steps as a hand would. */
+/** Move the mouse to a point on the cover, in fractions of its size. */
 async function pointAt(page: Page, cover: Locator, x: number, y: number) {
-	const box = (await cover.boundingBox())!;
-	await page.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 5 });
+	const at = await box(cover);
+	await page.mouse.move(at.x + at.width * x, at.y + at.height * y, { steps: 5 });
 }
 
 test("the Now Playing cover leans and slides toward the pointer, then settles when it leaves", async ({ page }) => {
@@ -73,7 +69,6 @@ test("covers that lean still open what they link to, in cards too", async ({ pag
 	await expect(art).toBeVisible();
 	await pointAt(page, art, 0.9, 0.2);
 	await expect.poll(() => lean(art)).toMatch(/^matrix3d\(/);
-	// A click right where the pointer is.
 	await page.mouse.down();
 	await page.mouse.up();
 	await expect(page).toHaveURL(/\/now-playing$/);
@@ -100,10 +95,6 @@ test("a leaning cover never makes a narrow window scroll sideways", async ({ pag
 	for (const x of [0.02, 0.98]) {
 		await pointAt(page, cover, x, 0.5);
 		await expect.poll(() => lean(cover)).toMatch(/^matrix3d\(/);
-		const overflow = await page.evaluate(() => {
-			const main = document.getElementById("main")!;
-			return Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - window.innerWidth);
-		});
-		expect(overflow, `pointer at ${x}`).toBeLessThanOrEqual(1);
+		expect(await sidewaysScroll(page), `pointer at ${x}`).toBeLessThanOrEqual(1);
 	}
 });

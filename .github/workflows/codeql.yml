@@ -1,9 +1,7 @@
 name: CodeQL
 
-# GitHub's code scanning for security problems in the TypeScript app, the Rust shell and these
-# workflows. Findings appear under Security → Code scanning. Runs on pushes to main, on pull
-# requests (not on pushes to their branches as well, which would scan every commit twice), and
-# every week (new queries find problems in old code).
+# Scans the TypeScript, the Rust and these workflows for security problems. Findings appear under
+# Security → Code scanning. The weekly run is for new queries, which find problems in old code.
 on:
   push:
     branches: [main]

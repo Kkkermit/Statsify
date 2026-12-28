@@ -1,22 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
-import { seedDemo, trackErrors } from "./helpers";
+import { argsOf, fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import { seedDemo, trackErrors, visit } from "./helpers";
 
-/**
- * The Windows material behind the see-through desktop window (visuals/windowMaterial.ts), through
- * the fake desktop bridge: every `window_set_material` request the app sends while the window
- * loses and regains focus, is dragged, maximised, made full screen, moved to another monitor,
- * minimised and restored. The material is sent once and never switched by any of that; after
- * each settles it is re-asserted once (the shell then checks what Windows draws). Only the page
- * turns solid in full screen.
- */
-
-/** How long the app waits for a burst of window events to stop, plus room for the IPC. */
+/** The app waits 250 ms after the last window event before it asks for the material again. */
 const SETTLED_MS = 600;
 
 const SIZE = { width: 1366, height: 768 };
 
-/** `count` events, one per frame, like a drag or an edge being pulled. */
+/** `count` events, one a frame, as a drag sends them. */
 async function burst(page: Page, event: string, payload: unknown, count: number) {
 	await page.evaluate(
 		async ([e, p, n]) => {
@@ -30,7 +21,7 @@ async function burst(page: Page, event: string, payload: unknown, count: number)
 	);
 }
 
-/** No new request arrives in a settle's time. */
+/** No request but the `expected` ones, now or once the window has settled. */
 async function stays(desktop: FakeDesktop, page: Page, expected: string[]) {
 	await page.waitForTimeout(SETTLED_MS);
 	expect(await desktop.materials()).toEqual(expected);
@@ -39,8 +30,7 @@ async function stays(desktop: FakeDesktop, page: Page, expected: string[]) {
 async function open(page: Page, settings: Record<string, unknown>) {
 	const desktop = await fakeDesktop(page);
 	await seedDemo(page, { transparency: true, transparencyLevel: 60, ...settings });
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	return desktop;
 }
 
@@ -59,14 +49,13 @@ test.describe("window material", () => {
 			await stays(desktop, page, seen);
 		};
 
-		// Another app or monitor takes focus: nothing changes (no blur stand-in, no flat colour).
 		await desktop.emit("tauri://blur", null);
 		await stays(desktop, page, seen);
 		await expect(html).toHaveAttribute("data-transparent", "true");
 		await desktop.emit("tauri://focus", null);
 		await reasserted();
 
-		// Clicking back and forth quickly: one re-assert once focus rests.
+		// Clicking back and forth quickly.
 		await page.evaluate(async () => {
 			const emit = (window as unknown as { __tauriEmit: (e: string, p: unknown) => number }).__tauriEmit;
 			for (let i = 0; i < 10; i++) {
@@ -76,12 +65,11 @@ test.describe("window material", () => {
 		});
 		await reasserted();
 
-		// A drag: nothing while it moves, one re-assert after.
+		// A drag.
 		await burst(page, "tauri://move", { x: 40, y: 40 }, 40);
 		expect(await desktop.materials()).toEqual(seen);
 		await reasserted();
 
-		// Maximise from the title bar, then restore.
 		await page.getByRole("button", { name: "Maximise" }).click();
 		await burst(page, "tauri://resize", SIZE, 8);
 		await reasserted();
@@ -90,17 +78,17 @@ test.describe("window material", () => {
 		await burst(page, "tauri://resize", SIZE, 8);
 		await reasserted();
 
-		// F11 while another monitor has focus: the page turns solid, the material is left alone
-		// (clearing and re-applying it is what flashed), and it's re-asserted once settled.
+		// Full screen while another window has focus. Clearing the material and setting it again would flash.
 		await desktop.emit("tauri://blur", null);
 		await page.keyboard.press("F11");
 		await expect(html).toHaveAttribute("data-transparent", "false");
+		await expect(page.getByRole("button", { name: "Maximise" })).toHaveCount(0);
 		await burst(page, "tauri://resize", SIZE, 4);
 		await reasserted();
-		// Other windows being dragged around meanwhile send this window nothing.
 		await stays(desktop, page, seen);
-		await page.keyboard.press("F11");
+		await page.keyboard.press("Escape");
 		await expect(html).toHaveAttribute("data-transparent", "true");
+		await expect(page.getByRole("button", { name: "Maximise" })).toBeVisible();
 		await burst(page, "tauri://resize", SIZE, 4);
 		await reasserted();
 		await desktop.emit("tauri://focus", null);
@@ -112,7 +100,7 @@ test.describe("window material", () => {
 		await burst(page, "tauri://resize", SIZE, 3);
 		await reasserted();
 
-		// Minimised: nothing; restored: one re-assert.
+		// Minimised, then restored.
 		await page.getByRole("button", { name: "Minimise" }).click();
 		await burst(page, "tauri://resize", { width: 0, height: 0 }, 2);
 		await desktop.emit("tauri://blur", null);
@@ -155,7 +143,7 @@ test.describe("window material", () => {
 		await page.locator("body").press("f");
 		await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
 		await expect(html).toHaveAttribute("data-transparent", "false");
-		// Solid before the window grows, not a few frames after (it's asked to grow once that's painted).
+		// Solid before the window grows.
 		await expect.poll(pageAtFullscreen).toEqual(["enter: false"]);
 		await desktop.emit("tauri://blur", null);
 		await burst(page, "tauri://resize", SIZE, 4);
@@ -201,9 +189,7 @@ test.describe("window material", () => {
 	test("the material's light or dark tint follows the app's theme, and System follows Windows", async ({ page }) => {
 		const desktop = await open(page, { desktopEffect: "acrylic", theme: "midnight" });
 		const themes = async () =>
-			(await desktop.calls())
-				.filter((c) => c.cmd === "plugin:window|set_theme")
-				.map((c) => (c.args as { value: unknown }).value);
+			(await argsOf<{ value: string | null }>(desktop, "plugin:window|set_theme")).map((args) => args.value);
 		await expect.poll(themes).toEqual(["dark"]);
 		await page.goto("/settings");
 		const theme = page.getByRole("radiogroup", { name: "Theme" });
@@ -211,7 +197,7 @@ test.describe("window material", () => {
 		await expect.poll(async () => (await themes()).at(-1)).toBe("light");
 		await theme.getByRole("radio", { name: /^High contrast/ }).click();
 		await expect.poll(async () => (await themes()).at(-1)).toBe("dark");
-		// Midnight after High contrast: still dark, so nothing to send.
+		// Midnight is dark, as High contrast is.
 		const sent = (await themes()).length;
 		await theme.getByRole("radio", { name: /^Midnight/ }).click();
 		await page.waitForTimeout(300);

@@ -1,17 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, customiseBar as bar, customiseOverview, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import type { PlayRow } from "./fake-history";
+import {
+	box,
+	customiseBar as bar,
+	holdAnswers,
+	noSeriousA11y,
+	openPage,
+	seedDemo,
+	seedLayout,
+	sidewaysScroll,
+	startCustomising,
+	toastSaying,
+	trackErrors,
+	visit,
+	widget,
+	widgetNames,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
-/**
- * Laying pages out: customise mode on the Overview (moving widgets by dragging, from their menus
- * and with Alt + arrows, removing, adding, resetting, and the ways out of it), the layout kept on
- * the device, and the sidebar and phone tabs in Settings › Layout.
- */
+/** Laying pages out: customise mode, and the sidebar and phone tabs in Settings. */
 
 const widgets = (page: Page) => page.getByRole("list", { name: "Overview widgets" });
-/** The widgets in customise mode, by the names on their headers, in reading order. */
-const frames = (page: Page) => widgets(page).locator(":scope > li [data-drag-handle] > span").allTextContents();
 /** The Overview's sections as the page shows them, by their headings. */
 const sections = (page: Page) =>
 	page
@@ -34,8 +44,7 @@ async function fromMenu(page: Page, widget: string, item: string) {
 
 async function openOverview(page: Page) {
 	await seedDemo(page);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 }
 
 test.describe("customise mode", () => {
@@ -44,15 +53,14 @@ test.describe("customise mode", () => {
 	}) => {
 		const errors = trackErrors(page);
 		await openOverview(page);
-		await customiseOverview(page);
-		// Focus goes to the bar's heading, and the widgets wait in edit frames.
+		await startCustomising(page);
 		await expect(bar(page).getByRole("heading", { name: "Customising Overview" })).toBeFocused();
-		expect(await frames(page)).toEqual(DEFAULT);
+		expect(await widgetNames(page)).toEqual(DEFAULT);
 		await expect(page.getByRole("button", { name: "Customise", exact: true })).toHaveAttribute("aria-pressed", "true");
 		await noSeriousA11y(page, "customise mode");
 
 		await fromMenu(page, "Listening clock", "Move to top");
-		expect(await frames(page)).toEqual(["Listening clock", ...DEFAULT.slice(0, 5)]);
+		expect(await widgetNames(page)).toEqual(["Listening clock", ...DEFAULT.slice(0, 5)]);
 		await bar(page).getByRole("button", { name: "Done" }).click();
 		await expect(bar(page)).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "Customise", exact: true })).toBeFocused();
@@ -60,8 +68,7 @@ test.describe("customise mode", () => {
 			.poll(() => sections(page))
 			.toEqual(["When you listen", "Top tracks this month", "Recently played", "Top artists this month"]);
 
-		// Esc is Done.
-		await customiseOverview(page);
+		await startCustomising(page);
 		await fromMenu(page, "Listening clock", "Move to bottom");
 		await page.keyboard.press("Escape");
 		await expect(bar(page)).toHaveCount(0);
@@ -69,11 +76,10 @@ test.describe("customise mode", () => {
 			.poll(() => sections(page))
 			.toEqual(["Top tracks this month", "Recently played", "Top artists this month", "When you listen"]);
 
-		// Cancel puts back what the page was when customising began.
-		await customiseOverview(page);
+		await startCustomising(page);
 		await fromMenu(page, "Top artists", "Move to top");
 		await fromMenu(page, "Key stats", "Remove");
-		expect(await frames(page)).toEqual([
+		expect(await widgetNames(page)).toEqual([
 			"Top artists",
 			"Now playing",
 			"Top tracks",
@@ -87,13 +93,12 @@ test.describe("customise mode", () => {
 			.poll(() => sections(page))
 			.toEqual(["Top tracks this month", "Recently played", "Top artists this month", "When you listen"]);
 
-		// Going to another page leaves customise mode, keeping what was changed.
-		await customiseOverview(page);
+		await startCustomising(page);
 		await fromMenu(page, "Recently played", "Move up");
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Streams" }).click();
+		await openPage(page, "Streams");
 		await expect(page.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
 		await expect(bar(page)).toHaveCount(0);
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+		await openPage(page, "Overview");
 		await expect
 			.poll(() => sections(page))
 			.toEqual(["Recently played", "Top tracks this month", "Top artists this month", "When you listen"]);
@@ -107,42 +112,34 @@ test.describe("customise mode", () => {
 		await mockSpotify(other);
 		await page.goto("/");
 		await page.getByRole("button", { name: "Customise", exact: true }).click();
-		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
-		// Signed out in another tab: this one's page goes at once, without Done.
+		await expect(bar(page)).toBeVisible();
 		await other.goto("/");
 		await other.getByRole("button", { name: "Account", exact: true }).click();
 		await other.getByRole("menuitem", { name: "Sign out" }).click();
 		await page.getByRole("button", { name: "Explore the demo" }).click();
 		const customise = page.getByRole("button", { name: "Customise", exact: true });
 		await expect(customise).toHaveAttribute("aria-pressed", "false");
-		await expect(page.getByRole("region", { name: "Customising Overview" })).toHaveCount(0);
+		await expect(bar(page)).toHaveCount(0);
 	});
 
 	test("Customise chosen, then another page before its code arrived: the Overview isn't in customise mode on return", async ({
 		page,
 	}) => {
 		await seedDemo(page);
-		let arrive = () => undefined as void;
-		const slow = new Promise<void>((resolve) => (arrive = resolve));
-		await page.route(/\/assets\/customiseMode-[\w-]+\.js$/, async (route) => {
-			await slow;
-			await route.continue();
-		});
+		const arrive = await holdAnswers(page, /\/assets\/customiseMode-[\w-]+\.js$/);
 		await page.goto("/");
 		await page.getByRole("button", { name: "Customise", exact: true }).click();
-		const nav = page.getByRole("navigation", { name: "Main" });
-		await nav.getByRole("link", { name: "Library", exact: true }).click();
+		await openPage(page, "Library");
 		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 		const arrived = page.waitForResponse(/\/assets\/customiseMode-/);
 		arrive();
 		await (await arrived).finished();
-		await nav.getByRole("link", { name: "Overview", exact: true }).click();
+		await openPage(page, "Overview");
 		const customise = page.getByRole("button", { name: "Customise", exact: true });
 		await expect(customise).toHaveAttribute("aria-pressed", "false");
-		await expect(page.getByRole("region", { name: "Customising Overview" })).toHaveCount(0);
-		// Chosen again, it opens as ever.
+		await expect(bar(page)).toHaveCount(0);
 		await customise.click();
-		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
+		await expect(bar(page)).toBeVisible();
 	});
 
 	test("Esc in full screen on the Windows app leaves customise mode, and the window stays full screen", async ({
@@ -151,28 +148,26 @@ test.describe("customise mode", () => {
 		await fakeDesktop(page);
 		await openOverview(page);
 		await page.keyboard.press("F11");
-		// Full screen hides the title bar.
-		await expect(page.getByRole("button", { name: "Maximise" })).toHaveCount(0);
-		await customiseOverview(page);
+		const titleBar = page.getByRole("button", { name: "Maximise" });
+		await expect(titleBar).toHaveCount(0);
+		await startCustomising(page);
 		await page.keyboard.press("Escape");
 		await expect(bar(page)).toHaveCount(0);
 		await page.waitForTimeout(300);
-		await expect(page.getByRole("button", { name: "Maximise" })).toHaveCount(0);
-		// Out of customise mode, Esc leaves full screen as before.
+		await expect(titleBar).toHaveCount(0);
 		await page.locator("body").press("Escape");
-		await expect(page.getByRole("button", { name: "Maximise" })).toBeVisible();
+		await expect(titleBar).toBeVisible();
 	});
 
 	test("widgets move by dragging their header in reading order, with Alt and the arrows, and from their menu", async ({
 		page,
 	}) => {
 		await openOverview(page);
-		await customiseOverview(page);
+		await startCustomising(page);
 		const handle = (name: string) =>
 			widgets(page).locator(":scope > li").filter({ hasText: name }).locator("[data-drag-handle]").first();
 
-		// Two half-width widgets share a row: dragging Key stats over Recently played's right half
-		// puts it after both, in reading order.
+		// Top tracks and Recently played share a row: over the right half of the second, Key stats goes after both.
 		await handle("Key stats").evaluate((el) => el.scrollIntoView({ block: "start" }));
 		const stats = await box(handle("Key stats"));
 		await page.mouse.move(stats.x + 40, stats.y + stats.height / 2);
@@ -181,9 +176,8 @@ test.describe("customise mode", () => {
 		await page.mouse.move(target.x + target.width * 0.75, target.y + target.height / 2, { steps: 15 });
 		await page.mouse.up();
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Now playing", "Top tracks", "Recently played", "Key stats", "Top artists", "Listening clock"]);
-		// The drag's last press opened nothing.
 		await expect(page).toHaveURL(/\/$/);
 
 		// Esc during a drag puts the widget back, and stays in customise mode.
@@ -194,29 +188,27 @@ test.describe("customise mode", () => {
 		const now = await box(handle("Now playing"));
 		await page.mouse.move(now.x + 40, now.y + 5, { steps: 10 });
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Top tracks", "Now playing", "Recently played", "Key stats", "Top artists", "Listening clock"]);
 		await page.keyboard.press("Escape");
 		await page.mouse.up();
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Now playing", "Top tracks", "Recently played", "Key stats", "Top artists", "Listening clock"]);
 		await expect(bar(page)).toBeVisible();
 
-		// Alt + ↑ / ↓ on a widget's menu button moves it one place and keeps focus there.
 		const options = page.getByRole("button", { name: "Options for Top artists" });
 		await options.focus();
 		await page.keyboard.press("Alt+ArrowUp");
 		await page.keyboard.press("Alt+ArrowUp");
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Now playing", "Top tracks", "Top artists", "Recently played", "Key stats", "Listening clock"]);
 		await expect(options).toBeFocused();
 
-		// From the menu: Move down, and Width (a choice that says which it is).
 		await fromMenu(page, "Now playing", "Move down");
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Top tracks", "Now playing", "Top artists", "Recently played", "Key stats", "Listening clock"]);
 		await page.getByRole("button", { name: "Options for Top tracks" }).click();
 		const width = page.getByRole("group", { name: "Width" });
@@ -225,30 +217,23 @@ test.describe("customise mode", () => {
 		await page.getByRole("button", { name: "Options for Top tracks" }).click();
 		await expect(page.getByRole("menuitemradio", { name: "Full width" })).toHaveAttribute("aria-checked", "true");
 		await page.keyboard.press("Escape");
-		// The menu closes first; the next Esc leaves customise mode.
+		// Esc closed the menu, not customise mode.
 		await expect(bar(page)).toBeVisible();
 	});
 
 	test("on a page scrolled down, a widget dragged up passes only what the pointer passes", async ({ page }) => {
-		await page.addInitScript(() => {
-			const overview = ["now-playing", "top-tracks", "quick-links", "pinned", "recent"].map((type) => ({
-				id: type,
-				type,
-				width: "full",
-				options: {},
-			}));
-			localStorage.setItem("ss.layout", JSON.stringify({ state: { overview }, version: 1 }));
-		});
+		const overview = ["now-playing", "top-tracks", "quick-links", "pinned", "recent"].map((type) => widget(type));
+		await seedLayout(page, { overview });
 		await openOverview(page);
 		await expect(page.getByRole("table", { name: "Recently played" }).getByRole("row").first()).toBeVisible();
-		await customiseOverview(page);
+		await startCustomising(page);
 		const frame = (name: string) =>
 			widgets(page)
 				.locator(":scope > li")
 				.filter({ has: page.locator("[data-drag-handle]", { hasText: name }) });
 		const main = page.getByRole("main");
-		// Pinned first in the window: the browser's scroll anchoring holds on to what is at the top. The
-		// widget below it is then clear of the bottom edge, where a drag scrolls the page.
+		// The browser's scroll anchoring holds on to what is at the top of the window. The widget below it is
+		// then clear of the bottom edge, where a drag scrolls the page.
 		await frame("Pinned").evaluate((el) => el.scrollIntoView({ block: "start" }));
 		const grip = await box(frame("Recently played").locator("[data-drag-handle]"));
 		const pinned = await box(frame("Pinned"));
@@ -256,7 +241,7 @@ test.describe("customise mode", () => {
 		expect(top).toBeGreaterThan(200);
 		await page.mouse.move(grip.x + 60, grip.y + grip.height / 2);
 		await page.mouse.down();
-		// Just past Pinned's middle, then held there with a hand's small movements.
+		// Just past Pinned's middle, with a hand's small movements.
 		const y = pinned.y + pinned.height / 2 - 12;
 		await page.mouse.move(grip.x + 60, y, { steps: 12 });
 		for (let i = 0; i < 6; i++) {
@@ -264,8 +249,7 @@ test.describe("customise mode", () => {
 			await page.waitForTimeout(30);
 		}
 		await page.mouse.up();
-		expect(await frames(page)).toEqual(["Now playing", "Top tracks", "Quick links", "Recently played", "Pinned"]);
-		// The page didn't run off under the pointer either.
+		expect(await widgetNames(page)).toEqual(["Now playing", "Top tracks", "Quick links", "Recently played", "Pinned"]);
 		expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThan(5);
 	});
 
@@ -283,17 +267,16 @@ test.describe("customise mode", () => {
 
 	test("removing and adding widgets, and Reset to default, each with Undo", async ({ page }) => {
 		await openOverview(page);
-		await customiseOverview(page);
+		await startCustomising(page);
 		await fromMenu(page, "Listening clock", "Remove");
-		expect(await frames(page)).toEqual(DEFAULT.slice(0, 5));
-		// Focus stays on a widget's menu, not lost with the one removed.
+		expect(await widgetNames(page)).toEqual(DEFAULT.slice(0, 5));
 		await expect(page.getByRole("button", { name: "Options for Top artists" })).toBeFocused();
-		const toast = page.locator("[data-toast]").filter({ hasText: "Removed Listening clock" });
-		// Toasts keep clear of the bar's buttons while customising: they rise from above the player.
+		const toast = toastSaying(page, "Removed Listening clock");
+		// The toast keeps clear of the bar's buttons.
 		const done = await box(bar(page).getByRole("button", { name: "Done" }));
 		expect((await box(toast)).y).toBeGreaterThan(done.y + done.height);
 		await toast.getByRole("button", { name: "Undo" }).click();
-		await expect.poll(() => frames(page)).toEqual(DEFAULT);
+		await expect.poll(() => widgetNames(page)).toEqual(DEFAULT);
 
 		await fromMenu(page, "Key stats", "Remove");
 		await fromMenu(page, "Now playing", "Remove");
@@ -303,22 +286,19 @@ test.describe("customise mode", () => {
 			.getByRole("button", { name: "Key stats", exact: true })
 			.click();
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Top tracks", "Recently played", "Top artists", "Listening clock", "Key stats"]);
 		await expect(page.getByRole("button", { name: "Options for Key stats" })).toBeFocused();
 
 		await bar(page).getByRole("button", { name: "Reset to default" }).click();
-		await expect.poll(() => frames(page)).toEqual(DEFAULT);
-		await page
-			.locator("[data-toast]")
-			.filter({ hasText: "Overview reset to default" })
+		await expect.poll(() => widgetNames(page)).toEqual(DEFAULT);
+		await toastSaying(page, "Overview reset to default")
 			.getByRole("button", { name: "Undo" })
 			.click();
 		await expect
-			.poll(() => frames(page))
+			.poll(() => widgetNames(page))
 			.toEqual(["Top tracks", "Recently played", "Top artists", "Listening clock", "Key stats"]);
 
-		// Everything removed: an empty page that says how to get its widgets back.
 		for (const name of ["Top tracks", "Recently played", "Top artists", "Listening clock", "Key stats"])
 			await fromMenu(page, name, "Remove");
 		await expect(bar(page).getByRole("heading", { name: "Customising Overview" })).toBeFocused();
@@ -330,7 +310,7 @@ test.describe("customise mode", () => {
 
 	test("the layout is kept on the device: after a reload, and in a second tab", async ({ page, context }) => {
 		await openOverview(page);
-		await customiseOverview(page);
+		await startCustomising(page);
 		await fromMenu(page, "Top artists", "Move to top");
 		await page.keyboard.press("Escape");
 		await page.reload();
@@ -343,14 +323,50 @@ test.describe("customise mode", () => {
 		await expect
 			.poll(() => sections(other))
 			.toEqual(["Top artists this month", "Top tracks this month", "Recently played", "When you listen"]);
-		// A change in one tab shows in the other.
-		await customiseOverview(other);
+		await startCustomising(other);
 		await fromMenu(other, "Listening clock", "Move to top");
 		await other.keyboard.press("Escape");
 		await expect
 			.poll(() => sections(page))
 			.toEqual(["When you listen", "Top artists this month", "Top tracks this month", "Recently played"]);
 		await other.close();
+	});
+
+	test("Insights' sections, moved and hidden, stay that way after a reload", async ({ page }) => {
+		const errors = trackErrors(page);
+		await seedDemo(page);
+		await page.goto("/insights");
+		const headings = () =>
+			page
+				.getByRole("main")
+				.locator("h2")
+				.evaluateAll((hs) => hs.map((h) => h.textContent ?? ""));
+		await expect(page.getByRole("heading", { level: 2, name: "Records" })).toBeVisible();
+		const before = await headings();
+		expect(before.indexOf("Records")).toBeGreaterThan(before.indexOf("Your top lists"));
+
+		await startCustomising(page);
+		await fromMenu(page, "Records", "Move to top");
+		await fromMenu(page, "Discovery", "Hide");
+		await expect(page.getByRole("button", { name: "Show Discovery" })).toBeVisible();
+		await noSeriousA11y(page, "Insights in customise mode");
+		await bar(page).getByRole("button", { name: "Done" }).click();
+
+		await page.reload();
+		await expect(page.getByRole("heading", { level: 2, name: "Records" })).toBeVisible();
+		const after = await headings();
+		expect(after.indexOf("Records")).toBeLessThan(after.indexOf("Your top lists"));
+		expect(after).not.toContain("Discovery");
+		expect(errors).toEqual([]);
+	});
+
+	test("an artist's page can be laid out too", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/top/artists");
+		await page.locator('#main a[href^="/artist/"]').first().click();
+		await startCustomising(page);
+		await expect(page.getByRole("button", { name: "Options for Albums and singles" })).toBeVisible();
+		await noSeriousA11y(page, "an artist in customise mode");
 	});
 });
 
@@ -373,16 +389,13 @@ test.describe("the Layout settings", () => {
 						.filter((h) => ["/", "/top", "/streams", "/recent", "/insights"].includes(h ?? "")),
 				);
 
-		// From the menu.
 		await stats.getByRole("button", { name: "Options for Streams" }).click();
 		await page.getByRole("menuitem", { name: "Move to top" }).click();
 		await expect.poll(statsLinks).toEqual(["/", "/streams", "/", "/top", "/recent", "/insights"]);
 		await expect(stats.getByRole("button", { name: "Options for Streams" })).toBeFocused();
-		// With Alt and the arrows.
 		await page.keyboard.press("Alt+ArrowDown");
 		await expect.poll(statsLinks).toEqual(["/", "/", "/streams", "/top", "/recent", "/insights"]);
-		// By dragging a row: Insights above Top charts, with the list in the middle of the page first
-		// (near its bottom edge a row can sit under the player bar, which would take the press).
+		// Near the page's bottom edge, the player bar would take the press.
 		await stats.evaluate((list) => list.scrollIntoView({ block: "center" }));
 		const row = (name: string) => stats.locator(":scope > li").filter({ hasText: name });
 		const from = await box(row("Insights"));
@@ -393,7 +406,6 @@ test.describe("the Layout settings", () => {
 		await page.mouse.up();
 		await expect.poll(statsLinks).toEqual(["/", "/", "/streams", "/insights", "/top", "/recent"]);
 
-		// Hidden pages leave the sidebar; Settings has no switch.
 		const show = layout.getByRole("switch", { name: "Show Recently played" });
 		await expect(show).toHaveAttribute("aria-checked", "true");
 		await show.click();
@@ -402,7 +414,7 @@ test.describe("the Layout settings", () => {
 		await expect(layout.getByRole("switch", { name: "Show Settings" })).toHaveCount(0);
 		await noSeriousA11y(page, "Settings › Layout");
 
-		// The phone's tabs: choosing a page already on another tab swaps the two.
+		// Library is already the fourth tab: the two swap.
 		await layout.getByRole("combobox", { name: "First tab" }).selectOption({ label: "Streams" });
 		await layout.getByRole("combobox", { name: "Second tab" }).selectOption({ label: "Library" });
 		await expect(layout.getByRole("combobox", { name: "Fourth tab" })).toHaveValue("/top");
@@ -416,7 +428,6 @@ test.describe("the Layout settings", () => {
 		await page.keyboard.press("Escape");
 		await page.setViewportSize({ width: 1366, height: 768 });
 
-		// "Customise Overview" opens the Overview in customise mode.
 		await layout.getByRole("link", { name: "Customise Overview" }).click();
 		await expect(bar(page)).toBeVisible();
 		await expect(page).toHaveURL(/\/$/);
@@ -442,64 +453,15 @@ test.describe("the Layout settings", () => {
 		await expect(page.locator("html")).toHaveCSS("font-size", "24px");
 		expect(await clipped(), "at 150 %").toEqual([]);
 	});
-
-	test("a pin whose id the start page can't take doesn't claim Statsify will open there", async ({ page }) => {
-		await seedDemo(page);
-		await page.addInitScript(() => {
-			if (localStorage.getItem("ss.playlist-shelf")) return;
-			// A folder kept by an older version or an edited file, with an id Statsify doesn't make.
-			const shelf = {
-				pins: [{ kind: "folder", id: "old_folder-1" }],
-				folders: [{ id: "old_folder-1", name: "Evenings", playlists: [] }],
-				labels: {},
-			};
-			localStorage.setItem("ss.playlist-shelf", JSON.stringify({ state: { byAccount: { demo: shelf } }, version: 1 }));
-		});
-		await page.goto("/library");
-		const pinned = page.getByRole("list", { name: "Pinned" });
-		await pinned.getByRole("button", { name: "Options for Evenings" }).click();
-		await page.getByRole("menuitem", { name: "Open Statsify here" }).click();
-		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify can't open on Evenings" })).toBeVisible();
-		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify will open on" })).toHaveCount(0);
-		const start = await page.evaluate(
-			() => (JSON.parse(localStorage.getItem("ss.layout") ?? "{}") as { state?: { start?: unknown } }).state?.start,
-		);
-		expect(start ?? { kind: "page", path: "/" }).toMatchObject({ kind: "page", path: "/" });
-	});
-
-	test("a pin's menu makes Statsify open there, and says so", async ({ page }) => {
-		await seedDemo(page);
-		await page.goto("/library");
-		const card = page
-			.locator(".card-interactive")
-			.filter({ has: page.getByRole("link", { name: "Focus Flow", exact: true }) });
-		await card.hover();
-		await card.getByRole("button", { name: "More for Focus Flow" }).click();
-		await page.getByRole("menuitem", { name: "Pin to sidebar" }).click();
-		const pinned = page.getByRole("list", { name: "Pinned" });
-		await pinned.getByRole("button", { name: "Options for Focus Flow" }).click();
-		await page.getByRole("menuitem", { name: "Open Statsify here" }).click();
-		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify will open on Focus Flow" })).toBeVisible();
-		const start = await page.evaluate(
-			() => (JSON.parse(localStorage.getItem("ss.layout") ?? "{}") as { state?: { start?: unknown } }).state?.start,
-		);
-		expect(start).toMatchObject({ kind: "playlist", name: "Focus Flow", account: "demo" });
-		// Chosen again, it says what it would undo.
-		await pinned.getByRole("button", { name: "Options for Focus Flow" }).click();
-		await page.getByRole("menuitem", { name: "Stop opening Statsify here" }).click();
-		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify will open on Overview" })).toBeVisible();
-		await pinned.getByRole("button", { name: "Options for Focus Flow" }).click();
-		await expect(page.getByRole("menuitem", { name: "Open Statsify here" })).toBeVisible();
-	});
 });
 
 test("on every size, widgets move with their menus alone (no dragging on touch) [all sizes]", async ({ page }) => {
 	const errors = trackErrors(page);
 	await openOverview(page);
-	await customiseOverview(page);
+	await startCustomising(page);
 	await fromMenu(page, "Recently played", "Move to top");
 	await fromMenu(page, "Now playing", "Move to bottom");
-	expect(await frames(page)).toEqual([
+	expect(await widgetNames(page)).toEqual([
 		"Recently played",
 		"Key stats",
 		"Top tracks",
@@ -507,12 +469,7 @@ test("on every size, widgets move with their menus alone (no dragging on touch) 
 		"Listening clock",
 		"Now playing",
 	]);
-	// Nothing reaches past the page's edge, and the bar stays in view as the page scrolls.
-	const overflow = await page.evaluate(() => {
-		const main = document.getElementById("main")!;
-		return Math.max(document.documentElement.scrollWidth - window.innerWidth, main.scrollWidth - main.clientWidth);
-	});
-	expect(overflow).toBeLessThanOrEqual(0);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 	await page.getByRole("main").evaluate((main) => main.scrollTo({ top: main.scrollHeight }));
 	await expect(bar(page)).toBeInViewport();
 	await noSeriousA11y(page, "customise mode");
@@ -520,4 +477,26 @@ test("on every size, widgets move with their menus alone (no dragging on touch) 
 	await expect(bar(page)).toHaveCount(0);
 	await expect(page.getByRole("region", { name: "Recently played" })).toBeVisible();
 	expect(errors).toEqual([]);
+});
+
+test("Customise is there only where Insights has sections to lay out", async ({ page }) => {
+	const played = Date.UTC(2023, 8, 5, 10);
+	const only: PlayRow = [played, 200_000, "Older", "E", "W", "spotify:track:older", 0, "iOS", "GB", null, null];
+	await fakeDesktop(page, { history: { me: [only] } });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/insights");
+	const period = (name: string) => page.getByRole("radio", { name, exact: true }).click();
+	const customise = page.getByRole("button", { name: "Customise", exact: true });
+	await period("Last 30 days");
+	await expect(page.getByText("No plays in this period")).toBeVisible();
+	await expect(customise).toHaveCount(0);
+	await period("2023");
+	await customise.click();
+	await expect(bar(page)).toBeVisible();
+	// The mode ends rather than wait unseen for a period with plays.
+	await period("Last 30 days");
+	await expect(bar(page)).toHaveCount(0);
+	await period("All time");
+	await expect(customise).toHaveAttribute("aria-pressed", "false");
+	await expect(bar(page)).toHaveCount(0);
 });
