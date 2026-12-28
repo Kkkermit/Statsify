@@ -3,11 +3,12 @@
  *
  * - Extended streaming history (Streaming_History_Audio_*.json): lifetime, per play, with
  *   skips/shuffle/platform/country.
- * - Account data (StreamingHistory_music_*.json / StreamingHistory*.json): last ~year,
- *   minute precision, no URIs.
+ * - Account data (StreamingHistory_music_*.json / StreamingHistory*.json, _podcast_, _audiobook_):
+ *   last ~year, minute precision, no URIs.
  * - Video history (Streaming_History_Video_*.json): video podcasts.
  * Podcast and audiobook plays are logged per show, apart from music, so they never skew music
- * stats. The rest of an export (library, playlists, searches...) is read live from Spotify.
+ * stats. What else Account data holds (library, playlists, searches...) is for
+ * `accountData/read.ts`, in the same pass over the files (`import.worker.ts`).
  */
 import { unzipSync } from "fflate";
 import { FLAG, UNKNOWN_ALBUM, UNKNOWN_ARTIST, type DatasetBuilder, type SourceInfo, type SourceKind } from "./dataset";
@@ -85,6 +86,10 @@ export const LIMITS = {
 	zipEntries: 10_000,
 	/** History files read in one import (a lifetime's extended history is a few dozen). */
 	historyFiles: 500,
+	/** Largest other file of an export read (a library of 50,000 songs is ~10 MB). */
+	partBytes: 50 * 1024 * 1024,
+	/** Files with those read in one import (an export has about a dozen). */
+	partFiles: 200,
 };
 
 /** A zip claiming more entries than LIMITS.zipEntries. */
@@ -182,10 +187,17 @@ function repeatCounter(): (end: string, song: string, ms: number) => number {
 	};
 }
 
-/** An account-data record: a song play (no album, URI or device), or a podcast play. */
-function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult, repeats: ReturnType<typeof repeatCounter>): void {
+/** An account-data record: a song play (no album, URI or device), or a podcast or audiobook play. */
+function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult, repeats: ReturnType<typeof repeatCounter>, audiobooks: boolean): void {
 	const ms = typeof r.msPlayed === "number" ? r.msPlayed : 0;
 	const end = str(r.endTime);
+	// Spotify doesn't say what an audiobook's keys are: these are the ones its other files use.
+	const book = str(r.audiobookName) ?? str(r.audiobookTitle) ?? str(r.audiobook_title) ?? str(r.bookName) ?? str(r.bookTitle);
+	if (book || audiobooks) {
+		const title = book ?? str(r.podcastName) ?? str(r.title) ?? str(r.name);
+		if (builder.addPodcast(ms, end ? parseAccountTime(end) : undefined, title, "audiobook")) result.podcasts++;
+		return;
+	}
 	if (str(r.podcastName) || str(r.episodeName)) {
 		if (builder.addPodcast(ms, end ? parseAccountTime(end) : undefined, str(r.podcastName))) result.podcasts++;
 		return;
@@ -216,10 +228,11 @@ export function ingestRecords(name: string, records: unknown, builder: DatasetBu
 	if (kind === "unknown" || !Array.isArray(records)) return result;
 	const before = { added: builder.added, dup: builder.duplicates, replaced: builder.replaced, rejected: builder.rejected, podDup: builder.podcastDuplicates };
 	const repeats = repeatCounter();
+	const audiobooks = /^StreamingHistory_?audiobook/i.test(baseName(name));
 	for (const r of records) {
 		if (builder.added >= LIMITS.records || !r || typeof r !== "object") result.ignored++;
 		else if (kind === "extended") ingestExtended(r, builder, result);
-		else ingestAccount(r, builder, result, repeats);
+		else ingestAccount(r, builder, result, repeats, audiobooks);
 	}
 	result.upgraded = builder.replaced - before.replaced;
 	result.added = builder.added - before.added - result.upgraded;
@@ -246,9 +259,12 @@ export function sourceSummary(sources: SourceInfo[]): SourceInfo[] {
 	return [...byKind.values()];
 }
 
-/** Which files inside an export are worth reading. */
+/** A file's name without the folders a zip keeps it in. */
+export const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
+
+/** Which files inside an export hold plays. */
 export function isHistoryFile(name: string): boolean {
-	const base = name.split("/").pop() ?? name;
+	const base = baseName(name);
 	if (!base.toLowerCase().endsWith(".json")) return false;
 	return /^(Streaming_History_(Audio|Video)|StreamingHistory|endsong)/i.test(base);
 }
