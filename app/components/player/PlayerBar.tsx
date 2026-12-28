@@ -12,7 +12,7 @@ import { LikeButton } from "../library/LibraryActions";
 import { useLyricsToggle } from "../lyrics/useLyricsToggle";
 import { openImmersive } from "../../visuals/fullscreen";
 import { IconButton } from "../ui/Button";
-import { useKeyShortcuts } from "../ui/tips";
+import { useKeyShortcuts } from "../ui/shortcutKeys";
 import { DevicesOnDemand } from "./DevicesOnDemand";
 import { DeviceIcon, PlayPauseButton, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 

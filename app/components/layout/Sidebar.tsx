@@ -11,7 +11,7 @@ import { useSignIn } from "../../spotify/useSignIn";
 import { useMe } from "../../spotify/queries";
 import { Logo } from "../brand/Logo";
 import { Artwork } from "../media/Artwork";
-import { isSingleKey, useKeyShortcuts } from "../ui/tips";
+import { isSingleKey, useKeyShortcuts } from "../ui/shortcutKeys";
 import { arrangeNav, sideLinkTone } from "./nav";
 import { SideLabel, SidebarPins } from "./SidebarPins";
 import { useSection } from "./useSection";

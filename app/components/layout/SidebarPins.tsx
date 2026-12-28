@@ -11,7 +11,7 @@ import { setLayout, useLayout } from "../../settings/layout";
 import { useReorder } from "../customise/useReorder";
 import { Artwork } from "../media/Artwork";
 import { Menu } from "../ui/Menu";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { sideLinkTone } from "./nav";
 
 const ROW = "group/pin relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150";

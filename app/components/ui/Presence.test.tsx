@@ -9,7 +9,7 @@ const list = (names: string[]) => (
 );
 const drawn = () => screen.queryAllByText(/./).map((p) => `${p.textContent}${p.hasAttribute("inert") ? " (leaving)" : ""}`);
 
-/** jsdom runs no transitions: stand in for one that lasts until `finish()`. */
+/** jsdom runs no transitions: stands in for one that lasts until `finish()`. */
 function withTransitions() {
 	const pending: (() => void)[] = [];
 	Element.prototype.getAnimations = () => [{ finished: new Promise<void>((done) => pending.push(done)) } as unknown as Animation];

@@ -25,7 +25,7 @@ import { IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
 import { Segmented } from "../ui/Controls";
 import { topDialog } from "../ui/openDialogs";
-import { useKeyShortcuts } from "../ui/tips";
+import { useKeyShortcuts } from "../ui/shortcutKeys";
 import { LyricsNotice } from "./LyricsNotice";
 
 const IDLE_MS = 3_000;

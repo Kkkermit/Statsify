@@ -12,7 +12,7 @@ import {
 } from "../../settings/layout";
 import { setSections, useSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { AddWidget } from "../widgets/AddWidget";
 import { widgetLabel, widgetMenu } from "../widgets/widgetMenu";
 import type { SectionDef } from "./CustomisableSections";

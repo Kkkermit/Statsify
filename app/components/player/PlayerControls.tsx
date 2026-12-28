@@ -27,7 +27,7 @@ import { useProgressTick } from "../../player/useProgressTick";
 import type { Device } from "../../spotify/types";
 import { IconButton } from "../ui/Button";
 import { Slider } from "../ui/Controls";
-import { useKeyShortcuts } from "../ui/tips";
+import { useKeyShortcuts } from "../ui/shortcutKeys";
 
 /**
  * `shortcuts`: whether the app's playback keys work where the controls are. Not in a modal

@@ -5,7 +5,6 @@ import { cn } from "../../lib/cn";
 
 const COPIED_MS = 1500;
 
-/** Copies `value` to the clipboard and says "Copied" for a moment. */
 export function CopyButton({ value, label, className }: { value: string; label: string; className?: string }) {
 	const [copied, setCopied] = useState(false);
 	const timer = useRef(0);

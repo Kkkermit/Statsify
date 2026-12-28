@@ -2,7 +2,7 @@ import { GripVertical } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Menu } from "../ui/Menu";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { moveMenuItems } from "./moveMenu";
 import { useReorder } from "./useReorder";
 

@@ -774,7 +774,8 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
 - **Window material** (Windows only; `visuals/windowMaterial.ts`, `src-tauri/src/window_material.rs`):
   Clear, Acrylic or Mica behind the see-through window. `materialFor` is a pure function of
   the settings: the chosen material whenever the window is see-through and performance mode is
-  off. Focus, maximising, minimising and full screen (a solid page, `useSeeThrough`) never change it, and there is no plain-blur stand-in:
+  off. Focus, maximising, minimising and full screen (a solid page, `useSeeThrough`) never
+  change it, and there is no plain-blur stand-in:
   Windows draws Mica and Acrylic flat and dark while a window's frame is inactive, so the shell's
   window subclass passes `WM_NCACTIVATE(FALSE)` on to tao and then has the frame drawn active
   again; the blur-behind accent lagged and flickered while windows moved on Windows 11 22H2+, and
@@ -1084,7 +1085,7 @@ F11 is Show Desktop on a Mac); the window's resize brings the app's full-screen 
 (`useWindowFullscreenSync`, in `App` so the landing and set-up pages follow it too), and
 `WINDOW_FULLSCREEN_KEYS` is what the app advertises. Esc doesn't leave full screen there (it
 still closes the full-screen player, menus and dialogs). The Ctrl shortcuts take ⌘ too, and the
-Mac build advertises ⌘ (`MOD_KEY` in `ui/tips.ts`, the shortcuts list, Settings, the right-click
+Mac build advertises ⌘ (`MOD_KEY` in `ui/shortcutKeys.ts`, the shortcuts list, Settings, the right-click
 menu, which also drops the keys WKWebView doesn't have). The red button and ⌘W ask the UI
 (`useMacWindowClose` in `App`, through `onWindowCloseRequested`): with "Keep running in the menu
 bar" the window hides, otherwise the API closes it (`destroy`) and the app quits. A full-screen
