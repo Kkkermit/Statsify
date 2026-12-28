@@ -530,7 +530,7 @@ export function years(ds: Dataset): YearRow[] {
 	return timeSeries(ds, {}, "year").map((p) => ({ year: new Date(p.t).getFullYear(), ms: p.ms, plays: p.plays }));
 }
 
-interface ArtistHistory {
+export interface ArtistHistory {
 	/** Index into `Dataset.artists`. */
 	artist: number;
 	ms: number;
