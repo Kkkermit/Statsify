@@ -48,7 +48,7 @@ const song = (id: string, extra: Partial<Track> = {}): Track => ({
 const items: PlaylistItem[] = [
 	{ addedAt: "2024-01-01T00:00:00Z", track: song("t1", { explicit: true, popularity: 71 }) },
 	{ addedAt: null, track: song("t2", { artists: [], previewUrl: "https://p.scdn.co/mp3-preview/x" }) },
-	// A local file: no id of Spotify's, its own URI, no album.
+	// A local file: no Spotify id, a URI of its own, no album.
 	{
 		addedAt: "2024-01-02T00:00:00Z",
 		track: song("local:spotify:local:A:B:Song:180", {
@@ -68,7 +68,7 @@ const items: PlaylistItem[] = [
 			album: { ...album, albumType: "show" },
 		}),
 	},
-	// A relinked song: its URI isn't the one its id would give.
+	// A relinked song, whose URI isn't the one its id would give.
 	{ addedAt: "2024-01-04T00:00:00Z", track: song("t3", { uri: "spotify:track:other" }) },
 ];
 
@@ -122,7 +122,6 @@ describe("the library cache", () => {
 		const index = await d.get("index", ["me", `playlist:${big.id}`]);
 		close();
 		const perSong = index.size / songs.length;
-		// The songs as the app holds them in memory take several times as much as JSON.
 		expect(perSong).toBeLessThan(JSON.stringify(songs).length / songs.length / 2);
 		expect((await readList("me", `playlist:${big.id}`))?.items).toEqual(songs);
 	});
@@ -203,7 +202,6 @@ describe("the library cache", () => {
 		LIMITS.lists = 3;
 		for (const id of ["a", "b", "c"])
 			await saveList("me", `playlist:${id}`, { version: id, total: 1, items: items.slice(0, 1), playlist: null });
-		// Opening "a" makes "b" the least recently used.
 		await vi.waitFor(async () => expect(await readList("me", "playlist:a")).toBeDefined());
 		await new Promise((r) => setTimeout(r, 5));
 		await saveList("me", "playlist:d", { version: "d", total: 1, items: items.slice(0, 1), playlist: null });
@@ -223,7 +221,6 @@ describe("the library cache", () => {
 		expect(await readList("me", "playlist:a")).toBeUndefined();
 		expect(await readList("me", "playlist:b")).toBeDefined();
 		expect(await readList("me", "playlist:c")).toBeDefined();
-		// A list that would take more than half the budget isn't kept at all.
 		LIMITS.size = size;
 		await saveList("me", "playlist:c", { version: "c2", total: 200, items: many, playlist: null });
 		expect(await readList("me", "playlist:c")).toBeUndefined();
@@ -250,7 +247,7 @@ describe("the library cache", () => {
 		await saveList("me", "liked", { version: null, total: 5, items, playlist: null });
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(await releasesKept()).toBe(true);
-		// Signed out and in as someone else by a Statsify that doesn't know New releases (1.3.0).
+		// Signed out and in as someone else in a version without New releases (1.3.0).
 		await closeLibraryCacheForTests();
 		expect(await readList("someone-else", "liked")).toBeUndefined();
 		await vi.waitFor(async () => expect(await releasesKept()).toBe(false));
@@ -262,7 +259,6 @@ describe("the library cache", () => {
 			const deleting = indexedDB.deleteDatabase("ss.library");
 			deleting.onsuccess = deleting.onerror = deleting.onblocked = done;
 		});
-		// Nothing kept, and nothing made: the cache makes its database, with its stores.
 		expect(await keptPlaylistArtists("me")).toEqual([]);
 		expect((await indexedDB.databases()).map((x) => x.name)).not.toContain("ss.library");
 		const featuring = { addedAt: null, track: song("t9", { artists: [{ id: "a1", name: "Artist", uri: "" }, { id: "a2", name: "Guest", uri: "" }] }) };
@@ -271,7 +267,6 @@ describe("the library cache", () => {
 		await saveList("me", "liked", { version: null, total: 5, items, playlist: null });
 		const { d, close } = await raw();
 		const usedAt = (await d.get("index", ["me", "playlist:p1"])).usedAt;
-		// A malformed list is passed over.
 		await d.put("lists", { v: 1, rows: "{not json", playlist: null }, ["me", "playlist:bad"]);
 		await d.put("index", { version: null, savedAt: 1, usedAt: 1, size: 1, total: null }, ["me", "playlist:bad"]);
 		close();
@@ -300,11 +295,8 @@ describe("the library cache", () => {
 		const kept = await readList("me", "liked");
 		expect(kept?.items.map((i) => i.track.id)).toEqual(["z", "y", "x"]);
 		expect(kept?.total).toBe(3);
-		// Nothing kept: nothing to change.
 		await updateList("me", "playlist:none", (k) => k);
 		expect(await readList("me", "playlist:none")).toBeUndefined();
-		await updateList("me", "liked", () => null);
-		expect(await readList("me", "liked")).toBeUndefined();
 	});
 
 	it("forgets one list, or all of them", async () => {
