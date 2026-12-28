@@ -7,10 +7,7 @@ import type { LyricsState } from "../../lyrics/useLyrics";
 import { useSettings } from "../../settings/store";
 import { useAuth } from "../../spotify/auth";
 
-/**
- * Why the full-screen player shows the cover instead of lyrics, and what can be done about it.
- * Nothing while they load. The button sits outside the status, so it isn't read out with it.
- */
+/** Why the full-screen player shows the cover instead of lyrics. The button isn't read out with the status it's beside. */
 export function LyricsNotice({ state, className }: { state: LyricsState; className?: string }) {
 	const { status, lyrics, error, retry } = state;
 	const set = useSettings((s) => s.set);

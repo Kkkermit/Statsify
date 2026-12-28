@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { isTypingTarget, useClosesOnMove } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
+import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { useLyrics, useShowWords } from "../../lyrics/useLyrics";
 import { usePollingBoost } from "../../player/polling";
 import { usePlayer } from "../../player/store";
@@ -11,7 +12,6 @@ import { useSettings } from "../../settings/store";
 import type { Track } from "../../spotify/types";
 import { AlbumWaves } from "../../visuals/AlbumWaves";
 import { useAlbumColors, useWaveMotion } from "../../visuals/useAlbumColors";
-import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { closeImmersive, openImmersive, switchImmersive, takeReturnFocus, toggleWindowFullscreen, useFullscreen, useSeeThrough, WINDOW_FULLSCREEN_KEYS, type ImmersiveView } from "../../visuals/fullscreen";
 import { LyricsSkeleton } from "../lyrics/LyricsSkeleton";
 import { MAC_TITLE_BAR_HEIGHT } from "../layout/macTitleBar";
@@ -31,7 +31,7 @@ import { LyricsNotice } from "./LyricsNotice";
 const IDLE_MS = 3_000;
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Controls fade away after a few seconds without input, like a video player. */
+/** True after a few seconds without input, when the controls fade, as a video player's do. */
 function useIdle(): boolean {
 	const [idle, setIdle] = useState(false);
 	useEffect(() => {
@@ -40,7 +40,7 @@ function useIdle(): boolean {
 			setIdle(false);
 			window.clearTimeout(timer);
 			timer = window.setTimeout(() => {
-				// Keep controls up while the keyboard is in them.
+				// The keyboard is in the controls: keep them up.
 				const focused = document.activeElement;
 				if (!(focused instanceof HTMLElement && focused.closest("[data-controls]") && focused.matches(":focus-visible"))) setIdle(true);
 			}, IDLE_MS);
@@ -68,14 +68,8 @@ function Controls({ idle, className, children }: { idle: boolean; className?: st
 const VIEW_KEYS: Record<string, ImmersiveView> = { c: "cover", l: "lyrics", b: "both" };
 const LABELS: Record<ImmersiveView, string> = { cover: "Full-screen player", lyrics: "Full-screen lyrics", both: "Full-screen player and lyrics" };
 
-/**
- * Song title, artists and album, sized for across the room. Under the cover (phones, and the Both
- * view) it sits in the cover's shadow, which is lighter on a light scheme so the status line keeps
- * 4.5:1 there.
- */
 function TrackTitle({ track, playing, compact }: { track: Track; playing: boolean; compact?: boolean }) {
-	// Smaller for a name that takes many lines (a movement of a symphony): at full size it would push
-	// the controls under it off a laptop's screen.
+	// A very long name (a symphony's movement) at full size would push the controls off a laptop's screen.
 	const long = track.name.length > 60;
 	const sizes = compact ? ["text-[clamp(1.5rem,2.6vw,2.9rem)]", "text-[clamp(1.05rem,1.45vw,1.7rem)]"] : ["text-[clamp(2rem,4.6vw,4.75rem)]", "text-[clamp(1.5rem,2.7vw,2.9rem)]"];
 	return (
@@ -91,7 +85,6 @@ function TrackTitle({ track, playing, compact }: { track: Track; playing: boolea
 	);
 }
 
-/** Full-screen player: the album cover, the lyrics, or both side by side, over flowing album colours. */
 export default function Immersive() {
 	// Only mounted while a view is open; the fallback covers the render in which it closes.
 	const view = useFullscreen((s) => s.view) ?? "cover";
@@ -100,29 +93,26 @@ export default function Immersive() {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const loaded = usePlayer((s) => s.loaded);
 	const transparency = useSettings((s) => s.transparency);
-	// See-through, the player has no background of its own: it sits on the window's glass like the
-	// app (tinted by AlbumBackdrop with real artwork colours only), never on the stand-in greens.
+	// The player then sits on the window's glass, like the app, with no background of its own.
 	const seeThrough = useSeeThrough(transparency);
 	const keys = useKeyShortcuts();
-	// While the cover's colours are first being read there are no waves (the app's canvas shows),
-	// rather than the stand-in greens gliding into them; they fade in once known.
+	// No waves until the cover's colours are known: they fade in then, rather than change from the stand-in greens.
 	const { colors, waiting, scheme } = useAlbumColors(!seeThrough);
 	const motion = useWaveMotion(seeThrough);
 	const lyrics = useLyrics(track);
-	// Lyrics and Both show the cover instead while the song has no words to show, with a note
-	// saying why. The chosen view stays, so the next song with lyrics shows them again.
+	// A song without words gets the cover, with a note saying why. The view chosen stays for the next song.
 	const showWords = useShowWords(lyrics);
 	const layout: ImmersiveView = view === "cover" || !showWords ? "cover" : view;
 	usePollingBoost(layout !== "cover");
 	const words = useOnDemand(fullScreen.lyrics, layout !== "cover", () => {
-		// Not remembered (switchImmersive): the player opens on the view they chose again next time.
+		// Not switchImmersive, which would remember it as the user's choice.
 		useFullscreen.setState({ view: "cover" });
 		couldNotOpen("the lyrics", () => {
 			if (useFullscreen.getState().view) switchImmersive(view);
 			else void openImmersive(view);
 		});
 	});
-	// Fetched while the cover shows, so switching to the words doesn't wait for their code.
+	// Fetched ahead of a switch to the words.
 	useEffect(() => void quietly(fullScreen.lyrics), []);
 	// The desktop title bar stays usable above the player while the window has its frame.
 	const belowTitleBar = IS_DESKTOP && !windowFullscreen;
@@ -133,31 +123,30 @@ export default function Immersive() {
 	// An artist's or the album's page would open unseen behind the player.
 	useClosesOnMove(true, () => void closeImmersive());
 
-	// Focus moves in on open and back where it was on close; Tab stays inside.
 	useEffect(() => {
 		rootRef.current?.focus({ preventScroll: true });
 		return () => {
 			const previous = takeReturnFocus();
-			// After this frame, when the app behind is no longer inert and can take focus again.
+			// The app behind is inert, and can't take focus, until after this frame.
 			requestAnimationFrame(() => {
 				if (previous?.isConnected && !document.querySelector('[role="dialog"].immersive')) previous.focus({ preventScroll: true });
 			});
 		};
 	}, []);
 
-	// Keys handled here first, so app-wide shortcuts don't navigate behind the overlay.
+	// Capture phase: app-wide shortcuts mustn't navigate behind the player.
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			// A dialog over the player (the developer log) has the keys: Esc closes it, not the player under it.
+			// A dialog over the player (the developer log) has the keys: Esc closes that, not the player.
 			if (topDialog()) return;
 			const key = e.key.toLowerCase();
 			const typing = isTypingTarget(e.target);
-			// F, C, L and B are single-key shortcuts: off with the app's others (WCAG 2.1.4).
+			// Single-key shortcuts can be turned off (WCAG 2.1.4).
 			const letters = !typing && useSettings.getState().singleKeyShortcuts;
 			if (e.key === "Escape" || (key === "f" && letters && !e.ctrlKey && !e.metaKey)) {
 				e.preventDefault();
 				e.stopImmediatePropagation();
-				// Only the first press of a held key: its repeats would close, reopen and close again.
+				// The repeats of a held key would close, reopen and close again.
 				if (!e.repeat) void closeImmersive();
 			} else if (VIEW_KEYS[key] && letters && !e.ctrlKey && !e.metaKey && !e.altKey) {
 				e.preventDefault();
@@ -212,7 +201,6 @@ export default function Immersive() {
 			{seeThrough || waiting ? null : (
 				<div aria-hidden className="absolute inset-0 -z-10 animate-fade-in">
 					<AlbumWaves colors={colors} motion={motion} gloss={scheme === "light" ? 0.12 : 0.26} />
-					{/* A veil keeps text readable over the brightest crests of the waves (see .immersive-veil). */}
 					<div className="immersive-veil absolute inset-0" />
 				</div>
 			)}
@@ -238,8 +226,8 @@ export default function Immersive() {
 				</IconButton>
 			</Controls>
 
-			{/* The player bar's own is out of reach behind this. It doesn't fade with the controls, and
-			    where there's room it sits between them, so nothing under it moves. */}
+			{/* The player bar's own is out of reach behind the player. Where there's room it sits between the controls, so that
+			    nothing under it moves. */}
 			<div className="mx-auto mt-3 max-w-[calc(100%-2rem)] shrink-0 overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-pop empty:hidden *:border-b-0 lg:absolute lg:top-5 lg:left-1/2 lg:mt-0 lg:w-max lg:max-w-[calc(100%-33rem)] lg:-translate-x-1/2">
 				<IssueBanner onDevices={() => setDevicesOpen(true)} />
 			</div>
@@ -260,6 +248,7 @@ export default function Immersive() {
 				</div>
 			) : layout === "cover" ? (
 				<div className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 content-center-safe items-center gap-8 overflow-y-auto px-6 pt-4 pb-10 md:grid-cols-[auto_minmax(0,1fr)] md:gap-14 lg:px-12">
+					{/* The shadow is lighter on a light scheme, so that the text over it keeps 4.5:1. */}
 					<TiltCover className="mx-auto rounded-2xl">
 						<Artwork
 							key={track.id}
