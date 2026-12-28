@@ -96,6 +96,19 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 			await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 			await expect.poll(() => pastGutters(page)).toEqual([]);
 		});
+
+	test("signed in, an artist you've played whose name is one long word", async ({ page }) => {
+		await mockSpotify(page);
+		const artist = { id: "long", type: "artist", uri: "spotify:artist:long", name: "W".repeat(33), images: [], genres: [] };
+		const track = { id: "t", type: "track", uri: "spotify:track:t", name: "Song", duration_ms: 200_000, artists: [artist], album: { id: "al", name: "Album", images: [], artists: [artist] } };
+		const answer = (path: RegExp, body: unknown) =>
+			page.route(path, (route) => route.fulfill({ json: body, headers: { "access-control-allow-origin": "*" } }));
+		await answer(/\/v1\/artists\/long$/, artist);
+		await answer(/\/recently-played/, { items: [{ track, played_at: "2026-01-02T03:04:05.000Z", context: null }], next: null });
+		await page.goto("/artist/long");
+		await expect(page.getByRole("heading", { level: 2, name: `You and ${artist.name}` })).toBeVisible();
+		await expect.poll(() => pastGutters(page)).toEqual([]);
+	});
 });
 
 test("on a phone, a See all that wraps under its section's title starts where the title does", async ({ page }) => {

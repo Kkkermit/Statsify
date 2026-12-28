@@ -19,13 +19,13 @@ const tells = (r: Wrapped | CapsuleMonth) =>
 /** Everything the Spotify data tab shows that takes working out. */
 export function exportInsights({ parts }: AccountData, ds: Dataset | null, now: number) {
 	const { library, playlists, searches, recaps, taste, interests } = parts;
-	const coverage = coverageOf(ds);
+	const coverage = coverageOf(ds, now);
 	const wrapped = (recaps?.wrapped ?? []).filter(tells);
 	return {
 		parts,
 		now,
 		coverage,
-		notPlayed: ds && coverage && (library || playlists) ? notPlayed(ds, parts, now) : null,
+		notPlayed: ds && coverage && (library || playlists) ? notPlayed(ds, parts, coverage.to ?? now) : null,
 		playlists: playlists ? playlistInsights(playlists, 6) : null,
 		searches: searches ? searchInsights(searches, 8) : null,
 		wrapped,

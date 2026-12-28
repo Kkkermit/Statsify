@@ -1,107 +1,26 @@
-/** The sections of Insights' Spotify data tab: each from a part kept from the export, or null without anything to show. */
-import {
-	CalendarHeart,
-	Clock3,
-	ExternalLink,
-	Heart,
-	History,
-	ListMusic,
-	Mic2,
-	MousePointerClick,
-	Music2,
-	Search,
-	Star,
-	Upload,
-	Users,
-} from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { withName, type GroupId, type ShelfSong } from "../../accountData/insights";
-import type { CapsuleMonth, DatedText, RecapEntry, SavedSong, Wrapped } from "../../accountData/types";
-import { findEntity, findTrack } from "../../analytics/entities";
-import { useHistory } from "../../history/store";
+/**
+ * The other sections of Insights' Spotify data tab (see ExportRecaps and ExportSaved): each from a part kept
+ * from the export, or null without anything to show.
+ */
+import { CalendarHeart, ExternalLink, Heart, ListMusic, MousePointerClick, Search, Star, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import type { GroupId } from "../../accountData/insights";
+import type { DatedText } from "../../accountData/types";
 import { cn } from "../../lib/cn";
 import { SPOTIFY_DATA_REQUEST_URL } from "../../lib/env";
-import {
-	formatAgo,
-	formatAverage,
-	formatDate,
-	formatListening,
-	formatNumber,
-	formatPercent,
-	hourLabel,
-	pluralize,
-} from "../../lib/format";
+import { formatAverage, formatDate, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
 import { openExternal } from "../../lib/platform";
-import { artistIdIn, useLinkNames } from "../../media/art";
-import { useMyPlaylists } from "../../spotify/queries";
-import { monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList, ColumnChart, StatTile } from "../charts/Charts";
-import { ImportPrompt } from "../history/ImportPrompt";
 import { MoreRows } from "../history/MoreRows";
-import { dayLead } from "../history/playsLink";
-import { openEntity } from "../history/sheetStore";
-import { LinkArt, SongRows, type SongRow } from "../history/SongRows";
-import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Button } from "../ui/Button";
-import { Segmented, Select } from "../ui/Controls";
 import { Section } from "../ui/Layout";
+import { Cards } from "./Cards";
 import type { ExportInsightsData } from "./exportInsightsData";
+import { monthName, searchFor, songKeyOf, tileGrid, useOpen } from "./exportShared";
 
-/** Up to three cards, as many beside each other as the page has room for, and none left with half a row. */
-function Cards({ children }: { children: ReactNode[] }) {
-	const count = children.filter(Boolean).length;
-	if (!count) return null;
-	return (
-		<div
-			className={cn(
-				"grid grid-cols-1 gap-6",
-				count > 1 && "@2xl:grid-cols-2",
-				count > 2 && "@6xl:grid-cols-3 @2xl:[&>:last-child]:col-span-2 @6xl:[&>:last-child]:col-span-1",
-			)}
-		>
-			{children}
-		</div>
-	);
-}
-
-/** Up to four stat tiles, with no gap in a row. */
-const tileGrid = (count: number) =>
-	cn(
-		"grid grid-cols-1 gap-4",
-		count > 1 && "xs:grid-cols-2",
-		count === 3 && "@3xl:grid-cols-3 xs:[&>:last-child]:col-span-2 @3xl:[&>:last-child]:!col-span-1",
-		count === 4 && "@3xl:grid-cols-4",
-	);
-
-const searchFor = (...words: (string | null)[]) => `/search?q=${encodeURIComponent(words.filter(Boolean).join(" "))}`;
-const searchCount = (n: number) => `${formatNumber(n)} ${n === 1 ? "search" : "searches"}`;
 /** The export gives days, not moments: read in UTC, they stay the day they are. */
 const formatDay = (t: number, options: Intl.DateTimeFormatOptions) => formatDate(t, { ...options, timeZone: "UTC" });
-const monthStart = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).getTime();
-const monthName = (t: number) => formatDate(t, { month: "long", year: "numeric" });
-
-/** Opens a song or an artist: their stats if they've been played, else the artist's page, or a search for them. */
-function useOpen() {
-	const navigate = useNavigate();
-	const history = () => useHistory.getState().dataset;
-	return {
-		song: (s: { name: string; artist: string | null; uri: string | null }) => {
-			const ds = history();
-			const ref = ds && findTrack(ds, s.uri, s.name, s.artist ?? undefined);
-			if (ref) openEntity({ ref });
-			else void navigate(searchFor(s.name, s.artist));
-		},
-		artist: (a: { name: string; uri: string | null }) => {
-			const ds = history();
-			const ref = ds && findEntity(ds, "artist", a.name);
-			const id = artistIdIn(a.uri);
-			if (ref) openEntity({ ref });
-			else void navigate(id ? `/artist/${id}` : searchFor(a.name));
-		},
-	};
-}
 
 /** Whole years and months between a day and now, in words. */
 function howLong(day: number, now: number): string {
@@ -182,426 +101,7 @@ export function KeptSummary({ data: { parts, now } }: { data: ExportInsightsData
 	);
 }
 
-type RecapKind = "song" | "artist" | "genre";
-const RECAP_COLUMN = { song: "Song", artist: "Artist", genre: "Genre" };
-
-/** A recap's top songs, artists or genres; one that came as a link alone is named by the history, or asked for. */
-function RecapList({
-	title,
-	kind,
-	entries,
-	data,
-}: {
-	title: string;
-	kind: RecapKind;
-	entries: RecapEntry[];
-	data: ExportInsightsData;
-}) {
-	return (
-		<ChartFrame title={title}>
-			<MoreRows count={entries.length} first={5} step={10} what={title.toLowerCase()}>
-				{(shown) => (
-					<RecapBars
-						title={title}
-						kind={kind}
-						entries={entries.slice(0, shown)}
-						most={entries[0]?.streams}
-						data={data}
-					/>
-				)}
-			</MoreRows>
-		</ChartFrame>
-	);
-}
-
-function RecapBars({
-	title,
-	kind,
-	entries,
-	most,
-	data,
-}: {
-	title: string;
-	kind: RecapKind;
-	entries: RecapEntry[];
-	most?: number | null;
-	data: ExportInsightsData;
-}) {
-	const open = useOpen();
-	const known = entries.map((e) => withName(e, data.names));
-	const found = useLinkNames(known.flatMap((e) => (e.name === null && e.uri ? e.uri : [])));
-	return (
-		<BarList
-			label={`${title}, by ${RECAP_COLUMN[kind].toLowerCase()}`}
-			max={most ?? undefined}
-			items={known.map((e, i) => {
-				const asked = e.name === null && e.uri ? found.get(e.uri) : undefined;
-				const name = e.name ?? asked?.name;
-				const artist = e.artist ?? asked?.artist ?? null;
-				const { uri } = e;
-				return {
-					key: `${uri ?? name ?? ""}${i}`,
-					label: name ?? (asked === null ? `Unknown ${kind}` : "Looking up its name…"),
-					sublabel: kind === "song" ? (artist ?? undefined) : undefined,
-					value: e.streams ?? undefined,
-					display: e.streams !== null ? pluralize(e.streams, "play") : e.ms !== null ? formatListening(e.ms) : "",
-					leading:
-						kind === "genre" ? undefined : <LinkArt uri={uri} artist={kind === "artist" ? (name ?? "") : undefined} />,
-					onSelect:
-						!name || kind === "genre"
-							? undefined
-							: () => (kind === "song" ? open.song({ name, artist, uri }) : open.artist({ name, uri })),
-				};
-			})}
-		/>
-	);
-}
-
-function RecapLists({
-	recap: { topSongs, topArtists },
-	genres,
-	data,
-}: {
-	recap: Pick<CapsuleMonth, "topSongs" | "topArtists">;
-	genres: ReactNode;
-	data: ExportInsightsData;
-}) {
-	return (
-		<Cards>
-			{topSongs.length ? <RecapList title="Top songs" kind="song" entries={topSongs} data={data} /> : null}
-			{topArtists.length ? <RecapList title="Top artists" kind="artist" entries={topArtists} data={data} /> : null}
-			{genres}
-		</Cards>
-	);
-}
-
-/** Spotify's minutes for a year beside the history's, and why the two differ. */
-function wrappedAndHistory({ year, ms }: Wrapped, { years, now }: ExportInsightsData): string | null {
-	const history = years.get(year);
-	if (!history || ms === null) return null;
-	const soFar = year === new Date(now).getFullYear() ? " so far" : "";
-	const words = `Your listening history has ${formatNumber(history.ms / 60_000)} minutes for ${year}${soFar}`;
-	if (history.from !== null) return `${words}: it starts in ${formatDate(history.from, { month: "long" })}.`;
-	return history.ms > ms ? `${words}. Wrapped stops counting in the autumn.` : `${words}.`;
-}
-
-export function WrappedSection({ data }: { data: ExportInsightsData }) {
-	const years = data.wrapped;
-	const [chosen, setChosen] = useState<number | null>(null);
-	const recap = years.find((w) => w.year === chosen) ?? years[0];
-	if (!recap) return null;
-	const { topDay } = recap;
-	const [, month, day] = topDay?.day.split("-").map(Number) ?? [];
-	const topTime = new Date(recap.year, month - 1, day).getTime();
-	const tiles = [
-		recap.ms !== null && {
-			label: "Minutes",
-			icon: <Clock3 />,
-			value: formatNumber(recap.ms / 60_000),
-			sub: formatListening(recap.ms),
-		},
-		recap.songs !== null && { label: "Different songs", icon: <Music2 />, value: formatNumber(recap.songs) },
-		recap.artists !== null && {
-			label: "Different artists",
-			icon: <Mic2 />,
-			value: formatNumber(recap.artists),
-			sub: recap.genres ? `In ${pluralize(recap.genres, "genre")}` : undefined,
-		},
-		topDay && {
-			label: "Top day",
-			icon: <CalendarHeart />,
-			value: formatDate(topTime, { day: "numeric", month: "short" }),
-			sub: topDay.ms !== null ? formatListening(topDay.ms) : undefined,
-			lead: data.coverage && topTime >= data.coverage.from ? dayLead(topTime) : null,
-		},
-	].filter((t) => t !== false && t !== null);
-	const compared = wrappedAndHistory(recap, data);
-	return (
-		<Section
-			id="wrapped"
-			title={`Wrapped ${recap.year}`}
-			description="Your year as Spotify counted it"
-			action={
-				years.length > 1 ? (
-					<Segmented
-						size="sm"
-						label="Wrapped year"
-						value={String(recap.year)}
-						onChange={(y) => setChosen(Number(y))}
-						options={years.map((w) => ({ value: String(w.year), label: String(w.year) }))}
-					/>
-				) : null
-			}
-		>
-			{tiles.length ? (
-				<div className={tileGrid(tiles.length)}>
-					{tiles.map((t) => (
-						<StatTile key={t.label} {...t} />
-					))}
-				</div>
-			) : null}
-			{compared ? <p className="mt-3 text-sm text-muted">{compared}</p> : null}
-			{/* Another year starts its lists afresh. */}
-			<div key={recap.year} className="mt-6 empty:hidden">
-				<RecapLists
-					recap={recap}
-					data={data}
-					genres={
-						recap.topGenres.length ? (
-							<ChartFrame title="Top genres">
-								{/* Names alone: Wrapped doesn't say how much of each. */}
-								<ol aria-label="Top genres" className="flex flex-wrap gap-2">
-									{recap.topGenres.map((name, i) => (
-										<li
-											key={name}
-											className="flex max-w-full gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-sm font-semibold"
-										>
-											<span className="text-subtle tabular-nums">{i + 1}</span>
-											<span className="min-w-0 truncate">{name}</span>
-										</li>
-									))}
-								</ol>
-							</ChartFrame>
-						) : null
-					}
-				/>
-			</div>
-		</Section>
-	);
-}
-
-/** Months the chart has room for; with more kept it shows the latest. */
-const CAPSULE_MONTHS = 24;
-
-export function SoundCapsuleSection({ data }: { data: ExportInsightsData }) {
-	const [chosen, setChosen] = useState<string | null>(null);
-	const tops = data.months.filter((m) => m.topSongs.length || m.topArtists.length || m.topGenres.length);
-	const month = tops.find((m) => m.month === chosen) ?? tops.at(0);
-	if (!data.months.length) return null;
-	const all = data.months.filter((m) => m.ms !== null);
-	const timed = all.slice(0, CAPSULE_MONTHS).reverse();
-	return (
-		<Section id="sound-capsule" title="Sound Capsule" description="Spotify's monthly recaps of your listening">
-			{timed.length ? (
-				<ChartFrame
-					title="Minutes per month"
-					description={all.length > CAPSULE_MONTHS ? `The last ${CAPSULE_MONTHS} months` : undefined}
-					table={{
-						columns: ["Month", "Minutes", "Plays"],
-						rows: timed.map((m) => [
-							monthName(monthStart(m.month)),
-							Math.round((m.ms ?? 0) / 60_000),
-							m.streams ?? "–",
-						]),
-					}}
-				>
-					<ColumnChart
-						label="Minutes per month"
-						formatValue={(v) => `${formatNumber(v)} min`}
-						columns={timed.map((m) => ({
-							key: m.month,
-							label: monthTick(monthStart(m.month)),
-							value: Math.round((m.ms ?? 0) / 60_000),
-							tooltip: monthName(monthStart(m.month)),
-							highlight: m === month,
-						}))}
-					/>
-				</ChartFrame>
-			) : null}
-			{month ? (
-				<>
-					<div className="mt-6 mb-4 flex flex-wrap items-center justify-between gap-3 first:mt-0">
-						<h3 className="text-lg font-bold">Top of the month</h3>
-						<Select
-							label="Month"
-							value={month.month}
-							onChange={setChosen}
-							options={tops.map((m) => ({ value: m.month, label: monthName(monthStart(m.month)) }))}
-						/>
-					</div>
-					<RecapLists
-						key={month.month}
-						recap={month}
-						data={data}
-						genres={
-							month.topGenres.length ? (
-								<RecapList title="Top genres" kind="genre" entries={month.topGenres} data={data} />
-							) : null
-						}
-					/>
-				</>
-			) : null}
-		</Section>
-	);
-}
-
-const places = ({ liked, lists }: ShelfSong) =>
-	[liked ? "Liked" : null, lists ? pluralize(lists, "playlist") : null].filter(Boolean).join(", ");
-
-/** A list of saved songs, to play or save as a playlist. */
-function ShelfCard({
-	title,
-	description,
-	playlist,
-	rows,
-}: {
-	title: string;
-	description: string;
-	playlist: string;
-	rows: SongRow[];
-}) {
-	const uris = useMemo(() => rows.map((r) => r.song.uri), [rows]);
-	return (
-		<ChartFrame title={title} description={description}>
-			<MoreRows count={rows.length} first={8} what={`songs ${title.toLowerCase()}`}>
-				{(shown) => <SongRows label={title} rows={rows.slice(0, shown)} />}
-			</MoreRows>
-			<div className="mt-4">
-				<InstantPlaylist title={title} playlistName={playlist} uris={uris} />
-			</div>
-		</ChartFrame>
-	);
-}
-
-const songKeyOf = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}`;
-
-export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { data: ExportInsightsData }) {
-	const from = coverage ? monthName(coverage.from) : "";
-	const neverTitle = coverage?.full ? "Never played" : `Not played since ${from}`;
-	const never = useMemo(
-		() => (notPlayed?.never ?? []).map((s): SongRow => ({ key: songKeyOf(s.song), song: s.song, meta: places(s) })),
-		[notPlayed],
-	);
-	const lapsed = useMemo(
-		() =>
-			(notPlayed?.lapsed ?? []).map(({ song, track, lastTs }): SongRow => ({
-				key: songKeyOf(song),
-				song,
-				meta: (
-					<>
-						<span className="block">Last played</span>
-						<span className="block">{formatDate(lastTs ?? 0, { month: "short", year: "numeric" })}</span>
-					</>
-				),
-				onSelect: () => openEntity({ ref: { kind: "track", track: track ?? 0 } }),
-			})),
-		[notPlayed],
-	);
-	if (!(parts.library?.songs.length || parts.playlists?.songs.length)) return null;
-	const which =
-		parts.library?.songs.length && parts.playlists?.songs.length
-			? "Songs you liked or put in a playlist"
-			: parts.library?.songs.length
-				? "Songs you liked"
-				: "Songs in your playlists";
-	if (!coverage || !notPlayed)
-		return (
-			<Section id="not-played" title="Saved but not played" description={which}>
-				<ImportPrompt icon={<History />} buttonIcon={<Upload aria-hidden className="size-4" />}>
-					Import your listening history too, and the songs you saved but have never played show here.
-				</ImportPrompt>
-			</Section>
-		);
-	return (
-		<Section
-			id="not-played"
-			title="Saved but not played"
-			description={
-				coverage.full
-					? `${which}, compared with your listening history since ${from}`
-					: `${which}, compared with your listening history. It only goes back to ${from}, so you may have played some of these before.`
-			}
-		>
-			{never.length || lapsed.length ? (
-				<div className={cn("grid grid-cols-1 gap-6", never.length && lapsed.length ? "@2xl:grid-cols-2" : null)}>
-					{never.length ? (
-						<ShelfCard
-							title={neverTitle}
-							description={`${formatNumber(never.length)} of ${pluralize(notPlayed.saved, "song")}`}
-							playlist={coverage.full ? "Saved, never played" : "Saved, not played lately"}
-							rows={never}
-						/>
-					) : null}
-					{lapsed.length ? (
-						<ShelfCard
-							title="Not in the past year"
-							description={`${pluralize(lapsed.length, "song")}, the longest ago first`}
-							playlist="Saved, not played in a year"
-							rows={lapsed}
-						/>
-					) : null}
-				</div>
-			) : (
-				<p className="card p-5 text-sm text-muted">Every song you saved was played in the past year.</p>
-			)}
-		</Section>
-	);
-}
-
-export function PlaylistsSection({ data: { playlists, now } }: { data: ExportInsightsData }) {
-	const open = useOpen();
-	// The export has no links to playlists: one is found by its name, if no other shares it.
-	const mine = useMyPlaylists().data;
-	const pages = useMemo(() => {
-		const byName = new Map<string, string | null>();
-		for (const p of mine ?? []) byName.set(p.name, byName.has(p.name) ? null : p.id);
-		return (name: string) => {
-			const id = byName.get(name);
-			return id ? `/playlist/${id}` : undefined;
-		};
-	}, [mine]);
-	if (!playlists) return null;
-	return (
-		<Section id="playlists" title="Your playlists" description="As they were in your export">
-			<Cards>
-				{playlists.shared.length ? (
-					<ChartFrame title="Songs in the most playlists">
-						<BarList
-							label="Songs in the most playlists"
-							items={playlists.shared.map(({ song, lists }) => ({
-								key: songKeyOf(song),
-								label: song.name,
-								sublabel: song.artist,
-								value: lists,
-								display: pluralize(lists, "playlist"),
-								leading: <LinkArt uri={song.uri} />,
-								onSelect: () => open.song(song),
-							}))}
-						/>
-					</ChartFrame>
-				) : null}
-				{playlists.untouched.length ? (
-					<ChartFrame title="Unchanged the longest">
-						<BarList
-							label="Playlists unchanged the longest"
-							items={playlists.untouched.map((l, i) => ({
-								key: `${l.name}${i}`,
-								label: l.name,
-								sublabel: pluralize(l.songs.length, "song"),
-								display: formatAgo(l.changedAt ?? now, now),
-								href: pages(l.name),
-							}))}
-						/>
-					</ChartFrame>
-				) : null}
-				{playlists.biggest.length ? (
-					<ChartFrame title="Biggest">
-						<BarList
-							label="Biggest playlists"
-							items={playlists.biggest.map((l, i) => ({
-								key: `${l.name}${i}`,
-								label: l.name,
-								value: l.songs.length + l.others,
-								display: pluralize(l.songs.length + l.others, l.others ? "item" : "song"),
-								href: pages(l.name),
-							}))}
-						/>
-					</ChartFrame>
-				) : null}
-			</Cards>
-		</Section>
-	);
-}
+const searchCount = (n: number) => `${formatNumber(n)} ${n === 1 ? "search" : "searches"}`;
 
 export function SearchesSection({ data: { searches } }: { data: ExportInsightsData }) {
 	if (!searches) return null;
@@ -683,7 +183,7 @@ export function TasteSection({ data: { parts, audiences } }: { data: ExportInsig
 			title="How Spotify sees you"
 			description={
 				audiences.length
-					? "Spotify sorts every artist's listeners by how much they play them. These are the groups it put you in."
+					? "Spotify sorts every artist's listeners by how much they play them. These are the groups you were in when it made your export."
 					: undefined
 			}
 		>
@@ -731,12 +231,12 @@ export function TasteSection({ data: { parts, audiences } }: { data: ExportInsig
 /** Things written, by Spotify or to it, each with where and when. */
 function Texts({ items, label }: { items: (DatedText & { meta: string | null })[]; label?: string }) {
 	return (
-		<ul aria-label={label} className="grid gap-4">
+		<ul aria-label={label} className="grid grid-cols-1 gap-4">
 			{items.map((t, i) => (
 				<li key={i}>
 					<p className="max-w-3xl text-sm leading-relaxed break-words text-fg">{t.text}</p>
 					{t.meta || t.at !== null ? (
-						<p className="mt-0.5 text-xs text-muted">
+						<p className="mt-0.5 text-xs break-words text-muted">
 							{[t.meta, t.at === null ? null : formatDate(t.at)].filter(Boolean).join(" · ")}
 						</p>
 					) : null}
@@ -793,11 +293,11 @@ export function MoreSection({ data: { parts } }: { data: ExportInsightsData }) {
 				) : null}
 				{ratings.length || comments.length ? (
 					<ChartFrame title="Podcasts" description="What you rated and wrote">
-						<div className="grid gap-5">
+						<div className="grid grid-cols-1 gap-5">
 							{ratings.length ? (
 								<MoreRows count={ratings.length} first={5} what="ratings">
 									{(shown) => (
-										<ul aria-label="Podcast ratings" className="grid gap-3">
+										<ul aria-label="Podcast ratings" className="grid grid-cols-1 gap-3">
 											{ratings.slice(0, shown).map((r, i) => (
 												<li key={i} className="flex items-center justify-between gap-3">
 													<span className="min-w-0">

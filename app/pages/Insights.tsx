@@ -58,7 +58,7 @@ export default function Insights() {
 						: "Deep stats from your listening history and Spotify's top lists."
 				}
 				actions={
-					has || keeps ? (
+					has || keeps || active === "export" ? (
 						<>
 							<Segmented
 								label="Insight source"
@@ -67,7 +67,8 @@ export default function Insights() {
 								options={[
 									...(has ? [{ value: "history" as const, label: "Listening history" }] : []),
 									{ value: "taste", label: "Taste profile" },
-									...(keeps ? [{ value: "export" as const, label: "Spotify data" }] : []),
+									// While what is kept opens, or can't, too: the choice shown is always one of them.
+									...(keeps || active === "export" ? [{ value: "export" as const, label: "Spotify data" }] : []),
 								]}
 							/>
 							{layout && history.phase !== "loading" ? <CustomiseButton page={layout} /> : null}

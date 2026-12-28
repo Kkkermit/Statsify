@@ -1,5 +1,6 @@
 /** What the kept parts of a Spotify export say, on their own and next to the listening history. */
-import { rangeIndices, songKey, type Dataset } from "../history/dataset";
+import { FLAG, rangeIndices, songKey, type Dataset } from "../history/dataset";
+import { formatDate } from "../lib/format";
 import { foldText } from "../lib/search";
 import type {
 	ExportedPlaylist,
@@ -17,14 +18,37 @@ type Kept = Partial<Parts>;
 /** What the history can answer for: every play since `from`, or only about a year of them (Account data holds no more). */
 export interface Coverage {
 	from: number;
+	/** When the imported plays end, if that's over a month ago: since then there are only the plays Statsify saw. */
+	to: number | null;
 	/** The whole history was imported, so a song that isn't in it was never played. */
 	full: boolean;
 }
 
+/** An export of the whole history can take this long to arrive: one that ends no earlier is up to date. */
+const RECENT = 31 * 86_400_000;
+
 /** Null without an imported history: the few plays Statsify saved itself say nothing about what was never played. */
-export function coverageOf(ds: Dataset | null): Coverage | null {
-	if (!ds?.ts.length || !ds.sources.some((s) => s.kind !== "api")) return null;
-	return { from: ds.ts[0], full: ds.sources.some((s) => s.kind === "extended" || s.kind === "demo") };
+export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
+	if (!ds?.sources.some((s) => s.kind !== "api")) return null;
+	const imported = (flags: number) => !(flags & FLAG.estimated);
+	const first = ds.flags.findIndex(imported);
+	if (first < 0) return null;
+	const to = ds.ts[ds.flags.findLastIndex(imported)];
+	return {
+		from: ds.ts[first],
+		to: now - to > RECENT ? to : null,
+		full: ds.sources.some((s) => s.kind === "extended" || s.kind === "demo"),
+	};
+}
+
+/** What a song that isn't in the history is said to be: "never" is only true of the whole of it. */
+export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
+
+/** The time the history can answer for, in words: "since March 2014", "from March 2014 to January 2026". */
+export function coveredPeriod({ from, to }: Coverage): string {
+	const [first, last] = [from, to].map((t) => t && formatDate(t, { month: "long", year: "numeric" }));
+	if (!last) return `since ${first}`;
+	return first === last ? `in ${first}` : `from ${first} to ${last}`;
 }
 
 /** A song from the library or a playlist that isn't being played. */
@@ -41,17 +65,30 @@ export interface ShelfSong {
 export interface NotPlayed {
 	/** Not in the history at all: in the most places first. */
 	never: ShelfSong[];
-	/** Played before, but not in the past year: the longest ago first. */
+	/** Played before, but not in the last year: the longest ago first. */
 	lapsed: ShelfSong[];
 	/** How many different songs are saved. */
 	saved: number;
 }
 
-/** How a song is told apart: by its link, or its name and artist without one. */
-const idOf = (s: SavedSong) => s.uri ?? songKey(s.name, s.artist);
+/** What a release adds to a song's title: "(feat. X)", "- Remastered 2011", "- Radio Edit". */
+const RELEASE =
+	/(?:\s*[([]|\s+-\s+)(?:(?:feat|ft)\b|(?:\d{4} )?(?:digital )?remaster|(?:single|album|radio) (?:version|edit)\b)[^)\]]*[)\]]?/g;
 
-/** Liked songs and playlist songs the history has never seen, or not in the past year. Those hidden on Spotify are left out. */
-export function notPlayed(ds: Dataset, { library, playlists }: Kept, now: number): NotPlayed {
+/** A song by its name and artist, the same for its releases and however they are spelt. */
+function nameKey(name: string, artist: string): string {
+	const [title, by] = songKey(name, artist)
+		.split("\u0001")
+		.map((s) => foldText(s).replace(/[‘’]/g, "'"));
+	return `${title.replace(RELEASE, "") || title}\u0001${by}`;
+}
+const nameOf = (s: SavedSong) => nameKey(s.name, s.artist);
+
+/**
+ * Liked songs and playlist songs the history has never seen, or not in the year before `until`.
+ * Those hidden on Spotify are left out.
+ */
+export function notPlayed(ds: Dataset, { library, playlists }: Kept, until: number): NotPlayed {
 	const last = new Float64Array(ds.tracks.length);
 	for (let i = 0; i < ds.ts.length; i++) last[ds.track[i]] = ds.ts[i];
 	const byUri = new Map<string, number>();
@@ -63,40 +100,41 @@ export function notPlayed(ds: Dataset, { library, playlists }: Kept, now: number
 	ds.tracks.forEach((m, t) => {
 		if (!last[t]) return;
 		if (m.u) note(byUri, m.u, t);
-		note(byName, songKey(m.n, ds.artists[m.a]), t);
+		note(byName, nameKey(m.n, ds.artists[m.a]), t);
 	});
 
-	const hidden = new Set(library?.hiddenSongs.map(idOf));
+	const hidden = new Set(library?.hiddenSongs.flatMap((s) => [s.uri, nameOf(s)]));
 	const hiddenArtists = new Set(library?.hiddenArtists.map((a) => foldText(a.name)));
+	const rows: ShelfSong[] = [];
+	// By link and by name: saved from two releases (the single, the album), a song is one row.
 	const shelf = new Map<string, ShelfSong>();
-	const names = new Map<string, ShelfSong>();
-	const add = (song: SavedSong, liked: boolean, lists: number) => {
-		const id = idOf(song);
-		const key = songKey(song.name, song.artist);
-		// One song saved from two releases (the single, the album) is one song, as it is in the history.
-		const known = shelf.get(id) ?? names.get(key);
-		if (known) {
-			known.liked ||= liked;
-			known.lists += lists;
-			return;
+	const add = (song: SavedSong, liked: boolean): ShelfSong | null => {
+		const name = nameOf(song);
+		if ((song.uri && hidden.has(song.uri)) || hidden.has(name)) return null;
+		if (hiddenArtists.size && hiddenArtists.has(foldText(song.artist))) return null;
+		let row = (song.uri ? shelf.get(song.uri) : undefined) ?? shelf.get(name);
+		if (!row) {
+			row = { song, liked: false, lists: 0, track: null, lastTs: null };
+			rows.push(row);
 		}
-		if (hidden.has(id) || (hiddenArtists.size && hiddenArtists.has(foldText(song.artist)))) return;
-		const linked = song.uri ? byUri.get(song.uri) : undefined;
-		const named = byName.get(key);
-		const track = linked === undefined || (named !== undefined && last[named] > last[linked]) ? named : linked;
-		const row = { song, liked, lists, track: track ?? null, lastTs: track === undefined ? null : last[track] };
-		shelf.set(id, row);
-		names.set(key, row);
+		row.liked ||= liked;
+		for (const track of [song.uri ? byUri.get(song.uri) : undefined, byName.get(name)])
+			if (track !== undefined && last[track] > (row.lastTs ?? 0)) {
+				row.track = track;
+				row.lastTs = last[track];
+			}
+		if (song.uri) shelf.set(song.uri, row);
+		shelf.set(name, row);
+		return row;
 	};
-	for (const song of library?.songs ?? []) add(song, true, 0);
+	for (const song of library?.songs ?? []) add(song, true);
 	if (playlists) {
-		const lists = listsPerSong(playlists);
-		playlists.songs.forEach((song, i) => add(song, false, lists[i]));
+		const songs = playlists.songs.map((song) => add(song, false));
+		for (const [row, lists] of listsPerSong(playlists.lists, songs)) row.lists = lists;
 	}
 
-	const yearAgo = new Date(now);
+	const yearAgo = new Date(until);
 	yearAgo.setFullYear(yearAgo.getFullYear() - 1);
-	const rows = [...shelf.values()];
 	const places = (s: ShelfSong) => s.lists + Number(s.liked);
 	return {
 		never: rows.filter((s) => s.lastTs === null).sort((a, b) => places(b) - places(a)),
@@ -107,17 +145,12 @@ export function notPlayed(ds: Dataset, { library, playlists }: Kept, now: number
 	};
 }
 
-/** How many playlists have each of the part's songs (twice in one playlist counts once). */
-function listsPerSong({ songs, lists }: PlaylistsPart): Uint32Array {
-	const count = new Uint32Array(songs.length);
-	const seenIn = new Int32Array(songs.length).fill(-1);
-	lists.forEach((list, l) => {
-		for (const s of list.songs) {
-			if (seenIn[s] === l) continue;
-			seenIn[s] = l;
-			count[s]++;
-		}
-	});
+/** How many playlists have each of `songs` (what a playlist's indexes stand for): one with it twice counts once. */
+function listsPerSong<T>(lists: readonly ExportedPlaylist[], songs: readonly (T | null)[]): Map<T, number> {
+	const count = new Map<T, number>();
+	for (const list of lists)
+		for (const song of new Set(list.songs.map((i) => songs[i])))
+			if (song !== null) count.set(song, (count.get(song) ?? 0) + 1);
 	return count;
 }
 
@@ -132,10 +165,14 @@ export interface PlaylistInsights {
 }
 
 export function playlistInsights(part: PlaylistsPart, limit: number): PlaylistInsights {
-	const count = listsPerSong(part);
+	const byName = new Map<string, SavedSong>();
+	const songs = part.songs.map((song) => {
+		const name = nameOf(song);
+		return byName.get(name) ?? (byName.set(name, song), song);
+	});
 	return {
-		shared: part.songs
-			.map((song, i) => ({ song, lists: count[i] }))
+		shared: [...listsPerSong(part.lists, songs)]
+			.map(([song, lists]) => ({ song, lists }))
 			.filter((s) => s.lists > 1)
 			.sort((a, b) => b.lists - a.lists)
 			.slice(0, limit),
