@@ -77,7 +77,7 @@ function ClientIdForm() {
 						</div>
 						{invalid ? (
 							<p ref={errorRef} id="settings-client-id-error" className="mt-2 text-sm text-danger">
-								That Client ID doesn't look right. It should be 32 letters and numbers.
+								{draft.trim() ? "That Client ID doesn't look right. It should be 32 letters and numbers." : "Paste a Client ID here first: 32 letters and numbers, from your Spotify app."}
 							</p>
 						) : null}
 					</div>
