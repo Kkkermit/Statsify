@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from "react";
 
-/** A card of related settings, named by its heading. */
 export function SettingsGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
 	const headingId = useId();
 	return (
@@ -9,13 +8,11 @@ export function SettingsGroup({ title, description, children }: { title: string;
 				{title}
 			</h2>
 			{description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
-			{/* Every row is 16 px from its dividers; the first and last sit flush with the card's padding. */}
 			<div className="@container mt-5 divide-y divide-line [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">{children}</div>
 		</section>
 	);
 }
 
-/** A setting's name and explanation on the left, its control on the right (stacked where the card is narrow). */
 export function SettingRow({ label, description, children }: { label: string; description?: ReactNode; children: ReactNode }) {
 	return (
 		<div className="flex flex-col gap-3 py-4 @md:flex-row @md:items-center @md:justify-between @md:gap-8">
@@ -23,13 +20,12 @@ export function SettingRow({ label, description, children }: { label: string; de
 				<p className="font-medium">{label}</p>
 				{description ? <p className="mt-0.5 text-sm text-muted">{description}</p> : null}
 			</div>
-			{/* Flex, so an inline control (a Segmented row) gets no line of text around it, and with it no extra space below. */}
+			{/* Flex: an inline control would get a line of text's space around it. */}
 			<div className="flex shrink-0">{children}</div>
 		</div>
 	);
 }
 
-/** A slider under its name, current value and explanation, set like the other rows. */
 export function SliderSetting({ label, value, action, hint, children }: { label: string; value: ReactNode; action?: ReactNode; hint?: ReactNode; children: ReactNode }) {
 	return (
 		<div className="py-4">

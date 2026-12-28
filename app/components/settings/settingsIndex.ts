@@ -1,6 +1,6 @@
 import { IS_DESKTOP, IS_MAC, windowMaterialsAvailable } from "../../lib/platform";
 
-/** Every setting by its name on the page, with other words people search for it by (Settings.test.tsx checks the names). */
+/** Every setting by its name on the page (checked in Settings.test.tsx), with other words people search for. */
 export const settingsIndex = (): { name: string; words?: string }[] => [
 	{ name: "Theme", words: "dark light midnight oled forest contrast" },
 	{ name: "Accent colour", words: "color" },
@@ -42,7 +42,7 @@ export const settingsIndex = (): { name: string; words?: string }[] => [
 	{ name: "Data & about", words: "version github privacy" },
 ];
 
-/** The setting's place in the address: `/settings#interface-size`. */
+/** Its place in the address: `/settings#interface-size`. */
 export const settingHash = (name: string): string =>
 	name
 		.toLowerCase()

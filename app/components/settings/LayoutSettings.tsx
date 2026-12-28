@@ -17,7 +17,7 @@ const GROUPS = ["Stats", "Music", "App"] as const;
 const ORDINALS = ["First", "Second", "Third", "Fourth"];
 const KIND_NAMES = { playlist: "Playlist", album: "Album", artist: "Artist", folder: "Folder" } as const;
 
-/** The pages Statsify can open on, named as in the sidebar (only those this version has). */
+/** Named as in the sidebar. */
 const START_OPTIONS = START_PATHS.flatMap((path) => {
 	const item = NAV.find((n) => n.to === (path === "/top/tracks" ? "/top" : path));
 	return item ? [{ value: path as string, label: item.label }] : [];
@@ -29,22 +29,17 @@ const prefetchCustomise = () => void loadCustomise().catch(() => undefined);
 
 const resetLink = "text-xs font-semibold text-accent-text hover:underline";
 
-/**
- * A Reset button goes once there's nothing left to reset: focus moves to the name of what it reset
- * rather than falling to the page's body (WCAG 2.4.3), and the reset is said.
- */
+/** Reset buttons go once there's nothing to reset: focus moves to the name of what was reset (WCAG 2.4.3). */
 function afterReset(label: RefObject<HTMLElement | null>, message: string) {
 	announce(message);
 	requestAnimationFrame(() => label.current?.focus());
 }
 
-/** Settings › Layout: the Overview, the page Statsify opens on, the sidebar's pages and the phone's tabs. */
 export function LayoutSettings() {
 	const chosen = useStart();
 	const { account, folders } = useShelf();
-	// Another account's item opens the Overview here and stays chosen for that account (startPage.ts):
-	// say where this one opens, and never the name of someone else's playlist. A folder is called what
-	// it's called now, and one deleted since is no start page any more.
+	// Another account's item stays chosen for that account, while this one opens on the Overview: never show the name of
+	// someone else's playlist. A folder shows its present name.
 	const folder = chosen.kind === "folder" ? folders.find((f) => f.id === chosen.id) : undefined;
 	const start =
 		chosen.kind === "page"
@@ -67,13 +62,13 @@ export function LayoutSettings() {
 
 	const toggle = (to: string, show: boolean) =>
 		setNavPrefs({ hidden: show ? nav.hidden.filter((h) => h !== to) : [...nav.hidden, to] });
-	/** Move a page within its group: the other groups keep their places in the order. */
+	/** The other groups keep their places in the order. */
 	const moveWithin = (group: string[], key: string, index: number) => {
 		const next = moveItem(group, group.indexOf(key), index);
 		let i = 0;
 		setNavPrefs({ order: nav.order.map((p) => (group.includes(p) ? next[i++] : p)) });
 	};
-	/** Put a page on a tab: one already on another tab swaps places with it. */
+	/** A page already on another tab swaps places with it. */
 	const setTab = (index: number, to: string) => {
 		const tabs = [...nav.tabs];
 		const was = tabs.indexOf(to);
@@ -91,7 +86,6 @@ export function LayoutSettings() {
 			>
 				<ButtonLink
 					to="/"
-					// The Overview opens in customise mode (the code for it is fetched as the pointer or focus arrives).
 					onPointerEnter={prefetchCustomise}
 					onFocus={prefetchCustomise}
 					onClick={() => startCustomise("overview", "/")}
@@ -137,7 +131,7 @@ export function LayoutSettings() {
 					Order the pages within each group, and hide those you don't use (they're still a link or a shortcut away).
 					Settings always stays.
 				</p>
-				{/* Side by side once each group has room for its pages' names, whatever the interface size. */}
+				{/* Side by side once each group has room for its pages' names, at any interface size. */}
 				<div className="mt-3 grid grid-cols-1 gap-4 @min-[52rem]:grid-cols-3">
 					{GROUPS.map((group) => {
 						const items = arranged.filter((n) => n.group === group);
