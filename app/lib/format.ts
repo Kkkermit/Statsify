@@ -8,8 +8,9 @@ export function formatNumber(n: number): string {
 
 const averageFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
-/** "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
+/** "< 0.1", "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
 export function formatAverage(n: number): string {
+	if (n > 0 && n < 0.05) return `< ${averageFmt.format(0.1)}`;
 	return Math.abs(n) < 10 ? averageFmt.format(n) : formatNumber(n);
 }
 
@@ -102,7 +103,8 @@ export function formatAgo(t: number, now = Date.now()): string {
 	const days = Math.floor((now - t) / 86_400_000);
 	if (days < 7) return formatRelative(t, now);
 	if (days < 60) return rtf.format(-Math.round(days / 7), "week");
-	const months = (new Date(now).getFullYear() - new Date(t).getFullYear()) * 12 + new Date(now).getMonth() - new Date(t).getMonth();
+	const [a, b] = [new Date(t), new Date(now)];
+	const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
 	if (months < 24) return rtf.format(-Math.max(2, months), "month");
 	return rtf.format(-Math.floor(months / 12), "year");
 }
