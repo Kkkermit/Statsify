@@ -3,6 +3,7 @@ import {
 	box,
 	enterDemo,
 	fromCardMenu,
+	newFolder,
 	noSeriousA11y,
 	overviewHeading,
 	playerBar,
@@ -225,9 +226,7 @@ test.describe("folders and pins", () => {
 		await fromCardMenu(page, "Focus Flow", "Pin to sidebar");
 		await expect(pinned.getByRole("link")).toHaveText(["Late Night Drive", "Focus Flow"]);
 
-		await page.getByRole("button", { name: "New folder" }).click();
-		await page.getByPlaceholder("Folder name").fill("Chill mixes");
-		await page.getByRole("button", { name: "Create" }).click();
+		await newFolder(page, "Chill mixes");
 		for (const name of ["Gym Rotation", "Sunday Morning"]) {
 			await fromCardMenu(page, name, "Add to folder…");
 			await page.getByRole("checkbox", { name: /Chill mixes/ }).click();
@@ -342,9 +341,7 @@ test.describe("folders and pins", () => {
 	test("a pinned folder is the current page only while it is open", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/library");
-		await page.getByRole("button", { name: "New folder" }).click();
-		await page.getByPlaceholder("Folder name").fill("Chill mixes");
-		await page.getByRole("button", { name: "Create" }).click();
+		await newFolder(page, "Chill mixes");
 		await page.getByRole("link", { name: /^Chill mixes/ }).click();
 		await page.getByRole("button", { name: "Pin to sidebar" }).click();
 		const pin = page.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Chill mixes" });

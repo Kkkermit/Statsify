@@ -13,6 +13,7 @@ import {
 	settled,
 	setVisible,
 	sidewaysScroll,
+	storedJson,
 	trackErrors,
 	widget,
 } from "./helpers";
@@ -111,7 +112,7 @@ test.describe("in the demo", () => {
 		await expect(cards(page)).toHaveCount(8);
 		await expect(main(page).getByText("New", { exact: true })).toHaveCount(0);
 		await expect(main(page).getByText(/since you last looked/)).toHaveCount(0);
-		const seen = await page.evaluate(() => JSON.parse(localStorage.getItem("ss.releases-seen") ?? "{}").demo as number);
+		const seen = (await storedJson(page, "ss.releases-seen")).demo;
 		expect(seen).toBeGreaterThan(FIVE_DAYS_AGO);
 	});
 

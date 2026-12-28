@@ -1,24 +1,21 @@
-/**
- * The listening-history database when it misbehaves, on the fake desktop: slow, failing, hanging
- * or answering garbage, and the page reloading part-way through a save. The database is kept in
- * the test (`fake-history.ts`), so it outlasts reloads like the real file, and every test checks
- * the one rule that matters: no play is ever lost. The history afterwards is the history before
- * plus the plays that were added, and what the app shows is what the database holds.
- */
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import { argsOf, fakeDesktop, type FakeDesktop } from "./fake-desktop";
 import type { PlayRow } from "./fake-history";
-import { trackErrors } from "./helpers";
+import { jsonFile, openPage, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
+/**
+ * The listening-history database slow, failing, hanging or answering garbage, and reloads part-way
+ * through a save. The history afterwards is always the one before plus the plays added.
+ */
+
 const HOUR = 3_600_000;
-const T0 = Date.UTC(2024, 0, 1);
 const FLAG_ESTIMATED = 16;
 
 /** `n` plays saved before the test, one an hour from New Year's Day 2024. */
 function saved(n: number): PlayRow[] {
 	return Array.from({ length: n }, (_, i): PlayRow => [
-		T0 + i * HOUR,
+		Date.UTC(2024, 0, 1) + i * HOUR,
 		200_000,
 		`Saved song ${i % 40}`,
 		`Saved artist ${i % 9}`,
@@ -32,10 +29,10 @@ function saved(n: number): PlayRow[] {
 	]);
 }
 
-/** An Extended streaming history file with `n` plays, one a minute from `from`. */
-function exportFile(n: number, from = Date.UTC(2019, 0, 1), name = "Streaming_History_Audio_2019.json") {
+/** An Extended streaming history file with `n` plays, one a minute from New Year's Day 2019. */
+function exportFile(n: number) {
 	const plays = Array.from({ length: n }, (_, i) => ({
-		ts: new Date(from + i * 60_000).toISOString(),
+		ts: new Date(Date.UTC(2019, 0, 1) + i * 60_000).toISOString(),
 		ms_played: 150_000,
 		master_metadata_track_name: `Imported song ${i % 300}`,
 		master_metadata_album_artist_name: `Imported artist ${i % 50}`,
@@ -48,31 +45,29 @@ function exportFile(n: number, from = Date.UTC(2019, 0, 1), name = "Streaming_Hi
 		shuffle: false,
 		offline: false,
 	}));
-	return { name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(plays)) };
+	return jsonFile("Streaming_History_Audio_2019.json", plays);
 }
 
 const key = (r: PlayRow) =>
 	[Math.trunc(r[0]), Math.trunc(r[1]), r[5] ?? "", r[2], r[3], r[4], r[6], r[7] ?? "", r[8] ?? ""].join("|");
 
-/** What `after` holds beyond `before`; fails if a play of `before` is missing from `after`. */
+/** `plays` without one of each play in `others`, and the `others` it doesn't hold. */
+function without(plays: PlayRow[], others: PlayRow[]) {
+	const counts = new Map<string, number>();
+	for (const r of others) counts.set(key(r), (counts.get(key(r)) ?? 0) + 1);
+	const rest = plays.filter((r) => {
+		const n = counts.get(key(r)) ?? 0;
+		counts.set(key(r), n - 1);
+		return n <= 0;
+	});
+	return { rest, missing: [...counts].filter(([, n]) => n > 0).map(([k]) => k) };
+}
+
+/** What `after` holds beyond `before`; fails if a play of `before` is missing. */
 function added(before: PlayRow[], after: PlayRow[]): PlayRow[] {
-	const left = new Map<string, number>();
-	for (const r of after) left.set(key(r), (left.get(key(r)) ?? 0) + 1);
-	const lost = before.filter((r) => {
-		const n = left.get(key(r)) ?? 0;
-		if (n === 0) return true;
-		left.set(key(r), n - 1);
-		return false;
-	});
-	expect(lost.map(key), "plays lost").toEqual([]);
-	const seen = new Map<string, number>();
-	for (const r of before) seen.set(key(r), (seen.get(key(r)) ?? 0) + 1);
-	return after.filter((r) => {
-		const n = seen.get(key(r)) ?? 0;
-		if (n === 0) return true;
-		seen.set(key(r), n - 1);
-		return false;
-	});
+	const { rest, missing } = without(after, before);
+	expect(missing, "plays lost").toEqual([]);
+	return rest;
 }
 
 /** Plays the app saved from Spotify's "recently played" (an estimated length, in the last hours). */
@@ -82,10 +77,10 @@ const imported = (r: PlayRow) => r[2].startsWith("Imported song");
 /** The database's plays for the test account. */
 const stored = (desktop: FakeDesktop) => desktop.history.plays("me") ?? [];
 
-const commands = async (desktop: FakeDesktop, cmd: string) =>
-	(await desktop.calls()).filter((c) => c.cmd === cmd).length;
+/** How many saves the page has asked for since it loaded. */
+const saves = async (desktop: FakeDesktop) => (await argsOf(desktop, "history_apply")).length;
 
-/** Texts that say there is no history, or nudge to import one: never right while it is still opening. */
+/** What pages say when there is no history: wrong while it hasn't opened. */
 const NO_HISTORY = [
 	/No listening history yet/,
 	/Unlock the full picture/,
@@ -98,9 +93,9 @@ async function expectNoClaimOfNoHistory(page: Page) {
 	for (const text of NO_HISTORY) await expect(page.getByText(text)).toHaveCount(0);
 }
 
-/** The app shows the history the database holds: its play count on the Import page, in both places. */
+/** The Import page shows the play count of the database, in both places. */
 async function expectShowsStored(page: Page, desktop: FakeDesktop) {
-	await page.getByRole("link", { name: "Import history" }).first().click();
+	await openPage(page, "Import history");
 	const plays = stored(desktop).length.toLocaleString("en-US");
 	await expect(
 		page
@@ -126,9 +121,8 @@ test.describe("the history database on the desktop", () => {
 		const loading = page.getByRole("status", { name: "Loading your history" });
 		await expect(loading).toBeVisible();
 		const until = Date.now() + 8_000;
-		const nav = page.getByRole("navigation", { name: /main/i });
 		for (const name of ["Insights", "Overview", "Top charts", "Streams"]) {
-			await nav.getByRole("link", { name, exact: true }).click();
+			await openPage(page, name);
 			if (name === "Top charts") await page.getByRole("radio", { name: "All time" }).click();
 			await expectNoClaimOfNoHistory(page);
 		}
@@ -136,9 +130,8 @@ test.describe("the history database on the desktop", () => {
 			await expectNoClaimOfNoHistory(page);
 			await page.waitForTimeout(500);
 		}
-		// Spotify's recently played was fetched meanwhile, but nothing was written over the
-		// history that hadn't been read.
-		expect(await commands(desktop, "history_apply")).toBe(0);
+		// Not even Spotify's recently played, fetched meanwhile.
+		expect(await saves(desktop)).toBe(0);
 		await expect(loading).toHaveCount(0, { timeout: 10_000 });
 		await expect.poll(() => added(before, stored(desktop)).length).toBeGreaterThan(0);
 		expect(added(before, stored(desktop)).every(synced)).toBe(true);
@@ -166,15 +159,14 @@ test.describe("the history database on the desktop", () => {
 			const unavailable = page.getByRole("alert").filter({ hasText: "couldn't be opened" });
 			await expect(unavailable).toContainText(refusal);
 			await expectNoClaimOfNoHistory(page);
-			const nav = page.getByRole("navigation", { name: /main/i });
 			for (const name of ["Insights", "Top charts", "Overview"]) {
-				await nav.getByRole("link", { name, exact: true }).click();
+				await openPage(page, name);
 				if (name === "Top charts") await page.getByRole("radio", { name: "All time" }).click();
 				if (name !== "Overview") await expect(unavailable).toBeVisible();
 				await expectNoClaimOfNoHistory(page);
 			}
-			await nav.getByRole("link", { name: "Streams", exact: true }).click();
-			expect(await commands(desktop, "history_apply")).toBe(0);
+			await openPage(page, "Streams");
+			expect(await saves(desktop)).toBe(0);
 			await page.getByRole("button", { name: "Try again" }).click();
 			await expect(unavailable).toHaveCount(0);
 			await page.getByRole("button", { name: "Save new plays now" }).click();
@@ -192,8 +184,7 @@ test.describe("the history database on the desktop", () => {
 		await page.goto("/streams");
 		await expect(page.getByText(/^Couldn't save new plays: The history task failed/)).toBeVisible();
 		expect(added(before, stored(desktop))).toHaveLength(50);
-		// The app takes the save for failed and makes it again: the database says it holds another
-		// history than the one the change was made on, so the app reads it again first.
+		// The database refuses a second save on the same history, so the app reads what it holds first.
 		await page.getByRole("button", { name: "Save new plays now" }).click();
 		await expect(page.getByText("You're up to date")).toBeVisible();
 		expect(added(before, stored(desktop))).toHaveLength(50);
@@ -211,12 +202,11 @@ test.describe("the history database on the desktop", () => {
 		await expect(page.getByRole("status", { name: "Loading your history" })).toBeVisible();
 		await expect(page.getByText(/taking longer than usual/i)).toBeVisible({ timeout: 20_000 });
 		await expectNoClaimOfNoHistory(page);
-		const nav = page.getByRole("navigation", { name: /main/i });
-		await nav.getByRole("link", { name: "Library", exact: true }).click();
+		await openPage(page, "Library");
 		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
-		await nav.getByRole("link", { name: "Top charts", exact: true }).click();
+		await openPage(page, "Top charts");
 		await expect(page.getByRole("heading", { level: 1, name: /Your top tracks/ })).toBeVisible();
-		expect(await commands(desktop, "history_apply")).toBe(0);
+		expect(await saves(desktop)).toBe(0);
 		expect(stored(desktop)).toEqual(before);
 		expect(errors).toEqual([]);
 	});
@@ -231,9 +221,9 @@ test.describe("the history database on the desktop", () => {
 		await page.goto("/streams");
 		await expect(page.getByRole("alert").filter({ hasText: "couldn't be opened" })).toContainText("incomplete history");
 		await expectNoClaimOfNoHistory(page);
-		// The start-up save of recently played was refused before it reached the database.
+		// Recently played isn't saved at start-up either.
 		await page.waitForTimeout(1_000);
-		expect(await commands(desktop, "history_apply")).toBe(0);
+		expect(await saves(desktop)).toBe(0);
 		desktop.history.setCorrupt("me", false);
 		await page.getByRole("button", { name: "Try again" }).click();
 		await expect(page.getByRole("alert").filter({ hasText: "couldn't be opened" })).toHaveCount(0);
@@ -250,9 +240,8 @@ test.describe("the history database on the desktop", () => {
 		});
 		await mockSpotify(page);
 		await page.goto("/streams");
-		await expect.poll(() => commands(desktop, "history_apply")).toBe(1);
+		await expect.poll(() => saves(desktop)).toBe(1);
 		expect(stored(desktop)).toEqual(before);
-		// The database refused it, not Spotify: the page says which.
 		await expect(page.getByText(/^Couldn't save new plays: The disk is full/)).toBeVisible();
 		await page.getByRole("button", { name: "Save new plays now" }).click();
 		await expect.poll(() => added(before, stored(desktop)).length).toBe(50);
@@ -269,10 +258,7 @@ test.describe("the history database on the desktop", () => {
 		await mockSpotify(page);
 		await page.goto("/streams");
 		await expect(page.getByRole("status").filter({ hasText: "Saving new plays…" })).toBeVisible();
-		await page
-			.getByRole("navigation", { name: /main/i })
-			.getByRole("link", { name: "Import history", exact: true })
-			.click();
+		await openPage(page, "Import history");
 		await expect(page.getByRole("button", { name: "Save new plays now" })).toBeDisabled();
 		await expect.poll(() => added(before, stored(desktop)).length, { timeout: 15_000 }).toBe(50);
 		await page.getByRole("button", { name: "Save new plays now" }).click();
@@ -339,16 +325,16 @@ test.describe("the history database on the desktop", () => {
 		page,
 	}) => {
 		test.setTimeout(120_000);
-		// A first import into an account with no history yet (and nothing recently played to save
-		// first): the whole history is written, in parts.
+		// Only an account's first history is saved in parts.
 		const desktop = await fakeDesktop(page);
 		await mockSpotify(page, { empty: true });
 		await page.goto("/import");
-		// The second part is on its way when the page goes.
 		await desktop.setFault("history_stage", { delayMs: 3_000 });
 		const big = exportFile(120_000);
 		await page.locator('input[type="file"]').setInputFiles(big);
-		await expect.poll(() => commands(desktop, "history_stage"), { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+		await expect
+			.poll(async () => (await argsOf(desktop, "history_stage")).length, { timeout: 60_000 })
+			.toBeGreaterThanOrEqual(2);
 		await page.reload();
 		await expect(page.getByRole("heading", { level: 1, name: "Import your listening history" })).toBeVisible();
 		await page.waitForTimeout(4_000);

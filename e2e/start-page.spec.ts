@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import {
 	announced,
 	fromCardMenu,
+	newFolder,
 	overviewHeading,
 	recordAnnouncements,
 	seedDemo,
@@ -113,12 +114,7 @@ test("a playlist, an album and an artist from their ⋯ menus, and a folder from
 	await expect(overviewHeading(page)).toBeVisible();
 
 	await page.goto("/library");
-	await page.getByRole("button", { name: "New folder" }).click();
-	await page
-		.getByRole("dialog", { name: "New folder" })
-		.getByRole("textbox", { name: "Folder name" })
-		.fill("Night drive");
-	await page.getByRole("dialog", { name: "New folder" }).getByRole("button", { name: "Create" }).click();
+	await newFolder(page, "Night drive");
 	await page
 		.getByRole("link", { name: /Night drive/ })
 		.first()

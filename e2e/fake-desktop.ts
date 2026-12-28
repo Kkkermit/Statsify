@@ -5,6 +5,7 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { FakeHistoryDb, type PlayRow } from "./fake-history";
+import { leaveApp } from "./helpers";
 
 export type LaunchBehaviour = "ok" | "not_installed" | "error" | "slow";
 
@@ -372,27 +373,44 @@ export async function savedHas(
 	await expect.poll(() => match(desktop.savedState.get(key)), { message: `saved ${key}`, timeout }).toBe(true);
 }
 
-/**
- * Close the app, run `lose` on the WebView's storage, and start the app again where it was. `lose`
- * runs on a page without the app, which would write its state back as it unloads.
- */
+/** Wait until everything the WebView holds has been saved. */
+export async function savedAll(page: Page, desktop: FakeDesktop): Promise<void> {
+	await expect.poll(() => page.evaluate(() => Number(localStorage.getItem("ss.kept")))).toBe(desktop.savedGeneration());
+}
+
+/** Close the app, run `lose` on the WebView's storage, and start the app again where it was. */
 export async function restartAfter(page: Page, lose: (() => void) | string = () => undefined): Promise<void> {
-	await page.route("**/__statsify-closed", (route) =>
-		route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
-	);
 	const at = new URL(page.url());
-	await page.goto("/__statsify-closed");
+	await leaveApp(page);
 	await page.evaluate(lose);
 	await page.goto(at.pathname + at.search);
 }
 
 /** For `restartAfter`: `change`, and the note of the last save (`ss.kept`), lost with it. */
-export function lostLatestWrites(change: () => void): string {
+export function lostLatestWrites(change: (() => void) | string): string {
 	return `(${change.toString()})(); localStorage.setItem("ss.kept", String(Math.max(0, Number(localStorage.getItem("ss.kept")) - 1)));`;
 }
 
+/** For `restartAfter`: every write since the mock's own sign-in lost, whose access token runs out in `expiresIn` ms. */
+export const lostNewTokens = (expiresIn: number): string =>
+	lostLatestWrites(`() => localStorage.setItem("ss.auth", JSON.stringify({
+		accessToken: "access-0",
+		refreshToken: "refresh-0",
+		expiresAt: Date.now() + ${expiresIn},
+		scope: "",
+		account: "me",
+	}))`);
+
+/** The arguments of each call of `cmd` since the page loaded. */
+export const argsOf = async <T = unknown>(desktop: FakeDesktop, cmd: string): Promise<T[]> =>
+	(await desktop.calls()).filter((c) => c.cmd === cmd).map((c) => c.args as T);
+
 /** The addresses the app has opened in the browser, in order. */
 export const openedUrls = async (desktop: FakeDesktop): Promise<string[]> =>
-	(await desktop.calls())
-		.filter((c) => c.cmd === "plugin:opener|open_url")
-		.map((c) => (c.args as { url: string }).url);
+	(await argsOf<{ url: string }>(desktop, "plugin:opener|open_url")).map((args) => args.url);
+
+/** Answer the sign-in page opened last, as Spotify does once the user agrees. */
+export async function finishSignIn(desktop: FakeDesktop): Promise<void> {
+	const state = new URL((await openedUrls(desktop)).at(-1)!).searchParams.get("state");
+	await desktop.emit("oauth-callback", { url: `http://127.0.0.1:43821/callback?code=code&state=${state}` });
+}

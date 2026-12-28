@@ -20,6 +20,10 @@ export async function seedStorage(page: Page, items: Record<string, unknown>): P
 	}, items);
 }
 
+/** What localStorage holds under `key`; an empty object when there's nothing. */
+export const storedJson = (page: Page, key: string) =>
+	page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "{}"), key);
+
 /** Demo mode with full motion and these settings. */
 export const seedDemo = (page: Page, settings: Record<string, unknown> = {}): Promise<void> =>
 	seedStorage(page, {
@@ -135,6 +139,29 @@ export async function fromCardMenu(page: Page, name: string, item: string): Prom
 	await card.hover();
 	await card.getByRole("button", { name: `More for ${name}` }).click();
 	await page.getByRole("menuitem", { name: item }).click();
+}
+
+/** Make a playlist folder, on the Library page. */
+export async function newFolder(page: Page, name: string): Promise<void> {
+	await page.getByRole("main").getByRole("button", { name: "New folder" }).click();
+	const dialog = page.getByRole("dialog", { name: "New folder" });
+	await dialog.getByRole("textbox").fill(name);
+	await dialog.getByRole("button", { name: "Create" }).click();
+}
+
+/** Sign out, on the Settings page. */
+export const signOut = (page: Page): Promise<void> =>
+	page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+
+/**
+ * Go to a page of the app's origin that runs none of its code, as with the app closed or another version of
+ * it running. The app itself would write its state back over a change as it unloads.
+ */
+export async function leaveApp(page: Page): Promise<void> {
+	await page.route("**/__app-closed", (route) =>
+		route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
+	);
+	await page.goto("/__app-closed");
 }
 
 /** The full-screen player, whichever view it shows. */
