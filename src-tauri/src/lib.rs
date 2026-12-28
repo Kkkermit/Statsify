@@ -11,8 +11,12 @@
 pub mod account_data;
 pub mod app_state;
 pub mod history;
+mod lock;
 mod oauth;
 pub mod spotify_app;
+#[cfg(test)]
+#[path = "../tests/common/temp_dir.rs"]
+mod temp_dir;
 mod tray;
 pub mod window_material;
 
