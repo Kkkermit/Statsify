@@ -64,7 +64,8 @@ export function Segmented<T extends string>({
 }) {
 	const refs = useRef<(HTMLButtonElement | null)[]>([]);
 	const boxRef = useRef<HTMLDivElement>(null);
-	useScrollMore(boxRef, value);
+	// Options can arrive after the choice they push out of view.
+	useScrollMore(boxRef, `${value} ${options.length}`);
 	const onKey = (e: KeyboardEvent, i: number) => {
 		const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
 		if (!dir) return;
