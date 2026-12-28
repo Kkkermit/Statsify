@@ -55,11 +55,11 @@
    code-signed yet, so Windows and macOS ask you to confirm the first time:
    [how to install on each system](docs/install.md).
 
-   | System | File |
-   | --- | --- |
-   | **Windows** 10 and 11 | `Statsify_<version>_x64-setup.exe` |
-   | **macOS** (Apple silicon and Intel) | `Statsify_<version>_universal.dmg` |
-   | **Linux** | `Statsify_<version>_amd64.deb` or `Statsify_<version>_amd64.AppImage` |
+   | System                              | File                                                                  |
+   | ----------------------------------- | --------------------------------------------------------------------- |
+   | **Windows** 10 and 11               | `Statsify_<version>_x64-setup.exe`                                    |
+   | **macOS** (Apple silicon and Intel) | `Statsify_<version>_universal.dmg`                                    |
+   | **Linux**                           | `Statsify_<version>_amd64.deb` or `Statsify_<version>_amd64.AppImage` |
 
 2. **Look around** with **Explore the demo**, or **connect Spotify** with a free Client ID you make
    once, in about two minutes: [how to, step by step](docs/spotify-setup.md). Controlling playback
@@ -86,21 +86,21 @@ The web app on that address needs `http://127.0.0.1:5173/callback` as a redirect
 ## Documentation
 
 [The whole list](docs/README.md), also on
-[Statsify's website](https://kkkermit.github.io/Statsify/docs/index.html).
+[Statsify's website](https://kkkermit.github.io/Statsify/docs/).
 
-| For using Statsify | What's in it |
-| --- | --- |
-| [Install](docs/install.md), [connect to Spotify](docs/spotify-setup.md), [import your history](docs/importing.md) | Getting started, and updating |
-| [Playing music](docs/playing.md), [lyrics and full screen](docs/lyrics.md), [your stats](docs/stats.md), [your library](docs/library.md) | What each part does |
-| [Make it yours](docs/customising.md), [shortcuts and tips](docs/shortcuts.md) | Colours, layout, the keyboard |
-| [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) | When something doesn't work |
-| [Privacy](docs/privacy.md), [history database](docs/DATABASE.md) | What's kept, where, and how to back it up |
+| For using Statsify                                                                                                                       | What's in it                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| [Install](docs/install.md), [connect to Spotify](docs/spotify-setup.md), [import your history](docs/importing.md)                        | Getting started, and updating             |
+| [Playing music](docs/playing.md), [lyrics and full screen](docs/lyrics.md), [your stats](docs/stats.md), [your library](docs/library.md) | What each part does                       |
+| [Make it yours](docs/customising.md), [shortcuts and tips](docs/shortcuts.md)                                                            | Colours, layout, the keyboard             |
+| [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md)                                                                           | When something doesn't work               |
+| [Privacy](docs/privacy.md), [history database](docs/DATABASE.md)                                                                         | What's kept, where, and how to back it up |
 
-| For contributors | What's in it |
-| --- | --- |
-| [Contributing](CONTRIBUTING.md), [development](docs/DEVELOPMENT.md) | Ways to help, setting up, tests, debugging |
-| [Architecture](AGENTS.md) | How the code works; for contributors and AI coding agents |
-| [Releasing](docs/RELEASING.md), [security policy](SECURITY.md), [roadmap](docs/roadmap.md) | Releases, reporting a vulnerability, what's next |
+| For contributors                                                                           | What's in it                                              |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| [Contributing](CONTRIBUTING.md), [development](docs/DEVELOPMENT.md)                        | Ways to help, setting up, tests, debugging                |
+| [Architecture](AGENTS.md)                                                                  | How the code works; for contributors and AI coding agents |
+| [Releasing](docs/RELEASING.md), [security policy](SECURITY.md), [roadmap](docs/roadmap.md) | Releases, reporting a vulnerability, what's next          |
 
 ## Contributing and support
 

@@ -186,8 +186,8 @@ each person enters their own.
 ### The website
 
 `site/` is the project's website at https://kkkermit.github.io/Statsify/: downloads, the
-changelog, the set-up guide, troubleshooting and the FAQ. It's a separate static page built with
-its own Vite config, and the **Website** workflow publishes it to GitHub Pages.
+changelog, the set-up guide, and a page for each user document in `docs/`. It's a separate static
+site built with its own Vite config, and the **Website** workflow publishes it to GitHub Pages.
 
 ```bash
 npm run site:dev        # http://127.0.0.1:5174
@@ -199,6 +199,11 @@ npm run site:test       # its Playwright tests (they build it first)
 The downloads and changelog come from the repository's version tags and the pull requests merged
 between them, read with git while the site builds. A clone without tags shows links to GitHub
 Releases instead: `git fetch --tags` fills them in.
+
+The documentation pages come from the Markdown files in `docs/` with lower-case names, and so do the
+home page's Troubleshooting and FAQ: edit those files, and `npm run site:dev` reloads the page as you
+save. To add a page, write `docs/<name>.md` and list it in [`docs/README.md`](README.md), which the
+menu and the order of the pages follow. `npx vitest run scripts/links.test.ts` checks every link.
 
 ### Ports and settings
 
@@ -333,11 +338,11 @@ them, and npm and Cargo dependencies, every week (`.github/dependabot.yml`).
 
 | Workflow                                    | When                                                                                                  | What it does                                                                                                                        |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **CI** (`ci.yml`)                           | Pull requests, pushes to `main`, by hand                                                              | Typecheck, lint, unit tests, one build, end-to-end tests with axe in four jobs side by side, `cargo fmt`, `clippy` and `cargo test` |
+| **CI** (`ci.yml`)                           | Pull requests, pushes to `main`, by hand                                                              | Typecheck, lint, unit tests, one build, end-to-end tests with axe in four jobs side by side, the website's tests, `cargo fmt`, `clippy` and `cargo test` |
 | **Desktop app** (`desktop.yml`)             | Changes to the app reaching `main`; pull requests that change `src-tauri/`, dependencies or the build | Builds the installers on Windows, Linux and macOS and keeps them as downloadable artifacts for 14 days                              |
 | **Release on main** (`release-on-main.yml`) | Pushes to `main`                                                                                      | Releases the version in `package.json` when it has no tag yet, by running **Release** on that commit                                |
 | **Release** (`release.yml`)                 | Called by Release on main, version tags (`v1.2.0`); dry runs when the workflow itself changes         | Checks the version, runs CI and the desktop builds, and publishes a GitHub Release ([RELEASING.md](RELEASING.md))                   |
-| **Website** (`pages.yml`)                   | Website changes on `main` and in pull requests; after each release                                    | Builds and tests `site/` and, from `main`, publishes it to GitHub Pages                                                             |
+| **Website** (`pages.yml`)                   | Changes to `site/`, `docs/` or the README reaching `main`; after each release                         | Builds, tests and publishes the website to GitHub Pages                                                                             |
 | **CodeQL** (`codeql.yml`)                   | Pull requests, pushes to `main`, weekly                                                               | Security scanning of the TypeScript, the Rust and the workflows                                                                     |
 | **Label pull requests** (`labeler.yml`)     | Pull requests                                                                                         | Labels each pull request by its files and its title's type, for the release notes                                                   |
 
@@ -353,13 +358,14 @@ How **CI** is laid out, and why:
   as each other (see [End-to-end tests](#end-to-end-tests-playwright)). Each job runs two
   browsers, half of a 4-core runner. A failing job uploads its screenshots as `e2e-failures-<n>`;
   the other jobs still run to the end.
-- **What changed** decides what a change needs. Changes to Markdown, `docs/`, the website
-  (`site/`, which the **Website** workflow tests) or `.github/` (other than `ci.yml`) skip the
-  end-to-end tests; changes outside `src-tauri/` skip the Rust checks.
-  Runs by hand and releases run everything.
+- **What changed** decides what a change needs. Changes to Markdown, `docs/`, the website (`site/`)
+  or `.github/` (other than `ci.yml`) skip the end-to-end tests; changes outside `src-tauri/` skip
+  the Rust checks. The **Website** job builds and tests the website for pull requests that change
+  `site/`, `docs/`, the README, the logos or the dependencies; on `main` the **Website** workflow
+  does. Runs by hand and releases run everything.
 - The branch rules require **Lint, test & build** and **Desktop shell (Rust)**. **Lint, test &
-  build** waits for the build, the checks and every end-to-end job, and passes only if each passed
-  or wasn't needed. A skipped job counts as passed, so these skip with a job-level `if`; a workflow
+  build** waits for the build, the checks, the website and every end-to-end job, and passes only if
+  each passed or wasn't needed. A skipped job counts as passed, so these skip with a job-level `if`; a workflow
   filtered with `on: paths` would leave a required check waiting for ever.
 - A release runs every check (`run: all`); a pull request's release dry run only builds the web
   app to package (`run: build`), since the pull request's own CI run has the checks.

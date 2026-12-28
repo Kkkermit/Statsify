@@ -1,7 +1,6 @@
 # Statsify documentation
 
-How to install Statsify, connect it to Spotify and use it. The same pages are on
-[Statsify's website](https://kkkermit.github.io/Statsify/docs/index.html). New here? Start with
+How to install Statsify, connect it to Spotify and use it. New here? Start with
 [installing it](install.md), or choose **Explore the demo** in the app to look around first.
 
 ## Getting started
