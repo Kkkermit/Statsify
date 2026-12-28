@@ -1,5 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { calendarDays, heatmapDetail } from "../../analytics/history";
 import { datasetOf } from "../../history/dataset.testdata";
@@ -40,6 +41,27 @@ it("keeps a readable key for a year without any listening", async () => {
 		"15 min–20 min",
 		"20 min+",
 	]);
+});
+
+it("is on the year it was left on when Back returns from a day", async () => {
+	const ds = datasetOf([2009, 2011].map((year) => ({ ts: new Date(year, 5, 1, 12).getTime(), ms: 200_000, track: "Song", artist: "A" })));
+	const Day = () => {
+		const navigate = useNavigate();
+		return <button onClick={() => void navigate(-1)}>Back</button>;
+	};
+	const { container } = render(
+		<MemoryRouter>
+			<Routes>
+				<Route path="/" element={<CalendarHeatmap days={calendarDays(ds)!} label="Listening calendar" now={ds.ts[1]} />} />
+				<Route path="/streams" element={<Day />} />
+			</Routes>
+		</MemoryRouter>,
+	);
+	const user = userEvent.setup();
+	await user.click(screen.getByRole("radio", { name: "2009" }));
+	await user.click(container.querySelector("[data-tip^='Mon, Jun 1, 2009']")!);
+	await user.click(screen.getByRole("button", { name: "Back" }));
+	expect(screen.getByRole("radio", { name: "2009" })).toBeChecked();
 });
 
 it("names no busiest hour when every song was skipped before it played", () => {
