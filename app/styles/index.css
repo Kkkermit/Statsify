@@ -443,6 +443,16 @@
 		backdrop-filter: blur(var(--glass-blur));
 	}
 
+	/* Loaders (skeletons, spinners) appear once a wait is long enough to notice, in room kept from
+	   the start: a quick answer goes straight to its content, without a flash of grey. A transition
+	   rather than an animation, whose delay reduced motion takes away (below). */
+	.loader {
+		transition: opacity 150ms ease 150ms;
+		@starting-style {
+			opacity: 0;
+		}
+	}
+
 	.skeleton {
 		background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
 		background-size: 200% 100%;

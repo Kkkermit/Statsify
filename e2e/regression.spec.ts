@@ -713,6 +713,31 @@ test("search opened while the next page is still downloading keeps the focus", a
 	await expect(page.locator("#global-search")).toHaveValue("dream");
 });
 
+for (const motion of ["full", "reduced"]) {
+	test(`a loader waits a moment before it shows, so quick answers don't flash one (${motion} motion)`, async ({ page }) => {
+		await mockSpotify(page, { settings: { motion } });
+		// The artist never answers: the skeleton of the name stays.
+		await page.route("https://api.spotify.com/v1/artists/artist0", () => undefined);
+		// How visible it is, frame by frame, from the first one it's in.
+		await page.addInitScript(() => {
+			const seen: [number, number][] = [];
+			Object.assign(window, { seen });
+			const look = (now: number) => {
+				const skeleton = document.querySelector("h1 .skeleton");
+				if (skeleton) seen.push([now, Number(getComputedStyle(skeleton).opacity)]);
+				requestAnimationFrame(look);
+			};
+			requestAnimationFrame(look);
+		});
+		await page.goto("/artist/artist0");
+		const seen = () => page.evaluate(() => (window as unknown as { seen: [number, number][] }).seen);
+		await expect.poll(async () => (await seen()).at(-1)?.[1]).toBe(1);
+		const frames = await seen();
+		expect(frames.filter(([at]) => at - frames[0][0] < 100).map(([, opacity]) => opacity)).not.toContain(1);
+		expect(frames[0][1]).toBe(0);
+	});
+}
+
 test("the first page shows as its code arrives, not once the spinner has had 300 ms", async ({ page }) => {
 	// The page's code arrives a moment after the shell has drawn its spinner.
 	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
