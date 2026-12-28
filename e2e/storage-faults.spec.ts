@@ -12,6 +12,7 @@ import {
 	type FakeDesktop,
 } from "./fake-desktop";
 import {
+	delayAnswers,
 	newFolder,
 	noSeriousA11y,
 	openPage,
@@ -521,10 +522,7 @@ test.describe("a bad network and a failing sign-in", () => {
 		const errors = trackErrors(page);
 		const desktop = await fakeDesktop(page);
 		await mockSpotify(page, { expired: true });
-		await page.route("https://accounts.spotify.com/api/token", async (route) => {
-			await new Promise((r) => setTimeout(r, 3_000));
-			await route.fallback();
-		});
+		await delayAnswers(page, "https://accounts.spotify.com/api/token", 3_000);
 		await page.goto("/library");
 		await expect(firstPlaylist(page)).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByRole("alert")).toHaveCount(0);

@@ -1,7 +1,11 @@
-/** Answers for intercepted requests, readable by the page as Spotify's are (CORS). */
+/** Matching requests to Spotify, and answers the page may read, as Spotify's are (CORS). */
 import type { Route } from "@playwright/test";
 
 const CORS = { "access-control-allow-origin": "*" };
+
+/** Requests to one path of the Web API, whatever their query. */
+export const apiPath = (path: string) => (url: URL) =>
+	url.hostname === "api.spotify.com" && url.pathname === `/v1${path}`;
 
 export function json(route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) {
 	return route.fulfill({

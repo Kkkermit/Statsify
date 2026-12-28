@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
+import type { PlayRow } from "./fake-history";
 import {
 	box,
 	customiseBar as bar,
@@ -476,4 +477,26 @@ test("on every size, widgets move with their menus alone (no dragging on touch) 
 	await expect(bar(page)).toHaveCount(0);
 	await expect(page.getByRole("region", { name: "Recently played" })).toBeVisible();
 	expect(errors).toEqual([]);
+});
+
+test("Customise is there only where Insights has sections to lay out", async ({ page }) => {
+	const played = Date.UTC(2023, 8, 5, 10);
+	const only: PlayRow = [played, 200_000, "Older", "E", "W", "spotify:track:older", 0, "iOS", "GB", null, null];
+	await fakeDesktop(page, { history: { me: [only] } });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/insights");
+	const period = (name: string) => page.getByRole("radio", { name, exact: true }).click();
+	const customise = page.getByRole("button", { name: "Customise", exact: true });
+	await period("Last 30 days");
+	await expect(page.getByText("No plays in this period")).toBeVisible();
+	await expect(customise).toHaveCount(0);
+	await period("2023");
+	await customise.click();
+	await expect(bar(page)).toBeVisible();
+	// The mode ends rather than wait unseen for a period with plays.
+	await period("Last 30 days");
+	await expect(bar(page)).toHaveCount(0);
+	await period("All time");
+	await expect(customise).toHaveAttribute("aria-pressed", "false");
+	await expect(bar(page)).toHaveCount(0);
 });

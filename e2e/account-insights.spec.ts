@@ -1,14 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
 import { accountDataFiles, accountDataZip, zipExport } from "./fake-export";
-import { noSeriousA11y, seedDemo, settleAnimations, settled, trackErrors } from "./helpers";
+import {
+	chunkOf,
+	customiseBar,
+	holdAnswers,
+	noSeriousA11y,
+	seedDemo,
+	settleAnimations,
+	settled,
+	sidewaysScroll,
+	startCustomising,
+	trackErrors,
+	zipFile,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
-/**
- * What was kept from a Spotify export, where it shows: Insights' Spotify data tab, the searches on
- * the Search page and the line on an artist's page (the Overview's widget is in widgets.spec.ts,
- * the tab at every size in app.spec.ts). Without anything kept, none of it shows.
- * The demo has every part.
- */
+/** What was kept from a Spotify export, where it shows. The demo has every part. */
 
 const SECTIONS = [
 	/^Wrapped \d{4}$/,
@@ -33,16 +40,6 @@ async function openTab(page: Page) {
 	await settled(page);
 }
 
-/** The app's own code fetched from now on, by file name without its hash. */
-function codeFetched(page: Page): string[] {
-	const names: string[] = [];
-	page.on("request", (r) => {
-		const name = /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(r.url())?.[1];
-		if (name) names.push(name);
-	});
-	return names;
-}
-
 test("Insights has a Spotify data tab with every part kept, at an address of its own", async ({ page }) => {
 	const errors = trackErrors(page);
 	await seedDemo(page);
@@ -51,13 +48,12 @@ test("Insights has a Spotify data tab with every part kept, at an address of its
 	await expect(page).toHaveURL(/\/insights\?tab=export$/);
 	await expect(h2s(page)).toHaveText(SECTIONS);
 	await expect(region(page, "Your account")).toContainText("On Spotify since");
-	// The keyboard goes on to the other tabs, and back.
 	await tab(page).press("ArrowLeft");
 	await expect(page.getByRole("radio", { name: "Taste profile" })).toBeFocused();
 	await expect(page).toHaveURL(/\/insights\?tab=taste$/);
 	await page.keyboard.press("ArrowRight");
 	await expect(tab(page)).toBeFocused();
-	// On a phone the row of tabs scrolls: it opens on this one.
+	// On a phone the row of tabs scrolls.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.reload();
 	await expect(tab(page)).toBeChecked();
@@ -79,7 +75,6 @@ test("Wrapped: another year, with songs Spotify gave only links for named", asyn
 		await expect(list.getByRole("listitem")).toHaveCount(5);
 		await expect(list).not.toContainText(/Looking up|Unknown/);
 	}
-	// A song opens its stats, like everywhere else.
 	await wrapped
 		.getByRole("list", { name: /^Top songs/ })
 		.getByRole("button")
@@ -123,13 +118,11 @@ test("a term searched for goes to its results, and an artist to their stats", as
 
 test("the tab's sections can be laid out, and stay so", async ({ page }) => {
 	await openTab(page);
-	await page.getByRole("button", { name: "Customise", exact: true }).click();
-	const bar = page.getByRole("region", { name: "Customising Spotify data" });
-	await expect(bar).toBeVisible();
+	await startCustomising(page);
 	await page.getByRole("button", { name: "Options for Ad interests" }).click();
 	await page.getByRole("menuitem", { name: "Hide" }).click();
 	await noSeriousA11y(page, "customising the Spotify data tab");
-	await bar.getByRole("button", { name: "Done" }).click();
+	await customiseBar(page).getByRole("button", { name: "Done" }).click();
 	await expect(h2s(page)).toHaveText(SECTIONS.slice(0, -1));
 	await page.reload();
 	await expect(h2s(page)).toHaveText(SECTIONS.slice(0, -1));
@@ -151,16 +144,14 @@ test("what is kept on the Import page shows on the tab, and goes when it is remo
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");
 	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
-	await page
-		.locator('input[type="file"]')
-		.setInputFiles({ name: "my_spotify_data.zip", mimeType: "application/zip", buffer: Buffer.from(accountDataZip()) });
+	await page.locator('input[type="file"]').setInputFiles(zipFile(accountDataZip()));
 	const offer = region(page, "Also in your export");
 	await offer.getByRole("button", { name: "Untick all" }).click();
 	for (const name of ["Saved library", "Wrapped & Sound Capsule"]) await offer.getByRole("checkbox", { name }).check();
 	await offer.getByRole("button", { name: "Keep 2 parts" }).click();
 	await region(page, "Kept 2 parts of your export").getByRole("link", { name: "See it in Insights" }).click();
 	await expect(h2s(page)).toHaveText(["Wrapped 2024", "Sound Capsule", "Saved but not played", "Also in your export"]);
-	// Account data holds a year of plays, and this one ended long ago: "never" would say too much.
+	// Account data holds only a year of plays, too few to say "never".
 	await expect(region(page, "Not played in March 2024")).toContainText("38 of 40 songs");
 	await expect(page.getByRole("main")).not.toContainText("Never played");
 
@@ -184,15 +175,13 @@ test("names and words too long for a line stay inside their cards [all sizes]", 
 			endless,
 		),
 	);
-	await page
-		.locator('input[type="file"]')
-		.setInputFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from(zipExport(files)) });
+	await page.locator('input[type="file"]').setInputFiles(zipFile(zipExport(files)));
 	await region(page, "Also in your export").getByRole("button", { name: "Keep all 9 parts" }).click();
 	await expect(region(page, "Kept 9 parts of your export")).toBeVisible();
 	await page.goto("/insights?tab=export");
 	await expect(h2s(page)).toHaveText(SECTIONS);
 	await settled(page);
-	expect(await page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+	expect(await sidewaysScroll(page)).toBe(0);
 	// A card in a row can run over the next one without the page scrolling.
 	const past = await page.locator("main .card").evaluateAll((cards) =>
 		cards.flatMap((card) => {
@@ -206,7 +195,8 @@ test("names and words too long for a line stay inside their cards [all sizes]", 
 
 test("with nothing kept there is no tab, its address points to Import, and its code stays away", async ({ page }) => {
 	const errors = trackErrors(page);
-	const code = codeFetched(page);
+	const code: (string | undefined)[] = [];
+	page.on("request", (request) => code.push(chunkOf(request.url())));
 	await mockSpotify(page);
 	await page.goto("/insights?tab=export");
 	await expect(page.getByText(/^Nothing from a Spotify export is kept here yet/)).toBeVisible();
@@ -250,12 +240,7 @@ test("the empty Search page offers what was searched for most, without moving an
 	page,
 }) => {
 	await seedDemo(page);
-	let answer = () => {};
-	const held = new Promise<void>((resolve) => (answer = resolve));
-	await page.route(/\/assets\/PastSearches-/, async (route) => {
-		await held;
-		await route.continue();
-	});
+	const answer = await holdAnswers(page, /\/assets\/PastSearches-/);
 	await page.goto("/search");
 	const empty = page.getByRole("heading", { name: "Start typing to search" });
 	await expect(empty).toBeVisible();
@@ -269,13 +254,13 @@ test("the empty Search page offers what was searched for most, without moving an
 
 	const term = (await chips.first().textContent())!;
 	await chips.first().click();
-	const box = page.getByRole("searchbox");
-	await expect(box).toHaveValue(term);
+	const field = page.getByRole("searchbox");
+	await expect(field).toHaveValue(term);
 	await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
 	await expect(chips).toHaveCount(0);
 	// On a touch screen focus in the box would bring up the keyboard, over the results.
 	const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-	await expect(touch ? h1(page) : box).toBeFocused();
+	await expect(touch ? h1(page) : field).toBeFocused();
 });
 
 test("an artist's page says how Spotify counts you, and how often you searched for them", async ({ page }) => {

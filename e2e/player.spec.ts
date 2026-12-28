@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { enterDemo, playerBar, setVisible, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
-import { json, webApiError } from "./respond";
+import { apiPath, json, webApiError } from "./respond";
 
 const button = (page: Page, name: string) => playerBar(page).getByRole("button", { name, exact: true });
 
@@ -330,7 +330,7 @@ test.describe("controls Spotify refuses", () => {
 			album: { id: "album0", name: "Album 1", uri: "spotify:album:album0", images: [] },
 		};
 		await page.route(
-			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player",
+			apiPath("/me/player"),
 			(route) =>
 				route.request().method() !== "GET"
 					? route.fallback()
