@@ -29,13 +29,15 @@ export default function Insights() {
 	const has = hasListening(dataset);
 	// Until the history has opened, nothing says there isn't one: no "import your history" yet.
 	const missing = history.phase === "ready" && !has;
-	const [tab, setTab] = useAddressState<Tab>("tab", "history", (v) => v === "taste" || v === "export");
+	const [tab, setTab, chosenTab] = useAddressState<Tab>("tab", "history", (v) => v === "taste" || v === "export");
 	const kept = useKeptData();
 	const { data } = kept;
 	const keeps = data !== null && PART_IDS.some((id) => partSize(id, data.parts) > 0);
 	// Asked for by its address, the Spotify data tab waits for what is kept, and gives way when nothing is.
+	const hasExport = keeps || kept.loading || Boolean(kept.error);
 	const opening = tab === "export" && !keeps && kept.loading;
-	const active: Tab = tab === "export" && (keeps || opening || kept.error) ? "export" : !has ? "taste" : tab === "taste" ? "taste" : "history";
+	const tabFor = (asked: Tab): Tab => (asked === "export" && hasExport ? asked : has && asked !== "taste" ? "history" : "taste");
+	const active = tabFor(tab);
 	// A period without songs has no sections to lay out (nor has a history of only podcasts).
 	const [hasSections, setHasSections] = useState(true);
 	const arrangeable = active === "history" && hasSections && Boolean(dataset?.ts.length);
@@ -62,7 +64,7 @@ export default function Insights() {
 						<>
 							<Segmented
 								label="Insight source"
-								value={active}
+								value={tabFor(chosenTab)}
 								onChange={setTab}
 								options={[
 									...(has ? [{ value: "history" as const, label: "Listening history" }] : []),

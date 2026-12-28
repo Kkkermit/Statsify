@@ -43,13 +43,12 @@ function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; valu
 export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: (any: boolean) => void }) {
 	const now = useDailyNow();
 	const presets = useMemo(() => H.rangePresets(ds, now), [ds, now]);
-	const [presetId, setPresetId] = useAddressState<string>("period", "all", (v) => presets.some((p) => p.id === v));
+	const [presetId, setPresetId, chosenPreset] = useAddressState<string>("period", "all", (v) => presets.some((p) => p.id === v));
 	const [rankBy, setRankBy] = useBackState<H.RankBy>("rank-by", "ms");
-	// Controls update instantly; the heavy figures follow in a deferred render.
-	const deferredPresetId = useDeferredValue(presetId);
+	// Controls update instantly; the heavy figures follow, drawn in the background.
 	const deferredRankBy = useDeferredValue(rankBy);
-	const stale = deferredPresetId !== presetId || deferredRankBy !== rankBy;
-	const preset = presets.find((p) => p.id === deferredPresetId) ?? presets[0];
+	const stale = presetId !== chosenPreset || deferredRankBy !== rankBy;
+	const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 	const range = preset.range;
 	const data = useMemo(() => historyInsights(ds, range, deferredRankBy, now), [ds, range, deferredRankBy, now]);
 
@@ -69,7 +68,7 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 	if (!hasSections) {
 		return (
 			<>
-				<RangeRow presets={presets} value={presetId} onChange={setPresetId} />
+				<RangeRow presets={presets} value={chosenPreset} onChange={setPresetId} />
 				{data.podcasts ? (
 					// No songs, but podcasts or audiobooks: those are worth showing on their own.
 					<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
@@ -103,7 +102,7 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 
 	return (
 		<>
-			<RangeRow presets={presets} value={presetId} onChange={setPresetId} />
+			<RangeRow presets={presets} value={chosenPreset} onChange={setPresetId} />
 			<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
 				{/* The summary stays first: it says what the rest is about. */}
 				<SummarySection s={data.summary} />
