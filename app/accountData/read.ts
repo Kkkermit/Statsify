@@ -839,7 +839,7 @@ export class PartsReader {
 		return sanitizeParts({
 			library,
 			playlists,
-			searches: { searches: settledSearches(this.searches).slice(0, CAPS.searches) },
+			searches: { searches: settledSearches(this.searches) },
 			recaps: this.recaps.finish(),
 			taste: {
 				notes: [...this.notes.values()],
