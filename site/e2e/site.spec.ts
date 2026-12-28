@@ -271,6 +271,20 @@ test.describe("help", () => {
 		await expect(answer).toHaveAttribute("open", "");
 	});
 
+	test("choosing a topic ends a search that hides it", async ({ page }) => {
+		await open(page);
+		const search = page.getByRole("searchbox", { name: "Search the help and documentation" });
+		await search.fill("redirect uri");
+		const lyrics = page.getByRole("heading", { name: "Lyrics", exact: true, level: 3 });
+		await expect(lyrics).toBeHidden();
+		await page
+			.getByRole("navigation", { name: "Troubleshooting topics" })
+			.getByRole("link", { name: "Lyrics" })
+			.click();
+		await expect(lyrics).toBeInViewport();
+		await expect(search).toHaveValue("");
+	});
+
 	test("search finds sections of the documentation, the ones named after it first", async ({ page }) => {
 		const errors = await open(page);
 		const search = page.getByRole("searchbox", { name: "Search the help and documentation" });

@@ -258,6 +258,13 @@ function setupSearch(): void {
 		clearTimeout(timer);
 		timer = window.setTimeout(run, 120);
 	});
+	// A topic the search has hidden can't be scrolled to: choosing one ends the search.
+	box.parentElement?.querySelector(".toc")?.addEventListener("click", (event) => {
+		if (!input.value || !(event.target as Element).closest("a")) return;
+		clearTimeout(timer);
+		input.value = "";
+		run();
+	});
 }
 
 /* Buy me a coffee, in the corner while the hero, the support box and the footer are out of view */
