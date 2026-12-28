@@ -59,7 +59,7 @@ describe("<Setup />", () => {
 		await user.click(screen.getByRole("button", { name: "Save and sign in" }));
 		expect(field).toHaveFocus();
 		expect(field).toHaveAttribute("aria-invalid", "true");
-		expect(field).toHaveAccessibleDescription(/doesn't look right/);
+		expect(field).toHaveAccessibleDescription(/doesn't look right.*numbers and the letters a to f/);
 		expect(useSettings.getState().clientId).toBe("");
 	});
 
