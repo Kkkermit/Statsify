@@ -846,6 +846,17 @@ test.describe("the queue beside the page", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, album.length))).toEqual(album);
 	});
 
+	test("a button that brings part of the page beside it into view moves that page, not the whole app", async ({ page }) => {
+		await seedDemo(page, { queueOpen: true });
+		await page.goto("/import");
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		const player = page.getByRole("region", { name: "Player" });
+		const before = (await player.boundingBox())!.y;
+		await page.getByRole("button", { name: "Don't have it yet? How to get it" }).click();
+		await expect(page.getByRole("heading", { name: "How to get your data" })).toBeInViewport();
+		expect((await player.boundingBox())!.y).toBe(before);
+	});
+
 	test("pages fit beside it, down to the narrowest window that has room for it", async ({ page }) => {
 		await seedDemo(page);
 		await page.setViewportSize({ width: 1280, height: 720 });

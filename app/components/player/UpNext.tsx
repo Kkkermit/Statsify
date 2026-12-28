@@ -112,7 +112,7 @@ export function UpNext() {
 				<div className={IN_PADDING}>
 					<TrackListSkeleton rows={5} showAlbum={false} />
 				</div>
-			) : queue.isError ? (
+			) : queue.isError && !inStep ? (
 				<p role="alert" className="text-sm text-muted">
 					Couldn't load the queue right now.{" "}
 					<button

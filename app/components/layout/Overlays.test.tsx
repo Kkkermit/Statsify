@@ -71,8 +71,6 @@ describe("Toasts", () => {
 		act(() => {
 			toast("Copied");
 		});
-		const comesIn = () => screen.getByText("Copied").closest("[data-toast]")!.className.includes("starting:");
-		expect(comesIn()).toBe(true);
 		const dialog = screen.getByRole("dialog", { name: "Developer log" });
 		// A modal dialog covers the page and makes it inert: the toast has to be in the dialog.
 		expect(dialog).toContainElement(screen.getByText("Copied"));
@@ -81,8 +79,6 @@ describe("Toasts", () => {
 		expect(screen.getByRole("button", { name: "Dismiss notification" })).not.toHaveAttribute("aria-keyshortcuts");
 		rerender(<Page open={false} />);
 		expect(dialog).not.toContainElement(screen.getByText("Copied"));
-		// Drawn anew under the page, the same toast doesn't come in a second time.
-		expect(comesIn()).toBe(false);
 		expect(screen.getByRole("button", { name: "Dismiss notification" })).toHaveAttribute("aria-keyshortcuts", "Escape");
 	});
 

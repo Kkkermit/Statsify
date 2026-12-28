@@ -123,7 +123,7 @@ function holdRequests(seconds: number, session: number) {
 	quiet = { until: quiet.session === session ? Math.max(quiet.until, until) : until, session };
 }
 
-/** After a long wait (up to a day, for a used-up quota), one request goes to see whether it's over this often. */
+/** Asked for a long wait (up to a day, for a used-up quota), requests go out again this often, to see whether it's over. */
 const ASK_AGAIN_S = 300;
 
 /** The refusal behind a long wait: until it's time to ask again, every request gets it at once, and none goes out. */

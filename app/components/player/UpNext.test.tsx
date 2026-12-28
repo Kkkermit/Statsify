@@ -145,6 +145,21 @@ describe("<UpNext />", () => {
 		expect(vi.mocked(getQueue).mock.calls.length - asked).toBe(1);
 	});
 
+	it("keeps the list of the song playing, and focus in it, when a routine look at the queue fails", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		usePlayer.setState({ state: { ...((await getPlaybackState()) as PlaybackState), isPlaying: true } });
+		renderWithProviders(<UpNext />);
+		const list = await screen.findByRole("table", { name: "Up next" });
+		const button = within(list).getAllByRole("button", { name: /^Play / })[2];
+		act(() => button.focus());
+		const asked = vi.mocked(getQueue).mock.calls.length;
+		vi.mocked(getQueue).mockRejectedValue(new SpotifyError("API rate limit exceeded", 429, "rate_limited", 3_600));
+		await act(() => vi.advanceTimersByTimeAsync(31_000));
+		expect(vi.mocked(getQueue).mock.calls.length).toBeGreaterThan(asked);
+		expect(screen.getByRole("table", { name: "Up next" })).toBe(list);
+		expect(button).toHaveFocus();
+	});
+
 	it("shows Spotify's list after a few answers for another song, and asks no more", async () => {
 		const playing = (await getPlaybackState()) as PlaybackState;
 		const other = { ...playing.item!, uri: "spotify:track:somethingelse", id: "somethingelse" };

@@ -371,6 +371,30 @@ test.describe("toasts", () => {
 		await expect.poll(offsets).toEqual([0, 0]);
 	});
 
+	test("a toast left behind by a dialog that closes doesn't fade in again", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/");
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await page.evaluate(() => {
+			document.documentElement.dataset.fades = "0";
+			document.addEventListener("transitionrun", (e) => {
+				if (e.propertyName === "opacity" && (e.target as Element).matches("[data-toast]")) document.documentElement.dataset.fades = String(Number(document.documentElement.dataset.fades) + 1);
+			});
+		});
+		const fades = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.documentElement.dataset.fades)))));
+		await page.keyboard.press("Control+Shift+L");
+		const log = page.getByRole("dialog", { name: "Developer log" });
+		await log.getByRole("button", { name: "Developer tools" }).click();
+		const toast = page.locator("[data-toast]").filter({ hasText: "Use your browser's developer tools" });
+		await expect(toast).toBeVisible();
+		await expect.poll(fades).toBe("1");
+		// Inside the dialog until it closes, then drawn anew over the page.
+		await page.keyboard.press("Escape");
+		await expect(log).toBeHidden();
+		await expect(toast).toBeVisible();
+		expect(await fades()).toBe("1");
+	});
+
 	test("in the desktop app, a toast leaves the window's buttons free", async ({ page }) => {
 		await fakeDesktop(page);
 		await seedDemo(page);

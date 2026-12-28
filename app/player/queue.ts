@@ -125,9 +125,9 @@ const BEHIND_BY = 3;
 interface From {
 	/** The song on show when `track` was chosen. */
 	playing: Track | null;
-	/** Whether that song has run its time: what Spotify names now comes after it. */
-	ended: boolean;
-	/** The queue `track` was chosen from. */
+	/** Whether that song has run its time, or been skipped from: what Spotify names now isn't behind it. */
+	left: boolean;
+	/** The queue on show now. */
 	shown: ReturnType<typeof shownQueue>;
 }
 
@@ -135,12 +135,16 @@ interface From {
  * How many skips play `track`, shown at `position` after the song playing: the Web API has no
  * "skip to". 0 when it plays by now, null when it has left the queue.
  */
-export async function skipsTo(track: Track, position: number, { playing, ended, shown }: From): Promise<number | null> {
-	if (shown?.data && Date.now() - shown.dataUpdatedAt < FRESH_MS && follows(shown.data, playing) && !lacksAdded(shown.data)) return position + 1;
+export async function skipsTo(track: Track, position: number, { playing, left, shown }: From): Promise<number | null> {
+	if (shown?.data && Date.now() - shown.dataUpdatedAt < FRESH_MS && follows(shown.data, playing) && !lacksAdded(shown.data)) {
+		// It may have come after the press, which waited for a look at the player.
+		const place = nearest(shown.data.upcoming, track.uri, position);
+		if (place >= 0) return place + 1;
+	}
 	const now = await queueNow();
 	if (!now) return position + 1;
 	const place = placeOf(now, playing);
-	const behind = !ended && !follows(now, playing) && place >= 0 && place < BEHIND_BY;
+	const behind = !left && !follows(now, playing) && place >= 0 && place < BEHIND_BY;
 	const plays = !behind && now.currentUri === track.uri;
 	// It has started by itself since; unless it played already, and this is another copy of it.
 	if (plays && playing?.uri !== track.uri) return 0;
