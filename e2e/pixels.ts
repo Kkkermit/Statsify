@@ -1,16 +1,9 @@
 /**
- * Measuring what the page paints, for the background specs. In the desktop app the window's
- * material (or the desktop itself) shows through wherever the page paints less than fully opaque;
- * in a test, a screenshot taken with nothing behind the page shows exactly that as its alpha.
- *
- * - `colourAt`: the average colour of a small patch of the screen.
- * - `paintedAlpha`: how opaque the page paints itself, over a grid of the whole window.
- * - `contrastBehind`: the contrast of some text against the real pixels behind it.
- * - `recordBackground`: every frame in which the window's background changes, from the first one.
+ * Measuring what the page paints. In the desktop app the window's material shows through wherever the
+ * page paints less than fully opaque; a screenshot with nothing behind the page has that as its alpha.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** A screenshot's pixels, as the measuring functions below see them (in a blank page). */
 interface Pixels {
 	data: Uint8ClampedArray;
 	width: number;
@@ -63,19 +56,15 @@ export async function colourAt(page: Page, x: number, y: number): Promise<[numbe
 	);
 }
 
-export interface PaintedAlpha {
-	/** The lowest alpha on the grid: the barest glass, where only the background is painted. */
+interface PaintedAlpha {
+	/** The lowest alpha: where only the background is painted. */
 	min: number;
-	/** The highest alpha (panels, text). */
 	max: number;
 	/** The average colour where the alpha is lowest. */
 	colour: [number, number, number];
 }
 
-/**
- * How opaque the page paints itself, from a screenshot with nothing behind the page, sampled
- * every 16 px across the whole window and at its corners. 255 everywhere: a solid window.
- */
+/** How opaque the page paints itself (255: solid), sampled every 16 px and at the window's corners. */
 export async function paintedAlpha(page: Page): Promise<PaintedAlpha> {
 	const png = await page.screenshot({ omitBackground: true, animations: "disabled" });
 	return measurePixels(
@@ -106,8 +95,8 @@ export async function paintedAlpha(page: Page): Promise<PaintedAlpha> {
 }
 
 /**
- * The contrast of `text` against the real pixels behind it (the text hidden for the screenshot):
- * the 10th percentile over its box, so the brightest crests of the waves count, not the average.
+ * The contrast of `text` against the real pixels behind it: the 10th percentile over its box, so that
+ * the waves' brightest crests count.
  */
 export async function contrastBehind(page: Page, text: Locator): Promise<number> {
 	await expect(text).toBeVisible();
@@ -126,7 +115,7 @@ export async function contrastBehind(page: Page, text: Locator): Promise<number>
 		png,
 		(css) => {
 			const { data } = (window as unknown as { __px: Pixels }).__px;
-			// The text colour as the browser resolves it, whatever syntax it was given in.
+			// Resolved by the browser, whatever syntax the colour was given in.
 			const probe = document.createElement("span");
 			probe.style.color = css ?? "";
 			document.body.append(probe);
@@ -152,18 +141,13 @@ export async function contrastBehind(page: Page, text: Locator): Promise<number>
 }
 
 export interface BackgroundFrame {
-	/** What decides the window's background: whether it's see-through, the backdrop, each layer's alpha. */
+	/** Whether the window is see-through, the backdrop, and each layer's alpha. */
 	sig: string;
 	/** How much of what's behind the window the page covers (0: clear, 1: solid). */
 	coverage: number;
 }
 
-/**
- * Record, from the very first frame, every frame in which the window's background changes. The
- * coverage adds up the full-window layers: the body's background (pages outside the app shell),
- * the shell's canvas, the album backdrop and the full-screen player's own waves. Call before
- * page.goto(); read with `backgroundFrames`, start over with `clearBackgroundFrames`.
- */
+/** Record every frame in which the window's background changes, from the first. Call before page.goto(). */
 export async function recordBackground(page: Page): Promise<void> {
 	await page.addInitScript(() => {
 		const frames: { sig: string; coverage: number }[] = [];

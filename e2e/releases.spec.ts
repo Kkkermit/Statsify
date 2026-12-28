@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { enterDemo, noSeriousA11y, settled, setVisible, trackErrors } from "./helpers";
-import { daysAgo, mockSpotify, release } from "./mock-spotify";
+import { daysAgo, release } from "./mock-catalogue";
+import { mockSpotify } from "./mock-spotify";
 
 /**
  * New releases: albums and singles from the user's artists, in the demo and against the fake

@@ -1,0 +1,31 @@
+/** Answers for intercepted requests, readable by the page as Spotify's are (CORS). */
+import type { Route } from "@playwright/test";
+
+const CORS = { "access-control-allow-origin": "*" };
+
+export function json(route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) {
+	return route.fulfill({
+		status,
+		contentType: "application/json",
+		headers: { ...CORS, ...headers },
+		body: JSON.stringify(body),
+	});
+}
+
+export function html(route: Route, body: string) {
+	return route.fulfill({ contentType: "text/html", headers: CORS, body });
+}
+
+export function empty(route: Route, status = 204) {
+	return route.fulfill({ status, headers: CORS });
+}
+
+/** An error as the Web API words it. */
+export function webApiError(
+	route: Route,
+	status: number,
+	message: string,
+	{ reason, headers }: { reason?: string; headers?: Record<string, string> } = {},
+) {
+	return json(route, { error: { status, message, reason } }, status, headers);
+}

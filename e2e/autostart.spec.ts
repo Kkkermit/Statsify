@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSpotify, type Scenario } from "./mock-spotify";
-import { allDevices, fakeConnect, fakeDesktop, PHONE, THIS_PC, type ConnectOptions, type FakeConnect, type FakeDesktop, type LaunchBehaviour } from "./fake-desktop";
+import { allDevices, fakeConnect, PHONE, THIS_PC, type ConnectOptions, type FakeConnect } from "./fake-connect";
+import { fakeDesktop, type FakeDesktop, type LaunchBehaviour } from "./fake-desktop";
 import { noSeriousA11y, trackErrors } from "./helpers";
 
 /**
