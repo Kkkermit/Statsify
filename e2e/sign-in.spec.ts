@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, openedUrls } from "./fake-desktop";
-import { box, noSeriousA11y, overviewHeading, seedLayout, seedStorage, trackErrors } from "./helpers";
+import { argsOf, fakeDesktop, finishSignIn, openedUrls } from "./fake-desktop";
+import { box, noSeriousA11y, overviewHeading, seedLayout, seedStorage, storedJson, trackErrors } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 import { html, json } from "./respond";
 
@@ -274,8 +274,7 @@ test.describe("a wrong Client ID", () => {
 		await app.goto("/");
 		await app.getByRole("button", { name: "Connect Spotify" }).click();
 		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(1);
-		const state = new URL((await openedUrls(desktop))[0]).searchParams.get("state");
-		await desktop.emit("oauth-callback", { url: `http://127.0.0.1:43821/callback?code=c2&state=${state}` });
+		await finishSignIn(desktop);
 		const alert = app.getByRole("alert").filter({ hasText: "couldn't finish signing you in just now" });
 		await expect(alert).toBeVisible();
 		await expect(alert).not.toContainText("INVALID_CLIENT");
@@ -329,7 +328,7 @@ test.describe("the session", () => {
 		expect(log.tokenRequests[0]?.get("grant_type")).toBe("refresh_token");
 		expect(log.tokenRequests[0]?.get("client_id")).toBe(CLIENT_ID);
 		expect(log.requests.some((r) => r.auth === "Bearer access-0")).toBe(false);
-		const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("ss.auth") ?? "{}"));
+		const stored = await storedJson(page, "ss.auth");
 		expect(stored.refreshToken).toBe("refresh-2");
 	});
 
@@ -359,7 +358,7 @@ test.describe("the session", () => {
 		await dialog.getByRole("button", { name: "Change and sign out" }).click();
 		await expect(page.getByText("Client ID changed. Sign in again to use the new one.")).toBeVisible();
 		expect(await page.evaluate(() => localStorage.getItem("ss.auth"))).toBeNull();
-		expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ss.settings") ?? "{}").state?.clientId)).toBe(
+		expect((await storedJson(page, "ss.settings")).state.clientId).toBe(
 			fresh,
 		);
 		expect(errors).toEqual([]);
@@ -386,8 +385,7 @@ test.describe("the session", () => {
 		await mockSpotify(page);
 		await page.goto("/");
 		const tooltip = async () =>
-			((await desktop.calls()).filter((c) => c.cmd === "set_tray_tooltip").at(-1)?.args as { text: string } | undefined)
-				?.text;
+			(await argsOf<{ text: string }>(desktop, "set_tray_tooltip")).at(-1)?.text;
 		await expect.poll(tooltip).toBe("Track 1 · Artist 1");
 		await page.getByRole("button", { name: "Sign out" }).first().click();
 		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();

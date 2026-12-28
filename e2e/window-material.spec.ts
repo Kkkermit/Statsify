@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import { argsOf, fakeDesktop, type FakeDesktop } from "./fake-desktop";
 import { seedDemo, trackErrors, visit } from "./helpers";
 
 /** The app waits 250 ms after the last window event before it asks for the material again. */
@@ -189,9 +189,7 @@ test.describe("window material", () => {
 	test("the material's light or dark tint follows the app's theme, and System follows Windows", async ({ page }) => {
 		const desktop = await open(page, { desktopEffect: "acrylic", theme: "midnight" });
 		const themes = async () =>
-			(await desktop.calls())
-				.filter((c) => c.cmd === "plugin:window|set_theme")
-				.map((c) => (c.args as { value: unknown }).value);
+			(await argsOf<{ value: string | null }>(desktop, "plugin:window|set_theme")).map((args) => args.value);
 		await expect.poll(themes).toEqual(["dark"]);
 		await page.goto("/settings");
 		const theme = page.getByRole("radiogroup", { name: "Theme" });

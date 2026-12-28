@@ -1,5 +1,14 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
-import { fromCardMenu, fullScreenPlayer, historyFile, overviewHeading, seedDemo, visit } from "./helpers";
+import {
+	fromCardMenu,
+	fullScreenPlayer,
+	historyFile,
+	overviewHeading,
+	seedDemo,
+	signOut,
+	storedJson,
+	visit,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { json, webApiError } from "./respond";
 
@@ -76,7 +85,7 @@ test("signing out in one signs out the other, whose token refresh can't sign the
 	await a.goto("/settings");
 	await b.goto("/");
 	await expect(overviewHeading(b)).toBeVisible();
-	await a.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+	await signOut(a);
 	await expect(a.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
 	await expect(b.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
 	await expect(b.getByRole("alert")).toContainText("Your session ended in another Statsify tab.");
@@ -145,7 +154,7 @@ test("tabs refreshing at the same moment both stay signed in, though Spotify ref
 		await expect(tab.getByRole("main").getByText("Playlist 1", { exact: true })).toBeVisible({ timeout: 20_000 });
 	expect(refused).toEqual(["refresh-0"]);
 	await expect
-		.poll(() => tabs[0].evaluate(() => JSON.parse(localStorage.getItem("ss.auth") ?? "{}").refreshToken))
+		.poll(() => storedJson(tabs[0], "ss.auth").then((auth) => auth.refreshToken))
 		.toBe("refresh-new");
 });
 

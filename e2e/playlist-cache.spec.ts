@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
+import { keptLists, signOut, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
-import { keptLists, trackErrors } from "./helpers";
 
 /**
  * Playlists, Liked Songs and the playlist list kept on this device (IndexedDB): opening at once
@@ -310,7 +310,7 @@ test.describe("kept playlists", () => {
 		await expect.poll(() => keptLists(page)).toEqual(["someone-else:playlists"]);
 		await page.goto("/settings");
 		// The Settings page's button: the sidebar has one too, there before the page arrives.
-		await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+		await signOut(page);
 		await expect.poll(() => keptLists(page)).toEqual([]);
 	});
 
@@ -323,7 +323,7 @@ test.describe("kept playlists", () => {
 		await other.addInitScript(() => sessionStorage.setItem("mock-seeded", "1"));
 		await mockSpotify(other);
 		await other.goto("/settings");
-		await other.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+		await signOut(other);
 		await expect(page.getByText("Your session ended in another Statsify tab.")).toBeVisible();
 		await page.waitForTimeout(3_000);
 		expect(await keptLists(page)).toEqual([]);

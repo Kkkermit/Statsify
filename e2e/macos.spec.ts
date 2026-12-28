@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import { argsOf, fakeDesktop, type FakeDesktop } from "./fake-desktop";
 import {
 	box,
 	customiseBar,
@@ -120,15 +120,13 @@ test.describe("macOS window", () => {
 		expect((await box(title)).x).toBeGreaterThanOrEqual(LIGHTS.width / 0.75 - 1);
 		expect(await bar.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeCloseTo(80 / 0.75, 1);
 		const zooms = async () =>
-			(await desktop.calls())
-				.filter((c) => c.cmd === "plugin:webview|set_webview_zoom")
-				.map((c) => (c.args as { value: number }).value);
+			(await argsOf<{ value: number }>(desktop, "plugin:webview|set_webview_zoom")).map((args) => args.value);
 		await expect.poll(async () => (await zooms()).at(-1)).toBeCloseTo(0.75);
 
 		await page.locator("body").press("f");
 		await expect
-			.poll(() => desktop.calls().then((c) => c.some((x) => x.cmd === "plugin:window|set_fullscreen")))
-			.toBe(true);
+			.poll(async () => (await argsOf(desktop, "plugin:window|set_fullscreen")).length)
+			.toBeGreaterThan(0);
 		await page
 			.getByRole("dialog", { name: "Full-screen player" })
 			.getByRole("button", { name: "Show the window frame" })
