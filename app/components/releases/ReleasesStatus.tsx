@@ -7,10 +7,7 @@ import type { ReleasesView } from "../../releases/useReleases";
 import { Button } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
 
-/**
- * How far the check has got: how many artists were checked and when, the scan's progress, and
- * why it waits or stopped (Spotify asking to slow down, the day's allowance, failures).
- */
+/** What was checked and when, the progress of a check, and why it waits or stopped. */
 export function ReleasesStatus({ view, now, onRetry }: { view: ReleasesView; now: number; onRetry: () => void }) {
 	const paused = view.resumeAt
 		? `Spotify asked Statsify to slow down, so checking carries on ${formatWhen(view.resumeAt, now)}. What it has found so far is kept.`
@@ -23,8 +20,7 @@ export function ReleasesStatus({ view, now, onRetry }: { view: ReleasesView; now
 		view.error && view.releases.length > 0 && !view.progress
 			? `Couldn't check for new releases. ${errorMessage(view.error).title}.`
 			: null;
-	// A check that pauses or stops says so as it happens (WCAG 4.1.3); one already paused when the
-	// page opens is on screen to read. Its progress artist by artist isn't announced.
+	// Announced as it happens (WCAG 4.1.3), but not on opening the page, nor each artist of the progress.
 	const notice = paused ?? capped ?? stopped ?? failed;
 	const said = useRef(notice);
 	useEffect(() => {
@@ -71,13 +67,13 @@ export function ReleasesStatus({ view, now, onRetry }: { view: ReleasesView; now
 			{stopped ? (
 				<Notice tone="warning" icon={<CircleAlert />}>
 					<p>
-						{stopped} {view.failed === 1 ? "1 artist" : `${view.failed} artists`} couldn't be checked.
+						{stopped} {pluralize(view.failed, "artist")} couldn't be checked.
 					</p>
 					{retry}
 				</Notice>
 			) : view.failed > 0 && !view.progress ? (
 				<Notice tone="warning" icon={<CircleAlert />}>
-					<p>{view.failed === 1 ? "1 artist couldn't be checked." : `${view.failed} artists couldn't be checked.`}</p>
+					<p>{pluralize(view.failed, "artist")} couldn't be checked.</p>
 					{retry}
 				</Notice>
 			) : null}
