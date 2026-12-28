@@ -18,6 +18,12 @@ export function dayStart(day: number): number {
 	return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
 }
 
+/** The same time on the clock `days` days earlier. 24-hour steps are an hour out when the clocks change in between. */
+export function daysEarlier(t: number, days: number): number {
+	const d = new Date(t);
+	return d.setDate(d.getDate() - days);
+}
+
 /** Start of the bucket containing local day `day`. */
 export function bucketOfDay(day: number, bucket: Bucket): number {
 	if (bucket === "day") return dayStart(day);

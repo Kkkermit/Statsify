@@ -1,6 +1,6 @@
 /** Figures for the Overview's This week and On this day widgets. Days are local, and a play counts when it ended. */
 import { rangeIndices, type Dataset } from "../history/dataset";
-import { dayStart, localDay, weekdayOf } from "./calendar";
+import { daysEarlier, dayStart, localDay, weekdayOf } from "./calendar";
 import { STREAM_MS } from "./history";
 
 interface WidgetTrack {
@@ -75,9 +75,8 @@ export function thisWeek(ds: Dataset, now = Date.now()): WeekSummary {
 	const today = localDay(now);
 	const monday = today - weekdayOf(today);
 	const from = dayStart(monday);
-	const sinceMidnight = now - dayStart(today);
 	const week = totals(ds, from, now + 1);
-	const before = totals(ds, dayStart(monday - 7), dayStart(today - 7) + sinceMidnight + 1);
+	const before = totals(ds, dayStart(monday - 7), daysEarlier(now, 7) + 1);
 	const days: (number | null)[] = [];
 	for (let d = monday; d < monday + 7; d++) {
 		if (d > today) {
