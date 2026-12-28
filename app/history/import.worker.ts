@@ -10,7 +10,15 @@ import type { FoundData, PrivateKind } from "../accountData/types";
 import type { Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
 import { LIMITS } from "./importLimits";
-import { baseName, detectKind, emptyResult, importSources, ingestRecords, isHistoryFile, type FileResult } from "./parse";
+import {
+	baseName,
+	detectKind,
+	emptyResult,
+	importSources,
+	ingestRecords,
+	isHistoryFile,
+	type FileResult,
+} from "./parse";
 import { readZipEntry, TooManyEntriesError, zipEntries, type ZipEntry } from "./zip";
 
 export interface ImportRequest {
@@ -42,8 +50,8 @@ interface Job {
 	size: number;
 	/** What its name says it holds, if not plays. */
 	part: PartFile | null;
-	/** Which export it is from: each zip is one, and the loose files together. */
-	source: number;
+	/** Which export it is from: each zip is one, and the loose files of one folder. */
+	source: string;
 	load: () => Promise<string>;
 }
 
@@ -61,7 +69,7 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 		const lower = file.name.toLowerCase();
 		if (lower.endsWith(".zip")) {
 			if (file.size > LIMITS.totalBytes) {
-				refused.push(emptyResult(file.name, TOO_LARGE));
+				refused.push(emptyResult(baseName(file.name), TOO_LARGE));
 				continue;
 			}
 			const data = new Uint8Array(await file.arrayBuffer());
@@ -70,7 +78,7 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 				entries = zipEntries(data);
 			} catch (err) {
 				// One unreadable zip never stops the other files.
-				refused.push(emptyResult(file.name, err instanceof TooManyEntriesError ? err.message : NOT_A_ZIP));
+				refused.push(emptyResult(baseName(file.name), err instanceof TooManyEntriesError ? err.message : NOT_A_ZIP));
 				continue;
 			}
 			for (const entry of entries) {
@@ -81,7 +89,7 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 					name: baseName(entry.name),
 					size: entry.size,
 					part,
-					source: i + 1,
+					source: `zip ${i}`,
 					load: async () => {
 						try {
 							return decoder.decode(readZipEntry(data, entry.name));
@@ -93,7 +101,13 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 			}
 		} else if (!isPrivate(file.name) && lower.endsWith(".json")) {
 			const part = isHistoryFile(file.name) ? null : partFile(file.name);
-			jobs.push({ name: baseName(file.name), size: file.size, part, source: 0, load: () => file.text() });
+			jobs.push({
+				name: baseName(file.name),
+				size: file.size,
+				part,
+				source: file.name.slice(0, -baseName(file.name).length),
+				load: () => file.text(),
+			});
 		}
 	}
 	// Extended history before Account data ("StreamingHistory…"), so a play in both counts as new once,

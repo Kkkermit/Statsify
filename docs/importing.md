@@ -19,9 +19,9 @@ it. Importing is optional, and free.
 
 ## Import it
 
-Drop each `.zip` on **Import history** just as it is, or use **Choose files**. The `.json` files from
-inside it work too. They're read on this device; nothing is uploaded. Your plays are added straight
-away.
+Drop each `.zip` anywhere on the **Import history** page just as it is, or use **Choose files**. The
+`.json` files from inside it work too, and so does the folder a Mac unpacks it into, dropped on the
+page. They're read on this device; nothing is uploaded. Your plays are added straight away.
 
 - **Import each when it arrives:** you can import Account data now and the extended streaming history
   later. Plays in both are counted once and keep the extended history's details (album, device,

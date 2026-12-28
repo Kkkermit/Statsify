@@ -118,10 +118,10 @@ class Library {
 /** A playlist that two exports have is kept from the later one. */
 class Playlists {
 	private readonly songs = new Unique<SavedSong>();
-	private readonly bySource = new Map<number, ExportedPlaylist[]>();
+	private readonly bySource = new Map<string | number, ExportedPlaylist[]>();
 	private entries = 0;
 
-	read(json: unknown, source: number): boolean {
+	read(json: unknown, source: string | number): boolean {
 		const lists: ExportedPlaylist[] = [];
 		let filled = false;
 		for (const p of rows(json, "playlists")) {
@@ -328,7 +328,7 @@ export class PartsReader {
 	private readonly podcasts: PodcastsPart = { ratings: [], comments: [] };
 
 	/** Takes what `json`, the contents of `name`, has for its part. `source` tells one export's files from another's. */
-	read(file: PartFile, name: string, json: unknown, source = 0): Reading {
+	read(file: PartFile, name: string, json: unknown, source: string | number = 0): Reading {
 		switch (file) {
 			case "library":
 				return this.library.read(json);
