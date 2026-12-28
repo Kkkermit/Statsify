@@ -713,6 +713,27 @@ test("search opened while the next page is still downloading keeps the focus", a
 	await expect(page.locator("#global-search")).toHaveValue("dream");
 });
 
+test("a click on a page whose code is slow to arrive shows it's coming, over the page before it", async ({ page }) => {
+	await seedDemo(page);
+	let arrive = () => {};
+	const arrived = new Promise<void>((resolve) => (arrive = resolve));
+	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
+		await arrived;
+		await route.fallback();
+	});
+	await page.goto("/import");
+	const before = page.getByRole("heading", { level: 1, name: "Import your listening history" });
+	await expect(before).toBeVisible();
+	const loading = page.getByRole("status").filter({ hasText: "Loading page" });
+	await expect(loading).toHaveCount(0);
+	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+	await expect(loading).toBeVisible();
+	await expect(before).toBeVisible();
+	arrive();
+	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+	await expect(loading).toHaveCount(0);
+});
+
 for (const motion of ["full", "reduced"]) {
 	test(`a loader waits a moment before it shows, so quick answers don't flash one (${motion} motion)`, async ({ page }) => {
 		await mockSpotify(page, { settings: { motion } });
@@ -738,8 +759,8 @@ for (const motion of ["full", "reduced"]) {
 	});
 }
 
-test("the first page shows as its code arrives, not once the spinner has had 300 ms", async ({ page }) => {
-	// The page's code arrives a moment after the shell has drawn its spinner.
+test("the first page shows as its code arrives, not once its loader has had 300 ms", async ({ page }) => {
+	// The page's code arrives a moment after the shell has drawn.
 	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
 		await pause(150);
 		await route.fallback();

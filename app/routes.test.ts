@@ -1,5 +1,6 @@
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { once, prefetchFirstPage, prefetchOnIntent, prefetchPage, pages, preloadLikelyPages } from "./routes";
+import { once, prefetchFirstPage, prefetchOnIntent, prefetchPage, pages, preloadLikelyPages, usePageLoading } from "./routes";
 
 // Which page modules were evaluated, in order. A module's code runs once per test file, so each
 // test below uses pages no other test loads.
@@ -15,6 +16,8 @@ vi.mock("./pages/Top", page("top"));
 vi.mock("./pages/Playlist", page("playlist"));
 vi.mock("./pages/Library", page("library"));
 vi.mock("./pages/Search", page("search"));
+vi.mock("./pages/Recent", page("recent"));
+vi.mock("./pages/Streams", page("streams"));
 vi.mock("./pages/Landing", page("landing"));
 vi.mock("./pages/Setup", page("setup"));
 vi.mock("./pages/Settings", page("settings"));
@@ -50,6 +53,17 @@ describe("prefetching a page's code", () => {
 		await expect(page()).resolves.toBe("code");
 		expect(load).toHaveBeenCalledTimes(2);
 		await expect(prefetchPage("/nope")).resolves.toBeUndefined();
+	});
+
+	it("says the page in the address bar is loading while its code is on its way, not one fetched ahead", async () => {
+		const seen: boolean[] = [];
+		renderHook(() => seen.push(usePageLoading()));
+		await act(() => prefetchPage("/recent"));
+		expect(seen).toEqual([false]);
+		window.history.pushState({}, "", "/streams");
+		await act(() => prefetchPage("/streams"));
+		await vi.waitFor(() => expect(seen).toEqual([false, true, false]));
+		window.history.pushState({}, "", "/");
 	});
 
 	it("waits for a resting pointer, not one passing over, and loads at once on focus", async () => {
