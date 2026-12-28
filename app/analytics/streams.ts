@@ -1,6 +1,6 @@
 /** Streams over a time window: the Streams page's periods, and what was played in them. Times are local. */
 import { FLAG, rangeIndices, type Dataset } from "../history/dataset";
-import { bucketStart, DAY, HOUR, nextBucket } from "./calendar";
+import { bucketStart, DAY, daysEarlier, HOUR, nextBucket } from "./calendar";
 import { STREAM_MS } from "./history";
 
 export type StreamRangeId = "24h" | "1w" | "1m" | "6m" | "1y" | "all" | "custom";
@@ -60,7 +60,7 @@ export function resolveWindow(id: StreamRangeId, now: number, custom?: { from: n
 		case "24h":
 			return { from: now - DAY, to: now };
 		case "1w":
-			return { from: now - 7 * DAY, to: now };
+			return { from: daysEarlier(now, 7), to: now };
 		case "1m":
 			return { from: monthsBefore(now, 1), to: now };
 		case "6m":
@@ -84,9 +84,11 @@ export function resolveWindow(id: StreamRangeId, now: number, custom?: { from: n
 	}
 }
 
-/** The window of the same length just before this one. */
+/** The window of the same length just before this one: of as many days by the clock on the wall, from two days up. */
 export function previousWindow(w: Window): Window {
-	return { from: w.from - (w.to - w.from), to: w.from };
+	const length = w.to - w.from;
+	const days = Math.round(length / DAY);
+	return { from: days > 1 ? daysEarlier(w.from, days) : w.from - length, to: w.from };
 }
 
 export function bucketFor(w: Window): StreamBucket {
