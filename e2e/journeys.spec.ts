@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedDemo, settled, trackErrors } from "./helpers";
+import { noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Getting around: what a page shows is in its address, and names, dates and figures lead to their own page or stats. */
@@ -152,6 +152,7 @@ test("the search finds Statsify's pages, a setting and a folder, and leads to ea
 	await top.press("Enter");
 	const places = page.getByRole("navigation", { name: "Pages and settings" });
 	await expect(page.getByRole("region", { name: "In your library" }).getByRole("link", { name: "Size matters" })).toHaveAttribute("href", "/library?folder=f1");
+	await noSeriousA11y(page, "pages and settings found");
 	await places.getByRole("link", { name: "Interface size" }).click();
 	await expect(page).toHaveURL(/\/settings#interface-size$/);
 	const name = page.getByRole("main").getByText("Interface size", { exact: true });
@@ -193,6 +194,7 @@ test("an artist's name leads to them on an album's card, and from the full-scree
 		const cards = within.locator("li, .card-interactive").filter({ has: page.locator('a[href^="/album/"]') });
 		const artist = cards.first().locator('a[href^="/artist/"]').first();
 		const name = await artist.innerText();
+		await noSeriousA11y(page, `${address}'s albums`);
 		await artist.click();
 		await expect(page.getByRole("heading", { level: 1, name }), address).toBeVisible();
 	}
@@ -217,4 +219,27 @@ test("the Overview suggests importing once, and not again after Not now", async 
 	await expect(main.getByRole("region", { name: "Key stats" })).toBeVisible();
 	await expect(main.getByRole("region", { name: "Recently played" })).toBeVisible();
 	await expect(main.getByRole("link", { name: /import/i })).toHaveCount(0);
+});
+
+test("on a phone, View options sits beside the page's choices", async ({ page }) => {
+	await seedDemo(page);
+	await page.setViewportSize({ width: 320, height: 640 });
+	for (const [address, choices] of [
+		["/top/tracks", "Time range"],
+		["/library?tab=artists", "Library section"],
+		["/recent", "Source"],
+	]) {
+		await page.goto(address);
+		const button = page.getByRole("button", { name: "View options" });
+		await expect(button).toBeInViewport({ ratio: 1 });
+		// Both at once: the page may still be rising into place.
+		const apart = await page.getByRole("radiogroup", { name: choices }).evaluate(
+			(group, other) => {
+				const [a, b] = [group.getBoundingClientRect(), other!.getBoundingClientRect()];
+				return Math.abs(a.top + a.bottom - b.top - b.bottom) / 2;
+			},
+			await button.elementHandle(),
+		);
+		expect(apart, address).toBeLessThan(2);
+	}
 });
