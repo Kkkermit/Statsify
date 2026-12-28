@@ -323,6 +323,24 @@ describe("an Account data export", () => {
 		]);
 	});
 
+	it("takes each dropped folder for an export of its own, and its name for its files' privacy", async () => {
+		const text = vi.spyOn(File.prototype, "text");
+		const playlists = (name: string, day: string) =>
+			JSON.stringify({ playlists: [{ name, lastModifiedDate: day, items: [], numberOfFollowers: day.length }] });
+		const done = await importDone([
+			new File([playlists("Mix", "2023-01-01")], "January/Playlist1.json"),
+			new File([playlists("Mix", "2024-01-01")], "June/Playlist1.json"),
+			new File([SECRET], "June/Messages/2024.json"),
+			new File([SECRET], "June/broken.zip"),
+		]);
+		expect(done.found!.parts.playlists!.lists.map((l) => [l.name, l.changedAt])).toEqual([
+			["Mix", Date.UTC(2024, 0, 1, 12)],
+		]);
+		expect(done.found!.leftAlone).toEqual(["messages"]);
+		expect(text).toHaveBeenCalledTimes(2);
+		expect(done.results).toMatchObject([{ name: "broken.zip", error: "Damaged or incomplete zip" }]);
+	});
+
 	it("names a Wrapped's songs from the listening history when the library isn't there", async () => {
 		const wrapped = zip(zipExport({ "Wrapped2024.json": accountDataFiles()["Wrapped2024.json"] }));
 		const done = await importDone([wrapped, zip(extendedHistoryZip(), "extended.zip")]);

@@ -12,6 +12,7 @@ import {
 	deleteHistory,
 	keepFound,
 	partsOnOffer,
+	refuseImport,
 	startImport,
 	tickParts,
 	useImportJob,
@@ -300,6 +301,23 @@ describe("what an import finds besides plays", () => {
 		expect(partsOnOffer(job().found)).toEqual(["library"]);
 		await importParts({ interests });
 		expect(partsOnOffer(job().found)).toEqual(["library", "interests"]);
+	});
+
+	it("is left alone by files that can't be imported, as an import that is running is", async () => {
+		await importParts({ library });
+		refuseImport("Nothing in that folder.");
+		expect(job()).toMatchObject({ phase: "idle", error: "Nothing in that folder." });
+		expect(partsOnOffer(job().found)).toEqual(["library"]);
+
+		FakeWorker.started = [];
+		const done = startImport(FILES, "demo", open);
+		await reading(1);
+		refuseImport("Nothing in that folder.");
+		expect(job()).toMatchObject({ phase: "reading", error: null });
+		expect(toasts()).toContain("Couldn't add those files");
+		FakeWorker.started[0].finish(3);
+		await done;
+		expect(job()).toMatchObject({ phase: "idle", error: null, results: [{ added: 3 }] });
 	});
 
 	it("adds an earlier export's searches to a later one's, as keeping one after the other does", async () => {

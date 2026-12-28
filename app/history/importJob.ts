@@ -90,9 +90,11 @@ export function watchImport(): () => void {
 	};
 }
 
-/** Shows why an import can't start. */
+/** Shows why files can't be imported. */
 export function refuseImport(error: string): void {
-	useImportJob.setState({ ...IDLE, error });
+	const { owner, phase } = useImportJob.getState();
+	if (phase === "idle") useImportJob.setState({ ...IDLE, ...waiting(owner), error });
+	else toast("Couldn't add those files", { tone: "error", description: error });
 }
 
 export function tickParts(ids: readonly PartId[], on: boolean): void {
