@@ -26,10 +26,15 @@ interface PartText {
 export const PART_TEXT: Record<PartId, PartText> = {
 	library: { name: "Saved library", adds: "Songs you saved but never played, and what you've hidden." },
 	playlists: { name: "Playlists", adds: "How your playlists overlap, and which you've left alone." },
-	searches: { name: "Searches", adds: "What you look for most, and when.", personal: true, grows: true },
+	searches: {
+		name: "Searches",
+		adds: "What you look for most and when, and past searches on the Search page.",
+		personal: true,
+		grows: true,
+	},
 	recaps: { name: "Wrapped & Sound Capsule", adds: "Spotify's own yearly and monthly recaps.", grows: true },
 	taste: { name: "Taste profile", adds: "How Spotify describes your taste, and whose listener it counts you as." },
-	profile: { name: "Join date & followers", adds: "How long you've been on Spotify, and who follows along." },
+	profile: { name: "Join date & followers", adds: "How long you've been on Spotify, and your followers." },
 	requests: {
 		name: "Prompts & voice requests",
 		adds: "What you've asked Spotify for in words.",
@@ -37,7 +42,11 @@ export const PART_TEXT: Record<PartId, PartText> = {
 		grows: true,
 	},
 	podcasts: { name: "Podcast ratings & comments", adds: "What you rated and wrote.", grows: true },
-	interests: { name: "Ad interests", adds: "What Spotify tells advertisers you're into.", personal: true },
+	interests: {
+		name: "Ad interests",
+		adds: "What Spotify thinks you're into, used to choose your ads.",
+		personal: true,
+	},
 };
 
 /** The counts above zero, in words: "1,204 songs", "2 searches". */

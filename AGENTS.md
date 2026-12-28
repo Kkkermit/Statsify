@@ -361,12 +361,6 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   unreadable file never stops the others. The same pass reads what else Account data holds (below);
   files with no plays leave the history as it is (`dataset: null`). The import and what it did live in `history/importJob.ts`,
   not in the page, so it goes on (and says how it ended) while other pages are open.
-- **The rest of an export** (`accountData/`, `components/accountData/`): what an import finds besides
-  plays is only offered, part by part, on the Import page. `useImportJob().found` holds it, in memory,
-  until the user keeps some of it (`keepFound`) or none, or the session ends; leaving the page or a
-  later import doesn't drop it. "Kept from your export" lists what `useKeptData()` has, each part with
-  Remove. Deleting the history leaves these alone; "Sign out and erase data" erases both. The parts'
-  names, figures and explanations are in `partText.ts`.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
@@ -393,7 +387,11 @@ at start-up.
   demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
   first save **without** raising `SCHEMA_VERSION`, since older versions refuse a file with a newer
   one but ignore a table they don't know. Each change reads, changes and writes in one step.
-  Erasing the history and erasing this never touch each other.
+  Erasing the history and erasing this never touch each other ("Sign out and erase data" does both).
+- **On the Import page** (`components/accountData/`): the parts found wait in memory, with what the
+  user unticked, until some are kept (`keepFound`) or none, or the session ends; leaving the page or
+  a later import doesn't drop them. "Kept from your export" lists what `useKeptData()` has, with
+  Remove for each. `partText.ts` has the parts' names, figures and explanations.
 
 ### Analytics
 

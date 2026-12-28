@@ -133,7 +133,7 @@ export function ExportOffer({
 			<ExportNotes found={found} className="mt-3" />
 			{keepError ? (
 				<p role="alert" className="mt-4 text-sm text-danger">
-					Couldn't keep them: {keepError} Your choices are still here, so you can try again.
+					Nothing was kept. {keepError}
 				</p>
 			) : null}
 			<div className="mt-5 flex flex-wrap gap-2">

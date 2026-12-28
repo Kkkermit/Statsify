@@ -163,7 +163,7 @@ test("a full disk is said beside the button, and the choices are still there for
 		};
 	});
 	await found.getByRole("button", { name: "Keep 8 parts" }).click();
-	await expect(found.getByRole("alert")).toContainText("Couldn't keep them:");
+	await expect(found.getByRole("alert")).toContainText("Nothing was kept. Your browser has no room left");
 	await expect(found.getByRole("checkbox", { name: "Searches" })).not.toBeChecked();
 	await found.getByRole("button", { name: "Try again" }).click();
 	await expect(card(page, "Kept 8 parts of your export")).toBeFocused();
@@ -277,16 +277,29 @@ test("choosing and what was kept fit a 320 px phone", async ({ page }) => {
 	expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test("the desktop app keeps parts after a restart, and says when they can't be opened", async ({ page }) => {
+test("the desktop app keeps parts in its database, and says when it can't save or open them", async ({ page }) => {
 	const errors = trackErrors(page);
 	const desktop = await fakeDesktop(page);
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");
 	await importZip(page);
+	await desktop.setFault("account_data_save", { error: "The disk is full.", times: 1 });
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
+	await expect(offer(page).getByRole("alert")).toHaveText("Nothing was kept. The disk is full.");
+	await offer(page).getByRole("button", { name: "Try again" }).click();
 	await expect(parts(page)).toHaveCount(9);
+
+	await desktop.setFault("account_data_load", { error: "The database is locked by another program.", times: 1 });
 	await page.reload();
+	const alert = main(page).getByRole("alert").filter({ hasText: "What you kept from your export couldn't be opened." });
+	await expect(alert).toContainText("The database is locked by another program.");
+	await alert.getByRole("button", { name: "Try again" }).click();
 	await expect(parts(page)).toHaveCount(9);
+	await kept(page).getByRole("button", { name: "Remove all" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Remove all" }).click();
+	await expect(kept(page)).toHaveCount(0);
+	await expect.poll(() => desktop.accountData.size).toBe(0);
+	expect(desktop.history.plays("me")).toHaveLength(2);
 	expect(await desktop.unknown()).toEqual([]);
 	expect(errors).toEqual([]);
 });

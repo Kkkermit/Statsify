@@ -117,7 +117,7 @@ it("keeps the choices when they can't be saved, says why, and tries again", asyn
 	await user.click(within(card).getByRole("checkbox", { name: "Searches" }));
 	vi.mocked(updateAccountData).mockRejectedValueOnce(new Error("The disk is full."));
 	await user.click(within(card).getByRole("button", { name: "Keep 2 parts" }));
-	expect(await within(card).findByRole("alert")).toHaveTextContent("Couldn't keep them: The disk is full.");
+	expect(await within(card).findByRole("alert")).toHaveTextContent("Nothing was kept. The disk is full.");
 	expect(within(card).getByRole("checkbox", { name: "Searches" })).not.toBeChecked();
 	await user.click(within(card).getByRole("button", { name: "Try again" }));
 	expect(await offer("Kept 2 parts of your export")).toHaveTextContent("Playlists, Ad interests.");
@@ -184,4 +184,12 @@ it("says when what was kept can't be opened, and tries again", async () => {
 	expect(alert).toHaveTextContent("What you kept from your export couldn't be opened. The database is locked.");
 	await user.click(within(alert).getByRole("button", { name: "Try again" }));
 	expect(await keptCard()).toBeInTheDocument();
+});
+
+it("says it's opening what was kept only once that takes a while", async () => {
+	vi.mocked(loadAccountData).mockReturnValueOnce(new Promise(() => undefined));
+	renderWithProviders(<Import />, { route: "/import" });
+	const opening = { name: "Opening what you kept from your export" };
+	expect(screen.queryByRole("status", opening)).toBeNull();
+	expect(await screen.findByRole("status", opening)).toBeInTheDocument();
 });
