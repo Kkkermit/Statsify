@@ -53,6 +53,18 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 				expect(week.ms).toBe(1 * MIN);
 			});
 
+			it("compares by the clock on the wall across a clock change", () => {
+				// The Sundays the clocks change in London, New York and Auckland, against 14:30 and 15:30 the Sunday before.
+				for (const [m, d] of [[3, 30], [10, 26], [3, 9], [11, 2], [4, 6], [9, 28]]) {
+					const ds = datasetOf([
+						{ ts: at(2025, m, d - 7, 14, 30), ms: 2 * MIN, track: "Song", artist: "A" },
+						{ ts: at(2025, m, d - 7, 15, 30), ms: 30 * MIN, track: "Song", artist: "A" },
+						{ ts: at(2025, m, d, 9), ms: 1 * MIN, track: "Song", artist: "A" },
+					]);
+					expect(thisWeek(ds, at(2025, m, d, 15)).previous, `${d}/${m}`).toEqual({ ms: 2 * MIN, streams: 1 });
+				}
+			});
+
 			it("starts on Monday when today is a Monday or a Sunday", () => {
 				expect(thisWeek(datasetOf([]), at(2025, 3, 31, 8)).from).toBe(at(2025, 3, 31));
 				expect(thisWeek(datasetOf([]), at(2025, 4, 6, 23)).from).toBe(at(2025, 3, 31));

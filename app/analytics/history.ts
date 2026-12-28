@@ -307,14 +307,15 @@ export interface CalendarDays {
 	plays: Uint32Array;
 }
 
-/** Listening per local day across the range. An open-ended range ("last 30 days") runs to today, played or not. */
+/** Listening per local day across the range. One that isn't over ("last 30 days", this year) runs to today, played or not. */
 export function calendarDays(ds: Dataset, range: Range = {}, now = Date.now()): CalendarDays | null {
 	const [s, e] = rangeIndices(ds, range.from, range.to);
 	if (e <= s) return null;
 	const cols = localColumns(ds);
 	const firstDay = range.from !== undefined ? localDay(range.from) : cols.day[s];
-	const end = range.to !== undefined ? localDay(range.to - 1) : range.from !== undefined ? localDay(now) : cols.day[e - 1];
-	const lastDay = Math.max(end, cols.day[e - 1]);
+	const lastPlayed = cols.day[e - 1];
+	const end = range.to !== undefined ? localDay(Math.min(range.to - 1, now)) : range.from !== undefined ? localDay(now) : lastPlayed;
+	const lastDay = Math.max(end, lastPlayed);
 	const n = Math.max(1, lastDay - firstDay + 1);
 	const ms = new Float64Array(n);
 	const plays = new Uint32Array(n);
