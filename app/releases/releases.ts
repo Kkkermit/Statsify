@@ -1,13 +1,12 @@
 /**
- * What counts as a new release, and how releases are kept, merged, grouped and counted: pure
- * functions over the artists' lists the scan brings back (`scan.ts`). Days are local calendar
- * days, DST-safe, as in the rest of the app.
+ * What counts as a new release, and how releases are merged, grouped and counted. Pure functions
+ * over the lists the scan brings back (`scan.ts`); days are local calendar days, DST-safe.
  */
 import { foldText } from "../lib/search";
 import { isItemId, type ReleasesPrefs } from "../settings/layout";
 import type { ArtistAlbum, ArtistRef, SpotifyImage } from "../spotify/types";
 
-export type ReleaseKind = "album" | "single";
+type ReleaseKind = "album" | "single";
 
 /** Spotify lists EPs as singles, and so does Statsify. */
 export const kindLabel = (kind: ReleaseKind) => (kind === "album" ? "Album" : "Single");
@@ -24,13 +23,12 @@ export interface Release {
 	images: SpotifyImage[];
 	artists: ArtistRef[];
 	tracks: number | null;
-	/** When Statsify first found it: what's new since someone last looked. */
 	foundAt: number;
 }
 
 export const KEEP_DAYS = 120;
 
-/** Local midnight `days` calendar days after `t`'s day (negative: before). */
+/** Local midnight `days` calendar days after `t`'s day. */
 export function dayOffset(t: number, days: number): number {
 	const d = new Date(t);
 	return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
@@ -60,7 +58,6 @@ export function isAhead(album: ArtistAlbum, now: number): boolean {
 	return when !== null && when.day > startOfDay(now);
 }
 
-/** Spotify calls an EP a single; anything else (compilations) isn't a new release. */
 function kindOf(album: ArtistAlbum): ReleaseKind | null {
 	if (album.group === "compilation" || album.group === "appears_on") return null;
 	if (album.albumType === "album") return "album";
@@ -93,9 +90,9 @@ export function toRelease(album: ArtistAlbum, now: number, foundAt: number): Rel
 }
 
 /**
- * An artist's releases after a check: those found again keep when they were first found; new
- * ones are found now, or, on an artist's first check, when they came out (they're no news to
- * someone who hasn't looked before). Releases the list no longer shows stay until KEEP_DAYS.
+ * An artist's releases after a check. Those found again keep when they were first found; on an
+ * artist's first check, releases count as found when they came out, not as news. Those missing from
+ * the list stay until KEEP_DAYS.
  */
 export function mergeReleases(
 	kept: readonly Release[],
@@ -117,16 +114,12 @@ export function mergeReleases(
 	return [...out.values()];
 }
 
-/**
- * A name as two copies of a release share it: Spotify lists clean and explicit versions, and copies
- * per market. One of symbols or emoji alone ("÷", "+") is only the same as itself.
- */
+/** A name to compare copies of a release by. One of symbols alone ("÷", "+") is kept as it is. */
 const sameName = (name: string) =>
 	foldText(name)
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim() || name.trim();
 
-/** Of two copies, the one to show: dated to the day, with more songs, then a fixed choice. */
 function better(a: Release, b: Release): Release {
 	if (a.date.length !== b.date.length) return a.date.length > b.date.length ? a : b;
 	if ((a.tracks ?? 0) !== (b.tracks ?? 0)) return (a.tracks ?? 0) > (b.tracks ?? 0) ? a : b;
@@ -135,7 +128,7 @@ function better(a: Release, b: Release): Release {
 
 /**
  * One of each release, newest first: by id (an album shared by two artists comes from both), then
- * by main artist, name and kind (the same release twice under different ids).
+ * by main artist, name and kind (Spotify lists clean and explicit versions, and copies per market).
  */
 export function dedupe(releases: Iterable<Release>): Release[] {
 	const byKey = new Map<string, Release>();
@@ -153,13 +146,13 @@ export function dedupe(releases: Iterable<Release>): Release[] {
 	return [...byKey.values()].sort((a, b) => b.day - a.day || b.foundAt - a.foundAt || a.name.localeCompare(b.name));
 }
 
-/** Out within the last `days` days. One known only by its month counts while that month lasts. */
+/** A release known only by its month counts while that month lasts, whatever `days`. */
 export function isWithin(release: Release, days: number, now: number): boolean {
 	if (release.date.length === 7) return release.day === startOfMonth(now);
 	return release.day >= dayOffset(startOfDay(now), -days) && release.day <= now;
 }
 
-export function matchesKind(release: Release, kinds: ReleasesPrefs["kinds"]): boolean {
+function matchesKind(release: Release, kinds: ReleasesPrefs["kinds"]): boolean {
 	return kinds === "all" || (kinds === "albums" ? release.kind === "album" : release.kind === "single");
 }
 
@@ -167,7 +160,7 @@ export function visibleReleases(releases: readonly Release[], days: number, kind
 	return releases.filter((r) => isWithin(r, days, now) && matchesKind(r, kinds));
 }
 
-export type GroupLabel = "This week" | "Last week" | "Earlier";
+type GroupLabel = "This week" | "Last week" | "Earlier";
 
 export function groupByWeek(releases: readonly Release[], now: number): { label: GroupLabel; releases: Release[] }[] {
 	const today = startOfDay(now);
@@ -182,7 +175,7 @@ export function groupByWeek(releases: readonly Release[], now: number): { label:
 	return groups.filter((g) => g.releases.length > 0);
 }
 
-/** How many of the releases shown were found after `seenAt` (none for someone who hasn't looked yet). */
+/** How many were found after `seenAt`; none for someone who has never looked. */
 export function countUnseen(releases: readonly Release[], seenAt: number | undefined): number {
 	if (seenAt === undefined) return 0;
 	return releases.reduce((n, r) => n + (r.foundAt > seenAt ? 1 : 0), 0);
