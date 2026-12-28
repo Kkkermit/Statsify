@@ -1,5 +1,5 @@
 /**
- * LRCLIB "Lyricsfile": a YAML document that can carry word-level timing.
+ * LRCLIB's "Lyricsfile", a YAML document that can time each word:
  *
  *   lines:
  *     - text: Hello world
@@ -10,14 +10,12 @@
  *         - text: world
  *           start_ms: 1500
  *
- * Rather than ship a full YAML library for this, a small strict reader handles the block
- * mappings, sequences and scalars these files use. Anything outside that subset (anchors,
- * tags, flow collections, multi-line quoted strings) makes it give up, and the caller falls
- * back to the line-timed LRC that LRCLIB also provides.
+ * A small strict reader takes the place of a YAML library. It gives up on anything these files don't
+ * use (anchors, tags, flow collections), and the caller falls back to the line-timed LRC.
  */
 import { LIMITS, type RawLine, type RawWord } from "./types";
 
-export type YamlValue = string | number | boolean | null | YamlValue[] | { [key: string]: YamlValue };
+type YamlValue = string | number | boolean | null | YamlValue[] | { [key: string]: YamlValue };
 
 class Unsupported extends Error {}
 
@@ -95,9 +93,8 @@ function scalar(raw: string): YamlValue {
 }
 
 /**
- * Split `key: value`. Returns null when the text is not a mapping entry. A plain loop rather
- * than a regex: lyrics come from a public database and a backtracking pattern could be made
- * to hang on crafted input.
+ * Splits `key: value`, or returns null. A loop, as crafted lyrics could make a backtracking pattern
+ * hang.
  */
 function splitKey(text: string): { key: string; rest: string } | null {
 	if (text.startsWith("'") || text.startsWith('"')) {
@@ -120,13 +117,12 @@ export function parseYamlSubset(src: string): YamlValue {
 	const lines: Line[] = [];
 	let seenContent = false;
 	for (const raw of src.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
-		// Indent and body by search and slice, not a regex with `.`: that stops at U+2028/U+2029,
-		// which YAML 1.2 treats as ordinary text.
+		// Not by a regex with `.`, which stops at U+2028 and U+2029: ordinary text in YAML 1.2.
 		const indent = raw.search(/[^ ]|$/);
 		const body = raw.slice(indent).trimEnd();
 		if (body.startsWith("\t")) throw new Unsupported("tab indentation");
 		if (body === "---" || body.startsWith("%")) {
-			if (seenContent) break; // a second document: ignore it
+			if (seenContent) break; // A second document.
 			continue;
 		}
 		if (body === "...") break;
@@ -221,7 +217,7 @@ export function parseYamlSubset(src: string): YamlValue {
 const isObject = (v: YamlValue | undefined): v is { [key: string]: YamlValue } => typeof v === "object" && v !== null && !Array.isArray(v);
 const ms = (v: YamlValue | undefined): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 24 * 3_600_000 ? Math.round(v) : null);
 
-/** Words become one string by plain concatenation, so each word carries its own spacing. */
+/** Null when a word has no time, or the times go backwards. */
 function words(list: YamlValue[], lineStart: number): RawWord[] | null {
 	const out: RawWord[] = [];
 	for (const w of list.slice(0, LIMITS.wordsPerLine)) {
@@ -240,7 +236,7 @@ function words(list: YamlValue[], lineStart: number): RawWord[] | null {
 	return out;
 }
 
-/** Lines with word timing, or null when the document can't be used. */
+/** Null when the document can't be read, or times no words. */
 export function parseLyricsfile(src: string): RawLine[] | null {
 	let doc: YamlValue;
 	try {

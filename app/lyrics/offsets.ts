@@ -1,7 +1,6 @@
 /**
- * Lyrics timing per song. LRCLIB's timings are made by different people against different
- * releases, so one song can run early while the next is fine: a nudge here applies to that song
- * only, on top of the default timing for all songs (Settings).
+ * Lyrics timing per song, on top of the default for all songs in Settings: LRCLIB's timings are made
+ * by different people from different releases, so one song can run early while the next is fine.
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -10,19 +9,18 @@ import { usePlayer } from "../player/store";
 import { LYRICS_OFFSET_LIMIT_MS } from "../settings/store";
 import type { Track } from "../spotify/types";
 
-/** How many songs' timings are kept (the least recently changed are forgotten first). */
+/** The least recently changed go first. */
 const MAX_SONGS = 500;
 
 interface Store {
-	/** Milliseconds by song (Spotify id, or URI for local files); positive shows lyrics sooner. */
+		/** By `offsetKey`; positive shows the lyrics sooner. */
 	byTrack: Record<string, { ms: number; at: number }>;
 	set: (key: string, ms: number) => void;
 }
 
-/** Whole tenths of a second, within the limit. */
 const clampOffset = (ms: number) => Math.max(-LYRICS_OFFSET_LIMIT_MS, Math.min(LYRICS_OFFSET_LIMIT_MS, Math.round(ms / 100) * 100));
 
-/** The key a song's timing is stored under: the same one the lyrics clock follows. */
+/** Files on the user's device have no id. */
 export const offsetKey = (track: Pick<Track, "id" | "uri"> | null | undefined): string | null => (track ? track.id || track.uri || null : null);
 
 export const useLyricsOffsets = create<Store>()(
@@ -46,7 +44,7 @@ export const useLyricsOffsets = create<Store>()(
 			migrate: anyVersion,
 			storage: createJSONStorage(() => appStorage),
 			partialize: (s) => ({ byTrack: s.byTrack }),
-			// Storage can hold anything: keep well-formed, non-zero entries only.
+			// Storage can hold anything.
 			merge: (persisted, current) => {
 				const raw = (persisted as { byTrack?: unknown } | undefined)?.byTrack;
 				const byTrack: Store["byTrack"] = {};
@@ -65,7 +63,7 @@ export const useLyricsOffsets = create<Store>()(
 );
 followOtherTabs(useLyricsOffsets);
 
-/** The playing song's own timing (0 when it has none), and a setter for it. */
+/** The playing song's own timing. */
 export function useSongOffset(): { ms: number; set: (ms: number) => void } {
 	const key = usePlayer((s) => offsetKey(s.state?.item));
 	const ms = useLyricsOffsets((s) => (key ? (s.byTrack[key]?.ms ?? 0) : 0));
