@@ -311,7 +311,7 @@ export function useArtistAlbums(id: string | undefined) {
 	return useQuery({ queryKey: [scope, "artist-albums", id], queryFn: id ? () => api.getArtistAlbums(id) : skipToken, enabled });
 }
 
-/** The songs of a playlist, album or Liked Songs in their own order, if they've been loaded already (nothing is asked). */
+/** The songs of a playlist or album in their own order, if they've been loaded already (nothing is asked). */
 export function cachedOrder(contextUri: string): string[] {
 	const [, type, id] = contextUri.split(":");
 	const scope = scopeOf(useAuth.getState().status);
@@ -337,10 +337,13 @@ export function useSearch(q: string) {
 	});
 }
 
-/** `playing`: asked again now and then, for songs queued on another device (never while the window is hidden). */
+/** The cache key of Spotify's queue, in the session right now. */
+export const queueKey = () => [sessionScope(), "queue"] as const;
+
+/** `playing`: asked again now and then, for songs queued on another device (never while the window is hidden, but once it shows). */
 export function useQueue(wanted: boolean, playing: boolean) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "queue"], queryFn: api.getQueue, enabled: enabled && wanted, staleTime: 5_000, refetchInterval: playing && 30_000 });
+	return useQuery({ queryKey: [scope, "queue"], queryFn: api.getQueue, enabled: enabled && wanted, staleTime: 5_000, refetchInterval: playing && 30_000, refetchOnWindowFocus: true });
 }
 
 export function useDevices(wanted: boolean) {

@@ -284,9 +284,9 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 	if (path === "/me/player/queue") {
 		const p = getPlayer();
 		const after = p.uris.slice(p.index + 1);
-		// On repeat, the list starts again after its last song.
-		const rest = p.repeat === "context" ? [...after, ...p.uris.slice(0, p.index + 1)] : after;
-		const upcoming = [...p.userQueue, ...rest.slice(0, 19)].map(trackByUri).filter(Boolean);
+		// On repeat, the list (or the song) starts again after its end.
+		const rest = p.repeat === "track" ? Array.from({ length: 20 }, () => p.uris[p.index]) : p.repeat === "context" ? [...after, ...p.uris.slice(0, p.index + 1)] : after;
+		const upcoming = [...p.userQueue, ...rest].slice(0, 20).map(trackByUri).filter(Boolean);
 		return { currently_playing: currentTrack(p), queue: upcoming };
 	}
 	return notFound();
