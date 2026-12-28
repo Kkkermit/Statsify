@@ -79,7 +79,6 @@ export async function getPlaylist(id: string): Promise<Playlist> {
 	return N.playlist(await spotify(`/playlists/${encodeURIComponent(id)}`));
 }
 
-/** The most songs of a playlist that are loaded. */
 export const PLAYLIST_MAX = 10_000;
 
 /** From the 2026 `/items` endpoint, or the legacy `/tracks` for apps that still have it. */

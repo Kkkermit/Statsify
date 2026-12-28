@@ -9,7 +9,6 @@ type CommandKind = "toggle" | "list" | "skip" | "jump" | "seek" | "shuffle" | "r
 
 export interface Command {
 	kind: CommandKind;
-	/** Its place among all presses. */
 	press: number;
 	/** For Play and Pause, which of the two. */
 	playing?: boolean;
@@ -85,7 +84,6 @@ export async function inTurn({ kind, press, playing }: Command, send: () => Prom
  */
 export const commandOut = () => line.out.some((c) => c.kind !== "queue");
 
-/** Whether a song is on its way into the queue. */
 export const queueingSong = () => line.out.some((c) => c.kind === "queue");
 
 /** The session has changed: what is still waiting never goes out. */

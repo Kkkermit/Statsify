@@ -155,7 +155,6 @@ const APPEARANCE = [
 
 interface SettingsStore extends Settings {
 	set: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
-	/** Reset appearance. */
 	reset: () => void;
 }
 

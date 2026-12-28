@@ -349,7 +349,7 @@ describe("startSpotifyHidden", () => {
 		await expect(outcome).resolves.toHaveProperty("device.id", "pc");
 	});
 
-	// A request that sits out rate limits can take minutes.
+	// It can take minutes.
 	it("a slow, rate-limited device lookup can't stretch the wait past the timeout", async () => {
 		sim.bootMs = null;
 		vi.mocked(api.getDevices).mockImplementationOnce(() => new Promise((r) => setTimeout(() => r([]), 90_000)));
@@ -359,7 +359,7 @@ describe("startSpotifyHidden", () => {
 		expect(result).toEqual({ error: "timeout" });
 	});
 
-	// It can arrive before the old attempt has noticed that it was cancelled.
+	// A new press can come before the old attempt has noticed that it was cancelled.
 	it("a caller that isn't cancelled doesn't inherit an earlier caller's cancellation", async () => {
 		let oldSessionOver = false;
 		void startSpotifyHidden(() => oldSessionOver);

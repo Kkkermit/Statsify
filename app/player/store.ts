@@ -51,7 +51,6 @@ interface PlayerStore {
 	playTracks: (tracks: Track[], startAt?: Track) => Promise<void>;
 	/** From `offsetUri` or, for a song that is in it twice, from its place (`offsetPosition`, from 0). */
 	playContext: (contextUri: string, options?: { offsetUri?: string; offsetPosition?: number; shuffle?: boolean }) => Promise<void>;
-	/** Plays songs by their links (`spotify:track:…`). */
 	playUris: (uris: string[], label?: string) => Promise<void>;
 	/** Adds a song, or all of an album (`name`). */
 	addToQueue: (tracks: Queueable | Queueable[], name?: string) => Promise<void>;
@@ -99,7 +98,6 @@ let jumpedFrom: { uri: string; at: number } | null = null;
 const JUMP_SETTLE_MS = 3_000;
 /** Until a jump ends, Spotify's queue lags behind what is shown. */
 export const jumpingThroughQueue = () => jump?.gen === generation;
-/** Settles when the latest jump has. */
 let jumpDone: Promise<unknown> = Promise.resolve();
 /** The look at the player that a press on an old snapshot waits for (`STALE_MS`). */
 let look: Promise<void> | null = null;
@@ -120,7 +118,6 @@ function readyForList(): Promise<boolean> {
 let lastLocalChange = 0;
 let pollSeq = 0;
 let lastAppliedPoll = 0;
-/** When a poll's answer was last shown. */
 let lastPollAt = 0;
 /**
  * The last poll started before the latest change of song went out or landed. Until a later one is
@@ -131,7 +128,6 @@ const markSkip = () => {
 	pollBeforeSkip = pollSeq;
 };
 const skipUnseen = () => lastAppliedPoll <= pollBeforeSkip;
-/** Polls Spotify hasn't answered yet. */
 const pollsOut = new Set<number>();
 /** The last seek made here: for a few seconds after it, Spotify can still report the old position. */
 let pendingSeek: { ms: number; at: number; uri: string | null } | null = null;

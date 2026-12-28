@@ -112,7 +112,6 @@ const ASK_AGAIN_S = 300;
 /** The refusal behind a long wait, which every request gets at once until it's time to ask again. */
 let refused: { error: SpotifyError; until: number; session: number } | null = null;
 
-/** Whether requests are being held back, as Spotify asked. */
 export const rateLimited = () => hold.session === currentSession() && hold.until > Date.now();
 
 async function waitOutRateLimit(session: number, signal?: AbortSignal): Promise<void> {

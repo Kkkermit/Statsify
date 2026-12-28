@@ -103,7 +103,6 @@ async function queueNow(): Promise<Queue | null> {
 /** The song's own link and that of the one it stands in for (another copy, for the account's country). */
 const linksOf = (song: Track | null | undefined) => [song?.uri, song?.linkedFromUri].filter((uri) => uri !== undefined);
 
-/** Whether an answer is for the song playing. */
 export const follows = (queue: Queue, playing: Track | null | undefined) =>
 	queue.currentUri === null || [queue.currentUri, queue.currentLinkedFrom].some((uri) => uri && linksOf(playing).includes(uri));
 
