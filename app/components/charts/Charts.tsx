@@ -86,13 +86,14 @@ interface BarItem {
 export function BarList({ items, max, label, ranked = true }: { items: BarItem[]; max?: number; label: string; ranked?: boolean }) {
 	const top = max ?? (Math.max(0, ...items.map((i) => i.value ?? 0)) || 1);
 	return (
-		<ol aria-label={label} className="space-y-1">
+		<ol aria-label={label} className="@container space-y-1">
 			{items.map((item, idx) => {
 				const pct = item.value === undefined ? null : Math.max(1.5, (item.value / top) * 100);
 				const content = (
 					<>
 						{ranked ? <span className="w-5 shrink-0 text-right text-xs text-subtle tabular-nums">{idx + 1}</span> : null}
-						{item.leading}
+						{/* On a small phone at a large interface size, the names need its room more. */}
+						{item.leading ? <span className="hidden shrink-0 @[13rem]:block">{item.leading}</span> : null}
 						<span className="min-w-0 flex-1">
 							{/* The figure moves below the name when both don't fit, rather than squeezing it out. */}
 							<span className="flex flex-wrap items-baseline gap-x-3">

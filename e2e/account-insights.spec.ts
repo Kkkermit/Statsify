@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { accountDataFiles, accountDataZip, zipExport } from "./fake-export";
 import {
+	box,
 	chunkOf,
 	customiseBar,
 	holdAnswers,
@@ -33,8 +34,8 @@ const h2s = (page: Page) => page.getByRole("main").getByRole("heading", { level:
 const region = (page: Page, name: string | RegExp) => page.getByRole("region", { name });
 const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
 
-async function openTab(page: Page) {
-	await seedDemo(page);
+async function openTab(page: Page, settings: Record<string, unknown> = {}) {
+	await seedDemo(page, settings);
 	await page.goto("/insights?tab=export");
 	await expect(h2s(page).last()).toHaveText("Ad interests");
 	await settled(page);
@@ -191,6 +192,19 @@ test("names and words too long for a line stay inside their cards [all sizes]", 
 		}),
 	);
 	expect(past).toEqual([]);
+});
+
+test("on a small phone at the largest interface size, the tab fits and songs keep their names", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await openTab(page, { uiScale: 1.5 });
+	expect(await sidewaysScroll(page)).toBe(0);
+	const song = page.getByRole("list", { name: "Never played" }).getByRole("button").first();
+	const where = song.getByText(/^Liked|playlists?$/);
+	const [row, meta] = await Promise.all([box(song), box(where)]);
+	expect(meta.x + meta.width).toBeLessThanOrEqual(row.x + row.width);
+	expect((await box(song.locator(".line-clamp-2"))).width).toBeGreaterThan(80);
+	const ranked = page.getByRole("list", { name: "Songs in the most playlists" }).getByRole("button").first();
+	expect((await box(ranked.locator(".truncate").first())).width).toBeGreaterThan(80);
 });
 
 test("with nothing kept there is no tab, its address points to Import, and its code stays away", async ({ page }) => {
