@@ -11,7 +11,7 @@ export const CUSTOMISE_NAMES: Record<CustomisePage, string> = {
 	artist: "artist pages",
 };
 
-/** What puts back the layout `page` has now: that page's alone, so one laid out in another tab meanwhile stays as it is. */
+/** What puts back the layout `page` has now, leaving other pages' (another tab may be changing them). */
 export function noteLayout(page: CustomisePage): () => void {
 	const { overview, sections } = useLayout.getState();
 	if (page === "overview") return () => useLayout.setState({ overview });
@@ -35,7 +35,7 @@ export function begin(page: CustomisePage, path: string): void {
 	useCustomise.setState({ page, path, putBack: noteLayout(page) });
 }
 
-/** Offers of Undo go with the changes Cancel takes back: pressed after it, one would bring back what was cancelled. */
+/** Cancel also dismisses its offers of Undo: one would bring back what was cancelled. */
 export function leave(cancel: boolean): void {
 	const { putBack } = useCustomise.getState();
 	if (cancel && putBack) {
@@ -46,9 +46,8 @@ export function leave(cancel: boolean): void {
 }
 
 /**
- * The Overview with a removed widget back at its place (Undo), or null when the page is full: adding
- * it then would push the last widget off. Added again since, it moves back rather than showing twice:
- * the same one, or any of a type the page holds once. Another of its type under its id leaves it a new one.
+ * The Overview with a removed widget back at its place, or null when the page is full. Added again since, it
+ * moves back rather than showing twice; another of its type under its id leaves it a new one.
  */
 export function returnWidget(
 	now: readonly WidgetInstance[],
@@ -64,29 +63,26 @@ export function returnWidget(
 	return [...rest.slice(0, index), { ...widget, id }, ...rest.slice(index)];
 }
 
-/** The item in customise mode with this key (matched by value: a key from storage could break a selector). */
+/** Matched by value: a key from storage could break a selector. */
 const itemFor = (key: string) =>
 	Array.from(document.querySelectorAll<HTMLElement>("[data-reorder-key]")).find((el) => el.dataset.reorderKey === key);
 
-/** Focus an item's menu button, once the page has drawn it. */
+/** Focuses the item's menu button, once the page has drawn it. */
 export function focusItem(key: string): void {
 	requestAnimationFrame(() => itemFor(key)?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus());
 }
 
-/** After an item left the list, focus the one in its place, or the last, or the bar's heading once none are left. */
+/** After an item left the list: focuses the one in its place, or the last, or the bar's heading. */
 export function focusAfter(list: HTMLElement | null, index: number): void {
 	requestAnimationFrame(() => {
-		// The list itself goes once its last item has (an emptied page): its old children don't count.
+		// An emptied list is gone from the page, but still holds its old children.
 		const items = list?.isConnected ? (Array.from(list.children) as HTMLElement[]) : [];
 		const next = items[Math.min(index, items.length - 1)]?.querySelector<HTMLElement>('[aria-haspopup="menu"]');
 		(next ?? document.querySelector<HTMLElement>("[data-customise-bar] h2"))?.focus();
 	});
 }
 
-/**
- * `full` with `key` moved to position `to` among the `shown` ones (in `full`'s order); the others
- * (hidden, or not on this page) keep their places around them.
- */
+/** `full` with `key` moved to `to` among the `shown` ones; the others keep their places around them. */
 export function moveAmong(full: readonly string[], shown: readonly string[], key: string, to: number): string[] {
 	const rest = shown.filter((k) => k !== key);
 	const out = full.filter((k) => k !== key);

@@ -14,7 +14,6 @@ export interface ReorderItem {
 	extra?: ReactNode;
 }
 
-/** A list to put in order, by dragging a row, from its menu, or with Alt + ↑ / ↓ on any of its controls (`useReorder`). */
 export function ReorderList({
 	label,
 	items,

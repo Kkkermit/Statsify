@@ -3,7 +3,7 @@ import { useToasts } from "../../lib/notify";
 import { defaultOverview, setOverviewWidgets, useLayout, type WidgetInstance } from "../../settings/layout";
 import { sanitizeSections, setSections } from "../../settings/pageOptions";
 import { endCustomise } from "./customiseStore";
-import { begin, leave, offerUndo, returnWidget } from "./editing";
+import { begin, leave, moveAmong, offerUndo, returnWidget } from "./editing";
 
 const titles = () => useToasts.getState().toasts.map((t) => t.title);
 const ids = (widgets: readonly WidgetInstance[] | null) => widgets?.map((w) => w.id);
@@ -82,5 +82,14 @@ describe("Undo of a removed widget", () => {
 			W("recent", { rows: 10 }),
 			W("pinned"),
 		]);
+	});
+});
+
+describe("moveAmong", () => {
+	it("moves a key among those shown, leaving the others where they are", () => {
+		const full = ["a", "hidden", "b", "c", "away"];
+		expect(moveAmong(full, ["a", "b", "c"], "a", 2)).toEqual(["hidden", "b", "c", "a", "away"]);
+		expect(moveAmong(full, ["a", "b", "c"], "c", 0)).toEqual(["c", "a", "hidden", "b", "away"]);
+		expect(moveAmong(full, ["a", "b", "c"], "b", 1)).toEqual(full);
 	});
 });

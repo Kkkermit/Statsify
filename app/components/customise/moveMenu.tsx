@@ -2,7 +2,7 @@ import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine } from "lucide-react
 import type { MenuItem } from "../ui/Menu";
 import type { useReorder } from "./useReorder";
 
-/** The single-click way to do what dragging does (WCAG 2.5.7), for the item at `index` of `count`. */
+/** The single-click way to do what dragging does (WCAG 2.5.7). */
 export function moveMenuItems(
 	reorder: Pick<ReturnType<typeof useReorder>, "moveTo">,
 	key: string,

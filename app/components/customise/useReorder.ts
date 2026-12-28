@@ -1,14 +1,9 @@
 /**
- * Putting things in another order: by dragging (mouse or pen), from each item's menu, or with
- * Alt + ↑ / ↓. The sidebar's pins, the sidebar editor in Settings and customise mode all use it.
+ * Reordering by dragging (mouse or pen), from each item's menu, or with Alt + ↑ / ↓. Items are the list's
+ * children with `data-reorder-key`. Touch is left to scrolling: the menus do the moving there. HTML drag and
+ * drop has no mouse-only mode and no Esc to cancel, hence pointer events.
  *
- * Items are the list's children carrying `data-reorder-key`. Dragged, they move live as the pointer
- * passes the middle of a neighbour, and Esc puts the item back where it started. Touch is left to
- * scrolling: on a touch screen the menus do the moving. Pointer events, not HTML drag and drop,
- * which has no mouse-only mode and no Esc to cancel.
- *
- * Start-up holds this part, for the sidebar's pins: it notes presses and keys and hands them to
- * `reorder.ts`, fetched as a pointer first comes over such a list, or with the idle preload.
+ * Start-up holds this part, for the sidebar's pins; it hands presses and keys to reorder.ts.
  */
 import {
 	useEffect,
@@ -26,17 +21,15 @@ import type * as Working from "./reorder";
 export const loadReorder = once(() => import("./reorder"));
 const prefetch = () => void loadReorder().catch(() => undefined);
 
-export interface ReorderOptions {
-	/** The list: its children with `data-reorder-key` are the items. */
+interface ReorderOptions {
 	listRef: RefObject<HTMLElement | null>;
 	keys: readonly string[];
-	/** Put the item at this position (0 is the first), shifting the others. */
+	/** Puts the item at this position, shifting the others. */
 	move: (key: string, index: number) => void;
-	/** For the announcement: "Moved Focus Flow to position 2 of 3". */
 	nameOf: (key: string) => string;
-	/** "y": one column. "grid": rows of one or two, in reading order (left to right, then down). */
+	/** "grid": rows of one or two, in reading order. */
 	axis?: "y" | "grid";
-	/** Only a press inside this part of an item (its header) starts a drag. */
+	/** Only a press inside this part of an item starts a drag. */
 	handle?: string;
 }
 
@@ -54,8 +47,7 @@ export interface Press {
 }
 
 export function useReorder(options: ReorderOptions) {
-	// Only for the highlight: the drag itself lives outside React, so fast pointer moves that arrive
-	// before React re-renders are never missed.
+	// Only for the highlight: the drag lives outside React, so moves that arrive before a render aren't missed.
 	const [dragging, setDragging] = useState<string | null>(null);
 	const latest = useRef(options);
 	const swallowClick = useRef(false);
@@ -77,7 +69,7 @@ export function useReorder(options: ReorderOptions) {
 	return {
 		dragging,
 		moveTo,
-		/** Spread on each item. `drag` only where its menu offers the same moves (WCAG 2.5.7). */
+		/** `drag` only where the item's menu offers the same moves (WCAG 2.5.7). */
 		itemProps: (key: string, drag = true) => ({ "data-reorder-key": key, "data-reorder-drag": drag || undefined }),
 		listProps: {
 			onPointerEnter: prefetch,
@@ -88,7 +80,7 @@ export function useReorder(options: ReorderOptions) {
 			},
 			onKeyDown: (e: KeyboardEvent) => {
 				if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-				// The item it was pressed in, not one inside another (a playlist in a pinned folder).
+				// The item itself, not one inside another (a playlist in a pinned folder).
 				const item = (e.target as Element).closest<HTMLElement>("li, [data-reorder-key]");
 				const key = item?.parentElement === e.currentTarget ? item.dataset.reorderKey : undefined;
 				if (!key) return;
@@ -102,7 +94,7 @@ export function useReorder(options: ReorderOptions) {
 				e.preventDefault();
 				e.stopPropagation();
 			},
-			// Links and pictures are natively draggable; that would cancel ours.
+			// The browser's own dragging of links and pictures would cancel ours.
 			onDragStart: (e: DragEvent) => e.preventDefault(),
 		},
 	};

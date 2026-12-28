@@ -936,9 +936,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   and its part of the layout when the mode began (Cancel puts it back). Changes are saved as they're
   made. `CustomiseButton` sits in the page header (`aria-pressed` while customising); Settings ›
   Layout's "Customise Overview" starts the mode and opens the Overview. Everything else is one chunk,
-  `loadCustomise` (`editor.ts`), fetched on the button's hover or focus; `startCustomise` waits for
+  `loadCustomise` (`customiseMode.ts`), fetched on the button's hover or focus; `startCustomise` waits for
   it, so the bar and the editors are always here when the mode begins, and says so if it can't be
-  fetched. The page's editor (`editors.tsx`) draws `CustomiseBar` first, sticky over the items: a
+  fetched. The page's editor (`PageEditors.tsx`) draws `CustomiseBar` first, sticky over the items: a
   region, "Customising Overview", with Add widget (the Overview), Reset to default, Cancel and Done.
   Entering moves focus to its heading and says what to do; `<main>`'s `scroll-padding-top` follows
   the bar (2.4.11), and `data-customising` on `<html>` moves toasts above the player, clear of its
