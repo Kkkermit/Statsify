@@ -8,7 +8,7 @@ How to use Statsify day to day. For installing it and the one-time Spotify setup
   [in a browser](#in-a-browser)
 - [Your listening history](#your-listening-history): [importing](#importing-your-spotify-data),
   [the stats pages](#the-stats-pages), [backing up and deleting](#backing-up-exporting-and-deleting)
-- [Your library](#your-library): [songs](#songs), [playlists](#playlists),
+- [Your library](#your-library): [songs](#songs), [playlists](#playlists), [artists](#artists),
   [pins and folders](#pinned-playlists-and-folders), [new releases](#new-releases),
   [instant playlists](#instant-playlists)
 - [Lyrics](#lyrics) and [full screen](#full-screen)
@@ -59,7 +59,8 @@ rest of the playlist or album. On a phone, open **Now playing** and choose **Que
   button in its header moves it to a window instead, and back; so does *Settings → Stats & playback →
   Queue*. A Statsify window under 1280 px wide has no room beside the page, so there it always opens
   as a window.
-- **Add songs:** **⋯ → Add to queue** on any song, or on an album's page for the whole album.
+- **Add songs:** **⋯ → Add to queue** on any song, or next to **Open in Spotify** on an album's page
+  for the whole album.
 - **Skip ahead:** choose a song in the list. The playlist carries on after it, as in Spotify, even if
   you queued something on another device meanwhile. Each song passed over counts as a skip on your
   Spotify device, as pressing Next would, and songs you added before it leave the queue.
@@ -243,6 +244,16 @@ playlists and Liked Songs you've opened (up to 25) on your device, shows them st
 asks Spotify whether they've changed, downloading them again only if they have (or once a week).
 Without a connection it shows the kept copy with a note that it may be out of date. They're removed
 when you sign out, and **Settings → Data & about → Clear cache** removes them too.
+
+### Artists
+
+An artist's page starts with you: how high their songs are in your top tracks, how long you've
+listened and since when, your most played songs and albums of theirs, and the ones in your Liked
+Songs. Play a song from its cover, or select its name for your stats; your most played can also be
+saved as a playlist. Their albums and singles follow.
+
+Spotify doesn't give apps an artist's top songs. For an artist who's new to you, Statsify shows some
+of their songs from Spotify's search instead.
 
 ### Pinned playlists and folders
 

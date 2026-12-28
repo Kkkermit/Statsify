@@ -886,6 +886,18 @@ describe("playing from the queue", () => {
 		expect(queuedHere()).toEqual([song(7).uri]);
 	});
 
+	it("goes on showing what plays while an album is being added", async () => {
+		const first = later();
+		vi.mocked(api.addToQueue).mockReturnValueOnce(first.promise as never);
+		const adding = usePlayer.getState().addToQueue([song(5), song(6)], "The Album");
+		await vi.waitFor(() => expect(api.addToQueue).toHaveBeenCalled());
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(0, { item: song(3) }));
+		await usePlayer.getState().refresh();
+		expect(playing()).toBe(song(3).uri);
+		first.resolve();
+		await adding;
+	});
+
 	it("doesn't add an album again while it's still being added, and says it's under way when it takes long", async () => {
 		vi.useFakeTimers();
 		const first = later();

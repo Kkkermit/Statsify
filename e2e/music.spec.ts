@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { box, enterDemo, keptLists, seedDemo, trackErrors } from "./helpers";
+import { box, enterDemo, keptLists, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
@@ -319,6 +319,7 @@ test("an artist's most played songs and albums show their covers, open and play 
 		expect(rows).toBeGreaterThan(0);
 		await expect.poll(() => list.locator("img").evaluateAll((all) => all.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(rows);
 	}
+	await noSeriousA11y(page, "an artist's page");
 	// The row opens your stats, the button on its cover plays.
 	const second = songs.getByRole("listitem").nth(1);
 	const name = await second.getByRole("button").last().innerText();

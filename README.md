@@ -121,8 +121,8 @@ developer dashboard. Choose **Connect Spotify** and the app walks you through it
    **Web API** and **Web Playback SDK**, and save.
 3. Under **User Management**, add the email address of each Spotify account that will use Statsify
    (up to five).
-4. Copy the **Client ID** from your Spotify app's **Basic Information** page, paste it into Statsify
-   and choose **Save and sign in**. Your browser opens for you to approve access; then come back to
+4. Copy the **Client ID** from your Spotify app's **Basic Information** page (or that page's whole
+   address), paste it into Statsify and choose **Save and sign in**. Your browser opens for you to approve access; then come back to
    Statsify.
 
 The Client ID isn't a password, and there's no client secret to copy. You type your password on
