@@ -70,7 +70,15 @@ fn method_for(bundle: Option<BundleType>, exe: &Path, in_appimage: bool) -> Meth
 
 fn method() -> Method {
     let exe = std::env::current_exe().unwrap_or_default();
-    method_for(bundle_type(), &exe, std::env::var_os("APPIMAGE").is_some())
+    let appdir = std::env::var_os("APPDIR").filter(|_| std::env::var_os("APPIMAGE").is_some());
+    let in_appimage = appdir.is_some_and(|dir| runs_from(&exe, Path::new(&dir)));
+    method_for(bundle_type(), &exe, in_appimage)
+}
+
+/// Whether `exe` is inside `appdir`, where its AppImage is opened. An app started by another app's
+/// AppImage inherits that one's variables, and would replace that app instead of itself.
+fn runs_from(exe: &Path, appdir: &Path) -> bool {
+    appdir.canonicalize().is_ok_and(|dir| exe.starts_with(dir))
 }
 
 /// Whether the app was built with the public key that updates are checked against.
@@ -350,6 +358,7 @@ mod tests {
     use tauri::App;
 
     use super::*;
+    use crate::temp_dir::TempDir;
 
     /// A key made for these tests, and its signature of `PACKAGE` as version 9.9.9.
     const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJFMDU1OTA0QjZFOTQ4MTUKUldRVlNPbTJCRmtGdm82T0ZMUm9CcStKTWhVYkFUUjdhUUNsVERTYld0dkpNTkZ5NmdrYkRkOCsK";
@@ -475,6 +484,21 @@ mod tests {
             Method::Download
         );
         assert_eq!(method_for(None, exe, false), Method::Download);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_variables_of_another_appimage_are_not_its_own() {
+        let mount = TempDir::new("mount");
+        let exe = mount.canonicalize().unwrap().join("usr/bin/spotify-stats");
+        assert!(runs_from(&exe, &mount));
+        // As mounted, but named through a link.
+        let link = mount.join("link");
+        std::os::unix::fs::symlink(&*mount, &link).unwrap();
+        assert!(runs_from(&exe, &link));
+        let other = TempDir::new("other-mount");
+        assert!(!runs_from(&exe, &other));
+        assert!(!runs_from(&exe, Path::new("/tmp/.mount_gone")));
     }
 
     #[test]
@@ -635,7 +659,6 @@ mod tests {
         use std::sync::atomic::{AtomicBool, Ordering};
 
         use super::*;
-        use crate::temp_dir::TempDir;
 
         fn package(fill: u8) -> Vec<u8> {
             let mut bytes = b"\x7fELF".to_vec();
