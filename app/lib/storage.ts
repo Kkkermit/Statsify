@@ -41,10 +41,14 @@ export const isStorageFull = (err: unknown): boolean =>
 	err instanceof DOMException && /quota/i.test(`${err.name} ${err.message}`);
 
 /** `err` as the user should read it. */
-export const storageError = (err: unknown): unknown =>
-	isStorageFull(err)
-		? new Error("Your browser has no room left to keep this. Free up some disk space, then try again.")
-		: err;
+export function storageError(err: unknown): unknown {
+	if (isStorageFull(err))
+		return new Error("Your browser has no room left to keep this. Free up some disk space, then try again.");
+	// Chromium's limit for one record.
+	if (err instanceof DOMException && err.message.includes("too large"))
+		return new Error("This is more than a browser can keep in one piece. The desktop app can.");
+	return err;
+}
 
 /**
  * A persisted store's `migrate`: takes what another version stored as it is, for the store's

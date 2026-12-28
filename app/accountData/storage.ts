@@ -2,7 +2,7 @@
  * Where the kept parts of an account's export live: IndexedDB in the browser and for the demo, the
  * listening-history database (`src-tauri/src/account_data.rs`) on the desktop.
  */
-import { openDB, type IDBPDatabase } from "idb";
+import { database } from "../lib/database";
 import { IS_DESKTOP } from "../lib/env";
 import { invokeDesktop } from "../lib/platform";
 import { storageError } from "../lib/storage";
@@ -11,17 +11,7 @@ import type { AccountData } from "./types";
 const DB_NAME = "ss.account-data";
 const STORE = "accounts";
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
-
-function db(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(DB_NAME, 1, {
-		upgrade: (database) => void database.createObjectStore(STORE, { keyPath: "owner" }),
-	}).catch((err: unknown) => {
-		dbPromise = null;
-		throw err;
-	});
-	return dbPromise;
-}
+const { open: db } = database(DB_NAME, { [STORE]: { keyPath: "owner" } });
 
 const usesDatabase = (owner: string) => IS_DESKTOP && owner !== "demo";
 
