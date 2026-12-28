@@ -46,6 +46,9 @@ const SYNCED_REPEAT_MS = 30_000;
 /** More plays of one song than can end in three minutes, a second apart: the file is making them up. */
 const MAX_ENDINGS = 180;
 
+/** More names than one song goes by: the file is making them up. */
+const MAX_NAMES = 20;
+
 /** The longest a play is taken to have lasted when looking for its other copies: a corrupt one can say 49 days. */
 const MAX_LENGTH = 86_400_000;
 
@@ -56,11 +59,19 @@ const MAX_LENGTH = 86_400_000;
 class PlayIndex {
 	private readonly heads = new Map<number, number>();
 	private readonly next = new Map<number, number>();
+	private readonly tracks = new Set<number>();
 
-	add(k: number, ref: number): void {
+	add(track: number, minute: number, ref: number): void {
+		const k = key(track, minute);
+		this.tracks.add(track);
 		const head = this.heads.get(k);
 		if (head !== undefined) this.next.set(ref, head);
 		this.heads.set(k, ref);
+	}
+
+	/** Whether any play of a track was ever added. */
+	has(track: number): boolean {
+		return this.tracks.has(track);
 	}
 
 	/** The first play with this key: `after` gives the others. */
@@ -163,9 +174,8 @@ export class DatasetBuilder {
 		});
 		const from = lowerBound(base.ts, dedupeFrom);
 		for (let i = from; i < base.ts.length; i++) {
-			const k = key(base.track[i], minuteOf(base.ts[i]));
-			if (base.flags[i] & FLAG.estimated) this.estimated.add(k, i);
-			else this.exported.add(k, i);
+			const index = base.flags[i] & FLAG.estimated ? this.estimated : this.exported;
+			index.add(base.track[i], minuteOf(base.ts[i]), i);
 		}
 	}
 
@@ -195,8 +205,8 @@ export class DatasetBuilder {
 
 	private link(uri: string, idx: number): void {
 		const songs = this.linkIndex.get(uri);
-		if (songs) songs.push(idx);
-		else this.linkIndex.set(uri, [idx]);
+		if (songs && songs.length < MAX_NAMES) songs.push(idx);
+		else if (!songs) this.linkIndex.set(uri, [idx]);
 	}
 
 	private trackId(name: string, artist: string, album: string, uri: string | null, image: string | null, duration: number | null): number {
@@ -296,7 +306,7 @@ export class DatasetBuilder {
 		this.flags.push(p.flags & 0xff);
 		this.platform.push(this.internSmall(this.platformIndex, this.ds.platforms, p.platform ? clip(String(p.platform)) : null));
 		this.country.push(this.internSmall(this.countryIndex, this.ds.countries, p.country ? clip(String(p.country)) : null));
-		(isEstimated ? this.estimated : this.exported).add(key(t, minute), -index - 1);
+		(isEstimated ? this.estimated : this.exported).add(t, minute, -index - 1);
 		this.added++;
 		return true;
 	}
@@ -314,8 +324,10 @@ export class DatasetBuilder {
 
 	/** The earliest play of `songs` in `index` that ended within `window` minutes of `minute`. */
 	private within(index: PlayIndex, songs: number[], minute: number, window: number): { k: number; ref: number } | undefined {
+		const known = songs.filter((song) => index.has(song));
+		if (!known.length) return undefined;
 		for (let d = -window; d <= window; d++) {
-			for (const song of songs) {
+			for (const song of known) {
 				const k = key(song, minute + d);
 				const ref = index.at(k);
 				if (ref !== undefined) return { k, ref };
