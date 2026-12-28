@@ -4,7 +4,7 @@
  * open, so coming back finds it where it is, and one that fails meanwhile still says so.
  */
 import { create } from "zustand";
-import { partSize } from "../accountData/parts";
+import { mergePart, partSize } from "../accountData/parts";
 import { keepParts } from "../accountData/store";
 import { PART_IDS, type FoundData, type PartId } from "../accountData/types";
 import { someParts } from "../components/accountData/partText";
@@ -187,9 +187,14 @@ export async function startImport(files: File[], owner: string, openImport: () =
 			() => tell({ phase: "saving" }),
 		);
 		if (!live()) return;
-		// Parts still waiting for an answer from the export before this one stay on offer with these.
+		// Parts still waiting for an answer from the export before this one stay on offer with these,
+		// together as they would be kept.
 		const before = waiting(owner).found ?? null;
-		const all = found ? { ...found, parts: { ...before?.parts, ...found.parts } } : before;
+		let all = found ?? before;
+		if (found && before) {
+			all = { ...found, parts: { ...before.parts } };
+			for (const id of PART_IDS) mergePart(all.parts, id, found.parts);
+		}
 		end = { owner, results, found: all };
 		sayDone(results, dataset.ts.length, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
 	} catch (err) {
