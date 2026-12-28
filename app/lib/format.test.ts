@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	dayLabel,
 	formatAgo,
@@ -9,11 +9,44 @@ import {
 	formatMinutes,
 	formatPeriod,
 	formatRelative,
+	formatTime,
 	pluralize,
 	wholePercents,
 } from "./format";
+import { monthTick } from "../components/charts/bucketLabels";
 
 const local = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
+
+describe("a time zone that changes while the app runs", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("shows dates and times in the zone the device is in now", () => {
+		const t = Date.UTC(2025, 0, 8, 23, 30);
+		const midnight = () => new Date(2025, 0, 9).getTime();
+		const day = { weekday: "short", day: "numeric", month: "short" } as const;
+		for (const [zone, time, date] of [
+			["America/New_York", /^6:30\sPM$/, "Wed, Jan 8"],
+			["Europe/Paris", /^12:30\sAM$/, "Thu, Jan 9"],
+			["Asia/Kolkata", /^5:00\sAM$/, "Thu, Jan 9"],
+		] as const) {
+			vi.stubEnv("TZ", zone);
+			expect(formatTime(t)).toMatch(time);
+			expect(formatDate(t, day)).toBe(date);
+			expect(formatDate(midnight(), day)).toBe("Thu, Jan 9");
+			expect(monthTick(new Date(2025, 0, 1))).toBe("Jan ’25");
+		}
+	});
+
+	it("keeps to a zone that is asked for, and names the one the device is in", () => {
+		const t = Date.UTC(2025, 9, 26, 0, 30);
+		vi.stubEnv("TZ", "Europe/London");
+		expect(formatDate(t, { hour: "numeric", timeZoneName: "short" })).toMatch(/^1\sAM GMT\+1$/);
+		expect(formatDate(t + 3_600_000, { hour: "numeric", timeZoneName: "short" })).toMatch(/^1\sAM GMT$/);
+		expect(formatDate(t, { hour: "numeric", timeZone: "UTC" })).toMatch(/^12\sAM$/);
+	});
+});
 
 describe("period names", () => {
 	it("names whole months and years the way people say them", () => {
