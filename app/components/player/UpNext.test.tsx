@@ -1,7 +1,8 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
 import { enterDemo, signOut } from "../../spotify/auth";
+import { queryClient } from "../../spotify/queries";
 import { SpotifyError } from "../../spotify/client";
 import { resetDemoPlayer } from "../../spotify/demo/api";
 import type * as Endpoints from "../../spotify/endpoints";
@@ -13,7 +14,7 @@ vi.mock("../../spotify/endpoints", async (original) => {
 	const endpoints = await original<typeof Endpoints>();
 	return { ...endpoints, getQueue: vi.fn(endpoints.getQueue) };
 });
-const { getPlaybackState, getQueue } = await import("../../spotify/endpoints");
+const { getAlbum, getPlaybackState, getQueue } = await import("../../spotify/endpoints");
 
 beforeEach(() => {
 	enterDemo();
@@ -23,6 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	usePlayer.getState().resetAll();
+	queryClient.clear();
 	signOut();
 	vi.useRealTimers();
 	setVisibility("visible");
@@ -30,7 +32,7 @@ afterEach(() => {
 
 function setVisibility(state: "visible" | "hidden") {
 	Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
-	document.dispatchEvent(new Event("visibilitychange"));
+	document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
 }
 
 describe("<UpNext />", () => {
@@ -60,6 +62,58 @@ describe("<UpNext />", () => {
 		expect(screen.getByRole("table", { name: "Up next" })).toBe(list);
 		expect(screen.getAllByRole("row")[0]).toHaveTextContent(upcoming[2].name);
 		expect(screen.getAllByRole("row")).toHaveLength(upcoming.length - 2);
+	});
+
+	it("keeps focus on its song when the list moves on, before Spotify has answered for the new one", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		usePlayer.setState({ state: playing });
+		renderWithProviders(<UpNext />);
+		await screen.findByRole("table", { name: "Up next" });
+		const { upcoming } = await vi.mocked(getQueue).mock.results[0].value;
+		vi.mocked(getQueue).mockReturnValue(new Promise(() => {}));
+		const name = `Play ${upcoming[3].name}`;
+		act(() => screen.getByRole("button", { name }).focus());
+		act(() => usePlayer.setState({ state: { ...playing, item: upcoming[0] } }));
+		expect(document.activeElement).toHaveAccessibleName(name);
+	});
+
+	it("asks for the queue once for a press of Shuffle, and once for a new song", async () => {
+		await usePlayer.getState().refresh();
+		renderWithProviders(<UpNext />, { client: queryClient });
+		await screen.findByRole("table", { name: "Up next" });
+		const asks = () => vi.mocked(getQueue).mock.calls.length;
+		const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+		let before = asks();
+		await act(() => usePlayer.getState().toggleShuffle());
+		await settle();
+		expect(asks() - before).toBe(1);
+		before = asks();
+		await act(() => usePlayer.getState().next());
+		await settle();
+		expect(asks() - before).toBe(1);
+	});
+
+	it("ends where Spotify's answer goes round an album that was never opened here", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		const { uri, id } = playing.item!.album;
+		const { tracks } = await getAlbum(id);
+		const last = tracks[tracks.length - 1];
+		vi.mocked(getQueue).mockResolvedValue({
+			currentUri: tracks[0].uri,
+			upcoming: Array.from({ length: 20 }, (_, i) => tracks[(i + 1) % tracks.length]),
+			full: true,
+		});
+		usePlayer.setState({ state: { ...playing, item: tracks[0], context: { type: "album", uri }, repeat: "off", shuffle: false } });
+		renderWithProviders(<UpNext />);
+		await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(tracks.length - 1));
+		expect(screen.getAllByRole("row").at(-1)).toHaveTextContent(last.name);
+	});
+
+	it("says it can't show what's next, not that nothing is, when Spotify's first entry can't be read", async () => {
+		usePlayer.setState({ state: (await getPlaybackState()) as PlaybackState });
+		vi.mocked(getQueue).mockResolvedValue({ currentUri: null, upcoming: [], full: false, unread: true });
+		renderWithProviders(<UpNext />);
+		expect(await screen.findByText("Statsify can't show what Spotify plays next.")).toBeInTheDocument();
 	});
 
 	it("an open menu stays with its song when the list moves on", async () => {

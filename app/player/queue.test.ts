@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { endWithList } from "./upNext";
+import type { Queue } from "../spotify/types";
+import { endWithList, goesRound } from "./queue";
 
 const list = (uris: string) => [...uris].map((uri) => ({ uri }));
 /** What Up next shows of `upcoming` after `current`, on the album `abcd` unless `order` says otherwise. */
@@ -37,5 +38,18 @@ describe("where Up next ends", () => {
 		expect(after("d", "")).toBe("");
 		// Shorter than Spotify's answers get: all of it is to play.
 		expect(after("d", "abcd", { full: false })).toBe("abcd");
+	});
+});
+
+describe("an answer that goes round a short list", () => {
+	const round = (currentUri: string, upcoming: string) => goesRound({ currentUri, upcoming: list(upcoming), full: true } as Queue);
+
+	it("is told by the song playing coming back with the same songs after it", () => {
+		expect(round("b", "cdabcdab")).toBe(true);
+		expect(round("a", "aaaa")).toBe(true);
+		// The song is in the list twice, or it comes once more at the end.
+		expect(round("b", "cbdefg")).toBe(false);
+		expect(round("b", "cdab")).toBe(false);
+		expect(round("b", "cdefgh")).toBe(false);
 	});
 });

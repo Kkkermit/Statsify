@@ -5,10 +5,10 @@ import { MemoryRouter, Route, Routes } from "react-router";
 
 /**
  * Render UI the way the app does: inside a router (at `route`, matched against `path`) and a
- * query client of its own, so tests never share cached Spotify data.
+ * query client of its own, so tests never share cached Spotify data (`client`: the app's, for
+ * what a store asks for again).
  */
-export function renderWithProviders(ui: ReactNode, { route = "/", path = "*" }: { route?: string; path?: string } = {}) {
-	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+export function renderWithProviders(ui: ReactNode, { route = "/", path = "*", client = new QueryClient({ defaultOptions: { queries: { retry: false } } }) }: { route?: string; path?: string; client?: QueryClient } = {}) {
 	return render(
 		<QueryClientProvider client={client}>
 			<MemoryRouter initialEntries={[route]}>
