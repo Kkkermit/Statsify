@@ -15,7 +15,6 @@ describe("pins and folders", () => {
 		expect(shelf().labels.p0).toEqual({ name: "P0" });
 		expect(store().togglePin(A, { kind: "playlist", id: "p1" })).toBe("unpinned");
 		expect(shelf().pins.map((p) => p.id)).toEqual(["p0", "p2", "p3"]);
-		// Dragging puts a pin at any position.
 		store().movePinTo(A, { kind: "playlist", id: "p0" }, 2);
 		expect(shelf().pins.map((p) => p.id)).toEqual(["p2", "p3", "p0"]);
 		store().movePinTo(A, { kind: "playlist", id: "p0" }, -5);
@@ -73,7 +72,7 @@ describe("pins and folders", () => {
 describe("two tabs", () => {
 	beforeEach(() => useShelfStore.setState({ byAccount: {} }));
 
-	/** What another tab does: save its whole shelf, which this tab hears about as a storage event. */
+	/** Another tab saves its whole shelf, which this one hears about as a storage event. */
 	function otherTabSaves(byAccount: Record<string, unknown>, version = 1) {
 		const value = JSON.stringify({ state: { byAccount }, version });
 		localStorage.setItem("ss.playlist-shelf", value);

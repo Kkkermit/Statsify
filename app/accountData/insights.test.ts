@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DatasetBuilder, emptyDataset, FLAG, type Dataset, type SourceKind } from "../history/dataset";
+import { emptyDataset, FLAG, type Dataset, type SourceKind } from "../history/dataset";
+import { DatasetBuilder } from "../history/datasetBuilder";
 import {
 	artistNotes,
 	audienceGroups,
@@ -80,7 +81,6 @@ describe("what the history can answer for", () => {
 		const ds = history([700, 400, 90, 1].map((days) => [NOW - days * DAY, "Harbour", "Mara Vale"]));
 		ds.flags[0] = ds.flags[3] = FLAG.estimated;
 		expect(coverageOf(ds, NOW)).toEqual({ from: NOW - 400 * DAY, to: NOW - 90 * DAY, full: true });
-		// An export of podcasts alone says nothing about songs.
 		ds.flags.fill(FLAG.estimated);
 		expect(coverageOf(ds, NOW)).toBeNull();
 	});
@@ -91,7 +91,6 @@ describe("saved but not played", () => {
 		[NOW - 500 * DAY, "Harbour", "Mara Vale", link("harbour")],
 		[NOW - 400 * DAY, "Undertow", "Mara Vale", link("undertow")],
 		[NOW - 2 * DAY, "Ember", "Mara Vale", link("ember")],
-		// A skip is a play: it isn't a song never tried.
 		[NOW - DAY, "Skipped", "Mara Vale", link("skipped"), 4_000],
 	]);
 

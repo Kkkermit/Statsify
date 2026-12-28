@@ -1,17 +1,14 @@
 /**
- * Songs, artists and albums in your listening history: ranked lists with every sort the
- * Streams page offers, and the numbers behind each one's detail view (streams, minutes,
- * first and last listen, rank, listening over time, top songs).
- *
- * Albums are told apart by album and artist together, so two different "Greatest Hits"
- * stay separate.
+ * Songs, artists and albums in the listening history: their rankings and what the details sheet
+ * shows of each. An album is an album and its artist, so two "Greatest Hits" stay apart.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
-import { autoBucket, bucketOfDay, dayStart, localDay, nextBucket, STREAM_MS, type Bucket, type Range } from "./history";
+import { autoBucket, bucketOfDay, dayStart, localDay, nextBucket, type Bucket } from "./calendar";
+import { STREAM_MS, type Range } from "./history";
 
 export type EntityKind = "track" | "artist" | "album";
 
-/** Which song, artist or album: dataset indices (stable for the life of a dataset). */
+/** Dataset indices, valid only for the dataset they came from. */
 export type EntityRef =
 	| { kind: "track"; track: number }
 	| { kind: "artist"; artist: number }
@@ -21,19 +18,16 @@ export interface EntityRow {
 	ref: EntityRef;
 	key: string;
 	name: string;
-	/** Artist for songs and albums; how many songs for artists. */
+	/** Empty for an artist. */
 	artist: string;
 	/** Plays of 30 s or more. */
 	streams: number;
-	/** Every play, however short. */
 	plays: number;
 	ms: number;
-	skips: number;
-	/** Different songs played (artists and albums). */
 	songs: number;
 	firstTs: number;
 	lastTs: number;
-	/** A song to look up pictures with (the most played one), and artwork if already known. */
+	/** The link of a song to look its picture up with (the most played), and the artwork if known. */
 	uri: string | null;
 	image: string | null;
 }
@@ -65,7 +59,6 @@ function entityKey(ref: EntityRef): string {
 			: `al${ref.album}-${ref.artist}`;
 }
 
-/** Is song `t` (a dataset track index) this song, or one of this artist's or album's? */
 function trackMatcher(ds: Dataset, ref: EntityRef): (t: number) => boolean {
 	if (ref.kind === "track") return (t) => t === ref.track;
 	if (ref.kind === "artist") return (t) => ds.tracks[t].a === ref.artist;
@@ -101,7 +94,6 @@ function groupOf(ds: Dataset, kind: EntityKind): { group: Int32Array; refs: Enti
 	return { group, refs };
 }
 
-/** Every song, artist or album played in the range, with its totals. */
 export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): EntityRow[] {
 	const [s, e] = rangeIndices(ds, range.from, range.to);
 	const { group, refs } = groupOf(ds, kind);
@@ -109,7 +101,6 @@ export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): En
 	const ms = new Float64Array(n);
 	const streams = new Uint32Array(n);
 	const plays = new Uint32Array(n);
-	const skips = new Uint32Array(n);
 	const songs = new Uint32Array(n);
 	const first = new Float64Array(n);
 	const last = new Float64Array(n);
@@ -125,7 +116,6 @@ export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): En
 			streams[g]++;
 			trackStreams[t]++;
 		}
-		if (ds.flags[i] & FLAG.skipped) skips[g]++;
 		if (!trackSeen[t]) {
 			trackSeen[t] = 1;
 			songs[g]++;
@@ -170,7 +160,6 @@ export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): En
 			streams: streams[g],
 			plays: plays[g],
 			ms: ms[g],
-			skips: skips[g],
 			songs: songs[g],
 			firstTs: first[g],
 			lastTs: last[g],
@@ -182,12 +171,11 @@ export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): En
 	return out;
 }
 
-/** What a cover is looked up with: a song's link, or its artwork when a play came with it. */
 export type CoverSource = Pick<EntityRow, "uri" | "image">;
 
 const albumCovers = new WeakMap<Dataset, Map<number, CoverSource>>();
 
-/** Which of an album's songs stands for its cover: one whose artwork is known, else the most played (the choice `entityRows` makes). */
+/** The song that stands for each album's cover: one whose artwork is known, else the most played, as in `entityRows`. */
 function albumCoversOf(ds: Dataset): Map<number, CoverSource> {
 	const cached = albumCovers.get(ds);
 	if (cached) return cached;
@@ -206,16 +194,15 @@ function albumCoversOf(ds: Dataset): Map<number, CoverSource> {
 }
 
 /**
- * Songs on one album share its cover, so they share what it's looked up with too: ten songs from an
- * album then cost one look-up, not ten. Null when `row` isn't from this dataset, or its album isn't
- * known.
+ * What the cover of a song's or album's row is looked up with, shared by the album's songs so they
+ * cost one look-up. Null when `row` isn't from this dataset, or its album isn't known.
  */
 export function albumCover(ds: Dataset, row: Pick<EntityRow, "ref" | "uri" | "name">): CoverSource | null {
 	const { ref } = row;
 	const song = ref.kind === "track" ? ds.tracks[ref.track] : undefined;
 	const [album, artist] = ref.kind === "album" ? [ref.album, ref.artist] : [song?.al, song?.a];
 	if (album === undefined || artist === undefined || (ds.albums[album] ?? UNKNOWN_ALBUM) === UNKNOWN_ALBUM) return null;
-	// Drawn a moment after the history changed, a row can still hold the last dataset's indices.
+	// Just after the history changed, a row on screen can still hold the last dataset's indices.
 	if (song ? song.u !== row.uri : ds.albums[album] !== row.name) return null;
 	return albumCoversOf(ds).get(album * ds.artists.length + artist) ?? null;
 }
@@ -237,7 +224,6 @@ export function sortEntities(rows: EntityRow[], sort: EntitySort): EntityRow[] {
 	return [...rows].sort((a, b) => by[sort](a, b) || collator.compare(a.name, b.name));
 }
 
-/** An artist's albums, the most streamed first. */
 export function artistAlbums(ds: Dataset, artist: number, limit: number): EntityRow[] {
 	const albums = entityRows(ds, "album").filter((r) => r.ref.kind === "album" && r.ref.artist === artist);
 	return sortEntities(albums, "streams").slice(0, limit);
@@ -257,30 +243,24 @@ interface EntityPlay {
 }
 
 export interface EntityDetail {
-	/** All-time totals. */
 	all: EntityRow;
 	/** Totals in the range it was opened from, when there was one. */
 	inRange: EntityRow | null;
-	/** Position among all songs / artists / albums, by streams and by time. */
-	rank: { streams: number; ms: number; of: number };
+	/** Its place among all songs, artists or albums, by streams. */
+	rank: { streams: number; of: number };
 	series: EntitySeriesPoint[];
 	bucket: Bucket;
-	/** Top songs (artists and albums) and top albums (artists), all time. */
 	songs: EntityRow[];
 	albums: EntityRow[];
-	/** Most recent plays, newest first. */
 	recent: EntityPlay[];
-	/** The very first play. */
 	firstPlay: EntityPlay | null;
-	/** Day with the most streams. */
 	bestDay: { t: number; streams: number; ms: number } | null;
-	/** Share of plays skipped, when the history says (Spotify's extended history only). */
+	/** Null when no play says whether it was skipped. */
 	skipRate: number | null;
-	/** How many different days it was played on. */
 	days: number;
 }
 
-/** Streams and minutes per bucket (quiet buckets as zero) and per local day, for some plays. */
+/** Totals per bucket (quiet ones as zero) and per local day of the plays at `indices`. */
 function playsOverTime(ds: Dataset, indices: number[], bucket: Bucket): { series: EntitySeriesPoint[]; perDay: Map<number, { streams: number; ms: number }> } {
 	const series: EntitySeriesPoint[] = [];
 	const perDay = new Map<number, { streams: number; ms: number }>();
@@ -300,7 +280,6 @@ function playsOverTime(ds: Dataset, indices: number[], bucket: Bucket): { series
 		byBucket.set(b, p);
 		perDay.set(day, d);
 	}
-	// Capped in case of a very long history.
 	const end = bucketOfDay(localDay(ds.ts[indices[indices.length - 1]]), bucket);
 	for (let t = bucketOfDay(localDay(ds.ts[indices[0]]), bucket); t <= end && series.length < 600; t = nextBucket(t, bucket)) {
 		series.push(byBucket.get(t) ?? { t, streams: 0, ms: 0 });
@@ -308,7 +287,7 @@ function playsOverTime(ds: Dataset, indices: number[], bucket: Bucket): { series
 	return { series, perDay };
 }
 
-/** Share of plays skipped, counting only plays that say (Spotify's extended history), as Insights does. */
+/** Counts only plays that say whether they were skipped (Spotify's extended history), as `summary` does. */
 function skipRateOf(ds: Dataset, indices: number[]): number | null {
 	let detailed = 0;
 	let skipped = 0;
@@ -320,14 +299,12 @@ function skipRateOf(ds: Dataset, indices: number[]): number | null {
 	return detailed ? skipped / detailed : null;
 }
 
-/** Everything the detail view shows for one song, artist or album. */
 export function entityDetail(ds: Dataset, ref: EntityRef, range?: Range): EntityDetail | null {
 	const allRows = entityRows(ds, ref.kind);
 	const key = entityKey(ref);
 	const all = allRows.find((r) => r.key === key);
 	if (!all) return null;
 	const byStreams = sortEntities(allRows, "streams").findIndex((r) => r.key === key) + 1;
-	const byMs = sortEntities(allRows, "ms").findIndex((r) => r.key === key) + 1;
 	const inRange =
 		range && (range.from !== undefined || range.to !== undefined)
 			? (entityRows(ds, ref.kind, range).find((r) => r.key === key) ?? null)
@@ -356,7 +333,7 @@ export function entityDetail(ds: Dataset, ref: EntityRef, range?: Range): Entity
 	return {
 		all,
 		inRange,
-		rank: { streams: byStreams, ms: byMs, of: allRows.length },
+		rank: { streams: byStreams, of: allRows.length },
 		series,
 		bucket,
 		songs,
@@ -369,7 +346,6 @@ export function entityDetail(ds: Dataset, ref: EntityRef, range?: Range): Entity
 	};
 }
 
-/** Find a song, artist or album by name (for pages that only know the name). */
 export function findEntity(ds: Dataset, kind: EntityKind, name: string, artist?: string): EntityRef | null {
 	const n = name.trim().toLowerCase();
 	const a = artist?.trim().toLowerCase();
@@ -378,8 +354,7 @@ export function findEntity(ds: Dataset, kind: EntityKind, name: string, artist?:
 		return i >= 0 ? { kind: "artist", artist: i } : null;
 	}
 	const artistIdx = a ? ds.artists.findIndex((x) => x.toLowerCase() === a) : -1;
-	// An artist you've never played can't have a song or album in your history, even if
-	// another artist has one with the same name.
+	// Another artist's song or album of the same name isn't it.
 	if (a && artistIdx < 0) return null;
 	if (kind === "album") {
 		const al = ds.albums.findIndex((x) => x.toLowerCase() === n);
@@ -391,7 +366,7 @@ export function findEntity(ds: Dataset, kind: EntityKind, name: string, artist?:
 	return t >= 0 ? { kind: "track", track: t } : null;
 }
 
-/** A song from Spotify (by its link, else by name and artist) in your listening history. */
+/** Finds a song by its Spotify link, else by name and artist. */
 export function findTrack(ds: Dataset, uri: string | null, name: string, artist?: string): EntityRef | null {
 	if (uri) {
 		const i = ds.tracks.findIndex((m) => m.u === uri);
@@ -400,22 +375,19 @@ export function findTrack(ds: Dataset, uri: string | null, name: string, artist?
 	return findEntity(ds, "track", name, artist);
 }
 
-export interface GenreShare {
+interface GenreShare {
 	name: string;
-	/** Listening time of the artists tagged with it. */
 	ms: number;
 	streams: number;
-	/** How many of those artists. */
 	artists: number;
-	/** Share of the listening time of artists with any genre (0-1). */
+	/** Share (0-1) of the listening time of artists with any genre. */
 	share: number;
 }
 
-/**
- * Your genres, weighted by how much you listened to each artist (Spotify tags artists, not
- * songs). Artists without genre data are left out of the shares.
- */
-export function genreShares(artists: EntityRow[], genresByName: Map<string, string[]>, limit = 15): { genres: GenreShare[]; coveredMs: number; totalMs: number } {
+const MAX_GENRES = 15;
+
+/** Genres weighted by how long each artist was listened to: Spotify tags artists, not songs. */
+export function genreShares(artists: EntityRow[], genresByName: Map<string, string[]>): { genres: GenreShare[]; coveredMs: number; totalMs: number } {
 	const map = new Map<string, GenreShare>();
 	let coveredMs = 0;
 	let totalMs = 0;
@@ -434,7 +406,7 @@ export function genreShares(artists: EntityRow[], genresByName: Map<string, stri
 	}
 	const genres = [...map.values()]
 		.sort((x, y) => y.ms - x.ms || y.artists - x.artists || x.name.localeCompare(y.name))
-		.slice(0, limit)
+		.slice(0, MAX_GENRES)
 		.map((g) => ({ ...g, share: coveredMs ? g.ms / coveredMs : 0 }));
 	return { genres, coveredMs, totalMs };
 }

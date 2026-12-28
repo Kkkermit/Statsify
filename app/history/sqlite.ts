@@ -1,17 +1,14 @@
-/**
- * Desktop storage: the listening-history SQLite database owned by the Rust side
- * (`src-tauri/src/history.rs`, schema in docs/DATABASE.md).
- */
+/** The desktop's listening-history database, owned by `src-tauri/src/history.rs` (schema and formats in docs/DATABASE.md). */
 import { invokeDesktop } from "../lib/platform";
 import { isValidDataset, sanitizePodcasts, type Dataset, type PodcastLog, type SourceInfo, type TrackMeta } from "./dataset";
 import { allRows, diffDatasets, type PlayRow } from "./diff";
 
-/** Rows per IPC call when writing a whole history (a first import can be 300k+ plays). */
+/** Rows per IPC call when writing a whole history. */
 const CHUNK = 50_000;
 
 /**
- * What `history_apply` answers when the database no longer holds the history a difference was
- * computed from (the file was replaced, or a save that seemed to fail went through).
+ * What `history_apply` answers when the database no longer holds the history a change was computed
+ * from: the file was replaced, or a save that seemed to fail went through.
  */
 export const HISTORY_CHANGED = "history_changed";
 
@@ -21,13 +18,13 @@ interface Change {
 	delete: PlayRow[];
 	/** `extras` left out keeps what the database holds. */
 	meta: { sources: SourceInfo[]; podcastMs: number; podcastPlays: number; updatedAt: number; extras?: { podcasts?: PodcastLog } };
-	/** With `replace`: the plays staged before these (`history_stage`), which go in first. */
+	/** With `replace`: the plays sent before these with `history_stage`. */
 	staged?: { id: string; plays: number };
-	/** Without `replace`: the history the difference was computed from. */
+	/** Without `replace`: the history the change was computed from. */
 	expect?: { plays: number; updatedAt: number };
 }
 
-/** Owners whose last save didn't complete: their next save rewrites everything. */
+/** Owners whose last rewrite didn't complete: their next save starts it over. */
 const needsRewrite = new Set<string>();
 
 function bytesOf(value: unknown): Uint8Array | null {
@@ -37,7 +34,7 @@ function bytesOf(value: unknown): Uint8Array | null {
 	return null;
 }
 
-/** Decode the binary history blob from `history_load` (layout documented in history.rs). */
+/** Decodes what `history_load` returns. */
 export function decodeHistory(raw: unknown, owner: string): Dataset | null {
 	const bytes = bytesOf(raw);
 	if (!bytes || bytes.byteLength === 0) return null;
@@ -94,7 +91,7 @@ export async function sqliteLoad(owner: string): Promise<Dataset | null> {
 	return decodeHistory(await invokeDesktop<unknown>("history_load", { owner }), owner);
 }
 
-/** The podcast log only grows (plays are de-duplicated), so a size change means it changed. */
+/** The podcast log only ever grows, so its size tells. */
 function podcastsChanged(prev: Dataset | null, next: Dataset): boolean {
 	const a = prev?.podcasts;
 	const b = next.podcasts;
@@ -102,7 +99,7 @@ function podcastsChanged(prev: Dataset | null, next: Dataset): boolean {
 	return a.plays.length !== b.plays.length || a.shows.length !== b.shows.length;
 }
 
-/** Meta for a save; the podcast log is sent only when it changed (it can be large). */
+/** The podcast log can be large, so it's sent only when it changed. */
 const metaOf = (ds: Dataset, prev: Dataset | null): Change["meta"] => ({
 	sources: ds.sources,
 	podcastMs: ds.podcastMs,
@@ -111,10 +108,7 @@ const metaOf = (ds: Dataset, prev: Dataset | null): Change["meta"] => ({
 	...(podcastsChanged(prev, ds) ? { extras: ds.podcasts ? { podcasts: ds.podcasts } : {} } : {}),
 });
 
-/**
- * Save `next`. With `prev` (what the database holds), only the difference is written, and the
- * database refuses it (HISTORY_CHANGED) unless it still holds `prev`.
- */
+/** With `prev` (what the database holds) only the difference is written, and refused (HISTORY_CHANGED) if it holds another. */
 export async function sqliteSave(next: Dataset, prev: Dataset | null): Promise<void> {
 	const owner = next.owner;
 	if (prev && !needsRewrite.has(owner)) {
@@ -123,9 +117,8 @@ export async function sqliteSave(next: Dataset, prev: Dataset | null): Promise<v
 		await invokeDesktop("history_apply", { owner, change: { replace: false, ...diff, meta: metaOf(next, prev), expect } satisfies Change });
 		return;
 	}
-	// Whole history. Parts beyond the last are staged first, and the last part swaps them all in
-	// with one transaction, so the app ending part-way leaves the database as it was. If any
-	// part fails, the next save starts over.
+	// The last part swaps in those staged before it in one transaction, so an app that ends part-way
+	// leaves the database as it was.
 	needsRewrite.add(owner);
 	const total = next.ts.length;
 	const last = total > 0 ? Math.floor((total - 1) / CHUNK) * CHUNK : 0;
@@ -133,7 +126,6 @@ export async function sqliteSave(next: Dataset, prev: Dataset | null): Promise<v
 	for (let start = 0; start < last; start += CHUNK) {
 		await invokeDesktop("history_stage", { owner, stage: { id, first: start === 0, insert: allRows(next, start, start + CHUNK) } });
 	}
-	// A full rewrite always sends the podcast log, in case the database lost it.
 	const change: Change = { replace: true, insert: allRows(next, last, total), delete: [], meta: metaOf(next, null), ...(last > 0 ? { staged: { id, plays: last } } : {}) };
 	await invokeDesktop("history_apply", { owner, change });
 	needsRewrite.delete(owner);

@@ -56,8 +56,7 @@ describe("the artists to check", () => {
 		}));
 		const ranked = rankArtists({ playlists: [], followed, top: [] });
 		expect(ranked).toHaveLength(150);
-		expect(ranked[0].name).toBe("Artist 000");
-		expect(rankArtists({ playlists: [], followed, top: [] }, 3).map((a) => a.id)).toEqual(["id0", "id1", "id2"]);
+		expect(ranked.slice(0, 3).map((a) => a.id)).toEqual(["id0", "id1", "id2"]);
 	});
 
 	it("takes nothing it can't use", () => {

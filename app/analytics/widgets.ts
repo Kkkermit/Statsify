@@ -1,42 +1,30 @@
-/**
- * Figures for the Overview's history widgets, This week and On this day: pure functions over a
- * listening-history Dataset. Both look at a few days of plays, found by binary search, so they cost
- * next to nothing however long the history is. Days are the user's local calendar days, and a play
- * counts on the day it ended, as everywhere else.
- */
+/** Figures for the Overview's This week and On this day widgets. Days are local, and a play counts when it ended. */
 import { rangeIndices, type Dataset } from "../history/dataset";
-import { dayStart, localDay, STREAM_MS, weekdayOf } from "./history";
+import { dayStart, localDay, weekdayOf } from "./calendar";
+import { STREAM_MS } from "./history";
 
-/** A song in one of these summaries. */
-export interface WidgetTrack {
-	/** Its index in the dataset's tracks (for its details). */
+interface WidgetTrack {
+	/** Index into `Dataset.tracks`. */
 	index: number;
 	name: string;
 	artist: string;
 	uri: string | null;
-	/** Its cover, when the history knows it. */
 	image: string | null;
 	ms: number;
-	/** Plays of 30 s or more. */
 	streams: number;
 }
 
 interface Totals {
 	ms: number;
 	streams: number;
-	/** Different songs and artists played. */
-	tracks: number;
-	artists: number;
 	topTrack: WidgetTrack | null;
 	topArtist: { name: string; ms: number } | null;
 }
 
-/** Listening time, streams, different songs and artists, and the most-played song and artist, of the plays in [from, to). */
 function totals(ds: Dataset, from: number, to: number): Totals {
 	const [s, e] = rangeIndices(ds, from, to);
 	let ms = 0;
 	let streams = 0;
-	// Keyed by index: a Map, never an object keyed by names from an import.
 	const byTrack = new Map<number, { ms: number; streams: number }>();
 	const byArtist = new Map<number, number>();
 	for (let i = s; i < e; i++) {
@@ -55,7 +43,7 @@ function totals(ds: Dataset, from: number, to: number): Totals {
 	}
 	let topTrack: WidgetTrack | null = null;
 	for (const [index, t] of byTrack) {
-		// Ties go to the song with more streams, then to the one listed first in the history.
+		// Ties go to the song with more streams, then to the one played first.
 		if (topTrack && (t.ms < topTrack.ms || (t.ms === topTrack.ms && t.streams <= topTrack.streams))) continue;
 		const meta = ds.tracks[index];
 		topTrack = {
@@ -71,22 +59,18 @@ function totals(ds: Dataset, from: number, to: number): Totals {
 	let topArtist: Totals["topArtist"] = null;
 	for (const [a, artistMs] of byArtist)
 		if (!topArtist || artistMs > topArtist.ms) topArtist = { name: ds.artists[a], ms: artistMs };
-	return { ms, streams, tracks: byTrack.size, artists: byArtist.size, topTrack, topArtist };
+	return { ms, streams, topTrack, topArtist };
 }
 
-export interface WeekSummary extends Totals {
+interface WeekSummary extends Totals {
 	/** Local midnight of this week's Monday. */
 	from: number;
-	/** The same days of last week, up to the same time of day, to compare with. */
+	/** The same days of last week, up to the same time of day. */
 	previous: { ms: number; streams: number };
 	/** Listening time on each day of the week, Monday first; days still to come are null. */
 	days: (number | null)[];
 }
 
-/**
- * This week so far (from Monday, local time) next to the same days of last week, up to the same
- * time of day: a fair comparison on a Wednesday afternoon, not three days against seven.
- */
 export function thisWeek(ds: Dataset, now = Date.now()): WeekSummary {
 	const today = localDay(now);
 	const monday = today - weekdayOf(today);
@@ -108,30 +92,27 @@ export function thisWeek(ds: Dataset, now = Date.now()): WeekSummary {
 	return { ...week, from, previous: { ms: before.ms, streams: before.streams }, days };
 }
 
-export interface PastDay {
+interface PastDay {
 	year: number;
-	/** Local midnight of that day. */
 	date: number;
 	ms: number;
 	streams: number;
-	/** The song listened to longest that day. */
 	top: WidgetTrack;
 }
 
-/**
- * Today's date in earlier years, newest first, at most `limit` of them: each day that has plays,
- * with its listening time and the song played longest. 29 February is only found in leap years.
- */
-export function onThisDay(ds: Dataset, now = Date.now(), limit = 5): PastDay[] {
+const MAX_PAST_DAYS = 5;
+
+/** Today's date in the earlier years that have plays on it, newest first. */
+export function onThisDay(ds: Dataset, now = Date.now()): PastDay[] {
 	if (!ds.ts.length) return [];
 	const today = new Date(now);
 	const month = today.getMonth();
 	const date = today.getDate();
 	const first = new Date(ds.ts[0]).getFullYear();
 	const out: PastDay[] = [];
-	for (let year = today.getFullYear() - 1; year >= first && out.length < limit; year--) {
+	for (let year = today.getFullYear() - 1; year >= first && out.length < MAX_PAST_DAYS; year--) {
 		const start = new Date(year, month, date);
-		// No 29 February that year: the Date rolled over into March.
+		// 29 February rolls over into March in other years.
 		if (start.getMonth() !== month) continue;
 		const day = totals(ds, start.getTime(), new Date(year, month, date + 1).getTime());
 		if (day.topTrack) out.push({ year, date: start.getTime(), ms: day.ms, streams: day.streams, top: day.topTrack });

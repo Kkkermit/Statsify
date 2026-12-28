@@ -1,7 +1,7 @@
 import { announce, toast } from "../lib/notify";
 import { MAX_PINS, useShelf, type Folder, type PlaylistLike } from "./shelf";
 
-/** Pin or unpin, and say what happened (including when the sidebar is already full). */
+/** Pins or unpins, and says so, or that the sidebar is full. */
 export function usePinToggle() {
 	const shelf = useShelf();
 	return (pin: { kind: "playlist"; playlist: PlaylistLike } | { kind: "folder"; folder: Folder }) => {

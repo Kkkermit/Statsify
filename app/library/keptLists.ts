@@ -1,18 +1,11 @@
-/**
- * The playlists kept on this device (`cache.ts`), loaded the first time they're used: no page needs
- * them to start. Best-effort like the cache itself: if its code can't be fetched (a stale page
- * after an update, offline), lists load from Spotify as they would without it.
- */
+/** `cache.ts`, fetched the first time it's used. If it can't be, lists load from Spotify as they would without it. */
 import { once } from "../routes";
 import type * as Cache from "./cache";
 
-/** The cache's IndexedDB database, named here so that seeing whether it exists needs none of the cache's code. */
+/** The cache's IndexedDB database, named here so that looking for it needs none of the cache's code. */
 export const LIBRARY_DB = "ss.library";
 
-/**
- * One promise for every caller, so calls reach the cache in the order they were made: a write
- * queued before a read (a song added, then the playlist read again) stays ahead of it.
- */
+/** One promise for every caller, so calls reach the cache in the order they were made. */
 const load = once(() => import("./cache"));
 
 export const readList: typeof Cache.readList = (account, list) =>
@@ -39,16 +32,13 @@ export const forgetList = ignoring((cache, account: string, list: Cache.ListId) 
 export const keepOnlyAccount = ignoring((cache, account: string) => cache.keepOnlyAccount(account));
 export const clearLibraryCache = ignoring((cache) => cache.clearLibraryCache());
 
-/**
- * `clearLibraryCache` where there's anything to clear. Signed out or in the demo there usually
- * isn't, and it would load the cache's code at start-up to make a database and empty it.
- */
+/** Signed out or in the demo there's usually nothing to clear, and `clearLibraryCache` would fetch the cache's code. */
 export async function clearLibraryCacheIfAny(): Promise<void> {
 	let databases: IDBDatabaseInfo[] | undefined;
 	try {
 		databases = await globalThis.indexedDB?.databases?.();
 	} catch {
-		// Can't list them (an older browser, storage blocked): clear, as when there's one.
+		// They can't be listed (an older browser, storage blocked): cleared as if there were one.
 	}
 	if (databases && !databases.some((d) => d.name === LIBRARY_DB)) return;
 	return clearLibraryCache();

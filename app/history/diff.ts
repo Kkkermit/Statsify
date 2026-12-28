@@ -1,7 +1,4 @@
-/**
- * What changed between two versions of a dataset, as play rows, so the desktop database can
- * save a sync of a few new plays without rewriting a 300k-play history.
- */
+/** What changed between two versions of a history, so the desktop database can save a few new plays without rewriting it. */
 import type { Dataset } from "./dataset";
 
 /** [endedAt, msPlayed, name, artist, album, uri, flags, platform, country, image, durationMs] */
@@ -30,15 +27,12 @@ export function allRows(ds: Dataset, from = 0, to = ds.ts.length): PlayRow[] {
 	return out;
 }
 
-/** Song identity, matching the database's unique key (uri, name, artist, album). */
+/** As the database's unique key has it. */
 function trackKeys(ds: Dataset): string[] {
 	return ds.tracks.map((t) => `${t.u ?? ""}\u0001${t.n}\u0001${ds.artists[t.a] ?? ""}\u0001${ds.albums[t.al] ?? ""}`);
 }
 
-/**
- * Plays to delete from `prev` and insert from `next`. Both are sorted by time, so this is a
- * single linear walk; plays sharing a timestamp are matched as a multiset.
- */
+/** One walk through both, as they are sorted by time. Plays that ended at the same time are matched as a multiset. */
 export function diffDatasets(prev: Dataset, next: Dataset): { insert: PlayRow[]; delete: PlayRow[] } {
 	const pk = trackKeys(prev);
 	const nk = trackKeys(next);

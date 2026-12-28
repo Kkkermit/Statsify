@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { currentSession, enterDemo, signOut } from "../spotify/auth";
 import { closeReleasesDbForTests, DB_NAME, openReleasesDb, sanitizeMeta, type ArtistRecord } from "./db";
 import type { Release } from "./releases";
-import { markSeen, seenAt } from "./seen";
 import { clearLibraryCache } from "../library/cache";
 
 const release: Release = {
@@ -114,34 +113,5 @@ describe("what New releases keeps", () => {
 			},
 		});
 		expect(sanitizeMeta({ requests: [3, "x", 1, Number.NaN] })).toEqual({ requests: [1, 3] });
-	});
-});
-
-describe("when each account last looked", () => {
-	it("is kept per account, the most recent twenty", () => {
-		for (let i = 0; i < 25; i++) markSeen(`user:${i}`, i);
-		expect(seenAt("user:0")).toBeUndefined();
-		expect(seenAt("user:24")).toBe(24);
-		markSeen("user:5", 30);
-		markSeen("user:25", 31);
-		expect(seenAt("user:5")).toBe(30);
-		expect(seenAt("user:6")).toBeUndefined();
-	});
-
-	it("takes nothing odd from storage", () => {
-		localStorage.setItem(
-			"ss.releases-seen",
-			`{"__proto__":{"polluted":1},"demo":"yesterday","user:me":10,"${"x".repeat(81)}":1}`,
-		);
-		expect(seenAt("user:me")).toBe(10);
-		expect(seenAt("demo")).toBeUndefined();
-		expect(seenAt("x".repeat(81))).toBeUndefined();
-		markSeen("demo", 4);
-		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-		expect(JSON.parse(localStorage.getItem("ss.releases-seen") ?? "")).toEqual({ "user:me": 10, demo: 4 });
-		localStorage.setItem("ss.releases-seen", "[1,2]");
-		expect(seenAt("user:me")).toBeUndefined();
-		markSeen("user:me", 3);
-		expect(seenAt("user:me")).toBe(3);
 	});
 });

@@ -11,11 +11,10 @@ vi.mock("../spotify/endpoints", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { useAuth } = await import("../spotify/auth");
-const { resetArtSession, useArt, useArtistGenres, useKnownIds, useLinkNames } = await import("./art");
+const { resetArtSession, trackIdOf, useArt, useArtistGenres, useKnownIds, useLinkNames } = await import("./art");
 
 const TRACK = "4uLU6hMCjMI75M1A2tKUQC";
 
-/** What another program, an older version or a hand edit could have left in `ss.art`. */
 function seedCache(value: unknown) {
 	localStorage.setItem("ss.art", typeof value === "string" ? value : JSON.stringify(value));
 	resetArtSession();
@@ -31,6 +30,15 @@ beforeEach(() => {
 afterEach(() => {
 	useAuth.setState({ status: "signed-out", tokens: null });
 	resetArtSession();
+});
+
+describe("trackIdOf", () => {
+	it("takes track ids only from track links", () => {
+		expect(trackIdOf("spotify:track:4uLU6hMCjMI75M1A2tKUQC")).toBe("4uLU6hMCjMI75M1A2tKUQC");
+		expect(trackIdOf("spotify:episode:4uLU6hMCjMI75M1A2tKUQC")).toBeNull();
+		expect(trackIdOf("spotify:track:../../me")).toBeNull();
+		expect(trackIdOf(null)).toBeNull();
+	});
 });
 
 describe("the saved picture cache", () => {
@@ -89,7 +97,6 @@ describe("the saved picture cache", () => {
 		seedCache({ v: 1, tracks: { [TRACK]: { img: ["https://i.scdn.co/image/good"], artists: [], at: Date.now() } }, artists: {}, names: {} });
 		const { result } = renderHook(() => useArt({ kind: "track", uri: `spotify:track:${TRACK}` }));
 		expect(result.current?.map((i) => i.url)).toEqual(["https://i.scdn.co/image/good"]);
-		// The demo keeps no pictures: what this sign-in kept isn't the demo's.
 		act(() => useAuth.setState({ status: "demo" }));
 		expect(result.current).toBeUndefined();
 	});
@@ -183,7 +190,7 @@ describe("lookups waiting their turn", () => {
 	const ids = ["1111111111111111111111", "2222222222222222222222", "3333333333333333333333", "4444444444444444444444"];
 	const row = (id: string) => renderHook(() => useArt({ kind: "track", uri: `spotify:track:${id}` }));
 
-	/** Four rows on screen: three lookups out (answered with `answer`), the fourth waiting. */
+	/** Four rows on screen: three lookups out, the fourth waiting. */
 	async function fourRows() {
 		const answers: (() => void)[] = [];
 		vi.mocked(api.getTrack).mockImplementation(() => new Promise<null>((resolve) => answers.push(() => resolve(null))));
@@ -192,7 +199,7 @@ describe("lookups waiting their turn", () => {
 		return { rows, answer: () => answers.forEach((a) => a()) };
 	}
 
-	/** Another account signs in (in another tab), and the last one's rows go. */
+	/** Another account signs in, and the last one's rows go. */
 	async function switchAccounts(rows: { unmount: () => void }[]) {
 		const { followStoredSession } = await import("../spotify/auth");
 		for (const r of rows) r.unmount();
@@ -212,7 +219,6 @@ describe("lookups waiting their turn", () => {
 		const { rows } = await fourRows();
 		await switchAccounts(rows);
 		resetArtSession();
-		// The last session's three lookups are still out; the next session's row asks at once.
 		row(ids[3]);
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
 		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3]);
@@ -225,13 +231,11 @@ describe("lookups waiting their turn", () => {
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(3));
 		await switchAccounts(rows);
 		resetArtSession();
-		// The next session's row for a picture the last session is still waiting for.
 		const next = row(ids[0]);
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
 		const old = { album: { images: [{ url: "https://i.scdn.co/image/old", width: 640, height: 640 }] }, artists: [] };
 		answers[0](old as unknown as Track);
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		// Its own answer is still to come: the last session's says nothing about this one.
 		expect(next.result.current).toBeUndefined();
 		answers[3]({ ...old, album: { images: [{ url: "https://i.scdn.co/image/new", width: 640, height: 640 }] } } as unknown as Track);
 		await waitFor(() => expect(next.result.current?.[0]?.url).toBe("https://i.scdn.co/image/new"));
