@@ -15,6 +15,8 @@ through it.
    http://127.0.0.1:43821/callback
    ```
 
+   If you host the web version yourself, it's `https://<your-domain>/callback`.
+
 3. Tick **Web API** and **Web Playback SDK**, and save.
 4. Under **User Management**, add the email address of each Spotify account that will use Statsify
    (up to five).

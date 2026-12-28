@@ -126,10 +126,10 @@ its window; next time it will start hidden. Also check you're online.
 
 ### "No active Spotify device", or Play does nothing
 
-Starting Spotify in the background is off, or this isn't the desktop app. Open Spotify, or use the
-devices button in the player bar to pick a phone or speaker. **Settings → Stats & playback → Start
-Spotify in the background** turns it back on: see
-[how that works](playing.md#spotify-starts-hidden-on-its-own).
+Statsify is a remote, and the music plays in a Spotify app. Starting Spotify in the background is off,
+or this isn't the desktop app. Open Spotify, or use the devices button in the player bar to pick a
+phone or speaker. **Settings → Stats & playback → Start Spotify in the background** turns it back on:
+see [how that works](playing.md#spotify-starts-hidden-on-its-own).
 
 ### "Playback control needs Spotify Premium"
 

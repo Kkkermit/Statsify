@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{{title}}</title>
+		<meta name="description" content="{{description}}" />
+		<meta property="og:type" content="article" />
+		<meta property="og:title" content="{{title}}" />
+		<meta property="og:description" content="{{description}}" />
+		{{{head}}}
+		<script type="module" src="../doc.ts"></script>
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+
+		{{{icons}}}
+
+		{{{header}}}
+
+		<div class="wrap docs">
+			<!-- Closed on a phone, and always shown beside the page where there's room (styles.css, doc.ts). -->
+			<details class="docs-menu" data-docs-menu>
+				<summary>
+					All pages
+					<svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+				</summary>
+				<nav aria-label="Documentation">{{{menu}}}</nav>
+			</details>
+
+			<main id="main" tabindex="-1">
+				<article class="prose">{{{article}}}</article>
+				<nav class="pager" aria-label="Previous and next">{{{pager}}}</nav>
+				<p class="docs-source">
+					Something wrong or missing here? <a href="{{source}}">See this page on GitHub</a>, or
+					<a href="https://github.com/Kkkermit/Statsify/issues/new/choose">open an issue</a>.
+				</p>
+			</main>
+		</div>
+
+		{{{footer}}}
+
+		<p class="visually-hidden" role="status" aria-live="polite" data-announcer></p>
+	</body>
+</html>

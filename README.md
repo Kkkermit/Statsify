@@ -86,7 +86,7 @@ The web app on that address needs `http://127.0.0.1:5173/callback` as a redirect
 ## Documentation
 
 [The whole list](docs/README.md), also on
-[Statsify's website](https://kkkermit.github.io/Statsify/docs/index.html).
+[Statsify's website](https://kkkermit.github.io/Statsify/docs/).
 
 | For using Statsify | What's in it |
 | --- | --- |

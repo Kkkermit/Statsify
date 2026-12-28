@@ -40,7 +40,7 @@ includes. The installers add it on Windows 10 if it's missing.
 ## macOS
 
 1. Open the `.dmg` and drag Statsify to Applications.
-2. Open Statsify once. macOS says it can't check the app.
+2. Open Statsify once. macOS says it can't check the app: choose **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 14
    and earlier, Control-click the app → **Open** also works.
 

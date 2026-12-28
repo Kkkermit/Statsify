@@ -1,5 +1,6 @@
 import releases from "virtual:releases";
-import "./styles.css";
+import { el, icon, link, setupPage } from "./page";
+import type { SearchEntry } from "./pages";
 import {
 	checksumsUrl,
 	codeSpans,
@@ -18,41 +19,6 @@ import {
 } from "./releases";
 
 const SYSTEM_NAMES: Record<Platform, string> = { windows: "Windows", macos: "macOS", linux: "Linux", web: "the web" };
-
-function el<K extends keyof HTMLElementTagNameMap>(
-	tag: K,
-	className = "",
-	...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	node.append(...children);
-	return node;
-}
-
-function link(text: string, href: string, className = ""): HTMLAnchorElement {
-	const a = el("a", className, text);
-	a.href = href;
-	return a;
-}
-
-function icon(name: string, className = "icon"): SVGSVGElement {
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("class", className);
-	svg.setAttribute("aria-hidden", "true");
-	const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-	use.setAttribute("href", `#i-${name}`);
-	svg.append(use);
-	return svg;
-}
-
-const announcer = document.querySelector<HTMLElement>("[data-announcer]");
-function announce(message: string): void {
-	if (!announcer) return;
-	// Emptied first, so the same message twice is read out twice.
-	announcer.textContent = "";
-	setTimeout(() => (announcer.textContent = message), 50);
-}
 
 function currentSystem(): System {
 	const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
@@ -165,63 +131,6 @@ function showChangelog(): void {
 		?.replaceChildren(...releases.map((r, i) => releaseCard(r, i === 0, r === latest)));
 }
 
-/* Header and menu */
-
-function setupHeader(): void {
-	const header = document.querySelector<HTMLElement>("[data-header]");
-	const button = document.querySelector<HTMLButtonElement>("[data-menu-button]");
-	const nav = document.querySelector<HTMLElement>("[data-nav]");
-	if (!header || !button || !nav) return;
-
-	const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
-	onScroll();
-	window.addEventListener("scroll", onScroll, { passive: true });
-
-	const isOpen = () => header.classList.contains("is-open");
-	const setOpen = (open: boolean, returnFocus = false) => {
-		header.classList.toggle("is-open", open);
-		button.setAttribute("aria-expanded", String(open));
-		if (!open && returnFocus) button.focus();
-	};
-	button.addEventListener("click", () => setOpen(!isOpen()));
-	nav.addEventListener("click", (event) => {
-		if ((event.target as Element).closest("a")) setOpen(false);
-	});
-	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && isOpen()) setOpen(false, true);
-	});
-	document.addEventListener("click", (event) => {
-		if (isOpen() && !header.contains(event.target as Node)) setOpen(false);
-	});
-	// Tabbing out of the menu closes it, so it never covers what comes next.
-	header.addEventListener("focusout", (event) => {
-		if (isOpen() && !header.contains(event.relatedTarget as Node | null)) setOpen(false);
-	});
-	matchMedia("(min-width: 64rem)").addEventListener("change", () => setOpen(false));
-
-	// The section being read is marked in the navigation.
-	const links = new Map([...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].map((a) => [a.hash.slice(1), a]));
-	const visible = new Set<string>();
-	const spy = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) {
-				if (entry.isIntersecting) visible.add(entry.target.id);
-				else visible.delete(entry.target.id);
-			}
-			const current = [...links.keys()].find((id) => visible.has(id));
-			for (const [id, a] of links) {
-				if (id === current) a.setAttribute("aria-current", "location");
-				else a.removeAttribute("aria-current");
-			}
-		},
-		{ rootMargin: "-35% 0px -60% 0px" },
-	);
-	for (const id of links.keys()) {
-		const section = document.getElementById(id);
-		if (section) spy.observe(section);
-	}
-}
-
 /* Install tabs */
 
 function setupTabs(system: System): void {
@@ -258,49 +167,49 @@ function setupTabs(system: System): void {
 	}
 }
 
-/* Copy buttons */
+/* Search through troubleshooting, the FAQ and the documentation */
 
-function setupCopy(): void {
-	if (!navigator.clipboard) return;
-	for (const block of document.querySelectorAll<HTMLElement>(".code")) {
-		const text = block.querySelector("code")?.textContent ?? "";
-		const name = text.startsWith("http") ? "Copy address" : "Copy command";
-		const label = el("span", "", "Copy");
-		const button = el("button", "copy", icon("copy"), label);
-		button.type = "button";
-		button.setAttribute("aria-label", name);
-		const show = (done: boolean) => {
-			button.classList.toggle("is-done", done);
-			button.replaceChildren(icon(done ? "check" : "copy"), label);
-			label.textContent = done ? "Copied" : "Copy";
-			button.setAttribute("aria-label", done ? "Copied" : name);
-		};
-		let timer = 0;
-		button.addEventListener("click", async () => {
-			try {
-				await navigator.clipboard.writeText(text);
-			} catch {
-				announce("Couldn't copy. Select the text and copy it yourself.");
-				return;
-			}
-			show(true);
-			announce("Copied");
-			clearTimeout(timer);
-			timer = window.setTimeout(() => show(false), 2000);
-		});
-		block.append(button);
-	}
+/** How many sections of the documentation a search lists. */
+const MOST_SECTIONS = 8;
+
+/** The sections with every word, those whose title or page has them first. */
+function searchDocs(entries: SearchEntry[], words: string[]): SearchEntry[] {
+	const has = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+	const rank = (e: SearchEntry) => (has(e.title) ? 0 : has(`${e.page} ${e.title}`) ? 1 : 2);
+	return entries
+		.filter((e) => has(`${e.page} ${e.title} ${e.text}`))
+		.map((entry) => ({ entry, rank: rank(entry) }))
+		.sort((a, b) => a.rank - b.rank)
+		.map(({ entry }) => entry);
 }
 
-/* Search through troubleshooting and the FAQ */
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function setupSearch(): void {
 	const box = document.querySelector<HTMLElement>("[data-search]");
 	const input = document.querySelector<HTMLInputElement>("[data-search-input]");
 	const status = document.querySelector<HTMLElement>("[data-search-status]");
 	const empty = document.querySelector<HTMLElement>("[data-search-empty]");
-	if (!box || !input || !status || !empty) return;
+	const pages = document.querySelector<HTMLElement>("[data-search-pages]");
+	const list = pages?.querySelector("ul");
+	if (!box || !input || !status || !empty || !pages || !list) return;
 	box.hidden = false;
+
+	// The documentation's text is fetched the first time someone searches. Without it (offline, say)
+	// the answers on this page are still found.
+	let entries: SearchEntry[] = [];
+	let asked = false;
+	const loadDocs = async () => {
+		if (asked) return;
+		asked = true;
+		try {
+			entries = (await import("virtual:docs-search")).default;
+			run();
+		} catch {
+			asked = false;
+		}
+	};
+	input.addEventListener("focus", () => void loadDocs());
 
 	const items = [...document.querySelectorAll<HTMLDetailsElement>("#troubleshooting .qa, #faq .qa")].map((item) => ({
 		item,
@@ -318,8 +227,21 @@ function setupSearch(): void {
 		for (const group of groups) group.hidden = !group.querySelector(".qa:not([hidden])");
 		for (const item of opened) item.open = false;
 		opened.clear();
-		empty.hidden = !words.length || matches.length > 0;
-		status.textContent = !words.length ? "" : matches.length === 1 ? "1 answer" : `${matches.length} answers`;
+		const found = words.length ? searchDocs(entries, words) : [];
+		pages.hidden = !found.length;
+		list.replaceChildren(
+			...found.slice(0, MOST_SECTIONS).map((e) => {
+				const item = el("li", "", link(e.title, e.href));
+				if (e.page !== e.title) item.append(" ", el("span", "search-page", e.page));
+				return item;
+			}),
+		);
+		const rest = found.length - MOST_SECTIONS;
+		if (rest > 0) list.append(el("li", "", `And ${rest} more. Another word narrows it down.`));
+		empty.hidden = !words.length || matches.length + found.length > 0;
+		const answers = count(matches.length, "answer", "answers");
+		const more = found.length ? `, and ${count(found.length, "section", "sections")} in the documentation` : "";
+		status.textContent = words.length ? answers + more : "";
 		// A few matches open by themselves, so the answer is right there.
 		if (words.length && matches.length <= 3) {
 			for (const { item } of matches) {
@@ -331,6 +253,7 @@ function setupSearch(): void {
 	};
 	let timer = 0;
 	input.addEventListener("input", () => {
+		void loadDocs();
 		clearTimeout(timer);
 		timer = window.setTimeout(run, 120);
 	});
@@ -354,9 +277,8 @@ function setupCoffee(): void {
 }
 
 const system = currentSystem();
-setupHeader();
+setupPage();
 setupTabs(system);
-setupCopy();
 setupSearch();
 setupCoffee();
 showDownloads(latestRelease(releases), system);
