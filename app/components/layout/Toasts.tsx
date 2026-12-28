@@ -10,21 +10,19 @@ export function Toasts() {
 	const toasts = useToasts((s) => s.toasts);
 	const dismiss = useToasts((s) => s.dismiss);
 	const hold = useToasts((s) => s.hold);
-	// While a dialog is open the toasts show inside it: anywhere else they would be under it, and
-	// inert, so neither seen nor read out ("Copied" in the developer log, say).
+	// Under an open dialog the toasts would be inert: neither seen nor read out. They show inside it.
 	const dialog = useTopDialog();
-	// Moving the stack in or out of a dialog draws it anew: the toasts already showing don't come in again.
+	// Moving into or out of a dialog draws the stack anew: toasts already showing don't come in again.
 	const [last, setLast] = useState({ toasts, dialog, shown: [] as number[] });
 	if (last.toasts !== toasts || last.dialog !== dialog) setLast({ toasts, dialog, shown: last.dialog === dialog ? last.shown : last.toasts.map((t) => t.id) });
 	const stackRef = useRef<HTMLDivElement>(null);
 	const focusInside = () => Boolean(stackRef.current?.contains(document.activeElement));
-	// A toast removed under the pointer sends no pointerleave: let go unless focus is still in
-	// one. Moving over a toast takes hold again.
+	// A toast removed under the pointer sends no pointerleave: let go, unless focus is still in one.
 	useEffect(() => {
 		hold(focusInside());
 	}, [toasts.length, hold]);
-	// Toasts sit over the top bar's buttons. Esc clears them without moving focus, so a control
-	// they cover can always be seen (WCAG 2.4.11), unless Esc is closing a menu or dialog.
+	// Toasts cover the top bar's buttons. Esc clears them without moving focus, so a control under them can be seen
+	// (WCAG 2.4.11), unless a menu or dialog takes it.
 	useEffect(() => {
 		if (!toasts.length) return;
 		const onKey = (e: KeyboardEvent) => {
@@ -36,10 +34,7 @@ export function Toasts() {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [toasts.length, dismiss]);
 
-	/**
-	 * Close a toast from its own button; keyboard focus goes to the next toast, or to what the toasts
-	 * are over: a dialog, the full-screen player (the page behind it can't take focus) or the page.
-	 */
+	/** Focus goes to the next toast, or to what the toasts are over: a dialog, the full-screen player or the page. */
 	const close = (id: number) => {
 		if (stackRef.current?.querySelector(`[data-toast="${id}"]`)?.contains(document.activeElement)) {
 			const next = toasts.find((x) => x.id !== id);
@@ -51,8 +46,7 @@ export function Toasts() {
 	};
 
 	const stack = (
-		// One polite live region for the stack. The toasts inside carry no live role of their own:
-		// nested live regions get a toast (an error especially) read out twice.
+		// The only live region: with one of its own inside it, a toast would be read out twice.
 		<div
 			ref={stackRef}
 			aria-live="polite"
@@ -67,10 +61,9 @@ export function Toasts() {
 			onMouseDown={(e) => {
 				if (e.target === e.currentTarget) e.preventDefault();
 			}}
-			// Over an open dialog they rise from the bottom: at the top they'd cover its title and Close,
-			// which on a tablet or phone fill the top of the screen.
-			// A toast on its way out is inert, and presses go through it: the stack takes them meanwhile,
-			// or a double-click on Dismiss would press the top bar's button behind it.
+			// Over a dialog they rise from the bottom: at the top they'd cover its title and Close.
+			// A toast on its way out lets presses through, so the stack takes them: the second click of a
+			// double-click on Dismiss would press the top bar's button behind it.
 			className={cn(
 				"pointer-events-none fixed left-4 z-[80] flex flex-col items-center gap-2 has-[>[inert]]:pointer-events-auto sm:left-auto sm:items-end",
 				dialog ? "right-4 bottom-4" : "top-4 right-[calc(var(--queue-w)+1rem)]",
@@ -88,7 +81,7 @@ export function Toasts() {
 						)}
 						{...leaving}
 					>
-						{/* The icon and the close button sit centred on the title's line (20 px high). */}
+						{/* The icon and the close button are centred on the title's line (20 px high). */}
 						<span aria-hidden className="shrink-0">
 							{t.tone === "success" ? (
 								<CircleCheck className="size-5 text-accent-text" />
@@ -98,10 +91,9 @@ export function Toasts() {
 								<Info className="size-5 text-muted" />
 							)}
 						</span>
-						{/* Toasts quote names from Spotify, which can be one long word. */}
+						{/* A name from Spotify can be one long word. */}
 						<div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-							{/* Said again, its words are put back (a new key): the live region reads out
-							    additions only, and the same toast showing longer would say nothing. */}
+							{/* A new key when it's said again: the live region reads out additions only. */}
 							<div key={t.said ?? 0}>
 								<p className="text-sm font-semibold text-fg">
 									{t.tone === "error" ? <span className="sr-only">Error: </span> : null}
@@ -122,7 +114,6 @@ export function Toasts() {
 								</button>
 							) : null}
 						</div>
-						{/* In a dialog, Esc closes the dialog instead. */}
 						<button type="button" aria-label="Dismiss notification" data-tip="Dismiss" aria-keyshortcuts={dialog ? undefined : "Escape"} onClick={() => close(t.id)} className="-my-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg">
 							<X aria-hidden className="size-4" />
 						</button>

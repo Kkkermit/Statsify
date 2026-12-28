@@ -9,13 +9,12 @@ import { closeImmersive, openImmersive, setWindowFullscreen, toggleWindowFullscr
 import { toggleLyrics } from "../lyrics/useLyricsToggle";
 import { openShortcuts } from "./shortcutsStore";
 
-/** "g" then one of these keys goes to that page. */
+/** Pressed after "g". */
 const GO_TO: Record<string, string> = { o: "/", t: "/top", r: "/recent", i: "/insights", l: "/library", n: "/releases", s: "/settings" };
 const GO_WINDOW_MS = 1200;
-/** Controls that Space presses or toggles: on these it works the control, not play/pause. */
+/** On these, Space works the control rather than playing or pausing. */
 const SPACE_ACTIVATES = 'button, summary, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role^="menuitem"], [role="tab"], [role="option"]';
 
-/** Whether Space is play/pause here, rather than working the control in focus. */
 const spacePlays = (e: KeyboardEvent) => e.key === " " && !(e.target instanceof Element && e.target.closest(SPACE_ACTIVATES));
 
 function focusSearch(navigate: NavigateFunction): void {
@@ -24,10 +23,9 @@ function focusSearch(navigate: NavigateFunction): void {
 	else navigate("/search");
 }
 
-/** App-wide keyboard shortcuts (listed in the shortcuts dialog). None fire while typing, or in a dialog or menu. */
+/** Listed in ShortcutsDialog.tsx. None fire while typing, or in a dialog or menu. */
 export function useShortcuts(): void {
 	const navigate = useNavigate();
-	// Kept in a ref so re-renders (every playback poll) don't reset a pending "g" prefix.
 	const pendingGRef = useRef(0);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -35,9 +33,8 @@ export function useShortcuts(): void {
 			if (document.querySelector("dialog[open]") || (e.target instanceof Element && e.target.closest('[role="menu"]'))) return;
 			const p = usePlayer.getState();
 			const key = e.key;
-			// A held key repeats many times a second: act on the first press only, or holding Space,
-			// S or F would flip playback, shuffle or full screen back and forth (and flood Spotify with
-			// requests). A held Space still mustn't scroll the page.
+			// Holding Space, S or F would flip playback, shuffle or full screen back and forth, and flood Spotify
+			// with requests. A held Space still mustn't scroll the page.
 			if (e.repeat) {
 				if (spacePlays(e) && useSettings.getState().singleKeyShortcuts) e.preventDefault();
 				return;
@@ -59,18 +56,17 @@ export function useShortcuts(): void {
 				return;
 			}
 			if (key === "F11" && IS_DESKTOP) {
-				// Browsers handle F11 themselves; the desktop app does it here.
+				// Browsers handle F11 themselves.
 				e.preventDefault();
 				void toggleWindowFullscreen();
 				return;
 			}
 			if (key === "Escape" && IS_DESKTOP && !IS_MAC && useFullscreen.getState().windowFullscreen && !useFullscreen.getState().view) {
-				// Like a browser: Esc leaves full screen (the title bar is hidden until then). Not on a
-				// Mac, where full screen is the system's and apps leave Esc to what's on screen.
+				// Like a browser. Not on a Mac, where full screen is the system's.
 				void setWindowFullscreen(false);
 				return;
 			}
-			// Everything below is a single character key (WCAG 2.1.4): off when the user says so.
+			// The rest are single character keys, which can be turned off (WCAG 2.1.4).
 			if (!useSettings.getState().singleKeyShortcuts) return;
 			if (Date.now() - pendingGRef.current < GO_WINDOW_MS) {
 				const to = GO_TO[key.toLowerCase()];
@@ -89,7 +85,7 @@ export function useShortcuts(): void {
 				else void openImmersive();
 			} else if (key.toLowerCase() === "l" && !e.shiftKey) toggleLyrics(navigate, window.location.pathname);
 			else if (key.toLowerCase() === "q" && !e.shiftKey) {
-				// Under the full-screen player it would open unseen.
+				// It would open unseen under the full-screen player.
 				if (!useFullscreen.getState().view) toggleQueue();
 			} else if (key === "[") {
 				const s = useSettings.getState();

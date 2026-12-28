@@ -3,13 +3,12 @@ import { IS_MAC, onWindowCloseRequested, windowControl } from "../../lib/platfor
 import { useSettings } from "../../settings/store";
 import { leaveWindowFullscreen } from "../../visuals/fullscreen";
 
-/** A close is being carried out (out of full screen first, then hidden): more requests wait for it. */
+/** On its way out of full screen, to be hidden: more requests change nothing. */
 let hiding = false;
 
 /**
- * Whether a close request keeps the window, hiding it instead as "Keep running in the menu bar"
- * asks. A full-screen window leaves full screen first and hides once it is out: hidden in its own
- * Space, it would leave that Space behind, empty. Pressing again meanwhile changes nothing.
+ * Hides the window instead of closing it, as "Keep running in the menu bar" asks. It leaves full screen first:
+ * hidden in its own Space, it would leave that Space behind, empty.
  */
 function keepOpen(): boolean {
 	if (hiding) return true;
@@ -25,11 +24,8 @@ function keepOpen(): boolean {
 }
 
 /**
- * macOS: the window's own close button (the red traffic light, ⌘W) follows "Keep running in the
- * menu bar", as the title bar's Close does on Windows and Linux. On, the window hides and the app
- * keeps running (the Dock icon or the menu bar icon brings it back); off, the window closes, and
- * with its only window gone the app quits. Called in App, so it covers the landing and set-up
- * pages too.
+ * The red traffic light and ⌘W follow "Keep running in the menu bar", as the title bar's Close does on Windows
+ * and Linux. When the window does close, the app quits with it. Called in App, for the landing and set-up pages too.
  */
 export function useMacWindowClose(): void {
 	useEffect(() => {
