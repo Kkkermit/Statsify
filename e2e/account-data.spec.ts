@@ -110,6 +110,8 @@ test("a part goes once however it's clicked, and the page no longer says it was 
 	await page.keyboard.up("Enter");
 	await expect(page.getByText("Removed Saved library")).toHaveCount(1);
 	await expect(kept(page).getByRole("button", { name: "Remove Searches" })).toBeFocused();
+	// Any sooner, it would count as Enter pressed twice.
+	await page.waitForTimeout(600);
 	for (let i = 0; i < 3; i++) await page.keyboard.down("Enter");
 	await page.keyboard.up("Enter");
 	await expect(parts(page)).toHaveCount(6);
@@ -260,7 +262,8 @@ test("the whole of it with the keyboard alone", async ({ page }) => {
 	await expect(offer(page).getByRole("button", { name: "Keep 8 parts" })).toBeFocused();
 	await page.keyboard.press("Enter");
 	await expect(card(page, "Kept 8 parts of your export")).toBeFocused();
-	await kept(page).getByRole("button", { name: "Remove Playlists" }).focus();
+	const remove = kept(page).getByRole("button", { name: "Remove Playlists" });
+	while (!(await remove.evaluate((el) => el === document.activeElement))) await page.keyboard.press("Tab");
 	await page.keyboard.press("Enter");
 	await expect(kept(page).getByRole("button", { name: "Remove Searches" })).toBeFocused();
 });
