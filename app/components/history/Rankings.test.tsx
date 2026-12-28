@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { DatasetBuilder, emptyDataset } from "../../history/dataset";
 import { renderWithProviders } from "../testUtils";
@@ -33,5 +34,36 @@ describe("<Rankings />", () => {
 		await user.clear(filter);
 		await user.type(filter, "Smörgås");
 		expect(rows()).toEqual(["Smorgasbord"]);
+		await user.click(screen.getByRole("button", { name: "Clear filter" }));
+		expect(filter).toHaveValue("");
+		expect(filter).toHaveFocus();
+	});
+
+	it("stays opened out while its period moves on with the clock", async () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		for (let i = 0; i < 30; i++)
+			b.add({ ts: NOW - i * 3_600_000, ms: 200_000, track: `Song ${i}`, artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		const ds = b.finish();
+		const DAY = 86_400_000;
+		// The parent passes a new period every minute; the button stands in for the clock.
+		function Page() {
+			const [now, setNow] = useState(NOW);
+			return (
+				<>
+					<button type="button" onClick={() => setNow((n) => n + 60_000)}>
+						A minute
+					</button>
+					<Rankings ds={ds} range={{ from: now - 7 * DAY, to: now + 1 }} rangeLabel="Last week" now={now} />
+				</>
+			);
+		}
+		const user = userEvent.setup();
+		renderWithProviders(<Page />);
+		const rows = () => screen.getAllByRole("button", { name: /Show details$/ }).length;
+		const first = rows();
+		await user.click(screen.getByRole("button", { name: /^Show more/ }));
+		expect(rows()).toBeGreaterThan(first);
+		await user.click(screen.getByRole("button", { name: "A minute" }));
+		expect(rows()).toBeGreaterThan(first);
 	});
 });

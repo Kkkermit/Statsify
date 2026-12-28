@@ -385,6 +385,13 @@ opened (locked, damaged, from a newer version) the phase is `unavailable` and th
 `HistoryUnavailable` (why, and Try again), never the import nudge; a save the database refused
 says so ("Couldn't save new plays: …"), not that Spotify couldn't be reached.
 
+**Names, dates and figures lead somewhere**, the same way in every list. A row from the history opens
+the details sheet (`openEntity`), and so does a song's title in a list of Spotify's (`openTrackStats`),
+where its artists and album open their pages and its number plays it. A date leads to that day on
+Streams (`playsLink`), and a tile or record to what it names (`lead`, `ui/Lead.tsx`: the whole card
+presses its words, and a chevron tells it from one that only shows a figure). The sheet leads back to
+the music: play, queue, the pages and the days.
+
 **Charts** (`components/charts/`): `ChartFrame` is the card with the "Table" twin; `AreaChart`,
 `ColumnChart`, `BarList`, `SplitBar`, `Meter` and the heatmaps (`Heatmaps.tsx`) draw in the theme's
 chart and heat tokens. The area and column charts take focus and follow the arrow keys, and say

@@ -1,5 +1,6 @@
 import { CalendarDays } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router";
 import type { EntityRef } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
@@ -52,6 +53,16 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 	const range = preset.range;
 	const data = useMemo(() => historyInsights(ds, range, deferredRankBy, now), [ds, range, deferredRankBy, now]);
 
+	// A year's bar leads to this page again, above it: focus goes to the top as well, as on opening a page.
+	const { key } = useLocation();
+	const type = useNavigationType();
+	const shown = useRef(key);
+	useEffect(() => {
+		if (shown.current === key) return;
+		shown.current = key;
+		if (type === "PUSH") document.querySelector<HTMLElement>("[data-page-heading]")?.focus({ preventScroll: true });
+	}, [key, type]);
+
 	const hasSections = data.summary.plays > 0;
 	useEffect(() => onSections?.(hasSections), [onSections, hasSections]);
 
@@ -82,7 +93,7 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 			title: "Your top lists",
 			content: <TopListsSection data={data} periodLabel={preset.label} rankBy={rankBy} onRankBy={setRankBy} shownBy={deferredRankBy} open={open} />,
 		},
-		{ id: "records", title: "Records", content: <RecordsSection records={data.records} ds={ds} /> },
+		{ id: "records", title: "Records", content: <RecordsSection records={data.records} ds={ds} open={open} /> },
 		{ id: "habits", title: "Listening habits", content: <HabitsSection data={data} /> },
 		{ id: "discovery", title: "Discovery", content: <DiscoverySection points={data.discovery} /> },
 		{ id: "least-played", title: "Least played & forgotten", content: <LongTailSection periodLabel={preset.label} data={data} ds={ds} open={open} /> },

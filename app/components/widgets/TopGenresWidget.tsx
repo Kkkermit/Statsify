@@ -6,7 +6,7 @@ import { useTopArtists } from "../../spotify/queries";
 import { BarList } from "../charts/Charts";
 import { EmptyState, ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
-import { PERIOD } from "./period";
+import { genreLink, PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
 export function TopGenresWidget({ widget, options }: WidgetProps) {
@@ -43,6 +43,7 @@ export function TopGenresWidget({ widget, options }: WidgetProps) {
 							value: g.weight,
 							display: formatPercent(g.weight),
 							sublabel: `${g.count} of your top artists`,
+							href: genreLink(range, g.name),
 						}))}
 					/>
 				)}

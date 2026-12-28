@@ -2,9 +2,11 @@ import { Compass, Music2, Sparkles, TrendingDown, TrendingUp } from "lucide-reac
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
 import { popularityExtremes, tasteShift } from "../../analytics/topLists";
+import { usePlayer } from "../../player/store";
 import { useTopArtists, useTopTracks } from "../../spotify/queries";
 import type { Track } from "../../spotify/types";
 import { Artwork } from "../media/Artwork";
+import { TrackList } from "../media/TrackList";
 import { ChartFrameSkeleton } from "../charts/ChartFrame";
 import { EmptyState, ErrorState, Notice } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
@@ -35,23 +37,24 @@ function ShiftCard({
 	empty: string;
 	meta?: (t: Track) => string;
 }) {
+	const playTracks = usePlayer((s) => s.playTracks);
+	const shown = tracks.slice(0, 6);
 	return (
 		<div className="card p-5 sm:p-6">
 			<CardHeading icon={icon}>{title}</CardHeading>
 			<p className="mt-1 text-sm text-muted">{description}</p>
 			{tracks.length ? (
-				<ul className="mt-4 space-y-1">
-					{tracks.slice(0, 6).map((t) => (
-						<li key={t.id} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-surface-2">
-							<Artwork images={t.album.images} size={40} className="size-10" />
-							<div className="min-w-0 flex-1">
-								<p className="truncate text-sm font-semibold">{t.name}</p>
-								<p className="truncate text-xs text-muted">{t.artists.map((a) => a.name).join(", ")}</p>
-							</div>
-							{meta ? <span className="shrink-0 text-xs text-muted tabular-nums">{meta(t)}</span> : null}
-						</li>
-					))}
-				</ul>
+				// The rows' own padding lines them up with the card's title.
+				<div className="-mx-2 mt-3">
+					<TrackList
+						label={title}
+						tracks={shown}
+						showAlbum={false}
+						showDuration={false}
+						onPlay={(t) => void playTracks(shown, t)}
+						extra={meta}
+					/>
+				</div>
 			) : (
 				<p className="mt-4 text-sm text-muted">{empty}</p>
 			)}

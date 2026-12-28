@@ -6,6 +6,8 @@ import { formatCompact, formatListening, WEEKDAYS_SHORT } from "../../lib/format
 import { useNow } from "../../lib/hooks";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart, StatTile, StatTileSkeleton } from "../charts/Charts";
+import { openEntity } from "../history/sheetStore";
+import { playsLink } from "../history/playsLink";
 import { Section } from "../ui/Layout";
 import { HistoryGate } from "./HistoryGate";
 import type { WidgetProps } from "./registry";
@@ -40,12 +42,19 @@ function Week() {
 					icon={<Music2 />}
 					value={formatCompact(week.streams)}
 					delta={versus(week.streams, week.previous.streams)}
+					lead={week.streams ? { to: playsLink(week.from, clock), hint: "every play this week" } : null}
 				/>
 				<StatTile
 					label="Top artist"
 					icon={<Mic2 />}
 					value={week.topArtist?.name ?? "–"}
 					sub={week.topArtist ? formatListening(week.topArtist.ms) : "Nothing played yet"}
+					lead={
+						week.topArtist && {
+							onSelect: () => openEntity({ ref: { kind: "artist", artist: dataset!.artists.indexOf(week.topArtist!.name) } }),
+							hint: "your stats",
+						}
+					}
 				/>
 			</div>
 			<ChartFrame
