@@ -245,6 +245,8 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 								"No listening at this hour"
 							)}
 						</>
+					) : !stats.total ? (
+						"No listening in this period"
 					) : (
 						<>
 							Busiest hour:{" "}
@@ -272,7 +274,7 @@ function colourBounds(values: Float64Array): number[] {
 	const nonZero = Array.from(values)
 		.filter((v) => v > 0)
 		.sort((a, b) => a - b);
-	if (!nonZero.length) return [1, 1, 1, 1];
+	if (!nonZero.length) return [5, 10, 15, 20].map((minutes) => minutes * 60_000);
 	const q = (p: number) => nonZero[Math.min(nonZero.length - 1, Math.floor(p * nonZero.length))];
 	// Rounded so the key reads cleanly.
 	const round = (v: number) => {
