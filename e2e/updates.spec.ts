@@ -52,8 +52,9 @@ test("a new version is offered once, then downloaded, installed and started [all
 	expect(await asked("update_check")).toBe(0);
 	await firstCheck(page);
 	await expect(page.getByText("Statsify 1.7.0 is out")).toBeVisible();
-	await expect(link(page)).toBeVisible();
-	await page.getByRole("button", { name: "See what's new" }).click();
+	// By the link rather than the toast, which goes too.
+	await link(page).click();
+	await expect(page.getByRole("button", { name: "See what's new" })).toHaveCount(0);
 
 	await expect(page.getByRole("heading", { level: 1, name: "Statsify 1.7.0 is out" })).toBeVisible();
 	await expect(page.getByText("You have 1.0.0. This one was released January 12, 2027.")).toBeVisible();
