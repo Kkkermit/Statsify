@@ -5,10 +5,7 @@ import { IS_DESKTOP } from "../../lib/platform";
 import { dialogs } from "../../routes";
 import { openDevTools } from "./devtools";
 
-/**
- * The developer log's keys, and its panel once someone opens it: Ctrl + Shift + L anywhere
- * toggles the log, F12 opens the desktop app's developer tools.
- */
+/** The developer log's keys anywhere in the app, and its panel once someone opens it. */
 export function DevlogLayer() {
 	const open = useDevlogUI((s) => s.open);
 	const panel = useOnDemand(dialogs.devlog, open, () => {

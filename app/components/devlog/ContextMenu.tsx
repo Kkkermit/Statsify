@@ -1,8 +1,7 @@
 import { ArrowLeft, ArrowRight, Bug, ClipboardCopy, Keyboard, RotateCw, SquareTerminal } from "lucide-react";
-import { copyText } from "../../lib/clipboard";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "../../lib/cn";
+import { copyText } from "../../lib/clipboard";
 import { devlog, openDevlog } from "../../lib/devlog";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { useSettings } from "../../settings/store";
@@ -18,7 +17,7 @@ interface Item {
 	separatorBefore?: boolean;
 }
 
-/** Where the browser's own menu stays: text fields (cut, paste, spelling). */
+/** Text fields keep the browser's menu, for cut, paste and spelling. */
 function wantsNativeMenu(target: EventTarget | null): boolean {
 	return target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
 }
@@ -27,17 +26,13 @@ function refocus(el: HTMLElement | null): void {
 	if (el?.isConnected) el.focus({ preventScroll: true });
 }
 
-/**
- * The app's right-click menu: copy, back/forward, reload, and the developer log and tools.
- * Shift + right-click (and right-clicking in a text field) shows the normal menu instead.
- */
+/** The app's right-click menu. Shift + right-click, and text fields, show the browser's own instead. */
 export function ContextMenu() {
 	const [menu, setMenu] = useState<{ x: number; y: number; items: Item[] } | null>(null);
-	// Over a modal dialog the menu is drawn inside it: anywhere else it would be under the dialog
-	// and inert, so a right-click there would show nothing at all.
+	// Drawn inside an open modal dialog: the rest of the page is inert.
 	const dialog = useTopDialog();
 	const boxRef = useRef<HTMLDivElement>(null);
-	// Where focus was before the menu took it; it goes back there unless the user clicked away.
+	// Where focus goes back to as the menu closes, unless the user clicked away.
 	const returnTo = useRef<HTMLElement | null>(null);
 	const closeAndRestore = () => {
 		setMenu(null);
@@ -55,14 +50,13 @@ export function ContextMenu() {
 				...(selection.trim()
 					? [{ label: "Copy", icon: <ClipboardCopy />, keys: IS_MAC ? "⌘C" : "Ctrl C", run: () => void copyText(selection, "Copied") }]
 					: []),
-				// The Mac's WebView has no keys for going back, forward or reloading (Safari's are its
-				// own menus), so none are shown there; ⌘ takes Ctrl's place in the rest.
+				// The Mac's WebView has no keys for back, forward and reload.
 				{ label: "Back", icon: <ArrowLeft />, keys: IS_MAC ? undefined : "Alt ←", run: () => history.back(), separatorBefore: Boolean(selection.trim()) },
 				{ label: "Forward", icon: <ArrowRight />, keys: IS_MAC ? undefined : "Alt →", run: () => history.forward() },
 				{ label: "Reload", icon: <RotateCw />, keys: IS_MAC ? undefined : "Ctrl R", run: () => location.reload() },
 				{ label: "Developer log", icon: <Bug />, keys: IS_MAC ? "⇧⌘L" : "Ctrl Shift L", run: () => openDevlog(), separatorBefore: true },
 				{ label: "Developer tools", icon: <SquareTerminal />, keys: IS_DESKTOP ? "F12" : undefined, run: openDevTools },
-				// They are for the app shell, and so is their list: not for the landing or set-up page.
+				// The shortcuts belong to the app shell: the landing and set-up pages have none.
 				...(document.querySelector("[data-shell]")
 					? [{ label: "Keyboard shortcuts", icon: <Keyboard />, keys: useSettings.getState().singleKeyShortcuts ? "?" : undefined, run: openShortcuts }]
 					: []),
@@ -86,9 +80,7 @@ export function ContextMenu() {
 				refocus(returnTo.current);
 			}
 		};
-		// Browsers deliver scroll events with the next frame, so one arriving in the menu's first
-		// frame is from scrolling done before it opened (a right-click on something just scrolled
-		// into view): only later ones close it.
+		// Scroll events come with the next frame: one in the menu's first frame is from scrolling done before it opened.
 		let settled = false;
 		const frame = requestAnimationFrame(() => {
 			settled = true;
@@ -111,8 +103,7 @@ export function ContextMenu() {
 		};
 	}, [menu]);
 
-	// Keep it on screen, then put focus on the first item for keyboard use. Its layout size, not
-	// its box on screen: it pops in from a little smaller, which would leave it short of the edge.
+	// Kept on screen by its layout size: it pops in from a little smaller, so its box on screen would fall short.
 	useLayoutEffect(() => {
 		const box = boxRef.current;
 		if (!menu || !box) return;
@@ -121,8 +112,7 @@ export function ContextMenu() {
 		box.style.left = `${Math.max(4, Math.min(menu.x, innerWidth - width - 4))}px`;
 		box.style.top = `${Math.max(4, Math.min(menu.y, innerHeight - height - 4))}px`;
 		box.style.visibility = "visible";
-		// Without scrolling: over a dialog that is still popping in, the browser would scroll the
-		// dialog to reveal the menu, and any scroll closes it.
+		// Without scrolling: the browser would scroll a dialog to reveal the menu, and any scroll closes the menu.
 		box.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus({ preventScroll: true });
 	}, [menu]);
 
@@ -161,7 +151,7 @@ export function ContextMenu() {
 						type="button"
 						role="menuitem"
 						onClick={() => pick(item)}
-						className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-fg hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:-outline-offset-2 [&_svg]:size-4 [&_svg]:text-muted")}
+						className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-fg hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:-outline-offset-2 [&_svg]:size-4 [&_svg]:text-muted"
 					>
 						<span aria-hidden>{item.icon}</span>
 						<span className="flex-1">{item.label}</span>
