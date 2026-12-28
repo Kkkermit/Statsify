@@ -2,6 +2,7 @@
  * Raw Spotify JSON to domain types. Any field may be missing, and playlists come in two shapes: the
  * February 2026 one (`playlist.items`, `entry.item`) and the older one (`playlist.tracks`, `entry.track`).
  */
+import { isNumber } from "../lib/validate";
 import type {
 	AlbumRef,
 	Album,
@@ -27,7 +28,7 @@ export type Raw = any;
 export const entries = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter((x) => x != null) : []);
 
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const num = (v: unknown): number | null => (isNumber(v) ? v : null);
 const isTrack = (t: Track | null): t is Track => t !== null;
 
 function images(raw: Raw): SpotifyImage[] {

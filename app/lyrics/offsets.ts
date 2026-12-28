@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
+import { asRecord, isNumber } from "../lib/validate";
 import { usePlayer } from "../player/store";
 import { LYRICS_OFFSET_LIMIT_MS } from "../settings/store";
 import type { Track } from "../spotify/types";
@@ -46,15 +47,13 @@ export const useLyricsOffsets = create<Store>()(
 			partialize: (s) => ({ byTrack: s.byTrack }),
 			// Storage can hold anything.
 			merge: (persisted, current) => {
-				const raw = (persisted as { byTrack?: unknown } | undefined)?.byTrack;
 				const byTrack: Store["byTrack"] = {};
-				if (raw && typeof raw === "object") {
-					for (const [key, v] of Object.entries(raw as Record<string, { ms?: unknown; at?: unknown }>).slice(0, MAX_SONGS)) {
-						// Assigned, "__proto__" would replace the object's prototype rather than add a song.
-						if (key.length > 200 || key === "__proto__" || !v || typeof v.ms !== "number" || !Number.isFinite(v.ms)) continue;
-						const ms = clampOffset(v.ms);
-						if (ms !== 0) byTrack[key] = { ms, at: typeof v.at === "number" && Number.isFinite(v.at) ? v.at : 0 };
-					}
+				const saved = asRecord(asRecord(persisted)?.byTrack) ?? {};
+				for (const [key, raw] of Object.entries(saved).slice(0, MAX_SONGS)) {
+					const { ms, at } = asRecord(raw) ?? {};
+					// Assigned, "__proto__" would replace the object's prototype rather than add a song.
+					if (key.length > 200 || key === "__proto__" || !isNumber(ms) || clampOffset(ms) === 0) continue;
+					byTrack[key] = { ms: clampOffset(ms), at: isNumber(at) ? at : 0 };
 				}
 				return { ...current, byTrack };
 			},

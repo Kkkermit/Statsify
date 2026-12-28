@@ -4,6 +4,7 @@
  */
 import { REPO_URL } from "../lib/env";
 import { readCapped } from "../lib/readCapped";
+import { asRecord, isNumber } from "../lib/validate";
 import { LIMITS, type LyricsRecord } from "./types";
 
 export const LRCLIB_URL = "https://lrclib.net";
@@ -47,8 +48,8 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 
 /** Null, or null fields, for what isn't as LRCLIB documents it. */
 export function normalizeRecord(raw: unknown): Candidate | null {
-	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-	const r = raw as Record<string, unknown>;
+	const r = asRecord(raw);
+	if (!r) return null;
 	const lyricsfile = text(r.lyricsfile, LIMITS.lyricsfileChars);
 	// Bounded: `\s*` here could be made to backtrack for a very long time.
 	const wordSync = r.hasWordSync === true || (lyricsfile !== null && /\n[ \t]{0,40}words:/.test(lyricsfile));
@@ -59,7 +60,7 @@ export function normalizeRecord(raw: unknown): Candidate | null {
 		syncedLyrics: text(r.syncedLyrics, LIMITS.chars),
 		lyricsfile: wordSync ? lyricsfile : null,
 		source: "lrclib",
-		duration: typeof r.duration === "number" && Number.isFinite(r.duration) ? r.duration : null,
+		duration: isNumber(r.duration) ? r.duration : null,
 	};
 }
 

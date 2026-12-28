@@ -40,12 +40,11 @@ const usePlaylistPrefs = create<Store>()(
 			partialize: (s) => ({ byId: s.byId }),
 			merge: (persisted, current) => {
 				const byId: Store["byId"] = {};
-				const raw = asRecord(asRecord(persisted)?.byId);
-				if (raw) {
-					for (const [id, v] of Object.entries(raw as Record<string, Partial<Prefs & { at: number }>>)) {
-						// Assigned, "__proto__" would replace the object's prototype rather than add a playlist.
-						if (id !== "__proto__" && v && PLAYLIST_SORTS.includes(v.sort as PlaylistSort) && typeof v.desc === "boolean") byId[id] = { sort: v.sort as PlaylistSort, desc: v.desc, at: Number(v.at) || 0 };
-					}
+				for (const [id, raw] of Object.entries(asRecord(asRecord(persisted)?.byId) ?? {})) {
+					const { sort, desc, at } = asRecord(raw) ?? {};
+					// Assigned, "__proto__" would replace the object's prototype rather than add a playlist.
+					if (id === "__proto__" || !PLAYLIST_SORTS.includes(sort as PlaylistSort) || typeof desc !== "boolean") continue;
+					byId[id] = { sort: sort as PlaylistSort, desc, at: Number(at) || 0 };
 				}
 				return { ...current, byId };
 			},
