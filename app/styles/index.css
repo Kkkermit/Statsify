@@ -12,6 +12,8 @@
 
 /* A phone on its side, or a laptop at 200 % zoom. */
 @custom-variant short (@media (max-height: 30rem));
+/* `sideways:` a short window with room for two columns: a phone on its side. */
+@custom-variant sideways (@media (max-height: 30rem) and (min-width: 30rem));
 
 /* An element on its way out (components/ui/Presence.tsx). */
 @custom-variant leaving (&[inert]);
