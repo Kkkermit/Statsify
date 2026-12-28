@@ -19,7 +19,7 @@ interface ArtistEntry {
 	at: number;
 }
 
-export interface ArtCache {
+interface ArtCache {
 	v: 1;
 	tracks: Record<string, TrackEntry>;
 	artists: Record<string, ArtistEntry>;
