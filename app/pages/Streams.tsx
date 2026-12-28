@@ -14,7 +14,7 @@ import { ButtonLink, IconButton } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
-import { daysEarlier, HOUR } from "../analytics/calendar";
+import { DAY, dayStart, daysEarlier, HOUR, localDay } from "../analytics/calendar";
 import {
 	bucketFor,
 	firstDay,
@@ -180,7 +180,8 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const p = data.previous;
 	const delta = (a: number, b: number) =>
 		b > 0 && rangeId !== "custom" && rangeId !== "all" ? { value: (a - b) / b, label: "vs the period before" } : null;
-	const length = (deferred.to - deferred.from) / 86_400_000;
+	// Days still to come would lower the average.
+	const length = (Math.min(deferred.to, dayStart(localDay(now) + 1)) - deferred.from) / DAY;
 	// A custom range is whole days, one of them 23 or 25 hours long when the clocks change.
 	const days = Math.max(1, rangeId === "custom" ? Math.round(length) : length);
 	const columns: Column[] = data.series.map((pt, i) => ({
