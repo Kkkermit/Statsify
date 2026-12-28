@@ -17,7 +17,7 @@
 //! was changed without the file, by an older Statsify that didn't keep it (the WebView wins).
 
 use std::collections::BTreeMap;
-use std::fs::{File, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -158,7 +158,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // The rename itself is only on disk once the folder is (POSIX; NTFS journals it).
     #[cfg(unix)]
     if let Some(dir) = path.parent() {
-        if let Ok(dir) = File::open(dir) {
+        if let Ok(dir) = std::fs::File::open(dir) {
             let _ = dir.sync_all();
         }
     }

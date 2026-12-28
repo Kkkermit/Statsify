@@ -382,6 +382,15 @@ at start-up.
   Of `Userdata.json` only the day the account was made is taken, of `Follow.json` only counts.
 - **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
   and gives back the same when run again. `mergePart` puts a later import into what is kept.
+- **Where it shows**, and only where its part is kept (without any, the tab's code isn't fetched):
+  Insights' **Spotify data** tab (`/insights?tab=export`, `components/insights/ExportInsights.tsx`), the
+  terms searched for most under the empty Search box (`components/search/PastSearches.tsx`), a line on an
+  artist's page (`components/history/ArtistNote.tsx`) and the widget "Saved, never played". The figures
+  are pure functions in `accountData/insights.ts`, in deferred renders. Only an extended history can say
+  "never played" (`coverageOf`): Account data covers a year, so there the page says since when, and
+  the plays Statsify saves itself say nothing. A top song or artist that came as a link alone is named by
+  the history, else by `useLinkNames` (`media/art.ts`), for the rows on screen. Copy says what a thing
+  is, not what Spotify calls its file ("Marquee", "inferences").
 - **Storage** (`accountData/storage.ts`): IndexedDB (`ss.account-data`) in the browser and for the
   demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
   first save **without** raising `SCHEMA_VERSION`, since older versions refuse a file with a newer
@@ -628,8 +637,8 @@ because the API doesn't expose Spotify's folders. Pins reorder by dragging (poin
 `components/layout/SidebarPins.tsx`, mouse and pen) or Alt + ↑ / ↓.
 
 **Instant playlists** (`components/library/InstantPlaylist.tsx`): lists from the stats (Insights'
-top tracks, forgotten favourites, most skipped; the song rankings on Streams and All time) can be
-played (`playUris`, up to 100) or saved as a **private** playlist (`createPlaylist` +
+top tracks, forgotten favourites, most skipped, saved but not played; the song rankings on Streams
+and All time) can be played (`playUris`, up to 100) or saved as a **private** playlist (`createPlaylist` +
 `addPlaylistItems` in `spotify/endpoints.ts`, 100 per request, `/me/playlists` and `/items` with
 legacy fallbacks). Saving needs the `playlist-modify-private` scope, and a list already saved since
 the app opened asks before making a second one.
@@ -845,7 +854,8 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   defaults)`. Saved ids the page doesn't know are left out; known ones missing from what was saved
   (sections added since) take their default place (`mergeOrder`, which the sidebar's order uses too).
   Insights' History tab lays out what follows its summary (`charts`, `top-lists`, `records`,
-  `habits`, `discovery`, `least-played`, `years`, `podcasts`), Now Playing its cards (`lyrics`,
+  `habits`, `discovery`, `least-played`, `years`, `podcasts`), its Spotify data tab all but its
+  summary (as the page `spotify-data`: `EXPORT_SECTIONS`), Now Playing its cards (`lyrics`,
   `queue`), an artist's page `ranking`, `history`, `in-top` and `albums`. A section's own top margin
   is `mt-10 first:mt-0` (as `Section` has), so it's spaced alike wherever it's moved.
 - **Song lists, card pages, New releases**: `useSongListOptions()`, `useCardOptions(page)`,
@@ -1451,6 +1461,10 @@ modules that need context are welcome.
     restart, a playlist changed, emptied or deleted elsewhere, local and unavailable songs, offline,
     a 429 mid-download, account switches and sign-outs (mid-download too), two tabs, a damaged or
     full store, and adds and likes reaching the kept copies.
+  - `account-insights.spec.ts`: what was kept of an export where it shows, in the demo: Insights'
+    Spotify data tab (its address, sections, years, long lists, layout, room beside the queue), the
+    searches on the Search page at every size and the line on an artist's page; with nothing kept, no
+    tab and none of its code.
   - `customise.spec.ts`: customise mode on the Overview (Done, Esc, also in F11 on the Windows app,
     Cancel and leaving by another page; dragging in reading order, Alt + arrows and the menus;
     removing, adding and Reset with Undo), the layout kept after a reload and in a second tab,
