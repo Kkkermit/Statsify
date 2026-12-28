@@ -122,7 +122,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 
 	return (
 		<Page title={p?.name ?? "Playlist"}>
-			<header className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end">
+			<header className="mb-8 flex flex-col gap-6 sm:@md:flex-row sm:@md:items-end">
 				{p ? (
 					<TiltCover className="w-fit shrink-0 rounded-xl">
 						<Artwork images={p.images} size={224} priority className="size-44 shadow-pop sm:size-56" alt={`Cover of ${p.name}`} />
@@ -214,9 +214,9 @@ function PlaylistView({ id }: { id: string | undefined }) {
 				</div>
 			) : null}
 
-			<div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+			<div className="mb-4 flex flex-col gap-3 md:@md:flex-row md:@md:items-center md:@md:justify-between">
 				<FilterInput value={q} onChange={setQ} label="Search this playlist" placeholder="Search in playlist" />
-				<div className="flex items-center gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					<Select label="Sort by" value={sort} onChange={setSort} options={SORTS} className="w-44" />
 					<button
 						type="button"

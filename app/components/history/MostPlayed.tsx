@@ -91,17 +91,18 @@ function Row({ item, album, releases, rank, plays, top, sub, size, current, onPl
 					) : null}
 				</span>
 				<span className="min-w-0 flex-1">
-					<span className="flex items-baseline justify-between gap-3">
+					{/* The count moves below a name it doesn't fit beside. */}
+					<span className="flex flex-wrap items-baseline gap-x-3">
 						<button
 							type="button"
 							data-row-button
 							aria-label={`${item.name}. Show details`}
 							onClick={() => openEntity({ ref: item.ref })}
-							className={cn("min-w-0 truncate text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none", current ? "text-accent-text" : "text-fg")}
+							className={cn("min-w-0 flex-1 basis-20 truncate text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none", current ? "text-accent-text" : "text-fg")}
 						>
 							{item.name}
 						</button>
-						<span className="shrink-0 text-sm text-muted tabular-nums">{pluralize(plays, "play")}</span>
+						<span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{pluralize(plays, "play")}</span>
 					</span>
 					{sub ? <span className="block truncate text-xs text-muted">{sub}</span> : null}
 					<span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-surface-3">

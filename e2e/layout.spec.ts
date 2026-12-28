@@ -75,6 +75,23 @@ test("no page scrolls sideways on a 320 px phone at the largest interface size",
 	}
 });
 
+test("no page scrolls sideways beside the queue on a laptop at the largest interface size", async ({ page }) => {
+	test.setTimeout(90_000);
+	await seedDemo(page, { uiScale: 1.5, queueOpen: true });
+	await visit(page, "/library");
+	const main = page.getByRole("main");
+	const playlist = await main.locator('a[href^="/playlist/"]').first().getAttribute("href");
+	await visit(page, "/top/albums");
+	const album = await main.locator('a[href^="/album/"]').first().getAttribute("href");
+	const artist = await main.locator('a[href^="/artist/"]').first().getAttribute("href");
+	for (const path of [...ROUTES.map(([route]) => route), playlist!, album!, artist!]) {
+		await visit(page, path);
+		await settled(page);
+		await expect(page.getByRole("complementary", { name: "Queue" })).toBeVisible();
+		expect(await sidewaysScroll(page), path).toBe(0);
+	}
+});
+
 test.describe("on a 320 px phone, nothing reaches past the page's gutters", () => {
 	test.use({ viewport: { width: 320, height: 720 } });
 
