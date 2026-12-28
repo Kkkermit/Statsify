@@ -3,10 +3,9 @@ import { useMemo, useState } from "react";
 import { toDateInput } from "../../analytics/streams";
 import { downloadCsv, toCsv } from "../../history/csv";
 import { FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../../history/dataset";
-import { forgetImport } from "../../history/importJob";
+import { deleteHistory, useImportJob } from "../../history/importJob";
 import { sourceSummary } from "../../history/parse";
 import { datasetBytes } from "../../history/storage";
-import { useHistory } from "../../history/store";
 import { formatDate, formatListening, formatNumber, formatRelative, pluralize } from "../../lib/format";
 import { toast } from "../../lib/notify";
 import { Button } from "../ui/Button";
@@ -15,7 +14,7 @@ import { Dialog, DialogActions } from "../ui/Dialog";
 
 /** What the history on this device holds, to export or delete. `keepsExport`: other parts of an export are kept too. */
 export function SavedHistory({ dataset, keepsExport }: { dataset: Dataset; keepsExport: boolean }) {
-	const clear = useHistory((s) => s.clear);
+	const importing = useImportJob((s) => s.phase !== "idle");
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const total = useMemo(() => dataset.ms.reduce((n, v) => n + v, 0), [dataset]);
 	const contents = useMemo(() => historyContents(dataset), [dataset]);
@@ -80,7 +79,7 @@ export function SavedHistory({ dataset, keepsExport }: { dataset: Dataset; keeps
 				open={confirmDelete}
 				onClose={() => setConfirmDelete(false)}
 				title="Delete your saved history?"
-				description={`This removes imported and tracked plays from this device. ${keepsExport ? "What you kept from your export stays, and your" : "Your"} Spotify account is not affected.`}
+				description={`This removes imported and tracked plays from this device. ${keepsExport ? "What you kept from your export stays, and your" : "Your"} Spotify account is not affected.${importing ? " The import still running is stopped too." : ""}`}
 			>
 				<DialogActions>
 					<Button variant="ghost" onClick={() => setConfirmDelete(false)}>
@@ -90,12 +89,8 @@ export function SavedHistory({ dataset, keepsExport }: { dataset: Dataset; keeps
 						variant="danger"
 						icon={<Trash2 aria-hidden className="size-4" />}
 						onClick={() => {
-							void clear().then(
-								() => {
-									// "Import complete" would speak of plays that are gone.
-									forgetImport();
-									toast("History deleted", { tone: "success" });
-								},
+							void deleteHistory().then(
+								() => toast("History deleted", { tone: "success" }),
 								(err: unknown) => toast("Couldn't delete your history", { tone: "error", description: err instanceof Error ? err.message : String(err) }),
 							);
 							setConfirmDelete(false);

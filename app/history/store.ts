@@ -23,6 +23,7 @@ interface HistoryStore {
 	/** Returns the load in flight, if there is one. */
 	load: (owner: string) => Promise<void>;
 	retry: () => Promise<void>;
+	/** Deletes the history, and stops the import that would add to it. */
 	clear: () => Promise<void>;
 	reset: () => void;
 }
@@ -34,6 +35,7 @@ let writes: Promise<unknown> = Promise.resolve();
 let activeImport: AbortController | null = null;
 
 export const IMPORT_CANCELLED = "Import cancelled.";
+export const HISTORY_DELETED = "The import stopped because the history was deleted.";
 
 export class StaleSessionError extends Error {
 	constructor() {
@@ -88,6 +90,7 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 	clear: async () => {
 		const owner = get().owner;
 		if (!owner) return;
+		stopActiveImport(HISTORY_DELETED);
 		await enqueue(async () => {
 			await deleteDataset(owner);
 			if (get().owner === owner) set({ dataset: null, status: "ready" });

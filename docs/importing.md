@@ -109,4 +109,4 @@ data export fills the gaps: an exported play replaces the saved one.
   played a song: when, for how long, the album, device and country, and whether you skipped it.
   **Streams → Export CSV** saves the period on screen. Podcasts and audiobooks aren't included.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
-  device. To delete everything at once, see [Deleting your data](privacy.md#deleting-your-data).
+  device, and stops an import still running. To delete everything at once, see [Deleting your data](privacy.md#deleting-your-data).
