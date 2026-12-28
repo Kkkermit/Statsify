@@ -164,10 +164,10 @@ function useTexts(): { title: string; description: string | null } {
 				title: `Installing Statsify ${release.version}`,
 				description: "Statsify closes and opens again by itself.",
 			};
-		const out = release.published ? `released on ${formatDate(release.published, { dateStyle: "long" })}` : null;
+		const out = release.published ? `released ${formatDate(release.published, { dateStyle: "long" })}` : null;
 		return {
 			title: `Statsify ${release.version} is out`,
-			description: [have, out].filter(Boolean).join(" · ") || null,
+			description: [have && `${have}.`, out && `This one was ${out}.`].filter(Boolean).join(" ") || null,
 		};
 	}
 	if (busy === "checking") return { title: "Updates", description: "Looking for a new version…" };
