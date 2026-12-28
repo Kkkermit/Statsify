@@ -19,13 +19,12 @@ import {
 const NOW = new Date(2026, 11, 24, 12).getTime();
 const view = () => useReleasesView.getState();
 
-/** Let the demo's scan run to the end (it isn't paced: its answers cost nothing). */
 async function finish() {
 	for (let i = 0; i < 100 && (view().progress || !view().ready); i++) await vi.advanceTimersByTimeAsync(1_000);
 	expect(view().progress).toBeNull();
 }
 
-// Loaded ahead: a module loading takes real time, which fake timers don't wait for.
+// Loading a module takes real time, which fake timers don't wait for.
 beforeAll(async () => {
 	await Promise.all([import("../spotify/demo/api"), import("../spotify/demo/releases")]);
 });
@@ -79,7 +78,6 @@ describe("New releases in the demo", () => {
 			await finish();
 			expect(latest).toHaveBeenCalledTimes(1);
 			expect(view()).toMatchObject({ unfinished: true, resumeAt: expect.any(Number) as number, stopped: null });
-			// Coming back to the window, again and again, asks nothing.
 			for (let i = 0; i < 4; i++) {
 				expect(await refreshReleases("demo")).toBe("fresh");
 				await vi.advanceTimersByTimeAsync(60_000);
@@ -100,7 +98,7 @@ describe("New releases in the demo", () => {
 			expect(await refreshReleases("demo", "now")).toBe("started");
 			await finish();
 			expect(view()).toMatchObject({ unfinished: false, resumeAt: null });
-			// It finished that check rather than start another, so it didn't use up Check now.
+			// Finishing a check doesn't use up Check now.
 			expect(view().checkNowAt).toBeNull();
 		});
 
@@ -145,7 +143,6 @@ describe("New releases in the demo", () => {
 		signOut();
 		expect(view()).toMatchObject({ account: null, ready: false, releases: [], progress: null });
 		enterDemo();
-		// A new demo session starts from nothing: the demo keeps nothing anywhere.
 		expect(await refreshReleases("demo")).toBe("started");
 		expect(view().releases).toEqual([]);
 		await finish();
@@ -155,7 +152,7 @@ describe("New releases in the demo", () => {
 		markSeen("demo", NOW - 5 * 86_400_000);
 		await refreshReleases("demo");
 		await finish();
-		// Out one and three days ago: found (on a first check) when they came out.
+		// Out one and three days ago.
 		expect(useUnseenReleases.getState().unseen).toBe(2);
 		const page = renderHook(() => useSeenSince("demo"));
 		expect(page.result.current).toBe(NOW - 5 * 86_400_000);
@@ -163,7 +160,6 @@ describe("New releases in the demo", () => {
 		expect(seenAt("demo")).toBe(Date.now());
 		act(() => page.unmount());
 		expect(useUnseenReleases.getState().unseen).toBe(0);
-		// The period chosen counts too.
 		markSeen("demo", NOW - 40 * 86_400_000);
 		setReleasesPrefs({ days: 7 });
 		expect(useUnseenReleases.getState().unseen).toBe(4);
