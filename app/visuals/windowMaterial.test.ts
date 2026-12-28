@@ -42,7 +42,7 @@ function fakeWindow(initial: { minimized?: boolean } = {}) {
 				inFlight--;
 			}
 		},
-		readState: async () => ({ ...state }),
+		isMinimized: async () => state.minimized,
 		async listen(h) {
 			handlers = h;
 			return () => {
@@ -56,7 +56,7 @@ function fakeWindow(initial: { minimized?: boolean } = {}) {
 		state,
 		listening: () => handlers !== null,
 		focus: (on: boolean) => handlers?.focus(on),
-		changed: (kind: "move" | "resize" | "scale") => handlers?.changed(kind),
+		changed: () => handlers?.changed(),
 		failNext: (n: number) => (failNext = n),
 		slowRequests: (ms: number) => (requestMs = ms),
 		maxInFlight: () => maxInFlight,
@@ -74,10 +74,10 @@ async function started(settings: MaterialSettings = ACRYLIC, initial: { minimize
 	return { ...fake, controller };
 }
 
-/** `count` events of `kind`, one per animation frame, like a drag or an edge being pulled. */
-async function burst(fake: ReturnType<typeof fakeWindow>, kind: "move" | "resize" | "scale", count = 30) {
+/** `count` changes, one per animation frame, as a drag or a pulled edge sends. */
+async function burst(fake: ReturnType<typeof fakeWindow>, count: number) {
 	for (let i = 0; i < count; i++) {
-		fake.changed(kind);
+		fake.changed();
 		await vi.advanceTimersByTimeAsync(16);
 	}
 }
@@ -123,7 +123,7 @@ describe("window material controller", () => {
 
 	it("maximising: nothing while the window resizes, one re-assert once it settles", async () => {
 		const w = await started();
-		await burst(w, "resize", 12);
+		await burst(w, 12);
 		expect(w.calls).toEqual(["acrylic"]);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic"]);
@@ -132,10 +132,10 @@ describe("window material controller", () => {
 	it("F11 in and out while another monitor has focus keeps the material, re-asserting after each", async () => {
 		const w = await started();
 		w.focus(false);
-		await burst(w, "resize", 5);
+		await burst(w, 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic"]);
-		await burst(w, "resize", 5);
+		await burst(w, 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		// Never cleared and set again, which would flash.
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic", "reassert acrylic"]);
@@ -143,7 +143,7 @@ describe("window material controller", () => {
 
 	it("a drag sends nothing until it stops, then one re-assert", async () => {
 		const w = await started();
-		await burst(w, "move", 60);
+		await burst(w, 60);
 		expect(w.calls).toEqual(["acrylic"]);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS - 20);
 		expect(w.calls).toEqual(["acrylic"]);
@@ -153,9 +153,9 @@ describe("window material controller", () => {
 
 	it("a material chosen while the window is being resized is applied once it settles, alone", async () => {
 		const w = await started();
-		w.changed("resize");
+		w.changed();
 		w.controller.update({ ...ACRYLIC, material: "mica" });
-		await burst(w, "resize", 10);
+		await burst(w, 10);
 		expect(w.calls).toEqual(["acrylic"]);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "mica"]);
@@ -163,10 +163,10 @@ describe("window material controller", () => {
 
 	it("moving to a monitor with another scale re-asserts once", async () => {
 		const w = await started();
-		await burst(w, "move", 20);
-		w.changed("scale");
-		await burst(w, "resize", 3);
-		await burst(w, "move", 5);
+		await burst(w, 20);
+		w.changed();
+		await burst(w, 3);
+		await burst(w, 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic"]);
 	});
@@ -174,12 +174,12 @@ describe("window material controller", () => {
 	it("minimised: nothing is sent; restoring re-asserts once", async () => {
 		const w = await started();
 		w.state.minimized = true;
-		w.changed("resize");
+		w.changed();
 		w.focus(false);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS + 1_000);
 		expect(w.calls).toEqual(["acrylic"]);
 		w.state.minimized = false;
-		w.changed("resize");
+		w.changed();
 		w.focus(true);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic"]);
@@ -189,7 +189,7 @@ describe("window material controller", () => {
 		const w = await started(ACRYLIC, { minimized: true });
 		expect(w.calls).toEqual([]);
 		w.state.minimized = false;
-		w.changed("resize");
+		w.changed();
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic"]);
 	});
@@ -200,7 +200,7 @@ describe("window material controller", () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(w.calls).toEqual(["acrylic", "none"]);
 		w.focus(true);
-		await burst(w, "move", 5);
+		await burst(w, 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "none"]);
 		w.controller.update(ACRYLIC);
@@ -213,7 +213,7 @@ describe("window material controller", () => {
 	it("Clear is applied once and never re-asserted", async () => {
 		const w = await started({ material: "none", transparency: true, performance: false });
 		w.focus(true);
-		await burst(w, "resize", 5);
+		await burst(w, 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["none"]);
 	});
@@ -259,24 +259,24 @@ describe("window material controller", () => {
 	it("events that arrive while the state is being read hold the change until they stop too", async () => {
 		const fake = fakeWindow();
 		let release: (() => void) | undefined;
-		const read = fake.win.readState;
-		fake.win.readState = () => new Promise((resolve) => (release = () => void read().then(resolve)));
+		const read = fake.win.isMinimized;
+		fake.win.isMinimized = () => new Promise((resolve) => (release = () => void read().then(resolve)));
 		const controller = createMaterialController(fake.win);
 		controller.update(ACRYLIC);
 		controller.start();
 		await vi.advanceTimersByTimeAsync(0);
-		fake.changed("move");
+		fake.changed();
 		release?.();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(fake.calls).toEqual([]);
-		fake.win.readState = read;
+		fake.win.isMinimized = read;
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(fake.calls).toEqual(["acrylic"]);
 	});
 
 	it("after dispose nothing more is sent and the listeners are removed", async () => {
 		const w = await started();
-		w.changed("resize");
+		w.changed();
 		w.controller.dispose();
 		expect(w.listening()).toBe(false);
 		w.focus(true);

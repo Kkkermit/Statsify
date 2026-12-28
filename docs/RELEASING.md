@@ -126,13 +126,13 @@ done, the app says when a version is out and leads to its download.
 1. Make the key, on your own computer. It asks for a password; choose a long one:
 
    ```bash
-   npx tauri signer generate -w ~/statsify-update.key
+   npx tauri signer generate -w "$HOME/statsify-update.key"
    ```
 
 2. In **Settings → Secrets and variables → Actions**, add two repository **secrets**:
-   - `TAURI_SIGNING_PRIVATE_KEY`: everything in `~/statsify-update.key`
+   - `TAURI_SIGNING_PRIVATE_KEY`: everything in the `statsify-update.key` it made in your home folder
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: its password
-3. Put everything in `~/statsify-update.key.pub`, which is no secret, in `src-tauri/tauri.conf.json` as
+3. Put everything in `statsify-update.key.pub`, which is no secret, in `src-tauri/tauri.conf.json` as
    `plugins.updater.pubkey`, and merge that with the next version.
 4. Keep the key file and its password somewhere safe outside GitHub, a password manager for example, and
    never in the repository.
