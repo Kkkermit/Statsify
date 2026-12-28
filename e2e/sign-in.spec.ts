@@ -171,7 +171,7 @@ test.describe("a wrong Client ID", () => {
 		await expect(clientIdField(page)).toBeFocused();
 		await page.getByRole("button", { name: "Clear saved ID" }).click();
 		await page.getByRole("button", { name: "Try again" }).click();
-		await expect(page.getByText(/doesn't look right/)).toBeInViewport({ ratio: 1 });
+		await expect(page.getByText(/Paste your Client ID here first/)).toBeInViewport({ ratio: 1 });
 		await expect(clientIdField(page)).toBeFocused();
 		await page.keyboard.insertText(RIGHT_ID);
 		await page.getByRole("button", { name: "Try again" }).click();
