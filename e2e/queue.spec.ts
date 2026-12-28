@@ -660,6 +660,15 @@ test.describe("the queue beside the page", () => {
 		await expect(queueButton(page)).toBeFocused();
 	});
 
+	test("a double-click on its button shows it, and another hides it", async ({ page }) => {
+		await enterDemo(page, "/");
+		await queueButton(page).dblclick();
+		await expect(panel(page)).toBeVisible();
+		await expect(queueButton(page)).toHaveAttribute("aria-pressed", "true");
+		await queueButton(page).dblclick();
+		await expect(panel(page)).toHaveCount(0);
+	});
+
 	test("a window made narrower or wider changes where it shows, never both at once", async ({ page }) => {
 		await enterDemo(page, "/");
 		await queueButton(page).click();
