@@ -1,9 +1,7 @@
 name: Release on main
 
-# Every push to main (a merged pull request) checks whether the version in the code has been
-# released. If v<version> has no tag yet, release.yml builds, checks and publishes it, tagged on
-# this commit. If it has one, nothing else runs. So releasing is: set the version on a branch
-# (npm run version:set -- 1.2.0), and merge it. docs/RELEASING.md has the whole process.
+# Releases the version in the code when it reaches main without a v<version> tag; otherwise it does
+# nothing. docs/RELEASING.md has the whole process.
 on:
   push:
     branches: [main]
@@ -38,9 +36,8 @@ jobs:
           fi
           tag="v$version"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          # Tags starting with $tag (v1.2.0 also matches v1.2.0-beta.1), then this exact one. An
-          # empty list means there is none; a request that fails stops the run rather than
-          # passing for "not released".
+          # The request lists the tags that start with $tag, v1.2.0-beta.1 for v1.2.0 too. If it
+          # fails the run stops, rather than taking the version for unreleased.
           found=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${tag}" \
             --jq "[.[] | select(.ref == \"refs/tags/${tag}\")] | length")
           if [[ "$found" -gt 0 ]]; then
@@ -56,8 +53,7 @@ jobs:
     needs: check
     if: needs.check.outputs.release == 'true'
     permissions:
-      # Creating the tag and the release, then starting the Website workflow (only release.yml's
-      # publish job uses them).
+      # For release.yml's publish job.
       contents: write
       actions: write
     uses: ./.github/workflows/release.yml

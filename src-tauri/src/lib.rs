@@ -1,18 +1,15 @@
-//! Statsify desktop shell.
-//!
-//! The UI is the same React app as the web build, rendered by the system WebView
-//! (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Rust owns everything the
-//! browser sandbox cannot do well: the OAuth loopback listener, the tray icon with playback
-//! shortcuts, single-instance handling, window state, the listening-history database (SQLite),
-//! which also holds what was kept of a data export, starting the Spotify app hidden when there's
-//! nothing to play on, the Windows material behind the see-through window, a copy of the UI's
-//! settings and sign-in that outlasts the WebView's own storage, and installing new versions.
+//! The desktop shell: the UI is the web app in the system's WebView, and this crate does what a page
+//! can't.
 
 pub mod account_data;
 pub mod app_state;
 pub mod history;
+mod lock;
 mod oauth;
-pub mod spotify_app;
+mod spotify_app;
+#[cfg(test)]
+#[path = "../tests/common/temp_dir.rs"]
+mod temp_dir;
 mod tray;
 mod updates;
 pub mod window_material;
@@ -20,7 +17,6 @@ pub mod window_material;
 use tauri::{Manager, Runtime};
 use tauri_plugin_window_state::StateFlags;
 
-/// Bring the main window to the front (the tray, a second launch, a finished sign-in, the Dock).
 pub(crate) fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
@@ -45,15 +41,12 @@ fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
     }
 }
 
-/// Open the WebView's developer tools (right-click → Developer tools, or F12). It only shows
-/// the user's own app to the user; nothing is exposed to anyone else.
 #[tauri::command]
 fn open_devtools<R: Runtime>(window: tauri::WebviewWindow<R>) {
     window.open_devtools();
 }
 
-/// Every command the UI can call, with the state and plugin they use: the one list `run()` and the IPC
-/// tests share, so a test calls exactly what the app registers.
+/// Every command the UI can call, with the state and plugin they use. The IPC tests build their app with it too.
 pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -87,9 +80,8 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
         ])
 }
 
-/// What the window-state plugin saves and restores: everything but the window's decorations.
-/// Those come from the config alone (none on Windows and Linux, the system's frame on macOS):
-/// Mac installs from before the frame saved `decorated: false`, which would take it away again.
+/// What the window-state plugin saves and restores. Decorations come from the config alone: Mac
+/// installs from before the native frame saved `decorated: false`, which would remove it.
 fn window_state_flags() -> StateFlags {
     StateFlags::all().difference(StateFlags::DECORATIONS)
 }
@@ -108,14 +100,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init());
     with_commands(builder)
         .setup(|app| {
-            // Listening history lives in the app's data folder (on Windows,
-            // %APPDATA%\<identifier>\listening-history.sqlite3). Opened on first use.
             let dir = app.path().app_data_dir()?;
             app.state::<history::HistoryDb>()
                 .set_path(dir.join(history::FILE_NAME));
-            // The UI's settings and sign-in (app/lib/keptState.ts), in the local data folder: on
-            // Windows the roaming one can follow the user to other PCs, and two PCs trading one
-            // sign-in's tokens would sign each other out. (The same folder elsewhere.)
+            // Local, not roaming: on Windows the roaming folder can follow the user to another PC,
+            // and two PCs sharing one sign-in's tokens would sign each other out.
             app.state::<app_state::AppState>()
                 .set_path(app.path().app_local_data_dir()?.join(app_state::FILE_NAME));
             tray::create(app.handle())?;
@@ -124,8 +113,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Statsify")
         .run(|app, event| {
-            // macOS: a click on the Dock icon while the window is hidden ("Keep running in the
-            // menu bar") brings it back, as with any Mac app.
+            // A click on the Dock icon brings the hidden window back.
             #[cfg(target_os = "macos")]
             {
                 if let tauri::RunEvent::Reopen {

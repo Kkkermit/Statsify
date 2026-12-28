@@ -11,7 +11,7 @@
 //! never say where an update comes from or what signs it.
 
 use std::path::Path;
-use std::sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -22,6 +22,7 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
 
 use crate::history::HistoryDb;
+use crate::lock::lock;
 
 /// The whole of `latest.json`, a few kilobytes, has to arrive within this.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
@@ -108,10 +109,6 @@ pub struct Updates {
     progress: Mutex<Progress>,
     /// Held while the app's own file is being replaced.
     replacing: Mutex<()>,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Updates {

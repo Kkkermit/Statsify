@@ -16,9 +16,8 @@ tauri-build = "2.8"
 
 [dependencies]
 # macos-private-api: the transparent window on macOS (`macOSPrivateApi` in tauri.conf.json).
-# devtools: the WebView inspector in release builds too (right-click → Developer tools).
-# 2.13 or newer: its Linux stack (gtk 0.19, webkit2gtk 3) is on glib 0.22. Older ones pull in
-# glib 0.18, whose VariantStrIter is unsound (RUSTSEC-2024-0429, fixed in glib 0.20).
+# devtools: the WebView inspector in release builds too.
+# Older versions than 2.13 pull in glib 0.18, which is unsound (RUSTSEC-2024-0429).
 tauri = { version = "2.13", features = ["tray-icon", "macos-private-api", "devtools"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
@@ -29,16 +28,13 @@ tauri-plugin-updater = { version = "2.14", default-features = false, features = 
 ] }
 tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
-# raw_value: the history load passes stored JSON on without parsing it (Tauri enables it too).
+# raw_value: loading the history passes stored JSON on without parsing it.
 serde_json = { version = "1", features = ["raw_value"] }
-# Listening history: SQLite compiled in, so there is nothing extra to install.
+# bundled: SQLite compiled in, so there is nothing extra to install.
 rusqlite = { version = "0.44", features = ["bundled"] }
 
-# The window material on Windows (src/window_material.rs): window-vibrancy, called directly so
-# switching materials removes the previous one, plus the Win32 calls that keep the material drawn
-# while the window isn't active. It needn't be the version Tauri uses: Tauri calls its own only for
-# window effects (`windowEffects`, `set_effects`), which Statsify doesn't use, and on Windows the
-# crate keeps no state that two versions could disagree on.
+# The window material (src/window_material.rs). window-vibrancy needn't be the version Tauri uses:
+# Tauri calls its own only for window effects, which Statsify doesn't use.
 [target.'cfg(windows)'.dependencies]
 window-vibrancy = "0.9"
 windows-sys = { version = "0.101", features = [
@@ -49,10 +45,9 @@ windows-sys = { version = "0.101", features = [
 ] }
 
 [dev-dependencies]
-# The mock runtime, to test commands through the real IPC layer.
+# test: the mock runtime, to call commands through the real IPC layer.
 tauri = { version = "2", features = ["test"] }
 
-# Small, fast release binary: the app should sit quietly on the desktop.
 [profile.release]
 codegen-units = 1
 lto = true

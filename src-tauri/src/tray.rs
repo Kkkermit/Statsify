@@ -1,6 +1,5 @@
-//! System tray icon: show the window and control playback without opening it.
-//! Playback actions are forwarded to the UI as `tray-action` events, which call the
-//! Spotify Web API with the signed-in session.
+//! The tray icon and its menu. Playback actions go to the UI as `tray-action` events, because the UI
+//! has the sign-in.
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -60,12 +59,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Longest tooltip, in UTF-16 code units.
+/// Longest tooltip, in UTF-16 code units. Windows holds 128, the terminating NUL included.
 const MAX_TOOLTIP: usize = 120;
 
-/// `text` cut to MAX_TOOLTIP UTF-16 code units, between characters (never half a surrogate pair).
-/// Windows holds a tray tooltip in 128 units, ending NUL included, so counting characters isn't
-/// enough: a name full of emoji (two units each) would overflow it.
+/// `text` cut to MAX_TOOLTIP, between characters (never half a surrogate pair).
 fn clip_tooltip(text: &str) -> String {
     let mut units = 0;
     text.chars()
@@ -76,7 +73,6 @@ fn clip_tooltip(text: &str) -> String {
         .collect()
 }
 
-/// Show the current track in the tray tooltip.
 #[tauri::command]
 pub fn set_tray_tooltip<R: Runtime>(app: AppHandle<R>, text: String) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
@@ -93,19 +89,18 @@ mod tests {
         assert_eq!(clip_tooltip("Song · Artist"), "Song · Artist");
         let plain = "a".repeat(300);
         assert_eq!(clip_tooltip(&plain).encode_utf16().count(), MAX_TOOLTIP);
-        // 🎵 is two UTF-16 units: 100 of them are 200 units, far past Windows' 128.
+        // 🎵 is two UTF-16 units.
         let emoji = clip_tooltip(&"🎵".repeat(100));
         assert_eq!(emoji.encode_utf16().count(), MAX_TOOLTIP);
         assert_eq!(emoji.chars().count(), MAX_TOOLTIP / 2);
-        // Never half a pair: one unit short of a whole emoji leaves it out.
+        // One unit short of a whole emoji leaves it out.
         let odd = clip_tooltip(&format!("a{}", "🎵".repeat(100)));
         assert_eq!(odd.encode_utf16().count(), MAX_TOOLTIP - 1);
-        // At the edge: an emoji that ends exactly on the limit stays, one past it goes.
         let fits = format!("{}🎵", "a".repeat(MAX_TOOLTIP - 2));
         assert_eq!(clip_tooltip(&fits), fits);
         let over = format!("{}🎵", "a".repeat(MAX_TOOLTIP - 1));
         assert_eq!(clip_tooltip(&over), "a".repeat(MAX_TOOLTIP - 1));
-        // Units, not bytes: "€" is three bytes but one unit.
+        // "€" is three bytes but one unit.
         assert_eq!(clip_tooltip(&"€".repeat(200)), "€".repeat(MAX_TOOLTIP));
         assert_eq!(clip_tooltip(""), "");
     }

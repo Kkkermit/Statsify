@@ -1,16 +1,11 @@
 name: Label pull requests
 
-# Labels each pull request so the generated release notes sort it into the right section
-# (.github/release.yml): by the files it changes (.github/labeler.yml), and by the
-# Conventional Commits type in its title ("feat: ..." is a feature, "fix: ..." a bug fix).
+# Labels each pull request by the files it changes (.github/labeler.yml) and the Conventional Commits
+# type in its title, for the generated release notes (.github/release.yml).
 #
-# It runs on pull_request, not pull_request_target: GitHub blocks pull_request_target on public
-# repositories by default, and it would hand a write token to workflows triggered from forks.
-# Pull requests from this repository (and Dependabot's) get the token this job asks for; ones
-# from forks only ever get a read-only token, so they're skipped and labelled by hand. Nothing
-# from the pull request is checked out or run: the labeler reads the list of changed files
-# through the API, and the title is only compared, through an environment variable, never
-# pasted into the script.
+# pull_request_target would let it label pull requests from forks too, but hands them a write token;
+# those are labelled by hand. Nothing from the pull request is checked out or run, and its title only
+# reaches the script through an environment variable.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
