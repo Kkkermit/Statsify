@@ -26,7 +26,7 @@ function ClientIdForm() {
 	const [invalid, setInvalid] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 	const errorRef = useRef<HTMLParagraphElement>(null);
-	// Focus goes to the field, which can sit right above the player bar with the reason behind it.
+	// The focused field can sit right above the player bar, with the reason hidden behind it.
 	useEffect(() => {
 		if (invalid) errorRef.current?.scrollIntoView({ block: "nearest" });
 	}, [invalid]);
@@ -35,22 +35,18 @@ function ClientIdForm() {
 		toast("Client ID saved", { tone: "success" });
 	};
 	return (
-		// One row of the group, its dialog included: a dialog beside the form would be a row of its
-		// own (closed, but still the last child), leaving a divider and padding under the form.
+		// The dialog stays in this row: beside the form it would be a row of its own, with a divider and padding.
 		<div className="py-4">
 			<form
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (!isValidClientId(draft)) {
-						// Said next to the field (and read with it as focus returns there), not only in a
-						// toast that goes away.
 						setInvalid(true);
 						document.getElementById("settings-client-id")?.focus();
 						return;
 					}
 					setInvalid(false);
-					// The sign-in's tokens belong to the Client ID that issued them: refreshing them under
-					// another ID fails, which would look like an expired session. Ask, then sign out cleanly.
+					// Tokens can only be refreshed with the Client ID that issued them, so another ID ends the sign-in: ask first.
 					if (signedIn && draft.trim() !== (activeClientId() ?? "")) setConfirming(true);
 					else save();
 				}}
@@ -60,10 +56,8 @@ function ClientIdForm() {
 				</label>
 				<p className="mt-0.5 text-sm text-muted">
 					{envClientId() && !clientId ? "Using the Client ID from this build's .env file." : "From your app in the Spotify Developer Dashboard."} Redirect URI:{" "}
-					{/* Breaks only if it can't fit on a line of its own, not wherever a line ends. */}
 					<code className="text-fg [overflow-wrap:anywhere]">{IS_DESKTOP ? DESKTOP_REDIRECT_URI : webRedirectUri()}</code>
 				</p>
-				{/* The error sits right under the field, above the button when they stack on a phone. */}
 				<div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
 					<div className="min-w-0 flex-1">
 						<div className="relative">
@@ -128,13 +122,12 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 		setErasing(true);
 		setFailed(null);
 		try {
-			// The history is stored under the account id Spotify reports. Until it has (offline, say),
-			// there is nothing loaded to erase, and saying it was erased would be untrue.
+			// The history is kept under the account's id, unknown until Spotify has given it (offline, say).
 			const { owner, clear } = useHistory.getState();
 			if (!owner) throw new Error("Statsify hasn't loaded this account's history yet: Spotify hasn't said who you are. Check your connection and try again.");
 			await Promise.all([clear(), updateAccountData(owner, () => null), clearLyricsCache(), clearLibraryCache()]);
 		} catch (err) {
-			// Nothing is signed out: the person asked for the data to go first, and it hasn't.
+			// Still signed in: the data was to go first.
 			setFailed(err instanceof Error ? err.message : String(err));
 			return;
 		} finally {
@@ -167,7 +160,6 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 	);
 }
 
-/** Who's signed in, sign-out (optionally erasing this account's local data), and the Client ID. */
 export function AccountSettings() {
 	const status = useAuth((st) => st.status);
 	const { data: me } = useMe();
@@ -194,13 +186,12 @@ export function AccountSettings() {
 				</SettingRow>
 				<ClientIdForm />
 			</SettingsGroup>
-			{/* Outside the group: as one of its children it would add a divider under the form. */}
+			{/* Outside the group, which draws a divider above each child. */}
 			<EraseDialog open={confirmErase} onClose={() => setConfirmErase(false)} />
 		</>
 	);
 }
 
-/** Cache and appearance resets, the version, and where the source lives. */
 export function AboutSettings() {
 	const reset = useSettings((s) => s.reset);
 	const [version, setVersion] = useState<string | null>(null);
