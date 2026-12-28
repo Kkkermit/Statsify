@@ -1,10 +1,10 @@
 import { CheckCheck, Heart, Upload } from "lucide-react";
 import { useDeferredValue, useMemo } from "react";
-import { coverageOf, notPlayed } from "../../accountData/insights";
+import { coverageOf, coveredPeriod, notPlayed, unplayed } from "../../accountData/insights";
 import { useKeptData } from "../../accountData/store";
 import type { Parts } from "../../accountData/types";
 import { useHistory } from "../../history/store";
-import { formatDate, formatNumber } from "../../lib/format";
+import { formatNumber } from "../../lib/format";
 import { SongRows } from "../history/SongRows";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { ButtonLink } from "../ui/Button";
@@ -38,7 +38,7 @@ function Songs({ day }: { day: number }) {
 	const ds = useHistory((s) => s.dataset);
 	const kept = useMemo(() => ({ parts: data?.parts, ds }), [data, ds]);
 	const ready = useDeferredValue(kept, null);
-	const coverage = coverageOf(ds);
+	const coverage = coverageOf(ds, day);
 	const never = useMemo(
 		() =>
 			ready?.ds && (ready.parts?.library ?? ready.parts?.playlists)
@@ -67,19 +67,19 @@ function Songs({ day }: { day: number }) {
 				<SkeletonRows rows={ROWS} />
 			</div>
 		);
-	const since = formatDate(coverage.from, { month: "long", year: "numeric" });
+	const period = coveredPeriod(coverage);
 	if (!never.length)
 		return (
 			<EmptyState icon={<CheckCheck />} title="You've played them all" className="card !py-8">
-				Every song you saved is in your listening history since {since}.
+				Every song you saved is in your listening history {period}.
 			</EmptyState>
 		);
 	return (
 		<div className="card p-5">
 			<p className="mb-3 text-sm text-muted">
 				{coverage.full
-					? `${formatNumber(never.length)} in all, checked against your history since ${since}`
-					: `${formatNumber(never.length)} not played since ${since}, as far back as your history goes`}
+					? `${formatNumber(never.length)} in all, checked against your history ${period}`
+					: `${formatNumber(never.length)} not played ${period}, as far back as your history goes`}
 			</p>
 			<SongRows
 				label="Saved, never played"
@@ -88,7 +88,7 @@ function Songs({ day }: { day: number }) {
 					.map(({ song }) => ({ key: song.uri ?? `${song.name}\u0001${song.artist}`, song, meta: null }))}
 			/>
 			<div className="mt-4">
-				<InstantPlaylist title="Saved, never played" playlistName="Saved, never played" uris={uris} />
+				<InstantPlaylist title="Saved, never played" playlistName={`Saved, ${unplayed(coverage)}`} uris={uris} />
 			</div>
 		</div>
 	);

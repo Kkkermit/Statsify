@@ -12,7 +12,7 @@ export default function PastSearches({ onPick }: { onPick: (query: string) => vo
 	const searches = useKeptData().data?.parts.searches?.searches;
 	// Counted once the page has drawn: tens of thousands take a moment.
 	const ready = useDeferredValue(searches, undefined);
-	const terms = useMemo(() => searchTerms(ready ?? [], SHOWN), [ready]);
+	const terms = useMemo(() => searchTerms(ready ?? [], SHOWN).filter((t) => t.count > 1), [ready]);
 	if (!terms.length) return null;
 	return (
 		<section aria-labelledby="past-searches-heading" className="mx-auto max-w-2xl text-center">

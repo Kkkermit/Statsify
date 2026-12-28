@@ -33,7 +33,7 @@ export function ChartFrame({
 			    the title's line taller. */}
 			<div className="mb-5">
 				<div className="flex items-start justify-between gap-3">
-					<h3 className="min-w-0 font-bold text-fg">{title}</h3>
+					<h3 className="min-w-0 font-bold break-words text-fg">{title}</h3>
 					{table ? (
 						// A toggle keeps its name: "Table, pressed" means the table is showing. Renaming it
 						// to "Chart" while pressed would tell a screen reader the opposite.

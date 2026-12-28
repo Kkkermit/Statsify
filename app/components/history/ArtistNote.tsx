@@ -4,18 +4,19 @@ import { useKeptData } from "../../accountData/store";
 import { formatNumber } from "../../lib/format";
 
 const GROUP: Record<GroupId, string> = {
-	super: "Spotify counts you among their super listeners.",
-	moderate: "Spotify counts you among their moderate listeners.",
-	light: "Spotify counts you among their light listeners.",
-	previous: "Spotify counts you among those who used to listen to them.",
+	super: "their super listeners",
+	moderate: "their moderate listeners",
+	light: "their light listeners",
+	previous: "those who used to listen to them",
 };
 
-/** One line on an artist from what was kept of a Spotify export: the listeners Spotify counts the user among, and their searches. */
+/** One line on an artist from what was kept of a Spotify export: the listeners it counts the user among, and their searches. */
 export default function ArtistNote({ name, uri }: { name: string; uri: string }) {
 	const parts = useKeptData().data?.parts;
 	const { group, searches } = useMemo(() => artistNotes(parts ?? {}, { name, uri }), [parts, name, uri]);
 	const words = [
-		group ? GROUP[group] : null,
+		// As of the export: Spotify sorts listeners afresh every month.
+		group ? `Your Spotify export counts you among ${GROUP[group]}.` : null,
 		// Once says nothing.
 		searches > 1 ? `You've searched for them ${formatNumber(searches)} times on Spotify.` : null,
 	].filter(Boolean);

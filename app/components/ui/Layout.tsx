@@ -77,7 +77,7 @@ export function Section({
 			    wrapped under the title its text starts where the title does. */}
 			<div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 				<div className="min-w-0 flex-auto">
-					<h2 id={headingId} className="text-xl font-bold tracking-tight sm:text-2xl">
+					<h2 id={headingId} className="text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
 						{title}
 					</h2>
 					{description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
