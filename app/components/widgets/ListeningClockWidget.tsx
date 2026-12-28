@@ -1,5 +1,6 @@
 import { Clock3 } from "lucide-react";
 import { useMemo } from "react";
+import { startOfLastDays } from "../../analytics/calendar";
 import { hourly } from "../../analytics/history";
 import { recentSummary } from "../../analytics/topLists";
 import { useHistory } from "../../history/store";
@@ -11,14 +12,12 @@ import { EmptyState, ErrorState, Skeleton } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import type { WidgetProps } from "./registry";
 
-const DAY = 86_400_000;
-
 /** Listening time by hour of day: the last 90 days of the history, or the last 50 plays without one. */
 export function ListeningClockWidget({ widget, day }: WidgetProps) {
 	const dataset = useHistory((s) => s.dataset);
 	const recent = useRecentlyPlayed();
 	const history = useMemo(
-		() => (dataset?.ts.length ? hourly(dataset, { from: day - 90 * DAY }) : null),
+		() => (dataset?.ts.length ? hourly(dataset, { from: startOfLastDays(day, 90) }) : null),
 		[dataset, day],
 	);
 	const recentHours = useMemo(() => (recent.data ? recentSummary(recent.data).hours : null), [recent.data]);

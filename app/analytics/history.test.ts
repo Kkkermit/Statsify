@@ -350,6 +350,23 @@ for (const zone of ZONES) {
 				expect(H.summary(ds, presets.find((p) => p.id === "y2025")!.range).plays).toBe(1);
 			});
 
+			it("starts the last 30 days at midnight, so that every day of them is whole", () => {
+				// 30 March and 26 October 2025: the clocks change within the period in most of the zones.
+				for (const now of [at(2025, 1, 2, 15, 30), at(2025, 4, 10), at(2025, 11, 8, 23, 59)]) {
+					const d = new Date(now);
+					const [y, m, day] = [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+					const from = Object.fromEntries(H.rangePresets(week(), now).map((p) => [p.id, p.range.from]));
+					expect(from).toMatchObject({ "30d": at(y, m, day - 29), "90d": at(y, m, day - 89), "12m": at(y, m, day - 364) });
+				}
+				const ds = datasetOf([
+					{ ts: at(2025, 1, 6, 0, 1), ms: 200_000, track: "A", artist: "X" },
+					{ ts: at(2025, 1, 6, 23), ms: 200_000, track: "A", artist: "X" },
+				]);
+				const now = at(2025, 2, 4, 15);
+				const { range } = H.rangePresets(ds, now).find((p) => p.id === "30d")!;
+				expect(Array.from(H.calendarDays(ds, range, now)!.plays)).toEqual([2, ...Array(29).fill(0)]);
+			});
+
 			it("takes calendar months back from the end of a month and from a leap day", () => {
 				expect(resolveWindow("1m", at(2024, 3, 31, 9)).from).toBe(at(2024, 2, 29, 9));
 				expect(resolveWindow("1m", at(2025, 3, 31, 9)).from).toBe(at(2025, 2, 28, 9));

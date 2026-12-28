@@ -198,6 +198,27 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	expect(errors).toEqual([]);
 });
 
+test("the last 30 days are the same whole days on the Overview, Insights and Streams", async ({ page }) => {
+	// From Thursday 12 December. The 30 days before them end at noon, as today does so far.
+	await open(page, "/", [
+		play("2024-12-10T09:00:00Z", 60_000, "Before", "E", "W"),
+		play("2024-12-11T18:00:00Z", 600_000, "Afternoon", "E", "W"),
+		play("2024-12-12T00:01:00Z", 120_000, "First", "F", "V"),
+		play("2025-01-10T09:00:00Z", 240_000, "Today", "F", "V"),
+	]);
+	const stats = page.getByRole("region", { name: "Key stats" });
+	await expect(stats).toHaveText(/Listening time · 30 days\s*6 min\s*▲ 500% vs previous 30 days/);
+	await expect(stats).toHaveText(/Plays · 30 days\s*2\s*▲ 100% vs previous 30 days/);
+
+	await page.goto("/insights?period=30d");
+	await settled(page);
+	await expect(page.getByRole("region", { name: "Summary" })).toHaveText(/Total listening time\s*6 min/);
+	await expect(page.getByRole("region", { name: "Listening calendar" }).first()).toContainText("2 of 30 days with listening");
+	await page.locator("[data-day][data-tip^='Thu, Dec 12, 2024']").click();
+	await expect(page).toHaveURL(/from=2024-12-12&to=2024-12-12$/);
+	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*1\s*1 a day on average/);
+});
+
 test("All time and a song's details add up the whole history", async ({ page }) => {
 	await open(page, "/top/tracks");
 	await showAllTime(page);

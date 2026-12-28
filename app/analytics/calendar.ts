@@ -24,6 +24,9 @@ export function daysEarlier(t: number, days: number): number {
 	return d.setDate(d.getDate() - days);
 }
 
+/** Local midnight at the start of the last `days` days, today the last of them. */
+export const startOfLastDays = (now: number, days: number) => dayStart(localDay(now) - days + 1);
+
 /** Start of the bucket containing local day `day`. */
 export function bucketOfDay(day: number, bucket: Bucket): number {
 	if (bucket === "day") return dayStart(day);
