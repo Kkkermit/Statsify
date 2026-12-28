@@ -1,4 +1,4 @@
-/** What was saved on Spotify, on Insights' Spotify data tab: the songs that aren't being played, and the playlists. */
+/** What was saved on Spotify: the songs that aren't being played, and the playlists. */
 import { History, Upload } from "lucide-react";
 import { useMemo } from "react";
 import { coveredPeriod, unplayed, type ShelfSong } from "../../accountData/insights";
@@ -21,7 +21,6 @@ import { monthName, songKeyOf, useOpen } from "./exportShared";
 const places = ({ liked, lists }: ShelfSong) =>
 	[liked ? "Liked" : null, lists ? pluralize(lists, "playlist") : null].filter(Boolean).join(", ");
 
-/** A list of saved songs, to play or save as a playlist. */
 function ShelfCard({
 	title,
 	description,
@@ -120,7 +119,7 @@ const inPlaylist = ({ songs, others }: ExportedPlaylist) => pluralize(songs.leng
 
 export function PlaylistsSection({ data: { playlists, now } }: { data: ExportInsightsData }) {
 	const open = useOpen();
-	// The export has no links to playlists: one is found by its name, if no other shares it.
+	// The export has no links to playlists: one is found by its name, unless two share it.
 	const mine = useMyPlaylists().data;
 	const pages = useMemo(() => {
 		const byName = new Map<string, string | null>();

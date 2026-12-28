@@ -1,4 +1,4 @@
-/** Spotify's own recaps on Insights' Spotify data tab: Wrapped, year by year, and Sound Capsule's months. */
+/** Spotify's own recaps: Wrapped, year by year, and Sound Capsule's months. */
 import { CalendarHeart, Clock3, Mic2, Music2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { withName } from "../../accountData/insights";
@@ -19,7 +19,7 @@ import { monthName, tileGrid, useOpen } from "./exportShared";
 
 type RecapKind = "song" | "artist" | "genre";
 
-/** A recap's top songs, artists or genres; one that came as a link alone is named by the history, or asked for. */
+/** One that came as a link alone is named by the history, or asked for. */
 function RecapList({
 	title,
 	kind,
@@ -58,7 +58,7 @@ function RecapBars({
 	title: string;
 	kind: RecapKind;
 	entries: RecapEntry[];
-	/** The scale stays the same as more rows show. */
+	/** Fixed, so the scale stays the same as more rows show. */
 	most?: number;
 	data: ExportInsightsData;
 }) {
@@ -120,7 +120,7 @@ function wrappedAndHistory({ year, ms }: Wrapped, { years, coverage, now }: Expo
 	const to = new Date(coverage?.to ?? now);
 	const partly = [
 		history.from === null ? null : `starts in ${monthOf(history.from)}`,
-		// Up to December, it has all that Wrapped counts.
+		// Wrapped stops counting before the year ends.
 		coverage?.to && to.getFullYear() === year && to.getMonth() < 11
 			? `was imported up to ${monthOf(coverage.to)}`
 			: null,
@@ -186,7 +186,7 @@ export function WrappedSection({ data }: { data: ExportInsightsData }) {
 				</div>
 			) : null}
 			{compared ? <p className="mt-3 text-sm text-muted">{compared}</p> : null}
-			{/* Another year starts its lists afresh. */}
+			{/* By key, so another year's lists start short again. */}
 			<div key={recap.year} className="mt-6 empty:hidden">
 				<RecapLists
 					recap={recap}
@@ -194,7 +194,7 @@ export function WrappedSection({ data }: { data: ExportInsightsData }) {
 					genres={
 						recap.topGenres.length ? (
 							<ChartFrame title="Top genres">
-								{/* Names alone: Wrapped doesn't say how much of each. */}
+								{/* Wrapped doesn't say how much of each. */}
 								<ol aria-label="Top genres" className="flex flex-wrap gap-2">
 									{recap.topGenres.map((name, i) => (
 										<li
@@ -215,7 +215,7 @@ export function WrappedSection({ data }: { data: ExportInsightsData }) {
 	);
 }
 
-/** Months the chart has room for; with more kept it shows the latest. */
+/** What the chart has room for: the latest of them show. */
 const CAPSULE_MONTHS = 24;
 
 const monthStart = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).getTime();
