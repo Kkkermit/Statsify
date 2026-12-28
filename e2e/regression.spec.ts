@@ -803,7 +803,8 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	await nav.getByRole("link", { name: "Recently played" }).hover();
 	await expect.poll(() => fetched).toContain("Recent");
 	await nav.getByRole("link", { name: "Recently played" }).click();
-	await expect(page.getByRole("heading", { level: 1, name: /recently played/i })).toBeVisible();
+	// Focus goes to the heading of the page that opened: once it has, it can go on to a link.
+	await expect(page.getByRole("heading", { level: 1, name: /recently played/i })).toBeFocused();
 	// Keyboard focus counts as intent too.
 	await nav.getByRole("link", { name: "Import history" }).focus();
 	await expect.poll(() => fetched).toContain("Import");
