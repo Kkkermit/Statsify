@@ -59,6 +59,17 @@ it("useDailyNow stays put through the day and moves on once the date changes", (
 	expect(result.current).toBe(nextDay);
 });
 
+it("useDailyNow moves on when the device changes time zone, as every day then starts at another time", () => {
+	vi.stubEnv("TZ", "Europe/London");
+	vi.setSystemTime(Date.UTC(2026, 6, 1, 12));
+	const { result } = renderHook(() => useDailyNow());
+	const first = result.current;
+	vi.stubEnv("TZ", "America/New_York");
+	act(() => vi.advanceTimersByTime(60_000));
+	vi.unstubAllEnvs();
+	expect(result.current).toBe(first + 60_000);
+});
+
 it("the keys that scroll go to the page with nothing focused, unless a modal sheet covers it", () => {
 	const { rerender } = render(
 		<main id="main" tabIndex={-1}>
