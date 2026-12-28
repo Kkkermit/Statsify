@@ -11,7 +11,15 @@ import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
 import { currentSession, useAuth } from "../spotify/auth";
 import type { FileResult } from "./parse";
-import { historySession, IMPORT_CANCELLED, importFiles, StaleSessionError, type ImportProgress } from "./store";
+import {
+	HISTORY_DELETED,
+	historySession,
+	IMPORT_CANCELLED,
+	importFiles,
+	StaleSessionError,
+	useHistory,
+	type ImportProgress,
+} from "./store";
 
 interface ImportJob {
 	owner: string | null;
@@ -159,6 +167,14 @@ function sayDone(results: FileResult[], plays: number, parts: PartId[], more: bo
 	});
 }
 
+/** Deletes the history, with the import that would add to it. */
+export async function deleteHistory(): Promise<void> {
+	if (running?.session === historySession()) running.next = [];
+	await useHistory.getState().clear();
+	// "Import complete" would speak of plays that are gone.
+	forgetImport();
+}
+
 /** Both exports' parts, as keeping one after the other would leave them. */
 function mergedParts(earlier: Partial<Parts>, later: Partial<Parts>): Partial<Parts> {
 	const parts = { ...earlier };
@@ -223,7 +239,8 @@ export async function startImport(files: File[], owner: string, openImport: () =
 			const message = err instanceof Error ? err.message : String(err);
 			cancelled = message === IMPORT_CANCELLED;
 			if (cancelled) run.next = [];
-			else error = message;
+			// "History deleted" says it all.
+			else if (message !== HISTORY_DELETED) error = message;
 		}
 	}
 	// The next account may have started its own meanwhile.

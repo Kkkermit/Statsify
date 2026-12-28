@@ -216,6 +216,29 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
 });
 
+test("deleting the history stops the import that would bring plays back", async ({ page }) => {
+	const errors = trackErrors(page);
+	const desktop = await fakeDesktop(page);
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const files = page.locator('input[type="file"]');
+	await files.setInputFiles(historyFile(5));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	const arrive = await holdAnswers(page, "**/import.worker-*.js");
+	await files.setInputFiles(historyFile(7, 2023));
+	await expect(page.getByText("Reading your export…")).toBeVisible();
+	await page.getByRole("button", { name: "Delete history" }).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("The import still running is stopped too.");
+	await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(page.getByText("History deleted")).toBeVisible();
+	arrive();
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Your saved history" })).toHaveCount(0);
+	expect(desktop.history.plays("me")).toBeNull();
+	expect(errors).toEqual([]);
+});
+
 test("a history dropped before Spotify says who you are is refused with a reason", async ({ page }) => {
 	await mockSpotify(page);
 	await page.route("https://api.spotify.com/v1/me", (route) => webApiError(route, 503, "Service unavailable"));
