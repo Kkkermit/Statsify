@@ -58,7 +58,7 @@ Out of scope:
   shutdown or update that ends the app abruptly doesn't sign you out; the developer log records
   only which keys it saved, never their values. Only Statsify's own origin can read them; the
   Content Security Policy allows no outside scripts and the app never renders data as HTML.
-  Keeping them in the OS keychain instead is on the roadmap.
+  Keeping them in the OS keychain instead is on the [roadmap](docs/roadmap.md).
 - Sign-in uses the OAuth Authorization Code flow with PKCE only; there is no client secret. It
   asks Spotify only for the permissions its features use (`SCOPES` in `app/spotify/auth.ts`): to
   read your profile, top items, recently played, library, playlists and followed artists; to see
