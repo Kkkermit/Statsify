@@ -35,12 +35,12 @@ const Item = memo(function Item({ item, status, onSeek, hintId }: { item: Timeli
 	);
 });
 
-/** Keys that scroll a focused scroller: pressing one means the user wants to look around. */
+/** Pressed in the view, these mean the user wants to look around. */
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 /**
- * Time-synced lyrics. The current line follows the song and its words light up as they are
- * sung. In the full view, scrolling by hand pauses following until "Back to current line".
+ * The current line follows the song and its words light up as they're sung. In the full view, scrolling by hand
+ * pauses that until "Back to current line".
  */
 export function SyncedLyrics({
 	items,
@@ -71,7 +71,7 @@ export function SyncedLyrics({
 		itemEls.current = Array.from(listRef.current?.children ?? []) as HTMLElement[];
 		wordEls.current = { index: -1, spans: [] };
 		activeRef.current = -1;
-		// New lines (the view is remounted for each song): jump to the current one, don't scroll.
+		// Another song: jump to its current line rather than scroll there.
 		firstScroll.current = true;
 	}, [items]);
 
@@ -92,7 +92,7 @@ export function SyncedLyrics({
 		const spans = wordEls.current.spans;
 		for (let i = 0; i < item.words.length && i < spans.length; i++) {
 			const p = progressOf(item.words[i], ms);
-			// Reduced motion: words switch on whole instead of filling.
+			// With reduced motion words light up whole instead of filling.
 			const state = p <= 0 ? "0" : p >= 1 || reduced ? "2" : "1";
 			const span = spans[i];
 			if (span.dataset.s !== state) span.dataset.s = state;
@@ -100,7 +100,7 @@ export function SyncedLyrics({
 		}
 	});
 
-	// Keep the current line in view: about a third of the way down, or centred in the card.
+	// About a third of the way down, or centred in the card.
 	const scrollToActive = useCallback(
 		(smooth: boolean) => {
 			const scroller = scrollerRef.current;
@@ -117,7 +117,6 @@ export function SyncedLyrics({
 		scrollToActive(!firstScroll.current);
 		firstScroll.current = false;
 	}, [active, following, full, scrollToActive]);
-	// Re-centre when the view is resized (window resize, sidebar toggle).
 	useEffect(() => {
 		const scroller = scrollerRef.current;
 		if (!scroller || typeof ResizeObserver === "undefined") return;
@@ -131,7 +130,7 @@ export function SyncedLyrics({
 	const stopFollowing = useCallback(() => {
 		if (full) setFollowing(false);
 	}, [full]);
-	/** When a pointer last went down in the view: a line it focuses is being played, not browsed. */
+	/** When a pointer last went down here: a line it focuses is being played, not browsed. */
 	const pressedAt = useRef(0);
 	const seek = useCallback(
 		(ms: number) => {
@@ -142,7 +141,7 @@ export function SyncedLyrics({
 	);
 
 	const statusOf = (i: number): Status => (i < active ? "past" : i === active ? "active" : "future");
-	// Which way "Back to current line" points, updated as the user scrolls away.
+	// Which way "Back to current line" points.
 	const [activeAbove, setActiveAbove] = useState(false);
 	const onScroll = () => {
 		const scroller = scrollerRef.current;
@@ -166,11 +165,10 @@ export function SyncedLyrics({
 				}}
 				onPointerDown={(e) => {
 					pressedAt.current = Date.now();
-					// A press on the scroller itself (not a line) is the scrollbar.
+					// Not on a line: on the scrollbar.
 					if (e.target === e.currentTarget) stopFollowing();
 				}}
-				// A line reached with the keyboard: following would pull it out of view as the next line
-				// starts, under the user's focus. The view stays put, as when scrolled by hand.
+				// A line reached with the keyboard: following would move it out of view as the next line starts.
 				onFocus={(e) => {
 					if (e.target !== e.currentTarget && Date.now() - pressedAt.current > 500) stopFollowing();
 				}}

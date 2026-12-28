@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useLocation, useNavigate, type NavigateFunction } from "react-router";
 
-/** React Router keeps the history position in history.state; 0 means this is the first page. */
+/** React Router keeps the position in the history here; 0 is the first page. */
 const canGoBack = () => ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
 
 export function toggleLyrics(navigate: NavigateFunction, pathname: string): void {
@@ -10,7 +10,7 @@ export function toggleLyrics(navigate: NavigateFunction, pathname: string): void
 	else navigate("/now-playing");
 }
 
-/** Open the lyrics view, or go back to where you were if it's already open. */
+/** Opens the lyrics page, or goes back from it. */
 export function useLyricsToggle(): { on: boolean; toggle: () => void } {
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
