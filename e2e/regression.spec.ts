@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { seedDemo, trackErrors } from "./helpers";
+import { box, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -406,6 +406,37 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	// On More, the second press lands on the sheet's scrim, or on the sheet sliding up under the finger.
 	await page.getByRole("button", { name: "More", exact: true }).dblclick();
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+});
+
+test("a preview left open hides nothing: the last song's menu, nor the phone's More sheet", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedDemo(page);
+	await page.goto("/library?tab=liked");
+	await expect(page.getByRole("status").filter({ hasText: "420 songs" })).toBeVisible({ timeout: 20_000 });
+	await page.getByRole("button", { name: /^More options for/ }).nth(3).click();
+	await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
+	const preview = page.getByRole("complementary", { name: /^Preview: / });
+	await expect(preview).toBeVisible();
+
+	await page.getByRole("main").focus();
+	await page.keyboard.press("End");
+	const last = page.getByRole("button", { name: /^More options for/ }).last();
+	await expect(page.getByText("420", { exact: true })).toBeVisible();
+	await expect.poll(async () => (await box(last)).y + (await box(last)).height).toBeLessThan((await box(preview)).y);
+	await last.click();
+	await expect(page.getByRole("menu")).toBeVisible();
+	await page.keyboard.press("Escape");
+
+	await page.getByRole("button", { name: "More", exact: true }).click();
+	const sheet = page.getByRole("dialog", { name: "More" });
+	await expect(sheet).toBeVisible();
+	// Esc closes the sheet alone.
+	await page.keyboard.press("Escape");
+	await expect(sheet).toHaveCount(0);
+	await expect(preview).toBeVisible();
+	await page.getByRole("button", { name: "More", exact: true }).click();
+	await sheet.getByRole("link", { name: "Now playing" }).click();
+	await expect(page).toHaveURL(/\/now-playing$/);
 });
 
 test("closing a toast over the full-screen player leaves the keyboard in the player", async ({ page }) => {

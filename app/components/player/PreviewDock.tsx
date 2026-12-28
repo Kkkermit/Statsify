@@ -46,7 +46,9 @@ export function PreviewDock() {
 	useLayoutEffect(() => {
 		if (!track) return;
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") close();
+			// Esc is for what opened over it first: a menu, a dialog, the phone's More sheet.
+			if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('dialog[open], [role="dialog"], [role="menu"]')) return;
+			close();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -57,6 +59,8 @@ export function PreviewDock() {
 			{track ? (
 				// On its way out the dock is inert, and presses go through it: this box takes them meanwhile,
 				// or a double-click on Close would play the song in the list behind it.
+				// Under the phone's More sheet (z-40 and up), which it would cover. While it's here the page
+				// has room to scroll its last rows clear of it (`data-preview`, index.css).
 				<div
 					key={track.id}
 					data-preview
@@ -64,7 +68,7 @@ export function PreviewDock() {
 					onMouseDown={(e) => {
 						if (e.target === e.currentTarget) e.preventDefault();
 					}}
-					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-50 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
+					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
 				>
 					<m.aside
 						aria-label={`Preview: ${track.name}`}
