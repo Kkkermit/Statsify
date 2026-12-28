@@ -377,9 +377,10 @@ test.describe("the demo", () => {
 		await expect(latest).toBeVisible();
 		const shown = await latest.innerText();
 		await page.getByRole("radio", { name: /^Saved log/ }).click();
+		const log = page.getByRole("table", { name: "Most recent 300 plays in your saved log" });
+		await expect(log).toBeVisible();
 		// The newest play of 30 s or more in the saved log: Spotify lists no shorter ones.
-		const saved = await page
-			.getByRole("table", { name: "Most recent 300 plays in your saved log" })
+		const saved = await log
 			.getByRole("row")
 			.evaluateAll((rows) =>
 				rows

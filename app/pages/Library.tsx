@@ -68,10 +68,11 @@ export default function Library() {
 				eyebrow="Your music"
 				title="Library"
 				actions={
-					<>
+					// One line on a phone: the choices scroll sideways rather than push the button under them.
+					<div className="flex max-w-full min-w-0 items-center gap-2">
 						<Segmented label="Library section" value={tab} onChange={setTab} options={TABS} />
 						{tab === "liked" ? <SongViewOptions columns={["album", "added", "duration"]} /> : <CardViewOptions page="library" />}
-					</>
+					</div>
 				}
 			/>
 			{/* Keyed by folder: a search in the library must not hide what's in the folder opened from it. */}

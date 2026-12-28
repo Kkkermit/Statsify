@@ -57,11 +57,12 @@ export default function Top() {
 				title={`Your top ${current.label.toLowerCase()}`}
 				description={allTime ? "Every listen since your first, from your listening history" : `Ranked by Spotify from your listening · ${rangeLabel.toLowerCase()}`}
 				actions={
-					<>
+					// One line on a phone: the choices scroll sideways rather than push the button under them.
+					<div className="flex max-w-full min-w-0 items-center gap-2">
 						<Segmented label="Time range" value={range} onChange={setRange} options={RANGE_OPTIONS} />
 						{/* All time's rankings and the genres have no rows or cards to arrange. */}
 						{allTime || kind === "genres" ? null : kind === "tracks" ? <SongViewOptions columns={["album", "duration"]} /> : <CardViewOptions page="top" />}
-					</>
+					</div>
 				}
 			>
 				<nav ref={kindsRef} aria-label="Chart type" className="-m-1 flex scroll-px-1 gap-1 overflow-x-auto p-1 [scrollbar-width:none]">

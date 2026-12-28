@@ -68,7 +68,8 @@ export default function Recent() {
 				title="Recently played"
 				description="Spotify shares your last 50 plays. This app saves them as you go, building a longer log over time."
 				actions={
-					<>
+					// One line on a phone: the choices scroll sideways rather than push the button under them.
+					<div className="flex max-w-full min-w-0 items-center gap-2">
 						<Segmented
 							label="Source"
 							value={view}
@@ -80,7 +81,7 @@ export default function Recent() {
 						/>
 						{/* The saved log is a table of its own. */}
 						{view === "spotify" ? <SongViewOptions columns={["album", "duration"]} /> : null}
-					</>
+					</div>
 				}
 			/>
 

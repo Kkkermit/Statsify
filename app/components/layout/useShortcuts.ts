@@ -7,6 +7,7 @@ import { usePlayer } from "../../player/store";
 import { useSettings } from "../../settings/store";
 import { closeImmersive, openImmersive, setWindowFullscreen, toggleWindowFullscreen, useFullscreen } from "../../visuals/fullscreen";
 import { toggleLyrics } from "../lyrics/useLyricsToggle";
+import { openShortcuts } from "./shortcutsStore";
 
 /** "g" then one of these keys goes to that page. */
 const GO_TO: Record<string, string> = { o: "/", t: "/top", r: "/recent", i: "/insights", l: "/library", n: "/releases", s: "/settings" };
@@ -24,18 +25,14 @@ function focusSearch(navigate: NavigateFunction): void {
 }
 
 /** App-wide keyboard shortcuts (listed in the shortcuts dialog). None fire while typing, or in a dialog or menu. */
-export function useShortcuts(openShortcuts: () => void): void {
+export function useShortcuts(): void {
 	const navigate = useNavigate();
 	// Kept in a ref so re-renders (every playback poll) don't reset a pending "g" prefix.
 	const pendingGRef = useRef(0);
-	const openRef = useRef(openShortcuts);
-	useEffect(() => {
-		openRef.current = openShortcuts;
-	});
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || isTypingTarget(e.target)) return;
-			if (document.querySelector('dialog[open], [role="menu"]')) return;
+			if (document.querySelector("dialog[open]") || (e.target instanceof Element && e.target.closest('[role="menu"]'))) return;
 			const p = usePlayer.getState();
 			const key = e.key;
 			// A held key repeats many times a second: act on the first press only, or holding Space,
@@ -102,7 +99,7 @@ export function useShortcuts(openShortcuts: () => void): void {
 			else if (key === "/") {
 				e.preventDefault();
 				focusSearch(navigate);
-			} else if (key === "?") openRef.current();
+			} else if (key === "?") openShortcuts();
 			else if (key.toLowerCase() === "g") pendingGRef.current = Date.now();
 		};
 		window.addEventListener("keydown", onKey);

@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import { cn } from "../../lib/cn";
 import { devlog, openDevlog } from "../../lib/devlog";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
+import { useSettings } from "../../settings/store";
+import { useAuth } from "../../spotify/auth";
+import { openShortcuts } from "../layout/shortcutsStore";
 import { useTopDialog } from "../ui/openDialogs";
 import { openDevTools } from "./devtools";
 
@@ -60,7 +63,10 @@ export function ContextMenu() {
 				{ label: "Reload", icon: <RotateCw />, keys: IS_MAC ? undefined : "Ctrl R", run: () => location.reload() },
 				{ label: "Developer log", icon: <Bug />, keys: IS_MAC ? "⇧⌘L" : "Ctrl Shift L", run: () => openDevlog(), separatorBefore: true },
 				{ label: "Developer tools", icon: <SquareTerminal />, keys: IS_DESKTOP ? "F12" : undefined, run: openDevTools },
-				{ label: "Keyboard shortcuts", icon: <Keyboard />, keys: "?", run: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" })) },
+				// They are for the app shell, which only a session has.
+				...(["signed-in", "demo"].includes(useAuth.getState().status)
+					? [{ label: "Keyboard shortcuts", icon: <Keyboard />, keys: useSettings.getState().singleKeyShortcuts ? "?" : undefined, run: openShortcuts }]
+					: []),
 			];
 			setMenu({ x: e.clientX, y: e.clientY, items });
 		};

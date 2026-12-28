@@ -273,6 +273,8 @@ test.describe("the Queue window", () => {
 			.getByRole("table", { name: "Up next" })
 			.getByRole("button", { name: `Play ${before[15]}` })
 			.focus();
+		// Right after Next, the jump first waits to hear what plays.
+		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Next", includeHidden: true }).dispatchEvent("click");
 		await page.keyboard.press("Enter");
 		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(before[15]);
 		// Its row is gone (four songs follow it): the next song's takes focus, not the page.
@@ -758,8 +760,10 @@ test.describe("the queue beside the page", () => {
 		const order = await playPlaylist(page);
 		await button(page).click();
 		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
-		// A list just shown is taken as Spotify's; this one is a moment old when the song goes in.
-		await page.waitForTimeout(1_100);
+		// A list asked for within the last second is taken as Spotify's: the song goes in after that.
+		let asked = -1;
+		const askedAgain = () => asked !== (asked = log.requests.filter((r) => r.path === "/me/player/queue").length);
+		await expect.poll(askedAgain, { intervals: [1_200] }).toBe(false);
 		expect(await elsewhere(page, "queue?uri=spotify:track:track77")).toBe(204);
 		await playRow(page, "Up next", 2);
 		await expect.poll(() => skips(log)).toBe(4);
