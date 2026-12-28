@@ -2,7 +2,8 @@ name: Desktop app
 
 # Builds the installable desktop app on Windows, Linux and macOS and uploads the installers as
 # downloadable artifacts of the run (Windows .exe/.msi and a portable .exe, Linux .deb/.AppImage,
-# a macOS .dmg for both Apple silicon and Intel). Runs by hand, from the release workflow, which
+# a macOS .dmg and the .app.tar.gz the app updates itself with, for both Apple silicon and Intel).
+# Runs by hand, from the release workflow, which
 # attaches these files to the GitHub Release, when a change to the app reaches main, and on pull
 # requests that change what the installers are built from: the Rust shell, the dependencies
 # (Tauri's CLI and API among them) or the build configuration. Pull requests that change only the
@@ -65,6 +66,7 @@ jobs:
             tauri-args: --target universal-apple-darwin
             artifacts: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+              src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
     runs-on: ${{ matrix.os }}
     env:
       # Optional: a repository *variable* (not a secret; Client IDs are public) to pre-fill the
@@ -100,7 +102,13 @@ jobs:
           # The MSI installer (WiX) only accepts numeric versions, so a pre-release such as
           # 1.2.0-beta.1 ships with the NSIS installer alone.
           if [[ "$RUNNER_OS" == Windows && "$version" == *-* ]]; then bundles=(--bundles nsis); fi
+          if [[ "$RUNNER_OS" == macOS ]]; then bundles=(--bundles app,dmg); fi
           npx tauri build $TAURI_ARGS "${bundles[@]}"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # Without the ._ files macOS's tar adds, which the app's signature doesn't cover.
+            cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+            COPYFILE_DISABLE=1 tar -czf "Statsify_${version}_universal.app.tar.gz" Statsify.app
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: statsify-${{ runner.os }}
