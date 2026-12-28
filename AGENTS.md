@@ -181,7 +181,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   the build. Links between documents become links between pages, those to other files lead to GitHub.
   The home page's Troubleshooting and FAQ are `docs/troubleshooting.md` (its `##` parts made only of
   `###` questions) and `docs/faq.md`, and its search looks through the other documents' sections too
-  (`virtual:docs-search`, fetched when someone searches). `partials/` has the parts both kinds of
+  (`virtual:docs-search`, fetched when someone searches; `search.ts` makes words and text alike, quotes,
+  hyphens and spelling aside). `partials/` has the parts both kinds of
   page share. Everything reads without JavaScript. `e2e/` has its Playwright tests and the fixture
   release list they build with (`SITE_RELEASES`). Only the home page's features and set-up guide are
   written twice: keep them in step with `docs/`.
