@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router";
 import { useHistory } from "../../history/store";
 import { clearDevlog, devlog } from "../../lib/devlog";
+import { formatNumber, pluralize } from "../../lib/format";
 import { usePlayer } from "../../player/store";
 import { useSettings } from "../../settings/store";
 import { useAuth } from "../../spotify/auth";
@@ -15,7 +16,7 @@ const show = (key: string, value: unknown): string => {
 	}
 };
 
-/** Feed the developer log with what happens in the app: pages, playback, session, settings, history. */
+/** Records pages, playback, sessions, settings and history changes in the developer log. */
 export function useDevlogWatchers(): void {
 	const location = useLocation();
 	useEffect(() => {
@@ -36,9 +37,7 @@ export function useDevlogWatchers(): void {
 			}),
 			useAuth.subscribe((s, p) => {
 				if (s.status === p.status && s.session === p.session) return;
-				// The log holds the account's data (API answers: names, playlists, plays). Whoever
-				// uses this device next mustn't be able to read it, so a signed-in session ending
-				// takes its entries with it (also when another tab signs in as someone else).
+				// The log holds the account's data, which whoever uses this device next mustn't be able to read.
 				if (p.status === "signed-in" && (s.status === "signed-out" || s.status === "demo" || (s.status === "signed-in" && s.session !== p.session))) {
 					clearDevlog();
 					devlog.event("session", `${p.status} → ${s.status} (earlier entries cleared: they held that account's data)`);
@@ -52,9 +51,9 @@ export function useDevlogWatchers(): void {
 				if (s.status !== p.status) devlog.event("history", `Listening history ${s.status}`);
 				const before = p.dataset?.ts.length ?? 0;
 				const after = s.dataset?.ts.length ?? 0;
-				// The first load reads what's on disk; after that, changes are new or removed plays.
-				if (s.dataset && !p.dataset) devlog.event("history", `Loaded ${after.toLocaleString()} saved plays`);
-				else if (s.dataset && after !== before) devlog.event("history", `${after > before ? "Saved" : "Removed"} ${Math.abs(after - before).toLocaleString()} ${Math.abs(after - before) === 1 ? "play" : "plays"} (${after.toLocaleString()} in all)`);
+				// The first load reads what's on disk; later changes are new or removed plays.
+				if (s.dataset && !p.dataset) devlog.event("history", `Loaded ${formatNumber(after)} saved plays`);
+				else if (s.dataset && after !== before) devlog.event("history", `${after > before ? "Saved" : "Removed"} ${pluralize(Math.abs(after - before), "play")} (${formatNumber(after)} in all)`);
 				if (s.storageError && s.storageError !== p.storageError) devlog.error("history", `Couldn't open the history database: ${s.storageError}`);
 			}),
 		];
@@ -65,11 +64,7 @@ export function useDevlogWatchers(): void {
 	}, []);
 }
 
-/**
- * Settings changes, one line per change. Dragging a slider changes a setting many times a
- * second, so a burst on the same setting becomes one line ("transparencyLevel: 90 → 0") once it
- * settles, rather than one line per step.
- */
+/** Dragging a slider changes a setting many times a second: a burst on one setting is one entry, once it settles. */
 const settingsLog = (() => {
 	const SETTLE_MS = 600;
 	const pending = new Map<string, { from: unknown; to: unknown; timer: number }>();
