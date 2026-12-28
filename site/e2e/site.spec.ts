@@ -266,6 +266,9 @@ test.describe("help", () => {
 		await expect(answer).toHaveAttribute("open", "");
 		await search.fill("");
 		await expect(answer).not.toHaveAttribute("open", "");
+		// As a phone types it, or as copied from the message.
+		await search.fill("“is damaged and can’t be opened”?");
+		await expect(answer).toHaveAttribute("open", "");
 	});
 
 	test("search finds sections of the documentation, the ones named after it first", async ({ page }) => {
