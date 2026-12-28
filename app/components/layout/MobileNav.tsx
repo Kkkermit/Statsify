@@ -1,6 +1,6 @@
 import { AnimatePresence, m } from "framer-motion";
 import { LogIn, LogOut, MoreHorizontal, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router";
 import { cn } from "../../lib/cn";
 import { prefetchOnIntent } from "../../routes";
@@ -11,6 +11,8 @@ import { arrangeNav, NAV, type NavItem } from "./nav";
 import { MobilePins } from "./SidebarPins";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
+/** The longest a double tap takes: a second press on More within it is part of the one that opened the sheet. */
+const DOUBLE_TAP_MS = 500;
 
 /** Whether the page on screen is one of this link's (as NavLink decides it). */
 const isAt = (pathname: string, { to, end }: NavItem) => pathname === to || (!end && pathname.startsWith(`${to}/`));
@@ -36,6 +38,20 @@ export function MobileNav() {
 	const dismiss = () => {
 		setOpenOn(null);
 		moreRef.current?.focus();
+	};
+
+	/**
+	 * The second press of a double tap on More: the sheet has slid under the finger by then (or its
+	 * scrim has), and would close, or open whatever is there.
+	 */
+	const openedAt = useRef(0);
+	const ignoreSecondTap = (e: MouseEvent) => {
+		const more = moreRef.current?.getBoundingClientRect();
+		// A press by keyboard (`detail` 0) has no place.
+		if (!more || !e.detail || e.timeStamp - openedAt.current > DOUBLE_TAP_MS) return;
+		if (e.clientX <= more.left || e.clientX >= more.right || e.clientY <= more.top || e.clientY >= more.bottom) return;
+		e.preventDefault();
+		e.stopPropagation();
 	};
 
 	// Focus moves into the sheet when it opens, and Esc puts it back on "More".
@@ -96,7 +112,10 @@ export function MobileNav() {
 							type="button"
 							aria-expanded={open}
 							aria-controls="more-sheet"
-							onClick={() => setOpenOn(open ? null : location.pathname)}
+							onClick={(e) => {
+								openedAt.current = e.timeStamp;
+								setOpenOn(open ? null : location.pathname);
+							}}
 							className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold short:h-12 short:gap-0.5", moreActive || open ? "text-fg" : "text-subtle")}
 						>
 							<MoreHorizontal aria-hidden className={cn("size-5", moreActive && "text-accent-text")} />
@@ -115,6 +134,7 @@ export function MobileNav() {
 							animate={{ opacity: 1 }}
 							exit={{ opacity: 0 }}
 							className="fixed inset-0 z-40 bg-black/50 md:hidden"
+							onClickCapture={ignoreSecondTap}
 							onClick={dismiss}
 						/>
 						<m.div
@@ -125,6 +145,7 @@ export function MobileNav() {
 							aria-modal="true"
 							aria-label="More"
 							onKeyDown={trapTab}
+							onClickCapture={ignoreSecondTap}
 							initial={{ y: "100%" }}
 							animate={{ y: 0 }}
 							exit={{ y: "100%" }}

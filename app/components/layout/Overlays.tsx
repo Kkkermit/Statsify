@@ -33,12 +33,15 @@ export function Toasts() {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [toasts.length, dismiss]);
 
-	/** Close a toast from its own button; keyboard focus goes to the next toast, or the page (or dialog). */
+	/**
+	 * Close a toast from its own button; keyboard focus goes to the next toast, or to what the toasts
+	 * are over: a dialog, the full-screen player (the page behind it can't take focus) or the page.
+	 */
 	const close = (id: number) => {
 		if (stackRef.current?.querySelector(`[data-toast="${id}"]`)?.contains(document.activeElement)) {
 			const next = toasts.find((x) => x.id !== id);
 			const target = next ? stackRef.current.querySelector<HTMLElement>(`[data-toast="${next.id}"] button`) : null;
-			const back = dialog ? dialog.querySelector<HTMLElement>("button, [href], input, select, textarea") : document.getElementById("main");
+			const back = dialog ? dialog.querySelector<HTMLElement>("button, [href], input, select, textarea") : (document.querySelector<HTMLElement>('[role="dialog"].immersive') ?? document.getElementById("main"));
 			(target ?? back)?.focus({ preventScroll: true });
 		}
 		dismiss(id);

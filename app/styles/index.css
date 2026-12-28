@@ -786,6 +786,12 @@ html[data-backdrop="album"] body {
 html:has(#main) {
 	scrollbar-gutter: auto;
 }
+/* A 30-second preview floats over the page's end: its last rows scroll, and a control tabbed to
+   stops, clear of the dock at its tallest (Spotify's player). */
+[data-shell]:has([data-preview]) #main {
+	padding-bottom: 7.5rem;
+	scroll-padding-bottom: min(11rem, 50%);
+}
 
 /* Very see-through (50 % and up): a soft shadow under text keeps it readable over busy windows. */
 [data-legibility="boost"][data-scheme="dark"] :is(#main, .chrome, [data-shell], .immersive) {
