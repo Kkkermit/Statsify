@@ -196,6 +196,9 @@ function readItem(x: unknown, names: string[], by: string[]): SavedItem | null {
 	return name ? { name, by: str(x, ...by), uri: link(x) } : null;
 }
 
+/** Whether anything in a file was recognised: "partly" when one of its lists wasn't. */
+type Reading = boolean | "partly";
+
 const LIBRARY_LISTS = ["tracks", "albums", "shows", "episodes", "bannedTracks", "artists", "bannedArtists"];
 
 class Library {
@@ -209,17 +212,19 @@ class Library {
 		hiddenArtists: new Unique<SavedItem>(),
 	};
 
-	read(json: unknown): boolean {
+	read(json: unknown): Reading {
 		if (!isObj(json)) return false;
-		let found = false;
+		const listed = LIBRARY_LISTS.filter((key) => Array.isArray(json[key]) && json[key].length);
+		const read = new Set<string>();
 		for (const [key, into] of [
 			["tracks", this.songs],
 			["bannedTracks", this.hiddenSongs],
 		] as const)
 			for (const x of Array.isArray(json[key]) ? json[key] : []) {
 				const song = readSong(x);
-				if (song) into.add(songKey(song), song);
-				found ||= Boolean(song);
+				if (!song) continue;
+				into.add(songKey(song), song);
+				read.add(key);
 			}
 		for (const [key, into, names, by] of [
 			["albums", this.lists.albums, ["albumName", "album", "name"], ["artistName", "artist"]],
@@ -230,10 +235,11 @@ class Library {
 		] as const)
 			for (const x of Array.isArray(json[key]) ? json[key] : []) {
 				const item = readItem(x, [...names], [...by]);
-				if (item) into.add(itemKey(item), item);
-				found ||= Boolean(item);
+				if (!item) continue;
+				into.add(itemKey(item), item);
+				read.add(key);
 			}
-		return found;
+		return read.size > 0 && read.size < listed.length ? "partly" : read.size > 0;
 	}
 
 	finish(): LibraryPart {
@@ -257,12 +263,14 @@ class Playlists {
 	private entries = 0;
 
 	read(json: unknown, source: number): boolean {
-		let found = false;
+		const lists: ExportedPlaylist[] = [];
+		let filled = false;
 		for (const p of rows(json, "playlists")) {
 			if (!isObj(p)) continue;
 			const name = str(p, "name", "playlistName", "title");
-			if (!name) continue;
-			found = true;
+			const items = [p.items, p.tracks].find((v) => Array.isArray(v));
+			if (!name || !items) continue;
+			filled ||= items.length > 0;
 			const list: ExportedPlaylist = {
 				name,
 				changedAt: parseTime(p.lastModifiedDate ?? p.lastModified ?? p.modifiedAt),
@@ -270,7 +278,8 @@ class Playlists {
 				songs: [],
 				others: 0,
 			};
-			for (const x of [p.items, p.tracks].find((v) => Array.isArray(v)) ?? []) {
+			lists.push(list);
+			for (const x of items) {
 				if (!isObj(x)) continue;
 				const song = readSong(isObj(x.track) ? x.track : x);
 				const at = song && this.entries < CAPS.playlistSongs ? this.songs.add(songKey(song), song) : null;
@@ -281,11 +290,11 @@ class Playlists {
 				// Episodes, audiobooks, local files; not a song that has gone, whose entry is empty.
 				else if (song || [x.episode, x.audiobook, x.localTrack].some((v) => v)) list.others++;
 			}
-			const lists = this.bySource.get(source);
-			if (lists) lists.push(list);
-			else this.bySource.set(source, [list]);
 		}
-		return found;
+		// Songs written some other way would make every playlist look empty.
+		if (!lists.length || (filled && !lists.some((p) => p.songs.length || p.others))) return false;
+		this.bySource.set(source, [...(this.bySource.get(source) ?? []), ...lists]);
+		return true;
 	}
 
 	finish(): Parts["playlists"] {
@@ -402,12 +411,16 @@ class Recaps {
 	}
 
 	readCapsule(json: unknown): boolean {
-		let found = false;
+		const dates = new Map<string, string>();
+		const months: CapsuleMonth[] = [];
 		for (const x of rows(json, "stats")) {
 			if (!isObj(x)) continue;
-			const month = /^\d{4}-\d\d/.exec(str(x, "date", "month") ?? "")?.[0];
+			const date = str(x, "date", "month") ?? "";
+			const month = /^\d{4}-\d\d/.exec(date)?.[0];
 			if (!month) continue;
-			found = true;
+			// Two in a month are weeks or days, whose figures aren't the month's.
+			if ((dates.get(month) ?? date) !== date) return false;
+			dates.set(month, date);
 			const seconds = num(x, "secondsPlayed", "seconds_played");
 			const m: CapsuleMonth = {
 				month,
@@ -417,10 +430,13 @@ class Recaps {
 				topArtists: readEntries(x.topArtists, "artist"),
 				topGenres: readEntries(x.topGenres, "genre"),
 			};
-			const before = this.months.get(month);
-			if (!before || said(m) > said(before)) this.months.set(month, m);
+			if (said(m) || m.streams !== null) months.push(m);
 		}
-		return found;
+		for (const m of months) {
+			const before = this.months.get(m.month);
+			if (!before || said(m) > said(before)) this.months.set(m.month, m);
+		}
+		return months.length > 0;
 	}
 
 	/** The entries that are a URI alone, by it. */
@@ -442,7 +458,8 @@ class Recaps {
 }
 
 // The files below have shapes nobody has written down: the texts in them are found by the names
-// their keys are likely to have, a few levels deep, with the time beside them.
+// their keys are likely to have, a few levels deep, with the time beside them. Better none than the
+// wrong ones: what Spotify answered, or a device's name, isn't what the user said.
 
 /** How far into such a file to look, and at how many values. */
 const DEPTH = 6;
@@ -502,6 +519,24 @@ const COMMENT_KEYS = [
 	"review",
 	"selectedoption",
 ];
+/** The keys above that don't tell what they hold: a prompt's "text" is the prompt, its answer's isn't. */
+const VAGUE = new Set([
+	"text",
+	"content",
+	"value",
+	"message",
+	"body",
+	"description",
+	"profile",
+	"query",
+	"request",
+	"command",
+]);
+/** Where in a file a value is: under one of the keys above, in one of the file's records, or in some detail of a record. */
+type Place = "words" | "record" | "detail";
+/** The `keys` to go by there: in a detail, only those that tell. */
+const keysAt = (place: Place, keys: string[]) => (place === "detail" ? keys.filter((k) => !VAGUE.has(k)) : keys);
+
 const TIME_KEYS = ["timestamp", "createdat", "creationtime", "creationdate", "created", "time", "date", "datetime"];
 
 /** Keys met so far, as `byKey` has them: every record of a file has the same ones. */
@@ -549,11 +584,11 @@ function readable(v: unknown): string | null {
 function findTexts(root: unknown, keys: string[], each: boolean): DatedText[] {
 	const found: DatedText[] = [];
 	let visits = 0;
-	const visit = (v: unknown, at: number | null, likely: boolean, depth: number): void => {
+	const visit = (v: unknown, at: number | null, place: Place, depth: number): void => {
 		if (depth > DEPTH || ++visits > VISITS) return;
-		if (Array.isArray(v)) for (const x of v) visit(x, at, likely, depth + 1);
+		if (Array.isArray(v)) for (const x of v) visit(x, at, place, depth + 1);
 		else if (!isObj(v)) {
-			const words = likely ? readable(v) : null;
+			const words = place === "words" ? readable(v) : null;
 			if (words) found.push({ text: words, at });
 		} else {
 			// What Spotify answered isn't what was asked.
@@ -563,15 +598,19 @@ function findTexts(root: unknown, keys: string[], each: boolean): DatedText[] {
 			if (when === null) for (const x of own.values()) if (when === null && isObj(x)) when = timeIn(byKey(x));
 			when ??= at;
 			const before = found.length;
-			for (const k of keys) {
-				if (own.has(k)) visit(own.get(k), when, true, depth + 1);
+			const known = keysAt(place, keys);
+			for (const k of known) {
+				if (own.has(k)) visit(own.get(k), when, "words", depth + 1);
 				if (each && found.length > before) return;
 			}
+			// The records are in the file's lists, unless it is one itself.
+			const listed = depth === 0 && found.length === before ? "record" : "detail";
 			for (const [k, x] of own)
-				if (x !== null && typeof x === "object" && !keys.includes(k)) visit(x, when, false, depth + 1);
+				if (x !== null && typeof x === "object" && !known.includes(k))
+					visit(x, when, Array.isArray(x) ? listed : "detail", depth + 1);
 		}
 	};
-	visit(root, null, true, 0);
+	visit(root, null, "words", 0);
 	return found;
 }
 
@@ -603,30 +642,39 @@ function starsIn(own: Map<string, unknown>): number | null {
 function readPodcasts(root: unknown): PodcastsPart {
 	const out: PodcastsPart = { ratings: [], comments: [] };
 	let visits = 0;
-	type Place = { show: string | null; episode: string | null; at: number | null };
-	const visit = (v: unknown, place: Place, likely: boolean, depth: number): void => {
+	type About = { show: string | null; episode: string | null; at: number | null };
+	const visit = (v: unknown, about: About, place: Place, depth: number): void => {
 		if (depth > DEPTH || ++visits > VISITS) return;
-		if (Array.isArray(v)) for (const x of v) visit(x, place, likely, depth + 1);
+		if (Array.isArray(v)) for (const x of v) visit(x, about, place, depth + 1);
 		else if (!isObj(v)) {
-			const words = likely ? readable(v) : null;
-			if (words) out.comments.push({ text: words, ...place });
+			const words = place === "words" ? readable(v) : null;
+			if (words) out.comments.push({ text: words, ...about });
 		} else {
 			const own = byKey(v);
-			const here: Place = {
-				show: nameIn(own, SHOW_KEYS) ?? place.show,
-				episode: nameIn(own, EPISODE_KEYS) ?? place.episode,
-				at: timeIn(own) ?? place.at,
+			const here: About = {
+				show: nameIn(own, SHOW_KEYS) ?? about.show,
+				episode: nameIn(own, EPISODE_KEYS) ?? about.episode,
+				at: timeIn(own) ?? about.at,
 			};
 			const stars = starsIn(own);
 			const rated = here.show ?? nameIn(own, ["name", "title"]);
-			if (stars && stars <= 5 && rated) out.ratings.push({ show: rated, stars, at: here.at });
-			const words = COMMENT_KEYS.reduce<string | null>((w, k) => w ?? readable(own.get(k)), null);
-			if (words) out.comments.push({ text: words, ...here });
+			// 0.8 is on some other scale.
+			if (stars && stars <= 5 && Number.isInteger(stars) && rated)
+				out.ratings.push({ show: rated, stars, at: here.at });
+			const known = keysAt(place, COMMENT_KEYS);
+			const words = known.reduce<string | null>((w, k) => w ?? readable(own.get(k)), null);
+			if (words) {
+				// Any other words in the record are someone else's: the replies, a poll's other answers.
+				out.comments.push({ text: words, ...here });
+				return;
+			}
+			const listed = depth === 0 ? "record" : "detail";
 			for (const [k, x] of own)
-				if (x !== null && typeof x === "object") visit(x, here, !words && COMMENT_KEYS.includes(k), depth + 1);
+				if (x !== null && typeof x === "object")
+					visit(x, here, known.includes(k) ? "words" : Array.isArray(x) ? listed : "detail", depth + 1);
 		}
 	};
-	visit(root, { show: null, episode: null, at: null }, false, 0);
+	visit(root, { show: null, episode: null, at: null }, "record", 0);
 	return out;
 }
 
@@ -664,7 +712,7 @@ export class PartsReader {
 	 * Take what `json`, the contents of `name`, has for its part. False when there was nothing to
 	 * recognise in it. `source` tells the files of one export from another's.
 	 */
-	read(file: PartFile, name: string, json: unknown, source = 0): boolean {
+	read(file: PartFile, name: string, json: unknown, source = 0): Reading {
 		switch (file) {
 			case "library":
 				return this.library.read(json);
@@ -744,7 +792,7 @@ export class PartsReader {
 		if (!isObj(user)) return false;
 		const at = parseTime(user.creationTime ?? user.creationDate ?? user.createdAt);
 		if (at !== null) this.profile.joinedAt = Math.min(at, this.profile.joinedAt ?? at);
-		return true;
+		return at !== null;
 	}
 
 	private readInferences(json: unknown): boolean {

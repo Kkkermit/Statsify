@@ -45,6 +45,7 @@ const NO_PLAYS = "No plays in it";
 const NOT_A_ZIP = "Damaged or incomplete zip";
 const TOO_LARGE = "File is too large to import";
 const UNFAMILIAR = "Not in a form Statsify can read";
+const PARTLY = "Some of it isn't in a form Statsify can read";
 
 interface Job {
 	/** File name without the folders a zip keeps it in. */
@@ -174,9 +175,10 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 					results.push(emptyResult(job.name, hasContent(contents) ? UNFAMILIAR : NO_PLAYS));
 				else {
 					const part = job.part ?? partFileByShape(contents);
+					const read = part && reader.read(part, job.name, contents, job.source);
 					if (!part) results.push(emptyResult(job.name));
-					else if (!reader.read(part, job.name, contents, job.source) && hasContent(contents))
-						unread.push({ name: job.name, error: UNFAMILIAR });
+					else if (read === "partly") unread.push({ name: job.name, error: PARTLY });
+					else if (!read && hasContent(contents)) unread.push({ name: job.name, error: UNFAMILIAR });
 				}
 			} catch (err) {
 				// One unreadable file never aborts the rest of the import. The parser's own message
