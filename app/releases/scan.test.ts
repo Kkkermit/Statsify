@@ -210,6 +210,22 @@ describe("the scan's pace", () => {
 		expect(fake.log.length).toBe(sent);
 	});
 
+	it("sends nothing more when its session ends while an answer is on its way", async () => {
+		const stopDownloads = vi.spyOn(window, "stop").mockImplementation(() => undefined);
+		// Slower than the pause between requests, so the next one is due as soon as the answer is here.
+		const fake = fakeApi({ followed: ["a", "b", "c", "d"], latency: 1_500 });
+		const run = scan(fake.api);
+		await vi.advanceTimersByTimeAsync(5_000);
+		run.controller.abort(new AuthError("Session changed", "cancelled"));
+		const sent = fake.log.length;
+		await vi.advanceTimersByTimeAsync(60_000);
+		await run.done;
+		expect(run.result().error).toBeInstanceOf(AuthError);
+		expect(fake.log.length).toBe(sent);
+		expect(run.ctx.kept.meta.requests).toHaveLength(sent);
+		expect(stopDownloads).not.toHaveBeenCalled();
+	});
+
 	it("stops at a 429, and carries on where it was after a break, more slowly", async () => {
 		let refused = 0;
 		const fake = fakeApi({
