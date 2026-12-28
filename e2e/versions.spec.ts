@@ -7,7 +7,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { cssVar, keptLists, trackErrors } from "./helpers";
-import { CLIENT_ID, daysAgo, mockSpotify, release } from "./mock-spotify";
+import { daysAgo, release } from "./mock-catalogue";
+import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
 const OVERVIEW = { level: 1, name: /good (morning|afternoon|evening)|up late/i } as const;
 const RELEASES = ["v1.0.0", "v1.2.2"] as const;

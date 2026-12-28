@@ -1,8 +1,3 @@
-/**
- * Helpers shared by the end-to-end specs: demo-mode set-up, error tracking, the axe accessibility
- * check, and what several specs do to a page or read from it. (Which tests run at which screen sizes is set in playwright.config.ts:
- * outside app.spec.ts, the desktop project only, unless the title says "[all sizes]".)
- */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
 
@@ -13,8 +8,8 @@ export async function enterDemo(page: Page, path = "/"): Promise<void> {
 }
 
 /**
- * Demo mode with full motion and these settings. Seeded once per test (not on every load), so
- * choices made in the app survive reloads. Call before page.goto().
+ * Demo mode with full motion and these settings, seeded once per test, so that choices made in the
+ * app survive reloads. Call before page.goto().
  */
 export async function seedDemo(page: Page, settings: Record<string, unknown> = {}): Promise<void> {
 	await page.addInitScript((s) => {
@@ -25,7 +20,7 @@ export async function seedDemo(page: Page, settings: Record<string, unknown> = {
 	}, settings);
 }
 
-/** `ss.colors` as the app keeps it, seeded once per test, as seedDemo does the settings. Call before page.goto(). */
+/** The colours (`ss.colors`) to start with, seeded once per test. Call before page.goto(). */
 export async function seedColours(page: Page, colours: Record<string, unknown>): Promise<void> {
 	await page.addInitScript((c) => {
 		if (sessionStorage.getItem("colours-seeded")) return;
@@ -34,7 +29,7 @@ export async function seedColours(page: Page, colours: Record<string, unknown>):
 	}, colours);
 }
 
-/** Collect uncaught errors and console errors (failed resource loads aside). Assert it stays empty. */
+/** The page's uncaught and console errors, but for resources that didn't load. Assert it stays empty. */
 export function trackErrors(page: Page): string[] {
 	const errors: string[] = [];
 	page.on("pageerror", (e) => errors.push(e.message));
@@ -44,7 +39,7 @@ export function trackErrors(page: Page): string[] {
 	return errors;
 }
 
-/** Keep every answer to requests for `url` waiting until the function it returns is called. */
+/** Hold back every answer to requests for `url` until the function it returns is called. */
 export async function holdAnswers(page: Page, url: string | RegExp): Promise<() => void> {
 	let answer = () => {};
 	const answered = new Promise<void>((resolve) => (answer = resolve));
@@ -63,10 +58,8 @@ export async function settleAnimations(page: Page): Promise<void> {
 }
 
 /**
- * Move the pointer, as a person reaching for the full-screen player's controls does. They fade
- * after 3 s without input, and a click can't reach them then (Playwright waits for the element
- * to take the click before it moves the mouse, so it would wait for ever). Call it before
- * clicking them after a slow step: axe or a screenshot can take that long on a busy machine.
+ * Move the pointer, so that the full-screen player's controls show. They fade after 3 s without
+ * input and then take no clicks; axe or a screenshot can take that long.
  */
 export async function wakePlayerControls(page: Page): Promise<void> {
 	await page.mouse.move(300, 300);
@@ -74,23 +67,23 @@ export async function wakePlayerControls(page: Page): Promise<void> {
 	await expect(page.getByRole("dialog", { name: /^Full-screen/ })).toHaveAttribute("data-idle", "false");
 }
 
-/** Wait until deferred work (anything marked aria-busy) has settled. */
+/** Wait until nothing is loading or being worked out (`aria-busy`). */
 export async function settled(page: Page): Promise<void> {
 	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/** A CSS variable as the app sets it on `<html>`; "" when it sets none and the theme's own applies. */
+/** A CSS variable set on `<html>`; "" when the theme's own applies. */
 export const cssVar = (page: Page, name: string): Promise<string> =>
 	page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
 
-/** Wait for a tint and the album's accent to be on the page, so nothing changes colour mid-measurement. */
+/** Wait for a tint and the album's accent to be on the page. */
 export async function coloursApplied(page: Page): Promise<void> {
 	await expect.poll(() => cssVar(page, "--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
 	// The default green, or none set: not the album's yet.
 	await expect.poll(() => cssVar(page, "--accent")).not.toMatch(/^(#7ed957|)$/);
 }
 
-/** Hide or show the window, as minimising it, closing it to the tray or switching tabs does. */
+/** Hide or show the window, as minimising it or switching tabs does. */
 export async function setVisible(page: Page, visible: boolean): Promise<void> {
 	await page.evaluate((show) => {
 		Object.defineProperty(document, "visibilityState", { value: show ? "visible" : "hidden", configurable: true });
@@ -109,14 +102,14 @@ export async function box(locator: Locator) {
 /** Customise mode's bar, on whichever page is being laid out. */
 export const customiseBar = (page: Page) => page.getByRole("region", { name: /^Customising / });
 
-/** Lay the Overview out: its widgets in their frames, under the bar. */
+/** Start customise mode on the Overview, which is on screen. */
 export async function customiseOverview(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
 	await expect(customiseBar(page)).toBeVisible();
 	await expect(page.getByRole("list", { name: "Overview widgets" })).toBeVisible();
 }
 
-/** The playlists and lists kept on this device, as "account:list" (without creating the database). */
+/** The lists kept on this device, as "account:list". Doesn't create the database. */
 export async function keptLists(page: Page): Promise<string[]> {
 	return page.evaluate(async () => {
 		if (!(await indexedDB.databases()).some((d) => d.name === "ss.library")) return [];
@@ -140,10 +133,9 @@ export async function keptLists(page: Page): Promise<string[]> {
 	});
 }
 
-/** The WCAG levels the app conforms to: 2.0, 2.1 and 2.2, A and AA (2.2 adds target size). */
 export const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-/** No serious or critical WCAG 2.2 A/AA violations (axe). Embedded Spotify players are excluded. */
+/** Fails on serious or critical WCAG 2.2 A/AA violations (axe), Spotify's embedded player aside. */
 export async function noSeriousA11y(page: Page, label: string): Promise<void> {
 	await settleAnimations(page);
 	const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
