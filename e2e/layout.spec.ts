@@ -71,6 +71,7 @@ test("no page scrolls sideways on a 320 px phone at the largest interface size",
 		await visit(page, path);
 		await settled(page);
 		expect(await sidewaysScroll(page), path).toBe(0);
+		if (path === "/import") expect(await pastGutters(page), path).toEqual([]);
 	}
 });
 

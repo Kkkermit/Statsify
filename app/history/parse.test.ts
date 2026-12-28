@@ -103,6 +103,13 @@ describe("reading an export", () => {
 		expect(res).toMatchObject({ added: 1, ignored: 2 });
 	});
 
+	it("skips Account data's stand-in for a play without a song, not a song of that name", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		const at = (minute: number, artistName: string, trackName: string) => ({ endTime: `2024-01-01 10:0${minute}`, artistName, trackName, msPlayed: 60_000 });
+		const res = ingestRecords("StreamingHistory_music_0.json", [at(1, "Unknown Artist", "Unknown Track"), at(2, "The Example Band", "Unknown Track"), at(3, "Unknown Artist", "Paper Lantern")], b);
+		expect(res).toMatchObject({ added: 2, ignored: 1 });
+	});
+
 	it("counts an export imported twice once, dated by the latest import", () => {
 		const sources = sourceSummary([
 			{ kind: "api", label: "Tracked by this app", plays: 50, importedAt: 5 },

@@ -363,6 +363,7 @@ export function InterestsSection({ data: { interests } }: { data: ExportInsights
 				<Button
 					variant="outline"
 					size="sm"
+					wrap
 					icon={<ExternalLink aria-hidden className="size-4" />}
 					onClick={() => void openExternal(SPOTIFY_DATA_REQUEST_URL)}
 				>
