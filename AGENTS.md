@@ -388,7 +388,7 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   unreadable file never stops the others. The same pass reads what else Account data holds (below);
   files with no plays leave the history as it is (`dataset: null`). The import and what it did live
   in `history/importJob.ts`, not in the page, so it goes on (and says how it ended) while other
-  pages are open.
+  pages are open. Files added while it runs are read after its own, and its results count them all.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
@@ -1329,7 +1329,9 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   opens, and opening focuses Close). Esc is taken by the dialog itself (`cancel`), which calls
   `onClose`: the browser would close it at once but report it a moment later, and a key pressed in
   between would find it still open in the app. It ignores the second click of the double-click that
-  opened it. A dialog about something on the page makes way when the app moves to another address
+  opened it. When the first click takes away what it pressed (a menu's item, a dialog's Close, a link
+  to another page), `lib/strayClicks.ts` drops the second, on the whole page: it would press what
+  came up under the pointer. A dialog about something on the page makes way when the app moves to another address
   (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a dialog leave the keys
   to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes when focus goes
   elsewhere, and `useRouteFocus` leaves focus in one that's open.
@@ -1515,8 +1517,8 @@ modules that need context are welcome.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
     Back, names, dates, genres and figures leading to their own page or stats, and the search
     finding pages, settings and folders.
-  - `import.spec.ts`: importing an export: what each file came to, in view and named, an import that outlives
-    its page, cancelled or failed, a history of only podcasts, the nudge while only synced plays exist.
+  - `import.spec.ts`: importing an export: what each file came to, in view and named, files added
+    while others are read, an import that outlives its page, cancelled or failed, a history of only podcasts, the nudge while only synced plays exist.
   - `music.spec.ts`: the playlist, album, artist, Library, Search and Now Playing pages as laid out: song
     titles given room on a phone, section buttons under their title there, very long names, cards' Play
     buttons, an artist's most played, the Now Playing song in view on a laptop.

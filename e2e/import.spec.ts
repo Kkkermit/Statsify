@@ -1,8 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { enterDemo, historyFile, holdAnswers, jsonFile, openPage, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
+
+/** Drops `files` on what says `target`. */
+async function dropFiles(page: Page, target: string, files: { name: string; buffer: Buffer }[]): Promise<void> {
+	const dataTransfer = await page.evaluateHandle(
+		(all) => {
+			const data = new DataTransfer();
+			for (const f of all) data.items.add(new File([f.text], f.name));
+			return data;
+		},
+		files.map((f) => ({ name: f.name, text: f.buffer.toString() })),
+	);
+	await page.getByText(target).dispatchEvent("drop", { dataTransfer });
+}
 
 test("plays saved from recently played alone still suggest importing the export", async ({ page }) => {
 	const errors = trackErrors(page);
@@ -149,6 +162,28 @@ test("an import goes on while other pages are open, and is where it was on comin
 	expect(errors).toEqual([]);
 });
 
+test("files dropped while others are read are read next, and the result counts them all", async ({ page }) => {
+	await mockSpotify(page, { empty: true });
+	const arrive = await holdAnswers(page, "**/import.worker-*.js");
+	await page.goto("/import");
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	await dropFiles(page, "Drop your Spotify data here", [historyFile(5)]);
+	const reading = page.getByRole("status").filter({ hasText: "Reading your export…" });
+	await expect(reading).toBeVisible();
+	await dropFiles(page, "Reading your export…", [historyFile(7, 2023)]);
+	await dropFiles(page, "Reading your export…", [historyFile(5)]);
+	await expect(reading).toContainText("Then 2 more files");
+	arrive();
+	const rows = page.getByRole("group", { name: "Files" }).getByRole("row");
+	await expect(rows.filter({ hasText: "Streaming_History_Audio_" })).toHaveText([
+		/_2024\.json.*?500 *0$/,
+		/_2023\.json.*?700 *0$/,
+		/_2024\.json.*?005 *0$/,
+	]);
+	await expect(page.getByText("Imported 12 plays", { exact: true })).toBeVisible();
+	await expect(page.getByText("12 plays in your history")).toBeVisible();
+});
+
 test("an import can be cancelled until it is being saved, and one that fails says so on any page", async ({ page }) => {
 	const desktop = await fakeDesktop(page, { faults: { history_load: { delayMs: 6_000, times: 1 } } });
 	await mockSpotify(page, { empty: true });
@@ -186,20 +221,7 @@ test("a history dropped before Spotify says who you are is refused with a reason
 	await page.route("https://api.spotify.com/v1/me", (route) => webApiError(route, 503, "Service unavailable"));
 	await page.goto("/import");
 	await expect(page.getByRole("button", { name: "Choose files" })).toBeDisabled();
-	const files = await page.evaluateHandle(() => {
-		const data = new DataTransfer();
-		const record = {
-			ts: "2025-05-01T10:00:00Z",
-			ms_played: 200_000,
-			master_metadata_track_name: "Song",
-			master_metadata_album_artist_name: "Band",
-		};
-		data.items.add(
-			new File([JSON.stringify([record])], "Streaming_History_Audio_2025.json", { type: "application/json" }),
-		);
-		return data;
-	});
-	await page.getByText("Drop your Spotify data here").dispatchEvent("drop", { dataTransfer: files });
+	await dropFiles(page, "Drop your Spotify data here", [historyFile(1)]);
 	await expect(page.getByText("Statsify can't tell yet which account to add this to")).toBeVisible();
 });
 

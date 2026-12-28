@@ -147,9 +147,16 @@ for (const zone of ZONES) {
 				expect(cal.firstDay).toBe(localDay(at(2025, 1, 6)));
 				expect(Array.from(cal.ms)).toEqual([330_000, 120_000, 0, 259_999]);
 				expect(Array.from(cal.plays)).toEqual([2, 1, 0, 2]);
-				const year = H.calendarDays(week(), { from: at(2025, 1, 1), to: at(2026, 1, 1) })!;
+				const year = H.calendarDays(week(), { from: at(2025, 1, 1), to: at(2026, 1, 1) }, at(2026, 3, 1))!;
 				expect(year.ms.length).toBe(365);
 				expect(year.ms[5]).toBe(330_000);
+			});
+
+			it("ends this year's calendar today, or on a play a slow clock puts ahead of it", () => {
+				const year = { from: at(2025, 1, 1), to: at(2026, 1, 1) };
+				expect(H.calendarDays(week(), year, at(2025, 1, 20, 0))!.ms.length).toBe(20);
+				expect(H.calendarDays(week(), year, at(2025, 12, 31, 23, 59))!.ms.length).toBe(365);
+				expect(H.calendarDays(week(), year, at(2025, 1, 8, 12))!.ms.length).toBe(9);
 			});
 
 			it("runs a 'last N days' calendar up to today", () => {
@@ -341,6 +348,23 @@ for (const zone of ZONES) {
 				expect(presets.find((p) => p.id === "y2024")?.range).toEqual({ from: at(2024, 1, 1), to: at(2025, 1, 1) });
 				expect(H.summary(ds, presets.find((p) => p.id === "y2024")!.range).plays).toBe(4);
 				expect(H.summary(ds, presets.find((p) => p.id === "y2025")!.range).plays).toBe(1);
+			});
+
+			it("starts the last 30 days at midnight, so that every day of them is whole", () => {
+				// 30 March and 26 October 2025: the clocks change within the period in most of the zones.
+				for (const now of [at(2025, 1, 2, 15, 30), at(2025, 4, 10), at(2025, 11, 8, 23, 59)]) {
+					const d = new Date(now);
+					const [y, m, day] = [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+					const from = Object.fromEntries(H.rangePresets(week(), now).map((p) => [p.id, p.range.from]));
+					expect(from).toMatchObject({ "30d": at(y, m, day - 29), "90d": at(y, m, day - 89), "12m": at(y, m, day - 364) });
+				}
+				const ds = datasetOf([
+					{ ts: at(2025, 1, 6, 0, 1), ms: 200_000, track: "A", artist: "X" },
+					{ ts: at(2025, 1, 6, 23), ms: 200_000, track: "A", artist: "X" },
+				]);
+				const now = at(2025, 2, 4, 15);
+				const { range } = H.rangePresets(ds, now).find((p) => p.id === "30d")!;
+				expect(Array.from(H.calendarDays(ds, range, now)!.plays)).toEqual([2, ...Array(29).fill(0)]);
 			});
 
 			it("takes calendar months back from the end of a month and from a leap day", () => {
@@ -945,9 +969,9 @@ function reference(ds: Dataset) {
 		const ps = inRange(r);
 		if (!ps.length) return null;
 		const first = r.from !== undefined ? dayNo(r.from) : dayNo(ps[0].ts);
-		let last =
-			r.to !== undefined ? Math.max(dayNo(r.to - 1), dayNo(ps[ps.length - 1].ts)) : dayNo(ps[ps.length - 1].ts);
-		if (r.from !== undefined && r.to === undefined) last = Math.max(last, dayNo(now));
+		let last = dayNo(ps[ps.length - 1].ts);
+		if (r.to !== undefined) last = Math.max(last, Math.min(dayNo(r.to - 1), dayNo(now)));
+		else if (r.from !== undefined) last = Math.max(last, dayNo(now));
 		const ms = new Float64Array(last - first + 1);
 		const plays = new Uint32Array(last - first + 1);
 		for (const p of ps) {

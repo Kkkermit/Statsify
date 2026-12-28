@@ -6,7 +6,7 @@ import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
 import { FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
-import { historySession, mutate, StaleSessionError } from "./store";
+import { historyErasures, historySession, mutate, StaleSessionError } from "./store";
 
 export function mergeRecentPlays(base: Dataset, plays: RecentPlay[]): { dataset: Dataset; added: number } {
 	const music = plays.filter((p) => p.track.kind === "track" && Number.isFinite(Date.parse(p.playedAt)));
@@ -77,6 +77,7 @@ export function syncRecentPlays(owner: string): Promise<number> {
 }
 
 async function runSync(owner: string, session: number): Promise<number> {
+	const erasures = historyErasures();
 	useSyncStatus.setState({ syncing: true });
 	let saving = false;
 	try {
@@ -85,6 +86,7 @@ async function runSync(owner: string, session: number): Promise<number> {
 		let added = 0;
 		saving = true;
 		await mutate(owner, (base) => {
+			if (historyErasures() !== erasures) throw new StaleSessionError();
 			const result = mergeRecentPlays(base, plays);
 			added = result.added;
 			return result.added > 0 ? result.dataset : null;

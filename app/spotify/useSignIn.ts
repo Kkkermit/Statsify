@@ -11,7 +11,7 @@ export function useSignIn(): () => void {
 			return;
 		}
 		beginLogin()
-			.then(() => navigate("/", { replace: true }))
+			.then((signedIn) => signedIn && navigate("/", { replace: true }))
 			// The landing page shows failures from `useAuth().error`.
 			.catch(() => undefined);
 	}, [navigate]);

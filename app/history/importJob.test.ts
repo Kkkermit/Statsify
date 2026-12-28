@@ -24,12 +24,14 @@ class FakeWorker {
 	onmessage: ((event: MessageEvent<ImportMessage>) => void) | null = null;
 	onerror: unknown = null;
 	stopped = false;
+	files: File[] = [];
 	private base!: Dataset;
 	constructor() {
 		FakeWorker.started.push(this);
 	}
 	postMessage(request: ImportRequest): void {
 		this.base = request.base;
+		this.files = request.files;
 	}
 	terminate(): void {
 		this.stopped = true;
@@ -148,6 +150,59 @@ describe("an import", () => {
 		}
 		expect(toasts()).toEqual(["Import cancelled"]);
 		expect(await storage.loadDataset("me")).toBeNull();
+	});
+
+	it("goes on with files added while it runs, and says at the end what all of them did", async () => {
+		await useHistory.getState().load("me");
+		const release = holdSave();
+		const done = startImport(FILES, "me", open);
+		void startImport([new File(["[]"], "b.json"), new File(["[]"], "c.json")], "me", open);
+		expect(job().next).toBe(2);
+		(await reading(1)).finish(3, { library });
+		await vi.waitUntil(() => job().phase === "saving");
+		void startImport([new File(["[]"], "d.json")], "me", open);
+		expect(job().next).toBe(3);
+		release();
+		const second = await reading(2);
+		expect(second.files.map((f) => f.name)).toEqual(["b.json", "c.json", "d.json"]);
+		expect(job()).toMatchObject({ phase: "reading", next: 0 });
+		second.finish(5, { searches });
+		await done;
+		expect(job()).toMatchObject({ phase: "idle", next: 0, results: [{ added: 3 }, { added: 5 }] });
+		expect(partsOnOffer(job().found)).toEqual(["library", "searches"]);
+		expect(toasts()).toEqual(["Imported 8 plays"]);
+		expect((await storage.loadDataset("me"))?.ts.length).toBe(5);
+	});
+
+	it("tells what some files did although others added to it can't be read", async () => {
+		await useHistory.getState().load("me");
+		const leave = watchImport();
+		const done = startImport(FILES, "me", open);
+		void startImport(FILES, "me", open);
+		(await reading(1)).finish(3);
+		const second = await reading(2);
+		void startImport(FILES, "me", open);
+		second.fail("Damaged.");
+		(await reading(3)).finish(4);
+		await done;
+		expect(job()).toMatchObject({ phase: "idle", error: "Damaged.", results: [{ added: 3 }, { added: 4 }] });
+		leave();
+	});
+
+	it("cancelled, leaves the files added to it unread, and says that what had been read stays", async () => {
+		await useHistory.getState().load("me");
+		const done = startImport(FILES, "me", open);
+		void startImport(FILES, "me", open);
+		(await reading(1)).finish(3);
+		await reading(2);
+		void startImport(FILES, "me", open);
+		cancelImport();
+		await done;
+		expect(FakeWorker.started).toHaveLength(2);
+		expect(job()).toMatchObject({ phase: "idle", next: 0, error: null, results: [{ added: 3 }] });
+		expect(useToasts.getState().toasts).toMatchObject([
+			{ title: "Import cancelled", description: "What had been read is in your history." },
+		]);
 	});
 });
 

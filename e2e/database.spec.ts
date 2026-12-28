@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { argsOf, fakeDesktop, type FakeDesktop } from "./fake-desktop";
 import type { PlayRow } from "./fake-history";
-import { jsonFile, openPage, trackErrors } from "./helpers";
+import { jsonFile, openPage, setVisible, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -345,5 +345,27 @@ test.describe("the history database on the desktop", () => {
 		expect(stored(desktop)).toHaveLength(120_000);
 		expect(stored(desktop).every(imported)).toBe(true);
 		await expectShowsStored(page, desktop);
+	});
+
+	test("erasing everything while new plays arrive leaves none of them behind", async ({ page }) => {
+		const desktop = await fakeDesktop(page, {
+			history: { me: saved(50) },
+			// What was kept of an export takes its time to go.
+			faults: { account_data_delete: { delayMs: 1_500 } },
+		});
+		const spotify = await mockSpotify(page);
+		await page.goto("/settings");
+		await expect.poll(() => stored(desktop).length).toBeGreaterThan(50);
+		await page.getByRole("button", { name: "Sign out and erase data" }).click();
+		await page.getByRole("dialog").getByRole("button", { name: "Erase and sign out" }).click();
+		await expect.poll(async () => (await argsOf(desktop, "account_data_delete")).length).toBe(1);
+		// Back at the window, Statsify asks for the latest plays.
+		const syncs = () => spotify.requests.filter((r) => r.path.startsWith("/me/player/recently-played")).length;
+		const before = syncs();
+		await setVisible(page, false);
+		await setVisible(page, true);
+		await expect.poll(syncs).toBeGreaterThan(before);
+		await expect(page.getByRole("button", { name: "Explore the demo" })).toBeVisible();
+		expect(stored(desktop)).toEqual([]);
 	});
 });

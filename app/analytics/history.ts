@@ -3,7 +3,7 @@
  * plays take milliseconds. Days and hours are the user's local time, and a play counts when it ended.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset, type ShowKind } from "../history/dataset";
-import { bucketOfDay, bucketStart, DAY, dayStart, localDay, nextBucket, weekdayOf, type Bucket } from "./calendar";
+import { bucketOfDay, bucketStart, DAY, dayStart, localDay, nextBucket, startOfLastDays, weekdayOf, type Bucket } from "./calendar";
 
 export interface Range {
 	from?: number;
@@ -307,14 +307,15 @@ export interface CalendarDays {
 	plays: Uint32Array;
 }
 
-/** Listening per local day across the range. An open-ended range ("last 30 days") runs to today, played or not. */
+/** Listening per local day across the range. One that isn't over ("last 30 days", this year) runs to today, played or not. */
 export function calendarDays(ds: Dataset, range: Range = {}, now = Date.now()): CalendarDays | null {
 	const [s, e] = rangeIndices(ds, range.from, range.to);
 	if (e <= s) return null;
 	const cols = localColumns(ds);
 	const firstDay = range.from !== undefined ? localDay(range.from) : cols.day[s];
-	const end = range.to !== undefined ? localDay(range.to - 1) : range.from !== undefined ? localDay(now) : cols.day[e - 1];
-	const lastDay = Math.max(end, cols.day[e - 1]);
+	const lastPlayed = cols.day[e - 1];
+	const end = range.to !== undefined ? localDay(Math.min(range.to - 1, now)) : range.from !== undefined ? localDay(now) : lastPlayed;
+	const lastDay = Math.max(end, lastPlayed);
 	const n = Math.max(1, lastDay - firstDay + 1);
 	const ms = new Float64Array(n);
 	const plays = new Uint32Array(n);
@@ -589,9 +590,9 @@ export interface RangePreset {
 export function rangePresets(ds: Dataset, now = Date.now()): RangePreset[] {
 	const presets: RangePreset[] = [
 		{ id: "all", label: "All time", range: {} },
-		{ id: "30d", label: "Last 30 days", range: { from: now - 30 * DAY } },
-		{ id: "90d", label: "Last 90 days", range: { from: now - 90 * DAY } },
-		{ id: "12m", label: "Last 12 months", range: { from: now - 365 * DAY } },
+		{ id: "30d", label: "Last 30 days", range: { from: startOfLastDays(now, 30) } },
+		{ id: "90d", label: "Last 90 days", range: { from: startOfLastDays(now, 90) } },
+		{ id: "12m", label: "Last 12 months", range: { from: startOfLastDays(now, 365) } },
 	];
 	const all = new Set(years(ds).map((r) => r.year));
 	// Years with only podcasts or audiobooks too. The log is sorted, so one Date a year is enough.

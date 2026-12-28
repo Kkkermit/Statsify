@@ -16,7 +16,7 @@ function dataset(plays: { at: number; n: number; ms?: number; skipped?: boolean 
 describe("resolveWindow", () => {
 	it("gives each preset the right span ending now", () => {
 		expect(resolveWindow("24h", NOW)).toEqual({ from: NOW - D, to: NOW });
-		expect(resolveWindow("1w", NOW)).toEqual({ from: NOW - 7 * D, to: NOW });
+		expect(resolveWindow("1w", NOW)).toEqual({ from: new Date(2025, 2, 24, 15, 30).getTime(), to: NOW });
 		expect(new Date(resolveWindow("1m", NOW).from)).toEqual(new Date(2025, 1, 28, 15, 30));
 		expect(new Date(resolveWindow("6m", NOW).from)).toEqual(new Date(2024, 8, 30, 15, 30));
 		expect(new Date(resolveWindow("1y", NOW).from)).toEqual(new Date(2024, 2, 31, 15, 30));
@@ -107,6 +107,30 @@ describe("streamSeries across daylight-saving changes", () => {
 		const series = streamSeries(dataset([]), { from: Date.UTC(2025, 2, 29, 12), to: Date.UTC(2025, 2, 30, 12) }, "hour");
 		expect(series).toHaveLength(24);
 		expect(series.map((p) => new Date(p.t).getHours())).not.toContain(1);
+	});
+});
+
+describe("periods across daylight-saving changes", () => {
+	beforeAll(() => {
+		vi.stubEnv("TZ", "Europe/London");
+	});
+	afterAll(() => {
+		vi.unstubAllEnvs();
+	});
+	const at = (m: number, d: number, h: number) => new Date(2025, m - 1, d, h).getTime();
+
+	it("starts a week, and the one before it, at the same time on the clock", () => {
+		const spring = resolveWindow("1w", at(4, 2, 15));
+		expect(spring).toEqual({ from: at(3, 26, 15), to: at(4, 2, 15) });
+		expect(previousWindow(spring)).toEqual({ from: at(3, 19, 15), to: at(3, 26, 15) });
+		const autumn = resolveWindow("1w", at(10, 28, 15));
+		expect(previousWindow(autumn)).toEqual({ from: at(10, 14, 15), to: at(10, 21, 15) });
+	});
+
+	it("keeps the last 24 hours, and the 24 before them, 24 hours long", () => {
+		const day = resolveWindow("24h", at(3, 30, 15));
+		expect(day.to - day.from).toBe(D);
+		expect(previousWindow(day)).toEqual({ from: day.from - D, to: day.from });
 	});
 });
 

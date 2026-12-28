@@ -158,6 +158,37 @@ describe("a change Spotify refused", () => {
 		expect(usePlayer.getState().issue).toBe("offline");
 	});
 
+	it("goes back to what Spotify does, not to the press before it, when quick presses are all refused", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true } }) });
+		for (const command of [api.pause, api.play]) vi.mocked(command).mockRejectedValueOnce(offline());
+		for (const command of [api.setShuffle, api.setRepeat, api.setVolume, api.seek]) vi.mocked(command).mockRejectedValueOnce(offline()).mockRejectedValueOnce(offline());
+		vi.mocked(api.getPlaybackState).mockRejectedValue(offline());
+		const p = usePlayer.getState();
+		await Promise.all([p.togglePlay(), p.togglePlay()]);
+		await Promise.all([p.toggleShuffle(), p.toggleShuffle()]);
+		await Promise.all([p.cycleRepeat(), p.cycleRepeat()]);
+		await Promise.all([p.setVolume(90), p.setVolume(80)]);
+		await Promise.all([p.seek(150_000), p.seek(90_000)]);
+		expect(usePlayer.getState().state).toMatchObject({ isPlaying: true, shuffle: false, repeat: "off", device: { volumePercent: 50 } });
+		expect(progress()).toBeLessThan(40_000);
+	});
+
+	it("goes back to the press that went through when only the next one is refused", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.setRepeat).mockResolvedValueOnce(undefined).mockRejectedValueOnce(offline());
+		vi.mocked(api.getPlaybackState).mockRejectedValue(offline());
+		await Promise.all([usePlayer.getState().cycleRepeat(), usePlayer.getState().cycleRepeat()]);
+		expect(usePlayer.getState().state?.repeat).toBe("context");
+	});
+
+	it("shows Spotify's position after two quick seeks it refused", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.seek).mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused());
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(31_000));
+		await Promise.all([usePlayer.getState().seek(150_000), usePlayer.getState().seek(90_000)]);
+		expect(progress()).toBeLessThan(40_000);
+	});
+
 	it("keeps a newer press that went through", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		const first = later();

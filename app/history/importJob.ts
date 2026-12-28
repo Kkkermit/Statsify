@@ -5,7 +5,7 @@
 import { create } from "zustand";
 import { mergePart, partSize } from "../accountData/parts";
 import { keepParts } from "../accountData/store";
-import { PART_IDS, type FoundData, type PartId } from "../accountData/types";
+import { PART_IDS, type FoundData, type PartId, type Parts } from "../accountData/types";
 import { someParts } from "../components/accountData/partText";
 import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
@@ -18,6 +18,8 @@ interface ImportJob {
 	/** "saving" once every file has been read: too late to cancel. */
 	phase: "idle" | "reading" | "saving";
 	progress: ImportProgress | null;
+	/** Files added since it began, to be read after these. */
+	next: number;
 	results: FileResult[] | null;
 	/** What the files held besides plays, on offer until the user has chosen what to keep. */
 	found: FoundData | null;
@@ -36,6 +38,7 @@ const IDLE: ImportJob = {
 	owner: null,
 	phase: "idle",
 	progress: null,
+	next: 0,
 	results: null,
 	found: null,
 	unticked: [],
@@ -156,52 +159,90 @@ function sayDone(results: FileResult[], plays: number, parts: PartId[], more: bo
 	});
 }
 
-/** The session an import is running for, if one is. */
-let running: number | null = null;
+/** Both exports' parts, as keeping one after the other would leave them. */
+function mergedParts(earlier: Partial<Parts>, later: Partial<Parts>): Partial<Parts> {
+	const parts = { ...earlier };
+	for (const id of PART_IDS) mergePart(parts, id, later);
+	return parts;
+}
 
-/** Imports `files` into `owner`'s history, unless an import is running. `openImport` opens the Import page. */
+/** What the files of one import held, those added while it ran included. */
+const withMore = (before: FoundData | null, more: FoundData | null): FoundData | null =>
+	before && more
+		? {
+				parts: mergedParts(before.parts, more.parts),
+				leftAlone: [...new Set([...before.leftAlone, ...more.leftAlone])],
+				unread: [...before.unread, ...more.unread],
+			}
+		: (more ?? before);
+
+/** The import running, if one is, and the files it has yet to start on. */
+let running: { session: number; next: File[] } | null = null;
+
+/**
+ * Imports `files` into `owner`'s history, after those of the import running, if one is. `openImport`
+ * opens the Import page.
+ */
 export async function startImport(files: File[], owner: string, openImport: () => void): Promise<void> {
 	const session = historySession();
-	if (!files.length || running === session) return;
-	running = session;
+	if (!files.length) return;
+	if (running?.session === session) {
+		running.next.push(...files);
+		useImportJob.setState({ next: running.next.length });
+		return;
+	}
+	const run = { session, next: [...files] };
+	running = run;
 	/** An import still being saved when its account signs out ends without a word to the next one. */
 	const live = () => historySession() === session;
 	const tell = (state: Partial<ImportJob>) => {
 		if (live()) useImportJob.setState(state);
 	};
-	tell({ ...IDLE, ...waiting(owner), owner, phase: "reading" });
-	let end: Partial<ImportJob> = {};
-	try {
-		const { results, dataset, found } = await importFiles(
-			files,
-			owner,
-			// The files are read again after "saving" if another tab saved the history meanwhile.
-			(progress) => tell({ progress, phase: "reading" }),
-			() => tell({ phase: "saving" }),
-		);
-		if (!live()) return;
-		// Parts an earlier export left waiting stay on offer, merged with these as keeping both would.
-		const before = waiting(owner).found ?? null;
-		let all = found ?? before;
-		if (found && before) {
-			all = { ...found, parts: { ...before.parts } };
-			for (const id of PART_IDS) mergePart(all.parts, id, found.parts);
-		}
-		end = { owner, results, found: all };
-		sayDone(results, dataset.ts.length, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
-	} catch (err) {
-		if (!live() || err instanceof StaleSessionError) return;
-		const message = err instanceof Error ? err.message : String(err);
-		if (message === IMPORT_CANCELLED) toast("Import cancelled", { description: "Your history wasn't changed." });
-		else {
-			end = { owner, error: message };
-			if (!watched) toast("Couldn't import your history", { tone: "error", description: message });
-		}
-	} finally {
-		// The next account may have started its own meanwhile.
-		if (running === session) {
-			running = null;
-			useImportJob.setState({ ...IDLE, ...waiting(owner), ...end });
+	const results: FileResult[] = [];
+	let found: FoundData | null = null;
+	let error: string | null = null;
+	/** In the whole history; null until something has been read. */
+	let plays: number | null = null;
+	let cancelled = false;
+	while (live() && run.next.length) {
+		const batch = run.next.splice(0);
+		tell({ ...IDLE, ...waiting(owner), owner, phase: "reading" });
+		try {
+			const read = await importFiles(
+				batch,
+				owner,
+				// The files are read again after "saving" if another tab saved the history meanwhile.
+				(progress) => tell({ progress, phase: "reading" }),
+				() => tell({ phase: "saving" }),
+			);
+			results.push(...read.results);
+			found = withMore(found, read.found);
+			plays = read.dataset.ts.length;
+		} catch (err) {
+			if (err instanceof StaleSessionError) break;
+			const message = err instanceof Error ? err.message : String(err);
+			cancelled = message === IMPORT_CANCELLED;
+			if (cancelled) run.next = [];
+			else error = message;
 		}
 	}
+	// The next account may have started its own meanwhile.
+	if (running !== run) return;
+	running = null;
+	if (!live()) {
+		useImportJob.setState({ ...IDLE, ...waiting(owner) });
+		return;
+	}
+	// Parts an earlier import left waiting stay on offer, with these.
+	const before = waiting(owner).found ?? null;
+	const all: FoundData | null =
+		found && before ? { ...found, parts: mergedParts(before.parts, found.parts) } : (found ?? before);
+	const read = plays !== null;
+	useImportJob.setState({ ...IDLE, ...waiting(owner), owner, results: read ? results : null, found: all, error });
+	if (cancelled)
+		toast("Import cancelled", {
+			description: read ? "What had been read is in your history." : "Your history wasn't changed.",
+		});
+	if (error && !watched) toast("Couldn't import your history", { tone: "error", description: error });
+	if (read && !cancelled) sayDone(results, plays ?? 0, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
 }
