@@ -280,7 +280,6 @@ describe("a hand-made week, worked out by hand", () => {
 		expect(H.artistHistory(ds, "ann")?.tracks.map((t) => [t.name, t.plays])).toEqual([
 			["Short", 3],
 			["Long", 1],
-			["Skipped", 0],
 		]);
 	});
 

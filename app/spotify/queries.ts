@@ -46,7 +46,7 @@ export const sessionScope = (): Scope => scopeOf(useAuth.getState().status);
  * The cache scope and whether Spotify can be asked at all. Keys are scoped by session so demo
  * data never mixes with a real account.
  */
-function useSession(): { scope: Scope; enabled: boolean } {
+export function useSession(): { scope: Scope; enabled: boolean } {
 	const scope = scopeOf(useAuth((s) => s.status));
 	return { scope, enabled: scope !== "anon" };
 }
@@ -125,7 +125,7 @@ const REDOWNLOAD_AFTER = 7 * 86_400_000;
  * Show what this device kept until Spotify answers, unless something is already showing, or
  * Spotify has already answered with an error (a deleted playlist must not come back as kept).
  */
-function showKept<T>(client: QueryClient, key: readonly unknown[], data: T, savedAt: number) {
+export function showKept<T>(client: QueryClient, key: readonly unknown[], data: T, savedAt: number) {
 	const state = client.getQueryState(key);
 	if (state?.data === undefined && state?.status !== "error") client.setQueryData(key, data, { updatedAt: savedAt });
 }
@@ -180,7 +180,7 @@ async function loadPlaylistItems(scope: Scope, id: string, { client, signal }: Q
 
 type SavedTracks = { items: SavedTrack[]; total: number | null };
 
-const asSaved = (items: PlaylistItem[]): SavedTrack[] => items.map(({ addedAt, track }) => ({ addedAt: addedAt ?? "", track }));
+export const asSaved = (items: PlaylistItem[]): SavedTrack[] => items.map(({ addedAt, track }) => ({ addedAt: addedAt ?? "", track }));
 
 /**
  * Liked Songs: the copy kept on this device at once, then Spotify's newest 50 and count. Liked

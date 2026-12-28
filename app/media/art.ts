@@ -11,13 +11,15 @@
  * Nothing here is personal: the cache holds public catalogue picture links.
  */
 import { useEffect, useSyncExternalStore } from "react";
+import type { CoverSource } from "../analytics/entities";
 import { AuthError, currentSession, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
 import type { SpotifyImage } from "../spotify/types";
 
 export type ArtSubject =
-	| { kind: "track" | "album"; uri: string | null | undefined; image?: string | null }
+	/** `album`: another song that stands for the same cover (`albumCover`), looked up before this one. */
+	| { kind: "track" | "album"; uri: string | null | undefined; image?: string | null; album?: CoverSource | null }
 	| { kind: "artist"; name: string; uri: string | null | undefined };
 
 interface TrackEntry {
@@ -134,9 +136,14 @@ function isDemo(): boolean {
 	return useAuth.getState().status === "demo";
 }
 
-function changed() {
+/** Tell every row on screen to look again at what is known. */
+function notify() {
 	version++;
 	listeners.forEach((l) => l());
+}
+
+function changed() {
+	notify();
 	// Demo pictures are generated, so there's nothing worth keeping.
 	if (isDemo()) return;
 	window.clearTimeout(saveTimer);
@@ -164,8 +171,7 @@ if (typeof window !== "undefined") {
 	window.addEventListener("online", () => {
 		if (!failed.size) return;
 		failed.clear();
-		version++;
-		listeners.forEach((l) => l());
+		notify();
 	});
 }
 
@@ -181,8 +187,7 @@ export function resetArtSession(): void {
 	queue.length = 0;
 	queued.clear();
 	running = 0;
-	version++;
-	listeners.forEach((l) => l());
+	notify();
 }
 
 // It follows the session itself rather than being reset by the app's session boundary, which
@@ -201,8 +206,7 @@ export function clearArtCache(): void {
 	} catch {
 		/* ignore */
 	}
-	version++;
-	listeners.forEach((l) => l());
+	notify();
 }
 
 const imageLinks = (images: SpotifyImage[]): string[] => {
@@ -240,7 +244,11 @@ function enqueue(key: string, job: (current: () => boolean) => Promise<void>) {
 		} catch (err) {
 			// A lookup cut short by the end of its session failed for nobody: the next one asks again.
 			if (err instanceof AuthError || epoch !== artSession) return;
-			if (!(err instanceof SpotifyError && (err.status === 404 || err.status === 400))) failed.add(key);
+			// Kept as a miss (see requestTrack), not for this session only.
+			if (err instanceof SpotifyError && err.status === 404) return;
+			failed.add(key);
+			// Rows waiting for this answer have another song to ask for, or nothing more to wait for.
+			notify();
 		} finally {
 			if (epoch === artSession) queued.delete(key);
 		}
@@ -305,15 +313,27 @@ function requestArtist(id: string, needGenres = false) {
 	});
 }
 
+interface Resolved {
+	images: SpotifyImage[] | undefined;
+	next: (() => void) | null;
+}
+
+function coverOf(uri: string | null | undefined, image: string | null | undefined): Resolved {
+	if (image) return { images: [{ url: image, width: 300, height: 300 }], next: null };
+	const id = trackIdOf(uri);
+	if (!id) return { images: undefined, next: null };
+	const t = cache.tracks[id];
+	if (t?.img.length) return { images: asImages(t.img), next: null };
+	return { images: undefined, next: fresh(t) || failed.has(`t:${id}`) ? null : () => requestTrack(id) };
+}
+
 /** What we know now, and what to fetch next to know more. */
-function resolve(subject: ArtSubject): { images: SpotifyImage[] | undefined; next: (() => void) | null } {
+function resolve(subject: ArtSubject): Resolved {
 	if (subject.kind !== "artist") {
-		if (subject.image) return { images: [{ url: subject.image, width: 300, height: 300 }], next: null };
-		const id = trackIdOf(subject.uri);
-		if (!id) return { images: undefined, next: null };
-		const t = cache.tracks[id];
-		if (t?.img.length) return { images: asImages(t.img), next: null };
-		return { images: undefined, next: fresh(t) ? null : () => requestTrack(id) };
+		const own = coverOf(subject.uri, subject.image);
+		if (own.images || !subject.album) return own;
+		const shared = coverOf(subject.album.uri, subject.album.image);
+		return shared.images || shared.next ? shared : own;
 	}
 	const { id: artistId, next } = artistIdOf(subject.name, subject.uri);
 	if (!artistId) return { images: undefined, next };
@@ -351,9 +371,7 @@ export function useArt(subject: ArtSubject | null): SpotifyImage[] | undefined {
 	ensureLoaded();
 	const { images, next } = subject ? resolve(subject) : { images: undefined, next: null };
 	const ask = online ? next : null;
-	const key = subject
-		? `${subject.kind}|${subject.kind === "artist" ? subject.name : ""}|${subject.uri ?? ""}|${subject.kind !== "artist" ? (subject.image ?? "") : ""}`
-		: "";
+	const key = JSON.stringify(subject);
 	useEffect(() => {
 		ask?.();
 		// `ask` is recreated every render; the key and cache version say when it means something new.

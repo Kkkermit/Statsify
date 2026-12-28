@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enterDemo, seedDemo } from "./helpers";
+import { box, enterDemo, keptLists, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
@@ -305,6 +305,79 @@ test("a card's play button shows wherever it can be pressed: on touch always, el
 		await play.hover();
 	}
 	await expect.poll(seen).toBe("1");
+});
+
+test("an artist's most played songs and albums show their covers, open and play [all sizes]", async ({ page }) => {
+	const errors = trackErrors(page);
+	await enterDemo(page, "/top/artists");
+	await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
+	const songs = page.getByRole("list", { name: "Most played tracks" });
+	const albums = page.getByRole("list", { name: "Most played albums" });
+	for (const list of [songs, albums]) {
+		await list.scrollIntoViewIfNeeded();
+		const rows = await list.getByRole("listitem").count();
+		expect(rows).toBeGreaterThan(0);
+		await expect.poll(() => list.locator("img").evaluateAll((all) => all.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(rows);
+	}
+	// The row opens your stats, the button on its cover plays.
+	const second = songs.getByRole("listitem").nth(1);
+	const name = await second.getByRole("button").last().innerText();
+	const { width, height } = await box(second);
+	await second.click({ position: { x: width - 16, y: height / 2 } });
+	await expect(page.getByRole("dialog").getByRole("heading", { name })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await second.hover();
+	await second.getByRole("button", { name: `Play ${name}` }).click();
+	await expect(page.getByRole("region", { name: "Player" })).toContainText(name);
+	await expect(second.getByRole("button", { name: `Pause ${name}` })).toBeAttached();
+	expect(errors).toEqual([]);
+});
+
+test("an artist's chart is as tall as the chart, whatever is beside or below it", async ({ page }) => {
+	await enterDemo(page, "/top/artists");
+	await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
+	const you = page.getByRole("region", { name: "You and The Static Atlas" });
+	const card = (name: string) => box(you.getByRole("region", { name }));
+	await expect(you.getByRole("region", { name: "Listening over time" })).toBeVisible();
+	const [chart, songs] = [await card("Listening over time"), await card("Your most played songs")];
+	expect(songs.x).toBeGreaterThan(chart.x + chart.width);
+	expect(songs.height).toBeGreaterThan(chart.height + 100);
+	// The albums take the room under it.
+	const albums = await card("Your most played album");
+	expect(albums.x).toBe(chart.x);
+	expect(albums.y - (chart.y + chart.height)).toBeLessThanOrEqual(24);
+
+	// Narrower (or with something docked beside the page), one under the other, songs in two columns.
+	await page.setViewportSize({ width: 1100, height: 768 });
+	await expect.poll(async () => (await card("Your most played songs")).x).toBe((await card("Listening over time")).x);
+	const rows = you.getByRole("list", { name: "Most played tracks" }).getByRole("listitem");
+	expect((await box(rows.last())).x).toBeGreaterThan((await box(rows.first())).x);
+});
+
+test("an artist's page has the songs you've liked, and one search for those of an artist you hardly know", async ({ page }) => {
+	const errors = trackErrors(page);
+	const log = await mockSpotify(page);
+	const searches = () => log.requests.filter((r) => r.path.startsWith("/search")).length;
+	await page.goto("/artist/artist1");
+	const songs = page.getByRole("region", { name: "Songs", exact: true });
+	await expect(songs.getByRole("row").first()).toBeVisible();
+	// The name alone finds Artist 20 to 29 too.
+	for (const row of await songs.getByRole("row").all()) await expect(row.getByRole("link", { name: "Artist 2", exact: true })).toBeVisible();
+	expect(searches()).toBe(1);
+	await expect(page.getByRole("region", { name: "Songs you've liked" })).toHaveCount(0);
+
+	// Once Liked Songs have loaded, the copy kept on this device says which are the artist's, after a restart too.
+	await page.goto("/library?tab=liked");
+	await expect(page.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toBeVisible();
+	await expect.poll(() => keptLists(page)).toContain("me:liked");
+	log.requests.length = 0;
+	await page.goto("/artist/artist1");
+	const liked = page.getByRole("region", { name: "Songs you've liked" });
+	await expect(liked.getByRole("row")).toHaveCount(3);
+	await expect(liked.getByRole("row").nth(2)).toContainText("Track 82");
+	expect(log.requests.filter((r) => r.path.startsWith("/me/tracks"))).toEqual([]);
+	expect(errors).toEqual([]);
 });
 
 test("on small cards the play button and the menu keep apart, and leave the cover to open the playlist [all sizes]", async ({

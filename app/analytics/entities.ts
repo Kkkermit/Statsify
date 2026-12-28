@@ -182,6 +182,44 @@ export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): En
 	return out;
 }
 
+/** What a cover is looked up with: a song's link, or its artwork when a play came with it. */
+export type CoverSource = Pick<EntityRow, "uri" | "image">;
+
+const albumCovers = new WeakMap<Dataset, Map<number, CoverSource>>();
+
+/** Which of an album's songs stands for its cover: one whose artwork is known, else the most played (the choice `entityRows` makes). */
+function albumCoversOf(ds: Dataset): Map<number, CoverSource> {
+	const cached = albumCovers.get(ds);
+	if (cached) return cached;
+	const streams = new Uint32Array(ds.tracks.length);
+	for (let i = 0; i < ds.track.length; i++) if (ds.ms[i] >= STREAM_MS) streams[ds.track[i]]++;
+	const best = new Map<number, number>();
+	ds.tracks.forEach((m, t) => {
+		if (!m.u && !m.i) return;
+		const key = m.al * ds.artists.length + m.a;
+		const cur = best.get(key);
+		if (cur === undefined || ((m.i ? 1 : 0) - (ds.tracks[cur].i ? 1 : 0) || streams[t] - streams[cur]) > 0) best.set(key, t);
+	});
+	const covers = new Map([...best].map(([key, t]) => [key, { uri: ds.tracks[t].u, image: ds.tracks[t].i ?? null }]));
+	albumCovers.set(ds, covers);
+	return covers;
+}
+
+/**
+ * Songs on one album share its cover, so they share what it's looked up with too: ten songs from an
+ * album then cost one look-up, not ten. Null when `row` isn't from this dataset, or its album isn't
+ * known.
+ */
+export function albumCover(ds: Dataset, row: Pick<EntityRow, "ref" | "uri" | "name">): CoverSource | null {
+	const { ref } = row;
+	const song = ref.kind === "track" ? ds.tracks[ref.track] : undefined;
+	const [album, artist] = ref.kind === "album" ? [ref.album, ref.artist] : [song?.al, song?.a];
+	if (album === undefined || artist === undefined || (ds.albums[album] ?? UNKNOWN_ALBUM) === UNKNOWN_ALBUM) return null;
+	// Drawn a moment after the history changed, a row can still hold the last dataset's indices.
+	if (song ? song.u !== row.uri : ds.albums[album] !== row.name) return null;
+	return albumCoversOf(ds).get(album * ds.artists.length + artist) ?? null;
+}
+
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 export function sortEntities(rows: EntityRow[], sort: EntitySort): EntityRow[] {
@@ -197,6 +235,12 @@ export function sortEntities(rows: EntityRow[], sort: EntitySort): EntityRow[] {
 		name: (a, b) => collator.compare(a.name, b.name) || collator.compare(a.artist, b.artist),
 	};
 	return [...rows].sort((a, b) => by[sort](a, b) || collator.compare(a.name, b.name));
+}
+
+/** An artist's albums, the most streamed first. */
+export function artistAlbums(ds: Dataset, artist: number, limit: number): EntityRow[] {
+	const albums = entityRows(ds, "album").filter((r) => r.ref.kind === "album" && r.ref.artist === artist);
+	return sortEntities(albums, "streams").slice(0, limit);
 }
 
 interface EntitySeriesPoint {
@@ -307,13 +351,7 @@ export function entityDetail(ds: Dataset, ref: EntityRef, range?: Range): Entity
 	});
 
 	const songs = ref.kind === "track" ? [] : sortEntities(entityRows(ds, "track").filter((r) => r.ref.kind === "track" && belongs(r.ref.track)), "streams").slice(0, 10);
-	const albums =
-		ref.kind === "artist"
-			? sortEntities(
-					entityRows(ds, "album").filter((r) => r.ref.kind === "album" && r.ref.artist === ref.artist),
-					"streams",
-				).slice(0, 6)
-			: [];
+	const albums = ref.kind === "artist" ? artistAlbums(ds, ref.artist, 6) : [];
 
 	return {
 		all,

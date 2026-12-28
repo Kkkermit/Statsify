@@ -611,7 +611,7 @@ export interface ArtistHistory {
 	plays: number;
 	firstTs: number | null;
 	lastTs: number | null;
-	/** The ten most streamed songs, most first (then by time). */
+	/** The songs streamed at all, most first (then by time): at most fifty, as an instant playlist holds. */
 	tracks: RankedTrack[];
 	series: SeriesPoint[];
 	rank: number | null;
@@ -647,7 +647,7 @@ export function artistHistory(ds: Dataset, artistName: string): ArtistHistory | 
 		plays,
 		firstTs: rows.length ? Math.min(...rows.map((r) => r.firstTs)) : null,
 		lastTs: rows.length ? Math.max(...rows.map((r) => r.lastTs)) : null,
-		tracks: sortBy(rows, "plays").slice(0, 10),
+		tracks: sortBy(rows.filter((r) => r.plays > 0), "plays").slice(0, 50),
 		series,
 		rank: rank >= 0 ? rank + 1 : null,
 	};
