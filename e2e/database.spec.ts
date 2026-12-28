@@ -311,7 +311,7 @@ test.describe("the history database on the desktop", () => {
 		await expect.poll(() => added(before, stored(desktop)).length).toBe(50);
 		await desktop.setFault("history_apply", { delayMs: 6_000, times: 1 });
 		await page.locator('input[type="file"]').setInputFiles(exportFile(500));
-		await expect(page.getByText("Reading your history…")).toBeVisible();
+		await expect(page.getByText("Reading your export…")).toBeVisible();
 		await page.getByRole("button", { name: "Save new plays now" }).click();
 		await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible({ timeout: 15_000 });
 		const fresh = added(before, stored(desktop));

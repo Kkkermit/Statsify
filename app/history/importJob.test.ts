@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FoundData } from "../accountData/types";
+import { demoAccountData } from "../accountData/demo";
+import { loadAccountData, updateAccountData } from "../accountData/storage";
+import type * as AccountStorage from "../accountData/storage";
+import type { FoundData, Parts } from "../accountData/types";
 import { useToasts } from "../lib/notify";
+import { enterDemo, signOut } from "../spotify/auth";
 import { DatasetBuilder, type Dataset } from "./dataset";
-import { startImport, useImportJob } from "./importJob";
+import { declineFound, keepFound, partsOnOffer, startImport, tickParts, useImportJob, watchImport } from "./importJob";
 import type { ImportMessage, ImportRequest } from "./import.worker";
 import { emptyResult } from "./parse";
 import * as storage from "./storage";
 import { cancelImport, useHistory } from "./store";
+
+vi.mock("../accountData/storage", async (importOriginal) => {
+	const actual = await importOriginal<typeof AccountStorage>();
+	return { ...actual, updateAccountData: vi.fn(actual.updateAccountData) };
+});
 
 /** Stands in for the import worker: each says what a file of `plays` plays would when told to. */
 class FakeWorker {
@@ -30,7 +39,16 @@ class FakeWorker {
 	progress(): void {
 		this.tell({ type: "progress", file: "a.json", index: 0, count: 1, plays: 0 });
 	}
-	finish(plays: number): void {
+	fail(message: string): void {
+		this.tell({ type: "error", message });
+	}
+	/** The end of an export with these parts besides `plays` plays and `podcasts` episodes; no plays at all when null. */
+	finish(plays: number | null, found: Partial<Parts> | null = null, podcasts = 0): void {
+		const parts: FoundData | null = found && { parts: found, leftAlone: ["payments"], unread: [] };
+		if (plays === null) {
+			this.tell({ type: "done", dataset: null, results: [], found: parts });
+			return;
+		}
 		const builder = new DatasetBuilder(this.base);
 		for (let i = 0; i < plays; i++)
 			builder.add({
@@ -47,19 +65,26 @@ class FakeWorker {
 		this.tell({
 			type: "done",
 			dataset: builder.finish(),
-			results: [{ ...emptyResult("a.json"), kind: "extended", added: plays }],
-			found: null,
+			results: [{ ...emptyResult("a.json"), kind: "extended", added: plays, podcasts }],
+			found: parts,
 		});
-	}
-	/** As the worker answers when an export had no plays in it. */
-	finishWithoutPlays(found: FoundData): void {
-		this.tell({ type: "done", dataset: null, results: [], found });
 	}
 }
 
 const FILES = [new File(["[]"], "a.json")];
 const reading = (n: number) => vi.waitUntil(() => FakeWorker.started[n - 1]);
 const toasts = () => useToasts.getState().toasts.map((t) => t.title);
+const open = vi.fn();
+const job = () => useImportJob.getState();
+const { library, searches, interests } = demoAccountData().parts;
+
+/** Import an export for the demo that holds these parts. */
+async function importParts(found: Partial<Parts> | null, plays: number | null = 3, podcasts = 0): Promise<void> {
+	FakeWorker.started = [];
+	const done = startImport(FILES, "demo", open);
+	(await reading(1)).finish(plays, found, podcasts);
+	await done;
+}
 
 /** Hold the next save until the returned function is called. */
 function holdSave(): () => void {
@@ -87,12 +112,12 @@ describe("an import", () => {
 	it("being saved as its account signs out says nothing to the next one, whose own import starts", async () => {
 		await useHistory.getState().load("first");
 		const release = holdSave();
-		const first = startImport(FILES, "first");
+		const first = startImport(FILES, "first", open);
 		(await reading(1)).finish(3);
 		await vi.waitUntil(() => useImportJob.getState().phase === "saving");
 		useHistory.getState().reset();
 		await useHistory.getState().load("second");
-		const second = startImport(FILES, "second");
+		const second = startImport(FILES, "second", open);
 		release();
 		await first;
 		expect(toasts()).toEqual([]);
@@ -110,7 +135,7 @@ describe("an import", () => {
 			FakeWorker.started = [];
 			await useHistory.getState().load("me");
 			vi.spyOn(storage, "saveDataset").mockRejectedValueOnce(new storage.HistoryChangedError());
-			const job = startImport(FILES, "me");
+			const job = startImport(FILES, "me", open);
 			(await reading(1)).finish(3);
 			const again = await reading(2);
 			again.progress();
@@ -125,17 +150,122 @@ describe("an import", () => {
 	});
 });
 
+describe("what an import finds besides plays", () => {
+	beforeEach(async () => {
+		enterDemo();
+		await useHistory.getState().load("demo");
+	});
+	afterEach(() => signOut());
+
+	it("waits for an answer after its results have been seen, with what was unticked, and goes with the session", async () => {
+		const leave = watchImport();
+		await importParts({ library, searches });
+		tickParts(["searches"], false);
+		leave();
+		expect(job()).toMatchObject({ results: null, owner: "demo", unticked: ["searches"] });
+		expect(partsOnOffer(job().found)).toEqual(["library", "searches"]);
+
+		signOut();
+		expect(job()).toMatchObject({ found: null, unticked: [], owner: null });
+	});
+
+	it("is kept once, only the ticked parts; if that fails, the offer stays with the reason and the choices", async () => {
+		const leave = watchImport();
+		await importParts({ library, searches });
+		tickParts(["searches"], false);
+		vi.mocked(updateAccountData).mockRejectedValueOnce(new Error("The disk is full."));
+		await keepFound();
+		expect(job()).toMatchObject({ keeping: false, keepError: "The disk is full.", unticked: ["searches"], kept: null });
+		expect(partsOnOffer(job().found)).toHaveLength(2);
+		expect(await loadAccountData("demo")).toBeUndefined();
+
+		await keepFound();
+		expect(job()).toMatchObject({ found: null, keepError: null, kept: ["library"] });
+		expect(await loadAccountData("demo")).toMatchObject({ parts: { library: { songs: library!.songs } } });
+		leave();
+		expect(job().kept).toBeNull();
+	});
+
+	it("says so on another page when it couldn't be kept", async () => {
+		await importParts({ library });
+		useToasts.setState({ toasts: [] });
+		vi.mocked(updateAccountData).mockRejectedValueOnce(new Error("The disk is full."));
+		await keepFound();
+		expect(useToasts.getState().toasts).toMatchObject([
+			{ tone: "error", title: "Couldn't keep what you chose", description: "The disk is full." },
+		]);
+	});
+
+	it("is left alone by an import that fails, is cancelled or finds no more, and added to by one that does", async () => {
+		await importParts({ library });
+		for (const stop of [() => FakeWorker.started[0].fail("No streaming history files found."), cancelImport]) {
+			FakeWorker.started = [];
+			const done = startImport(FILES, "demo", open);
+			await reading(1);
+			stop();
+			await done;
+			expect(partsOnOffer(job().found)).toEqual(["library"]);
+		}
+		await importParts(null);
+		expect(partsOnOffer(job().found)).toEqual(["library"]);
+		await importParts({ interests });
+		expect(partsOnOffer(job().found)).toEqual(["library", "interests"]);
+	});
+
+	it("can be declined, and brought back while the toast shows", async () => {
+		await importParts({ library, searches });
+		tickParts(["searches"], false);
+		useToasts.setState({ toasts: [] });
+		declineFound();
+		expect(job().found).toBeNull();
+		const [{ title, action }] = useToasts.getState().toasts;
+		expect(title).toBe("Nothing else was kept");
+		action!.run();
+		expect(partsOnOffer(job().found)).toHaveLength(2);
+		expect(job().unticked).toEqual(["searches"]);
+
+		declineFound();
+		const undo = useToasts.getState().toasts.at(-1)!.action!;
+		signOut();
+		undo.run();
+		expect(job().found).toBeNull();
+	});
+
+	it("is led to by the toast from another page, whose words fit what was imported", async () => {
+		const said = () => useToasts.getState().toasts.at(-1)!;
+		await importParts({ library }, null);
+		expect(said()).toMatchObject({
+			title: "Your export has been read",
+			description: "Choose what to keep from it.",
+			action: { label: "Choose" },
+		});
+		said().action!.run();
+		expect(open).toHaveBeenCalledOnce();
+		await importParts({ library }, 3);
+		expect(said()).toMatchObject({ title: "Imported 3 plays", action: { label: "Choose" } });
+		expect(said().description).toMatch(/^[\d,]+ plays in your history\. Choose what else to keep from your export\.$/);
+
+		const leave = watchImport();
+		await importParts({ library }, 0, 2);
+		expect(said()).toMatchObject({ title: "Imported 2 podcast or audiobook plays", action: undefined });
+		leave();
+		declineFound();
+		await importParts(null, 0);
+		expect(said()).toMatchObject({ title: "No new plays found", action: undefined });
+	});
+});
+
 describe("an export without plays", () => {
 	const found: FoundData = { parts: { interests: { interests: ["Coffee"] } }, leftAlone: ["payments"], unread: [] };
 
 	it("hands over what it held and leaves the history as it was, saving nothing", async () => {
-		const first = startImport(FILES, "me");
+		const first = startImport(FILES, "me", open);
 		(await reading(1)).finish(3);
 		await first;
 		const before = useHistory.getState().dataset;
 		const save = vi.spyOn(storage, "saveDataset");
-		const second = startImport(FILES, "me");
-		(await reading(2)).finishWithoutPlays(found);
+		const second = startImport(FILES, "me", open);
+		(await reading(2)).finish(null, found.parts);
 		await second;
 		expect(save).not.toHaveBeenCalled();
 		expect(useHistory.getState().dataset).toBe(before);
@@ -143,8 +273,8 @@ describe("an export without plays", () => {
 	});
 
 	it("makes no empty history for an account that has none", async () => {
-		const importing = startImport(FILES, "someone new");
-		(await reading(1)).finishWithoutPlays(found);
+		const importing = startImport(FILES, "someone new", open);
+		(await reading(1)).finish(null, found.parts);
 		await importing;
 		expect(useHistory.getState()).toMatchObject({ owner: "someone new", dataset: null });
 		expect(await storage.loadDataset("someone new")).toBeNull();

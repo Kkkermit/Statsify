@@ -1,5 +1,10 @@
 import { CircleCheck, CircleMinus, Download, ExternalLink, FileArchive, LoaderCircle, RefreshCw, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useNavigate } from "react-router";
+import { useKeptData } from "../accountData/store";
+import { ExportKept, ExportNotes, ExportOffer } from "../components/accountData/ExportOffer";
+import { KeptParts } from "../components/accountData/KeptParts";
+import { keptParts } from "../components/accountData/partText";
 import { SaveStatus } from "../components/history/SaveStatus";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { Badge } from "../components/ui/Controls";
@@ -10,7 +15,7 @@ import { toDateInput } from "../analytics/streams";
 import { downloadCsv, toCsv } from "../history/csv";
 import { FLAG, hasListening, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
 import { datasetBytes } from "../history/storage";
-import { forgetImport, refuseImport, startImport, useImportJob, watchImport } from "../history/importJob";
+import { forgetImport, partsOnOffer, refuseImport, startImport, useImportJob, watchImport } from "../history/importJob";
 import { kindLabel, sourceSummary } from "../history/parse";
 import { cancelImport, useHistory } from "../history/store";
 import { cn } from "../lib/cn";
@@ -38,24 +43,34 @@ export default function Import() {
 	const busy = job.phase !== "idle" && job.owner === owner;
 	const { progress } = job;
 	// What an import into another account did is none of this one's business.
-	const results = job.owner === owner ? job.results : null;
-	const error = job.owner === owner || job.owner === null ? job.error : null;
+	const mine = job.owner === owner;
+	const results = mine && job.results?.length ? job.results : null;
+	const error = mine || job.owner === null ? job.error : null;
+	const found = mine && !busy ? job.found : null;
+	const offered = partsOnOffer(found).length > 0;
+	const keptIds = mine ? job.kept : null;
+	const kept = useKeptData();
+	const navigate = useNavigate();
 	useEffect(watchImport, []);
 	// How it ended is under the drop area, which fills a laptop's window: bring it into view, or a
 	// failed import looks like nothing happened.
 	const outcome = useRef<HTMLDivElement>(null);
+	const offer = useRef<HTMLElement>(null);
+	const chooseRef = useRef<HTMLButtonElement>(null);
+	const ended = error ?? (mine ? (job.results ?? (offered ? found : null)) : null);
 	useEffect(() => {
-		if (!error && !results) return;
-		outcome.current?.scrollIntoView({ block: "nearest" });
+		const card = outcome.current ?? offer.current;
+		if (!ended || !card) return;
+		card.scrollIntoView({ block: "nearest" });
 		// "Choose files" makes way while an import runs, and leaves the keyboard nowhere.
-		if (document.activeElement === document.body) outcome.current?.focus({ preventScroll: true });
-	}, [error, results]);
+		if (document.activeElement === document.body) card.focus({ preventScroll: true });
+	}, [ended]);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	const run = (files: File[]) => {
 		if (!files.length) return;
-		if (owner) void startImport(files, owner);
+		if (owner) void startImport(files, owner, () => navigate("/import"));
 		// Dropped before Spotify said who is signed in (Choose files waits for it; a drop can't).
 		else refuseImport("Statsify can't tell yet which account to add this to: Spotify hasn't said who you are. Check your connection, then try again.");
 	};
@@ -76,7 +91,7 @@ export default function Import() {
 			<PageHeader
 				eyebrow="Your data"
 				title="Import your listening history"
-				description="Spotify's API only shows your last 50 plays. Your Spotify data export contains every play, so lifetime minutes and deep insights become possible."
+				description="Spotify's API only shows your last 50 plays. Your Spotify data export has every one, for lifetime minutes and deep insights, and more you can choose to keep."
 			>
 				<SaveStatus />
 			</PageHeader>
@@ -102,9 +117,9 @@ export default function Import() {
 						</span>
 						{busy ? (
 							<div role="status" aria-live="polite" className="w-full max-w-sm">
-								<p className="font-bold">{job.phase === "saving" ? "Saving your history…" : "Reading your history…"}</p>
+								<p className="font-bold">{job.phase === "saving" ? "Saving your history…" : "Reading your export…"}</p>
 								<p className="mt-1 truncate text-sm text-muted">
-									{job.phase === "saving" ? "Every file has been read." : progress ? `File ${progress.index + 1} of ${progress.count} · ${pluralize(progress.plays, "play")} so far` : "Preparing…"}
+									{job.phase === "saving" ? "Every file has been read." : progress ? `File ${progress.index + 1} of ${progress.count}${progress.plays ? ` · ${pluralize(progress.plays, "play")} so far` : ""}` : "Preparing…"}
 								</p>
 								<div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3">
 									<div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress ? ((progress.index + 1) / progress.count) * 100 : 5}%` }} />
@@ -122,9 +137,10 @@ export default function Import() {
 										{/* Nothing can be dropped from a touch screen. */}
 										<span className="hidden pointer-coarse:inline">Add your Spotify data</span>
 									</p>
-									<p className="mt-1 text-sm text-muted">The .zip from Spotify, or the StreamingHistory / Streaming_History_Audio .json files</p>
+									<p className="mt-1 text-sm text-muted">The .zip from Spotify, or the .json files inside it</p>
 								</div>
 								<Button
+									ref={chooseRef}
 									icon={<Upload aria-hidden className="size-4" />}
 									onClick={() => inputRef.current?.click()}
 									disabled={!owner}
@@ -197,10 +213,26 @@ export default function Import() {
 								<h2 id="import-complete" className="flex items-center gap-2 font-bold">
 									<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
 								</h2>
-								<ButtonLink to="/insights" size="sm">
+								<ButtonLink to="/insights" size="sm" variant={offered || keptIds ? "outline" : "primary"}>
 									See your insights
 								</ButtonLink>
 							</div>
+							{/* A long table can sit between this and the offer. */}
+							{offered ? (
+								<p className="mt-3 text-sm text-muted">
+									There's more in your export.{" "}
+									<button
+										type="button"
+										className="min-h-6 font-semibold text-fg underline underline-offset-2 hover:text-accent-text"
+										onClick={() => {
+											offer.current?.focus({ preventScroll: true });
+											offer.current?.scrollIntoView();
+										}}
+									>
+										Choose what to keep
+									</button>
+								</p>
+							) : null}
 							<div className="mt-4 overflow-x-auto">
 								<table className="w-full text-left text-sm">
 									<caption className="sr-only">What was imported from each file</caption>
@@ -230,7 +262,20 @@ export default function Import() {
 									</tbody>
 								</table>
 							</div>
+							{found && !offered ? <ExportNotes found={found} className="mt-4" /> : null}
 						</section>
+					) : null}
+
+					{found && offered ? (
+						<ExportOffer
+							ref={offer}
+							found={found}
+							kept={kept.data}
+							title={results ? "Also in your export" : "In your export"}
+							onDecline={() => (outcome.current ?? chooseRef.current)?.focus()}
+						/>
+					) : keptIds ? (
+						<ExportKept ids={keptIds} />
 					) : null}
 
 					{dataset && hasListening(dataset) ? (
@@ -291,6 +336,8 @@ export default function Import() {
 							</div>
 						</div>
 					) : null}
+
+					<KeptParts kept={kept} onEmpty={() => chooseRef.current?.focus()} />
 				</div>
 
 				<Section id="how" title="How to get your data" className="!mt-0">
@@ -304,9 +351,21 @@ export default function Import() {
 									</Button>
 								),
 							},
-							{ t: "Request “Extended streaming history”", b: <>Recommended: every play since you joined, with skips, devices and countries. Takes up to 30 days. “Account data” (last year) arrives within about 5 days.</> },
-							{ t: "Confirm the email from Spotify", b: <>Spotify emails you a link when your data is ready.</> },
-							{ t: "Download the .zip and add it here", b: <>You can import both exports; duplicates are removed automatically.</> },
+							{
+								t: "Tick both kinds of data",
+								b: (
+									<ul className="space-y-2">
+										<li>
+											<strong className="text-fg">Account data</strong>, within about 5 days: the last year's plays, your library, playlists, searches, Wrapped and more.
+										</li>
+										<li>
+											<strong className="text-fg">Extended streaming history</strong>, within about 30 days: every play since you joined, with skips, devices and countries.
+										</li>
+									</ul>
+								),
+							},
+							{ t: "Confirm the email from Spotify", b: <>Your request only starts once you have.</> },
+							{ t: "Download each .zip and add it here", b: <>Spotify emails a link when each is ready. The link expires, so download the file when the email arrives. Plays that are in both are only counted once.</> },
 						].map((s, i) => (
 							<li key={s.t} className="card flex gap-4 p-5">
 								<span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-ink">{i + 1}</span>
@@ -320,7 +379,7 @@ export default function Import() {
 				</Section>
 			</div>
 
-			<Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your saved history?" description="This removes imported and tracked plays from this device. Your Spotify account is not affected.">
+			<Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your saved history?" description={`This removes imported and tracked plays from this device. ${keptParts(kept.data).length ? "What you kept from your export stays, and your" : "Your"} Spotify account is not affected.`}>
 				<DialogActions>
 					<Button variant="ghost" onClick={() => setConfirmDelete(false)}>
 						Cancel

@@ -70,7 +70,7 @@ test("an import goes on while other pages are open, and is where it was on comin
 	});
 	await page.goto("/import");
 	await page.locator('input[type="file"]').setInputFiles(exported(30));
-	const reading = page.getByRole("status").filter({ hasText: "Reading your history…" });
+	const reading = page.getByRole("status").filter({ hasText: "Reading your export…" });
 	await expect(reading).toBeVisible();
 	await go(page, "Overview");
 	await expect(page.getByRole("heading", { level: 1, name: /Test/ })).toBeVisible();
