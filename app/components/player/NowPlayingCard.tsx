@@ -5,7 +5,7 @@ import { usePlayer } from "../../player/store";
 import type { Track } from "../../spotify/types";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { TiltCover } from "../media/TiltCover";
-import { ArtistLinks } from "../media/TrackRow";
+import { AlbumLink, ArtistLinks } from "../media/TrackRow";
 import { LikeButton } from "../library/LibraryActions";
 import { Button } from "../ui/Button";
 import { ProgressBar, TransportControls } from "./PlayerControls";
@@ -73,7 +73,7 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 						<LikeButton track={track} size="md" />
 					</div>
 					<p className="mt-1 truncate text-muted">
-						<ArtistLinks track={track} /> · <span>{track.album.name}</span>
+						<ArtistLinks track={track} /> · <AlbumLink track={track} />
 					</p>
 					{/* Beside the cover the controls start where the text does; under it (a phone) they're centred with it. */}
 					<div className="mt-4 flex flex-col gap-2 @lg:items-start lg:@2xl:flex-row lg:@2xl:items-center lg:@2xl:gap-6">

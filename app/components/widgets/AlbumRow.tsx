@@ -33,7 +33,7 @@ export function AlbumRow({
 				) : (
 					<p className="truncate font-semibold text-fg">{album.name}</p>
 				)}
-				<p className="truncate text-sm text-muted">
+				<p className="-my-0.5 truncate py-0.5 text-sm text-muted">
 					{facts.filter(Boolean).map((fact, i) => (
 						<Fragment key={i}>
 							{i ? " · " : null}

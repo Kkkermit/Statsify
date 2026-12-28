@@ -72,7 +72,8 @@ export function MediaCard({
 				<Link to={to} data-card-link className="block truncate font-semibold text-fg after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">
 					{title}
 				</Link>
-				{subtitle ? <div className="mt-0.5 truncate text-sm text-muted">{subtitle}</div> : null}
+				{/* Its padding is room for links 24 px high (ArtistNames), which it would cut off. */}
+				{subtitle ? <div className="-mb-0.5 truncate py-0.5 text-sm text-muted">{subtitle}</div> : null}
 				{badge ? <div className="mt-2">{badge}</div> : null}
 			</div>
 		</div>

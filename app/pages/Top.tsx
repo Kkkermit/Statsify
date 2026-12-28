@@ -6,6 +6,7 @@ import { ChartFrame, ChartFrameSkeleton } from "../components/charts/ChartFrame"
 import { BarList, ColumnChart, Meter, StatTile } from "../components/charts/Charts";
 import { CardItem, CardView, CardViewSkeleton } from "../components/pageOptions/CardView";
 import { CardViewOptions, SongViewOptions } from "../components/pageOptions/ViewOptions";
+import { AlbumFacts } from "../components/media/ArtistNames";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
@@ -222,7 +223,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 						to={`/album/${a.id}`}
 						images={a.images}
 						title={a.name}
-						subtitle={[a.artist, a.releaseYear].filter(Boolean).join(" · ")}
+						subtitle={<AlbumFacts artists={a.artists} year={a.releaseYear} />}
 						rank={i + 1}
 						priority={i < 6}
 						badge={<span className="text-xs text-subtle">{a.tracks === 1 ? "1 top track" : `${a.tracks} top tracks`}</span>}
