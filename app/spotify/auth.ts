@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { DESKTOP_REDIRECT_URI, DESKTOP_SIGN_IN_PORT, envClientId, IS_DESKTOP, isValidClientId, webRedirectUri } from "../lib/env";
 import { keptRead, whenKeptRead } from "../lib/keptState";
 import { desktopOAuthListen, openExternal } from "../lib/platform";
+import { sleep } from "../lib/sleep";
 import { readJSON, removeKey, writeJSON } from "../lib/storage";
 import { useSettings } from "../settings/store";
 import { codeChallenge, randomString } from "./pkce";
@@ -382,7 +383,7 @@ async function otherTabsRefreshed(): Promise<void> {
 	const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
 	await locks.request(REFRESH_LOCK, { signal: controller.signal }, () => undefined).catch(() => undefined);
 	clearTimeout(timer);
-	await new Promise((resolve) => setTimeout(resolve, STORAGE_LAG_MS));
+	await sleep(STORAGE_LAG_MS);
 }
 
 async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<string> {

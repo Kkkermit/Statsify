@@ -7,6 +7,7 @@ import { errorMessage } from "../lib/errors";
 import { pluralize } from "../lib/format";
 import { announce, toast } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
+import { sleep } from "../lib/sleep";
 import { AuthError, useAuth } from "../spotify/auth";
 import { rateLimited, SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
@@ -742,7 +743,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			await openExternal("spotify:");
 			// Spotify takes a few seconds to register as a Connect device.
 			for (let i = 0; i < 8; i++) {
-				await new Promise((r) => setTimeout(r, 1500));
+				await sleep(1_500);
 				if (gen !== generation) return;
 				const devices = await get().refreshDevices().catch(() => []);
 				if (gen !== generation) return;

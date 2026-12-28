@@ -1,29 +1,28 @@
 /**
- * Thin bridge to the Tauri desktop shell. Every function degrades gracefully in a browser,
- * and the Tauri modules are imported lazily so the web bundle never pays for them.
+ * The only bridge to the Tauri shell. Every function degrades gracefully in a browser, and the
+ * Tauri modules load lazily so the web bundle never carries them.
  */
 import type { MaterialWindow } from "../visuals/windowMaterial";
 import { log } from "./devlog";
 import { desktopOs, IS_DESKTOP, IS_MAC } from "./env";
 import { toast } from "./notify";
+import { asRecord } from "./validate";
 
 export { IS_DESKTOP, IS_MAC };
 
-/**
- * Only real web links and Spotify app URIs may be opened. URLs can come from API responses,
- * so anything else (javascript:, data:, file:, custom schemes) is refused.
- */
+const desktopSystem = () => desktopOs(import.meta.env.TAURI_ENV_PLATFORM, navigator.userAgent);
+
+/** Only web links and Spotify URIs may be opened: a URL can come from an API answer (javascript:, file:...). */
 export function isSafeExternalUrl(url: string): boolean {
 	if (/^spotify:[a-z]*(:[A-Za-z0-9._-]+)*$/i.test(url)) return true;
 	try {
-		const parsed = new URL(url);
-		return parsed.protocol === "https:";
+		return new URL(url).protocol === "https:";
 	} catch {
 		return false;
 	}
 }
 
-/** Open a link in the browser / Spotify app. Never throws; resolves false if it couldn't. */
+/** Open a link in the browser or the Spotify app. Resolves false if it couldn't. */
 export async function openExternal(url: string): Promise<boolean> {
 	if (!isSafeExternalUrl(url)) {
 		toast("That link can't be opened", { tone: "error" });
@@ -44,7 +43,7 @@ export async function openExternal(url: string): Promise<boolean> {
 	}
 }
 
-/** Desktop-call arguments for the developer log: big payloads summarised, never copied whole. */
+/** A command's arguments for the developer log: private or big ones only by name, count or size. */
 function summarizeArgs(cmd: string, args?: Record<string, unknown>): unknown {
 	if (!args) return undefined;
 	if (cmd === "history_apply") {
@@ -55,13 +54,13 @@ function summarizeArgs(cmd: string, args?: Record<string, unknown>): unknown {
 		const stage = args.stage as { first?: boolean; insert?: unknown[] } | undefined;
 		return { owner: "(your account)", first: stage?.first, insert: `${stage?.insert?.length ?? 0} plays` };
 	}
-	// What was kept of a data export: searches, notes, comments. Only how much of it is logged.
+	// Searches, notes and comments from a data export.
 	if (cmd === "account_data_save") {
 		return { owner: "(your account)", json: `[${typeof args.json === "string" ? args.json.length : 0} characters]` };
 	}
-	// The saved state holds the sign-in's tokens: only which keys changed is logged.
+	// The saved state holds the sign-in's tokens.
 	if (cmd === "state_save") {
-		const changes = args.changes && typeof args.changes === "object" ? Object.entries(args.changes) : [];
+		const changes = Object.entries(asRecord(args.changes) ?? {});
 		return { saved: changes.filter(([, v]) => v !== null).map(([k]) => k), removed: changes.filter(([, v]) => v === null).map(([k]) => k) };
 	}
 	if ("owner" in args) return { ...args, owner: "(your account)" };
@@ -70,12 +69,9 @@ function summarizeArgs(cmd: string, args?: Record<string, unknown>): unknown {
 
 function summarizeResult(cmd: string, result: unknown): unknown {
 	if (cmd === "account_data_load") return typeof result === "string" ? `[${result.length} characters]` : null;
-	if (cmd === "state_load" && result && typeof result === "object") {
-		const { generation, entries } = result as { generation?: unknown; entries?: unknown };
-		return { generation, keys: entries && typeof entries === "object" ? Object.keys(entries) : [] };
-	}
-	if (result instanceof ArrayBuffer) return `[binary, ${result.byteLength} bytes]`;
-	if (ArrayBuffer.isView(result)) return `[binary, ${result.byteLength} bytes]`;
+	const saved = cmd === "state_load" ? asRecord(result) : undefined;
+	if (saved) return { generation: saved.generation, keys: Object.keys(asRecord(saved.entries) ?? {}) };
+	if (result instanceof ArrayBuffer || ArrayBuffer.isView(result)) return `[binary, ${result.byteLength} bytes]`;
 	if (Array.isArray(result) && result.length > 20) return `[${result.length} items]`;
 	return result;
 }
@@ -100,8 +96,8 @@ export function invokeDesktop<T>(cmd: string, args?: Record<string, unknown>): P
 }
 
 /**
- * Desktop only: start (or reuse) the loopback listener for `expectedState` and resolve with the
- * redirect URL Spotify sends. Rejects with "Sign-in cancelled" or after a five-minute timeout.
+ * Start (or reuse) the loopback listener for `expectedState`. `waitForCallback` resolves with the
+ * redirect URL Spotify sends, and rejects once cancelled or after five minutes.
  */
 export async function desktopOAuthListen(
 	port: number,
@@ -113,7 +109,7 @@ export async function desktopOAuthListen(
 	const waitForCallback = new Promise<string>((resolve, reject) => {
 		settle = { resolve, reject };
 	});
-	// Subscribe before the listener exists so no callback can be missed.
+	// Subscribed before the listener exists, so no callback can be missed.
 	unlisten = await listen<{ url: string }>("oauth-callback", (event) => {
 		cleanup();
 		settle?.resolve(event.payload.url);
@@ -129,7 +125,7 @@ export async function desktopOAuthListen(
 		unlisten = undefined;
 	};
 	try {
-		// The listener binds exactly this port or fails, so the redirect URI never depends on its answer.
+		// It binds exactly this port or fails: the redirect URI registered with Spotify names it.
 		await invoke<number>("oauth_listen", { port, expectedState });
 	} catch (err) {
 		cleanup();
@@ -145,7 +141,7 @@ export async function desktopOAuthListen(
 	};
 }
 
-export type TrayAction = "play-pause" | "next" | "previous";
+type TrayAction = "play-pause" | "next" | "previous";
 
 export async function onTrayAction(handler: (action: TrayAction) => void): Promise<() => void> {
 	if (!IS_DESKTOP) return () => {};
@@ -165,27 +161,21 @@ export async function setTrayTooltip(text: string): Promise<void> {
 	}
 }
 
-/** The material Windows 11 draws behind the see-through window (Settings → Window material). */
+/** What Windows 11 draws behind the see-through window. */
 export type DesktopEffect = "mica" | "acrylic" | "none";
 
-/**
- * Whether window materials exist here: the Windows desktop app. Desktop builds know their OS at
- * build time; without that (the fake desktop of the end-to-end tests) they are assumed, unless
- * the fake plays a Mac.
- */
+/** Whether window materials exist here: in the Windows desktop app only. */
 export function windowMaterialsAvailable(): boolean {
-	return IS_DESKTOP && desktopOs(import.meta.env.TAURI_ENV_PLATFORM, navigator.userAgent) === "windows";
+	return IS_DESKTOP && desktopSystem() === "windows";
 }
 
 /**
- * Make the window light or dark with the app's theme, where the system draws by the window's
- * theme, which otherwise follows the system's own setting. Windows draws Mica and Acrylic by it: a
- * dark app on light Windows would get pale glass behind its light text. macOS draws the window's
- * frame by it (the edge and shadow, the traffic lights of an inactive window). `null` follows the
- * system again (the app's System theme). Linux draws nothing of the app's by it.
+ * Make the window light or dark with the app's theme (`null` follows the system). Windows tints
+ * Mica and Acrylic by it, so a dark app on light Windows would get pale glass behind its light
+ * text; macOS draws the window's frame by it. Linux draws nothing of the app's by it.
  */
 export async function setWindowTheme(theme: "light" | "dark" | null): Promise<void> {
-	if (!IS_DESKTOP || desktopOs(import.meta.env.TAURI_ENV_PLATFORM, navigator.userAgent) === "linux") return;
+	if (!IS_DESKTOP || desktopSystem() === "linux") return;
 	try {
 		const { getCurrentWindow } = await import("@tauri-apps/api/window");
 		await getCurrentWindow().setTheme(theme);
@@ -194,11 +184,7 @@ export async function setWindowTheme(theme: "light" | "dark" | null): Promise<vo
 	}
 }
 
-/**
- * The desktop window as the material controller drives it (visuals/windowMaterial.ts): the
- * shell's `window_set_material`, the window's state, and the events after which Windows may have
- * redrawn its backdrop.
- */
+/** The desktop window as the material controller drives it (`visuals/windowMaterial.ts`). */
 export function desktopMaterialWindow(): MaterialWindow {
 	const current = async () => (await import("@tauri-apps/api/window")).getCurrentWindow();
 	return {
@@ -227,10 +213,7 @@ export function desktopMaterialWindow(): MaterialWindow {
 
 export type LaunchResult = { ok: true; via: string } | { ok: false; reason: "not_installed" | "failed" | "unsupported"; message?: string };
 
-/**
- * Desktop only: start the Spotify app hidden (minimised to the tray, no window), so there is
- * something to play on. See src-tauri/src/spotify_app.rs.
- */
+/** Start the Spotify app hidden, so there is something to play on (`src-tauri/src/spotify_app.rs`). */
 export async function launchSpotifyHidden(): Promise<LaunchResult> {
 	if (!IS_DESKTOP) return { ok: false, reason: "unsupported" };
 	try {
@@ -242,10 +225,7 @@ export async function launchSpotifyHidden(): Promise<LaunchResult> {
 	}
 }
 
-/**
- * Zoom the whole desktop webview, like browser zoom: text, images and layout all scale and
- * the layout reflows for the smaller or larger viewport. Returns false on the web.
- */
+/** Zoom the whole desktop WebView, as browser zoom does. Resolves false where it can't. */
 export async function setWebviewZoom(scale: number): Promise<boolean> {
 	if (!IS_DESKTOP) return false;
 	try {
@@ -269,9 +249,8 @@ export async function windowControl(action: "minimize" | "toggleMaximize" | "clo
 
 /**
  * Decide what the window's own close requests do (on macOS its close button, ⌘W and File → Close
- * Window). While this listens, the shell leaves every close to it: the window closes as usual
- * (Tauri's `destroy`) unless `keepOpen` returns true, and then it stays for `keepOpen` to deal
- * with. Resolves to a function that stops listening; does nothing in the browser.
+ * Window). While this listens, Tauri leaves each close to it: the window closes (`destroy`) unless
+ * `keepOpen` returns true. Resolves to a function that stops listening.
  */
 export async function onWindowCloseRequested(keepOpen: () => boolean): Promise<() => void> {
 	if (!IS_DESKTOP) return () => {};

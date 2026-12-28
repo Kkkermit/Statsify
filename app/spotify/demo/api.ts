@@ -5,12 +5,13 @@
 import { isDemo } from "../auth";
 import { SpotifyError } from "../client";
 import { shuffled } from "../../lib/shuffle";
+import { sleep } from "../../lib/sleep";
 import { randomString } from "../pkce";
 import type { Raw } from "../normalize";
 import { demoCatalog, mulberry32, stripAlbum } from "./data";
 import type { DemoReleases } from "./releases";
 
-const latency = () => new Promise((r) => setTimeout(r, 60 + Math.random() * 140));
+const latency = () => sleep(60 + Math.random() * 140);
 
 interface DemoPlayer {
 	deviceId: string;

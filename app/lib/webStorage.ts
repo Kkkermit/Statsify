@@ -1,12 +1,11 @@
 /**
- * localStorage that never throws (private mode, a full quota, storage turned off), and that holds
- * for the rest of the session whatever localStorage refused. The app then reads back what it
- * wrote, not an older value or none: a refreshed sign-in, or on the desktop the settings put back
- * from the copy the shell keeps (`keptState.ts`), whose start-up would otherwise find nothing to
- * put them in. `storage.ts` and `keptState.ts` both go through it.
+ * localStorage that never throws (private mode, a full quota, storage turned off) and that holds
+ * for the session whatever localStorage refused, so the app reads back what it wrote: a refreshed
+ * sign-in, or the settings the desktop app put back (`keptState.ts`). The app's own code uses
+ * `appStorage` (`storage.ts`) instead.
  */
 
-/** Values localStorage refused (`null`: a removal it refused). */
+/** What localStorage refused; null for a removal. */
 const refused = new Map<string, string | null>();
 
 export function getLocal(key: string): string | null {
@@ -18,7 +17,7 @@ export function getLocal(key: string): string | null {
 	}
 }
 
-/** Store a value. False: localStorage refused it, and it lasts only as long as this session. */
+/** False if localStorage refused the value, which then lasts only as long as this session. */
 export function setLocal(key: string, value: string): boolean {
 	try {
 		localStorage.setItem(key, value);
@@ -39,33 +38,14 @@ export function removeLocal(key: string): void {
 	}
 }
 
-/** Every key with a value: those localStorage holds, and those it refused. */
-export function localKeys(): string[] {
-	const keys = new Set<string>();
-	try {
-		for (let i = 0; i < localStorage.length; i++) {
-			const key = localStorage.key(i);
-			if (key !== null) keys.add(key);
-		}
-	} catch {
-		/* storage turned off: only what this session holds */
-	}
-	for (const [key, value] of refused) {
-		if (value === null) keys.delete(key);
-		else keys.add(key);
-	}
-	return [...keys];
-}
-
-/** Something written this session never reached localStorage, which is behind the app. */
+/** Whether something written this session never reached localStorage. */
 export function localBehind(): boolean {
 	return refused.size > 0;
 }
 
 if (typeof window !== "undefined") {
-	// Another tab managed to write the key (the event fires only in the other tabs): its value is
-	// newer than the one this tab couldn't store. Registered before any store follows other tabs
-	// (this module loads first), so they read the other tab's value.
+	// Fires when another tab wrote the key: that value is newer than the one refused here. This
+	// module loads before any store follows other tabs, so they read the other tab's value.
 	window.addEventListener("storage", (event) => {
 		try {
 			if (event.storageArea !== null && event.storageArea !== localStorage) return;
@@ -77,7 +57,6 @@ if (typeof window !== "undefined") {
 	});
 }
 
-/** Tests only: forget what localStorage refused. */
 export function resetWebStorageForTests(): void {
 	refused.clear();
 }

@@ -1,91 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearDevlog, getDevlog, installDevlog, log, redactText, redactUrl, sanitize, tauriIpcCommand, useDevlogUI, withoutHome } from "./devlog";
+import { clearDevlog, getDevlog, installDevlog, log, tauriIpcCommand, useDevlogUI } from "./devlog";
 import { toast, useToasts } from "./notify";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
-
-describe("keeping secrets out", () => {
-	it("masks tokens, codes and verifiers in URLs", () => {
-		const u = redactUrl("http://127.0.0.1:43821/callback?code=AQDsecret&state=abc123&other=1");
-		expect(u).not.toMatch(/AQDsecret|abc123/);
-		expect(u).toContain("other=1");
-		expect(redactUrl("/v1/me/player?device_id=1")).toBe("/v1/me/player?device_id=1");
-	});
-
-	it("masks secret fields and bearer tokens anywhere in data", () => {
-		const out = sanitize({
-			access_token: "BQD123",
-			refresh_token: "AQB456",
-			nested: { code_verifier: "v", headers: { Authorization: "Bearer BQD123" } },
-			note: "Bearer abc.def",
-			list: [{ token: "x" }],
-		});
-		const text = JSON.stringify(out);
-		expect(text).not.toMatch(/BQD123|AQB456|abc\.def/);
-		expect(text).toContain("•••");
-		expect(sanitize(new URLSearchParams("grant_type=refresh_token&refresh_token=AQB&client_id=c"))).toEqual({ grant_type: "refresh_token", refresh_token: "•••", client_id: "c" });
-	});
-
-	it("masks camelCase secret fields and the desktop sign-in state", () => {
-		// platform.ts logs every desktop command with its arguments, oauth_listen's included.
-		const text = JSON.stringify(sanitize({ accessToken: "BQD1", refreshToken: "AQB2", codeVerifier: "ver3", clientSecret: "sec4", args: { port: 43821, expectedState: "st5" } }));
-		expect(text).not.toMatch(/BQD1|AQB2|ver3|sec4|st5/);
-		expect(text).toContain("43821");
-	});
-
-	it("masks a secret field whatever its value holds", () => {
-		const text = JSON.stringify(sanitize({ token: ["abc1"], code: { value: "abc2" }, authorization: undefined, state: false }));
-		expect(text).not.toMatch(/abc1|abc2/);
-		expect(sanitize({ state: false })).toEqual({ state: false });
-	});
-
-	it("masks secrets inside free text: strings, error messages, fragments and unparseable URLs", () => {
-		const text = JSON.stringify(
-			sanitize({
-				note: "Redirected to http://127.0.0.1:43821/callback?code=AQD1&state=st2",
-				header: "Authorization: Bearer BQD3",
-				body: '{"access_token": "BQD4", "expires_in": 3600}',
-				error: new Error("Token request failed: grant_type=authorization_code&code=AQD5&code_verifier=ver6"),
-			}),
-		);
-		expect(text).not.toMatch(/AQD1|st2|BQD3|BQD4|AQD5|ver6/);
-		expect(text).toContain("expires_in");
-		expect(text).toContain("grant_type=authorization_code");
-		expect(redactUrl("http://[bad?code=AQD7")).not.toContain("AQD7");
-		expect(redactUrl("https://app.example/#access_token=BQD8&token_type=Bearer")).not.toContain("BQD8");
-	});
-
-	it("shows a home folder as ~, so a shared path doesn't carry the account name", () => {
-		expect(withoutHome("/home/alice/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3")).toBe("~/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3");
-		expect(withoutHome("/Users/Bob Smith/Library/Application Support/x.sqlite3")).toBe("~/Library/Application Support/x.sqlite3");
-		expect(withoutHome("C:\\Users\\carol\\AppData\\Roaming\\x.sqlite3")).toBe("~\\AppData\\Roaming\\x.sqlite3");
-		expect(withoutHome("D:/Users/dave/x")).toBe("~/x");
-		expect(withoutHome("/var/lib/statsify/x")).toBe("/var/lib/statsify/x");
-	});
-
-	it("stays fast on crafted text", () => {
-		for (const text of ["&a".repeat(50_000), `&${"a".repeat(100_000)}`, `"a"${" ".repeat(100_000)}`, `"code":"${"\\".repeat(100_000)}`, `Bearer${" ".repeat(100_000)}x`]) {
-			const started = performance.now();
-			redactText(text);
-			expect(performance.now() - started).toBeLessThan(200);
-		}
-	});
-
-	it("copies a value that appears twice instead of calling it a loop", () => {
-		const shared = { name: "a" };
-		expect(sanitize({ first: shared, second: shared })).toEqual({ first: { name: "a" }, second: { name: "a" } });
-	});
-
-	it("keeps data small: long text, long lists, binary and loops are summarised", () => {
-		const loop: Record<string, unknown> = { name: "a" };
-		loop.self = loop;
-		const out = sanitize({ text: "x".repeat(5_000), list: Array.from({ length: 100 }, (_, i) => i), bin: new Uint8Array(2048), loop }) as Record<string, unknown>;
-		expect(String(out.text)).toMatch(/… \(5000 chars\)$/);
-		expect((out.list as unknown[]).length).toBe(26);
-		expect(out.bin).toBe("[Uint8Array, 2048 bytes]");
-		expect((out.loop as Record<string, unknown>).self).toBe("[circular]");
-	});
-});
 
 describe("the log", () => {
 	beforeEach(() => clearDevlog());
@@ -107,7 +24,7 @@ describe("the log", () => {
 	});
 });
 
-// One fetch stand-in for the whole file: the log wraps fetch once, when it's installed.
+// The log wraps fetch once, when it's installed, so the whole file shares one stand-in.
 const fetchMock = vi.fn<typeof fetch>();
 
 describe("capturing", () => {
@@ -141,7 +58,7 @@ describe("capturing", () => {
 	it("logs every request with status and timing, without the Authorization header", async () => {
 		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ items: [1, 2], access_token: "BQDsecret" }), { status: 200, headers: { "content-type": "application/json" } }));
 		const res = await window.fetch("https://api.spotify.com/v1/me/top/tracks?limit=50", { headers: { Authorization: "Bearer BQDsecret" } });
-		expect((await res.json()).items).toEqual([1, 2]); // the caller's response is untouched
+		expect((await res.json()).items).toEqual([1, 2]);
 		await flush();
 		const e = getDevlog().at(-1)!;
 		expect(e).toMatchObject({ kind: "api", source: "spotify", method: "GET", status: 200, ok: true });
@@ -164,8 +81,7 @@ describe("capturing", () => {
 	});
 
 	it("stops reading its copy of a huge answer early, so a caller's own size limit still holds", async () => {
-		// A lyrics answer far too big, with no Content-Length: lrclib.ts gives up after 2 MB, and
-		// the log's copy must not go on downloading the rest.
+		// With no Content-Length, lrclib.ts gives up after 2 MB: the log's copy mustn't read on.
 		const chunk = new TextEncoder().encode(`"${"x".repeat(65_534)}"`);
 		let pulls = 0;
 		const body = new ReadableStream<Uint8Array>({

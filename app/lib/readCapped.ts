@@ -1,6 +1,6 @@
 /**
- * A response's body as text, or null once it passes `max` characters. It is given up as it arrives:
- * a body with no Content-Length, or a false one, could fill memory before its size is checked.
+ * A response's body as text, or null once it passes `max` characters. Checked as it
+ * arrives: a body with no Content-Length, or a false one, could fill memory first.
  */
 export async function readCapped(response: Response, max: number): Promise<string | null> {
 	if (!response.body) return response.text().then((text) => (text.length > max ? null : text));
