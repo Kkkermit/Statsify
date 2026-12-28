@@ -58,9 +58,14 @@ function sortItems(items: PlaylistItem[], key: PlaylistSort, desc: boolean): Pla
 }
 
 /** "Add to folder", "In Chill", or "In Chill +2". */
-function folderLabel(names: string[]): string {
+function FolderLabel({ names }: { names: string[] }) {
 	if (!names.length) return "Add to folder";
-	return `In ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ""}`;
+	return (
+		<>
+			<span className="max-w-64 truncate">In {names[0]}</span>
+			{names.length > 1 ? ` +${names.length - 1}` : null}
+		</>
+	);
 }
 
 /** Smaller on a phone, so that the secondary actions take two short rows, not four tall ones. */
@@ -186,8 +191,8 @@ function PlaylistView({ id }: { id: string | undefined }) {
 							>
 								{pinned ? "Unpin" : "Pin"}
 							</Button>
-							<Button variant="ghost" className={SECONDARY} icon={<FolderPlus aria-hidden className="size-4" />} onClick={() => setFoldering(true)}>
-								{folderLabel(shelf.foldersWith(p.id).map((f) => f.name))}
+							<Button variant="ghost" className={cn(SECONDARY, "max-w-full")} icon={<FolderPlus aria-hidden className="size-4 shrink-0" />} onClick={() => setFoldering(true)}>
+								<FolderLabel names={shelf.foldersWith(p.id).map((f) => f.name)} />
 							</Button>
 						</>
 					) : null}

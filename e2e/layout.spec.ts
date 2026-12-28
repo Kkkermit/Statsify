@@ -113,6 +113,20 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 			await expect.poll(() => pastGutters(page)).toEqual([]);
 		});
 
+	for (const path of ["/library", "/library?folder=f1", "/playlist/playlist0"])
+		test(`signed in, a pinned folder with a long name: ${path}`, async ({ page }) => {
+			await mockSpotify(page);
+			await page.addInitScript((name) => {
+				const folder = { id: "f1", name, playlists: ["playlist0"] };
+				const shelf = { pins: [{ kind: "folder", id: "f1" }], folders: [folder, { ...folder, id: "f2" }], labels: {} };
+				localStorage.setItem("ss.playlist-shelf", JSON.stringify({ state: { byAccount: { "user:me": shelf } }, version: 1 }));
+			}, "W".repeat(60));
+			await page.goto(path);
+			await expect(page.getByRole("main").getByText(/W{60}/).first()).toBeVisible();
+			await settled(page);
+			await expect.poll(() => pastGutters(page)).toEqual([]);
+		});
+
 	test("signed in, an artist you've played whose name is one long word", async ({ page }) => {
 		await mockSpotify(page);
 		const artist = { id: "long", type: "artist", uri: "spotify:artist:long", name: "W".repeat(33), images: [], genres: [] };
