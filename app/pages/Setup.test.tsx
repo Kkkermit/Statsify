@@ -59,8 +59,13 @@ describe("<Setup />", () => {
 		await user.click(screen.getByRole("button", { name: "Save and sign in" }));
 		expect(field).toHaveFocus();
 		expect(field).toHaveAttribute("aria-invalid", "true");
-		expect(field).toHaveAccessibleDescription(/doesn't look right/);
+		expect(field).toHaveAccessibleDescription(/doesn't look right.*numbers and the letters a to f/);
 		expect(useSettings.getState().clientId).toBe("");
+	});
+
+	it("sends people who opened localhost, which Spotify refuses, to the same port on 127.0.0.1", () => {
+		renderSetup();
+		expect(screen.getByText(/doesn't accept/)).toHaveTextContent("Open this app at http://127.0.0.1:3000 instead.");
 	});
 
 	it("takes the ID out of the pasted address of the app's dashboard page", async () => {

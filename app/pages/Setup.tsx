@@ -117,7 +117,7 @@ export default function Setup() {
 					<CopyField value={redirectUri} label="Redirect URI" />
 					{isLocalhostOrigin() ? (
 						<Notice tone="warning" className="mt-3">
-							Spotify doesn't accept “localhost”. Open this app at http://127.0.0.1:5173 instead.
+							Spotify doesn't accept “localhost”. Open this app at {window.location.origin.replace("localhost", "127.0.0.1")} instead.
 						</Notice>
 					) : null}
 				</>
@@ -203,8 +203,8 @@ export default function Setup() {
 								<p ref={helpRef} id="client-id-help" className={touched && !valid ? "mt-2 scroll-mb-4 text-sm text-danger" : "mt-2 scroll-mb-4 text-sm text-subtle"}>
 									{touched && !valid
 										? value.trim()
-											? "That doesn't look right. A Client ID is 32 letters and numbers."
-											: "Paste your Client ID here first: 32 letters and numbers, from your Spotify app."
+											? "That doesn't look right. A Client ID is 32 characters: numbers and the letters a to f."
+											: "Paste your Client ID here first: the 32 letters and numbers from your Spotify app."
 										: buildId && !value.trim()
 											? `Leave it empty to use this build's Client ID (${maskClientId(buildId)}).`
 											: "Stored only on this device. You can change it here, or in Settings once you're signed in."}
