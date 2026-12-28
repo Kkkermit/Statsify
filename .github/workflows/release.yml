@@ -168,6 +168,7 @@ jobs:
             npx tauri signer generate --ci --password "" --write-keys "$RUNNER_TEMP/dry-run.key" > /dev/null
             TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/dry-run.key")
             key=$(cat "$RUNNER_TEMP/dry-run.key.pub")
+            export UPDATE_KEY="$key"
           elif [[ -z "$key" ]]; then
             echo "::warning::The app has no update key, so installed copies only learn that $VERSION is out (docs/RELEASING.md, One-time set-up)."
           elif [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
@@ -180,7 +181,7 @@ jobs:
               npx tauri signer sign --app-version "$VERSION" "release/$file" > /dev/null
             done
           fi
-          UPDATE_KEY="$key" node scripts/update-manifest.ts "$VERSION" release latest.json
+          node scripts/update-manifest.ts "$VERSION" release latest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-manifest

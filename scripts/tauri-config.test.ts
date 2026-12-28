@@ -47,6 +47,14 @@ describe("the macOS window", () => {
 	});
 });
 
+it("has an update key the app can read, or none", () => {
+	const { pubkey } = read("tauri.conf.json").plugins.updater;
+	const text = Buffer.from(pubkey, "base64");
+	// The app refuses the line breaks and spaces that Node skips over.
+	expect(text.toString("base64")).toBe(pubkey);
+	if (pubkey) expect(text.toString()).toMatch(/^untrusted comment: .*\nRW[\w+/]{54}\n?$/);
+});
+
 describe("the Windows installer", () => {
 	const hooks = read("tauri.conf.json").bundle.windows.nsis.installerHooks;
 
