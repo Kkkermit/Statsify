@@ -1,13 +1,11 @@
-/**
- * Keeps a running log of plays from the Web API's "recently played" (last 50) so the app
- * builds up real history over time, even without an export.
- */
+/** Saves the plays Spotify lists as "recently played", so a history builds up without an export. */
 import { create } from "zustand";
 import { getRecentlyPlayed } from "../spotify/endpoints";
 import { showRecentlyPlayed } from "../spotify/queries";
 import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
-import { DatasetBuilder, FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
+import { FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 import { historySession, mutate, StaleSessionError } from "./store";
 
 export function mergeRecentPlays(base: Dataset, plays: RecentPlay[]): { dataset: Dataset; added: number } {
@@ -42,39 +40,34 @@ export function mergeRecentPlays(base: Dataset, plays: RecentPlay[]): { dataset:
 	return { dataset: builder.finish(), added };
 }
 
-export interface SyncStatus {
-	/** When plays were last fetched and saved successfully. */
+interface SyncStatus {
+	/** When plays were last fetched and saved. */
 	lastSync: number | null;
-	/** New plays found by the last sync. */
-	lastAdded: number;
 	syncing: boolean;
-	/** What the last sync threw (for the UI to word), or null when it worked. */
+	/** What the last sync threw, or null when it worked. */
 	error: unknown;
-	/** The error came from saving the plays (the database), not from asking Spotify for them. */
+	/** The error came from saving the plays, not from asking Spotify for them. */
 	saveFailed: boolean;
 }
 
-/** For the save status ("New plays saved 2 minutes ago", "Save new plays now"). Reset on every session change. */
-export const useSyncStatus = create<SyncStatus>(() => ({ lastSync: null, lastAdded: 0, syncing: false, error: null, saveFailed: false }));
+const NOT_SYNCED: SyncStatus = { lastSync: null, syncing: false, error: null, saveFailed: false };
+
+export const useSyncStatus = create<SyncStatus>(() => NOT_SYNCED);
 
 export function resetSyncStatus(): void {
-	useSyncStatus.setState({ lastSync: null, lastAdded: 0, syncing: false, error: null, saveFailed: false });
+	useSyncStatus.setState(NOT_SYNCED);
 }
 
-/** The sync in flight and the history session it belongs to (one at a time per session). */
 let inFlight: { session: number; promise: Promise<number> } | null = null;
 
 /**
- * Fetch recently played and merge it into `owner`'s history. Returns how many plays were new.
- * Spotify only shares the last 50 plays, so this runs on start-up, every few minutes and after
- * each song while the app is open (including in the tray), and a history export fills older gaps.
+ * Saves the recently played songs `owner`'s history doesn't have, and says how many. Spotify lists
+ * only the last 50 plays, so this has to run often.
  */
 export function syncRecentPlays(owner: string): Promise<number> {
 	if (owner === "demo") return Promise.resolve(0);
 	const session = historySession();
-	// Asked again while one runs ("Save new plays now" during an automatic sync): its answer is
-	// this one's too, not "nothing new". One still finishing for the previous account doesn't hold
-	// up the new one's: it can only end in StaleSessionError.
+	// "Save new plays now" during an automatic sync gets that one's answer, not "nothing new".
 	if (inFlight?.session === session) return inFlight.promise;
 	const promise = runSync(owner, session).finally(() => {
 		if (inFlight?.promise === promise) inFlight = null;
@@ -96,7 +89,7 @@ async function runSync(owner: string, session: number): Promise<number> {
 			added = result.added;
 			return result.added > 0 ? result.dataset : null;
 		}, session);
-		if (historySession() === session) useSyncStatus.setState({ lastSync: Date.now(), lastAdded: added, error: null, saveFailed: false });
+		if (historySession() === session) useSyncStatus.setState({ lastSync: Date.now(), error: null, saveFailed: false });
 		return added;
 	} catch (err) {
 		if (err instanceof StaleSessionError) return 0;

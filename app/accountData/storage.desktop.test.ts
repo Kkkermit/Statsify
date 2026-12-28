@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Env from "../lib/env";
 
-// Run the desktop code path, with the Rust side replaced by a fake that keeps the text.
 vi.mock("../lib/env", async (orig) => ({ ...(await orig<typeof Env>()), IS_DESKTOP: true }));
 const stored = new Map<string, string>();
 const calls: string[] = [];
@@ -9,7 +8,7 @@ let refuse: string | null = null;
 vi.mock("@tauri-apps/api/core", () => ({
 	invoke: async (cmd: string, { owner, json }: { owner: string; json?: string }) => {
 		calls.push(cmd);
-		// As the shell takes a moment, so that two changes could cross.
+		// Takes a moment, so two changes could cross.
 		await new Promise((resolve) => setTimeout(resolve, 1));
 		if (refuse) throw refuse;
 		if (cmd === "account_data_load") return stored.get(owner) ?? null;

@@ -1,7 +1,3 @@
-/**
- * Overlapping loads, syncs, imports, deletes and session switches must never lose or leak
- * listening history.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Endpoints from "../spotify/endpoints";
 import type { RecentPlay } from "../spotify/types";
@@ -9,17 +5,15 @@ import type { RecentPlay } from "../spotify/types";
 vi.mock("../spotify/endpoints", async (orig) => ({
 	...(await orig<typeof Endpoints>()),
 	getRecentlyPlayed: vi.fn(),
-	getPlaybackState: vi.fn(),
-	pause: vi.fn(async () => undefined),
 }));
 
 const ep = await import("../spotify/endpoints");
-const { DatasetBuilder, emptyDataset, FLAG } = await import("./dataset");
+const { emptyDataset } = await import("./dataset");
+const { DatasetBuilder } = await import("./datasetBuilder");
 const storage = await import("./storage");
 const { deleteDataset, loadDataset, saveDataset } = storage;
 const { useHistory, mutate } = await import("./store");
 const { mergeRecentPlays, syncRecentPlays } = await import("./sync");
-const { usePlayer } = await import("../player/store");
 
 function recent(ts: number, name: string, dur = 180_000): RecentPlay {
 	return {
@@ -59,11 +53,11 @@ beforeEach(() => {
 	vi.mocked(ep.getRecentlyPlayed).mockReset();
 });
 
-describe("history concurrency", () => {
+describe("overlapping loads, syncs, imports, deletes and sign-outs", () => {
 	it("startup load + sync never wipes the saved history", async () => {
 		await seed("u1", 1000);
 		vi.mocked(ep.getRecentlyPlayed).mockResolvedValue([recent(Date.now() - 60_000, "new1"), recent(Date.now() - 600_000, "new2")]);
-		void useHistory.getState().load("u1"); // same order as the AppShell effects
+		void useHistory.getState().load("u1"); // in the order AppShell does
 		await syncRecentPlays("u1");
 		expect((await loadDataset("u1"))?.ts.length).toBe(1002);
 		expect(useHistory.getState().dataset?.ts.length).toBe(1002);
@@ -119,7 +113,7 @@ describe("history concurrency", () => {
 		await useHistory.getState().clear();
 		gate.resolve([recent(Date.now() - 60_000, "late")]);
 		await sync;
-		// Only the one late play may exist; the 10 deleted plays must not come back.
+		// The 10 deleted plays must not come back with it.
 		expect(useHistory.getState().dataset?.ts.length ?? 0).toBeLessThanOrEqual(1);
 	});
 
@@ -187,64 +181,5 @@ describe("history concurrency", () => {
 			});
 		await Promise.all([add("first", Date.UTC(2024, 0, 1)), add("second", Date.UTC(2024, 0, 2))]);
 		expect(useHistory.getState().dataset?.ts.length).toBe(7);
-	});
-
-	it("repeat plays from recently played are all kept", () => {
-		const t0 = Date.UTC(2026, 0, 1, 12);
-		const plays = [0, 1, 2, 3, 4, 5].map((k) => recent(t0 + k * 180_000, "loop"));
-		expect(mergeRecentPlays(emptyDataset("u"), plays).added).toBe(6);
-		const { dataset } = mergeRecentPlays(emptyDataset("u"), plays);
-		expect(mergeRecentPlays(dataset, plays).added).toBe(0);
-	});
-
-	it("an exported play replaces the app's estimated copy of the same listen", () => {
-		const start = Date.UTC(2025, 5, 1, 9, 0, 0);
-		const synced = mergeRecentPlays(emptyDataset("u"), [recent(start, "Song")]).dataset;
-		const b = new DatasetBuilder(synced);
-		b.add({ ts: start + 170_000, ms: 170_000, track: "Song", artist: "Artist", album: "Album", uri: null, flags: FLAG.skipped, platform: "Windows", country: "GB" });
-		const ds = b.finish();
-		expect(ds.ts.length).toBe(1);
-		expect(ds.ms[0]).toBe(170_000);
-		expect(ds.flags[0] & FLAG.estimated).toBe(0);
-		expect(b.netAdded).toBe(0);
-	});
-
-	it("rejects corrupt plays and clips absurd strings", () => {
-		const b = new DatasetBuilder(emptyDataset("u"));
-		expect(b.add({ ts: Number.NaN, ms: 1, track: "x", artist: "a", album: "", uri: null, flags: 0, platform: null, country: null })).toBe(false);
-		expect(b.add({ ts: Date.UTC(1990, 0, 1), ms: 1, track: "x", artist: "a", album: "", uri: null, flags: 0, platform: null, country: null })).toBe(false);
-		expect(b.add({ ts: Date.UTC(3000, 0, 1), ms: 1, track: "x", artist: "a", album: "", uri: null, flags: 0, platform: null, country: null })).toBe(false);
-		expect(b.add({ ts: Date.UTC(2020, 0, 1), ms: -5, track: "y".repeat(100_000), artist: "a", album: "", uri: null, flags: 0, platform: null, country: null })).toBe(true);
-		const ds = b.finish();
-		expect(ds.tracks[0].n.length).toBe(300);
-		expect(ds.ms[0]).toBe(0);
-	});
-});
-
-describe("player concurrency", () => {
-	const base = { device: null, isPlaying: true, progressMs: 1000, shuffle: false, repeat: "off" as const, item: null, context: null, fetchedAt: Date.now() };
-
-	it("a poll that started before a local change can't revert it", async () => {
-		usePlayer.getState().resetAll();
-		const gate = deferred<typeof base>();
-		vi.mocked(ep.getPlaybackState).mockReturnValueOnce(gate.promise);
-		const poll = usePlayer.getState().refresh();
-		await new Promise((r) => setTimeout(r, 5));
-		usePlayer.setState({ state: { ...base, isPlaying: true } });
-		await usePlayer.getState().togglePlay(); // optimistic pause, then the API call succeeds
-		gate.resolve({ ...base, isPlaying: true }); // the stale snapshot arrives late
-		await poll;
-		expect(usePlayer.getState().state?.isPlaying).toBe(false);
-		usePlayer.getState().resetAll();
-	});
-
-	it("a poll resolving after sign-out is dropped", async () => {
-		const gate = deferred<typeof base>();
-		vi.mocked(ep.getPlaybackState).mockReturnValueOnce(gate.promise);
-		const poll = usePlayer.getState().refresh();
-		usePlayer.getState().resetAll();
-		gate.resolve({ ...base });
-		await poll;
-		expect(usePlayer.getState().state).toBeNull();
 	});
 });

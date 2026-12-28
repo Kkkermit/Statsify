@@ -23,7 +23,7 @@ const track = (id: string, opts: Omit<Partial<Track>, "album"> & { year?: number
 
 const artist = (id: string, genres: string[]): Artist => ({ id, name: id, uri: "", images: [], genres, followers: null });
 
-describe("top-list insights", () => {
+describe("top lists", () => {
 	it("computes rank movement against a longer range", () => {
 		const m = rankMovement([track("1"), track("2"), track("3")], [track("2"), track("1")]);
 		expect(m.get("1")).toBe(1); // was #2, now #1
@@ -38,17 +38,10 @@ describe("top-list insights", () => {
 		expect(s.fading.map((t) => t.id)).toEqual(["old"]);
 	});
 
-	it("weights genres by artist rank and copes with no genres", () => {
-		const g = genreBreakdown([artist("x", ["pop", "rock"]), artist("y", ["rock"])]);
-		expect(g[0].name).toBe("rock");
-		expect(g.reduce((n, r) => n + r.weight, 0)).toBeCloseTo(1);
-		expect(genreBreakdown([artist("z", [])])).toEqual([]);
-	});
-
 	it("groups release decades", () => {
 		expect(decades([track("1", { year: 1994 }), track("2", { year: 1999 }), track("3", { year: 2021 }), track("4")])).toEqual([
-			{ decade: 1990, label: "1990s", count: 2 },
-			{ decade: 2020, label: "2020s", count: 1 },
+			{ label: "1990s", count: 2 },
+			{ label: "2020s", count: 1 },
 		]);
 	});
 
@@ -70,7 +63,7 @@ describe("top-list insights", () => {
 		expect(twelve.least.map((t) => t.popularity)).toEqual([89, 90, 91, 92, 93]);
 	});
 
-	it("weights genres by artist rank, exactly", () => {
+	it("weights genres by artist rank", () => {
 		// Weights 1, 1/√2 and 1/√3; "rock" has the first and third.
 		const g = genreBreakdown([artist("x", ["rock"]), artist("y", ["pop"]), artist("z", ["rock"])]);
 		const total = 1 + 1 / Math.SQRT2 + 1 / Math.sqrt(3);
@@ -78,6 +71,7 @@ describe("top-list insights", () => {
 		expect(g[0].weight).toBeCloseTo((1 + 1 / Math.sqrt(3)) / total);
 		expect(g[0].count).toBe(2);
 		expect(g[1].weight).toBeCloseTo(1 / Math.SQRT2 / total);
+		expect(genreBreakdown([artist("z", [])])).toEqual([]);
 	});
 
 	it("averages lengths and release years over the tracks that have them", () => {
@@ -98,7 +92,7 @@ describe("top-list insights", () => {
 	});
 });
 
-describe("formatting & settings helpers", () => {
+describe("formatting and settings", () => {
 	it("formats durations and listening time", () => {
 		expect(formatDuration(187_000)).toBe("3:07");
 		expect(formatDuration(3_725_000)).toBe("1:02:05");

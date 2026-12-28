@@ -1,19 +1,16 @@
 /**
- * The artists of the playlists kept on this device (`cache.ts`), for New releases: their songs
- * cost no request. Read straight from the cache's database, never written: through `cache.ts`,
- * reading a list counts as opening it, and builds every song. So it follows what that writes: store
- * `lists` keyed [account, "playlist:<id>"], each record `{ v: 1, rows }` with `packItems`'s JSON, an
- * artist table `a` of [id, name, uri] and songs `t` whose twelfth field indexes into it.
+ * The artists of the playlists kept on this device, for New releases. Read straight from the cache's
+ * database: through `cache.ts`, reading a list counts as opening it, and builds every song. Follows
+ * what `cache.ts` and `packSongs` write.
  */
 import { openDB } from "idb";
 import type { ArtistCount } from "../releases/artists";
 import { LIBRARY_DB } from "./keptLists";
 
-/** Each kept playlist's artists, with how many of its songs each is on. Malformed lists are passed over. */
 export async function keptPlaylistArtists(account: string): Promise<{ id: string; artists: ArtistCount[] }[]> {
 	const out: { id: string; artists: ArtistCount[] }[] = [];
 	try {
-		// Never made here: the cache makes it, with its stores.
+		// Opening it here would make it, without the cache's stores.
 		if (!(await indexedDB.databases()).some((d) => d.name === LIBRARY_DB)) return out;
 		const d = await openDB(LIBRARY_DB, undefined, { blocking: () => d.close() });
 		try {
@@ -29,18 +26,19 @@ export async function keptPlaylistArtists(account: string): Promise<{ id: string
 			d.close();
 		}
 	} catch {
-		// No storage, or none of it readable: nothing is kept.
+		// Storage unavailable: nothing is kept.
 	}
 	return out;
 }
 
-/** A packed list's artists and their song counts, or null when it isn't one. */
+/** The artists of a packed list and how many of its songs each is on, or null when it isn't one. */
 function artistsOf(rows: string): ArtistCount[] | null {
 	try {
 		const { a, t } = JSON.parse(rows) as { a?: unknown; t?: unknown };
 		if (!Array.isArray(a) || !Array.isArray(t)) return null;
 		const counts = new Map<number, number>();
 		for (const row of t) {
+			// Indexes into the artist table.
 			const artists: unknown = Array.isArray(row) ? row[11] : null;
 			if (!Array.isArray(artists)) continue;
 			for (const i of artists)

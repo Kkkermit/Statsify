@@ -63,11 +63,8 @@ interface Fake {
 	top?: string[];
 	playlists?: Playlist[];
 	items?: Record<string, PlaylistItem[]>;
-	/** How each artist's check goes (default: no releases). */
 	latest?: (id: string) => ArtistAlbum[] | Error;
-	/** How many albums and singles each artist has in all. */
 	total?: number;
-	/** How long each request takes. */
 	latency?: number;
 }
 
@@ -224,7 +221,6 @@ describe("the scan's pace", () => {
 		await first.done;
 		const { kept } = first.ctx;
 		const at = fake.checks()[1].at + 200;
-		// One refusal, and nothing more is asked: not every minute until Spotify gives in.
 		expect(fake.checks().map((c) => c.what)).toEqual(["latest a", "latest b"]);
 		expect(first.result().outcome).toEqual({ kind: "slowed", until: at + BREAKS_MS[0], failed: [] });
 		expect(statusOf(kept)).toMatchObject({ pausedUntil: at + 60_000, breaks: 1, slowdown: 2 });
@@ -235,7 +231,6 @@ describe("the scan's pace", () => {
 		const second = scan(fake.api, { kept });
 		await vi.advanceTimersByTimeAsync(60_000);
 		await second.done;
-		// Neither the lists nor the artist already checked.
 		const after = fake.log.slice(before);
 		expect(after.map((r) => r.what)).toEqual(["latest b", "latest c"]);
 		expect(after[1].at - after[0].at).toBeGreaterThanOrEqual(2000);
@@ -272,7 +267,6 @@ describe("the scan's pace", () => {
 		}
 		vi.setSystemTime(Date.now() + BREAKS_MS[2]);
 		expect(await run()).toEqual({ kind: "slowed", until: START + DAY, failed: [] });
-		// Four requests in a day for what one a minute used to ask 1,440 times.
 		expect(fake.checks().filter((c) => c.what === "latest b")).toHaveLength(4);
 		expect(isDue(kept, START + DAY - 1)).toBe(false);
 
@@ -289,7 +283,6 @@ describe("the scan's pace", () => {
 				.slice(before)
 				.map((c) => c.what),
 		).toEqual(["latest b", "latest c", "latest d", "latest a"]);
-		// A day without a refusal: a little quicker the next.
 		expect(statusOf(kept)).toMatchObject({ breaks: 0, slowdown: 4 });
 	});
 
@@ -320,7 +313,6 @@ describe("the scan's pace", () => {
 		await vi.advanceTimersByTimeAsync(60_000);
 		await second.done;
 		expect(second.result().outcome).toMatchObject({ kind: "stopped", failed: ["b", "c", "d"] });
-		// It takes a break too, rather than start again whenever the window shows.
 		expect(isDue(second.ctx.kept, Date.now())).toBe(false);
 		expect(isDue(second.ctx.kept, Date.now() + BREAKS_MS[0])).toBe(true);
 		expect(inARow.checks().map((c) => c.what)).toEqual(["latest a", "latest b", "latest c", "latest d"]);
@@ -379,7 +371,7 @@ describe("what the scan checks", () => {
 		const next = scan(fake.api, { kept });
 		await vi.advanceTimersByTimeAsync(30 * 60_000);
 		await next.done;
-		// Also those last checked less than a day ago, at the end of that check.
+		// Also those checked less than a day ago, at the end of the last check.
 		expect(fake.checks()).toHaveLength(before + 3);
 		expect(isDue(kept, Date.now())).toBe(false);
 	});
@@ -417,7 +409,7 @@ describe("what the scan checks", () => {
 			return fake.checks()[before].what;
 		};
 		expect(await day(0)).toBe("latest a");
-		// Listed on the 25th for the 26th: not kept yet, so its artist is looked at in full on the 26th.
+		// Listed a day early, so the next day's check looks in full although the total is the same.
 		date = "2026-12-26";
 		expect(await day(1)).toBe("latest a (had 12)");
 		expect(await day(2)).toBe("latest a");
@@ -470,7 +462,6 @@ describe("what the scan checks", () => {
 		const tomorrow = scan(fake.api, { kept });
 		await vi.advanceTimersByTimeAsync(60_000);
 		await tomorrow.done;
-		// The unchanged playlist isn't read again: its snapshot is the same.
 		expect(fake.log.slice(before).map((r) => r.what)).toEqual([
 			"followed",
 			"top medium_term",
@@ -493,7 +484,6 @@ describe("what the scan checks", () => {
 		await first.done;
 		const { kept } = first.ctx;
 
-		// Check now, a minute later: everything again, and one fails.
 		broken = true;
 		const now = scan(fake.api, { kept, mode: "now" });
 		await vi.advanceTimersByTimeAsync(60_000);
@@ -501,7 +491,6 @@ describe("what the scan checks", () => {
 		expect(now.result().outcome).toEqual({ kind: "done", failed: ["b"] });
 		expect(isDue(kept, Date.now())).toBe(false);
 
-		// Try again asks for that one only, and then nothing is due.
 		broken = false;
 		const before = fake.checks().length;
 		const again = scan(fake.api, { kept, mode: "retry" });
@@ -516,7 +505,7 @@ describe("what the scan checks", () => {
 		expect(again.result().outcome).toEqual({ kind: "done", failed: [] });
 		expect(isDue(kept, Date.now())).toBe(false);
 
-		// Three that always fail would otherwise stop each day's check at its start.
+		// An artist that failed is checked last.
 		kept.meta.status = { ...statusOf(kept), failed: ["a"] };
 		vi.setSystemTime(Date.now() + DAY);
 		const sent = fake.checks().length;
@@ -535,7 +524,7 @@ describe("what the scan checks", () => {
 		const { kept } = first.ctx;
 
 		const now = scan(fake.api, { kept, mode: "now" });
-		// Four requests for the sources, and one artist: then the page is reloaded.
+		// Cut short after four requests for the sources and one artist.
 		await vi.advanceTimersByTimeAsync(4_500);
 		now.controller.abort(new AuthError("Session changed", "cancelled"));
 		await now.done;

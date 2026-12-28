@@ -1,9 +1,6 @@
-/**
- * Streams over a time window: the presets on the Streams page (24 hours ... 1 year), custom
- * date ranges, and chart buckets that always cover the whole window (so "last 24 hours"
- * shows 24 hourly bars even when some are empty). Times are the user's local time.
- */
+/** Streams over a time window: the Streams page's periods, and what was played in them. Times are local. */
 import { FLAG, rangeIndices, type Dataset } from "../history/dataset";
+import { bucketStart, DAY, HOUR, nextBucket } from "./calendar";
 import { STREAM_MS } from "./history";
 
 export type StreamRangeId = "24h" | "1w" | "1m" | "6m" | "1y" | "all" | "custom";
@@ -24,10 +21,7 @@ export interface Window {
 	to: number;
 }
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-
-/** Same clock time `months` months earlier (31 March - 1 month = 28/29 February). */
+/** Same clock time `months` months earlier (31 March less a month is the end of February). */
 function monthsBefore(t: number, months: number): number {
 	const d = new Date(t);
 	const day = d.getDate();
@@ -37,16 +31,14 @@ function monthsBefore(t: number, months: number): number {
 	return target.getTime();
 }
 
-/** "YYYY-MM-DD" in local time, for date inputs. */
 export function toDateInput(t: number): string {
 	const d = new Date(t);
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** The first year a range can start in: before any play, after the years a date passes through as it's typed (0202). */
+/** Before any play, and after the years a date passes through as it's typed (0202). */
 const FIRST_YEAR = 2000;
 
-/** The earliest day `fromDateInput` takes. */
 export const firstDay = () => new Date(FIRST_YEAR, 0, 1).getTime();
 
 /** Local midnight at the start of a "YYYY-MM-DD" date, or null if it isn't a real date. */
@@ -60,9 +52,8 @@ export function fromDateInput(value: string | null | undefined): number | null {
 }
 
 /**
- * The window for a preset, or for a custom range of whole local days (from the start of
- * `custom.from` to the end of `custom.to`, swapped if given backwards; the last two weeks
- * when not given).
+ * The window of a preset ("all" starts on the day of `firstPlay`), or of a custom range: whole local
+ * days, either way round, the last two weeks when not given.
  */
 export function resolveWindow(id: StreamRangeId, now: number, custom?: { from: number | null; to: number | null }, firstPlay?: number | null): Window {
 	switch (id) {
@@ -77,7 +68,6 @@ export function resolveWindow(id: StreamRangeId, now: number, custom?: { from: n
 		case "1y":
 			return { from: monthsBefore(now, 12), to: now };
 		case "all": {
-			// From the start of the day of your first play (a year back when there's none).
 			if (firstPlay == null || !Number.isFinite(firstPlay) || firstPlay >= now) return { from: monthsBefore(now, 12), to: now };
 			const f = new Date(firstPlay);
 			return { from: new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime(), to: now };
@@ -94,7 +84,7 @@ export function resolveWindow(id: StreamRangeId, now: number, custom?: { from: n
 	}
 }
 
-/** The window just before this one, of the same length, for "vs previous period". */
+/** The window of the same length just before this one. */
 export function previousWindow(w: Window): Window {
 	return { from: w.from - (w.to - w.from), to: w.from };
 }
@@ -107,26 +97,7 @@ export function bucketFor(w: Window): StreamBucket {
 	return "month";
 }
 
-/** Start of the local hour, day, week (Monday) or month containing `t`. */
-function bucketStart(t: number, bucket: StreamBucket): number {
-	const d = new Date(t);
-	// Hours step on the instant: building a local clock time is ambiguous in the hour the clocks go back.
-	if (bucket === "hour") return t - ((d.getMinutes() * 60 + d.getSeconds()) * 1000 + d.getMilliseconds());
-	if (bucket === "day") return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-	if (bucket === "week") return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
-	return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-}
-
-/** Start of the bucket after the one starting at `t`. */
-function nextBucketStart(t: number, bucket: StreamBucket): number {
-	if (bucket === "hour") return t + HOUR;
-	const d = new Date(t);
-	if (bucket === "day") return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
-	if (bucket === "week") return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7).getTime();
-	return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
-}
-
-export interface StreamPoint {
+interface StreamPoint {
 	t: number;
 	end: number;
 	streams: number;
@@ -137,7 +108,7 @@ export interface StreamPoint {
 export function streamSeries(ds: Dataset, w: Window, bucket: StreamBucket = bucketFor(w)): StreamPoint[] {
 	const out: StreamPoint[] = [];
 	for (let t = bucketStart(w.from, bucket); t < w.to && out.length < 1_000; ) {
-		const end = nextBucketStart(t, bucket);
+		const end = nextBucket(t, bucket);
 		out.push({ t, end, streams: 0, ms: 0 });
 		t = end;
 	}
@@ -154,7 +125,7 @@ export function streamSeries(ds: Dataset, w: Window, bucket: StreamBucket = buck
 	return out;
 }
 
-export interface WindowTotals {
+interface WindowTotals {
 	plays: number;
 	streams: number;
 	ms: number;
@@ -186,7 +157,7 @@ export function windowTotals(ds: Dataset, w: Window): WindowTotals {
 	return totals;
 }
 
-export interface PlayEntry {
+interface PlayEntry {
 	index: number;
 	ts: number;
 	ms: number;
@@ -199,7 +170,6 @@ export interface PlayEntry {
 	estimated: boolean;
 }
 
-/** The newest `limit` plays in the window, newest first, and how many it holds in all. */
 export function playsInWindow(ds: Dataset, w: Window, limit: number): { items: PlayEntry[]; total: number } {
 	const [s, e] = rangeIndices(ds, w.from, w.to);
 	const items: PlayEntry[] = [];

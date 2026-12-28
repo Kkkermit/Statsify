@@ -1,27 +1,17 @@
 /// <reference lib="webworker" />
 /**
- * Reads Spotify data exports off the main thread: the plays into the history, and what else an
- * Account data export holds into parts for the user to choose from, in one pass. Zips are read
- * one entry at a time so peak memory is a single JSON file, not the whole archive, and files whose
- * name says they are private are never opened at all.
+ * Reads Spotify data exports off the main thread: the plays into the history, and what else Account
+ * data holds into parts for the user to choose from. One file is in memory at a time, not the whole
+ * export, and files whose name says they are private are never opened.
  */
-import { hasContent, PartsReader, partFile, partFileByShape, privateKind, type PartFile } from "../accountData/read";
+import { hasContent, partFile, partFileByShape, privateKind, type PartFile } from "../accountData/files";
+import { PartsReader } from "../accountData/reader";
 import type { FoundData, PrivateKind } from "../accountData/types";
-import { DatasetBuilder, type Dataset } from "./dataset";
-import {
-	baseName,
-	detectKind,
-	emptyResult,
-	importSources,
-	ingestRecords,
-	isHistoryFile,
-	LIMITS,
-	readZipEntry,
-	TooManyEntriesError,
-	zipEntries,
-	type FileResult,
-	type ZipEntry,
-} from "./parse";
+import type { Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
+import { LIMITS } from "./importLimits";
+import { baseName, detectKind, emptyResult, importSources, ingestRecords, isHistoryFile, type FileResult } from "./parse";
+import { readZipEntry, TooManyEntriesError, zipEntries, type ZipEntry } from "./zip";
 
 export interface ImportRequest {
 	files: File[];
@@ -30,7 +20,7 @@ export interface ImportRequest {
 
 export type ImportMessage =
 	| { type: "progress"; file: string; index: number; count: number; plays: number }
-	/** `dataset`: null when the files held no plays. `found`: what else they held, for the user to choose from. */
+	/** `dataset` is null when the files held no plays, `found` when they held nothing else. */
 	| { type: "done"; dataset: Dataset | null; results: FileResult[]; found: FoundData | null }
 	| { type: "error"; message: string };
 
@@ -48,30 +38,18 @@ const UNFAMILIAR = "Not in a form Statsify can read";
 const PARTLY = "Some of it isn't in a form Statsify can read";
 
 interface Job {
-	/** File name without the folders a zip keeps it in. */
 	name: string;
 	size: number;
-	/** What its name says it holds besides plays, if it does. */
+	/** What its name says it holds, if not plays. */
 	part: PartFile | null;
-	/** The export it is from: each zip is one, and the loose files together. */
+	/** Which export it is from: each zip is one, and the loose files together. */
 	source: number;
 	load: () => Promise<string>;
 }
 
-interface Plan {
-	jobs: Job[];
-	/** Files that can't be read at all, with the reason. */
-	refused: FileResult[];
-	unread: FoundData["unread"];
-	leftAlone: Set<PrivateKind>;
-}
-
-/**
- * Expand zips into one job per file worth reading, enforcing the size and count limits before
- * reading any.
- */
-async function planJobs(files: File[]): Promise<Plan> {
-	const found: Job[] = [];
+/** One job per file worth reading, a zip's entries included. `refused`: the ones that can't be read, and why. */
+async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResult[]; leftAlone: Set<PrivateKind> }> {
+	const jobs: Job[] = [];
 	const refused: FileResult[] = [];
 	const leftAlone = new Set<PrivateKind>();
 	const isPrivate = (path: string) => {
@@ -99,7 +77,7 @@ async function planJobs(files: File[]): Promise<Plan> {
 				if (isPrivate(entry.name)) continue;
 				const part = isHistoryFile(entry.name) ? null : partFile(entry.name);
 				if (!part && !isHistoryFile(entry.name)) continue;
-				found.push({
+				jobs.push({
 					name: baseName(entry.name),
 					size: entry.size,
 					part,
@@ -108,7 +86,6 @@ async function planJobs(files: File[]): Promise<Plan> {
 						try {
 							return decoder.decode(readZipEntry(data, entry.name));
 						} catch {
-							// The unzipping's own reasons ("invalid distance") mean nothing to the person importing.
 							throw new Error(NOT_JSON);
 						}
 					},
@@ -116,21 +93,25 @@ async function planJobs(files: File[]): Promise<Plan> {
 			}
 		} else if (!isPrivate(file.name) && lower.endsWith(".json")) {
 			const part = isHistoryFile(file.name) ? null : partFile(file.name);
-			found.push({ name: baseName(file.name), size: file.size, part, source: 0, load: () => file.text() });
+			jobs.push({ name: baseName(file.name), size: file.size, part, source: 0, load: () => file.text() });
 		}
 	}
-	// Extended history first, Account data ("StreamingHistory…") after: a play in both is then kept
-	// with the extended history's details, and Account data's copy counts as already there. The rest
-	// comes last, so it never takes the room of the plays.
+	// Extended history before Account data ("StreamingHistory…"), so a play in both counts as new once,
+	// with its details. The rest comes last, so it never takes the plays' room.
 	const turn = (job: Job) => (job.part ? 2 : /^StreamingHistory/i.test(job.name) ? 1 : 0);
-	found.sort((a, b) => turn(a) - turn(b));
+	jobs.sort((a, b) => turn(a) - turn(b));
+	return { jobs, refused, leftAlone };
+}
 
+/** The jobs one import has room for, in their order, and what is said of the others. */
+function withinLimits(all: Job[]): { jobs: Job[]; refused: FileResult[]; unread: FoundData["unread"] } {
 	const jobs: Job[] = [];
+	const refused: FileResult[] = [];
 	const unread: FoundData["unread"] = [];
 	const read = { history: 0, parts: 0 };
 	const over = { history: 0, parts: 0 };
 	let totalBytes = 0;
-	for (const job of found) {
+	for (const job of all) {
 		const kind = job.part ? "parts" : "history";
 		const most = job.part ? LIMITS.partFiles : LIMITS.historyFiles;
 		if (read[kind] >= most) over[kind]++;
@@ -147,29 +128,29 @@ async function planJobs(files: File[]): Promise<Plan> {
 	const limit = (n: number) => `Not imported: one import reads up to ${n} files`;
 	if (over.history) refused.push(emptyResult(more(over.history), limit(LIMITS.historyFiles)));
 	if (over.parts) unread.push({ name: more(over.parts), error: limit(LIMITS.partFiles) });
-	return { jobs, refused, unread, leftAlone };
+	return { jobs, refused, unread };
 }
 
-/** The history's songs that have a link, to name what a Wrapped lists as links alone. */
+/** The history's songs, to name what a Wrapped lists as links alone. */
 function* linkedSongs(ds: Dataset) {
 	for (const t of ds.tracks) if (t.u) yield { name: t.n, artist: ds.artists[t.a], uri: t.u };
 }
 
 self.onmessage = async (event: MessageEvent<ImportRequest>) => {
-	// A dedicated worker's messages come from the page that started it and carry no origin.
-	// Anything with another origin didn't, so it is ignored rather than parsed.
+	// Messages from the page that started a dedicated worker carry no origin.
 	if (event.origin && event.origin !== self.location.origin) return;
 	try {
 		const { files, base } = event.data;
-		const { jobs, refused, unread, leftAlone } = await planJobs(files);
+		const { jobs: all, refused, leftAlone } = await findJobs(files);
+		const { jobs, refused: noRoom, unread } = withinLimits(all);
 		const builder = new DatasetBuilder(base);
 		const reader = new PartsReader();
-		const results: FileResult[] = [...refused];
+		const results: FileResult[] = [...refused, ...noRoom];
 		for (const [index, job] of jobs.entries()) {
 			post({ type: "progress", file: job.name, index, count: jobs.length, plays: builder.added });
 			try {
 				const contents: unknown = JSON.parse(await job.load());
-				// By what is in it before its name: people rename files.
+				// What is in it counts before its name: people rename files.
 				if (detectKind(contents) !== "unknown") results.push(ingestRecords(job.name, contents, builder));
 				else if (isHistoryFile(job.name))
 					results.push(emptyResult(job.name, hasContent(contents) ? UNFAMILIAR : NO_PLAYS));
@@ -181,8 +162,6 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 					else if (!read && hasContent(contents)) unread.push({ name: job.name, error: UNFAMILIAR });
 				}
 			} catch (err) {
-				// One unreadable file never aborts the rest of the import. The parser's own message
-				// ("Expected property name at position 1") means nothing to the person importing.
 				const error = err instanceof SyntaxError ? NOT_JSON : err instanceof Error ? err.message : "Unreadable file";
 				if (job.part) unread.push({ name: job.name, error });
 				else results.push(emptyResult(job.name, error));
@@ -193,7 +172,7 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 		const hasParts = Object.keys(parts).length > 0;
 		const hasPlays = builder.netAdded !== 0 || builder.replaced !== 0 || results.some((r) => r.kind !== "unknown");
 		if (!hasPlays && !hasParts) {
-			// A file that couldn't be read says more than "nothing found" does: it may be the right one, cut short.
+			// A file that couldn't be read may be the right one, cut short.
 			const failed = results.find((r) => r.error) ?? unread[0];
 			const message = failed
 				? `Nothing was imported. ${failed.name}: ${failed.error}.`
