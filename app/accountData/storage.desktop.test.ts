@@ -9,7 +9,7 @@ let refuse: string | null = null;
 vi.mock("@tauri-apps/api/core", () => ({
 	invoke: async (cmd: string, { owner, json }: { owner: string; json?: string }) => {
 		calls.push(cmd);
-		// As the shell takes a moment, so that two changes could cross.
+		// Takes a moment, so two changes could cross.
 		await new Promise((resolve) => setTimeout(resolve, 1));
 		if (refuse) throw refuse;
 		if (cmd === "account_data_load") return stored.get(owner) ?? null;

@@ -1,7 +1,4 @@
-/**
- * The parts of a Spotify export the signed-in account (or the demo) has kept. Loaded by the first
- * view that shows any of it, never at start-up.
- */
+/** The parts of an export the signed-in account (or the demo) has kept. Never loaded at start-up. */
 import { useEffect } from "react";
 import { create } from "zustand";
 import { currentSession, useAuth } from "../spotify/auth";
@@ -27,15 +24,14 @@ useAuth.subscribe((state, before) => {
 	if (state.session !== before.session || state.status !== before.status) useAccountData.setState(IDLE);
 });
 
-/** What the demo starts with. */
-const sample = async () => (await import("./demo")).demoAccountData();
+const demoSample = async () => (await import("./demo")).demoAccountData();
 
-/** Read what is kept for `owner`, unless it is already open. */
+/** Reads what is kept for `owner`, unless it is open already. */
 export async function openAccountData(owner: string, again = false): Promise<void> {
 	const state = useAccountData.getState();
 	if (state.owner === owner && state.status !== "idle" && !again) return;
 	const session = currentSession();
-	// Not once something was kept or removed meanwhile: that is newer than what this read.
+	// Something kept or removed meanwhile is newer than what this reads.
 	const current = () => {
 		const now = useAccountData.getState();
 		return currentSession() === session && now.owner === owner && now.status === "loading";
@@ -43,7 +39,7 @@ export async function openAccountData(owner: string, again = false): Promise<voi
 	useAccountData.setState({ owner, data: null, status: "loading", error: null });
 	try {
 		let data = sanitizeAccountData(await loadAccountData(owner), owner);
-		if (!data && owner === "demo") data = await sample();
+		if (!data && owner === "demo") data = await demoSample();
 		if (current()) useAccountData.setState({ data, status: "ready" });
 	} catch (err) {
 		if (current())
@@ -71,7 +67,6 @@ export function useKeptData(): { data: AccountData | null; loading: boolean; err
 	};
 }
 
-// Another tab kept or removed something: show what is kept now.
 onAccountDataChangedElsewhere((owner) => {
 	const session = currentSession();
 	const showing = () => useAccountData.getState().owner === owner && useAccountData.getState().status === "ready";
@@ -81,23 +76,22 @@ onAccountDataChangedElsewhere((owner) => {
 			if (currentSession() !== session || !showing()) return;
 			useAccountData.setState({ data: sanitizeAccountData(stored, owner), error: null });
 		})
-		// What is on screen stays; opening the page again says what's wrong.
+		// What is on screen stays: opening the page again says what's wrong.
 		.catch(() => undefined);
 });
 
 async function change(owner: string, next: (kept: AccountData) => AccountData): Promise<void> {
 	const session = currentSession();
-	// The demo starts from its sample, as the page showing it does.
-	const start = (owner === "demo" ? await sample() : null) ?? { version: 1, owner, parts: {}, importedAt: {} };
+	const start = (owner === "demo" ? await demoSample() : null) ?? { version: 1, owner, parts: {}, importedAt: {} };
 	const data = await updateAccountData(owner, (stored) => {
 		const result = next(sanitizeAccountData(stored, owner) ?? start);
-		// Nothing left: nothing stays stored either. (The demo's sample would come back.)
+		// Nothing left: the record goes too, except the demo's, or its sample would come back.
 		return owner !== "demo" && Object.keys(result.parts).length === 0 ? null : result;
 	});
 	if (currentSession() === session) useAccountData.setState({ owner, data, status: "ready", error: null });
 }
 
-/** Keep `ids` of what an import found, with what is already kept. */
+/** Adds `ids` of what an import found to what is kept. */
 export function keepParts(
 	owner: string,
 	found: Partial<Parts>,
@@ -115,7 +109,6 @@ export function keepParts(
 	});
 }
 
-/** Forget `ids`, or everything. */
 export function removeParts(owner: string, ids: readonly PartId[]): Promise<void> {
 	return change(owner, (kept) => {
 		const next: AccountData = { ...kept, parts: { ...kept.parts }, importedAt: { ...kept.importedAt } };

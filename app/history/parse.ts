@@ -8,7 +8,7 @@
  * - Video history (Streaming_History_Video_*.json): video podcasts.
  * Podcast and audiobook plays are logged per show, apart from music, so they never skew music
  * stats. What else Account data holds (library, playlists, searches...) is for
- * `accountData/read.ts`, in the same pass over the files (`import.worker.ts`).
+ * `accountData/reader.ts`, in the same pass over the files (`import.worker.ts`).
  */
 import { unzipSync } from "fflate";
 import { FLAG, UNKNOWN_ALBUM, UNKNOWN_ARTIST, type DatasetBuilder, type SourceInfo, type SourceKind } from "./dataset";

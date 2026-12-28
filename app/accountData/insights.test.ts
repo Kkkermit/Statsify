@@ -91,7 +91,7 @@ describe("saved but not played", () => {
 		[NOW - 500 * DAY, "Harbour", "Mara Vale", link("harbour")],
 		[NOW - 400 * DAY, "Undertow", "Mara Vale", link("undertow")],
 		[NOW - 2 * DAY, "Ember", "Mara Vale", link("ember")],
-		// A skip is a play: it isn't a song never tried.
+		// Even a skip means it was tried.
 		[NOW - DAY, "Skipped", "Mara Vale", link("skipped"), 4_000],
 	]);
 

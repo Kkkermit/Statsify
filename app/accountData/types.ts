@@ -1,7 +1,6 @@
 /**
- * What Statsify can keep from Spotify's "Account data" export besides the listening history: the
- * things the Web API doesn't share, or only a page at a time. Every part is optional; one is kept
- * only when the user chooses it after an import, and only on this device.
+ * What Statsify can keep of Spotify's "Account data" export besides the listening history. Each part
+ * is kept only when the user chooses it after an import, and only on this device.
  */
 
 export interface SavedSong {
@@ -60,7 +59,7 @@ export interface SearchesPart {
 	searches: PastSearch[];
 }
 
-/** Follow.json (counts only: the names are other people's) and the join date from Userdata.json (nothing else in it). */
+/** Counts from Follow.json, without the names, and the day the account was made from Userdata.json. */
 export interface ProfilePart {
 	joinedAt: number | null;
 	followers: number | null;
@@ -103,8 +102,8 @@ export interface CapsuleMonth {
 	topGenres: RecapEntry[];
 }
 
-/** Newest first. A later export adds its years and months to the ones kept. */
-export interface RecapsPart {
+/** Newest first. */
+interface RecapsPart {
 	wrapped: Wrapped[];
 	months: CapsuleMonth[];
 }
@@ -114,19 +113,19 @@ export interface DatedText {
 	at: number | null;
 }
 
-/** Spotify's own summary of the user's taste, and Marquee.json: which group of listeners each artist has them in. */
+/** Spotify's own words on the user's taste, and Marquee.json: which group of its listeners each artist has them in. */
 export interface TastePart {
 	notes: DatedText[];
 	audiences: { artist: string; group: string }[];
 }
 
 /** Inferences.json: the interests and audience segments Spotify uses for ads. */
-export interface InterestsPart {
+interface InterestsPart {
 	interests: string[];
 }
 
 /** What the user asked Spotify for in words: AI playlist and DJ prompts, voice commands. Newest first. */
-export interface RequestsPart {
+interface RequestsPart {
 	requests: (DatedText & { kind: "prompt" | "voice" })[];
 }
 
@@ -172,7 +171,7 @@ export interface AccountData {
 	importedAt: Partial<Record<PartId, number>>;
 }
 
-/** Kinds of file an export holds that Statsify never opens: they say nothing about listening, and much about the person. */
+/** Kinds of file that are never opened: they say nothing about listening, and much about the person. */
 export type PrivateKind = "payments" | "address" | "identity" | "messages" | "support" | "location" | "creator";
 
 /** What an import found besides plays. Nothing in it is kept until the user chooses. */
@@ -180,6 +179,6 @@ export interface FoundData {
 	parts: Partial<Parts>;
 	/** Private files in the export, left unopened. */
 	leftAlone: PrivateKind[];
-	/** Files that should have held a part but couldn't be read, or only in part, with the reason. */
+	/** Files with a part that couldn't be read, or only some of it. */
 	unread: { name: string; error: string }[];
 }

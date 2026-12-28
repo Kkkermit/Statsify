@@ -5,7 +5,8 @@
  * one entry at a time so peak memory is a single JSON file, not the whole archive, and files whose
  * name says they are private are never opened at all.
  */
-import { hasContent, PartsReader, partFile, partFileByShape, privateKind, type PartFile } from "../accountData/read";
+import { hasContent, partFile, partFileByShape, privateKind, type PartFile } from "../accountData/files";
+import { PartsReader } from "../accountData/reader";
 import type { FoundData, PrivateKind } from "../accountData/types";
 import { DatasetBuilder, type Dataset } from "./dataset";
 import {
