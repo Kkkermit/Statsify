@@ -11,15 +11,11 @@ function git(...args: string[]): string {
 	return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 }
 
-/**
- * The newest releases from the repository's version tags, each with the pull requests merged since
- * the release before it. A clone without tags (or without git) gives none, and the page then links
- * to GitHub Releases instead.
- */
+/** The newest releases; none in a clone without tags, where the page links to GitHub Releases. */
 function releasesFromGit(): Release[] {
 	let tags: ReturnType<typeof parseTags>;
 	try {
-		// versionsort.suffix sorts v1.3.0-beta.1 before v1.3.0, not after it.
+		// versionsort.suffix makes v1.3.0-beta.1 older than v1.3.0.
 		tags = parseTags(
 			git(
 				"-c",
@@ -36,7 +32,7 @@ function releasesFromGit(): Release[] {
 	}
 	return tags.slice(0, 6).map((tag, i) => {
 		const prerelease = tag.version.includes("-");
-		// A full release counts from the full release before it, over any pre-releases between.
+		// A full release's changes include those of its pre-releases.
 		const previous = tags.slice(i + 1).find((t) => prerelease || !t.version.includes("-"))?.version;
 		let subjects: string[] = [];
 		if (previous) {
@@ -52,7 +48,7 @@ function releasesFromGit(): Release[] {
 	});
 }
 
-/** `import releases from "virtual:releases"`. SITE_RELEASES names a JSON file to use instead (the tests' fixture). */
+/** `virtual:releases`. SITE_RELEASES names a JSON file to use instead (the tests' fixture). */
 function releases(): Plugin {
 	const id = "virtual:releases";
 	return {
@@ -67,10 +63,7 @@ function releases(): Plugin {
 	};
 }
 
-/**
- * GitHub Pages can't send headers, so the policy is a <meta> tag: the page's own files only, and its
- * one inline script allowed by its hash.
- */
+/** Content Security Policy, as a <meta> tag because GitHub Pages can't send headers. */
 function csp(): Plugin {
 	return {
 		name: "statsify-site-csp",
@@ -97,7 +90,7 @@ function csp(): Plugin {
 
 export default defineConfig({
 	root,
-	// Relative links, so the site works at https://<owner>.github.io/<repository>/ or anywhere else.
+	// Relative links, for https://<owner>.github.io/<repository>/.
 	base: "./",
 	publicDir: false,
 	plugins: [releases(), csp()],

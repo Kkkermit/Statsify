@@ -1,9 +1,8 @@
 @import "@fontsource-variable/figtree";
 
 /*
- * The app's own Midnight and Light colours, so its screenshots sit on the page without a seam. The
- * logo's green marks only the main action, the selected tab and "your system". Sizes are multiples
- * of 4px. Contrast on every surface: text and secondary text >= 7:1, muted and accent text >= 4.5:1.
+ * The app's own Midnight and Light colours, so its screenshots sit on the page without a seam.
+ * Contrast on every surface: text and secondary text >= 7:1, muted and accent text >= 4.5:1.
  */
 :root {
 	--bg: #070707;
@@ -213,7 +212,6 @@ kbd {
 	stroke-linejoin: round;
 }
 
-/* The GitHub mark is drawn filled, not outlined. */
 .filled {
 	fill: currentColor;
 	stroke: none;
@@ -480,7 +478,6 @@ h1 {
 	line-height: 1.04;
 }
 
-/* "by the numbers." keeps to one line once there's room for it. */
 @media (min-width: 30rem) {
 	h1 .line {
 		display: inline-block;
@@ -882,7 +879,7 @@ html.js .coffee:not(.is-shown) {
 	}
 }
 
-/* Set up: the steps read like a tracklist, each with a number and a length */
+/* Set up */
 
 .tracklist {
 	margin: 0;
@@ -1428,7 +1425,7 @@ html:not(.js) .panel-title {
 	line-height: 1.25rem;
 }
 
-/* Motion: one entrance for the first screen, then only feedback for what people open or press */
+/* Motion */
 
 @media (prefers-reduced-motion: no-preference) {
 	.hero-text > * {

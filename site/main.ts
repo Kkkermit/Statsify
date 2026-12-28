@@ -49,7 +49,7 @@ function icon(name: string, className = "icon"): SVGSVGElement {
 const announcer = document.querySelector<HTMLElement>("[data-announcer]");
 function announce(message: string): void {
 	if (!announcer) return;
-	// Emptied first, so the same message twice is read out twice.
+	// Emptied first, or the same message again wouldn't be read out.
 	announcer.textContent = "";
 	setTimeout(() => (announcer.textContent = message), 50);
 }
@@ -106,7 +106,7 @@ function showDownloads(release: Release | undefined, system: System): void {
 				? `Version ${version} for Windows 10 and 11`
 				: `Version ${version} for Apple silicon and Intel Macs`;
 	} else if (system === "linux") {
-		// Two formats to choose from, so the button leads to the choice rather than a file.
+		// Two formats, so the button leads to the choice rather than to a file.
 		hero.textContent = "Download for Linux";
 		meta.textContent = `Version ${version}, as a Debian package or an AppImage`;
 	} else {
@@ -193,13 +193,11 @@ function setupHeader(): void {
 	document.addEventListener("click", (event) => {
 		if (isOpen() && !header.contains(event.target as Node)) setOpen(false);
 	});
-	// Tabbing out of the menu closes it, so it never covers what comes next.
 	header.addEventListener("focusout", (event) => {
 		if (isOpen() && !header.contains(event.relatedTarget as Node | null)) setOpen(false);
 	});
 	matchMedia("(min-width: 64rem)").addEventListener("change", () => setOpen(false));
 
-	// The section being read is marked in the navigation.
 	const links = new Map([...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].map((a) => [a.hash.slice(1), a]));
 	const visible = new Set<string>();
 	const spy = new IntersectionObserver(
@@ -320,7 +318,6 @@ function setupSearch(): void {
 		opened.clear();
 		empty.hidden = !words.length || matches.length > 0;
 		status.textContent = !words.length ? "" : matches.length === 1 ? "1 answer" : `${matches.length} answers`;
-		// A few matches open by themselves, so the answer is right there.
 		if (words.length && matches.length <= 3) {
 			for (const { item } of matches) {
 				if (item.open) continue;
@@ -336,7 +333,7 @@ function setupSearch(): void {
 	});
 }
 
-/* Buy me a coffee, in the corner: shown while the hero, the support box and the footer are all out of view */
+/* Buy me a coffee, in the corner while the hero, the support box and the footer are out of view */
 
 function setupCoffee(): void {
 	const coffee = document.querySelector<HTMLElement>("[data-coffee]");
