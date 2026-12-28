@@ -48,3 +48,15 @@ it("names no busiest hour when every song was skipped before it played", () => {
 	expect(screen.queryByText(/Busiest/)).toBeNull();
 	expect(screen.getByText("No listening in this period")).toBeInTheDocument();
 });
+
+it("doesn't round an hour with a sliver of the listening up to 1%", async () => {
+	const monday = (hour: number, minutes: number) => ({ ts: new Date(2020, 5, 1, hour, 59).getTime(), ms: minutes * 60_000, track: "Song", artist: "A" });
+	const ds = datasetOf([monday(3, 1), monday(9, 50), monday(12, 5), monday(15, 50), monday(18, 50), monday(21, 50), monday(22, 50)]);
+	const { container } = renderWithProviders(<WeekHeatmap detail={heatmapDetail(ds)} label="When you listen" />);
+	const user = userEvent.setup();
+	const readout = () => container.querySelector("p[aria-live]")!;
+	await user.click(container.querySelector('[data-cell="0-3"]')!);
+	expect(readout()).toHaveTextContent("1 min · 1 play · < 1% of your listening");
+	await user.click(container.querySelector('[data-cell="0-12"]')!);
+	expect(readout()).toHaveTextContent("5 min · 1 play · 2% of your listening");
+});

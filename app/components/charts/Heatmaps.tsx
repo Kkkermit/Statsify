@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { dayExists, dayStart, localDay, weekdayOf } from "../../analytics/calendar";
 import type { CalendarDays, HeatmapDetail } from "../../analytics/history";
 import { cn } from "../../lib/cn";
-import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from "../../lib/format";
+import { formatDate, formatListening, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
 import { Segmented } from "../ui/Controls";
 import { leaveUnlessTouch } from "./pointer";
 
@@ -84,6 +84,8 @@ function Legend({ steps }: { steps?: string[] }) {
 		</ul>
 	);
 }
+
+const shareOf = (ms: number, total: number) => (ms / total < 0.005 ? `< ${formatPercent(0.01)}` : formatPercent(ms / total));
 
 /** Weekdays down the side, hours across; totals per day on the right and per hour below. */
 export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: string }) {
@@ -237,9 +239,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 							{ms[active.r][active.c] ? (
 								<>
 									{formatListening(ms[active.r][active.c])} · {pluralize(plays[active.r][active.c], "play")}
-									{stats.total
-										? ` · ${Math.max(1, Math.round((ms[active.r][active.c] / stats.total) * 100))}% of your listening`
-										: ""}
+									{` · ${shareOf(ms[active.r][active.c], stats.total)} of your listening`}
 								</>
 							) : (
 								"No listening at this hour"
