@@ -29,7 +29,7 @@
 					r.style.setProperty("--bg-alpha", String(Number((1 - l).toFixed(3))));
 					r.style.setProperty("--surface-alpha", String(Number((1 - l * 0.55).toFixed(3))));
 				}
-				// The colours worked out last time (settings/apply.ts: the accent, and the background tint
+				// The colours worked out last time (settings/applyColors.ts: the accent, and the background tint
 				// while one is on), if the theme still matches. Only these exact names and plain colours:
 				// never --bg-alpha (see-through comes from the settings above), never url() or anything else.
 				var a = JSON.parse(localStorage.getItem("ss.accentVars") || "null");

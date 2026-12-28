@@ -1,10 +1,10 @@
-/** The page Statsify opens on, checked as it's read: here, so this loads with what reads it and not with every start-up. */
+/** The page Statsify opens on, apart from `layout.ts` so that it loads with what reads it. */
 import { useMemo } from "react";
 import type { NavigateFunction } from "react-router";
 import { toast } from "../lib/notify";
+import { asRecord } from "../lib/validate";
 import {
 	isItemId,
-	record,
 	setLayout,
 	useLayout,
 	type StartItemKind,
@@ -23,14 +23,14 @@ export const START_PATHS: readonly StartPath[] = [
 	"/now-playing",
 	"/releases",
 ];
-/** The Overview: where Statsify opens unless told otherwise. */
+/** The Overview. */
 export const HOME: StartPage = { kind: "page", path: "/" };
 const ITEM_KINDS: readonly StartItemKind[] = ["playlist", "album", "artist", "folder"];
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
 
-/** The start page from whatever storage holds: the Overview unless it's well formed. */
+/** The start page as stored, or the Overview if it isn't well formed. */
 export function sanitizeStart(raw: unknown): StartPage {
-	const r = record(raw) ?? {};
+	const r = asRecord(raw) ?? {};
 	if (r.kind === "page")
 		return START_PATHS.includes(r.path as StartPath) ? { kind: "page", path: r.path as StartPath } : HOME;
 	if (
@@ -49,7 +49,7 @@ export function useStart(): StartPage {
 }
 export const setStart = (start: StartPage): void => setLayout({ start: sanitizeStart(start) });
 
-/** The start page has gone (`name`, deleted on Spotify or here): open on the Overview from now on, and say so. */
+/** The start page `name` was deleted, on Spotify or here: open on the Overview from now on, and say so. */
 export function startGone(name: string, navigate: NavigateFunction): void {
 	setStart(HOME);
 	toast(`${name} isn't available any more`, {

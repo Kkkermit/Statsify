@@ -794,7 +794,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
     (`tint.test.ts` checks every theme, preset, 200 hues and each strength). A grey lends no hue
     (no tint); OLED's black stays black. See-through with the album backdrop, `--bg` stays
     untinted: the backdrop's own canvas is the glass, already tinted with the album.
-  - **Album colours** (`useAlbumColour` in `apply.ts`): the 64 px cover the backdrop reads, through
+  - **Album colours** (`useAlbumColour` in `applyColors.ts`): the 64 px cover the backdrop reads, through
     the same palette cache; `pickAlbumAccent` takes its most colourful colour (OKLCH C ≥ 0.05; a
     black-and-white cover gives none and your accent stays). They swap at once (no transitions),
     wait for 1.5 s of quiet after quick skips, stay through a pause, give way to yours 5 s after
@@ -807,7 +807,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   the page goes. `index.html`'s inline script applies them before first paint, together with the
   theme and the see-through level (`--bg-alpha` / `--surface-alpha`, from the settings with the
   same maths as `transparencyVars`), so there is no flash of the wrong colours or of a solid
-  window; `apply.ts` starts from the cached album colour until the player answers, and leaves the
+  window; `applyColors.ts` starts from the cached album colour until the player answers, and leaves the
   page as painted while the tint maths loads. The script allow-lists theme and accent ids, and
   takes from the cache only exact names: `--accent(-hover|-ink|-text|-glow|-soft)`,
   `--chart-(1|ink)`, `--heat-[1-5]`, and while `ss.colors` has a tint on (never on High contrast)

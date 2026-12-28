@@ -1,5 +1,6 @@
 import { toast, useToasts } from "../../lib/notify";
-import { MAX_WIDGETS, record, REPEATABLE_WIDGETS, useLayout, type WidgetInstance } from "../../settings/layout";
+import { asRecord } from "../../lib/validate";
+import { MAX_WIDGETS, REPEATABLE_WIDGETS, useLayout, type WidgetInstance } from "../../settings/layout";
 import { newWidgetId } from "../widgets/adding";
 import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
 
@@ -16,8 +17,8 @@ export function noteLayout(page: CustomisePage): () => void {
 	const { overview, sections } = useLayout.getState();
 	if (page === "overview") return () => useLayout.setState({ overview });
 	return () => {
-		const { [page]: _, ...others } = record(useLayout.getState().sections) ?? {};
-		const mine = record(sections)?.[page];
+		const { [page]: _, ...others } = asRecord(useLayout.getState().sections) ?? {};
+		const mine = asRecord(sections)?.[page];
 		const back = mine === undefined ? others : { ...others, [page]: mine };
 		useLayout.setState({ sections: sections || Object.keys(back).length ? back : undefined });
 	};
