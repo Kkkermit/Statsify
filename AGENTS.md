@@ -1235,9 +1235,9 @@ includes 2.2's target size). Use semantic elements and the `ui/` primitives (the
 labels, focus and keyboard): every control has an accessible name that contains its visible
 label, menus and dialogs trap and restore focus (Tab out of a menu moves on to the next control),
 switches and radio groups use the right roles (one tab stop, arrow keys). Each page has one `h1`
-(focus moves to it on navigation and screen readers read it; the page is announced instead only
-when focus stays in a text field; a folder in the Library, the same page at another address, puts
-focus on its own heading), charts have a data-table view and keyboard exploration,
+(focus moves to it on navigation, also to the page already on screen, and screen readers read it;
+the page is announced instead only when focus stays in a text field; a folder in the Library has a
+heading of its own for it), charts have a data-table view and keyboard exploration,
 icon-only buttons have labels and themed tooltips (`data-tip`, not `title`). Status changes go
 through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 

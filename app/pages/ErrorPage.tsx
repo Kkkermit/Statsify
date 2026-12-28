@@ -3,6 +3,7 @@ import { Component, useEffect, type ErrorInfo, type MouseEvent, type ReactNode }
 import { useLocation } from "react-router";
 import { devlog, openDevlog } from "../lib/devlog";
 import { isChunkError } from "../lib/errors";
+import { useDocumentTitle } from "../lib/hooks";
 
 function describe(error: unknown): { title: string; detail: string; chunk: boolean } {
 	if (isChunkError(error)) {
@@ -34,6 +35,7 @@ function openOverview(e: MouseEvent) {
 /** Friendly, self-contained error screen (no data fetching, so it can't fail itself). */
 function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean }) {
 	const info = describe(error);
+	useDocumentTitle(info.title);
 	useEffect(() => {
 		devlog.error("page", info.title, error);
 	}, [error, info.title]);

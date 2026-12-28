@@ -237,7 +237,8 @@ function RecordCard({ icon, art, label, value, sub, lead }: { icon: ReactNode; a
 	);
 }
 
-export function RecordsSection({ records: r, ds, open }: { records: H.Records; ds: Dataset; open: OpenEntity }) {
+export function RecordsSection({ data, ds, open }: { data: Pick<HistoryInsightsData, "records">; ds: Dataset; open: OpenEntity }) {
+	const r = data.records;
 	const song = r.obsession && ds.tracks[r.obsession.track];
 	return (
 		<Section id="records" title="Records" description="Your personal bests in this period">
@@ -388,7 +389,8 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 /** Months the discovery chart has room for; longer periods show their latest. */
 const DISCOVERY_MONTHS = 24;
 
-export function DiscoverySection({ points: all }: { points: H.DiscoveryPoint[] }) {
+export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "discovery"> }) {
+	const all = data.discovery;
 	const points = all.slice(-DISCOVERY_MONTHS);
 	return (
 		<Section id="discovery" title="Discovery" description="New artists you heard for the first time each month">
@@ -539,7 +541,8 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 	);
 }
 
-export function YearsSection({ years, podcastMs }: { years: H.YearRow[]; podcastMs: number }) {
+export function YearsSection({ data, podcastMs }: { data: Pick<HistoryInsightsData, "years">; podcastMs: number }) {
+	const { years } = data;
 	return (
 		<Section id="years" title="Year by year">
 			<ChartFrame

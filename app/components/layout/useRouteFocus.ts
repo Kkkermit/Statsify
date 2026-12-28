@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { useLocation, useNavigationType } from "react-router";
-import { isTypingTarget } from "../../lib/hooks";
+import { isTypingTarget, useArrival } from "../../lib/hooks";
 import { announce } from "../../lib/notify";
 
 /** How long Back and Forward wait for a page still loading to be as long as where it was left. */
@@ -79,12 +79,14 @@ function useScrollPlaces(scrollRef: RefObject<HTMLElement | null>): void {
 
 /**
  * On navigation: scroll to where the page starts or was left (`useScrollPlaces`), and move focus to
- * its heading, which screen readers read out. A page that puts focus in a text field itself (Search)
+ * its heading, which screen readers read out, also when a link leads to the page it's on (a year on
+ * Insights, a date in a song's details). A page that puts focus in a text field itself (Search)
  * keeps it there, and so does a text field outside the page (the top bar's search, focused while a
  * slow page arrives); the page is announced instead.
  */
 export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 	const { pathname } = useLocation();
+	const arrival = useArrival();
 	const first = useRef(true);
 	useScrollPlaces(scrollRef);
 	useEffect(() => {
@@ -101,6 +103,7 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 			const heading = typing || inMenu
 				? null
 				: (document.querySelector<HTMLElement>("[data-customise-bar] h2") ??
+					document.querySelector<HTMLElement>("[data-folder-heading]") ??
 					document.querySelector<HTMLElement>("[data-page-heading]"));
 			heading?.focus({ preventScroll: true });
 			// Screen readers read the heading as it takes focus; announcing the page as well would
@@ -108,5 +111,5 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 			if (document.activeElement !== heading) announce(document.title.replace(" · Statsify", ""));
 		}, SETTLE_MS);
 		return () => window.clearTimeout(id);
-	}, [pathname, scrollRef]);
+	}, [pathname, arrival, scrollRef]);
 }

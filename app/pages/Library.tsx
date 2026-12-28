@@ -48,8 +48,8 @@ export default function Library() {
 	const tab: Tab = isTab(requested) ? requested : "playlists";
 	const setTab = (t: Tab) => setParams(t === "playlists" ? {} : { tab: t }, { replace: true });
 
-	// A folder is the same page with another address, so the app shell moves no focus as it opens or
-	// closes, and the link pressed goes with its list. A tab pressed here keeps focus.
+	// Deleting a folder takes the button pressed with it, and the app shell moves no focus as a page
+	// changes its own address. A tab pressed here keeps focus.
 	const folder = params.get("folder");
 	const shown = useRef(folder);
 	useEffect(() => {

@@ -487,6 +487,8 @@ test("Recently played left open shows new plays as they are saved, and Today tur
 	await page.goto("/recent");
 	const songs = (day: string) => page.getByRole("region", { name: day }).getByRole("row");
 	await expect(songs("Today")).toHaveText([/First.*9:55 PM/]);
+	// Until the save at start-up is done, ten minutes later would count as part of it.
+	await expect(page.getByRole("radio", { name: "Saved log (1)" })).toBeVisible();
 
 	// Played on a phone since: saved ten minutes later, and shown on the page as it is saved.
 	items = [play("t2", "Second", evening + 4 * 60_000), ...items];
