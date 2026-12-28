@@ -126,7 +126,9 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			// The history is kept under the account's id, unknown until Spotify has given it (offline, say).
 			const { owner, clear } = useHistory.getState();
 			if (!owner) throw new Error("Statsify hasn't loaded this account's history yet: Spotify hasn't said who you are. Check your connection and try again.");
-			await Promise.all([clear(), updateAccountData(owner, () => null), clearLyricsCache(), clearLibraryCache()]);
+			await Promise.all([updateAccountData(owner, () => null), clearLyricsCache(), clearLibraryCache()]);
+			// Last: until signed out, new plays from Spotify are saved as they come.
+			await clear();
 		} catch (err) {
 			// Still signed in: the data was to go first.
 			setFailed(err instanceof Error ? err.message : String(err));
