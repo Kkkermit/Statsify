@@ -408,6 +408,30 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
 });
 
+test("a slow double-click on a song's title opens its stats and leaves them open", async ({ page }) => {
+	// Wide enough for the titles to be beside the dialog, not under it.
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await seedDemo(page);
+	await page.goto("/top/tracks");
+	const title = page.getByRole("button", { name: "Paper Planes", exact: true }).first();
+	await title.click({ trial: true });
+	const at = await box(title);
+	const press = async (clickCount: number) => {
+		await page.mouse.move(at.x + 10, at.y + 10);
+		await page.mouse.down({ clickCount });
+		await page.mouse.up({ clickCount });
+	};
+	await press(1);
+	const stats = page.getByRole("dialog", { name: "Paper Planes" });
+	await expect(stats).toBeVisible();
+	// The second click lands on the backdrop.
+	await press(2);
+	await page.waitForTimeout(300);
+	await expect(stats).toBeVisible();
+	await page.mouse.click(5, 300);
+	await expect(stats).toBeHidden();
+});
+
 test("a preview left open hides nothing: the last song's menu, nor the phone's More sheet", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await seedDemo(page);
