@@ -344,6 +344,14 @@ test.describe("full-screen player", () => {
 			}
 		});
 
+	test("on a 320 x 568 phone the cover leaves room for the main controls", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 568 });
+		await seedDemo(page, { motion: "reduced" });
+		await visit(page, "/now-playing");
+		await page.getByRole("button", { name: "Full-screen player" }).first().click();
+		await expect(fullScreenPlayer(page).getByRole("button", { name: "Play", exact: true })).toBeInViewport({ ratio: 0.99 });
+	});
+
 	test("starts below the title bar while the window has its frame", async ({ page }) => {
 		await fakeDesktop(page);
 		await seedDemo(page);

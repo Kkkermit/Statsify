@@ -256,7 +256,7 @@ export default function Immersive() {
 							size={640}
 							priority
 							alt={`${track.album.name} cover`}
-							className="aspect-square w-[min(72vw,44vh)] animate-pop sideways:w-[min(36vw,60vh)]! rounded-2xl shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:w-[min(40vw,64vh)] [[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
+							className="aspect-square w-[min(72vw,44vh,max(8rem,100dvh-23.5rem))] animate-pop sideways:w-[min(36vw,60vh)]! rounded-2xl shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:w-[min(40vw,64vh)] [[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
 						/>
 					</TiltCover>
 					<div className="min-w-0 text-center md:text-left sideways:text-left">
