@@ -1,6 +1,9 @@
 /** What the last single click pressed, by mouse or touch. */
 let pressed: { target: Element; name: string | null; at: number; x: number; y: number } | null = null;
 
+/** What Enter was last pressed on. */
+let entered: { target: Element; at: number } | null = null;
+
 /** iOS counts no clicks: there, a tap this soon after another, on the same place, is the same double tap. */
 const DOUBLE_TAP_MS = 500;
 const DOUBLE_TAP_PX = 24;
@@ -31,11 +34,22 @@ function onPress(e: MouseEvent) {
 	} else if (e.type === "click") pressed = { target, name, at: e.timeStamp, x: e.clientX, y: e.clientY };
 }
 
+function onEnter(e: KeyboardEvent) {
+	if (e.key !== "Enter" || !(e.target instanceof Element)) return;
+	// Held down, the key repeats, for the first time after about as long.
+	if (entered && isGone(entered.target) && (e.repeat || e.timeStamp - entered.at < DOUBLE_TAP_MS)) {
+		entered.at = e.timeStamp;
+		e.preventDefault();
+		e.stopPropagation();
+	} else entered = { target: e.target, at: e.timeStamp };
+}
+
 /**
- * Drops the rest of a double-click whose first click took away what it pressed: a menu's item, a dialog's Close,
- * a link to another page. It would press whatever came up under the pointer.
+ * Drops the rest of a double-click, or of Enter pressed twice, whose first press took away what it was on: a menu's
+ * item, a dialog's Close, a link to another page. It would press what came up under the pointer, or has focus now.
  */
 export function dropStrayClicks(): void {
 	// Preventing mousedown keeps focus where the first click put it.
 	for (const type of ["mousedown", "click", "dblclick"] as const) window.addEventListener(type, onPress, true);
+	window.addEventListener("keydown", onEnter, true);
 }
