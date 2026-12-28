@@ -178,6 +178,25 @@ test("a link followed while a search is still settling isn't undone by it", asyn
 	await expect(page).toHaveURL(/\/library$/);
 });
 
+test("Back and Forward go from search to search", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/search");
+	const field = page.getByRole("searchbox", { name: "Search", exact: true });
+	await field.fill("night");
+	await expect(page).toHaveTitle(/^Search: night/);
+	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" }).click();
+	await expect(field).toHaveValue("");
+	await field.fill("paper");
+	await expect(page).toHaveTitle(/^Search: paper/);
+	await page.goBack();
+	await expect(page).toHaveTitle(/^Search: night/);
+	await expect(field).toHaveValue("night");
+	await page.goForward();
+	await expect(page).toHaveTitle(/^Search: paper/);
+	await expect(field).toHaveValue("paper");
+	await expect(page).toHaveURL(/\/search\?q=paper$/);
+});
+
 test("an artist's name leads to them on an album's card, and from the full-screen player", async ({ page }) => {
 	await seedDemo(page);
 	await page.addInitScript(() =>

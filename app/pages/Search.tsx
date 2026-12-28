@@ -23,11 +23,13 @@ import type { Playlist, Track } from "../spotify/types";
 const PastSearches = lazy(() => import("../components/search/PastSearches").catch(() => ({ default: () => null })));
 
 export default function Search() {
-	const { key, search } = useLocation();
-	const opened = useNavigationType() === "PUSH" && !search;
+	const { key } = useLocation();
+	// What's typed replaces the address it's typed at.
+	const typed = useNavigationType() === "REPLACE";
 	const [view, setView] = useState(key);
-	// Opened again over its own results (the Search link): a new search, where it would do nothing.
-	if (opened && view !== key) setView(key);
+	// Another search over this one's results (the Search link, a song's "Find on Spotify", Back): it
+	// starts from its own address, where these results would put theirs back.
+	if (!typed && view !== key) setView(key);
 	return <SearchView key={view} />;
 }
 
