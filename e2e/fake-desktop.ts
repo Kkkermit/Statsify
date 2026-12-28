@@ -9,7 +9,7 @@ import { leaveApp } from "./helpers";
 
 export type LaunchBehaviour = "ok" | "not_installed" | "error" | "slow";
 
-interface FakeDesktopOptions {
+export interface FakeDesktopOptions {
 	/** What `spotify_launch_hidden` does (default "ok"). */
 	launch?: LaunchBehaviour;
 	/** For "slow": how long the command takes before it succeeds (ms). */

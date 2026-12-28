@@ -20,7 +20,6 @@ test("a compact 10,000-song playlist keeps about 20 rows in the page, 48 px apar
 	await viewOptions(page).click();
 	const menu = page.getByRole("menu", { name: "View options" });
 	await expect(menu.getByRole("menuitemradio", { name: "Comfortable" })).toHaveAttribute("aria-checked", "true");
-	await noSeriousA11y(page, "a playlist with View options open");
 	await menu.getByRole("menuitemradio", { name: "Compact" }).click();
 	const rows = page.getByRole("row");
 	await expect.poll(async () => (await box(rows.nth(1))).y - (await box(rows.nth(0))).y).toBe(48);
@@ -32,6 +31,7 @@ test("a compact 10,000-song playlist keeps about 20 rows in the page, 48 px apar
 	expect((await at(5006))!.y - (await at(5005))!.y).toBe(48);
 
 	await viewOptions(page).click();
+	await noSeriousA11y(page, "a compact playlist with View options open");
 	const added = menu.getByRole("menuitemcheckbox", { name: "Date added" });
 	await expect(added).toHaveAttribute("aria-checked", "true");
 	await added.click();

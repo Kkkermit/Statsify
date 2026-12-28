@@ -154,7 +154,6 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			}
 			className={cn(
 				"group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
-				// Compact keeps both lines and their 24 px target spacing (WCAG 2.5.8).
 				compact ? "h-12" : "h-16",
 				tapToPlay && "cursor-pointer",
 				showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
@@ -187,8 +186,10 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 
 			<div role="cell" className="flex min-w-0 items-center gap-3">
 				<Artwork images={track.album.images} size={44} className={compact ? "size-9" : "size-11"} />
+				{/* The gap, or the compact lines' heights, keep the title's and the artists' links 24 px apart, middle to
+				    middle, and from the next row's (WCAG 2.5.8). */}
 				<div className="min-w-0">
-					<p className={cn("flex items-center gap-2 truncate font-semibold", current ? "text-accent-text" : "text-fg")}>
+					<p className={cn("flex items-center gap-2 truncate font-semibold", compact && "leading-[23px]", current ? "text-accent-text" : "text-fg")}>
 						{/* In a row that plays on a tap the title plays too; the stats are in its ⋯ menu. */}
 						{hasHistory && track.kind === "track" && !tapToPlay ? (
 							<button
@@ -203,8 +204,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 							<span className="truncate">{track.name}</span>
 						)}
 					</p>
-					{/* The gap gives the title and artist links the 24 px target spacing of WCAG 2.5.8. */}
-					<p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted">
+					<p className={cn("flex min-w-0 items-center gap-1.5 text-sm text-muted", compact ? "leading-[25px]" : "mt-1")}>
 						{track.explicit ? <ExplicitBadge /> : null}
 						<ArtistLinks track={track} />
 					</p>
