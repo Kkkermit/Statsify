@@ -3,6 +3,7 @@ import {
 	FLAG,
 	lowerBound,
 	norm,
+	PODCAST_CAPS,
 	songKey,
 	UNKNOWN,
 	UNKNOWN_ALBUM,
@@ -382,9 +383,14 @@ export class DatasetBuilder {
 			const name = clip(String(show ?? "").trim()) || (kind === "audiobook" ? "Unknown audiobook" : "Unknown podcast");
 			const k = `${kind}\u0001${norm(name)}`;
 			let idx = this.showIndex.get(k);
+			const { shows, plays } = this.podcasts;
+			if (plays.length >= PODCAST_CAPS.plays || (idx === undefined && shows.length >= PODCAST_CAPS.shows)) {
+				this.rejected++;
+				return false;
+			}
 			if (idx === undefined) {
-				idx = this.podcasts.shows.length;
-				this.podcasts.shows.push({ n: name, k: kind });
+				idx = shows.length;
+				shows.push({ n: name, k: kind });
 				this.showIndex.set(k, idx);
 			}
 			const minute = Math.floor(ts / 60_000);
@@ -394,7 +400,7 @@ export class DatasetBuilder {
 				return false;
 			}
 			this.podcastSeen.add(seen);
-			this.podcasts.plays.push([minute, played, idx]);
+			plays.push([minute, played, idx]);
 			this.podcastsChanged = true;
 			return true;
 		}

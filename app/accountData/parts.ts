@@ -16,6 +16,8 @@ export const CAPS = {
 	playlists: 5_000,
 	playlistSongs: 300_000,
 	searches: 50_000,
+	/** Searches read from all files, before those typed letter by letter become one and the newest are kept. */
+	searchesRead: 500_000,
 	short: 300,
 	long: 4_000,
 	top: 100,

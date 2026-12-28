@@ -4,10 +4,15 @@ export const LIMITS = {
 	fileBytes: 150 * 1024 * 1024,
 	/** Uncompressed, all files together. */
 	totalBytes: 1.5 * 1024 * 1024 * 1024,
+	/**
+	 * Lists, objects and commas in a file (Spotify's have up to 400,000). A small zip can unpack to
+	 * nothing else, which takes over twenty times its size once parsed.
+	 */
+	values: 6_000_000,
 	/** Plays (a heavy lifetime is 500,000). */
 	records: 3_000_000,
 	/**
-	 * Entries in one zip (Spotify's hold a few dozen). Reading one walks the zip's whole directory, so
+	 * Entries in an import's zips (Spotify's hold a few dozen). Reading one walks its zip's whole directory, so
 	 * many cost their square in time, and 98 crafted bytes can claim four billion.
 	 */
 	zipEntries: 10_000,
