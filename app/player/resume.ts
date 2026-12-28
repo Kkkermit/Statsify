@@ -170,12 +170,15 @@ export function watchPlayback(): () => void {
 			r.remember(prevUri, stoppedAt(prev, next), prev.item.durationMs);
 		}
 
-		// Keep "last song" current (at most every few seconds; it is written to storage).
+		// Keep "last song" current: at most every few seconds, and not while it stays where it was
+		// (paused, maybe all day), as each change is written to storage and to the desktop copy.
 		if (next?.item && isSong(nextUri)) {
 			const now = Date.now();
-			if (nextUri !== r.last?.uri || now - lastSaved > 4_000) {
+			const last = { uri: nextUri, contextUri: next.context?.uri ?? null, positionMs: liveProgress(next), durationMs: next.item.durationMs, name: next.item.name, at: now };
+			const moved = last.positionMs !== r.last?.positionMs || last.contextUri !== r.last.contextUri;
+			if (nextUri !== r.last?.uri || (moved && now - lastSaved > 4_000)) {
 				lastSaved = now;
-				r.setLast({ uri: nextUri, contextUri: next.context?.uri ?? null, positionMs: liveProgress(next), durationMs: next.item.durationMs, name: next.item.name, at: now });
+				r.setLast(last);
 			}
 		}
 

@@ -1,4 +1,3 @@
-import { AnimatePresence, m } from "framer-motion";
 import { LogIn, LogOut, MoreHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router";
@@ -7,12 +6,15 @@ import { prefetchOnIntent } from "../../routes";
 import { useNavPrefs } from "../../settings/layout";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
+import { Presence } from "../ui/Presence";
 import { arrangeNav, NAV, type NavItem } from "./nav";
 import { MobilePins } from "./SidebarPins";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
 /** The longest a double tap takes: a second press on More within it is part of the one that opened the sheet. */
 const DOUBLE_TAP_MS = 500;
+/** How the More sheet and the shade behind it come and go. */
+const SLIDE = "transition duration-280 ease-[cubic-bezier(0.25,0.15,0.3,1)]";
 
 /** Whether the page on screen is one of this link's (as NavLink decides it). */
 const isAt = (pathname: string, { to, end }: NavItem) => pathname === to || (!end && pathname.startsWith(`${to}/`));
@@ -124,21 +126,16 @@ export function MobileNav() {
 					</li>
 				</ul>
 			</nav>
-			<AnimatePresence>
-				{open ? (
+			<Presence items={open ? ["sheet"] : []} keyOf={String}>
+				{(_, leaving) => (
 					<>
-						<m.div
-							key="scrim"
+						<div
 							aria-hidden
-							initial={{ opacity: 0 }}
-							animate={{ opacity: 1 }}
-							exit={{ opacity: 0 }}
-							className="fixed inset-0 z-40 bg-black/50 md:hidden"
+							className={cn("fixed inset-0 z-40 bg-black/50 md:hidden starting:opacity-0", SLIDE, leaving.inert && "opacity-0")}
 							onClickCapture={ignoreSecondTap}
 							onClick={dismiss}
 						/>
-						<m.div
-							key="sheet"
+						<div
 							ref={sheetRef}
 							id="more-sheet"
 							role="dialog"
@@ -146,13 +143,13 @@ export function MobileNav() {
 							aria-label="More"
 							onKeyDown={trapTab}
 							onClickCapture={ignoreSecondTap}
-							initial={{ y: "100%" }}
-							animate={{ y: 0 }}
-							exit={{ y: "100%" }}
-							transition={{ type: "spring", damping: 32, stiffness: 340 }}
 							// Never taller than the screen (a phone on its side is 320 px high): the list
 							// scrolls under a header that keeps Close in reach.
-							className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col rounded-t-3xl border-t border-line-strong bg-surface pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden"
+							className={cn(
+								"fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col rounded-t-3xl border-t border-line-strong bg-surface pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden starting:translate-y-full leaving:translate-y-full",
+								SLIDE,
+							)}
+							{...leaving}
 						>
 							<div className="mb-2 flex shrink-0 items-center justify-between px-4">
 								<p className="text-lg font-bold">More</p>
@@ -198,10 +195,10 @@ export function MobileNav() {
 									</li>
 								</ul>
 							</div>
-						</m.div>
+						</div>
 					</>
-				) : null}
-			</AnimatePresence>
+				)}
+			</Presence>
 		</>
 	);
 }

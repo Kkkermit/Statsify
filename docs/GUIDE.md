@@ -248,11 +248,12 @@ when you sign out, and **Settings → Data & about → Clear cache** removes the
 ### Artists
 
 An artist's page starts with you: how high their songs are in your top tracks, how long you've
-listened and since when, your most played songs and albums of theirs, and the ones in your Liked
-Songs. Play a song from its cover, or select its name for your stats; your most played can also be
-saved as a playlist. Their albums and singles follow.
+listened and since when, and your most played songs and albums of theirs. Select one for your stats,
+or press play on its cover; the songs can be saved as a playlist too. **Songs you've liked** are the
+ones in your Liked Songs, as Statsify last loaded them (open **Library → Liked songs** once for them
+to show). Then come their albums and singles. **Customise** moves or hides any of these.
 
-Spotify doesn't give apps an artist's top songs. For an artist who's new to you, Statsify shows some
+Spotify doesn't give apps an artist's top songs. For an artist you hardly know, Statsify shows some
 of their songs from Spotify's search instead.
 
 ### Pinned playlists and folders

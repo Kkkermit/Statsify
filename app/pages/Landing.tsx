@@ -1,4 +1,3 @@
-import { m } from "framer-motion";
 import { ChartColumn, FlaskConical, History, Library, Lock, Palette, Play, Sparkles, Upload } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
@@ -101,34 +100,21 @@ export default function Landing() {
 
 				<main id="main" tabIndex={-1} className="relative outline-none">
 					<section className="mx-auto flex max-w-4xl flex-col items-center px-5 pt-10 pb-20 text-center sm:px-8 sm:pt-16">
-						<m.div initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="relative">
+						<div className="relative animate-rise [animation-duration:600ms]">
 							<div aria-hidden className="absolute -inset-10" style={{ background: "radial-gradient(closest-side, var(--accent-glow), transparent)" }} />
 							<Logo animated className="relative size-28 sm:size-36" />
-						</m.div>
-						<m.h1
+						</div>
+						<h1
 							ref={headingRef}
 							tabIndex={-1}
-							initial={{ opacity: 0, y: 16 }}
-							animate={{ opacity: 1, y: 0 }}
-							transition={{ delay: 0.1, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-							className="mt-8 text-4xl font-extrabold tracking-tight text-balance outline-none sm:text-6xl lg:text-7xl"
+							className="mt-8 animate-rise text-4xl font-extrabold tracking-tight text-balance outline-none [animation-delay:100ms] [animation-duration:600ms] sm:text-6xl lg:text-7xl"
 						>
 							Your Spotify, <span className="text-accent-text">by the numbers.</span>
-						</m.h1>
-						<m.p
-							initial={{ opacity: 0, y: 16 }}
-							animate={{ opacity: 1, y: 0 }}
-							transition={{ delay: 0.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-							className="mt-6 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl"
-						>
+						</h1>
+						<p className="mt-6 max-w-2xl animate-rise text-lg leading-relaxed text-muted [animation-delay:200ms] [animation-duration:600ms] sm:text-xl">
 							Minutes listened, top tracks and artists, every playlist and full playback control, in one fast, private app{IS_MAC ? " on your Mac" : IS_DESKTOP ? " on your PC" : ""}.
-						</m.p>
-						<m.div
-							initial={{ opacity: 0, y: 16 }}
-							animate={{ opacity: 1, y: 0 }}
-							transition={{ delay: 0.3, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-							className="mt-10 flex w-full flex-col items-center justify-center gap-3 sm:flex-row"
-						>
+						</p>
+						<div className="mt-10 flex w-full animate-rise flex-col items-center justify-center gap-3 [animation-delay:300ms] [animation-duration:600ms] sm:flex-row">
 							{signingIn ? (
 								<SigningIn />
 							) : (
@@ -141,7 +127,7 @@ export default function Landing() {
 									</Button>
 								</>
 							)}
-						</m.div>
+						</div>
 						{!signingIn ? <ClientIdInUse className="mt-5" /> : null}
 						<SignInProblem onRetry={connect} className="mt-6" />
 						<p className="mt-6 text-sm text-subtle">Free and open source · Works with any Spotify account · Playback control needs Premium</p>

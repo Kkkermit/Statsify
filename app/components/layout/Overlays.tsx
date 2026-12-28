@@ -1,10 +1,10 @@
-import { AnimatePresence, m } from "framer-motion";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAnnouncer, useToasts } from "../../lib/notify";
 import { cn } from "../../lib/cn";
 import { useTopDialog } from "../ui/openDialogs";
+import { Presence } from "../ui/Presence";
 
 export function Toasts() {
 	const toasts = useToasts((s) => s.toasts);
@@ -73,17 +73,17 @@ export function Toasts() {
 				dialog ? "right-4 bottom-4" : "top-4 right-[calc(var(--queue-w)+1rem)]",
 			)}
 		>
-			<AnimatePresence initial={false}>
-				{toasts.map((t) => (
-					<m.div
-						key={t.id}
+			<Presence items={toasts} keyOf={(t) => t.id}>
+				{(t, leaving) => (
+					<div
 						data-toast={t.id}
 						onPointerMove={() => hold(true)}
-						initial={{ opacity: 0, y: dialog ? 12 : -12, scale: 0.97 }}
-						animate={{ opacity: 1, y: 0, scale: 1 }}
-						exit={{ opacity: 0, scale: 0.95 }}
-						transition={{ duration: 0.2 }}
-						className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line-strong bg-surface-2 p-3.5 shadow-pop"
+						className={cn(
+							"pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line-strong bg-surface-2 p-3.5 shadow-pop",
+							"transition duration-200 starting:scale-97 starting:opacity-0 leaving:scale-95 leaving:opacity-0",
+							dialog ? "starting:translate-y-3" : "starting:-translate-y-3",
+						)}
+						{...leaving}
 					>
 						{/* The icon and the close button sit centred on the title's line (20 px high). */}
 						<span aria-hidden className="shrink-0">
@@ -123,9 +123,9 @@ export function Toasts() {
 						<button type="button" aria-label="Dismiss notification" data-tip="Dismiss" aria-keyshortcuts={dialog ? undefined : "Escape"} onClick={() => close(t.id)} className="-my-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg">
 							<X aria-hidden className="size-4" />
 						</button>
-					</m.div>
-				))}
-			</AnimatePresence>
+					</div>
+				)}
+			</Presence>
 		</div>
 	);
 	return dialog ? createPortal(stack, dialog) : stack;
