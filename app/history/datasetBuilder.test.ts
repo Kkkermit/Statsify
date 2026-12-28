@@ -18,7 +18,6 @@ describe("telling one play from another", () => {
 	});
 
 	it("keeps the extended history's details when Account data was imported first", () => {
-		// Account data arrives within days, the extended history weeks later: the usual order.
 		const b = new DatasetBuilder(emptyDataset("me"));
 		const account = ingestRecords("StreamingHistory_music_0.json", [
 			{ endTime: "2024-01-01 10:00", artistName: "Band", trackName: "Song A", msPlayed: 200_000 },
@@ -36,15 +35,12 @@ describe("telling one play from another", () => {
 		for (const source of importSources([extendedResult], 2)) later.addSource(source);
 		const ds = later.finish();
 		expect(ds.ts.length).toBe(3);
-		// Each play now has its device, country, shuffle and skip, and each song its album.
 		expect([...ds.platform].map((i) => ds.platforms[i])).toEqual(["Windows", "Windows", "Windows"]);
 		expect(ds.countries[ds.country[1]]).toBe("DE");
 		expect(ds.flags[0] & FLAG.shuffle).toBeTruthy();
 		expect(ds.flags[1] & FLAG.skipped).toBeTruthy();
 		expect(ds.tracks.map((t) => ds.albums[t.al])).toEqual(["Band LP", "Band LP", "Band LP"]);
-		// Every play is counted once, under the source that now provides it.
 		expect(sourceSummary(ds.sources).map((s) => [s.kind, s.plays])).toEqual([["account", 0], ["extended", 3]]);
-		// Account data again changes nothing.
 		const again = new DatasetBuilder(ds);
 		expect(ingestRecords("StreamingHistory_music_0.json", [{ endTime: "2024-01-01 10:00", artistName: "Band", trackName: "Song A", msPlayed: 200_000 }], again)).toMatchObject({ added: 0, duplicates: 1 });
 		expect(again.finish().platform[0]).toBe(ds.platform[0]);
@@ -62,7 +58,6 @@ describe("telling one play from another", () => {
 		expect(ingestRecords("Streaming_History_Audio_2024.json", plays, b)).toMatchObject({ added: 9, duplicates: 0 });
 		const ds = b.finish();
 		expect(summary(ds)).toMatchObject({ plays: 9, streams: 8, totalMs: 4 * 61_000 + 3 * 90_000 + 50_000 });
-		// The same export again, or another one that overlaps it, still adds nothing.
 		const again = new DatasetBuilder(ds);
 		expect(ingestRecords("Streaming_History_Audio_2024.json", plays, again)).toMatchObject({ added: 0, duplicates: 9 });
 		expect(again.finish().ts.length).toBe(9);
@@ -98,7 +93,6 @@ describe("telling one play from another", () => {
 		};
 		const synced = mergeRecentPlays(emptyDataset("me"), [{ playedAt: at, track: webTrack("Song A", "Band", 200_000) }]).dataset;
 		once(synced, [exportedPlay(at, "Song A", "Various Artists", 200_000)]);
-		// Saved from "recently played" after the import, too.
 		const imported = datasetFromExport([exportedPlay(at, "Song A", "Various Artists", 200_000)]);
 		expect(mergeRecentPlays(imported, [{ playedAt: at, track: webTrack("Song A", "Band", 200_000) }]).added).toBe(0);
 		once(imported, [exportedPlay(at, "Song A", "Renamed", 200_000)]);
@@ -112,7 +106,7 @@ describe("telling one play from another", () => {
 		const play = exportedPlay(at, "Song A", "Various Artists", 200_000);
 		const synced = mergeRecentPlays(emptyDataset("me"), [{ playedAt: at, track: webTrack("Song A", "Band", 200_000) }]).dataset;
 		for (const [records, change] of [
-			// Saved twice up to 1.3.0, which went by names alone.
+			// As versions up to 1.3.0 saved them, twice.
 			[[{ ...play, spotify_track_uri: null }], { added: 0, upgraded: 0 }],
 			// Account data, which has no links.
 			[[{ endTime: "2024-05-01 12:03", artistName: "Various Artists", trackName: "Song A", msPlayed: 200_000 }], { added: 0, upgraded: 1 }],
@@ -134,7 +128,7 @@ describe("telling one play from another", () => {
 		const loops = ["10:00", "10:00", "10:01", "10:01"].map((t) => ({ endTime: `2024-01-01 ${t}`, artistName: "Noise", trackName: "Rain", msPlayed: 31_000 }));
 		const b = new DatasetBuilder(emptyDataset("me"));
 		expect(ingestRecords("StreamingHistory_music_0.json", loops, b)).toMatchObject({ added: 4, duplicates: 0 });
-		// The same file again (in the same import or a later one) adds nothing.
+		// The same file, again in this import and in a later one.
 		expect(ingestRecords("StreamingHistory_music_0.json", loops, b)).toMatchObject({ added: 0, duplicates: 4 });
 		const again = new DatasetBuilder(b.finish());
 		expect(ingestRecords("StreamingHistory_music_0.json", loops, again)).toMatchObject({ added: 0, duplicates: 4 });
@@ -148,7 +142,7 @@ describe("telling one play from another", () => {
 		const skip = exportedPlay("2024-01-01T10:00:41Z", "Song A", "Band", 700, { reason_end: "fwdbtn" });
 		expect([...datasetFromExport([whole, skip]).ms]).toEqual([200_000, 700]);
 		expect([...datasetFromExport([skip, whole, skip, whole]).ms]).toEqual([700, 200_000]);
-		// Two that lasted longer can't both have ended then: one play, told twice.
+		// Two this long can't both have ended then.
 		expect([...datasetFromExport([whole, exportedPlay("2024-01-01T10:00:41Z", "Song A", "Band", 199_000)]).ms]).toEqual([200_000]);
 	});
 

@@ -4,7 +4,6 @@ import type * as Platform from "../lib/platform";
 import type { Dataset } from "./dataset";
 import type { PlayRow } from "./diff";
 
-// Run the desktop code path, with the Rust side replaced by a fake that records calls.
 const calls: { cmd: string; args: Record<string, unknown> }[] = [];
 let respond: (cmd: string, args: Record<string, unknown>) => unknown = () => undefined;
 vi.mock("../lib/env", async (orig) => ({ ...(await orig<typeof Env>()), IS_DESKTOP: true }));
@@ -34,7 +33,7 @@ function build(base: Dataset, plays: { at: number; n: number; flags?: number; ms
 	return b.finish();
 }
 
-/** The same binary layout `history_load` produces in Rust (src-tauri/src/history.rs). */
+/** As `history_load` answers (docs/DATABASE.md). */
 function encode(ds: Dataset): Uint8Array {
 	const header = new TextEncoder().encode(
 		JSON.stringify({
@@ -70,10 +69,7 @@ beforeEach(() => {
 	respond = () => undefined;
 });
 
-/**
- * One account's history as `history.rs` keeps it: the stored plays, and a rewrite being staged in
- * the connection's TEMP database, which `restart()` loses like an app that ended.
- */
+/** One account's history as `history.rs` keeps it: a rewrite's staged parts are lost with the app (`restart`). */
 function fakeDatabase() {
 	let stored: PlayRow[] = [];
 	let staging: { id: string; rows: PlayRow[] } | null = null;
@@ -149,8 +145,7 @@ describe("diffDatasets", () => {
 		const next = build(big, [{ at: T0 + 100_001 * 60_000, n: 7, flags: FLAG.estimated }]);
 		const started = performance.now();
 		const diff = diffDatasets(big, next);
-		// Takes tens of milliseconds; a quadratic diff of 100k plays would take minutes. The margin is
-		// wide so a busy machine doesn't fail it.
+		// Tens of milliseconds, where a quadratic diff would take minutes.
 		expect(performance.now() - started).toBeLessThan(2_000);
 		expect(diff.insert).toHaveLength(1);
 	});
@@ -183,8 +178,6 @@ describe("decodeHistory", () => {
 describe("saving to the database", () => {
 	const base = build(emptyDataset("me"), [{ at: T0, n: 1 }]);
 
-	// The two rewrites of 120,000 plays take about a second alone, and several times that on a
-	// busy machine.
 	it("writes the whole history in staged parts the first time, then only changes", async () => {
 		const big = build(
 			emptyDataset("big"),
@@ -236,16 +229,13 @@ describe("saving to the database", () => {
 		let staged = 0;
 		respond = (cmd, args) => {
 			if (cmd === "history_stage" && ++staged === 2) {
-				// The app is ended here: the shell's connection, and what it staged, are gone.
 				db.restart();
 				throw "The history task failed";
 			}
 			return db.respond(cmd, args);
 		};
-		// A save with nothing to compare with (as after a failed one) rewrites everything.
 		await expect(sqliteSave(big, null)).rejects.toBe("The history task failed");
 		expect(db.stored).toEqual(allRows(old));
-		// The next save starts the rewrite over, and all of it lands.
 		respond = db.respond;
 		await sqliteSave(big, null);
 		expect(db.stored).toEqual(allRows(big));
@@ -253,8 +243,7 @@ describe("saving to the database", () => {
 
 	it("makes a change again on what the database holds when it no longer holds what the change was computed from", async () => {
 		const read = build(emptyDataset("moved"), [{ at: T0, n: 1 }]);
-		// What the database holds by the time the change is saved (the file was put back from a
-		// backup, say).
+		// The file was put back from a backup, say.
 		const held = build(read, [{ at: T0 + 600_000, n: 2 }]);
 		let holds = read;
 		respond = (cmd, args) => {
@@ -310,7 +299,7 @@ describe("saving to the database", () => {
 
 	it("moves history saved by an earlier version into the database once", async () => {
 		const legacy = build(emptyDataset("legacy"), [{ at: T0, n: 3 }]);
-		// An earlier version kept history in IndexedDB; that path is used for the demo account.
+		// Saved the way desktop versions before the database did.
 		await saveDataset({ ...legacy, owner: "demo" });
 		const { openDB } = await import("idb");
 		const idb = await openDB("spotify-stats", 1);

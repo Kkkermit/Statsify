@@ -79,7 +79,6 @@ describe("reading an export", () => {
 		expect(twice.podcastMs).toBe(3_900_000);
 		expect(twice.podcasts!.plays).toHaveLength(3);
 
-		// Account-data podcast files log per show too.
 		const acc = new DatasetBuilder(emptyDataset("me"));
 		ingestRecords("StreamingHistory_podcast_0.json", [{ endTime: "2024-02-01 08:00", podcastName: "The Show", episodeName: "Ep 1", msPlayed: 60_000 }], acc);
 		expect(acc.finish().podcasts!.shows[0]).toEqual({ n: "The Show", k: "podcast" });

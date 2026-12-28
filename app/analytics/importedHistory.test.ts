@@ -27,7 +27,7 @@ describe("figures from an imported export", () => {
 		const s = H.summary(ds, {}, Date.parse("2024-01-05T12:00:00Z"));
 		expect(s.totalMs).toBe(180_000 * 2 + 10_000 + 240_000 * 2 + 100_000);
 		expect(s.plays).toBe(6);
-		expect(s.streams).toBe(5); // the 10 s skip is not a stream
+		expect(s.streams).toBe(5); // not the 10 s skip
 		expect(s.uniqueTracks).toBe(4);
 		expect(s.uniqueArtists).toBe(2);
 		expect(s.activeDays).toBe(4);
