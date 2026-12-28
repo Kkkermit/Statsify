@@ -23,6 +23,8 @@ use tauri_plugin_window_state::AppHandleExt;
 
 use crate::history::HistoryDb;
 use crate::lock::lock;
+#[cfg(target_os = "linux")]
+use crate::whole_file;
 
 /// The whole of `latest.json`, a few kilobytes, has to arrive within this.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
@@ -68,7 +70,15 @@ fn method_for(bundle: Option<BundleType>, exe: &Path, in_appimage: bool) -> Meth
 
 fn method() -> Method {
     let exe = std::env::current_exe().unwrap_or_default();
-    method_for(bundle_type(), &exe, std::env::var_os("APPIMAGE").is_some())
+    let appdir = std::env::var_os("APPDIR").filter(|_| std::env::var_os("APPIMAGE").is_some());
+    let in_appimage = appdir.is_some_and(|dir| runs_from(&exe, Path::new(&dir)));
+    method_for(bundle_type(), &exe, in_appimage)
+}
+
+/// Whether `exe` is inside `appdir`, where its AppImage is opened. An app started by another app's
+/// AppImage inherits that one's variables, and would replace that app instead of itself.
+fn runs_from(exe: &Path, appdir: &Path) -> bool {
+    appdir.canonicalize().is_ok_and(|dir| exe.starts_with(dir))
 }
 
 /// Whether the app was built with the public key that updates are checked against.
@@ -123,8 +133,8 @@ impl Updates {
         progress.download
     }
 
-    /// Wait for a replacement under way: quitting halfway through writing an AppImage would leave
-    /// a file that no longer starts.
+    /// Wait for a replacement under way: quitting halfway through would lose the update, and leave
+    /// a part of it beside the AppImage.
     pub fn finish_replacing(&self) {
         drop(lock(&self.replacing));
     }
@@ -284,8 +294,7 @@ pub async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), String>
         }
         let updates = app.state::<Updates>();
         let replacing = lock(&updates.replacing);
-        // Verifies the package again. On Windows it returns only if the installer didn't start.
-        let installed = update.install(&package);
+        let installed = replace_app(&update, &package);
         drop(replacing);
         installed.map_err(|err| explain(&err))?;
         app.request_restart();
@@ -293,6 +302,33 @@ pub async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), String>
     })
     .await
     .map_err(|err| format!("The update stopped unexpectedly ({err})."))?
+}
+
+/// Verifies the package again and puts it in place. On Windows it returns only if the installer didn't
+/// start.
+#[cfg(not(target_os = "linux"))]
+fn replace_app(update: &Update, package: &[u8]) -> Result<(), Error> {
+    update.install(package)
+}
+
+/// The plugin moves the running AppImage away before it writes the new one, which leaves no app that
+/// starts if this one is ended in between (a log-out, a power cut).
+#[cfg(target_os = "linux")]
+fn replace_app(update: &Update, package: &[u8]) -> Result<(), Error> {
+    update.verify(package)?;
+    let path = std::env::var_os("APPIMAGE").ok_or(Error::FailedToDetermineExtractPath)?;
+    replace_appimage(Path::new(&path), package)
+}
+
+#[cfg(target_os = "linux")]
+fn replace_appimage(path: &Path, package: &[u8]) -> Result<(), Error> {
+    use std::os::unix::fs::PermissionsExt;
+    // The signature says who made the package and its version, not which system it is for.
+    if !package.starts_with(b"\x7fELF") {
+        return Err(Error::InvalidUpdaterFormat);
+    }
+    let mode = std::fs::metadata(path)?.permissions().mode();
+    Ok(whole_file::replace(path, package, mode & 0o777)?)
 }
 
 /// On Windows the app ends as soon as the installer has started, without the exit event that
@@ -322,6 +358,7 @@ mod tests {
     use tauri::App;
 
     use super::*;
+    use crate::temp_dir::TempDir;
 
     /// A key made for these tests, and its signature of `PACKAGE` as version 9.9.9.
     const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJFMDU1OTA0QjZFOTQ4MTUKUldRVlNPbTJCRmtGdm82T0ZMUm9CcStKTWhVYkFUUjdhUUNsVERTYld0dkpNTkZ5NmdrYkRkOCsK";
@@ -447,6 +484,21 @@ mod tests {
             Method::Download
         );
         assert_eq!(method_for(None, exe, false), Method::Download);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_variables_of_another_appimage_are_not_its_own() {
+        let mount = TempDir::new("mount");
+        let exe = mount.canonicalize().unwrap().join("usr/bin/spotify-stats");
+        assert!(runs_from(&exe, &mount));
+        // As mounted, but named through a link.
+        let link = mount.join("link");
+        std::os::unix::fs::symlink(&*mount, &link).unwrap();
+        assert!(runs_from(&exe, &link));
+        let other = TempDir::new("other-mount");
+        assert!(!runs_from(&exe, &other));
+        assert!(!runs_from(&exe, Path::new("/tmp/.mount_gone")));
     }
 
     #[test]
@@ -598,5 +650,63 @@ mod tests {
         assert!(waited.recv_timeout(Duration::from_millis(50)).is_err());
         drop(replacing);
         waited.recv_timeout(Duration::from_secs(5)).unwrap();
+    }
+    #[cfg(target_os = "linux")]
+    mod appimage {
+        use std::fs::{self, Permissions};
+        use std::os::unix::fs::PermissionsExt;
+        use std::path::PathBuf;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        use super::*;
+
+        fn package(fill: u8) -> Vec<u8> {
+            let mut bytes = b"\x7fELF".to_vec();
+            bytes.resize(3_000_000, fill);
+            bytes
+        }
+
+        fn installed(dir: &Path) -> PathBuf {
+            let path = dir.join("Statsify.AppImage");
+            fs::write(&path, package(0)).unwrap();
+            fs::set_permissions(&path, Permissions::from_mode(0o755)).unwrap();
+            path
+        }
+
+        #[test]
+        fn there_is_a_whole_app_at_every_moment_of_an_update() {
+            let dir = TempDir::new("appimage");
+            let path = installed(&dir);
+            let done = AtomicBool::new(false);
+            thread::scope(|scope| {
+                scope.spawn(|| {
+                    while !done.load(Ordering::Relaxed) {
+                        let app = fs::metadata(&path).unwrap();
+                        assert_eq!(app.len(), 3_000_000);
+                        assert_eq!(app.permissions().mode() & 0o777, 0o755);
+                    }
+                });
+                for version in 1..=10 {
+                    replace_appimage(&path, &package(version)).unwrap();
+                }
+                done.store(true, Ordering::Relaxed);
+            });
+            assert!(fs::read(&path).unwrap() == package(10));
+            assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "nothing is left");
+        }
+
+        #[test]
+        fn a_failed_update_leaves_the_app_as_it_was() {
+            let dir = TempDir::new("appimage-failed");
+            let path = installed(&dir);
+            // Signed for this version, but a Mac's.
+            assert!(replace_appimage(&path, b"\x1f\x8b a .tar.gz").is_err());
+            // Writing to /dev/full fails as a full disk does.
+            std::os::unix::fs::symlink("/dev/full", dir.join("Statsify.AppImage.tmp")).unwrap();
+            let full = replace_appimage(&path, &package(1)).unwrap_err();
+            assert!(explain(&full).contains("No space left"), "{full}");
+            assert!(fs::read(&path).unwrap() == package(0));
+            assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "nothing is left");
+        }
     }
 }

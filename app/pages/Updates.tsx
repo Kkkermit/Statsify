@@ -17,9 +17,14 @@ const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 function DownloadProgress() {
 	const progress = useUpdates((s) => s.progress);
+	const received = progress?.received ?? 0;
 	const total = progress?.total || null;
-	const percent = progress && total ? Math.min(100, Math.floor((progress.received / total) * 100)) : null;
-	const said = progress && total ? `${megabytes(progress.received)} of ${megabytes(total)} MB` : "Starting…";
+	const percent = total ? Math.min(100, Math.floor((received / total) * 100)) : null;
+	const said = total
+		? `${megabytes(received)} of ${megabytes(total)} MB`
+		: received
+			? `${megabytes(received)} MB so far`
+			: "Starting…";
 	return (
 		<div className="max-w-md">
 			<div
