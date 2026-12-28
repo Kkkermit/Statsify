@@ -4,6 +4,15 @@ How to set up a computer to work on Statsify, run it, test it and debug it. For 
 organised and the rules it follows, read [AGENTS.md](../AGENTS.md); for branches, commits and pull
 requests, [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+- [Prerequisites](#prerequisites), [getting the code](#get-the-code) and [commands](#commands)
+- Run it: [web app](#web-app), [with your own account](#with-your-own-spotify-account),
+  [desktop app](#desktop-app), [production web build](#production-web-build),
+  [the website](#the-website), [ports and settings](#ports-and-settings)
+- Test it: [unit tests](#unit-and-component-tests-vitest),
+  [end-to-end tests](#end-to-end-tests-playwright), [Rust checks](#rust-checks)
+- [Debug it](#debug-it) and [common problems](#common-problems)
+- [Continuous integration](#continuous-integration)
+
 ## Prerequisites
 
 **For the web app** (most of the work: every page, the player, lyrics, stats):
@@ -54,6 +63,7 @@ the same commit.
 | `npm run build` / `npm run preview` | Production web build in `dist/`, and serving it on `http://127.0.0.1:4173` |
 | `npm run typecheck`                 | TypeScript (`tsc -b`)                                                      |
 | `npm run lint`                      | ESLint                                                                     |
+| `npx prettier --write <files>`      | Formats the files you add (`npm run format` does the TypeScript and docs)  |
 | `npm test` / `npm run test:watch`   | Unit and component tests (Vitest)                                          |
 | `npm run test:coverage`             | Unit tests with a coverage report in `coverage/`                           |
 | `npm run e2e`                       | End-to-end tests with accessibility checks (Playwright)                    |
@@ -203,11 +213,13 @@ taken, stop whatever uses it rather than picking another port.
 | 4174  | `npm run site:preview` and its tests       |
 | 43821 | The desktop app's sign-in listener         |
 
-| Variable                    | What it does                                                                     |
-| --------------------------- | -------------------------------------------------------------------------------- |
-| `VITE_SPOTIFY_CLIENT_ID`    | Fills in the Client ID (in `.env.local`, or in CI as a repository variable)      |
-| `VITE_SPOTIFY_REDIRECT_URI` | Only when Spotify must send people back somewhere other than `<origin>/callback` |
-| `E2E_PORT`                  | Runs the end-to-end tests on another port, so two runs can share a machine       |
+| Variable                    | What it does                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `VITE_SPOTIFY_CLIENT_ID`    | Fills in the Client ID (in `.env.local`, or in CI as a repository variable)       |
+| `VITE_SPOTIFY_REDIRECT_URI` | Only when Spotify must send people back somewhere other than `<origin>/callback`  |
+| `E2E_PORT`                  | Runs the end-to-end tests on another port, so two runs can share a machine        |
+| `E2E_PREBUILT`              | Set to `1`, the end-to-end tests serve the `dist/` that's there, without building |
+| `SITE_PORT`                 | Runs the website's tests on another port                                          |
 
 ## Test it
 
