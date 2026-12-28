@@ -105,7 +105,7 @@ export function ProgressBar({ className }: { className?: string }) {
 	// Spotify's seek names no song: a drag let go after its song ended would seek the next one.
 	const [drag, setDrag] = useState<{ ms: number; uri: string | null } | null>(null);
 	const duration = state?.item?.durationMs ?? 0;
-	const progress = drag && drag.uri === uri ? drag.ms : shownProgress(state);
+	const progress = drag && drag.uri === uri ? drag.ms : duration ? shownProgress(state) : 0;
 	return (
 		<div className={cn("flex w-full items-center gap-2 text-xs text-muted tabular-nums", className)}>
 			<span className="w-10 text-right">{formatDuration(progress)}</span>
