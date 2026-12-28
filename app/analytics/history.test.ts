@@ -600,6 +600,22 @@ describe("daylight saving, worked out by hand", () => {
 	});
 });
 
+describe("a day the calendar skipped", () => {
+	afterAll(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("keeps a streak over the Friday Samoa never had, 30 December 2011", () => {
+		vi.stubEnv("TZ", "Pacific/Apia");
+		const on = (days: number[]) => datasetOf(days.map((d) => ({ ts: at(2011, 12, d, 12), ms: 200_000, track: "A", artist: "X" })));
+		const s = H.summary(on([28, 29, 31, 32]), {}, at(2012, 1, 1, 13));
+		expect(s.longestStreak).toEqual({ days: 4, start: at(2011, 12, 28), end: at(2012, 1, 1) });
+		expect(s.currentStreak).toBe(4);
+		expect(H.summary(on([28, 29]), {}, at(2011, 12, 31, 9)).currentStreak).toBe(2);
+		expect(H.summary(on([28, 31]), {}, at(2011, 12, 31, 13)).currentStreak).toBe(1);
+	});
+});
+
 describe("a time zone that changes while the app runs", () => {
 	afterAll(() => {
 		vi.unstubAllEnvs();

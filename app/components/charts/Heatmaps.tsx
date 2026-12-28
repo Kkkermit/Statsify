@@ -2,7 +2,7 @@ import { CalendarDays as CalendarIcon } from "lucide-react";
 import { playsLink } from "../history/playsLink";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
-import { dayStart, localDay, weekdayOf } from "../../analytics/calendar";
+import { dayExists, dayStart, localDay, weekdayOf } from "../../analytics/calendar";
 import type { CalendarDays, HeatmapDetail } from "../../analytics/history";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from "../../lib/format";
@@ -319,9 +319,11 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 		let active = 0;
 		let total = 0;
 		let best = -1;
+		let span = to - from + 1;
 		for (let d = from; d <= to; d++) {
 			const v = days.ms[d - days.firstDay];
 			total += v;
+			if (!v && !dayExists(d)) span--;
 			if (v > 0) active++;
 			if (best < 0 || v > days.ms[best - days.firstDay]) best = d;
 		}
@@ -341,7 +343,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 			}
 		}
 		const spaced = months.filter((m, i) => !months[i + 1] || months[i + 1].col - m.col >= 3);
-		return { from, to, bounds, gridStart, weeks, active, total, best, months: spaced, span: to - from + 1 };
+		return { from, to, bounds, gridStart, weeks, active, total, best, months: spaced, span };
 	}, [days, lastDay, year]);
 
 	const [focus, setFocus] = useState<number | null>(null);
@@ -475,7 +477,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 							<div className="flex items-center text-[11px] text-subtle">{r % 2 === 0 ? WEEKDAYS_SHORT[r] : ""}</div>
 							{Array.from({ length: view.weeks }, (_, col) => {
 								const d = view.gridStart + col * 7 + r;
-								if (d < view.from || d > view.to) return <div key={col} aria-hidden />;
+								if (d < view.from || d > view.to || !dayExists(d)) return <div key={col} aria-hidden />;
 								const v = days.ms[d - days.firstDay];
 								const level = levelOf(v, view.bounds);
 								return (
