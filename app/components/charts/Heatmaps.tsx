@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useNavigate } from "react-router";
 import { dayExists, dayStart, localDay, weekdayOf } from "../../analytics/calendar";
 import type { CalendarDays, HeatmapDetail } from "../../analytics/history";
+import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
 import { Segmented } from "../ui/Controls";
@@ -304,7 +305,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 	}, [days.firstDay, lastDay]);
 	// Longer spans are shown a year at a time.
 	const multiYear = lastDay - days.firstDay > 370;
-	const [yearPick, setYear] = useState<number | null>(null);
+	const [yearPick, setYear] = useBackState<number | null>("calendar-year", null);
 	const year = multiYear ? (yearPick !== null && years.includes(yearPick) ? yearPick : years[0]) : null;
 
 	const view = useMemo(() => {
