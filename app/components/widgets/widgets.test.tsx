@@ -100,6 +100,7 @@ describe("adding a widget", () => {
 			"playlist",
 			"this-week",
 			"on-this-day",
+			"never-played",
 			"top-genres",
 			"top-albums",
 			"quick-links",

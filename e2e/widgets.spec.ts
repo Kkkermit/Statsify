@@ -122,6 +122,7 @@ test.describe("the Overview's widgets", () => {
 			"playlist",
 			"this-week",
 			"on-this-day",
+			"never-played",
 			"top-genres",
 			"top-albums",
 			"quick-links",
@@ -138,6 +139,7 @@ test.describe("the Overview's widgets", () => {
 			"Pinned",
 			"This week",
 			"On this day",
+			"Saved, never played",
 			"Top genres",
 			"Top albums",
 			"Quick links",
@@ -172,6 +174,9 @@ test.describe("the Overview's widgets", () => {
 				.or(region("On this day").getByRole("heading", { level: 3 }))
 				.first(),
 		).toBeVisible();
+		await expect(
+			region("Saved, never played").getByRole("list", { name: "Saved, never played" }).getByRole("listitem"),
+		).toHaveCount(5);
 		await expect(region("Top genres").getByRole("list", { name: "Top genres" })).toBeVisible();
 		await expect(
 			region("Top albums").getByRole("list", { name: "Top albums" }).getByRole("listitem").first(),
