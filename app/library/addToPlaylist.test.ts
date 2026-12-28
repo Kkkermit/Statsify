@@ -59,7 +59,6 @@ describe("which playlists a song can go in", () => {
 			playlist("shared", "friend", { collaborative: true }),
 		];
 		expect(addablePlaylists(all, { id: "me" }).map((p) => p.id)).toEqual(["mine", "shared"]);
-		// Until we know who you are, nothing is offered rather than everything.
 		expect(addablePlaylists(all, undefined)).toEqual([]);
 	});
 

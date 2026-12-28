@@ -1,23 +1,17 @@
 /**
- * Playlists, Liked Songs and the list of playlists as last downloaded, kept on this device so they
- * open at once, after a restart too, while Spotify is asked whether they changed (the loaders in
- * `spotify/queries.ts` decide that).
- *
- * IndexedDB, because a 10,000-song playlist is a few MB, far past what localStorage holds. One
- * account's lists at a time: using another account's empties it first, and the session boundary
- * empties it when a signed-in session ends. Compact: only the fields the UI uses, each artist and
- * album once per list, and at most LIMITS.lists lists or LIMITS.size, the least recently opened
- * dropped first. Everything read is checked, and a malformed list is dropped and downloaded again.
- * Best-effort: without storage, lists load from Spotify.
+ * Playlists, Liked Songs and the list of playlists as last downloaded, kept in IndexedDB so they open at
+ * once while the loaders in `spotify/queries.ts` ask Spotify whether they changed. Only one account's at
+ * a time. Best-effort: without storage, or with a malformed list (which is dropped), lists load from Spotify.
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { isStorageFull } from "../lib/storage";
-import type { AlbumRef, ArtistRef, Playlist, PlaylistItem, SpotifyImage, Track } from "../spotify/types";
-import { LIBRARY_DB as DB_NAME } from "./keptLists";
+import type { Playlist, PlaylistItem } from "../spotify/types";
+import { LIBRARY_DB } from "./keptLists";
+import { isCount, isPlaylist, isText, Malformed, optional, packPlaylists, packSongs, playlistFields, unpackPlaylists, unpackSongs } from "./packedLists";
 
-/** The lists' rows, one record per list: heavy, read only to open that list. */
+/** The lists' rows, a record for each: large, so read only to open the list. */
 const LISTS = "lists";
-/** What each list is and when it was last opened: light, read whole to keep within the limits. */
+/** Each list's size and when it was last opened: small, read whole to keep within the limits. */
 const INDEX = "index";
 
 export const LIMITS = {
@@ -29,14 +23,14 @@ export const LIMITS = {
 export type ListId = "playlists" | "liked" | `playlist:${string}`;
 type ItemsOf<L extends ListId> = L extends "playlists" ? Playlist[] : PlaylistItem[];
 
-export interface CachedList<T> {
-	/** The version of the list kept (a playlist's snapshot id). Null: check with Spotify whatever it says. */
+interface CachedList<T> {
+	/** A playlist's snapshot id, or null when it must be checked with Spotify all the same. */
 	version: string | null;
 	savedAt: number;
-	/** Spotify's count of the list's items, which can be more than are kept (Liked Songs past 10,000). */
+	/** Spotify's count, which can be more than are kept (Liked Songs past 10,000). */
 	total: number | null;
 	items: T;
-	/** The playlist itself, for its page's header. */
+	/** For its page's header. */
 	playlist: Playlist | null;
 }
 
@@ -57,13 +51,12 @@ interface ListRecord {
 type Key = [account: string, list: ListId];
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
-/** The account whose lists this tab has made sure are the only ones stored. */
+/** The account `claim` has made the only one with lists stored. */
 let owner: string | null = null;
-/** Writes in order: a change applied to a list can't interleave with another write to it. */
 let queue: Promise<unknown> = Promise.resolve();
 
 function db(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(DB_NAME, 1, {
+	dbPromise ??= openDB(LIBRARY_DB, 1, {
 		upgrade(d) {
 			if (!d.objectStoreNames.contains(LISTS)) d.createObjectStore(LISTS);
 			if (!d.objectStoreNames.contains(INDEX)) d.createObjectStore(INDEX);
@@ -83,6 +76,7 @@ function db(): Promise<IDBPDatabase> {
 	return dbPromise;
 }
 
+/** One write at a time: `updateList` reads a list before writing it. */
 function serially<T>(task: () => Promise<T>): Promise<T> {
 	const run = queue.then(task, task);
 	queue = run.catch(() => undefined);
@@ -90,9 +84,8 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * New releases' cache (`releases/db.ts`) is one account's too, but its own code empties it for
- * another only when that one opens New releases. A sign-out deletes it (`clearLibraryCache`),
- * except one made in an older Statsify, which doesn't know it: so it goes here as well.
+ * Deletes another account's New releases cache (`releases/db.ts`). A sign-out does that
+ * (`clearLibraryCache`), but not one made in an older version, which doesn't know of it.
  */
 async function claimReleases(account: string): Promise<void> {
 	try {
@@ -107,11 +100,11 @@ async function claimReleases(account: string): Promise<void> {
 		}
 		if (other) indexedDB.deleteDatabase("ss.releases");
 	} catch {
-		// Storage unavailable, or no list of databases (an older browser): New releases empties it when opened.
+		// Storage unavailable, or an older browser that can't list databases: New releases empties it when opened.
 	}
 }
 
-/** Drop every other account's lists before touching this one's. */
+/** Drops every other account's lists before this one's are touched. */
 async function claim(d: IDBPDatabase, account: string): Promise<void> {
 	if (owner === account) return;
 	void claimReleases(account);
@@ -127,17 +120,7 @@ async function claim(d: IDBPDatabase, account: string): Promise<void> {
 	owner = account;
 }
 
-const isText = (v: unknown): v is string => typeof v === "string";
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-const optional = <T>(v: unknown, check: (v: unknown) => v is T): v is T | null => v === null || check(v);
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
-
-class Malformed extends Error {}
-
-function check<T>(ok: boolean, value: T): T {
-	if (!ok) throw new Malformed("malformed list");
-	return value;
-}
 
 function isIndexRecord(v: unknown): v is IndexRecord {
 	const r = v as Partial<IndexRecord> | null;
@@ -151,255 +134,17 @@ function isIndexRecord(v: unknown): v is IndexRecord {
 	);
 }
 
-/**
- * Artwork is on Spotify's https CDNs (or drawn in place, like the demo's): any other link was
- * written by something other than Statsify, and the list is dropped like any malformed one.
- */
-const isImageUrl = (v: unknown): v is string => isText(v) && (v.startsWith("https://") || v.startsWith("data:image/"));
+const pack = <L extends ListId>(list: L, items: ItemsOf<L>): string =>
+	list === "playlists" ? packPlaylists(items as Playlist[]) : packSongs(items as PlaylistItem[]);
 
-function image(raw: unknown): SpotifyImage {
-	const [url, width, height] = check(Array.isArray(raw) && raw.length === 3, raw as unknown[]);
-	return check(isImageUrl(url) && optional(width, isCount) && optional(height, isCount), {
-		url,
-		width,
-		height,
-	} as SpotifyImage);
-}
-
-function isImage(v: unknown): v is SpotifyImage {
-	const i = v as Partial<SpotifyImage> | null;
-	return Boolean(i && isImageUrl(i.url) && optional(i.width, isCount) && optional(i.height, isCount));
-}
-
-/** A playlist as stored: exactly the fields Statsify uses, each of its type. */
-function isPlaylist(v: unknown): v is Playlist {
-	const p = v as Partial<Playlist> | null;
-	return Boolean(
-		p &&
-		isText(p.id) &&
-		p.id &&
-		isText(p.name) &&
-		isText(p.description) &&
-		Array.isArray(p.images) &&
-		p.images.every(isImage) &&
-		p.owner &&
-		isText(p.owner.id) &&
-		isText(p.owner.name) &&
-		(p.public === null || typeof p.public === "boolean") &&
-		typeof p.collaborative === "boolean" &&
-		optional(p.trackCount, isCount) &&
-		isText(p.uri) &&
-		optional(p.snapshotId, isText),
-	);
-}
-
-/** Only the fields Statsify reads, whatever else an object has picked up. */
-function playlistFields(p: Playlist): Playlist {
-	return {
-		id: p.id,
-		name: p.name,
-		description: p.description,
-		images: p.images.map(({ url, width, height }) => ({ url, width, height })),
-		owner: { id: p.owner.id, name: p.owner.name },
-		public: p.public,
-		collaborative: p.collaborative,
-		trackCount: p.trackCount,
-		uri: p.uri,
-		snapshotId: p.snapshotId ?? null,
-	};
-}
-
-type PackedArtist = [id: string, name: string, uri: string];
-type PackedAlbum = [
-	id: string,
-	name: string,
-	uri: string,
-	albumType: string,
-	releaseDate: string | null,
-	releaseYear: number | null,
-	images: [string, number | null, number | null][],
-	artists: number[],
-];
-type PackedRow = [
-	kind: 0 | 1,
-	id: string,
-	name: string,
-	/** 0 when it is the usual `spotify:track:<id>` (or episode). */
-	uri: string | 0,
-	/** 0 when it is the usual `https://open.spotify.com/track/<id>` (or episode). */
-	url: string | 0,
-	durationMs: number,
-	/** 1: explicit, 2: a local file. */
-	flags: number,
-	popularity: number | null,
-	previewUrl: string | null,
-	trackNumber: number | null,
-	album: number,
-	artists: number[],
-	addedAt: string | null,
-];
-
-const KINDS = ["track", "episode"] as const;
-const usualUri = (kind: Track["kind"], id: string) => `spotify:${kind}:${id}`;
-const usualUrl = (kind: Track["kind"], id: string) => `https://open.spotify.com/${kind}/${id}`;
-
-/** Songs as compact rows, with their artists and albums in tables (a playlist repeats them a lot). */
-function packItems(items: PlaylistItem[]): string {
-	const artists: PackedArtist[] = [];
-	const albums: PackedAlbum[] = [];
-	const artistIndex = new Map<string, number>();
-	const albumIndex = new Map<string, number>();
-	const artistOf = (a: ArtistRef) => {
-		const packed: PackedArtist = [a.id, a.name, a.uri];
-		const key = JSON.stringify(packed);
-		let i = artistIndex.get(key);
-		if (i === undefined) artistIndex.set(key, (i = artists.push(packed) - 1));
-		return i;
-	};
-	const albumOf = (a: AlbumRef) => {
-		const packed: PackedAlbum = [
-			a.id,
-			a.name,
-			a.uri,
-			a.albumType,
-			a.releaseDate,
-			a.releaseYear,
-			a.images.map((img) => [img.url, img.width, img.height]),
-			a.artists.map(artistOf),
-		];
-		const key = JSON.stringify(packed);
-		let i = albumIndex.get(key);
-		if (i === undefined) albumIndex.set(key, (i = albums.push(packed) - 1));
-		return i;
-	};
-	const rows = items.map(({ track: t, addedAt }): PackedRow => [
-		t.kind === "episode" ? 1 : 0,
-		t.id,
-		t.name,
-		t.id && t.uri === usualUri(t.kind, t.id) ? 0 : t.uri,
-		t.id && t.url === usualUrl(t.kind, t.id) ? 0 : t.url,
-		t.durationMs,
-		(t.explicit ? 1 : 0) | (t.isLocal ? 2 : 0),
-		t.popularity,
-		t.previewUrl,
-		t.trackNumber,
-		albumOf(t.album),
-		t.artists.map(artistOf),
-		addedAt,
-	]);
-	return JSON.stringify({ a: artists, b: albums, t: rows });
-}
-
-const isIndexInto = (v: unknown, table: unknown[]) =>
-	typeof v === "number" && Number.isInteger(v) && v >= 0 && v < table.length;
-const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-
-/** The songs `packItems` stored, or a `Malformed` error for anything that isn't exactly that. */
-function unpackItems(json: string): PlaylistItem[] {
-	const data = JSON.parse(json) as { a?: unknown; b?: unknown; t?: unknown } | null;
-	check(Boolean(data) && Array.isArray(data?.a) && Array.isArray(data?.b) && Array.isArray(data?.t), null);
-	const { a, b, t } = data as { a: unknown[]; b: unknown[]; t: unknown[] };
-	const artists = a.map((raw): ArtistRef => {
-		const [id, name, uri] = check(Array.isArray(raw) && raw.length === 3, raw as unknown[]);
-		return check(isText(id) && isText(name) && isText(uri), { id, name, uri } as ArtistRef);
-	});
-	const artistList = (raw: unknown) =>
-		check(Array.isArray(raw) && raw.every((i) => isIndexInto(i, artists)), raw as number[]).map((i) => artists[i]);
-	const albums = b.map((raw): AlbumRef => {
-		const [id, name, uri, albumType, releaseDate, releaseYear, images, albumArtists] = check(
-			Array.isArray(raw) && raw.length === 8,
-			raw as unknown[],
-		);
-		check(
-			isText(id) &&
-				isText(name) &&
-				isText(uri) &&
-				isText(albumType) &&
-				optional(releaseDate, isText) &&
-				optional(releaseYear, isNumber) &&
-				Array.isArray(images),
-			null,
-		);
-		return {
-			id,
-			name,
-			uri,
-			albumType,
-			releaseDate,
-			releaseYear,
-			images: (images as unknown[]).map(image),
-			artists: artistList(albumArtists),
-		} as AlbumRef;
-	});
-	return t.map((raw): PlaylistItem => {
-		const [
-			kindIndex,
-			id,
-			name,
-			uri,
-			url,
-			durationMs,
-			flags,
-			popularity,
-			previewUrl,
-			trackNumber,
-			album,
-			trackArtists,
-			addedAt,
-		] = check(Array.isArray(raw) && raw.length === 13, raw as unknown[]);
-		check(
-			(kindIndex === 0 || kindIndex === 1) &&
-				isText(id) &&
-				isText(name) &&
-				(uri === 0 ? id !== "" : isText(uri)) &&
-				(url === 0 ? id !== "" : isText(url)) &&
-				isCount(durationMs) &&
-				isCount(flags) &&
-				optional(popularity, isNumber) &&
-				optional(previewUrl, isText) &&
-				optional(trackNumber, isNumber) &&
-				isIndexInto(album, albums) &&
-				optional(addedAt, isText),
-			null,
-		);
-		const kind = KINDS[kindIndex as 0 | 1];
-		const track: Track = {
-			id: id as string,
-			kind,
-			name: name as string,
-			uri: uri === 0 ? usualUri(kind, id as string) : (uri as string),
-			durationMs: durationMs as number,
-			explicit: ((flags as number) & 1) !== 0,
-			popularity: popularity as number | null,
-			previewUrl: previewUrl as string | null,
-			artists: artistList(trackArtists),
-			album: albums[album as number],
-			trackNumber: trackNumber as number | null,
-			isLocal: ((flags as number) & 2) !== 0,
-			url: url === 0 ? usualUrl(kind, id as string) : (url as string),
-		};
-		return { addedAt: addedAt as string | null, track };
-	});
-}
-
-function pack<L extends ListId>(list: L, items: ItemsOf<L>): string {
-	return list === "playlists"
-		? JSON.stringify((items as Playlist[]).map(playlistFields))
-		: packItems(items as PlaylistItem[]);
-}
-
-function unpack<L extends ListId>(list: L, rows: string): ItemsOf<L> {
-	if (list !== "playlists") return unpackItems(rows) as ItemsOf<L>;
-	const playlists = JSON.parse(rows) as unknown;
-	return check(Array.isArray(playlists) && playlists.every(isPlaylist), playlists) as ItemsOf<L>;
-}
+const unpack = <L extends ListId>(list: L, rows: string) =>
+	(list === "playlists" ? unpackPlaylists(rows) : unpackSongs(rows)) as ItemsOf<L>;
 
 async function remove(d: IDBPDatabase, key: Key): Promise<void> {
 	const tx = d.transaction([LISTS, INDEX], "readwrite");
 	await Promise.all([tx.objectStore(LISTS).delete(key), tx.objectStore(INDEX).delete(key), tx.done]);
 }
 
-/** What is kept for the key: the entry, nothing, or "malformed" (to be dropped). */
 async function readEntry<L extends ListId>(
 	d: IDBPDatabase,
 	key: Key,
@@ -434,13 +179,13 @@ async function readEntry<L extends ListId>(
 	}
 }
 
-/** The list as kept for `account`, or undefined: not kept, unreadable or malformed (then dropped). */
+/** Undefined when the list isn't kept, or can't be read. */
 export async function readList<L extends ListId>(
 	account: string,
 	list: L,
 ): Promise<CachedList<ItemsOf<L>> | undefined> {
 	try {
-		// After the changes already asked for (a song just added): never the copy from before them.
+		// Never the copy from before a change already asked for (a song just added).
 		await queue;
 		const d = await db();
 		await claim(d, account);
@@ -457,7 +202,7 @@ export async function readList<L extends ListId>(
 	}
 }
 
-/** Note that the list was opened, so it is the last to make room for others. */
+/** Notes that the list was opened: `prune` drops the least recently opened first. */
 async function touch(d: IDBPDatabase, key: Key): Promise<void> {
 	try {
 		const tx = d.transaction(INDEX, "readwrite");
@@ -465,7 +210,7 @@ async function touch(d: IDBPDatabase, key: Key): Promise<void> {
 		if (isIndexRecord(index)) await tx.store.put({ ...index, usedAt: Date.now() } satisfies IndexRecord, key);
 		await tx.done;
 	} catch {
-		// Only the order in which lists make room is lost.
+		// Only the order `prune` goes by is lost.
 	}
 }
 
@@ -476,7 +221,7 @@ async function put<L extends ListId>(
 	entry: Omit<CachedList<ItemsOf<L>>, "savedAt"> & { savedAt?: number },
 ) {
 	const rows = pack(list, entry.items);
-	// One list that would crowd out all the others isn't worth keeping.
+	// It would crowd out all the others.
 	if (rows.length > LIMITS.size / 2) return remove(d, key);
 	const now = Date.now();
 	const index: IndexRecord = {
@@ -491,7 +236,6 @@ async function put<L extends ListId>(
 	await Promise.all([tx.objectStore(LISTS).put(record, key), tx.objectStore(INDEX).put(index, key), tx.done]);
 }
 
-/** Keep `items` as `account`'s copy of the list. */
 export function saveList<L extends ListId>(
 	account: string,
 	list: L,
@@ -504,20 +248,17 @@ export function saveList<L extends ListId>(
 			await put(d, [account, list], list, entry);
 			await prune(d, [account, list]);
 		} catch (err) {
-			// Out of space, most likely: make room for next time rather than keep a stale copy.
+			// Makes room for next time, rather than leave an out-of-date copy.
 			if (isStorageFull(err)) await clearLibraryCacheNow().catch(() => undefined);
 		}
 	});
 }
 
-/**
- * Change the kept copy of a list, if there is one, as a change made in Statsify changed the list
- * itself (a song added, a like). `change` returns the new entry, or null to drop the copy.
- */
+/** Repeats in the kept copy, if there is one, what Statsify changed on Spotify (a song added, a like). */
 export function updateList<L extends ListId>(
 	account: string,
 	list: L,
-	change: (entry: CachedList<ItemsOf<L>>) => CachedList<ItemsOf<L>> | null,
+	change: (entry: CachedList<ItemsOf<L>>) => CachedList<ItemsOf<L>>,
 ): Promise<void> {
 	return serially(async () => {
 		const key: Key = [account, list];
@@ -526,9 +267,8 @@ export function updateList<L extends ListId>(
 			await claim(d, account);
 			const entry = await readEntry(d, key, list);
 			if (entry === undefined) return;
-			const next = entry === "malformed" ? null : change(entry);
-			if (next) await put(d, key, list, next);
-			else await remove(d, key);
+			if (entry === "malformed") await remove(d, key);
+			else await put(d, key, list, change(entry));
 		} catch {
 			await forget(account, list);
 		}
@@ -545,7 +285,6 @@ async function forget(account: string, list: ListId): Promise<void> {
 	}
 }
 
-/** Drop every list kept for any other account (the session's account is now known). */
 export function keepOnlyAccount(account: string): Promise<void> {
 	return serially(async () => {
 		try {
@@ -556,15 +295,12 @@ export function keepOnlyAccount(account: string): Promise<void> {
 	});
 }
 
-/** Drop the kept copy of a list (a playlist Spotify no longer has). */
+/** For a playlist Spotify no longer has. */
 export function forgetList(account: string, list: ListId): Promise<void> {
 	return serially(() => forget(account, list));
 }
 
-/**
- * Keep at most LIMITS.lists lists and LIMITS.size, dropping the least recently opened first (never
- * `keep`), and anything unaccounted for.
- */
+/** Brings the lists within LIMITS, the least recently opened going first (never `keep`), and drops stray records. */
 async function prune(d: IDBPDatabase, keep: Key): Promise<void> {
 	const tx = d.transaction([LISTS, INDEX]);
 	const [listKeys, keys, records] = await Promise.all([
@@ -601,15 +337,12 @@ async function clearLibraryCacheNow(): Promise<void> {
 	await Promise.all([tx.objectStore(LISTS).clear(), tx.objectStore(INDEX).clear(), tx.done]);
 }
 
-/**
- * Forget every kept list (signing out, erasing this device's data), and New releases' kept
- * artists (`releases/db.ts`), which come from them.
- */
+/** Forgets every kept list, and New releases' cache (`releases/db.ts`), whose artists come from them. */
 export function clearLibraryCache(): Promise<void> {
 	owner = null;
 	return serially(async () => {
 		try {
-			// Blocked by a connection the releases code has open: it closes when asked, and the deletion goes on.
+			// If the releases code has it open, it closes it when asked, and the deletion goes on.
 			indexedDB.deleteDatabase("ss.releases");
 			await clearLibraryCacheNow();
 		} catch {
@@ -618,7 +351,7 @@ export function clearLibraryCache(): Promise<void> {
 	});
 }
 
-/** Test helper: the next use opens the database afresh, as a new page would. */
+/** For tests: the next use opens the database afresh, as a new page would. */
 export async function closeLibraryCacheForTests(): Promise<void> {
 	await queue;
 	const open = dbPromise;

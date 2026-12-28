@@ -42,7 +42,7 @@ function signIn(scope = `user-library-read ${LIBRARY_SCOPE}`) {
 	});
 }
 
-/** Library writes wait until the test answers them, one by one. */
+/** Library writes the test answers one by one. */
 function controlledFetch() {
 	const requests: { method: string; uris: string[]; answer: (r: Response) => void }[] = [];
 	vi.stubGlobal(
@@ -112,12 +112,10 @@ describe("liking songs", () => {
 		setLiked(track, true);
 		setLiked(track, false);
 		await flush();
-		// Unlike waits for the like to finish, so they can't reach Spotify out of order.
 		expect(requests).toHaveLength(1);
 		requests[0].answer(ok());
 		await vi.waitFor(() => expect(requests).toHaveLength(2));
 		expect(requests[1].method).toBe("DELETE");
-		// Like, unlike and like again before anything finished: one request in all.
 		setLiked(track, true);
 		requests[1].answer(ok());
 		await vi.waitFor(() => expect(requests).toHaveLength(3));
@@ -148,8 +146,7 @@ describe("liking songs", () => {
 		await vi.waitFor(() => expect(cached(track.uri)).toBe(true));
 		expect(toasts()).toEqual(["error: Couldn't remove from Liked Songs"]);
 
-		// The message names the change Spotify refused, even if the heart was pressed again since.
-		// (Dismissed first: the same message again would only restart the one showing.)
+		// Dismissed, or the same message again would only restart the one showing.
 		useToasts.getState().dismiss(useToasts.getState().toasts[0].id);
 		setLiked(track, false);
 		setLiked(track, true);
@@ -188,7 +185,7 @@ describe("liking songs", () => {
 		const kept = song("k1");
 		const track = song("s7");
 		const list = (items: SavedTrack[]) => ({ items, total: items.length });
-		// The copy kept on this device, from an hour ago: still for the Library to check with Spotify.
+		// An hour old, so still for the Library to check with Spotify.
 		const anHourAgo = Date.now() - 3_600_000;
 		queryClient.setQueryData(["user", "saved-tracks"], list([{ addedAt: "2024-01-01T00:00:00Z", track: kept }]), { updatedAt: anHourAgo });
 		setLiked(track, true);
