@@ -2,7 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { DatasetBuilder, emptyDataset } from "../../history/dataset";
+import { emptyDataset } from "../../history/dataset";
+import { DatasetBuilder } from "../../history/datasetBuilder";
 import { renderWithProviders } from "../testUtils";
 import { Rankings } from "./Rankings";
 

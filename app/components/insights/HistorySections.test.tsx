@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { records } from "../../analytics/history";
-import { DatasetBuilder, emptyDataset } from "../../history/dataset";
+import { emptyDataset } from "../../history/dataset";
+import { DatasetBuilder } from "../../history/datasetBuilder";
 import { renderWithProviders } from "../testUtils";
 import { DiscoverySection, RecordsSection } from "./HistorySections";
 

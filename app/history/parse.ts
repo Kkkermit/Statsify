@@ -10,8 +10,9 @@
  * stats. What else Account data holds (library, playlists, searches...) is for
  * `accountData/reader.ts`, in the same pass over the files (`import.worker.ts`).
  */
-import { unzipSync } from "fflate";
-import { FLAG, UNKNOWN_ALBUM, UNKNOWN_ARTIST, type DatasetBuilder, type SourceInfo, type SourceKind } from "./dataset";
+import { FLAG, UNKNOWN_ALBUM, UNKNOWN_ARTIST, type SourceInfo, type SourceKind } from "./dataset";
+import type { DatasetBuilder } from "./datasetBuilder";
+import { LIMITS } from "./importLimits";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- export records are untrusted JSON, checked field by field
 type Raw = any;
@@ -69,72 +70,6 @@ export function emptyResult(name: string, error?: string): FileResult {
 const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{22}$/;
 const COUNTRY = /^[A-Z]{2}$/;
-
-/** Hard limits so a hostile or corrupt export can't exhaust memory. */
-export const LIMITS = {
-	/** Largest single JSON file / zip entry we will read (Spotify's files are ~10-15 MB). */
-	fileBytes: 150 * 1024 * 1024,
-	/** Total uncompressed bytes read from one import. */
-	totalBytes: 1.5 * 1024 * 1024 * 1024,
-	/** Plays accepted in one import (a heavy lifetime is ~500k). */
-	records: 3_000_000,
-	/**
-	 * Entries in one zip (Spotify's exports hold a few dozen). Reading an entry walks the zip's
-	 * whole directory, so many entries cost their square in time; and the count is the zip's own
-	 * claim: 98 crafted bytes can claim four billion.
-	 */
-	zipEntries: 10_000,
-	/** History files read in one import (a lifetime's extended history is a few dozen). */
-	historyFiles: 500,
-	/** Largest other file of an export read (a library of 50,000 songs is ~10 MB). */
-	partBytes: 50 * 1024 * 1024,
-	/** Files with those read in one import (an export has about a dozen). */
-	partFiles: 200,
-};
-
-/** A zip claiming more entries than LIMITS.zipEntries. */
-export class TooManyEntriesError extends Error {
-	constructor() {
-		super("Too many files inside to be a Spotify export");
-		this.name = "TooManyEntriesError";
-	}
-}
-
-/** Counts a zip's directory entries as they are read, and stops the read past the limit. */
-function entryCounter(): () => void {
-	let seen = 0;
-	return () => {
-		if (++seen > LIMITS.zipEntries) throw new TooManyEntriesError();
-	};
-}
-
-const u16 = (d: Uint8Array, at: number) => d[at] | (d[at + 1] << 8);
-const u32 = (d: Uint8Array, at: number) => (d[at] | (d[at + 1] << 8) | (d[at + 2] << 16) | (d[at + 3] << 24)) >>> 0;
-
-/**
- * How many entries a zip's end record says it holds, read the way fflate's `unzipSync` reads it
- * (the ZIP64 record's count when there is one), or 0 if there's no end record to read. The
- * entry counter only sees entries fflate reaches, and fflate may give up earlier on one that
- * claims billions (it checks each entry against the file's size first): this says why.
- */
-function claimedEntries(data: Uint8Array): number {
-	// The end record is at most 65,535 bytes of comment from the end.
-	for (let e = data.length - 22; e >= 0 && data.length - e <= 65_557; e--) {
-		if (u32(data, e) !== 0x06054b50) continue;
-		let count = u16(data, e + 8);
-		if (e >= 20 && u32(data, e - 20) === 0x07064b50) {
-			const at = u32(data, e - 12) + u32(data, e - 8) * 2 ** 32;
-			if (at + 36 <= data.length && u32(data, at) === 0x06064b50) count = u32(data, at + 32);
-		}
-		return count;
-	}
-	return 0;
-}
-
-/** Refuse a zip whose directory claims more entries than LIMITS.zipEntries, before reading any. */
-function refuseTooMany(data: Uint8Array): void {
-	if (claimedEntries(data) > LIMITS.zipEntries) throw new TooManyEntriesError();
-}
 
 /** An extended-history record: a song play, or a podcast or audiobook play logged per show. */
 function ingestExtended(r: Raw, builder: DatasetBuilder, result: FileResult): void {
@@ -267,46 +202,6 @@ export function isHistoryFile(name: string): boolean {
 	const base = baseName(name);
 	if (!base.toLowerCase().endsWith(".json")) return false;
 	return /^(Streaming_History_(Audio|Video)|StreamingHistory|endsong)/i.test(base);
-}
-
-export interface ZipEntry {
-	name: string;
-	/** Uncompressed size claimed by the zip header (checked before anything is allocated). */
-	size: number;
-}
-
-/**
- * List a zip's entries (unique names only) without decompressing them. Throws
- * TooManyEntriesError for a zip with more than LIMITS.zipEntries.
- */
-export function zipEntries(data: Uint8Array): ZipEntry[] {
-	refuseTooMany(data);
-	const entries = new Map<string, ZipEntry>();
-	const count = entryCounter();
-	unzipSync(data, {
-		filter: (file) => {
-			count();
-			if (!entries.has(file.name)) entries.set(file.name, { name: file.name, size: file.originalSize });
-			return false;
-		},
-	});
-	return [...entries.values()];
-}
-
-/** Decompress a single entry (keeps peak memory to one file at a time). Refuses oversized entries. */
-export function readZipEntry(data: Uint8Array, name: string): Uint8Array | undefined {
-	refuseTooMany(data);
-	let seen = false;
-	const count = entryCounter();
-	const out = unzipSync(data, {
-		filter: (file) => {
-			count();
-			if (file.name !== name || seen || file.originalSize > LIMITS.fileBytes) return false;
-			seen = true;
-			return true;
-		},
-	});
-	return out[name];
 }
 
 export function kindLabel(kind: SourceKind | ExportKind): string {

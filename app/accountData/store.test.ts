@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuth } from "../spotify/auth";
 import { deleteDataset, loadDataset, saveDataset } from "../history/storage";
-import { DatasetBuilder, emptyDataset } from "../history/dataset";
+import { emptyDataset } from "../history/dataset";
+import { DatasetBuilder } from "../history/datasetBuilder";
 import * as storage from "./storage";
 import { keepParts, openAccountData, removeParts, useAccountData } from "./store";
 import { PART_IDS, type Parts } from "./types";

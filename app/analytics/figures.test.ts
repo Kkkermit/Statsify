@@ -3,7 +3,8 @@
  * hold in any time zone. Then clock changes, and offsets that aren't whole hours.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DatasetBuilder, emptyDataset, FLAG, type Dataset, type RawPlay } from "../history/dataset";
+import { emptyDataset, FLAG, type Dataset } from "../history/dataset";
+import { DatasetBuilder, type RawPlay } from "../history/datasetBuilder";
 import { localDay } from "./calendar";
 import { entityDetail, entityRows, findEntity, sortEntities } from "./entities";
 import * as H from "./history";

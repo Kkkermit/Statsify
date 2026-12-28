@@ -4,7 +4,8 @@
  * in demo mode has something to show.
  */
 import { demoCatalog, mulberry32 } from "../spotify/demo/data";
-import { DatasetBuilder, emptyDataset, FLAG, type Dataset } from "./dataset";
+import { emptyDataset, FLAG, type Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 
 const PODCASTS = ["Morning Signal", "Field Notes Weekly", "The Long Commute"];
 

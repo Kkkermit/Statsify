@@ -8,21 +8,11 @@
 import { hasContent, partFile, partFileByShape, privateKind, type PartFile } from "../accountData/files";
 import { PartsReader } from "../accountData/reader";
 import type { FoundData, PrivateKind } from "../accountData/types";
-import { DatasetBuilder, type Dataset } from "./dataset";
-import {
-	baseName,
-	detectKind,
-	emptyResult,
-	importSources,
-	ingestRecords,
-	isHistoryFile,
-	LIMITS,
-	readZipEntry,
-	TooManyEntriesError,
-	zipEntries,
-	type FileResult,
-	type ZipEntry,
-} from "./parse";
+import type { Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
+import { LIMITS } from "./importLimits";
+import { baseName, detectKind, emptyResult, importSources, ingestRecords, isHistoryFile, type FileResult } from "./parse";
+import { readZipEntry, TooManyEntriesError, zipEntries, type ZipEntry } from "./zip";
 
 export interface ImportRequest {
 	files: File[];

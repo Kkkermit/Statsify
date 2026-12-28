@@ -16,7 +16,8 @@ vi.mock("../lib/platform", async (orig) => ({
 	}),
 }));
 
-const { DatasetBuilder, emptyDataset, FLAG } = await import("./dataset");
+const { emptyDataset, FLAG } = await import("./dataset");
+const { DatasetBuilder } = await import("./datasetBuilder");
 const { diffDatasets, allRows } = await import("./diff");
 const { decodeHistory, HISTORY_CHANGED, sqliteSave } = await import("./sqlite");
 const { loadDataset, saveDataset } = await import("./storage");

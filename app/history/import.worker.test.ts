@@ -13,7 +13,9 @@ import {
 import { PART_IDS } from "../accountData/types";
 import { emptyDataset } from "./dataset";
 import type { ImportMessage } from "./import.worker";
-import * as parse from "./parse";
+import { LIMITS } from "./importLimits";
+import { baseName } from "./parse";
+import * as zipReader from "./zip";
 
 /** Run the worker's message handler in this thread and return everything it posted. */
 async function runImport(files: File[]): Promise<ImportMessage[]> {
@@ -241,12 +243,12 @@ describe("an Account data export", () => {
 	});
 
 	it("never opens a private file, in a zip or on its own", async () => {
-		const opened = vi.spyOn(parse, "readZipEntry");
+		const opened = vi.spyOn(zipReader, "readZipEntry");
 		const text = vi.spyOn(File.prototype, "text");
 		const loose = Object.entries(PRIVATE_FILES).map(([name, json]) => new File([JSON.stringify(json)], name));
 		const posted = await runImport([zip(accountDataZip()), ...loose]);
 		expect(opened).toHaveBeenCalled();
-		for (const [, name] of opened.mock.calls) expect(Object.keys(PRIVATE_FILES)).not.toContain(parse.baseName(name));
+		for (const [, name] of opened.mock.calls) expect(Object.keys(PRIVATE_FILES)).not.toContain(baseName(name));
 		expect(text).not.toHaveBeenCalled();
 		const all = JSON.stringify(posted);
 		expect(all).not.toContain(SECRET);
@@ -274,7 +276,7 @@ describe("an Account data export", () => {
 	});
 
 	it("reads the other files when some are damaged, unfamiliar or too large, and says which", async () => {
-		vi.spyOn(parse.LIMITS, "partBytes", "get").mockReturnValue(30_000);
+		vi.spyOn(LIMITS, "partBytes", "get").mockReturnValue(30_000);
 		const done = await importDone([
 			zip(
 				zipExport({
@@ -354,8 +356,8 @@ describe("an Account data export", () => {
 			"SearchQueries.json": "x".repeat(400_000) + "\n".repeat(8_000_000),
 			...without("SearchQueries.json"),
 		});
-		const opened = vi.spyOn(parse, "readZipEntry");
-		vi.spyOn(parse.LIMITS, "partBytes", "get").mockReturnValue(1_000_000);
+		const opened = vi.spyOn(zipReader, "readZipEntry");
+		vi.spyOn(LIMITS, "partBytes", "get").mockReturnValue(1_000_000);
 		const done = await importDone([zip(bytes)]);
 		expect(opened.mock.calls.some(([, name]) => name.endsWith("SearchQueries.json"))).toBe(false);
 		expect(done.found!.unread).toEqual([{ name: "SearchQueries.json", error: "File is too large to import" }]);

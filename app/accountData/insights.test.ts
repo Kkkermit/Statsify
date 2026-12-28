@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DatasetBuilder, emptyDataset, FLAG, type Dataset, type SourceKind } from "../history/dataset";
+import { emptyDataset, FLAG, type Dataset, type SourceKind } from "../history/dataset";
+import { DatasetBuilder } from "../history/datasetBuilder";
 import {
 	artistNotes,
 	audienceGroups,
