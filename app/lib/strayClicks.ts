@@ -1,7 +1,7 @@
 /** What the last single click pressed, by mouse or touch. */
 let pressed: { target: Element; name: string | null; at: number; x: number; y: number } | null = null;
 
-/** What Enter was last pressed on. */
+/** What Enter was pressed on, if no other key has been since. */
 let entered: { target: Element; at: number } | null = null;
 
 /** iOS counts no clicks: there, a tap this soon after another, on the same place, is the same double tap. */
@@ -35,6 +35,7 @@ function onPress(e: MouseEvent) {
 }
 
 function onEnter(e: KeyboardEvent) {
+	if (e.key !== "Enter") entered = null;
 	if (e.key !== "Enter" || !(e.target instanceof Element)) return;
 	// Held down, the key repeats, for the first time after about as long.
 	if (entered && isGone(entered.target) && (e.repeat || e.timeStamp - entered.at < DOUBLE_TAP_MS)) {
