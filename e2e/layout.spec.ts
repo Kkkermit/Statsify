@@ -166,6 +166,24 @@ test("Overview's sections sit the same distance below what comes before them", a
 	expect(new Set(gaps).size).toBe(1);
 });
 
+test("the bar for customising Insights stands clear of the summary above it", async ({ page }) => {
+	await seedDemo(page, { motion: "reduced" });
+	for (const [path, summary] of [
+		["/insights", "Summary"],
+		["/insights?tab=export", "Your account"],
+	]) {
+		await page.goto(path);
+		const above = page.getByRole("region", { name: summary, exact: true });
+		await expect(above).toBeVisible();
+		await page.getByRole("button", { name: "Customise", exact: true }).click();
+		const bar = page.getByRole("region", { name: /^Customising / });
+		await expect(bar).toBeVisible();
+		await page.locator("#main").evaluate((main) => main.scrollTo(0, 0));
+		const [tiles, barBox] = await Promise.all([box(above), box(bar)]);
+		expect(barBox.y - (tiles.y + tiles.height)).toBeGreaterThanOrEqual(16);
+	}
+});
+
 test("the Overview's stand-in for a missing profile picture has its icon in the middle", async ({ page }) => {
 	await mockSpotify(page);
 	await page.route("https://api.spotify.com/v1/me", (route) =>

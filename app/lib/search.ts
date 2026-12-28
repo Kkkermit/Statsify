@@ -1,11 +1,14 @@
 import type { Track } from "../spotify/types";
 
+/**
+ * The marks people leave out when they type: accents, Hebrew points, Arabic vowel signs. Not those
+ * of Thai, Hindi or Japanese, without which "ดี" and "ดู" would be the same word.
+ */
+const LEFT_OUT = /(?=\p{M})[\u0300-\u036f\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\ufe0f]/gu;
+
 /** Text as a filter compares it: without case or accents, so "beyonce" finds "Beyoncé". */
 export function foldText(s: string): string {
-	return s
-		.normalize("NFKD")
-		.replace(/\p{M}/gu, "")
-		.toLowerCase();
+	return s.normalize("NFKD").replace(LEFT_OUT, "").toLowerCase();
 }
 
 /** Whether any of `texts` holds `query`, compared as filters do (nothing typed matches everything). */

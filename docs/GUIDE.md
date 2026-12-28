@@ -176,10 +176,11 @@ without it.
   Overview has a **Saved, never played** widget to add.
 - **Never played** compares what you saved with your listening history, so it needs the **Extended
   streaming history**. With Account data alone, which covers about a year, it says "Not played since"
-  and the month your history starts. You can play those songs from there, or save them as a private
+  and the month your history starts. If your last import is more than a month old, it also says when it
+  ends: import a newer export to bring it up to date. You can play those songs from there, or save them as a private
   playlist.
 - **Wrapped** shows Spotify's minutes for the year next to those in your history. Yours are often
-  higher: Wrapped stops counting in the autumn.
+  higher: Wrapped stops counting weeks before the year ends.
 - **Where it's kept:** on this device, for the account you're signed in to. It isn't sent anywhere.
 - **What's never opened:** files about your payments, address, family plan, contact details, messages,
   customer service chats, precise location and Spotify for Artists. The import says which it left
