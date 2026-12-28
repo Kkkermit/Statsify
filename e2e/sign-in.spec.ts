@@ -126,7 +126,7 @@ test.describe("a wrong Client ID", () => {
 
 		await page.goBack();
 		const hint = page.getByRole("status").filter({ hasText: "Sign-in didn't finish" });
-		await expect(hint).toBeVisible();
+		await expect(hint).toBeInViewport({ ratio: 1 });
 		await expect(hint).toContainText("Invalid redirect URI");
 		await noSeriousA11y(page, "landing after a failed sign-in");
 		await hint.getByRole("button", { name: "Check your Client ID" }).click();
