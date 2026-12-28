@@ -133,7 +133,7 @@ function DropArea({ owner, busy, chooseRef }: { owner: string | undefined; busy:
 	// Spotify can answer without saying who this is (an account not on the app's user list, its servers failing): checking
 	// the connection wouldn't help then.
 	const refused = me.error instanceof SpotifyError && me.error.code !== "network" ? errorMessage(me.error) : null;
-	const { phase, progress } = useImportJob();
+	const { phase, progress, next } = useImportJob();
 	const navigate = useNavigate();
 	const [dragging, setDragging] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -173,6 +173,7 @@ function DropArea({ owner, busy, chooseRef }: { owner: string | undefined; busy:
 					<p className="mt-1 truncate text-sm text-muted">
 						{phase === "saving" ? "Every file has been read." : progress ? `File ${progress.index + 1} of ${progress.count}${progress.plays ? ` · ${pluralize(progress.plays, "play")} so far` : ""}` : "Preparing…"}
 					</p>
+					{next ? <p className="text-sm text-muted">Then {pluralize(next, "more file")}</p> : null}
 					<div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3">
 						<div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress ? ((progress.index + 1) / progress.count) * 100 : 5}%` }} />
 					</div>

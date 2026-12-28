@@ -388,7 +388,7 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   unreadable file never stops the others. The same pass reads what else Account data holds (below);
   files with no plays leave the history as it is (`dataset: null`). The import and what it did live
   in `history/importJob.ts`, not in the page, so it goes on (and says how it ended) while other
-  pages are open.
+  pages are open. Files added while it runs are read after its own, and its results count them all.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
@@ -1515,8 +1515,8 @@ modules that need context are welcome.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
     Back, names, dates, genres and figures leading to their own page or stats, and the search
     finding pages, settings and folders.
-  - `import.spec.ts`: importing an export: what each file came to, in view and named, an import that outlives
-    its page, cancelled or failed, a history of only podcasts, the nudge while only synced plays exist.
+  - `import.spec.ts`: importing an export: what each file came to, in view and named, files added
+    while others are read, an import that outlives its page, cancelled or failed, a history of only podcasts, the nudge while only synced plays exist.
   - `music.spec.ts`: the playlist, album, artist, Library, Search and Now Playing pages as laid out: song
     titles given room on a phone, section buttons under their title there, very long names, cards' Play
     buttons, an artist's most played, the Now Playing song in view on a laptop.
