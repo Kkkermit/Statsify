@@ -1417,6 +1417,8 @@ modules that need context are welcome.
     tint and the album's accent), customise mode leaving the glass and the window's material
     alone, and a full-screen window that can't be see-through showing the chosen album background. Pixel helpers
     (`paintedAlpha`, `contrastBehind`, `recordBackground`) live in `e2e/pixels.ts`.
+  - `account-data.spec.ts`: what else an export holds (`fake-export.ts`), offered, kept and taken back:
+    a subset, across reloads, pages and accounts, a full disk, the keyboard alone, every size, the desktop.
   - `security.spec.ts`: attacks from outside: another site framing the app, sign-in scopes and
     PKCE parameters (web and desktop), secrets in the developer log's system info, double
     submits, and hostile values in every `ss.*` storage key: in 1.4.0's layout, colours, New
