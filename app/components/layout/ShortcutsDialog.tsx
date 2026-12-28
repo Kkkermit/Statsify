@@ -2,7 +2,7 @@ import { useSettings } from "../../settings/store";
 import { WINDOW_FULLSCREEN_KEYS } from "../../visuals/fullscreen";
 import { Kbd } from "../ui/Controls";
 import { Dialog } from "../ui/Dialog";
-import { keyLabel, MOD_KEY } from "../ui/tips";
+import { keyLabel, MOD_KEY } from "../ui/shortcutKeys";
 
 /** Ctrl, or on a Mac ⌘, which the handlers take there too. */
 const MOD = keyLabel(MOD_KEY);

@@ -5,7 +5,7 @@ import { announce, toast } from "../../lib/notify";
 import { defaultOverview, setOverviewWidgets, useLayout } from "../../settings/layout";
 import { sanitizeSections, setSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { useAuth } from "../../spotify/auth";
 import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore";
 import { CUSTOMISE_NAMES, leave, noteLayout, offerUndo } from "./editing";

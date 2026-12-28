@@ -1,7 +1,7 @@
 import { Activity, ChartColumn, Disc3, History, House, Library, Search, Settings, Sparkles, Trophy, Upload, type LucideIcon } from "lucide-react";
 import { ReleasesBadge } from "../releases/ReleasesBadge";
 import type { ReactNode } from "react";
-import { MOD_KEY } from "../ui/tips";
+import { MOD_KEY } from "../ui/shortcutKeys";
 
 export interface NavItem {
 	to: string;

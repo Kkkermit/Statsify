@@ -64,7 +64,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const iconSizes = { sm: "size-8", md: "size-10", lg: "size-12" };
 
-/** Icon-only button. `label` is required and becomes the accessible name and tooltip. */
+/** Icon only: `label` is its accessible name and its tooltip. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
 	{ label, size = "md", active, tone = "default", className, children, type = "button", ...rest },
 	ref,

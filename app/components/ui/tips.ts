@@ -1,85 +1,15 @@
-/** What the tooltip layer (Tooltips.tsx) shows and where, and the shortcut keys a control names. */
-import { useCallback } from "react";
-import { IS_MAC } from "../../lib/env";
-import { useSettings } from "../../settings/store";
-
-// A Mac's keys are printed with their symbols (⌃ Control, ⌥ Option, ⌘ Command), as its own menus show them.
-const KEY_LABELS: Record<string, string> = {
-	ArrowRight: "→",
-	ArrowLeft: "←",
-	ArrowUp: "↑",
-	ArrowDown: "↓",
-	Control: IS_MAC ? "⌃" : "Ctrl",
-	Alt: IS_MAC ? "⌥" : "Alt",
-	Meta: "⌘",
-	Escape: "Esc",
-	Space: "Space",
-};
-
-/**
- * The modifier of the app's Ctrl shortcuts (search, interface size), as `aria-keyshortcuts` names
- * it: Command (⌘) on a Mac, where their handlers take it as well as Control, Control elsewhere.
- */
-export const MOD_KEY = IS_MAC ? "Meta" : "Control";
-
-/** What the Alt key is called in words: a Mac's keyboard says Option (the same key, `altKey`). */
-export const ALT_KEY_NAME = IS_MAC ? "Option" : "Alt";
+/** What the tooltip layer (Tooltips.tsx) shows, and where. */
+import { isSingleKey, keyLabel, keysOf, workingShortcuts } from "./shortcutKeys";
 
 /** Sent on the window by code that moves a control without the page scrolling, for its tooltip to follow it. */
 export const TIP_FOLLOW = "ss:tip-follow";
 
-/** Modifiers that make a shortcut more than a single key press (Shift doesn't: "?" is Shift + /). */
-const MODIFIERS = new Set(["Control", "Alt", "Meta"]);
-
-const keysOf = (combo: string) => combo.split("+").filter(Boolean);
-
-export function keyLabel(key: string): string {
-	return KEY_LABELS[key] ?? (key.length === 1 ? key.toUpperCase() : key);
-}
-
-/**
- * A shortcut made of one character key (a letter, digit, symbol or Space, with or without Shift).
- * WCAG 2.1.4 lets people turn those off, and Statsify does (`singleKeyShortcuts`); Ctrl and Alt
- * combinations, arrows with Shift, function keys and Esc keep working.
- */
-export function isSingleKey(combo: string): boolean {
-	const keys = keysOf(combo);
-	if (keys.some((k) => MODIFIERS.has(k))) return false;
-	const key = keys[keys.length - 1] ?? "";
-	return key.length === 1 || key === "Space";
-}
-
-/** The combinations of an `aria-keyshortcuts` value that work right now. */
-export function workingShortcuts(spec: string | null | undefined, singleKeys: boolean): string | undefined {
-	const combos = (spec ?? "")
-		.trim()
-		.split(/\s+/)
-		.filter((c) => c && (singleKeys || !isSingleKey(c)));
-	return combos.length ? combos.join(" ") : undefined;
-}
-
-/**
- * `aria-keyshortcuts` for a control, leaving out single-key shortcuts while they are turned off,
- * so neither screen readers nor tooltips advertise keys that do nothing.
- *
- *   const keys = useKeyShortcuts();
- *   <IconButton label="Shuffle" aria-keyshortcuts={keys("S")} />
- */
-export function useKeyShortcuts(): (spec: string) => string | undefined {
-	const singleKeys = useSettings((s) => s.singleKeyShortcuts);
-	return useCallback((spec: string) => workingShortcuts(spec, singleKeys), [singleKeys]);
-}
-
-/**
- * The key chips for an element's tip, as steps pressed one after another, each a set of keys
- * pressed together. `data-tip-keys` gives a sequence that `aria-keyshortcuts` can't express
- * ("G O": G, then O), or none when empty; otherwise the first working `aria-keyshortcuts`.
- */
+/** The key chips of an element's tip: steps pressed one after another, each a set of keys pressed together. */
 export function tipKeys(el: Element, singleKeys: boolean): string[][] {
 	const sequence = el.getAttribute("data-tip-keys");
 	if (sequence !== null) {
 		const steps = sequence.trim().split(/\s+/).filter(Boolean);
-		// A sequence with a single-key step doesn't work at all while those are off.
+		// One single-key step stops the whole sequence working while those are off.
 		if (!singleKeys && steps.some(isSingleKey)) return [];
 		return steps.map((step) => keysOf(step).map(keyLabel));
 	}
@@ -96,11 +26,7 @@ function textOf(ids: string | null, doc: Document): string {
 		.join(" ");
 }
 
-/**
- * Whether a tip says nothing beyond the element's accessible name and description (near enough:
- * its labels, aria-label or text). Such a tip stays out of the accessibility tree, so screen
- * readers don't hear the name twice; a tip that adds something describes the element instead.
- */
+/** Whether a tip says nothing beyond the element's accessible name and description (near enough). */
 export function tipRepeatsName(el: Element, text: string): boolean {
 	const doc = el.ownerDocument;
 	const labels = el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement ? Array.from(el.labels ?? [], (l) => l.textContent ?? "").join(" ") : "";
@@ -112,6 +38,10 @@ export function tipRepeatsName(el: Element, text: string): boolean {
 export type TipSide = "top" | "bottom" | "left" | "right";
 
 const OPPOSITE: Record<TipSide, TipSide> = { top: "bottom", bottom: "top", left: "right", right: "left" };
+/** Between the tip and its element. */
+const GAP = 8;
+/** Between the tip and the window's edges. */
+const MARGIN = 8;
 
 interface Rect {
 	top: number;
@@ -122,39 +52,38 @@ interface Rect {
 	height: number;
 }
 
-export interface TipPlacement {
+interface TipPlacement {
 	side: TipSide;
 	left: number;
 	top: number;
-	/** Where the arrow sits along the tip's edge facing the element (px from its start). */
+	/** Where the arrow sits along the edge facing the element, from that edge's start. */
 	arrow: number;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
 /**
- * Where a tip of `size` goes next to `anchor`: on the preferred side if it fits, else the opposite
- * one, else any side that fits; then shifted along that side to stay `margin` inside the window,
- * with the arrow still pointing at the element's centre.
+ * On the preferred side if the tip fits, else the opposite one, else any that fits; then shifted along it to
+ * stay inside the window, with the arrow still pointing at the element's centre.
  */
-export function placeTip(anchor: Rect, size: { width: number; height: number }, view: { width: number; height: number }, preferred: TipSide = "top", gap = 8, margin = 8): TipPlacement {
+export function placeTip(anchor: Rect, size: { width: number; height: number }, view: { width: number; height: number }, preferred: TipSide = "top"): TipPlacement {
 	const fits: Record<TipSide, boolean> = {
-		top: anchor.top - gap - size.height >= margin,
-		bottom: anchor.bottom + gap + size.height <= view.height - margin,
-		left: anchor.left - gap - size.width >= margin,
-		right: anchor.right + gap + size.width <= view.width - margin,
+		top: anchor.top - GAP - size.height >= MARGIN,
+		bottom: anchor.bottom + GAP + size.height <= view.height - MARGIN,
+		left: anchor.left - GAP - size.width >= MARGIN,
+		right: anchor.right + GAP + size.width <= view.width - MARGIN,
 	};
 	const order: TipSide[] = [preferred, OPPOSITE[preferred], "top", "bottom", "right", "left"];
 	// Nowhere fits (a tiny window): above or below, wherever there's more room.
 	const side = order.find((s) => fits[s]) ?? (anchor.top > view.height - anchor.bottom ? "top" : "bottom");
 	if (side === "top" || side === "bottom") {
 		const center = anchor.left + anchor.width / 2;
-		const left = clamp(center - size.width / 2, margin, view.width - margin - size.width);
-		const top = clamp(side === "top" ? anchor.top - gap - size.height : anchor.bottom + gap, margin, view.height - margin - size.height);
+		const left = clamp(center - size.width / 2, MARGIN, view.width - MARGIN - size.width);
+		const top = clamp(side === "top" ? anchor.top - GAP - size.height : anchor.bottom + GAP, MARGIN, view.height - MARGIN - size.height);
 		return { side, left, top, arrow: clamp(center - left, 12, size.width - 12) };
 	}
 	const middle = anchor.top + anchor.height / 2;
-	const top = clamp(middle - size.height / 2, margin, view.height - margin - size.height);
-	const left = side === "left" ? anchor.left - gap - size.width : anchor.right + gap;
+	const top = clamp(middle - size.height / 2, MARGIN, view.height - MARGIN - size.height);
+	const left = side === "left" ? anchor.left - GAP - size.width : anchor.right + GAP;
 	return { side, left, top, arrow: clamp(middle - top, 10, size.height - 10) };
 }

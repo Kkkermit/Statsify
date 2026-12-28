@@ -8,27 +8,22 @@ export interface MenuItem {
 	icon?: ReactNode;
 	onSelect: () => void;
 	disabled?: boolean;
-	/**
-	 * A choice rather than an action, read out with its state: one of a group ("radio": Grid or
-	 * List) or on and off ("checkbox": the Album column). Only `ChoiceMenu` draws it as one.
-	 */
+	/** A choice, read out with its state: one of a group, or on and off. Only `ChoiceMenu` draws it as one. */
 	kind?: "radio" | "checkbox";
 	checked?: boolean;
-	/** In a `ChoiceMenu`, items next to each other with the same group sit together under it, as a labelled group. */
+	/** In a `ChoiceMenu`, neighbours with the same group sit under it as their heading. */
 	group?: string;
 }
 
-/** Every kind of item, for moving between them. */
 const ITEMS = '[role^="menuitem"]:not([disabled])';
 
-/** A menu item's look, for menus that draw their own items (`ChoiceMenu`). */
+/** An item's look, for menus that draw their own (`ChoiceMenu`). */
 export const MENU_ITEM =
 	"flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors hover:bg-surface-3 focus-visible:bg-surface-3 focus-visible:-outline-offset-2 disabled:opacity-40";
 
 /**
- * Accessible action menu (WAI-ARIA menu button pattern): arrow keys move, Esc closes and
- * returns focus, outside click closes. Rendered in a portal with fixed positioning so it is
- * never clipped by scroll containers or virtualised rows.
+ * The WAI-ARIA menu button. Drawn in a portal at a fixed position, so scroll containers and virtualised rows
+ * never clip it.
  */
 export function Menu({
 	items,
@@ -44,24 +39,17 @@ export function Menu({
 	label: string;
 	className?: string;
 	trigger?: ReactNode;
-	/**
-	 * Leave the button's whole look (size, shape, colours) to `className`. Without it, `className`
-	 * can only add to the round 36 px button: cn() doesn't merge classes, so a size or colour of
-	 * its own may lose to the button's.
-	 */
+	/** Leaves the button's whole look to `className`, which otherwise can only add to it: cn() doesn't merge classes. */
 	plain?: boolean;
-	/** Told when the menu opens and closes, for items worked out only while it is open. */
+	/** For items worked out only while the menu is open. */
 	onOpenChange?: (open: boolean) => void;
-	/** More for its button: a description, keyboard shortcuts, or `data-tip: undefined` for a button whose text says it all. */
+	/** `data-tip: undefined` suits a button whose text says it all. */
 	buttonProps?: Partial<Record<"aria-describedby" | "aria-keyshortcuts" | "data-tip" | "data-tip-keys" | "data-testid", string | undefined>>;
-	/** Draws the items another way (`ChoiceMenu`); `pick` closes the menu and runs the item. */
+	/** Draws the items another way; `pick` closes the menu and runs the item. */
 	Items?: ComponentType<{ items: MenuItem[]; pick: (item: MenuItem) => void; id: string }>;
 }) {
 	const [open, setOpen] = useState(false);
-	/**
-	 * Where it is drawn: the page, or the modal dialog its button is in. A modal dialog sits in the
-	 * top layer and makes the rest of the page inert, so a menu outside it would be hidden and dead.
-	 */
+	// The page, or the modal dialog its button is in: outside that dialog the menu would be hidden and inert.
 	const [host, setHost] = useState<HTMLElement | null>(null);
 	const [pos, setPos] = useState<{ top: number; left: number; up: boolean; maxHeight?: number }>({ top: 0, left: 0, up: false });
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -87,16 +75,16 @@ export function Menu({
 		if (!button) return false;
 		const rect = button.getBoundingClientRect();
 		if (rect.bottom < 0 || rect.top > window.innerHeight) return false;
-		// Its whole height as drawn (border and all it holds), even while it scrolls in a max height.
+		// Its whole height, borders included, even while it scrolls in a max height.
 		const menu = menuRef.current;
 		const height = menu ? menu.scrollHeight + menu.offsetHeight - menu.clientHeight : items.length * 40 + 14;
 		const below = window.innerHeight - 8 - (rect.bottom + 4);
 		const above = rect.top - 4 - 8;
-		// Below its button, unless it only fits above or neither side fits and above has more room.
-		// It never covers its button: where it doesn't fit, it scrolls.
+		// Below its button, unless above has more room and below too little. Too tall for either, it scrolls
+		// rather than cover its button.
 		const up = height > below && above > below;
 		const room = Math.max(0, up ? above : below);
-		// As drawn: `w-60` grows with the interface size (240 px at 100 %).
+		// `w-60` grows with the interface size.
 		const width = menu?.offsetWidth ?? 240;
 		setPos({
 			top: up ? rect.top - 4 - Math.min(height, room) : rect.bottom + 4,
@@ -117,12 +105,12 @@ export function Menu({
 
 	useEffect(() => {
 		if (!open) return;
-		// With every item disabled, the menu itself, so Esc still closes it.
+		// With every item disabled, the menu itself takes focus, so Esc still closes it.
 		(menuRef.current?.querySelector<HTMLButtonElement>(ITEMS) ?? menuRef.current)?.focus({ preventScroll: true });
 		const onDown = (e: PointerEvent) => {
 			if (!menuRef.current?.contains(e.target as Node) && !buttonRef.current?.contains(e.target as Node)) close(false);
 		};
-		// Follow the button when the page scrolls or resizes; close only once it's off-screen.
+		// Follows its button, and closes once that is off-screen.
 		const onMove = () => {
 			if (!place()) close(false);
 		};
@@ -139,7 +127,7 @@ export function Menu({
 	const onMenuKey = (e: KeyboardEvent) => {
 		const nodes = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEMS) ?? []);
 		const index = nodes.indexOf(document.activeElement as HTMLButtonElement);
-		// The page stays put; a menu too tall for the window scrolls the item into its own view.
+		// Scrolls inside a menu too tall for the window, never the page.
 		const focusItem = (item: HTMLButtonElement | undefined) => {
 			item?.focus({ preventScroll: true });
 			item?.scrollIntoView({ block: "nearest" });
@@ -160,8 +148,7 @@ export function Menu({
 			e.preventDefault();
 			focusItem(nodes[nodes.length - 1]);
 		} else if (e.key === "Tab") {
-			// The menu sits at the end of the page: put focus back on its button first, so Tab
-			// carries on from there (to the next control) instead of falling off the page.
+			// The menu is at the end of the page: from its button, Tab goes on to the next control.
 			close();
 		}
 	};
@@ -189,7 +176,7 @@ export function Menu({
 				className={
 					plain
 						? className
-						: // Open or not, never both: cn() doesn't merge, so text-muted beside text-fg would win.
+						: // Never both colours: cn() doesn't merge, and text-muted beside text-fg would win.
 							cn("inline-grid size-9 place-items-center rounded-full transition-colors hover:bg-surface-3 hover:text-fg", open ? "bg-surface-3 text-fg" : "text-muted", className)
 				}
 				{...buttonProps}
@@ -206,8 +193,8 @@ export function Menu({
 							tabIndex={-1}
 							onKeyDown={onMenuKey}
 							onBlur={(e) => {
-								// Focus went elsewhere on the page: left open, it would hear neither Esc nor the arrow
-								// keys. Focus lost to another window has nowhere to go to, and leaves it open.
+								// Left open with focus elsewhere on the page, it would hear neither Esc nor the arrow keys.
+								// Focus lost to another window (no relatedTarget) leaves it open.
 								const to = e.relatedTarget;
 								if (to && !e.currentTarget.contains(to) && !buttonRef.current?.contains(to)) close(false);
 							}}

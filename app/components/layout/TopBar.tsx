@@ -7,7 +7,7 @@ import { useMe } from "../../spotify/queries";
 import { Logo } from "../brand/Logo";
 import { Artwork } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
-import { MOD_KEY, useKeyShortcuts } from "../ui/tips";
+import { MOD_KEY, useKeyShortcuts } from "../ui/shortcutKeys";
 import { IS_DESKTOP } from "../../lib/platform";
 import { toggleWindowFullscreen, useFullscreen, WINDOW_FULLSCREEN_KEYS } from "../../visuals/fullscreen";
 import { Menu } from "../ui/Menu";

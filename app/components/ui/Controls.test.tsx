@@ -3,7 +3,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Slider } from "./Controls";
 
-/** A slider wired up the way the seek bar and volume use it: shows what's dragged, commits at the end. */
+/** Wired up as the seek bar and the volume are: shows what's dragged, commits at the end. */
 function Seek({ onCommit }: { onCommit: (v: number) => void }) {
 	const [value, setValue] = useState(10);
 	return <Slider label="Seek" value={value} onChange={setValue} onCommit={onCommit} />;
@@ -85,7 +85,7 @@ describe("<Slider /> commits", () => {
 });
 
 describe("<Slider /> value", () => {
-	// The browser does the same to what it's given; the two must agree (see regression.spec.ts, the seek bar).
+	// The browser rounds what it's given the same way; the two must agree.
 	it("is always one the range holds: the nearest step, inside the range", () => {
 		const { rerender } = render(<Slider label="Seek" value={43} max={95} step={10} onChange={() => undefined} />);
 		const slider = screen.getByRole("slider", { name: "Seek" });

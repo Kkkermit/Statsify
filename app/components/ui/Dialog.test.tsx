@@ -28,11 +28,11 @@ describe("<Dialog />", () => {
 		const onClose = vi.fn();
 		render(<Example onClose={onClose} />);
 		const dialog = screen.getByRole("dialog", { name: "New folder" });
-		// Esc: the browser sends cancel, then closes the dialog and reports the close later.
+		// The browser sends cancel, then closes the dialog and reports the close later.
 		const cancel = new Event("cancel", { cancelable: true });
 		fireEvent(dialog, cancel);
 		expect(onClose).toHaveBeenCalledTimes(1);
-		// The app closes it (its open state follows at once): the browser's own close doesn't run.
+		// The app closes it, so the browser's own close mustn't run.
 		expect(cancel.defaultPrevented).toBe(true);
 	});
 
@@ -40,11 +40,10 @@ describe("<Dialog />", () => {
 		const onClose = vi.fn();
 		render(<Example onClose={onClose} />);
 		const dialog = screen.getByRole("dialog", { name: "New folder" });
-		// The browser sends the click to the nearest element both ends share: the dialog itself.
+		// The browser sends the click to the nearest element both ends share, the dialog itself.
 		fireEvent.pointerDown(screen.getByRole("textbox", { name: "Name" }));
 		fireEvent.click(dialog);
 		expect(onClose).not.toHaveBeenCalled();
-		// The next genuine backdrop click still closes it.
 		fireEvent.pointerDown(dialog);
 		fireEvent.click(dialog);
 		expect(onClose).toHaveBeenCalledTimes(1);
@@ -58,7 +57,6 @@ describe("<Dialog />", () => {
 			fireEvent.pointerDown(el);
 			fireEvent.click(el, { detail: 2 });
 			expect(onClose).not.toHaveBeenCalled();
-			// A press of its own works, and so do quick ones after it.
 			fireEvent.pointerDown(el);
 			fireEvent.click(el, { detail: 1 });
 			expect(onClose).toHaveBeenCalledTimes(1);
@@ -99,10 +97,8 @@ describe("tooltips in a dialog", () => {
 		act(() => {
 			vi.advanceTimersByTime(500);
 		});
-		// A modal dialog is in the top layer: a tip anywhere else would be hidden beneath it.
 		expect(dialog).toContainElement(screen.getByRole("tooltip", { hidden: true }));
 
-		// A control on the page itself keeps its tip on the page.
 		fireEvent.pointerOver(screen.getByRole("button", { name: "Next", hidden: true }), { pointerType: "mouse" });
 		act(() => {
 			vi.advanceTimersByTime(500);

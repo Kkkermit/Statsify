@@ -12,7 +12,7 @@ import { DeviceIcon, ProgressBar, TransportControls, VolumeControl } from "../co
 import { Button, IconButton } from "../components/ui/Button";
 import { EmptyState, ErrorState, Spinner } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
-import { useKeyShortcuts } from "../components/ui/tips";
+import { useKeyShortcuts } from "../components/ui/shortcutKeys";
 import { cn } from "../lib/cn";
 import { useLyrics } from "../lyrics/useLyrics";
 import { openExternal } from "../lib/platform";
