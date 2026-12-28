@@ -110,9 +110,12 @@ export function Menu({
 		const onDown = (e: PointerEvent) => {
 			if (!menuRef.current?.contains(e.target as Node) && !buttonRef.current?.contains(e.target as Node)) close(false);
 		};
-		// Follows its button, and closes once that is off-screen.
+		// Follows its button, and closes once that is off-screen. Focus goes back to it without scrolling to it.
 		const onMove = () => {
-			if (!place()) close(false);
+			if (place()) return;
+			const focused = menuRef.current?.contains(document.activeElement);
+			close(false);
+			if (focused) buttonRef.current?.focus({ preventScroll: true });
 		};
 		document.addEventListener("pointerdown", onDown);
 		window.addEventListener("resize", onMove);
