@@ -17,6 +17,8 @@ import { LyricsSkeleton } from "../lyrics/LyricsSkeleton";
 import { MAC_TITLE_BAR_HEIGHT } from "../layout/macTitleBar";
 import { Artwork } from "../media/Artwork";
 import { TiltCover } from "../media/TiltCover";
+import { DevicesOnDemand } from "../player/DevicesOnDemand";
+import { IssueBanner } from "../player/PlayerBar";
 import { ProgressBar, TransportControls, VolumeControl } from "../player/PlayerControls";
 import { IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
@@ -126,6 +128,7 @@ export default function Immersive() {
 	const belowTitleBar = IS_DESKTOP && !windowFullscreen;
 	const rootRef = useRef<HTMLDivElement>(null);
 	const idle = useIdle();
+	const [devicesOpen, setDevicesOpen] = useState(false);
 
 	// Focus moves in on open and back where it was on close; Tab stays inside.
 	useEffect(() => {
@@ -231,6 +234,13 @@ export default function Immersive() {
 					<X aria-hidden className="size-5" />
 				</IconButton>
 			</Controls>
+
+			{/* The player bar's own is out of reach behind this. It doesn't fade with the controls, and
+			    where there's room it sits between them, so nothing under it moves. */}
+			<div className="mx-auto mt-3 max-w-[calc(100%-2rem)] shrink-0 overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-pop empty:hidden *:border-b-0 lg:absolute lg:top-5 lg:left-1/2 lg:mt-0 lg:w-max lg:max-w-[calc(100%-33rem)] lg:-translate-x-1/2">
+				<IssueBanner onDevices={() => setDevicesOpen(true)} />
+			</div>
+			<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 
 			{!track ? (
 				<div className="grid flex-1 place-items-center px-6 text-center">

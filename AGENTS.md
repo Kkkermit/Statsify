@@ -530,7 +530,7 @@ effects, in the same commit as the views that read the same state, so no frame s
 disagreeing (glass on glass, or a solid slab), and nothing in the page follows window focus, moves
 or resizes (`window-states.spec.ts`). `fullscreen.ts` handles window
 full screen (Tauri API on desktop, Fullscreen API on the web) and the immersive player (cover,
-lyrics or both), a modal that keeps focus inside.
+lyrics or both), a modal that keeps focus inside and shows the player bar's banner (no device, no Premium, offline), which it covers.
 
 **Covers that lean toward the pointer** (`components/media/tilt.ts`, `TiltCover.tsx`): the main
 covers (Now Playing page and card, the full-screen Cover and Both views, album, playlist and
