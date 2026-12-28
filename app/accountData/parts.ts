@@ -93,7 +93,7 @@ const newestFirst = <T extends { at: number | null }>(all: T[]) => all.sort((a, 
 const latest = <T extends { at: number | null }>(v: unknown, make: (x: Obj) => T | null, max: number = CAPS.items) =>
 	newestFirst(list(v, make, Infinity)).slice(0, max);
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
@@ -169,7 +169,7 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 					artists: count(w.artists),
 					genres: count(w.genres),
 					topDay:
-						typeof day.day === "string" && DAY.test(day.day) && !Number.isNaN(Date.parse(day.day))
+						typeof day.day === "string" && ISO_DAY.test(day.day) && !Number.isNaN(Date.parse(day.day))
 							? { day: day.day, ms: count(day.ms) }
 							: null,
 				};
@@ -260,7 +260,6 @@ export function partSize(id: PartId, parts: Partial<Parts>): number {
 	}
 }
 
-/** The parts in `raw` that hold something. */
 export function sanitizeParts(raw: unknown): Partial<Parts> {
 	const given = obj(raw);
 	const parts: Partial<Parts> = {};
@@ -290,10 +289,7 @@ function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
 	return [...newer, ...older].filter((x) => seen.size < seen.add(key(x)).size);
 }
 
-/**
- * Puts part `id` of a new export into `kept`. The library, playlists and interests replace the old
- * ones; dated things (searches, recaps, notes, requests, comments) cover a period, so earlier ones stay.
- */
+/** Puts part `id` of a new export into `kept`. Dated things cover a period, so the earlier ones stay. */
 export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts>): void {
 	const now = found[id];
 	const before = kept[id];

@@ -94,7 +94,6 @@ describe("a hand-made week, worked out by hand", () => {
 			streams: 10,
 			uniqueTracks: 6,
 			uniqueArtists: 5,
-			// Bob's and Cy's "Greatest Hits" are two albums.
 			uniqueAlbums: 5,
 			activeDays: 5,
 			avgMsPerActiveDay: TOTAL / 5,
@@ -106,7 +105,6 @@ describe("a hand-made week, worked out by hand", () => {
 			longestStreak: { days: 3, start: midnight(6), end: midnight(8) },
 			currentStreak: 3,
 		});
-		// The streak ends once a whole day passes without listening.
 		expect(H.summary(week(), {}, at(9, 23, 59)).currentStreak).toBe(3);
 		expect(H.summary(week(), {}, at(10, 0, 0)).currentStreak).toBe(0);
 	});
@@ -263,7 +261,6 @@ describe("a hand-made week, worked out by hand", () => {
 		]);
 		const bob = albums.find((a) => a.artist === "Bob");
 		expect(entityDetail(ds, bob!.ref)?.skipRate).toBe(0.5);
-		// Opened from Tuesday: the period's own figures.
 		expect(entityDetail(ds, alpha!, { from: midnight(4), to: midnight(5) })?.inRange).toMatchObject({
 			streams: 1,
 			ms: 30_000,
@@ -348,7 +345,6 @@ describe("clock changes and odd offsets", () => {
 			["Australia/Lord_Howe", 660],
 		] as const) {
 			vi.stubEnv("TZ", zone);
-			// One minute before and one after a local midnight.
 			const localMidnight = Date.UTC(2025, 0, 15) - offset * MIN;
 			const ds = build([
 				play({ ts: localMidnight - MIN, ms: 40 * S, track: "Late", artist: "A", platform: "Android" }),

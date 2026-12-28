@@ -43,13 +43,13 @@ export const link = (x: Obj, ...keys: string[]): string | null => {
 	return null;
 };
 
-export const DAY = /^(\d{4})-(\d\d)-(\d\d)/;
+export const ISO_DAY = /^(\d{4})-(\d\d)-(\d\d)/;
 const TIME =
 	/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:[.,](\d+))?)?)?\s*(Z|UTC|[+-]\d\d:?\d\d)?(?:\[[^\]]*\])?$/i;
 
 /**
- * Epoch ms of a time as exports write it: ISO, "…Z[UTC]", "2024-03-01 18:05" (in UTC), or an epoch
- * time in seconds to microseconds. A day alone is noon UTC, which is that day almost everywhere.
+ * Epoch ms of a time as exports write it: ISO, "…Z[UTC]", "2024-03-01 18:05" (UTC), or an epoch time in
+ * seconds to microseconds. A day alone is noon UTC, which is that day almost everywhere.
  */
 export function parseTime(v: unknown): number | null {
 	if (typeof v === "string" && /^\d{9,16}$/.test(v)) return parseTime(Number(v));

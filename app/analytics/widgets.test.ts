@@ -23,13 +23,11 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 
 			it("adds up Monday to now, day by day, and leaves the days to come empty", () => {
 				const ds = datasetOf([
-					// Sunday, the week before: not this week.
 					{ ts: at(2025, 3, 30, 23, 59), ms: 5 * MIN, track: "Late", artist: "B" },
 					{ ts: at(2025, 3, 31, 0, 1), ms: 3 * MIN, track: "Song", artist: "A" },
 					{ ts: at(2025, 3, 31, 9), ms: 10_000, track: "Skip", artist: "C" },
 					{ ts: at(2025, 4, 1, 12), ms: 4 * MIN, track: "Song", artist: "A" },
 					{ ts: at(2025, 4, 2, 14, 59), ms: 2 * MIN, track: "Late", artist: "B" },
-					// Later today: not played yet.
 					{ ts: at(2025, 4, 2, 15, 30), ms: 9 * MIN, track: "Later", artist: "D" },
 				]);
 				const week = thisWeek(ds, now());
@@ -74,10 +72,8 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 					{ ts: at(2023, 6, 14, 0, 5), ms: 2 * MIN, track: "Night", artist: "B" },
 					{ ts: at(2023, 6, 14, 23, 55), ms: 4 * MIN, track: "Day", artist: "C" },
 					{ ts: at(2023, 6, 14, 12), ms: 1 * MIN, track: "Night", artist: "B" },
-					// The days either side don't count.
 					{ ts: at(2023, 6, 13, 23, 59), ms: 60 * MIN, track: "Before", artist: "D" },
 					{ ts: at(2023, 6, 15, 0, 1), ms: 60 * MIN, track: "After", artist: "D" },
-					// Today itself is not "on this day".
 					{ ts: at(2025, 6, 14, 8), ms: 60 * MIN, track: "Today", artist: "E" },
 				]);
 				const days = onThisDay(ds, at(2025, 6, 14, 18));

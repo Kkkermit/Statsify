@@ -5,7 +5,6 @@ import type { ArtistRef, PlaylistItem } from "../spotify/types";
 /** At two requests an artist, half the daily allowance (DAILY_REQUESTS). */
 const MAX_ARTISTS = 150;
 
-/** An artist and how many of a playlist's songs they're on. */
 export type ArtistCount = [id: string, name: string, songs: number];
 
 interface ArtistSources {
@@ -39,7 +38,6 @@ export function artistsOf(items: readonly PlaylistItem[]): ArtistCount[] {
 	return [...counts.values()];
 }
 
-/** The artists to check, most relevant first. */
 export function rankArtists(sources: ArtistSources): RankedArtist[] {
 	const scores = new Map<string, RankedArtist>();
 	const add = (id: string, name: string, points: number) => {

@@ -1,7 +1,4 @@
-/**
- * What Statsify can keep of Spotify's "Account data" export besides the listening history. Each part
- * is kept only when the user chooses it after an import, and only on this device.
- */
+/** What Statsify can keep of Spotify's "Account data" export besides the plays: only the parts the user chooses. */
 
 export interface SavedSong {
 	name: string;
@@ -149,7 +146,6 @@ export interface Parts {
 
 export type PartId = keyof Parts;
 
-/** In the order they are offered and listed. */
 export const PART_IDS: readonly PartId[] = [
 	"library",
 	"playlists",
@@ -162,12 +158,10 @@ export const PART_IDS: readonly PartId[] = [
 	"interests",
 ];
 
-/** The parts kept for one account. */
 export interface AccountData {
 	version: 1;
 	owner: string;
 	parts: Partial<Parts>;
-	/** When each part was last imported (epoch ms). */
 	importedAt: Partial<Record<PartId, number>>;
 }
 

@@ -24,7 +24,6 @@ describe("what a file is, by its name", () => {
 		["PodcastInteractivityRatedShow.json", "podcasts"],
 		["YourLibrary.pdf", null],
 		["Something.json", null],
-		// Beside each file a Mac zips, with nothing of the file in it.
 		["__MACOSX/Spotify Account Data/._YourLibrary.json", null],
 	])("%s: %s", (name, part) => {
 		expect(partFile(name)).toBe(part);

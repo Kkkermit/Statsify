@@ -25,7 +25,6 @@ describe("the demo's export", () => {
 		expect(lapsed.length).toBeGreaterThan(5);
 		const names = recapNames(ds, parts);
 		for (const { year, ms, topSongs, topArtists } of parts.recaps!.wrapped) {
-			// Wrapped stops counting before the year ends: never more than the year's listening.
 			expect(yearInHistory(ds, year)!.ms).toBeGreaterThan(ms!);
 			for (const entry of [...topSongs, ...topArtists]) expect(withName(entry, names).name).not.toBeNull();
 		}

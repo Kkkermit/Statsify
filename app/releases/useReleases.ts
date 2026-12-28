@@ -1,7 +1,4 @@
-/**
- * New releases as the page and the widget show them, and when the scan runs: once a day or on Check
- * now, one at a time across tabs (a Web Lock), stopped by a new session.
- */
+/** New releases as the page and the widget show them, and when the scan runs: one at a time across tabs. */
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { usePageVisible } from "../lib/hooks";
@@ -29,7 +26,6 @@ import {
 import { markSeen, seenAt } from "./seen";
 import { useUnseenReleases } from "./unseen";
 
-/** Time between the scan's requests. */
 const PACE_MS = 1_000;
 /** "Check now" again only after this long. */
 export const CHECK_NOW_COOLDOWN = 15 * 60_000;
@@ -37,7 +33,6 @@ export const CHECK_NOW_COOLDOWN = 15 * 60_000;
 export interface ReleasesView {
 	account: string | null;
 	ready: boolean;
-	/** One of each, newest first. */
 	releases: Release[];
 	artists: number;
 	/** Of `artists`, those checked at least once. */
@@ -48,7 +43,6 @@ export interface ReleasesView {
 	progress: { done: number; of: number } | null;
 	/** Spotify asked to slow down: nothing can be checked before then, Check now included. */
 	pausedUntil: number | null;
-	/** When a check Spotify's limit cut short carries on by itself. */
 	resumeAt: number | null;
 	/** The day's requests are spent until then. */
 	cappedUntil: number | null;
@@ -240,17 +234,14 @@ async function scannedElsewhere(account: string): Promise<boolean> {
 	return locks?.held?.some((lock) => lock.name === lockOf(account)) ?? false;
 }
 
-/** Run `scan` unless another tab is scanning for the account (it then answers "busy"). */
+/** "busy" when another tab is scanning for the account. */
 function alone<T>(account: string, scan: () => Promise<T>): Promise<T | "busy"> {
 	const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
 	if (!locks) return scan();
 	return locks.request(lockOf(account), { ifAvailable: true }, (lock) => (lock ? scan() : "busy"));
 }
 
-/**
- * Carry on with a check cut short once its break is over, while New releases is on screen (it says
- * when) or the daily check is on.
- */
+/** Carries on with a check cut short once its break is over. */
 function carryOnLater(c: Current): void {
 	clearTimeout(c.timer);
 	const status = statusOf(c.kept);
@@ -275,7 +266,7 @@ async function readAgain(c: Current): Promise<void> {
 
 type RefreshResult = "started" | "fresh" | "busy" | "elsewhere" | "cooldown" | "capped" | "paused";
 
-/** Check for new releases. Resolves once the scan has started, or with why it hasn't. */
+/** Resolves once the scan has started, or with why it hasn't. */
 export async function refreshReleases(account: string, mode: ScanMode = "auto"): Promise<RefreshResult> {
 	const c = await open(account);
 	const elsewhere = mode !== "auto" && (await scannedElsewhere(account));
@@ -386,10 +377,7 @@ export function resetReleasesForTests(): void {
 
 const ASK_EVERY_MS = 60 * 60_000;
 
-/**
- * The daily check, for someone who has looked at New releases before. With it switched off, what's
- * kept is still read, for the sidebar's count.
- */
+/** For someone who has looked at New releases before. With the daily check off, only the sidebar's count is updated. */
 function startInBackground(): void {
 	const check = () => {
 		const account = releasesAccount();

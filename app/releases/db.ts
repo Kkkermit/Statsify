@@ -1,8 +1,6 @@
 /**
- * What New releases keeps between visits: IndexedDB `ss.releases`, one account at a time (opening it
- * for another account empties it first), deleted with the library cache (`clearLibraryCache`). The
- * demo keeps everything in memory. Everything read is checked, and a write that fails is only work
- * done again next time.
+ * What New releases keeps between visits, one account at a time: opening it for another empties it, and
+ * `clearLibraryCache` deletes it. The demo keeps everything in memory. A failed write is only work done again.
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { isItemId } from "../settings/layout";

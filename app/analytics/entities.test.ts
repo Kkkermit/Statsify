@@ -78,7 +78,6 @@ describe("covers", () => {
 		const alpha = entityRows(ds, "album").find((r) => r.artist === "Alpha")!;
 		expect(albumCover(ds, alpha)).toEqual(one);
 		expect(alpha.uri).toBe(one.uri);
-		// Another artist's "Greatest Hits" has its own.
 		expect(albumCover(ds, row("track", "Three"))?.uri).toBe(row("track", "Three").uri);
 	});
 

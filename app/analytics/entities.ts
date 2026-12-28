@@ -22,10 +22,8 @@ export interface EntityRow {
 	artist: string;
 	/** Plays of 30 s or more. */
 	streams: number;
-	/** Every play, however short. */
 	plays: number;
 	ms: number;
-	/** Different songs played. */
 	songs: number;
 	firstTs: number;
 	lastTs: number;
@@ -61,7 +59,6 @@ function entityKey(ref: EntityRef): string {
 			: `al${ref.album}-${ref.artist}`;
 }
 
-/** Whether track `t` is this song, or one of this artist's or album's. */
 function trackMatcher(ds: Dataset, ref: EntityRef): (t: number) => boolean {
 	if (ref.kind === "track") return (t) => t === ref.track;
 	if (ref.kind === "artist") return (t) => ds.tracks[t].a === ref.artist;
@@ -174,7 +171,6 @@ export function entityRows(ds: Dataset, kind: EntityKind, range: Range = {}): En
 	return out;
 }
 
-/** What a cover is looked up with. */
 export type CoverSource = Pick<EntityRow, "uri" | "image">;
 
 const albumCovers = new WeakMap<Dataset, Map<number, CoverSource>>();
@@ -247,7 +243,6 @@ interface EntityPlay {
 }
 
 export interface EntityDetail {
-	/** All-time totals. */
 	all: EntityRow;
 	/** Totals in the range it was opened from, when there was one. */
 	inRange: EntityRow | null;
@@ -255,18 +250,13 @@ export interface EntityDetail {
 	rank: { streams: number; of: number };
 	series: EntitySeriesPoint[];
 	bucket: Bucket;
-	/** An artist's or album's most streamed songs. */
 	songs: EntityRow[];
-	/** An artist's most streamed albums. */
 	albums: EntityRow[];
-	/** Newest first. */
 	recent: EntityPlay[];
 	firstPlay: EntityPlay | null;
-	/** The day with the most streams. */
 	bestDay: { t: number; streams: number; ms: number } | null;
 	/** Null when no play says whether it was skipped. */
 	skipRate: number | null;
-	/** How many different days it was played on. */
 	days: number;
 }
 
@@ -356,7 +346,6 @@ export function entityDetail(ds: Dataset, ref: EntityRef, range?: Range): Entity
 	};
 }
 
-/** Finds a song, artist or album by name, whatever its case. */
 export function findEntity(ds: Dataset, kind: EntityKind, name: string, artist?: string): EntityRef | null {
 	const n = name.trim().toLowerCase();
 	const a = artist?.trim().toLowerCase();
@@ -388,7 +377,6 @@ export function findTrack(ds: Dataset, uri: string | null, name: string, artist?
 
 interface GenreShare {
 	name: string;
-	/** Listening time, streams and number of the artists tagged with it. */
 	ms: number;
 	streams: number;
 	artists: number;

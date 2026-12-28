@@ -1,7 +1,4 @@
-/**
- * What counts as a new release, and how releases are merged, grouped and counted. Pure functions
- * over the lists the scan brings back (`scan.ts`); days are local calendar days, DST-safe.
- */
+/** What counts as a new release, and how releases are merged, grouped and counted. Days are local. */
 import { foldText } from "../lib/search";
 import { isItemId, type ReleasesPrefs } from "../settings/layout";
 import type { ArtistAlbum, ArtistRef, SpotifyImage } from "../spotify/types";
@@ -64,10 +61,7 @@ function kindOf(album: ArtistAlbum): ReleaseKind | null {
 	return album.albumType === "single" || album.albumType === "ep" ? "single" : null;
 }
 
-/**
- * An album or single from an artist's list as a release that can count as new: out by today, not
- * older than KEEP_DAYS, and dated to the day, or to the month when that month is this one.
- */
+/** Null unless it can count as new: out by today, within KEEP_DAYS, and dated to the day (or to this month). */
 export function toRelease(album: ArtistAlbum, now: number, foundAt: number): Release | null {
 	const kind = kindOf(album);
 	const when = album.releaseDate ? releaseDay(album.releaseDate) : null;
@@ -90,9 +84,8 @@ export function toRelease(album: ArtistAlbum, now: number, foundAt: number): Rel
 }
 
 /**
- * An artist's releases after a check. Those found again keep when they were first found; on an
- * artist's first check, releases count as found when they came out, not as news. Those missing from
- * the list stay until KEEP_DAYS.
+ * An artist's releases after a check. Those found again keep when they were first found, and on an
+ * artist's first check they count as found when they came out, so that none is news.
  */
 export function mergeReleases(
 	kept: readonly Release[],
@@ -126,10 +119,7 @@ function better(a: Release, b: Release): Release {
 	return a.id < b.id ? a : b;
 }
 
-/**
- * One of each release, newest first: by id (an album shared by two artists comes from both), then
- * by main artist, name and kind (Spotify lists clean and explicit versions, and copies per market).
- */
+/** One of each release, newest first: Spotify lists clean and explicit versions, and copies per market. */
 export function dedupe(releases: Iterable<Release>): Release[] {
 	const byKey = new Map<string, Release>();
 	const byId = new Map<string, Release>();

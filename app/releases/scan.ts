@@ -1,8 +1,7 @@
 /**
- * The daily check behind New releases: it asks Spotify for the newest albums and singles of each
- * artist to check (`sources.ts`). It shares the user's rate limits with the rest of the app, so it
- * sends one request at a time, only while the window is visible, at most DAILY_REQUESTS in any 24
- * hours (counted across reloads), and stops for a break after a 429 or MAX_FAILURES in a row.
+ * The daily check for the newest albums and singles of each artist in `sources.ts`. It shares the user's
+ * rate limits with the rest of the app, so it sends one request at a time, only while the window is
+ * visible, at most DAILY_REQUESTS in any 24 hours, and takes a break after a 429 or MAX_FAILURES in a row.
  */
 import { AuthError } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
@@ -18,9 +17,8 @@ export const DAILY_REQUESTS = 600;
 const MIN_PAUSE_S = 60;
 const MAX_FAILURES = 3;
 /**
- * The breaks a day's check takes. A page often can't read how long Spotify wants it to wait (CORS),
- * and asking again too soon stretches the limit out, so each is longer than the last; after them,
- * the artists left wait for the next day's check, which takes them first.
+ * The breaks a day's check takes before it leaves the rest to the next day's. A page often can't read how
+ * long Spotify wants it to wait (CORS), and asking again too soon stretches the limit out.
  */
 export const BREAKS_MS = [5 * 60_000, 30 * 60_000, 2 * 60 * 60_000];
 /** Each 429 doubles the time between requests, up to this many times `gap`. */
@@ -103,12 +101,12 @@ export type ScanOutcome =
 	| { kind: "done"; failed: string[] }
 	| { kind: "capped"; until: number; failed: string[] }
 	| { kind: "slowed"; until: number; failed: string[] }
-	/** Stopped after failures in a row; `error` is the last. */
+	/** After MAX_FAILURES in a row, `error` being the last. */
 	| { kind: "stopped"; error: unknown; failed: string[] };
 
 /**
- * "auto": the day's check. "now" (Check now): everything again. "retry" (Try again): the artists
- * that couldn't be checked. Each carries on with a check cut short instead, if there is one.
+ * The day's check, everything again (Check now), or the artists that couldn't be checked (Try again).
+ * Each carries on with a check cut short instead, if there is one.
  */
 export type ScanMode = "auto" | "now" | "retry";
 
@@ -121,7 +119,6 @@ export interface ScanContext {
 	session: number;
 	signal: AbortSignal;
 	env: ScanEnv;
-	/** Time between request starts (ms). */
 	gap: number;
 	mode: ScanMode;
 	report(event: ScanEvent): void;
@@ -139,13 +136,11 @@ export const statusOf = (kept: Kept): ScanStatus =>
 		failed: [],
 	};
 
-/** Start times of the requests sent in the 24 hours up to `now`. */
 export const recentRequests = (kept: Kept, now: number) =>
 	(kept.meta.requests ?? []).filter((t) => t > now - DAY && t <= now);
 
 const isCancelled = (err: unknown) => err instanceof AuthError && err.code === "cancelled";
 const isRateLimit = (err: unknown): err is SpotifyError => err instanceof SpotifyError && err.code === "rate_limited";
-/** An artist Spotify no longer has: checked, with nothing to show. */
 const isGone = (err: unknown) => err instanceof SpotifyError && err.code === "not_found";
 
 export const isUnfinished = ({ startedAt, finishedAt }: ScanStatus) =>
@@ -228,7 +223,6 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 		}
 	};
 	const fatal = (err: unknown) => isCancelled(err) || err instanceof DailyLimit || isRateLimit(err) || signal.aborted;
-	/** Carry on after the next break or, once Spotify has refused after the last, the next day. */
 	const takeBreak = (refused: boolean) => {
 		const last = BREAKS_MS.length - 1;
 		const next = refused && status.breaks > last ? startedAt + DAY : env.now() + BREAKS_MS[Math.min(status.breaks, last)];
@@ -240,8 +234,8 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 	const failedBefore = new Set(status.failed);
 	let inARow = 0;
 	/**
-	 * Check the artists this check hasn't got to: those checked longest ago first, but those that
-	 * failed last time at the end, or MAX_FAILURES of them would stop every check at its start.
+	 * Those checked longest ago go first, but those that failed last time at the end: MAX_FAILURES of
+	 * them would stop every check at its start.
 	 */
 	const checkArtists = async (ranked: RankedArtist[]): Promise<ScanOutcome | null> => {
 		const records = new Map(kept.artists.map((a) => [a.id, a]));

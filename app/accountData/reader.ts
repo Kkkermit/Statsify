@@ -1,10 +1,9 @@
 /**
- * Puts the parts of an "Account data" export together from its files, in the import worker. Spotify
- * documents none of them: a part goes by the keys it is known to have had, and what doesn't fit is
- * left out rather than guessed at.
+ * Puts the parts of an "Account data" export together from its files. Spotify documents none of them: a
+ * part goes by the keys it is known to have had, and what doesn't fit is left out, not guessed at.
  */
 import { baseName } from "../history/parse";
-import { DAY, isObj, link, num, parseTime, rows, str } from "./fields";
+import { ISO_DAY, isObj, link, num, parseTime, rows, str } from "./fields";
 import { LIBRARY_LISTS, type PartFile } from "./files";
 import { findTexts, interestName, PROMPT_KEYS, readPodcasts, TASTE_KEYS, VOICE_KEYS } from "./freeText";
 import { CAPS, sanitizeParts, text, uri, type Obj } from "./parts";
@@ -179,12 +178,11 @@ class Playlists {
 
 /** The longest pause between two keystrokes of one search. */
 const TYPING_MS = 5_000;
-/** The most opened results kept per search. */
-const OPENED = 20;
+const MAX_OPENED = 20;
 
 /**
- * Searches as they were meant, newest first. The export has one for every pause while typing ("b",
- * "bea", "beatles"): those become the last, with whatever was opened on the way.
+ * Newest first. The export has a search for every pause while typing ("b", "bea", "beatles"): only the
+ * last is kept, with whatever was opened on the way.
  */
 export function settledSearches(all: PastSearch[]): PastSearch[] {
 	const settled: PastSearch[] = [];
@@ -196,9 +194,9 @@ export function settledSearches(all: PastSearch[]): PastSearch[] {
 		if (last && s.at - last.at <= TYPING_MS && (query.startsWith(typed) || typed.startsWith(query))) {
 			last.at = s.at;
 			last.query = s.query;
-			for (const u of s.opened) if (last.opened.length < OPENED && !last.opened.includes(u)) last.opened.push(u);
+			for (const u of s.opened) if (last.opened.length < MAX_OPENED && !last.opened.includes(u)) last.opened.push(u);
 		} else {
-			last = { at: s.at, query: s.query, opened: [...new Set(s.opened)].slice(0, OPENED) };
+			last = { at: s.at, query: s.query, opened: [...new Set(s.opened)].slice(0, MAX_OPENED) };
 			settled.push(last);
 		}
 		typed = query;
@@ -213,7 +211,6 @@ const ENTRY_NAMES: Record<EntryKind, string[]> = {
 	genre: ["genre", "genreName", "name"],
 };
 
-/** An entry of a recap: an object, a URI or a name alone. */
 function readEntry(x: unknown, kind: EntryKind): RecapEntry | null {
 	if (!isObj(x)) {
 		const alone = uri(x);
@@ -249,7 +246,7 @@ class Recaps {
 		const part = (v: unknown): Obj => (isObj(v) ? v : {});
 		const [artists, tracks, genres] = [part(json.topArtists), part(json.topTracks), part(json.topGenres)];
 		const metrics = part(json.yearlyMetrics);
-		const day = DAY.exec(str(metrics, "mostListenedDay", "topDay") ?? "");
+		const day = ISO_DAY.exec(str(metrics, "mostListenedDay", "topDay") ?? "");
 		const year = /20\d\d/.exec(baseName(name))?.[0] ?? day?.[1] ?? num(json, "year");
 		if (!year || Number(year) < 2015 || Number(year) > 2100) return false;
 		const minutes = num(metrics, "mostListenedDayMinutes");
@@ -318,7 +315,6 @@ class Recaps {
 	}
 }
 
-/** Collects the parts from the files of one or more exports. */
 export class PartsReader {
 	private readonly library = new Library();
 	private readonly playlists = new Playlists();
@@ -385,7 +381,7 @@ export class PartsReader {
 			this.searches.push({
 				at,
 				query,
-				opened: (Array.isArray(opened) ? opened.slice(0, OPENED) : []).flatMap((u) => uri(u) ?? []),
+				opened: (Array.isArray(opened) ? opened.slice(0, MAX_OPENED) : []).flatMap((u) => uri(u) ?? []),
 			});
 		}
 		return found;

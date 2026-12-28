@@ -152,7 +152,6 @@ describe("New releases in the demo", () => {
 		markSeen("demo", NOW - 5 * 86_400_000);
 		await refreshReleases("demo");
 		await finish();
-		// Out one and three days ago.
 		expect(useUnseenReleases.getState().unseen).toBe(2);
 		const page = renderHook(() => useSeenSince("demo"));
 		expect(page.result.current).toBe(NOW - 5 * 86_400_000);
