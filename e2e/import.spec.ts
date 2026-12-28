@@ -230,7 +230,7 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await files.setInputFiles(historyFile(30));
 	await page.getByRole("button", { name: "Cancel import" }).click();
 	await expect(page.getByText("Import cancelled", { exact: true })).toBeVisible({ timeout: 2_000 });
-	await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
 	await expect(page.getByText("New plays saved")).toBeVisible();
 	expect(desktop.history.plays("me")).toBeNull();
 
@@ -251,6 +251,7 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(page.getByText("History deleted")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
 });
 
 test("deleting the history stops the import that would bring plays back", async ({ page }) => {
@@ -283,6 +284,19 @@ test("a history dropped before Spotify says who you are is refused with a reason
 	await expect(page.getByRole("button", { name: "Choose files" })).toBeDisabled();
 	await dropFiles(page, "Drop your Spotify data here", [historyFile(1)]);
 	await expect(page.getByText("Statsify can't tell yet which account to add this to")).toBeVisible();
+});
+
+test("an import that can't fetch its code offline says so, and works once back online", async ({ page, context }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const files = page.locator('input[type="file"]');
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	await context.setOffline(true);
+	await files.setInputFiles(historyFile(3));
+	await expect(page.getByRole("alert").filter({ hasText: "couldn't be downloaded" })).toContainText("Check your connection, then try again.");
+	await context.setOffline(false);
+	await files.setInputFiles(historyFile(3));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
 });
 
 test("podcasts and the import summary show what the history holds", async ({ page }) => {

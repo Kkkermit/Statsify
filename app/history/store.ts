@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import type { FoundData } from "../accountData/types";
 import { errorMessage, isChunkError } from "../lib/errors";
+import { CODE_UNAVAILABLE } from "../lib/onDemand";
 import { emptyDataset, isValidDataset, type Dataset } from "./dataset";
 import { deleteDataset, HistoryChangedError, loadDataset, onHistoryChangedElsewhere, saveDataset } from "./storage";
 import type { FileResult } from "./parse";
@@ -211,8 +212,10 @@ function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress)
 			reject(signal.reason as Error);
 		};
 		signal.addEventListener("abort", stop);
+		let started = false;
 		worker.onmessage = (event: MessageEvent<ImportMessage>) => {
 			const msg = event.data;
+			started = true;
 			if (msg.type === "progress") onProgress(msg);
 			else if (msg.type === "error") {
 				finish();
@@ -224,7 +227,7 @@ function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress)
 		};
 		worker.onerror = (event) => {
 			finish();
-			reject(new Error(event.message || "The import stopped unexpectedly."));
+			reject(new Error(event.message || (started ? "The import stopped unexpectedly." : CODE_UNAVAILABLE)));
 		};
 		const request: ImportRequest = { files, base };
 		worker.postMessage(request);
