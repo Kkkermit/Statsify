@@ -29,6 +29,52 @@ export async function seedColours(page: Page, colours: Record<string, unknown>):
 	}, colours);
 }
 
+/** The Overview's heading, whatever the time of day. */
+export const overviewHeading = (page: Page): Locator =>
+	page.getByRole("heading", { level: 1, name: /good (morning|afternoon|evening)|up late/i });
+
+/** The player bar. */
+export const playerBar = (page: Page): Locator => page.getByRole("region", { name: "Player" });
+
+/** Open a page from the sidebar (the tabs on a phone). */
+export const openPage = (page: Page, name: string): Promise<void> =>
+	page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+
+/** How far the page scrolls sideways (px). It never should. */
+export const sidewaysScroll = (page: Page): Promise<number> =>
+	page.evaluate(() => {
+		const main = document.querySelector("main");
+		return Math.max(
+			document.documentElement.scrollWidth - window.innerWidth,
+			main ? main.scrollWidth - main.clientWidth : 0,
+		);
+	});
+
+/** The module a request's chunk is named after: /assets/Recent-a1b2c3d4.js is "Recent". */
+export const chunkOf = (url: string): string | undefined => /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(url)?.[1];
+
+/** A file for `setInputFiles`. A string goes in as it is, anything else as JSON. */
+export const jsonFile = (name: string, contents: unknown) => ({
+	name,
+	mimeType: "application/json",
+	buffer: Buffer.from(typeof contents === "string" ? contents : JSON.stringify(contents)),
+});
+
+/** An Extended streaming history file of `n` plays, one an hour from New Year's Day 2024. */
+export const historyFile = (n: number) =>
+	jsonFile(
+		"Streaming_History_Audio_2024.json",
+		Array.from({ length: n }, (_, i) => ({
+			ts: new Date(Date.UTC(2024, 0, 1) + i * 3_600_000).toISOString(),
+			ms_played: 200_000,
+			master_metadata_track_name: `Song ${i % 7}`,
+			master_metadata_album_artist_name: "Band",
+			master_metadata_album_album_name: "LP",
+			platform: "Windows 10",
+			conn_country: "GB",
+		})),
+	);
+
 /** The page's uncaught and console errors, but for resources that didn't load. Assert it stays empty. */
 export function trackErrors(page: Page): string[] {
 	const errors: string[] = [];

@@ -1,15 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, seedDemo } from "./helpers";
-import { CLIENT_ID, mockSpotify } from "./mock-spotify";
+import { box, enterDemo, playerBar, seedDemo } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
 
-/**
- * The app shell, the pages outside it and the shared overlays, laid out as people see them: sheets
- * and menus that fit short screens, names cut short in their rows, rows spaced alike, dialog
- * buttons that fit a small phone, title bar buttons whose ring and colours show.
- */
+/** The app shell, Settings and the shared overlays (menus, dialogs, toasts, tooltips) as laid out. */
 
-/** The colour an element paints behind its content, as [r, g, b, a] (0-255), whatever notation the browser reports. */
+/** An element's background as [r, g, b, a] (0-255), whatever notation the browser reports. */
 const background = (locator: Locator) =>
 	locator.evaluate((el) => {
 		const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
@@ -42,18 +38,30 @@ test.describe("top bar", () => {
 		await seedDemo(page);
 		await page.goto("/");
 		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-		// The top bar and each tab are 48 px instead of 64.
 		const [main, tab] = await Promise.all([
 			box(page.locator("#main")),
 			box(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" })),
 		]);
 		expect(main.y).toBeLessThanOrEqual(48);
 		expect(tab.height).toBeLessThanOrEqual(48);
-		// Every tab still shows its name.
 		for (const name of ["Overview", "Top", "Library", "Search", "More"])
 			await expect(page.getByRole("navigation", { name: "Main" }).getByText(name, { exact: true })).toBeInViewport({
 				ratio: 1,
 			});
+	});
+
+	test("pages scroll under nothing: the top bar sits above the scrolling area [all sizes]", async ({ page }) => {
+		await seedDemo(page, { transparency: true, transparencyLevel: 80 });
+		await page.goto("/top/tracks");
+		await expect(page.getByRole("table", { name: "Top tracks" })).toBeVisible();
+		const search = page.locator("#global-search");
+		const before = await search.boundingBox();
+		await page.locator("#main").evaluate((el) => el.scrollTo(0, 600));
+		await expect.poll(() => page.locator("#main").evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+		expect(await search.boundingBox()).toEqual(before);
+		const bar = await search.evaluate((el) => el.closest(".chrome")!.getBoundingClientRect().bottom);
+		const main = await page.locator("#main").evaluate((el) => el.getBoundingClientRect().top);
+		expect(main).toBeGreaterThanOrEqual(Math.floor(bar));
 	});
 
 	for (const width of [1366, 2560]) {
@@ -63,7 +71,7 @@ test.describe("top bar", () => {
 			await page.goto("/settings");
 			const heading = page.getByRole("heading", { level: 1, name: "Settings" });
 			await expect(heading).toBeVisible();
-			// The page's content edges: its heading on the left, a card of the right-hand column on the right.
+			// The heading is at the page's left edge, this card at its right one.
 			const [back, account, h, card] = await Promise.all([
 				box(page.getByRole("button", { name: "Go back" })),
 				box(page.getByRole("button", { name: "Account" })),
@@ -77,13 +85,25 @@ test.describe("top bar", () => {
 });
 
 test.describe("sidebar", () => {
+	test("collapses from its edge handle and with [", async ({ page }) => {
+		await enterDemo(page);
+		const nav = page.getByRole("navigation", { name: "Main" });
+		const width = () => nav.evaluate((el) => el.getBoundingClientRect().width);
+		const wide = await width();
+		await nav.hover();
+		await page.getByRole("button", { name: "Collapse sidebar" }).click();
+		await expect.poll(width).toBeLessThan(wide / 2);
+		await expect(page.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
+		await page.locator("body").press("[");
+		await expect.poll(width).toBeGreaterThan(wide - 2);
+	});
+
 	test("a long pinned name is cut short on its own line, and only the current page is marked", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/library");
-		// As long as a folder's name can be (60 characters).
+		// A folder's name can be 60 characters long.
 		const name = "Chill mixes for late nights, long weekends and slow Sundays";
 		await page.getByRole("main").getByRole("button", { name: "New folder" }).click();
-		// The name field shows it has focus with a strong border, like every text field.
 		const field = page.getByPlaceholder("Folder name");
 		await expect(field).toBeFocused();
 		expect(await field.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(255, 255, 255)");
@@ -96,7 +116,6 @@ test.describe("sidebar", () => {
 		await page.getByRole("button", { name: "Pin to sidebar" }).click();
 		const pin = page.getByRole("list", { name: "Pinned" }).getByRole("link", { name });
 		await expect(pin).toBeVisible();
-		// One line inside its 44 px row: a wrapped name would spill over the rows around it.
 		const label = await pin.evaluate((el) => {
 			const text = Array.from(el.querySelectorAll("span"))
 				.filter((s) => s.textContent === el.textContent)
@@ -107,7 +126,7 @@ test.describe("sidebar", () => {
 		expect(label.cut).toBe(true);
 		expect((await box(pin)).height).toBeLessThanOrEqual(44);
 
-		// The marker beside the current page grows in; the other pages have none.
+		// The marker beside the current page grows in.
 		const nav = page.getByRole("navigation", { name: "Main" });
 		const marker = (link: Locator) =>
 			link.evaluate((el) => el.querySelector("span[aria-hidden]")!.getBoundingClientRect().height);
@@ -144,10 +163,10 @@ test.describe("sidebar", () => {
 });
 
 test.describe("settings", () => {
-	/** Per group: heading to first row, between rows, and last row to the card's edge (px). */
+	/** Per group: from the heading to the first row, between rows, and from the last row to the card's edge (px). */
 	const spacing = (page: Page) =>
 		page.locator("#main").evaluate((main) => {
-			// What a row shows: text, controls and boxes with a fill or border of their own.
+			// Text, controls, and boxes with a fill or border of their own.
 			const content = (row: Element) => {
 				let top = Infinity;
 				let bottom = -Infinity;
@@ -206,10 +225,9 @@ test.describe("settings", () => {
 		await red.scrollIntoViewIfNeeded();
 		for (const name of ["Red", "Green", "Blue"]) {
 			const field = page.getByRole("spinbutton", { name });
-			// "255" whole, not "25".
 			expect(await field.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		}
-		// Keyboard focus shows: the field's border turns the text colour (white on Midnight).
+		// Midnight's text is white, and a focused field's border takes its colour.
 		await page.getByRole("textbox", { name: "Hex" }).focus();
 		await page.keyboard.press("Tab");
 		await expect(red).toBeFocused();
@@ -247,7 +265,7 @@ test.describe("settings", () => {
 		await page.goto("/settings");
 		const field = page.getByRole("textbox", { name: "Spotify Client ID" });
 		await field.fill("not-a-client-id");
-		// Scrolled just far enough to reach the field, as someone coming down the page does.
+		// The field at the bottom edge leaves no room for the error.
 		await field.evaluate((el) => el.scrollIntoView({ block: "end" }));
 		await field.press("Enter");
 		await expect(field).toBeFocused();
@@ -282,7 +300,7 @@ test.describe("menus", () => {
 		await page.goto("/top/tracks");
 		const buttons = page.getByRole("button", { name: /^More options for / });
 		await expect(buttons.first()).toBeVisible();
-		// The row nearest the middle of the window: the least room on either side.
+		// The row nearest the window's middle has the least room on either side.
 		const middle = await buttons.evaluateAll((els) => {
 			const centre = (el: Element) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
 			return els.reduce(
@@ -298,7 +316,6 @@ test.describe("menus", () => {
 		await expect(menu).toBeInViewport({ ratio: 1 });
 		const [m, b] = await Promise.all([box(menu), box(button)]);
 		expect(m.y >= b.y + b.height || m.y + m.height <= b.y).toBe(true);
-		// Every item can be reached from the keyboard, the last one scrolled into view.
 		await page.keyboard.press("End");
 		const last = menu.getByRole("menuitem").last();
 		await expect(last).toBeFocused();
@@ -312,8 +329,8 @@ test.describe("right-click menu", () => {
 		await seedDemo(page);
 		await page.goto("/");
 		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-		// Near the bottom edge, on the player bar but not on a slider (fields keep the browser's menu).
-		const player = await box(page.getByRole("region", { name: "Player" }));
+		// Beside the sliders: fields keep the browser's own menu.
+		const player = await box(playerBar(page));
 		await page.mouse.click(player.x + 4, player.y + player.height - 4, { button: "right" });
 		const menu = page.getByRole("menu", { name: "Menu" });
 		await expect(menu).toBeVisible();
@@ -330,6 +347,20 @@ test.describe("right-click menu", () => {
 		await expect(menu).toBeHidden();
 		await expect(dialog).toBeVisible();
 	});
+});
+
+test("interface size scales the whole app and is remembered", async ({ page }) => {
+	await enterDemo(page, "/settings");
+	const slider = page.getByRole("slider", { name: "Interface size" });
+	await slider.focus();
+	for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+	await expect(page.getByText("120%")).toBeVisible();
+	const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+	await expect.poll(size).toBeCloseTo(19.2, 1);
+	await page.reload();
+	await expect.poll(size).toBeCloseTo(19.2, 1);
+	await page.getByRole("button", { name: "Reset", exact: true }).first().click();
+	await expect.poll(size).toBeCloseTo(16, 1);
 });
 
 test("at the largest interface size, a menu by the page's edge stays in the window", async ({ page }) => {
@@ -349,6 +380,28 @@ test("at the largest interface size, a menu by the page's edge stays in the wind
 		.toBe(true);
 });
 
+test("tooltips are themed, follow the pointer and keyboard, and hide on Escape", async ({ page }) => {
+	await enterDemo(page);
+	const button = page.getByRole("button", { name: "Keyboard shortcuts" });
+	await button.hover();
+	// It repeats the button's name, so it is hidden from screen readers.
+	const tip = page.getByRole("tooltip", { includeHidden: true });
+	await expect(tip).toHaveText(/Keyboard shortcuts/);
+	await expect(tip.locator("kbd")).toHaveText(["?"]);
+	const style = await tip.evaluate((el) => ({ radius: getComputedStyle(el).borderRadius, position: getComputedStyle(el).position }));
+	expect(style.position).toBe("fixed");
+	expect(parseFloat(style.radius)).toBeGreaterThan(4);
+	await page.keyboard.press("Escape");
+	await expect(tip).toHaveCount(0);
+	// A title would show the browser's own tooltip as well.
+	expect(await page.locator("button[title]").count()).toBe(0);
+	await page.mouse.move(0, 0);
+	await button.focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	await expect(tip).toBeVisible();
+});
+
 test.describe("toasts", () => {
 	test("a toast's icon and close button line up with its title", async ({ page }) => {
 		await seedDemo(page);
@@ -356,7 +409,7 @@ test.describe("toasts", () => {
 		await page.getByRole("button", { name: "Clear cache" }).click();
 		const toast = page.locator("[data-toast]").filter({ hasText: "Cache cleared" });
 		await expect(toast).toBeVisible();
-		// Measured in one go: the toast slides in, and everything in it moves together.
+		// Measured at the same moment: the toast is sliding in.
 		const offsets = () =>
 			toast.evaluate((el) => {
 				const middle = (e: Element) => {
@@ -388,7 +441,7 @@ test.describe("toasts", () => {
 		const toast = page.locator("[data-toast]").filter({ hasText: "Use your browser's developer tools" });
 		await expect(toast).toBeVisible();
 		await expect.poll(fades).toBe("1");
-		// Inside the dialog until it closes, then drawn anew over the page.
+		// Drawn inside the dialog until it closes, then anew over the page.
 		await page.keyboard.press("Escape");
 		await expect(log).toBeHidden();
 		await expect(toast).toBeVisible();
@@ -404,63 +457,20 @@ test.describe("toasts", () => {
 		await expect(toast).toBeVisible();
 		const bar = await box(page.getByRole("button", { name: "Close", exact: true }));
 		await expect.poll(async () => (await box(toast)).y).toBeGreaterThanOrEqual(bar.y + bar.height + 16);
-		// In customise mode they rise from the player instead, title bar or not.
+		// In customise mode they rise from the player instead.
 		await page.getByRole("link", { name: "Customise Overview" }).click();
 		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
 		await page.getByRole("button", { name: "Options for Top artists" }).click();
 		await page.getByRole("menuitem", { name: "Remove" }).click();
 		const removed = page.locator("[data-toast]").filter({ hasText: "Removed Top artists" });
 		await expect(removed).toBeVisible();
-		const player = await box(page.getByRole("region", { name: "Player" }));
+		const player = await box(playerBar(page));
 		await expect
 			.poll(async () => {
 				const t = await box(removed);
 				return Math.abs(player.y - (t.y + t.height) - 16);
 			})
 			.toBeLessThanOrEqual(2);
-	});
-});
-
-test.describe("signing in", () => {
-	test("the sign-in hint's Dismiss button sits in its corner", async ({ page }) => {
-		await page.addInitScript((clientId) => {
-			if (sessionStorage.getItem("seeded")) return;
-			sessionStorage.setItem("seeded", "1");
-			localStorage.setItem("ss.settings", JSON.stringify({ state: { clientId, motion: "reduced" }, version: 2 }));
-			localStorage.setItem(
-				"ss.auth.pending",
-				JSON.stringify({
-					verifier: "v".repeat(64),
-					state: "s1",
-					redirectUri: `${location.origin}/callback`,
-					createdAt: Date.now(),
-				}),
-			);
-		}, CLIENT_ID);
-		await page.goto("/");
-		const hint = page.getByRole("status").filter({ hasText: "Sign-in didn't finish" });
-		await expect(hint).toBeVisible();
-		const [h, d] = await Promise.all([box(hint), box(hint.getByRole("button", { name: "Dismiss" }))]);
-		expect(h.x + h.width - (d.x + d.width)).toBeLessThanOrEqual(12);
-		expect(d.y - h.y).toBeLessThanOrEqual(12);
-	});
-
-	test("desktop: the wait takes the focus from Connect Spotify and shows Cancel", async ({ page }) => {
-		await fakeDesktop(page);
-		await page.addInitScript((clientId) => {
-			if (sessionStorage.getItem("seeded")) return;
-			sessionStorage.setItem("seeded", "1");
-			localStorage.setItem("ss.settings", JSON.stringify({ state: { clientId, motion: "reduced" }, version: 2 }));
-		}, CLIENT_ID);
-		await page.goto("/");
-		await page.getByRole("button", { name: "Connect Spotify" }).focus();
-		await page.keyboard.press("Enter");
-		const waiting = page.getByRole("status").filter({ hasText: "Finish signing in" });
-		await expect(waiting).toBeFocused();
-		await expect(waiting.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
-		// The next Tab goes on from there, not from the top of the page.
-		await page.keyboard.press("Tab");
-		await expect(waiting.getByRole("button", { name: "Wrong Client ID?" })).toBeFocused();
 	});
 });
 
@@ -476,7 +486,6 @@ test.describe("desktop title bar", () => {
 			await page.keyboard.press("Shift+Tab");
 			await page.keyboard.press("Tab");
 			await expect(button).toBeFocused();
-			// The ring's outer edge, from the button's box, its offset and its width.
 			const ring = await button.evaluate((el) => {
 				const r = el.getBoundingClientRect();
 				const cs = getComputedStyle(el);
