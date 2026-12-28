@@ -1,35 +1,28 @@
 //! The material Windows draws behind the see-through window: Mica, Acrylic or none
-//! (`window_set_material`), kept drawn while another window is the active one.
+//! (`window_set_material`). It does nothing on macOS and Linux.
 //!
-//! - **Inactive windows.** Mica and Acrylic are DWM system backdrops (`DWMWA_SYSTEMBACKDROP_TYPE`
-//!   on Windows 11 22H2 and later). DWM draws them only while the window's frame is drawn active
-//!   and paints a flat, dark colour otherwise, so clicking another app or another monitor would
-//!   turn the window into a dark slab. While a material is on, a window subclass passes the real
-//!   deactivation on (tao's focus events and `is_focused` stay true) and then has the frame drawn
-//!   active again, which is what DWM keys the backdrop on. The one visible cost: the thin window
-//!   border and shadow keep their active look. The UI never switches materials on focus.
-//! - **Switching.** Each material's mechanism is removed before another is applied, in the same
-//!   main-thread task. window-vibrancy uses a different one per Windows build (an accent policy
-//!   for Acrylic on Windows 10, an undocumented attribute for Mica on 21H2), and Tauri's
-//!   `set_effects` doesn't remove one before applying the next, so effects would stack (a
-//!   blur-behind accent under Acrylic is dark, and flickers whenever windows move).
-//! - **Re-asserting.** After the events where Windows might drop a backdrop (focus back, a move or
-//!   resize settling, full screen left, restore), the UI asks again with `reassert`: the backdrop
-//!   Windows reports is compared with the one wanted and applied again only if they differ, and the
-//!   frame is drawn active again if the window isn't. Nothing changes on screen when all is well.
-//!
-//! On macOS and Linux the command does nothing (the UI hides the setting there).
+//! - **Inactive windows.** Windows draws these materials flat and dark while the window's frame is
+//!   inactive. A window subclass passes the deactivation on to tao, so focus events stay true, and
+//!   then has the frame drawn active again. The window's border and shadow keep their active look.
+//! - **Switching.** window-vibrancy uses a different mechanism for each material and Windows build,
+//!   and two of them stack (dark, and flickering while windows move), so the previous material is
+//!   always removed before the next is applied.
+//! - **Reasserting.** Windows can drop a material when a window moves, is restored or leaves full
+//!   screen. The UI then asks again with `reassert`, which applies it only if Windows reports
+//!   another one.
 
 use std::sync::Mutex;
 
 use serde::Deserialize;
 use tauri::{Runtime, State, WebviewWindow};
 
+use crate::lock::lock;
+
 /// The material behind the window, as the UI names it (`DesktopEffect` in `app/lib/platform.ts`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Material {
-    /// "Clear": nothing behind the see-through page but the desktop itself.
+    /// Nothing between the see-through page and the desktop.
     #[serde(rename = "none")]
     Clear,
     Acrylic,
@@ -41,7 +34,7 @@ pub enum Material {
 pub enum Remove {
     Nothing,
     Only(Material),
-    /// What was applied is unknown (the first request): remove every mechanism.
+    /// What was applied is unknown (the first request).
     All,
 }
 
@@ -50,15 +43,14 @@ pub enum Remove {
 pub struct Plan {
     pub wanted: Material,
     pub remove: Remove,
-    /// Apply `wanted` (it isn't there yet).
     pub apply: bool,
-    /// Compare what Windows draws with `wanted` and apply it again only if they differ.
+    /// Apply `wanted` again if Windows reports another material.
     pub verify: bool,
-    /// Keep the frame drawn active while the window isn't, so the material stays drawn.
+    /// Keep the frame drawn active while the window isn't.
     pub keep_active: bool,
 }
 
-/// The steps for a request: `applied` is what the last request set (None before the first).
+/// The steps for a request, given what the last one set (None before the first).
 pub fn plan(applied: Option<Material>, wanted: Material, reassert: bool) -> Plan {
     let has_material = wanted != Material::Clear;
     let (remove, apply, verify) = match applied {
@@ -82,7 +74,7 @@ pub struct MaterialState {
     applied: Mutex<Option<Material>>,
 }
 
-/// Set the window's material, or (`reassert`) make sure the one set is still drawn.
+/// Set the window's material or, with `reassert`, make sure the one set is still drawn.
 #[tauri::command]
 pub fn window_set_material<R: Runtime>(
     window: WebviewWindow<R>,
@@ -91,8 +83,7 @@ pub fn window_set_material<R: Runtime>(
     reassert: bool,
 ) -> Result<(), String> {
     let plan = {
-        // A panic elsewhere can't leave this in a state worth refusing over.
-        let mut applied = state.applied.lock().unwrap_or_else(|e| e.into_inner());
+        let mut applied = lock(&state.applied);
         let plan = plan(*applied, material, reassert);
         *applied = Some(material);
         plan
@@ -107,7 +98,7 @@ fn carry_out<R: Runtime>(_window: &WebviewWindow<R>, _plan: Plan) -> Result<(), 
 
 #[cfg(windows)]
 fn carry_out<R: Runtime>(window: &WebviewWindow<R>, plan: Plan) -> Result<(), String> {
-    // Window calls and the subclass belong to the thread that owns the window.
+    // The window calls and the subclass belong to the thread that owns the window.
     let target = window.clone();
     window
         .run_on_main_thread(move || native::carry_out(&target, plan))
@@ -132,7 +123,7 @@ mod native {
 
     use super::{Material, Plan, Remove};
 
-    /// A material is on: keep the frame drawn active while the window isn't.
+    /// See `Plan::keep_active`. The app has one window.
     static KEEP_ACTIVE: AtomicBool = AtomicBool::new(false);
     /// Identifies this subclass on the window ("Stat").
     const SUBCLASS_ID: usize = 0x5374_6174;
@@ -146,7 +137,6 @@ mod native {
             Remove::Nothing => {}
             Remove::Only(material) => remove(window, material),
             Remove::All => {
-                // The accent policy too: nothing should be stacked under the new material.
                 let _ = window_vibrancy::clear_blur(window);
                 remove(window, Material::Acrylic);
                 remove(window, Material::Mica);
@@ -159,7 +149,7 @@ mod native {
     }
 
     fn apply<R: Runtime>(window: &WebviewWindow<R>, material: Material) {
-        // Unsupported on this Windows version: the page stays see-through without a material.
+        // Fails on Windows versions without the material, which leaves the page see-through.
         let _ = match material {
             Material::Clear => Ok(()),
             Material::Acrylic => window_vibrancy::apply_acrylic(window, None),
@@ -175,8 +165,8 @@ mod native {
         };
     }
 
-    /// Whether DWM reports the wanted backdrop. False when it can't say (builds before 22H2,
-    /// which use other mechanisms), so the material is applied again: doing so is harmless.
+    /// Whether DWM reports the wanted backdrop. False when it can't say (builds before 22H2), since
+    /// applying a material again is harmless.
     fn drawn(hwnd: HWND, material: Material) -> bool {
         let expected = match material {
             Material::Clear => return true,
@@ -201,8 +191,7 @@ mod native {
         unsafe { GetForegroundWindow() == hwnd }
     }
 
-    /// Turn keeping the frame drawn active on or off, and draw the frame as it should look now
-    /// if the window isn't the active one.
+    /// Turn this on or off, and draw an inactive window's frame accordingly.
     fn keep_active(hwnd: HWND, on: bool) {
         // SAFETY: called on the window's own thread (run_on_main_thread). Installing the same
         // procedure with the same id again only updates its data, so this is idempotent.
@@ -214,8 +203,8 @@ mod native {
         }
     }
 
-    /// The message tao sends a window to apply a theme. Its handler redraws the frame inactive
-    /// when the window isn't active (tao's dark_mode.rs), bypassing this subclass.
+    /// The message tao sends a window to apply a theme. Its handler (tao's dark_mode.rs) redraws an
+    /// inactive window's frame inactive, bypassing this subclass.
     fn tao_theme_message() -> u32 {
         static ID: OnceLock<u32> = OnceLock::new();
         // SAFETY: a NUL-terminated ASCII string; the same name always gives the same id.
@@ -232,10 +221,9 @@ mod native {
     ) -> LRESULT {
         let keep = KEEP_ACTIVE.load(Ordering::SeqCst);
         if msg == WM_NCACTIVATE && wparam == 0 && keep {
-            // tao handles the real deactivation (focus events, is_focused)...
+            // tao handles the deactivation, then the frame is drawn active again. The answer, TRUE,
+            // lets the deactivation proceed.
             DefSubclassProc(hwnd, msg, wparam, lparam);
-            // ...and the frame is drawn active again, which keeps DWM drawing the backdrop.
-            // Returning TRUE lets the deactivation proceed.
             return DefWindowProcW(hwnd, WM_NCACTIVATE, 1, 0);
         }
         if msg == WM_NCDESTROY {
@@ -282,13 +270,11 @@ mod tests {
             }
         );
         assert_eq!(plan(Some(Mica), Acrylic, false).remove, Remove::Only(Mica));
-        // Turning the material off removes it and stops keeping the frame active.
         let off = plan(Some(Acrylic), Clear, false);
         assert_eq!(
             (off.remove, off.apply, off.keep_active),
             (Remove::Only(Acrylic), false, false)
         );
-        // From Clear there is nothing to remove.
         let on = plan(Some(Clear), Mica, false);
         assert_eq!(
             (on.remove, on.apply, on.keep_active),
