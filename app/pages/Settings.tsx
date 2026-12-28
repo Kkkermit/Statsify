@@ -5,6 +5,7 @@ import { ColourSettings } from "../components/settings/ColourSettings";
 import { LayoutSettings } from "../components/settings/LayoutSettings";
 import { SettingRow, SettingsGroup, SliderSetting } from "../components/settings/SettingsLayout";
 import { ThemePicker } from "../components/settings/ThemePicker";
+import { useLinkedSetting } from "../components/settings/useLinkedSetting";
 import { Segmented, Slider, Switch } from "../components/ui/Controls";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
@@ -21,6 +22,7 @@ function lyricsTimingLabel(ms: number): string {
 
 export default function Settings() {
 	const s = useSettings();
+	useLinkedSetting();
 
 	return (
 		<Page title="Settings">
