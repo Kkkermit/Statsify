@@ -32,16 +32,18 @@ export function useDailyNow(): number {
 /**
  * Closes a dialog once the app has moved to another address, by a link in it or Back. Not on the
  * link's click: the link would be gone before the router handled it, and the browser would load
- * the whole app again.
+ * the whole app again. A page still on its way as the dialog opened is no such move.
  */
 export function useClosesOnMove(open: boolean, close: () => void): void {
-	const { key } = useLocation();
 	// Every move has a new key, even one to the same page.
-	const openedAt = useRef(key);
+	const { key } = useLocation();
+	const openedAt = useRef<string | null>(null);
 	const closes = useEffectEvent(close);
 	useEffect(() => {
-		if (open && openedAt.current !== key) closes();
-		openedAt.current = key;
+		if (!open) openedAt.current = null;
+		// The browser's history is ahead of the page on show while the next page's code downloads.
+		else if (openedAt.current === null) openedAt.current = (window.history.state as { key?: string } | null)?.key ?? key;
+		else if (openedAt.current !== key) closes();
 	}, [open, key]);
 }
 
