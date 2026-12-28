@@ -50,7 +50,7 @@ function Swatch({ color }: { color: string | null }) {
 	return (
 		<span
 			aria-hidden
-			className={cn("size-3 shrink-0 rounded-[3px]", color ? null : EMPTY_CELL)}
+			className={cn("size-3 shrink-0 rounded-[3px] forced-color-adjust-none", color ? null : EMPTY_CELL)}
 			style={color ? { background: color } : undefined}
 		/>
 	);
@@ -190,7 +190,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 										data-cell={`${r}-${c}`}
 										onPointerEnter={() => setActive({ r, c })}
 										className={cn(
-											"aspect-square rounded-[4px] transition-transform duration-150",
+											"aspect-square rounded-[4px] forced-color-adjust-none transition-transform duration-150",
 											st < 0 && EMPTY_CELL,
 											on && "z-10 scale-[1.18] ring-2 ring-fg",
 										)}
@@ -487,7 +487,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 										data-day={d}
 										onClick={() => openDay(d)}
 										className={cn(
-											"aspect-square w-full rounded-[3px] transition-transform duration-150 hover:z-10 hover:scale-[1.25]",
+											"aspect-square w-full rounded-[3px] forced-color-adjust-none transition-transform duration-150 hover:z-10 hover:scale-[1.25]",
 											level < 0 && EMPTY_CELL,
 											d === today && "ring-1 ring-fg/70",
 											focus === d && "z-10 scale-[1.25] ring-2 ring-fg",

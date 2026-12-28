@@ -933,8 +933,7 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   A control that removes itself (Reset sidebar, Reset tabs, Restore default) moves focus to what
   follows it (the group's label, the page's `h1`) and announces what it did. In a `short:` window
   the bar scrolls with the page rather than sticking, and the scroll padding applies only while it
-  sticks. Windows contrast themes (`forced-colors`) keep switches' on/off and the New releases dot
-  visible (`styles/index.css`).
+  sticks.
 - **The start page** (`useStart`, `setStart`, `sanitizeStart` in `settings/start.ts`): a page from
   `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu and in
   the ⋯ menu of a playlist's, album's or artist's header (`ItemMenu` in
@@ -1248,6 +1247,10 @@ The code works around these; don't "fix" code that looks odd without checking th
   `border-line`, `text-accent-text`, `bg-accent text-accent-ink`, ...). **Never hard-code colours**
   in components; add or reuse a token in `styles/index.css` (and, for accent-derived colours,
   `settings/accent.ts`) so every theme and accent keeps its contrast.
+- **Windows contrast themes** (`forced-colors`) paint every background in the page's colour. At the
+  end of `styles/index.css` the tokens become the contrast theme's own colours, and the fills that say
+  something (`bg-accent`, `bg-fg`, `bg-chart`, sliders, switches...) are kept. A colour set any other
+  way that means something (a heatmap's cells, a swatch) needs `forced-color-adjust-none`.
 - Shared component classes live in `styles/index.css` (`card`, `chrome`, `eyebrow`, `num`,
   `skeleton`, ...); `cn()` joins class names (clsx) but **doesn't merge Tailwind classes**: of two
   classes for the same property (`h-11` from a size, `h-12` passed in), the one the stylesheet

@@ -1,11 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
 	box,
 	cssVar,
 	customiseBar,
 	EVERY_WIDGET,
+	fullScreenPlayer,
 	lastWidget,
 	noSeriousA11y,
+	openFullScreenPlayer,
 	paintCanvas,
 	playerBar,
 	playlistCard,
@@ -21,7 +23,7 @@ import {
 	widget,
 } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { contrastOf } from "./pixels";
+import { colourAt, contrastOf } from "./pixels";
 import { flatCover } from "./respond";
 
 /**
@@ -649,4 +651,48 @@ test.describe("Windows contrast themes", () => {
 		expect(colours.dot).not.toBe(colours.behind);
 		expect(colours.dot).not.toBe("rgba(0, 0, 0, 0)");
 	});
+
+	for (const colorScheme of ["dark", "light"] as const)
+		test(`${colorScheme}: what is chosen, sliders, charts and heatmaps stand out from the page`, async ({ page }) => {
+			await page.emulateMedia({ forcedColors: "active", colorScheme });
+			await seedDemo(page, { motion: "reduced" });
+			await visit(page, "/insights");
+			await settled(page);
+			const main = page.getByRole("main");
+			const canvas = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+			const fill = (part: Locator) => part.evaluate((el) => getComputedStyle(el).backgroundColor);
+			const standsOut = (what: string, part: Locator, least = 3) =>
+				expect.poll(async () => contrastOf(page, await fill(part), canvas), what).toBeGreaterThanOrEqual(least);
+
+			const tabs = main.getByRole("radiogroup").first();
+			await standsOut("the tab chosen", tabs.getByRole("radio", { checked: true }));
+			await standsOut("where the sidebar says you are", page.locator('nav [aria-current="page"] .bg-accent').first());
+			await standsOut("Play", playerBar(page).getByRole("button", { name: /^(Play|Pause)$/ }));
+			const busiest = main.locator("[data-cell]").and(page.locator('[style*="--heat-5"]')).first();
+			await standsOut("the busiest hour", busiest);
+			await standsOut("the quietest hour", main.locator('[data-cell][style*="--heat-1"]').first(), 1.3);
+
+			// A slider's track isn't a style to read: its pixels, in the played part, the rest and just above.
+			const seek = await box(playerBar(page).getByRole("slider", { name: "Seek" }));
+			const lightness = async (share: number, dy = -2) => {
+				const [r, g, b] = await colourAt(page, seek.x + seek.width * share, seek.y + seek.height / 2 + dy);
+				return Math.abs(r + g + b - (colorScheme === "dark" ? 0 : 765)) / 765;
+			};
+			const [played, rest, above] = [await lightness(0.05), await lightness(0.9), await lightness(0.9, -12)];
+			expect(above).toBe(0);
+			expect(rest, "the seek bar").toBeGreaterThan(0.1);
+			expect(played, "how far it is").toBeGreaterThan(rest * 1.8);
+
+			await visit(page, "/top/genres");
+			await settled(page);
+			await standsOut("a bar", main.locator("ol .bg-chart").first());
+			await standsOut("a column", main.locator('[role="img"] .bg-chart').first());
+			await visit(page, "/settings");
+			await expect(main.getByRole("radio", { name: "Blue" })).toBeVisible();
+			expect(await fill(main.getByRole("radio", { name: "Blue" }).locator("span"))).toBe("rgb(77, 171, 247)");
+
+			// No album colours behind the full-screen player's text and controls.
+			await openFullScreenPlayer(page);
+			await expect(fullScreenPlayer(page).locator("[data-palette]")).toBeHidden();
+		});
 });

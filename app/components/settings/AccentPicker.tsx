@@ -33,7 +33,7 @@ export function AccentPicker() {
 		>
 			{shown !== chosen && theme !== "contrast" ? (
 				<p className="mt-2 flex items-center gap-2 text-xs text-muted">
-					<span aria-hidden className="size-3 rounded-full" style={{ background: shown }} />
+					<span aria-hidden className="size-3 rounded-full forced-color-adjust-none" style={{ background: shown }} />
 					Shown a little {theme === "light" ? "darker" : "lighter"} on this theme so it stays easy to see.
 				</p>
 			) : null}
