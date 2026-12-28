@@ -9,6 +9,7 @@ import {
 	playerBar,
 	playlistCard,
 	seedDemo,
+	toastSaying,
 	trackErrors,
 } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
@@ -221,6 +222,26 @@ test.describe("folders and pins", () => {
 		await expect(tile).toHaveText(/Road trips\s*2$/);
 		await tile.click();
 		await expect(page.getByText("2 playlists", { exact: true })).toBeVisible();
+	});
+
+	test("a folder shows a playlist that isn't in your library, and lets go of it", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await page.goto("/playlist/playlist1");
+		await page.getByRole("button", { name: "Add to folder" }).click();
+		await page.getByRole("dialog").getByRole("textbox", { name: "Folder name" }).fill("Road trips");
+		await page.keyboard.press("Enter");
+		await expect(toastSaying(page, "Added to Road trips")).toBeVisible();
+		log.deletePlaylist("playlist1");
+		await page.goto("/library");
+		const tile = page.getByRole("region", { name: "Folders" }).getByRole("link", { name: /Road trips/ });
+		await expect(playlistCard(page, "Playlist 1")).toBeVisible();
+		await expect(playlistCard(page, "Playlist 2")).toHaveCount(0);
+		await expect(tile).toHaveText(/Road trips\s*1$/);
+		await tile.click();
+		await expect(page.getByText("1 playlist", { exact: true })).toBeVisible();
+		await expect(playlistCard(page, "Playlist 2")).toContainText("Not in your library");
+		await fromCardMenu(page, "Playlist 2", "Remove from Road trips");
+		await expect(page.getByRole("heading", { name: "This folder is empty" })).toBeVisible();
 	});
 
 	test("pinning a playlist on a laptop-height window brings the pin into view", async ({ page }) => {

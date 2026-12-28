@@ -19,7 +19,7 @@ import { useDebounced } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { compareNames, matchesText, matchesTrack } from "../lib/search";
 import { shuffled } from "../lib/shuffle";
-import { useShelf, type Folder } from "../library/shelf";
+import { useShelf, type Folder, type PlaylistLabel } from "../library/shelf";
 import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
 import { usePinToggle } from "../library/usePinToggle";
 import { usePlayer } from "../player/store";
@@ -81,10 +81,33 @@ export default function Library() {
 	);
 }
 
-/** Each tile counts the playlists still in your library, as the folder itself does, not those since deleted in Spotify. */
+/** What a folder shows: one from Search needn't be in the library, one deleted in Spotify no longer is. Neither can be shown without its name. */
+const inFolder = (folder: Folder, library: Playlist[], labels: Record<string, PlaylistLabel>): Playlist[] => {
+	const byId = new Map(library.map((p) => [p.id, p]));
+	return folder.playlists.flatMap((id) => {
+		const label = labels[id];
+		return (
+			byId.get(id) ??
+			(label
+				? {
+						id,
+						name: label.name,
+						description: "",
+						images: label.image ? [{ url: label.image, width: null, height: null }] : [],
+						owner: { id: "", name: "Not in your library" },
+						public: null,
+						collaborative: false,
+						trackCount: null,
+						uri: `spotify:playlist:${id}`,
+						snapshotId: null,
+					}
+				: [])
+		);
+	});
+};
+
 function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: Playlist[]; onNew: () => void }) {
 	const shelf = useShelf();
-	const ids = useMemo(() => new Set(library.map((p) => p.id)), [library]);
 	return (
 		<section aria-label="Folders" className="mb-6">
 			<ul className="flex flex-wrap gap-2">
@@ -96,7 +119,7 @@ function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: 
 						>
 							<FolderIcon aria-hidden className="size-4 text-accent-text" />
 							<span className="max-w-48 truncate">{f.name}</span>
-							<span className="text-xs font-medium text-subtle tabular-nums">{f.playlists.filter((id) => ids.has(id)).length}</span>
+							<span className="text-xs font-medium text-subtle tabular-nums">{inFolder(f, library, shelf.labels).length}</span>
 							{shelf.isPinned({ kind: "folder", id: f.id }) ? <Pin aria-label="Pinned" className="size-3.5 text-muted" /> : null}
 						</Link>
 					</li>
@@ -171,34 +194,31 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- rememberLabels is rebuilt each render; the account is what matters
 	}, [data, shelf.account]);
 
+	const all = useMemo(() => (folder ? inFolder(folder, data ?? [], shelf.labels) : (data ?? [])), [data, folder, shelf.labels]);
 	const list = useMemo(() => {
-		let items = (data ?? []).map((p, i) => ({ p, i }));
-		if (folder) {
-			const order = new Map(folder.playlists.map((id, i) => [id, i]));
-			items = items.filter(({ p }) => order.has(p.id)).sort((a, b) => (order.get(a.p.id) ?? 0) - (order.get(b.p.id) ?? 0));
-		}
-		if (owner !== "all" && me) items = items.filter(({ p }) => (owner === "mine" ? p.owner.id === me.id : p.owner.id !== me.id));
-		if (query) items = items.filter(({ p }) => matchesText(query, p.name, p.description, p.owner.name));
-		if (sort === "name") items.sort((a, b) => compareNames(a.p.name, b.p.name));
-		else if (sort === "size") items.sort((a, b) => (b.p.trackCount ?? 0) - (a.p.trackCount ?? 0));
-		return items.map(({ p }) => p);
-	}, [data, query, sort, owner, me, folder]);
+		let items = [...all];
+		if (owner !== "all" && me) items = items.filter((p) => p.owner.id && (owner === "mine") === (p.owner.id === me.id));
+		if (query) items = items.filter((p) => matchesText(query, p.name, p.description, p.owner.name));
+		if (sort === "name") items.sort((a, b) => compareNames(a.name, b.name));
+		else if (sort === "size") items.sort((a, b) => (b.trackCount ?? 0) - (a.trackCount ?? 0));
+		return items;
+	}, [all, query, sort, owner, me]);
 
 	if (isPending) return <CardViewSkeleton options={cards} />;
 	if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
-	if (!data?.length) return <EmptyState icon={<ListMusic />} title="No playlists yet">Create or follow playlists in Spotify and they'll show up here.</EmptyState>;
-	const inFolder = folder ? data.filter((p) => folder.playlists.includes(p.id)).length : 0;
+	const none = <EmptyState icon={<ListMusic />} title="No playlists yet">Create or follow playlists in Spotify and they'll show up here.</EmptyState>;
+	if (!data.length && !shelf.folders.length) return none;
 
 	return (
 		<>
 			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
 			{folder ? (
-				<FolderHeader folder={folder} count={inFolder} onRename={() => setNaming("rename")} onDelete={() => setDeleting(true)} />
+				<FolderHeader folder={folder} count={all.length} onRename={() => setNaming("rename")} onDelete={() => setDeleting(true)} />
 			) : (
 				<FolderTiles folders={shelf.folders} library={data} onNew={() => setNaming("new")} />
 			)}
 			<div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={folder ? `Search ${pluralize(inFolder, "playlist")} in ${folder.name}` : `Search ${pluralize(data.length, "playlist")}`} />
+				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={`Search ${pluralize(all.length, "playlist")}${folder ? ` in ${folder.name}` : ""}`} />
 				<div className="flex flex-wrap gap-2">
 					<Segmented size="sm" label="Owner" value={owner} onChange={onOwner} options={[{ value: "all", label: "All" }, { value: "mine", label: "By you" }, { value: "others", label: "Followed" }]} />
 					<Segmented size="sm" label="Sort playlists" value={sort} onChange={onSort} options={[{ value: "recent", label: folder ? "Added" : "Recent" }, { value: "name", label: "A–Z" }, { value: "size", label: "Size" }]} />
@@ -232,15 +252,17 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 						/>
 					))}
 				</CardView>
-			) : folder && !inFolder ? (
+			) : folder && !all.length ? (
 				<EmptyState icon={<FolderIcon />} title="This folder is empty">
 					Open a playlist's ⋯ menu and choose Add to folder.
 				</EmptyState>
+			) : !all.length ? (
+				none
 			) : (
 				<EmptyState icon={<Search />} title="No matching playlists">Try a different search or filter.</EmptyState>
 			)}
 			<AddToFolderDialog playlist={addTo} open={adding} onClose={() => setAdding(false)} />
-			<FolderNameDialog open={naming !== null} folder={naming === "rename" ? folder : undefined} onClose={() => setNaming(null)} />
+			<FolderNameDialog open={naming === "new" || (naming === "rename" && Boolean(folder))} folder={naming === "rename" ? folder : undefined} onClose={() => setNaming(null)} />
 			{folder ? (
 				<Dialog open={deleting} onClose={() => setDeleting(false)} title={`Delete ${folder.name}?`} description="The folder goes; its playlists stay in your library and in Spotify.">
 					<DialogActions>
