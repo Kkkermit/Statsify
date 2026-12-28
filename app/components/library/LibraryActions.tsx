@@ -5,10 +5,7 @@ import { useLiked } from "../../library/liked";
 import type { Track } from "../../spotify/types";
 import { Button } from "../ui/Button";
 
-/**
- * The heart: whether the song is in Liked Songs, and a click to change that. A toggle, so its name
- * stays "Like" and `aria-pressed` says whether it is on. Nothing for episodes or local files.
- */
+/** Whether the song is in Liked Songs, and a click to change that. Nothing for episodes and local files. */
 export function LikeButton({
 	track,
 	size = "sm",
@@ -25,8 +22,7 @@ export function LikeButton({
 			type="button"
 			aria-label="Like"
 			aria-pressed={liked === true}
-			// While Spotify is asked whether the song is liked. A press meanwhile saves it, which is
-			// harmless if it already was.
+			// Spotify is being asked. A press meanwhile likes the song, which is harmless if it already was.
 			aria-busy={checking || undefined}
 			data-tip={liked ? "In your Liked Songs" : "Save to Liked Songs"}
 			onClick={toggle}
@@ -42,7 +38,6 @@ export function LikeButton({
 	);
 }
 
-/** Opens the "Add to playlist" dialog for the song. */
 export function AddToPlaylistButton({ track }: { track: Track }) {
 	if (!canAddToPlaylist(track)) return null;
 	return (

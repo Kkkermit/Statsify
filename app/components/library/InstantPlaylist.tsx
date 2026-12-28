@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { create } from "zustand";
 import { errorMessage } from "../../lib/errors";
+import { pluralize } from "../../lib/format";
 import { toast } from "../../lib/notify";
 import { usePlayer } from "../../player/store";
 import { currentSession, PLAYLIST_SCOPE } from "../../spotify/auth";
@@ -13,16 +14,12 @@ import { Button } from "../ui/Button";
 import { songLinks } from "./songLinks";
 
 /**
- * Lists saved, or being saved, since Statsify opened: a save outlives the page that started it, and
- * pressing Save again, there or on coming back, mustn't make the same playlist twice unasked.
+ * Outlives the page that started a save, so that pressing Save again on coming back doesn't make the same playlist
+ * twice unasked.
  */
 const useSaves = create<Record<string, "saving" | "saved" | undefined>>(() => ({}));
 
-/**
- * Save songs (as links, at most 100) as a private playlist in your Spotify account, called
- * `playlistName`. `title` names the list to screen readers; `short` says only Save, where there's
- * little room.
- */
+/** Saves at most 100 songs, as links, as a private playlist. `title` is for screen readers; `short`: the button says only Save. */
 export function SaveToSpotify({ title, playlistName, description, tracks, short = false }: { title: string; playlistName: string; description: string; tracks: string[]; short?: boolean }) {
 	const navigate = useNavigate();
 	const key = `${currentSession()}\n${playlistName}\n${tracks.join(" ")}`;
@@ -41,8 +38,7 @@ export function SaveToSpotify({ title, playlistName, description, tracks, short 
 		if (!ensureScopes([PLAYLIST_SCOPE], "playlists")) return;
 		useSaves.setState({ [key]: "saving" });
 		let created: { id: string; name: string } | null = null;
-		// The songs come from this session's history: if another account signs in meanwhile (in
-		// another tab), stop rather than make the playlist in that account.
+		// The songs come from this session's history: another account signed in meanwhile must not get the playlist.
 		const session = currentSession();
 		const stale = () => currentSession() !== session;
 		try {
@@ -54,7 +50,7 @@ export function SaveToSpotify({ title, playlistName, description, tracks, short 
 			if (stale()) return;
 			useSaves.setState({ [key]: "saved" });
 			const { id, name } = created;
-			toast(`Saved “${name}” to your Spotify`, { tone: "success", description: `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}, private`, action: { label: "Open", run: () => navigate(`/playlist/${id}`) } });
+			toast(`Saved “${name}” to your Spotify`, { tone: "success", description: `${pluralize(tracks.length, "song")}, private`, action: { label: "Open", run: () => navigate(`/playlist/${id}`) } });
 		} catch (err) {
 			if (stale()) return;
 			if (isMissingScope(err)) askConsent("playlists");
@@ -79,7 +75,7 @@ export function SaveToSpotify({ title, playlistName, description, tracks, short 
 			variant="ghost"
 			icon={<ListPlus aria-hidden className="size-4" />}
 			disabled={tracks.length === 0}
-			// Not `disabled` while saving: that would throw keyboard focus off the button.
+			// Not `disabled` while saving, which would take focus off the button.
 			aria-disabled={saving || undefined}
 			aria-busy={saving || undefined}
 			className="aria-disabled:cursor-wait aria-disabled:opacity-50"
@@ -94,11 +90,7 @@ export function SaveToSpotify({ title, playlistName, description, tracks, short 
 	);
 }
 
-/**
- * Turn a list from your stats into music: play it now, or save it as a private playlist in your
- * Spotify account. `title` names the list in buttons and messages; `playlistName` is what the
- * saved playlist is called.
- */
+/** A list from the stats, to play or to save as a playlist. `title` names it in buttons and messages. */
 export function InstantPlaylist({ title, playlistName, uris }: { title: string; playlistName: string; uris: (string | null)[] }) {
 	const playUris = usePlayer((s) => s.playUris);
 	const tracks = useMemo(() => songLinks(uris), [uris]);
@@ -111,7 +103,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 				variant="outline"
 				icon={<Play aria-hidden className="size-3.5 fill-current" />}
 				disabled={none}
-				data-tip={none ? "None of these songs can be played (no Spotify link)" : `Play ${tracks.length} ${tracks.length === 1 ? "song" : "songs"} now`}
+				data-tip={none ? "None of these songs can be played (no Spotify link)" : `Play ${pluralize(tracks.length, "song")} now`}
 				onClick={() => void playUris(tracks, title.toLowerCase())}
 			>
 				Play<span className="sr-only"> {title.toLowerCase()}</span>
