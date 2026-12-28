@@ -21,6 +21,7 @@ import { openExternal } from "../lib/platform";
 import { usePreview } from "../player/preview";
 import { openQueueWindow, useQueueBeside } from "../player/queueView";
 import { usePlayer } from "../player/store";
+import { unnamed } from "../player/unnamed";
 import { useTopTracks } from "../spotify/queries";
 import type { Track } from "../spotify/types";
 import { openImmersive } from "../visuals/fullscreen";
@@ -64,6 +65,7 @@ export default function NowPlaying() {
 	const device = usePlayer((s) => s.state?.device);
 	const loaded = usePlayer((s) => s.loaded);
 	const failure = usePlayer((s) => s.error);
+	const mystery = usePlayer((s) => unnamed(s.state));
 	const refresh = usePlayer((s) => s.refresh);
 	const playTracks = usePlayer((s) => s.playTracks);
 	const top = useTopTracks("short_term");
@@ -102,10 +104,10 @@ export default function NowPlaying() {
 				</h1>
 				<EmptyState
 					icon={<Disc3 />}
-					title="Nothing is playing"
+					title={mystery?.title ?? "Nothing is playing"}
 					action={
 						<div className="flex flex-wrap justify-center gap-3">
-							{topTracks?.length ? (
+							{topTracks?.length && !mystery ? (
 								<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(topTracks)}>
 									Play your top tracks
 								</Button>
@@ -116,7 +118,7 @@ export default function NowPlaying() {
 						</div>
 					}
 				>
-					Start music here or on any device signed in to your Spotify account.
+					{mystery?.detail ?? "Start music here or on any device signed in to your Spotify account."}
 				</EmptyState>
 				<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 			</Page>
@@ -153,7 +155,7 @@ export default function NowPlaying() {
 				<section aria-label="Now playing" className="flex flex-col items-center text-center">
 					{/* Leaves room under it for the song's name and heart: at full size, a 768 px laptop screen hides them. */}
 					<div className="relative w-full max-w-[min(28rem,max(14rem,calc(100dvh-26rem)))]">
-						<div aria-hidden className="absolute -inset-x-4 -inset-y-10 -z-10 opacity-70 sm:-inset-10" style={{ background: "radial-gradient(closest-side, var(--accent-glow), transparent)" }} />
+						<div aria-hidden className="absolute -inset-x-4 -inset-y-10 -z-10 opacity-70 sm:-inset-x-6 lg:-inset-x-10" style={{ background: "radial-gradient(closest-side, var(--accent-glow), transparent)" }} />
 						<TiltCover className="rounded-2xl">
 							<Artwork key={track.id} images={track.album.images} size={448} priority alt={`${track.album.name} cover`} className="aspect-square w-full animate-pop rounded-2xl shadow-pop" />
 						</TiltCover>

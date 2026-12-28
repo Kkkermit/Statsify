@@ -7,6 +7,7 @@ import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { useLyrics, useShowWords } from "../../lyrics/useLyrics";
 import { usePollingBoost } from "../../player/polling";
 import { usePlayer } from "../../player/store";
+import { unnamed } from "../../player/unnamed";
 import { fullScreen, quietly } from "../../routes";
 import { useSettings } from "../../settings/store";
 import type { Track } from "../../spotify/types";
@@ -92,6 +93,7 @@ export default function Immersive() {
 	const track = usePlayer((s) => s.state?.item ?? null);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const loaded = usePlayer((s) => s.loaded);
+	const mystery = usePlayer((s) => unnamed(s.state));
 	const transparency = useSettings((s) => s.transparency);
 	// The player then sits on the window's glass, like the app, with no background of its own.
 	const seeThrough = useSeeThrough(transparency);
@@ -239,8 +241,8 @@ export default function Immersive() {
 					{loaded ? (
 						<div>
 							<Disc3 aria-hidden className="mx-auto size-12 text-accent-text" />
-							<h2 className="mt-4 text-2xl font-bold">Nothing is playing</h2>
-							<p className="mt-2 text-muted">Start a song and it shows up here.</p>
+							<h2 className="mt-4 text-2xl font-bold">{mystery?.title ?? "Nothing is playing"}</h2>
+							<p className="mt-2 text-muted">{mystery?.detail ?? "Start a song and it shows up here."}</p>
 						</div>
 					) : (
 						<Spinner label="Checking your player" />
@@ -256,7 +258,7 @@ export default function Immersive() {
 							size={640}
 							priority
 							alt={`${track.album.name} cover`}
-							className="aspect-square w-[min(72vw,44vh)] animate-pop sideways:w-[min(36vw,60vh)]! rounded-2xl shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:w-[min(40vw,64vh)] [[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
+							className="aspect-square w-[min(72vw,44vh,max(8rem,100dvh-23.5rem))] animate-pop sideways:w-[min(36vw,60vh)]! rounded-2xl shadow-[0_32px_90px_-24px_rgb(0_0_0/0.7)] md:w-[min(40vw,64vh)] [[data-scheme=light]_&]:shadow-[0_32px_90px_-24px_rgb(0_0_0/0.35)]"
 						/>
 					</TiltCover>
 					<div className="min-w-0 text-center md:text-left sideways:text-left">

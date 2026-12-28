@@ -112,15 +112,15 @@ function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: 
 		<section aria-label="Folders" className="mb-6">
 			<ul className="flex flex-wrap gap-2">
 				{folders.map((f) => (
-					<li key={f.id}>
+					<li key={f.id} className="max-w-full">
 						<Link
 							to={`/library?folder=${encodeURIComponent(f.id)}`}
 							className="flex h-11 items-center gap-2.5 rounded-xl border border-line bg-[var(--card)] px-3.5 text-sm font-semibold transition-colors hover:border-line-strong hover:bg-surface-2"
 						>
-							<FolderIcon aria-hidden className="size-4 text-accent-text" />
+							<FolderIcon aria-hidden className="size-4 shrink-0 text-accent-text" />
 							<span className="max-w-48 truncate">{f.name}</span>
 							<span className="text-xs font-medium text-subtle tabular-nums">{inFolder(f, library, shelf.labels).length}</span>
-							{shelf.isPinned({ kind: "folder", id: f.id }) ? <Pin aria-label="Pinned" className="size-3.5 text-muted" /> : null}
+							{shelf.isPinned({ kind: "folder", id: f.id }) ? <Pin aria-label="Pinned" className="size-3.5 shrink-0 text-muted" /> : null}
 						</Link>
 					</li>
 				))}
@@ -143,7 +143,7 @@ function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; c
 	const togglePin = usePinToggle();
 	const pinned = shelf.isPinned({ kind: "folder", id: folder.id });
 	return (
-		<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+		<div className="mb-6 flex flex-col gap-3 sm:@md:flex-row sm:@md:items-end sm:@md:justify-between">
 			<div className="min-w-0">
 				<Link to="/library" className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
 					<ChevronLeft aria-hidden className="size-4" /> All playlists
@@ -156,7 +156,7 @@ function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; c
 					{pluralize(count, "playlist")}
 				</p>
 			</div>
-			<div className="flex flex-wrap gap-2 sm:shrink-0">
+			<div className="flex flex-wrap gap-2 sm:@md:shrink-0">
 				<Button variant="outline" size="sm" icon={pinned ? <PinOff aria-hidden className="size-4" /> : <Pin aria-hidden className="size-4" />} onClick={() => togglePin({ kind: "folder", folder })}>
 					{pinned ? "Unpin" : "Pin to sidebar"}
 				</Button>
@@ -217,7 +217,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 			) : (
 				<FolderTiles folders={shelf.folders} library={data} onNew={() => setNaming("new")} />
 			)}
-			<div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+			<div className="mb-6 flex flex-col gap-3 lg:@md:flex-row lg:@md:items-center lg:@md:justify-between">
 				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={`Search ${pluralize(all.length, "playlist")}${folder ? ` in ${folder.name}` : ""}`} />
 				<div className="flex flex-wrap gap-2">
 					<Segmented size="sm" label="Owner" value={owner} onChange={onOwner} options={[{ value: "all", label: "All" }, { value: "mine", label: "By you" }, { value: "others", label: "Followed" }]} />
@@ -325,10 +325,10 @@ function Liked() {
 	return (
 		<>
 			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
-			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div className="mb-6 flex flex-col gap-3 sm:@md:flex-row sm:@md:items-center sm:@md:justify-between">
 				{/* Until every song has arrived, the search covers those that have, and Play and Shuffle wait. */}
 				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={data ? `Search ${pluralize(tracks.length, "liked song")}` : "Search liked songs"} />
-				<div className="flex gap-2">
+				<div className="flex flex-wrap gap-2">
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} disabled={!data} onClick={() => void playTracks(filtered)}>
 						Play
 					</Button>

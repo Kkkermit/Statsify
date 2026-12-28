@@ -210,6 +210,13 @@ test("a top artist's stats begin with the period they are top of", async ({ page
 	}
 });
 
+test("the last 30 days aren't compared with themselves when a clock weeks behind puts plays ahead of it", async ({ page }) => {
+	await open(page, "/", [play("2024-12-20T10:00:00Z", 60_000, "Before", "E", "W"), play("2025-02-20T10:00:00Z", 60_000, "Ahead", "F", "V")]);
+	const stats = page.getByRole("region", { name: "Key stats" });
+	await expect(stats).toHaveText(/Plays · 30 days\s*2/);
+	await expect(stats).not.toContainText("vs previous 30 days");
+});
+
 test("the last 30 days are the same whole days on the Overview, Insights and Streams", async ({ page }) => {
 	// From Thursday 12 December. The 30 days before them end at noon, as today does so far.
 	await open(page, "/", [

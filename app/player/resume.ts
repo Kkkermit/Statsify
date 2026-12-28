@@ -131,6 +131,7 @@ setResumeFallback((state) => {
 	if (!useSettings.getState().resumeSongs) return null;
 	const last = useResume.getState().last;
 	if (!last) return null;
+	if (state?.ad) return null;
 	if (!state?.item) return resumeRequest(last);
 	if (state.item.uri === last.uri && state.progressMs < 3_000 && unfinished(last.positionMs, last.durationMs)) return resumeRequest({ ...last, contextUri: state.context?.uri ?? last.contextUri });
 	return null;

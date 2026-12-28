@@ -1275,7 +1275,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   `xs`/`3xl` breakpoints when needed. A component whose layout depends on its own room rather than
   the window's (the sidebar and page padding take a different share at each size) uses a container
   query: `@container` on it (a page's contents are one already, `Page`), `@3xl:`-style variants
-  inside (the rankings' columns, song rows). A grid that gains columns at a breakpoint starts from
+  inside (the rankings' columns, song rows). Only these know the interface size: `sm:` follows the
+  window alone, so a row that needs room takes both (`sm:@md:flex-row`, as `PageHeader`). A grid that gains columns at a breakpoint starts from
   `grid-cols-1`: an implicit column grows to fit unwrappable content (a long name, a row of buttons)
   and pushes the page sideways on phones. Short windows count too: the `short:` variant (480 px high
   or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px, and sheets and menus
@@ -1433,6 +1434,9 @@ modules that need context are welcome.
   - `input.spec.ts`: focus, keys and clicks at awkward moments: double-clicks on what closes a toast or a
     preview, held shortcut keys, quick full-screen toggling, a seek set without pointer or keys, focus
     while a page's code is still downloading.
+  - `random-user.spec.ts`: seeded random clicks, keys, drags and Back in the demo: no error, blank page or
+    sideways scroll, and nothing left open or stuck. A failure prints its seed and steps, and the same
+    seed takes the same steps again: the page's clock moves only between them.
   - `player.spec.ts`: the player bar and its controls: no Premium, no device, a restricted device, Previous
     at a playlist's first song, controls Spotify refuses greyed out, podcast episodes, quick presses.
   - `autostart.spec.ts`: starting Spotify hidden, with `fake-desktop.ts` (fake `__TAURI_INTERNALS__`

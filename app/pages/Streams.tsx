@@ -158,17 +158,20 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	};
 
 	// Steps move a custom range by its own length, so that a day opened from the calendar leads to the next.
-	const span = Math.round((w.to - w.from) / 86_400_000);
 	const steps = [
-		{ by: -1, name: "Previous", icon: ChevronLeft, end: firstPlay === null || w.from <= firstPlay },
-		{ by: 1, name: "Next", icon: ChevronRight, end: w.to > now },
+		{ by: -1, name: "Previous", icon: ChevronLeft, isLast: (at: Window) => firstPlay === null || at.from <= firstPlay },
+		{ by: 1, name: "Next", icon: ChevronRight, isLast: (at: Window) => at.to > now },
 	];
-	const step = (by: number) => {
-		const moved = (days: number) => ({ from: Math.max(daysEarlier(w.from, days), firstDay()), to: daysEarlier(w.to - 1, days) + 1 });
-		let to = moved(-by * span);
-		// The day before is one the calendar skipped, which stands for the day after it: go one further.
-		if (to.from === w.from) to = moved(-by * (span + 1));
+	const daysIn = (at: Window) => Math.round((at.to - at.from) / DAY);
+	const span = daysIn(w);
+	const step = ({ by, isLast }: (typeof steps)[number]) => {
 		const next = current();
+		const at = resolveWindow("custom", now, { from: fromDateInput(next.get("from")), to: fromDateInput(next.get("to")) });
+		if (isLast(at)) return;
+		const moved = (days: number) => ({ from: Math.max(daysEarlier(at.from, days), firstDay()), to: daysEarlier(at.to - 1, days) + 1 });
+		let to = moved(-by * daysIn(at));
+		// The day before is one the calendar skipped, which stands for the day after it: go one further.
+		if (to.from === at.from) to = moved(-by * (daysIn(at) + 1));
 		next.set("range", "custom");
 		next.set("from", toDateInput(to.from));
 		next.set("to", toDateInput(to.to - 1));
@@ -196,7 +199,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 
 	return (
 		<>
-			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+			<div className="mb-6 flex flex-col gap-3 sm:@md:flex-row sm:@md:flex-wrap sm:@md:items-center">
 				<Segmented
 					label="Time range"
 					value={rangeId}
@@ -209,19 +212,17 @@ function StreamsView({ ds }: { ds: Dataset }) {
 						<RangeDate label="From" value={params.get("from") ?? ""} max={toDateInput(now)} onChange={(v) => setCustom("from", v)} />
 						<RangeDate label="to" value={params.get("to") ?? ""} max={toDateInput(now)} onChange={(v) => setCustom("to", v)} />
 						<span className="flex gap-1">
-							{steps.map(({ by, name, icon: Icon, end }) => (
+							{steps.map((s) => (
 								<IconButton
-									key={name}
+									key={s.name}
 									size="sm"
-									label={`${name} ${span === 1 ? "day" : pluralize(span, "day")}`}
+									label={`${s.name} ${span === 1 ? "day" : pluralize(span, "day")}`}
 									// Not `disabled` at the last one, which would take focus off the button.
-									aria-disabled={end || undefined}
+									aria-disabled={s.isLast(w) || undefined}
 									className="border border-line-strong"
-									onClick={() => {
-										if (!end) step(by);
-									}}
+									onClick={() => step(s)}
 								>
-									<Icon aria-hidden className="size-4" />
+									<s.icon aria-hidden className="size-4" />
 								</IconButton>
 							))}
 						</span>

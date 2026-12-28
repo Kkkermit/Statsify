@@ -224,6 +224,20 @@ test.describe("folders and pins", () => {
 		await expect(page.getByText("2 playlists", { exact: true })).toBeVisible();
 	});
 
+	test("Rename selects the folder's name, so typing replaces it", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/library");
+		await newFolder(page, "Chill");
+		await page.getByRole("region", { name: "Folders" }).getByRole("link", { name: /^Chill/ }).click();
+		await page.getByRole("button", { name: "Rename" }).click();
+		await expect(page.getByRole("textbox", { name: "Folder name" })).toBeFocused();
+		await page.keyboard.type("Loud");
+		await page.keyboard.press("Enter");
+		await expect(page.getByRole("heading", { name: "Loud", exact: true })).toBeVisible();
+		await page.reload();
+		await expect(page.getByRole("heading", { name: "Loud", exact: true })).toBeVisible();
+	});
+
 	test("a folder shows a playlist that isn't in your library, and lets go of it", async ({ page }) => {
 		const log = await mockSpotify(page);
 		await page.goto("/playlist/playlist1");

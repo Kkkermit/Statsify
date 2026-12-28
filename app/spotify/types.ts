@@ -131,6 +131,8 @@ export interface PlaybackState {
 	shuffle: boolean;
 	repeat: RepeatState;
 	item: Track | null;
+	/** An ad: Spotify names no song meanwhile. */
+	ad?: true;
 	context: { type: string; uri: string } | null;
 	/** Controls Spotify would refuse right now: skipping an ad, shuffling a podcast. */
 	disallows?: Partial<Record<PlayerAction, true>>;
