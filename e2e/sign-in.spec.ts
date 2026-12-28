@@ -20,6 +20,11 @@ function savePendingSignIn(state: string) {
 	localStorage.setItem("ss.auth.pending", JSON.stringify(pending));
 }
 
+async function leaveDemo(page: Page) {
+	await page.getByRole("button", { name: "Account" }).click();
+	await page.getByRole("menuitem", { name: "Leave demo" }).click();
+}
+
 /** Spotify exchanging any code for tokens. Returns what it was sent. */
 async function answerSignIn(page: Page) {
 	const tokenBodies: URLSearchParams[] = [];
@@ -334,6 +339,59 @@ test.describe("waiting for Spotify", () => {
 		await expect(waiting.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
 		await page.keyboard.press("Tab");
 		await expect(waiting.getByRole("button", { name: "Wrong Client ID?" })).toBeFocused();
+	});
+
+	test("desktop: opening the demo ends the wait, also while Spotify's answer is on its way", async ({ page }) => {
+		const desktop = await fakeDesktop(page);
+		await answerSignIn(page);
+		await seedClientId(page);
+		await page.goto("/");
+		const connect = page.getByRole("button", { name: "Connect Spotify" });
+		const demo = page.getByRole("button", { name: "Try the demo" });
+		await connect.click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(1);
+		await demo.click();
+		await expect(overviewHeading(page)).toBeVisible();
+		await expect.poll(() => argsOf(desktop, "oauth_cancel")).toHaveLength(1);
+
+		await leaveDemo(page);
+		// Cancelled, so it isn't called unfinished.
+		await expect(connect).toBeVisible();
+		await expect(page.getByText("Sign-in didn't finish")).toHaveCount(0);
+		const answer = await holdAnswers(page, "https://accounts.spotify.com/api/token");
+		await connect.click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(2);
+		const exchange = page.waitForRequest("https://accounts.spotify.com/api/token");
+		await finishSignIn(desktop);
+		await exchange;
+		await demo.click();
+		await expect(overviewHeading(page)).toBeVisible();
+		const answered = page.waitForResponse("https://accounts.spotify.com/api/token");
+		answer();
+		await answered;
+		await expect(page.getByRole("button", { name: "Use my Spotify" })).toBeVisible();
+		expect(await storedJson(page, "ss.demo")).toBe(true);
+		expect(await page.evaluate(() => localStorage.getItem("ss.auth"))).toBeNull();
+	});
+
+	test("opening the demo while Spotify's page is still loading stays in the demo", async ({ page, baseURL }) => {
+		await seedClientId(page);
+		await page.route("https://accounts.spotify.com/authorize**", (route) => html(route, "<p>Spotify</p>"));
+		await page.goto("/");
+		const answer = await holdAnswers(page, "https://accounts.spotify.com/authorize**");
+		const demo = await box(page.getByRole("button", { name: "Explore the demo" }));
+		const asked = page.waitForRequest("https://accounts.spotify.com/authorize**");
+		const { x, y } = await box(page.getByRole("button", { name: "Connect Spotify" }));
+		// The raw mouse: Playwright's own clicks wait for the page to have loaded.
+		await page.mouse.click(x + 20, y + 20);
+		await asked;
+		await page.mouse.click(demo.x + 20, demo.y + 20);
+		answer();
+		await expect(overviewHeading(page)).toBeVisible();
+		await expect(page).toHaveURL(`${baseURL}/`);
+		await leaveDemo(page);
+		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
+		await expect(page.getByText("Sign-in didn't finish")).toHaveCount(0);
 	});
 });
 
