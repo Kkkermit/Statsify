@@ -1,78 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DesktopEffect } from "../lib/platform";
 import {
 	createMaterialController,
-	decideMaterial,
+	materialFor,
 	FOCUS_SETTLE_MS,
-	pageSeeThrough,
 	SETTLE_MS,
 	type MaterialSettings,
 	type MaterialWindow,
 	type MaterialWindowEvents,
-	type WindowState,
 } from "./windowMaterial";
 
-const MATERIALS: DesktopEffect[] = ["none", "acrylic", "mica"];
-const BOOLS = [false, true];
-
-/** Every window state: windowed, maximised, full screen, minimised (from each), focused or not. */
-function* windowStates(): Generator<WindowState> {
-	for (const fullscreen of BOOLS)
-		for (const maximized of BOOLS)
-			for (const minimized of BOOLS) for (const focused of BOOLS) yield { fullscreen, maximized, minimized, focused };
-}
-
-const label = (s: WindowState) =>
-	`${s.fullscreen ? "full screen" : s.maximized ? "maximised" : "windowed"}${s.minimized ? ", minimised" : ""}, ${s.focused ? "focused" : "unfocused"}`;
-
-describe("window material policy", () => {
-	it("decides every combination: the material while see-through without performance mode, a solid page in full screen", () => {
-		let checked = 0;
-		for (const material of MATERIALS)
-			for (const transparency of BOOLS)
-				for (const performance of BOOLS)
-					for (const state of windowStates()) {
-						const got = decideMaterial({ material, transparency, performance }, state);
-						const why = `${material}, see-through ${transparency}, performance ${performance}, ${label(state)}`;
-						expect(got.effect, why).toBe(!transparency || performance ? "none" : material);
-						expect(got.seeThrough, why).toBe(transparency && !state.fullscreen);
-						checked++;
-					}
-		expect(checked).toBe(3 * 2 * 2 * 16);
-	});
-
-	it("looks the same focused and unfocused, and never asks for a blur stand-in", () => {
-		for (const material of MATERIALS)
-			for (const state of windowStates()) {
-				const settings = { material, transparency: true, performance: false };
-				const focused = decideMaterial(settings, { ...state, focused: true });
-				expect(decideMaterial(settings, { ...state, focused: false }), label(state)).toEqual(focused);
-				expect(["none", "acrylic", "mica"]).toContain(focused.effect);
-			}
-	});
-
-	it("keeps the material set through maximising, full screen and minimising (only the page turns solid)", () => {
-		const settings: MaterialSettings = { material: "acrylic", transparency: true, performance: false };
-		const windowed = { fullscreen: false, maximized: false, minimized: false, focused: true };
-		expect(decideMaterial(settings, { ...windowed, maximized: true })).toEqual({ effect: "acrylic", seeThrough: true });
-		expect(decideMaterial(settings, { ...windowed, fullscreen: true })).toEqual({
-			effect: "acrylic",
-			seeThrough: false,
-		});
-		expect(decideMaterial(settings, { ...windowed, fullscreen: true, minimized: true })).toEqual({
-			effect: "acrylic",
-			seeThrough: false,
-		});
-		expect(pageSeeThrough(true, false)).toBe(true);
-		expect(pageSeeThrough(true, true)).toBe(false);
-		expect(pageSeeThrough(false, false)).toBe(false);
+describe("materialFor", () => {
+	it("is the chosen material while see-through without performance mode", () => {
+		for (const material of ["none", "acrylic", "mica"] as const)
+			for (const transparency of [false, true])
+				for (const performance of [false, true])
+					expect(materialFor({ material, transparency, performance })).toBe(transparency && !performance ? material : "none");
 	});
 });
 
 /** A desktop window driven by the test: its state, its events, and every material request. */
-function fakeWindow(initial: Partial<Omit<WindowState, "focused">> = {}) {
+function fakeWindow(initial: { minimized?: boolean } = {}) {
 	const calls: string[] = [];
-	const state = { fullscreen: false, maximized: false, minimized: false, ...initial };
+	const state = { minimized: false, ...initial };
 	let handlers: MaterialWindowEvents | null = null;
 	let failNext = 0;
 	let inFlight = 0;
@@ -116,7 +65,7 @@ function fakeWindow(initial: Partial<Omit<WindowState, "focused">> = {}) {
 
 const ACRYLIC: MaterialSettings = { material: "acrylic", transparency: true, performance: false };
 
-async function started(settings: MaterialSettings = ACRYLIC, initial: Partial<Omit<WindowState, "focused">> = {}) {
+async function started(settings: MaterialSettings = ACRYLIC, initial: { minimized?: boolean } = {}) {
 	const fake = fakeWindow(initial);
 	const controller = createMaterialController(fake.win);
 	controller.update(settings);
@@ -174,7 +123,6 @@ describe("window material controller", () => {
 
 	it("maximising: nothing while the window resizes, one re-assert once it settles", async () => {
 		const w = await started();
-		w.state.maximized = true;
 		await burst(w, "resize", 12);
 		expect(w.calls).toEqual(["acrylic"]);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
@@ -184,14 +132,12 @@ describe("window material controller", () => {
 	it("F11 in and out while another monitor has focus keeps the material, re-asserting after each", async () => {
 		const w = await started();
 		w.focus(false);
-		w.state.fullscreen = true;
 		await burst(w, "resize", 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic"]);
-		w.state.fullscreen = false;
 		await burst(w, "resize", 5);
 		await vi.advanceTimersByTimeAsync(SETTLE_MS);
-		// Never cleared and re-applied (that flashed): the page alone turns solid in full screen.
+		// Never cleared and set again, which would flash.
 		expect(w.calls).toEqual(["acrylic", "reassert acrylic", "reassert acrylic"]);
 	});
 

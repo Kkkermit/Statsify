@@ -1,19 +1,12 @@
 /**
- * Colours from the playing song's artwork, for the flowing album-colour background.
- *
- * The artwork is drawn into a tiny canvas, its pixels are binned, and the most prominent
- * distinct colours are picked (colourful ones favoured over greys). They are then toned so that
- * text stays readable on top: dark and rich behind light text, pale behind dark text.
+ * Colours from the playing song's artwork: drawn into a tiny canvas, its pixels binned, the most prominent
+ * distinct colours picked, then toned so that text stays readable on top.
  */
 import { useEffect, useState } from "react";
 
 export type RGB = [number, number, number];
 
-/**
- * A green family from the logo, for the views where a colourful default is intended (the
- * full-screen player, the opaque waves) before any artwork loads or if it can't be read. The
- * see-through tint never uses it: there, no artwork colours means no tint (see useArtworkPalette).
- */
+/** The logo's greens, for where colour is the point and the artwork gives none. */
 export const FALLBACK_PALETTE: RGB[] = [
 	[43, 110, 20],
 	[126, 217, 87],
@@ -22,6 +15,7 @@ export const FALLBACK_PALETTE: RGB[] = [
 ];
 
 const SAMPLE = 32;
+const PALETTE_SIZE = 4;
 
 function luminance([r, g, b]: RGB): number {
 	const c = [r, g, b].map((v) => {
@@ -59,8 +53,8 @@ function fromHsl([h, s, l]: [number, number, number]): RGB {
 
 const distance = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** The most prominent distinct colours in RGBA pixel data, colourful ones first; null if no pixel is opaque. */
-function pickColours(data: Uint8ClampedArray, count: number): RGB[] | null {
+/** The most prominent distinct colours in RGBA pixels, colourful ones first; null if no pixel is opaque. */
+export function paletteFromPixels(data: Uint8ClampedArray): RGB[] | null {
 	const weight = new Float64Array(4096);
 	const sums = new Float64Array(4096 * 3);
 	for (let i = 0; i + 3 < data.length; i += 4) {
@@ -69,7 +63,7 @@ function pickColours(data: Uint8ClampedArray, count: number): RGB[] | null {
 		const g = data[i + 1];
 		const b = data[i + 2];
 		const [, s, l] = toHsl([r, g, b]);
-		// Favour colourful pixels; near-black and near-white say little about the artwork.
+		// Near-black and near-white say little about the artwork.
 		let w = 1 + s * 3;
 		if (l < 0.08 || l > 0.94) w *= 0.25;
 		const bin = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
@@ -86,26 +80,18 @@ function pickColours(data: Uint8ClampedArray, count: number): RGB[] | null {
 		const w = weight[bin];
 		const c: RGB = [Math.round(sums[bin * 3] / w), Math.round(sums[bin * 3 + 1] / w), Math.round(sums[bin * 3 + 2] / w)];
 		if (picked.every((p) => distance(p, c) > 56)) picked.push(c);
-		if (picked.length === count) break;
+		if (picked.length === PALETTE_SIZE) break;
 	}
 	if (!picked.length) return null;
-	// Too few distinct colours (e.g. a flat cover): add neighbours of the main one.
-	for (let k = 1; picked.length < count; k++) {
+	// A flat cover: fill up with neighbours of its main colour.
+	for (let k = 1; picked.length < PALETTE_SIZE; k++) {
 		const [h, s, l] = toHsl(picked[0]);
 		picked.push(fromHsl([(h + k * 0.07) % 1, Math.min(1, s * 0.9 + 0.05), Math.min(0.85, Math.max(0.15, l + (k % 2 ? -0.12 : 0.1)))]));
 	}
 	return picked;
 }
 
-/** The most prominent distinct colours in RGBA pixel data, colourful ones first (the logo greens if there are none). */
-export function paletteFromPixels(data: Uint8ClampedArray, count = 4): RGB[] {
-	return pickColours(data, count) ?? FALLBACK_PALETTE.slice(0, count);
-}
-
-/**
- * Tone colours for use behind text: dark enough for white text (luminance at most 0.11, so at
- * least 6:1 contrast) or light enough for near-black text (luminance at least 0.62).
- */
+/** Tones colours to go behind text: dark enough for white (6:1 contrast) or pale enough for near-black. */
 export function toneForBackground(colors: RGB[], scheme: "dark" | "light"): RGB[] {
 	return colors.map((c) => {
 		const [h, s0, l0] = toHsl(c);
@@ -128,11 +114,7 @@ export const toHex = (c: RGB) => `#${c.map((v) => v.toString(16).padStart(2, "0"
 
 const MAX_CACHED = 64;
 const cache = new Map<string, Promise<RGB[] | null>>();
-/**
- * Palettes already read, by URL, so a view that opens later (the full-screen player, the backdrop
- * on entering full screen) has its colours on its very first render, rather than starting from the
- * stand-in greens and gliding to them.
- */
+/** Palettes already read, so a view that opens later has its colours on its first render. */
 const known = new Map<string, RGB[]>();
 
 function forget(url: string): void {
@@ -140,14 +122,14 @@ function forget(url: string): void {
 	known.delete(url);
 }
 
-/** Read an artwork's palette. Resolves to null if the image can't be loaded or read (or has no opaque pixels). */
+/** Null if the image can't be loaded or read. */
 function loadPalette(url: string): Promise<RGB[] | null> {
 	let pending = cache.get(url);
 	if (!pending) {
 		const reading: Promise<RGB[] | null> = (async () => {
 			try {
 				const img = new Image();
-				// Spotify's image CDN allows cross-origin reads, which a canvas needs.
+				// Spotify's image CDN allows the cross-origin read a canvas needs.
 				img.crossOrigin = "anonymous";
 				img.decoding = "async";
 				img.src = url;
@@ -158,9 +140,9 @@ function loadPalette(url: string): Promise<RGB[] | null> {
 				const ctx = canvas.getContext("2d", { willReadFrequently: true });
 				if (!ctx) return null;
 				ctx.drawImage(img, 0, 0, SAMPLE, SAMPLE);
-				return pickColours(ctx.getImageData(0, 0, SAMPLE, SAMPLE).data, 4);
+				return paletteFromPixels(ctx.getImageData(0, 0, SAMPLE, SAMPLE).data);
 			} catch {
-				// Not loaded, or a cross-origin image without permission to read it (a tainted canvas).
+				// Not loaded, or a tainted canvas (a cross-origin image without permission to read it).
 				return null;
 			}
 		})();
@@ -168,7 +150,7 @@ function loadPalette(url: string): Promise<RGB[] | null> {
 		cache.set(url, reading);
 		void reading.then((colors) => {
 			if (cache.get(url) !== reading) return;
-			// A failure is often a dropped connection: the next view to ask tries again.
+			// Often a dropped connection: the next view to ask tries again.
 			if (colors) known.set(url, colors);
 			else forget(url);
 		});
@@ -177,23 +159,19 @@ function loadPalette(url: string): Promise<RGB[] | null> {
 	return pending;
 }
 
-export interface ArtworkPalette {
-	/** The colours to show, or null when there are none (see useArtworkPaletteState). */
+interface ArtworkPalette {
 	colors: RGB[] | null;
-	/** A first cover's colours are still being read and there are none to show meanwhile. */
+	/** A first cover is still being read, and there are no colours to show meanwhile. */
 	waiting: boolean;
 }
 
 /**
- * The colours of `url`'s artwork, or null while there are none to show: no artwork, artwork that
- * can't be read, or a first cover whose colours are still being read (`waiting`). A cover read
- * before is known at once. Going straight from one cover to the next keeps the previous cover's
- * colours until the new ones are ready, so nothing flashes in between; after a stretch with no
- * artwork (nothing playing), the next cover starts from none rather than from a song that has long
- * finished.
+ * Null while the artwork gives no colours. From one cover straight to the next, the previous colours stay
+ * until the new ones are read; after a stretch with no artwork the next cover starts from none, not from a
+ * song long finished.
  */
 export function useArtworkPaletteState(url: string | null | undefined): ArtworkPalette {
-	// The colours read last, and the cover they belong to (null colours: it couldn't be read).
+	// `colors` is null if that cover couldn't be read.
 	const [read, setRead] = useState<{ url: string; colors: RGB[] | null } | null>(null);
 	if (!url && read) setRead(null);
 	useEffect(() => {
@@ -211,14 +189,4 @@ export function useArtworkPaletteState(url: string | null | undefined): ArtworkP
 	const cached = known.get(url);
 	if (cached) return { colors: cached, waiting: false };
 	return { colors: read?.colors ?? null, waiting: !read?.colors };
-}
-
-/** The colours of `url`'s artwork, as useArtworkPaletteState reads them. */
-export function useArtworkPalette(url: string | null | undefined): RGB[] | null {
-	return useArtworkPaletteState(url).colors;
-}
-
-/** The palette of `url`'s artwork as useArtworkPalette reads it, with the logo greens whenever there is none. */
-export function usePalette(url: string | null | undefined): RGB[] {
-	return useArtworkPalette(url) ?? FALLBACK_PALETTE;
 }

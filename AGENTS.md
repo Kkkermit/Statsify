@@ -567,10 +567,10 @@ Timing = the default for all songs (`lyricsOffsetMs` in settings) + the song's o
 
 `visuals/palette.ts` draws the artwork into a tiny canvas, bins the pixels and picks prominent
 distinct colours, toned for readable text (dark behind light text, pale behind dark).
-`useArtworkPalette` is null while the artwork gives no colours (nothing playing, a first cover still
+`useArtworkPaletteState` gives none while the artwork gives no colours (nothing playing, a first cover still
 being read, one that can't be read) and keeps the previous cover's colours while the next loads; a
 cover read before is known on the first render, and a failed read is tried again by the next view
-that asks. `usePalette` / `useAlbumColors` put the logo greens in that gap, for the views where
+that asks. `useAlbumColors` puts the logo greens in that gap, for the views where
 colour is the point (full-screen player, opaque waves), except while a first cover is still being
 read or the player hasn't answered yet (`waiting`): those views show no waves until the colours are
 known and then fade them in, so the greens never glide into the cover's colours. `AlbumWaves.tsx`
@@ -750,10 +750,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   paint (layout effects), the desktop window material (through `useWindowMaterial`, below), and
   the WebView zoom for interface size (Ctrl + / − / 0).
 - **Window material** (Windows only; `visuals/windowMaterial.ts`, `src-tauri/src/window_material.rs`):
-  Clear, Acrylic or Mica behind the see-through window. `decideMaterial` is a pure function of
-  the settings (material, see-through, performance mode) and the window's state: the material
-  whenever the window is see-through and performance mode is off, and a solid page in full
-  screen. Focus, maximising and minimising never change it, and there is no plain-blur stand-in:
+  Clear, Acrylic or Mica behind the see-through window. `materialFor` is a pure function of
+  the settings: the chosen material whenever the window is see-through and performance mode is
+  off. Focus, maximising, minimising and full screen (a solid page, `useSeeThrough`) never change it, and there is no plain-blur stand-in:
   Windows draws Mica and Acrylic flat and dark while a window's frame is inactive, so the shell's
   window subclass passes `WM_NCACTIVATE(FALSE)` on to tao and then has the frame drawn active
   again; the blur-behind accent lagged and flickered while windows moved on Windows 11 22H2+, and

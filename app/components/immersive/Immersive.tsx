@@ -10,7 +10,7 @@ import { fullScreen, quietly } from "../../routes";
 import { useSettings } from "../../settings/store";
 import type { Track } from "../../spotify/types";
 import { AlbumWaves } from "../../visuals/AlbumWaves";
-import { useAlbumColors, useWaveMotion } from "../../visuals/hooks";
+import { useAlbumColors, useWaveMotion } from "../../visuals/useAlbumColors";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { closeImmersive, openImmersive, switchImmersive, takeReturnFocus, toggleWindowFullscreen, useFullscreen, useSeeThrough, WINDOW_FULLSCREEN_KEYS, type ImmersiveView } from "../../visuals/fullscreen";
 import { LyricsSkeleton } from "../lyrics/LyricsSkeleton";

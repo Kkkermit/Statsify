@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { AlbumWaves } from "./AlbumWaves";
 import type { RGB } from "./palette";
 
-/** A WebGL context whose shaders never compile, as some drivers hand out. */
+/** A context whose shaders never compile, as some drivers hand out. */
 function brokenContext() {
 	const loseContext = vi.fn();
 	const gl = {
@@ -43,7 +43,7 @@ it("hands back the GPU context when the shader won't build, and falls back to CS
 	for (const context of contexts) expect(context.loseContext).toHaveBeenCalled();
 });
 
-/** A WebGL context that compiles and draws, counting its draws. */
+/** A context that compiles and draws, counting its draws. */
 function workingContext() {
 	const drawArrays = vi.fn();
 	const noop = () => undefined;
@@ -97,7 +97,7 @@ it("wakes only for the frames it draws, not on every display refresh", async () 
 		frames.mockClear();
 		drawArrays.mockClear();
 		await vi.advanceTimersByTimeAsync(1_000);
-		// At most 24 frames a second (a 60 Hz display rounds it down to 20), and no wake-ups between.
+		// At most 24 a second (a 60 Hz display rounds it down to 20), and no wake-ups between.
 		expect(drawArrays.mock.calls.length).toBeGreaterThanOrEqual(18);
 		expect(drawArrays.mock.calls.length).toBeLessThanOrEqual(24);
 		expect(frames.mock.calls.length).toBeLessThanOrEqual(drawArrays.mock.calls.length + 2);

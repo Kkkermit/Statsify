@@ -12,7 +12,7 @@
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<title>Statsify</title>
 		<script>
-			// Apply the saved theme before first paint so there is no flash of the wrong colours.
+			// Applied before the first paint, so there is no flash of the wrong colours.
 			try {
 				var s = JSON.parse(localStorage.getItem("ss.settings") || "{}").state || {};
 				var t = /^(midnight|oled|forest|light|contrast|system)$/.test(s.theme) ? s.theme : "midnight";
@@ -22,16 +22,14 @@
 				r.dataset.scheme = t === "light" ? "light" : "dark";
 				r.dataset.accent = /^(lime|emerald|blue|purple|pink|red|orange|yellow|white|custom)$/.test(s.accent) ? s.accent : "lime";
 				r.dataset.transparent = String(s.transparency === true);
-				// And how see-through (transparencyVars in settings/apply.ts): without it a see-through
-				// window would be a solid slab until the app's code runs.
+				// The same maths as transparencyVars (settings/apply.ts): a see-through window would start out solid.
 				if (s.transparency === true) {
 					var l = typeof s.transparencyLevel === "number" && isFinite(s.transparencyLevel) ? Math.min(90, Math.max(0, Math.round(s.transparencyLevel))) / 100 : 0.35;
 					r.style.setProperty("--bg-alpha", String(Number((1 - l).toFixed(3))));
 					r.style.setProperty("--surface-alpha", String(Number((1 - l * 0.55).toFixed(3))));
 				}
-				// The colours worked out last time (settings/apply.ts: the accent, and the background tint
-				// while one is on), if the theme still matches. Only these exact names and plain colours:
-				// never --bg-alpha (see-through comes from the settings above), never url() or anything else.
+				// The accent and tint worked out last time (settings/apply.ts), if the theme still matches. Storage may
+				// hold anything, so only these names and plain colours: never --bg-alpha, never url().
 				var a = JSON.parse(localStorage.getItem("ss.accentVars") || "null");
 				if (a && a.theme === t && a.vars && typeof a.vars === "object") {
 					var tint = false;
