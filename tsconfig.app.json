@@ -26,6 +26,7 @@
 		"scripts/links.test.ts",
 		"scripts/tauri-config.test.ts",
 		"scripts/update-manifest.ts",
-		"scripts/update-manifest.test.ts"
+		"scripts/update-manifest.test.ts",
+		"scripts/xdg-open.test.ts"
 	]
 }
