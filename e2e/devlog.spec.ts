@@ -41,6 +41,13 @@ test("the right-click menu lists the shortcuts with the ? key off too, and not w
 	await expect(menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ })).toHaveCount(0);
 
 	await seedDemo(page, { singleKeyShortcuts: false });
+	// Gone back to in the middle of a session: the set-up page has none either.
+	await page.goto("/setup");
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await page.mouse.click(700, 400, { button: "right" });
+	await expect(menu.getByRole("menuitem", { name: /^Developer log/ })).toBeVisible();
+	await expect(menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ })).toHaveCount(0);
+
 	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	await page.mouse.click(700, 400, { button: "right" });

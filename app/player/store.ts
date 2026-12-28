@@ -142,8 +142,8 @@ const markSkip = () => {
 	pollBeforeSkip = pollSeq;
 };
 const skipUnseen = () => lastAppliedPoll <= pollBeforeSkip;
-/** What a command changes: "toggle" is Play and Pause, "skip" Next and Previous, "list" a song or list played. */
-type CommandKind = "toggle" | "list" | "skip" | "seek" | "shuffle" | "repeat" | "volume" | "queue" | "device";
+/** What a command changes: "toggle" is Play and Pause, "skip" Next and Previous, "jump" a song chosen in Up next, "list" a song or list played. */
+type CommandKind = "toggle" | "list" | "skip" | "jump" | "seek" | "shuffle" | "repeat" | "volume" | "queue" | "device";
 interface Command {
 	kind: CommandKind;
 	/** Its place among all presses. */
@@ -343,7 +343,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 	async function withDevice(action: (deviceId?: string | null) => Promise<unknown>, { command, autostart = false, already }: CommandOptions): Promise<boolean | null> {
 		const gen = generation;
 		// Until a poll shows the new song, the one on show is out of date.
-		const changesSong = command.kind === "skip" || command.kind === "list";
+		const changesSong = ["skip", "jump", "list"].includes(command.kind);
 		const changesPlayer = command.kind !== "queue";
 		if (changesPlayer) lastLocalChange = Date.now();
 		// A change of song is marked as it goes out and again as it lands: a poll answered between
@@ -811,7 +811,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		playFromQueue: async (track, position) => {
 			if (jumpingThroughQueue() || position < 0 || position >= UP_NEXT_LENGTH) return;
 			if (!canControl(get().state, "next")) {
-				toast("Spotify doesn't allow skipping right now", { description: "It may be playing an ad." });
+				// Of a device that no app can control, the player bar's notice says why.
+				toast("Spotify doesn't allow skipping right now", { description: canControl(get().state) ? "It may be playing an ad." : undefined });
 				return;
 			}
 			// Just after Next or Previous, the song on show, which the skips are counted from, is the one
@@ -825,9 +826,11 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			jump = mine;
 			const before = get().state;
 			const paused = !before?.isPlaying;
-			const ended = !paused && liveProgress(before) >= (before.item?.durationMs ?? Number.POSITIVE_INFINITY);
-			// With a song on its way into the queue, the list on show is no good to count on.
-			const shown = currentLine().out.some((c) => c.kind === "queue") ? undefined : shownQueue();
+			// No look has shown the song Next or Previous went to yet.
+			const skipped = skipUnseen() && !jumpedFrom;
+			const left = skipped || (!paused && liveProgress(before) >= (before.item?.durationMs ?? Number.POSITIVE_INFINITY));
+			// Then, or with a song on its way into the queue, the list on show is no good to count on.
+			const shown = skipped || currentLine().out.some((c) => c.kind === "queue") ? undefined : shownQueue();
 			const takeBack = optimistic({ item: track, isPlaying: true, progressMs: 0, fetchedAt: Date.now() });
 			changeShown(track.uri, (upcoming) => upcoming.slice(nearest(upcoming, track.uri, position) + 1));
 			/** Null: the song has left the queue. */
@@ -837,14 +840,14 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			// Polls answered meanwhile are dropped (see refresh): they'd show the songs passed over.
 			const run = withDevice(
 				async (deviceId) => {
-					skips = await skipsTo(track, position, { playing: before?.item ?? null, ended, shown });
+					skips = await skipsTo(track, position, { playing: before?.item ?? null, left, shown });
 					const wanted = () => skips !== null && gen === generation && !mine.stopped;
 					// Counted outside, so a retry on another device carries on rather than starts over.
 					for (; wanted() && done < (skips ?? 0); done++) await api.next(deviceId);
 					// A skip while paused can stay paused, and a song chosen here is to be heard.
 					if (paused && wanted()) await api.play({ deviceId }).catch(unlessPlaying);
 				},
-				{ command: pressed("skip") },
+				{ command: pressed("jump") },
 			).finally(() => {
 				window.clearTimeout(slow);
 				if (jump === mine) jump = null;

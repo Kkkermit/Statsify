@@ -19,7 +19,8 @@ export function QueuePanel() {
 					<X aria-hidden className="size-4" />
 				</IconButton>
 			</div>
-			<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+			{/* `relative`: the rows' screen reader text is cut off here with them, or it makes the app taller than the window. */}
+			<div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
 				<QueueContents />
 			</div>
 		</>
