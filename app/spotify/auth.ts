@@ -194,6 +194,8 @@ async function prepareAuthorizeUrl(id: string, redirectUri: string, state = rand
 }
 
 let cancelCurrent: (() => void) | null = null;
+/** Counts up as a sign-in is cancelled, so that an answer Spotify still sends doesn't complete it. */
+let attempts = 0;
 let loginInFlight: Promise<boolean> | null = null;
 
 /** Then Connect works again: the user may have stopped the page from loading. */
@@ -262,7 +264,12 @@ async function startLogin(): Promise<boolean> {
 		const url = await prepareAuthorizeUrl(id, DESKTOP_REDIRECT_URI, state);
 		// With no browser to open, keep listening and let the user copy the link.
 		if (!(await openExternal(url))) useAuth.setState({ manualUrl: url });
-		await completeLogin(await listener.waitForCallback);
+		const callback = await listener.waitForCallback;
+		// Cancel works while Spotify answers too.
+		const cancelled = new Promise<never>((_, reject) => {
+			cancelCurrent = () => reject(new Error("Sign-in cancelled"));
+		});
+		await Promise.race([completeLogin(callback), cancelled]);
 		return true;
 	} catch (err) {
 		const cancelled = err instanceof Error && err.message === "Sign-in cancelled";
@@ -283,6 +290,7 @@ async function startLogin(): Promise<boolean> {
 }
 
 export function cancelLogin(): void {
+	attempts++;
 	cancelCurrent?.();
 }
 
@@ -325,7 +333,7 @@ const expiresAt = (data: Record<string, unknown>) => Date.now() + (Number(data.e
 
 /** Finishes a sign-in from its redirect URL (`?code=...&state=...` or `?error=...&state=...`). */
 export async function completeLogin(callbackUrl: string): Promise<void> {
-	const waiting = useAuth.getState().status === "signing-in";
+	const attempt = attempts;
 	const url = new URL(callbackUrl);
 	const error = url.searchParams.get("error");
 	const code = url.searchParams.get("code");
@@ -349,8 +357,7 @@ export async function completeLogin(callbackUrl: string): Promise<void> {
 		{ grant_type: "authorization_code", code, redirect_uri: pending.redirectUri, client_id: id, code_verifier: pending.verifier },
 		"Can't reach Spotify. Check your connection and try again.",
 	);
-	// Desktop: the demo was opened while Spotify answered.
-	if (waiting && useAuth.getState().status !== "signing-in") throw new AuthError("Sign-in cancelled", "cancelled");
+	if (attempt !== attempts) throw new AuthError("Sign-in cancelled", "cancelled");
 	if (response.status >= 500 || response.status === 429) {
 		throw new AuthError("Spotify couldn't finish signing you in just now. Please try again in a moment.", "unavailable");
 	}
