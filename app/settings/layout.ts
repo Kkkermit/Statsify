@@ -66,7 +66,7 @@ export type StartPage =
 	{ kind: "page"; path: StartPath } | { kind: StartItemKind; id: string; name: string; account: string };
 
 /** Pages whose sections can be put in another order and hidden. */
-export type SectionsPage = "insights" | "now-playing" | "artist";
+export type SectionsPage = "insights" | "spotify-data" | "now-playing" | "artist";
 export interface SectionPrefs {
 	order: string[];
 	hidden: string[];

@@ -1,9 +1,14 @@
 import { Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link } from "react-router";
+import { partSize } from "../accountData/parts";
+import { useKeptData } from "../accountData/store";
+import { PART_IDS } from "../accountData/types";
 import { ImportPrompt } from "../components/history/ImportPrompt";
 import { HistoryInsights } from "../components/insights/HistoryInsights";
 import { TasteInsights } from "../components/insights/TasteInsights";
 import { Segmented } from "../components/ui/Controls";
+import { ErrorState, Notice } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { HistorySkeleton } from "../components/history/HistorySkeleton";
 import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
@@ -14,7 +19,9 @@ import { endCustomise, useCustomise } from "../components/customise/customiseSto
 import { useHistory } from "../history/store";
 import { useAddressState } from "../lib/addressState";
 
-type Tab = "history" | "taste";
+const ExportInsights = lazy(() => import("../components/insights/ExportInsights").then((m) => ({ default: m.ExportInsights })));
+
+type Tab = "history" | "taste" | "export";
 
 export default function Insights() {
 	const dataset = useHistory((s) => s.dataset);
@@ -22,16 +29,23 @@ export default function Insights() {
 	const has = hasListening(dataset);
 	// Until the history has opened, nothing says there isn't one: no "import your history" yet.
 	const missing = history.phase === "ready" && !has;
-	const [tab, setTab] = useAddressState<Tab>("view", "history", (v) => v === "taste");
-	const active: Tab = has ? tab : "taste";
+	const [tab, setTab] = useAddressState<Tab>("tab", "history", (v) => v === "taste" || v === "export");
+	const kept = useKeptData();
+	const { data } = kept;
+	const keeps = data !== null && PART_IDS.some((id) => partSize(id, data.parts) > 0);
+	// Asked for by its address, the Spotify data tab waits for what is kept, and gives way when nothing is.
+	const opening = tab === "export" && !keeps && kept.loading;
+	const active: Tab = tab === "export" && (keeps || opening || kept.error) ? "export" : !has ? "taste" : tab === "taste" ? "taste" : "history";
 	// A period without songs has no sections to lay out (nor has a history of only podcasts).
 	const [hasSections, setHasSections] = useState(true);
 	const arrangeable = active === "history" && hasSections && Boolean(dataset?.ts.length);
-	// Only the history's sections are laid out: the other tab ends customise mode, keeping the
-	// changes, and so does picking a period that has none.
+	const layout = arrangeable ? "insights" : active === "export" && keeps ? "spotify-data" : null;
+	// Going to another tab ends customise mode, keeping the changes, and so does picking a period
+	// that has no sections.
 	useEffect(() => {
-		if (!arrangeable && useCustomise.getState().page === "insights") endCustomise();
-	}, [arrangeable]);
+		const { page } = useCustomise.getState();
+		if ((page === "insights" || page === "spotify-data") && page !== layout) endCustomise();
+	}, [layout]);
 
 	return (
 		<Page title="Insights">
@@ -44,24 +58,42 @@ export default function Insights() {
 						: "Deep stats from your listening history and Spotify's top lists."
 				}
 				actions={
-					has ? (
+					has || keeps ? (
 						<>
 							<Segmented
 								label="Insight source"
-								value={tab}
+								value={active}
 								onChange={setTab}
 								options={[
-									{ value: "history", label: "Listening history" },
+									...(has ? [{ value: "history" as const, label: "Listening history" }] : []),
 									{ value: "taste", label: "Taste profile" },
+									...(keeps ? [{ value: "export" as const, label: "Spotify data" }] : []),
 								]}
 							/>
-							{arrangeable && history.phase === "ready" ? <CustomiseButton page="insights" /> : null}
+							{layout && history.phase !== "loading" ? <CustomiseButton page={layout} /> : null}
 						</>
 					) : null
 				}
 			/>
-			{history.phase === "loading" ? (
+			{tab === "export" && active !== "export" && (history.phase === "ready" || history.phase === "unavailable") ? (
+				<Notice className="mb-8">
+					Nothing from a Spotify export is kept here yet.{" "}
+					<Link to="/import" className="font-semibold text-fg underline underline-offset-2">
+						Import your Account data
+					</Link>{" "}
+					and choose what to keep: Wrapped, your searches, saved songs, playlists and more.
+				</Notice>
+			) : null}
+			{history.phase === "loading" || opening ? (
 				<HistorySkeleton />
+			) : active === "export" ? (
+				data ? (
+					<Suspense fallback={<HistorySkeleton label="Loading your Spotify data" />}>
+						<ExportInsights data={data} ds={dataset} />
+					</Suspense>
+				) : (
+					<ErrorState error={kept.error} onRetry={kept.retry} />
+				)
 			) : active === "history" && dataset ? (
 				<>
 					{!hasImportedHistory(dataset) ? (

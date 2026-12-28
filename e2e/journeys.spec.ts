@@ -19,7 +19,7 @@ test("a page's address keeps the period and the list it shows, and Back returns 
 	await page.goBack();
 	await expect(period.getByRole("radio", { name: "Last 90 days" })).toBeChecked();
 	await page.getByRole("radio", { name: "Taste profile" }).click();
-	await expect(page).toHaveURL(/\/insights\?period=90d&view=taste$/);
+	await expect(page).toHaveURL(/\/insights\?period=90d&tab=taste$/);
 	await page.reload();
 	await expect(page.getByRole("radio", { name: "Taste profile" })).toBeChecked();
 	// Its own link starts it afresh.
@@ -113,7 +113,7 @@ test("a genre leads to the top artists who play it, and a taste profile's songs 
 	await expect.poll(() => cards.count()).toBeGreaterThan(some);
 	await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 
-	await page.goto("/insights?view=taste");
+	await page.goto("/insights?tab=taste");
 	const row = page.getByRole("table", { name: "On the rise" }).getByRole("row").first();
 	const play = row.getByRole("button", { name: /^Play / });
 	const song = (await play.getAttribute("aria-label"))!.replace(/^Play /, "");

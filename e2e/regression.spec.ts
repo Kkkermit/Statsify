@@ -783,9 +783,14 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	// Chunks are named after their module plus an 8-character hash: /assets/Recent-a1b2c3d4.js. The
 	// whole name counts, so two icons sharing a prefix (mic-signal, mic-vocal) aren't one chunk.
 	const fetched: string[] = [];
+	// With the hash: two modules can share a name (the demo's history and what it kept of an export).
+	const files: string[] = [];
 	page.on("request", (request) => {
-		const chunk = /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(request.url())?.[1];
-		if (chunk) fetched.push(chunk);
+		const chunk = /\/assets\/([\w.-]+?)-[\w-]{8}\.js$/.exec(request.url());
+		if (chunk) {
+			fetched.push(chunk[1]);
+			files.push(chunk[0]);
+		}
 	});
 	await seedDemo(page);
 	await page.goto("/");
@@ -808,7 +813,7 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	await nav.getByRole("link", { name: "Overview" }).click();
 	await nav.getByRole("link", { name: "Insights" }).hover();
 	await page.waitForTimeout(300);
-	expect(fetched.filter((name, i) => fetched.indexOf(name) !== i)).toEqual([]);
+	expect(files.filter((name, i) => files.indexOf(name) !== i)).toEqual([]);
 	expect(errors).toEqual([]);
 });
 

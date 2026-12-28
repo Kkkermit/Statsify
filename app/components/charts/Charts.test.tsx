@@ -113,6 +113,12 @@ describe("<BarList />", () => {
 		expect(widths(container)).toEqual(["10%", "5%"]);
 	});
 
+	it("draws no bar for a row without a value to measure", () => {
+		const { container } = render(<BarList label="Genres" items={[items[0], { key: "c", label: "Folk", display: "" }]} />);
+		expect(widths(container)).toEqual(["100%"]);
+		expect(screen.getByRole("list", { name: "Genres" })).toHaveTextContent("Folk");
+	});
+
 	it("leaves out the position numbers for a list that isn't a ranking", () => {
 		render(<BarList label="Per year" items={items} ranked={false} />);
 		expect(screen.getByRole("list", { name: "Per year" }).textContent).toBe("Lo-fi10%Jazz5%");

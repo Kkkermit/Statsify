@@ -6,6 +6,7 @@ import { endCustomise, useCustomise, type CustomisePage } from "./customiseStore
 export const CUSTOMISE_NAMES: Record<CustomisePage, string> = {
 	overview: "Overview",
 	insights: "Insights",
+	"spotify-data": "Spotify data",
 	"now-playing": "Now playing",
 	artist: "artist pages",
 };
