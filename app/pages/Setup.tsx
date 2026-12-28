@@ -9,7 +9,7 @@ import { Notice } from "../components/ui/Feedback";
 import { SignInProblem } from "../components/auth/ClientIdHelp";
 import { SigningIn } from "../components/auth/SigningIn";
 import { clientIdIn, DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, isLocalhostOrigin, isValidClientId, maskClientId, SPOTIFY_DASHBOARD_URL, webRedirectUri } from "../lib/env";
-import { useDocumentTitle } from "../lib/hooks";
+import { useArrivalFocus, useDocumentTitle } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
 import { useSettings } from "../settings/store";
@@ -44,6 +44,8 @@ export default function Setup() {
 	const [touched, setTouched] = useState(false);
 	const fieldRef = useRef<HTMLInputElement>(null);
 	const helpRef = useRef<HTMLParagraphElement>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	useArrivalFocus(headingRef);
 	const buildId = envClientId();
 	// Empty is fine when the build has a Client ID of its own: sign-in falls back to it.
 	const valid = isValidClientId(value) || (!value.trim() && Boolean(buildId));
@@ -145,7 +147,7 @@ export default function Setup() {
 		<div className="flex h-dvh flex-col">
 			<TitleBar />
 			<div className="flex-1 overflow-y-auto">
-				<main id="main" className="mx-auto max-w-2xl animate-rise px-5 py-10 sm:px-8 sm:py-14">
+				<main id="main" tabIndex={-1} className="mx-auto max-w-2xl animate-rise px-5 py-10 outline-none sm:px-8 sm:py-14">
 					<Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
 						<ArrowLeft aria-hidden className="size-4" /> Back
 					</Link>
@@ -153,7 +155,7 @@ export default function Setup() {
 						<Logo className="size-14" title={null} />
 						<div>
 							<p className="eyebrow">One-time setup · about 2 minutes</p>
-							<h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Connect to Spotify</h1>
+							<h1 ref={headingRef} tabIndex={-1} className="mt-1 text-3xl font-extrabold tracking-tight outline-none sm:text-4xl">Connect to Spotify</h1>
 						</div>
 					</div>
 					<p className="mt-5 leading-relaxed text-muted">

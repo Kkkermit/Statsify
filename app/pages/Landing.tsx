@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { Logo, Wordmark } from "../components/brand/Logo";
 import { Button } from "../components/ui/Button";
 import { envClientId, REPO_URL } from "../lib/env";
-import { useDocumentTitle } from "../lib/hooks";
+import { useArrivalFocus, useDocumentTitle } from "../lib/hooks";
 import { IS_DESKTOP, IS_MAC, openExternal } from "../lib/platform";
 import { prefetchOnIntent } from "../routes";
 import { useSettings } from "../settings/store";
@@ -65,6 +65,8 @@ export default function Landing() {
 	const connectRef = useRef<HTMLButtonElement>(null);
 	const wasSigningIn = useRef(false);
 	const featuresRef = useRiseOnScroll();
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	useArrivalFocus(headingRef);
 	// Cancelling removes the buttons that had focus: put it back on "Connect Spotify".
 	useEffect(() => {
 		if (wasSigningIn.current && !signingIn && (document.activeElement === document.body || !document.activeElement)) connectRef.current?.focus();
@@ -97,17 +99,19 @@ export default function Landing() {
 					</Button>
 				</header>
 
-				<main id="main" className="relative">
+				<main id="main" tabIndex={-1} className="relative outline-none">
 					<section className="mx-auto flex max-w-4xl flex-col items-center px-5 pt-10 pb-20 text-center sm:px-8 sm:pt-16">
 						<m.div initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="relative">
 							<div aria-hidden className="absolute -inset-10" style={{ background: "radial-gradient(closest-side, var(--accent-glow), transparent)" }} />
 							<Logo animated className="relative size-28 sm:size-36" />
 						</m.div>
 						<m.h1
+							ref={headingRef}
+							tabIndex={-1}
 							initial={{ opacity: 0, y: 16 }}
 							animate={{ opacity: 1, y: 0 }}
 							transition={{ delay: 0.1, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-							className="mt-8 text-4xl font-extrabold tracking-tight text-balance sm:text-6xl lg:text-7xl"
+							className="mt-8 text-4xl font-extrabold tracking-tight text-balance outline-none sm:text-6xl lg:text-7xl"
 						>
 							Your Spotify, <span className="text-accent-text">by the numbers.</span>
 						</m.h1>

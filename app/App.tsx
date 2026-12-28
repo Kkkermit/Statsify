@@ -11,6 +11,7 @@ import { RootRouteError, RouteError } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
 import { useHistory } from "./history/store";
 import { pages } from "./routes";
+import { useScrollKeys } from "./lib/hooks";
 import { keptRead, whenKeptRead } from "./lib/keptState";
 import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
 import { resetSyncStatus } from "./history/sync";
@@ -141,6 +142,7 @@ export default function App() {
 	useWindowFullscreenSync();
 	useMacWindowClose();
 	useZoomShortcuts();
+	useScrollKeys();
 	useSessionBoundary();
 	const reduced = useReducedMotion();
 	return (

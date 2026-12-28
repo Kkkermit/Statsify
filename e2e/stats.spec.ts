@@ -424,6 +424,7 @@ test.describe("signed in", () => {
 		const why = page.getByRole("main").getByRole("alert").first();
 		await expect(why).toContainText("Your account isn't on this app's user list");
 		await expect(why).toBeInViewport({ ratio: 1 });
+		await expect(why.getByRole("button", { name: "Open the dashboard" })).toBeVisible();
 		listed = true;
 		await why.getByRole("button", { name: "Try again" }).click();
 		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
