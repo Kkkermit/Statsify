@@ -35,6 +35,14 @@ class Unique<T> {
 	}
 }
 
+/** Adds `x` while there is room: the files of a crafted export hold far more than is kept. */
+function put<T>(all: T[], x: T, most = CAPS.items): void {
+	if (all.length < most) all.push(x);
+}
+function putAt<T>(all: Map<string, T>, key: string, x: T): void {
+	if (all.size < CAPS.items || all.has(key)) all.set(key, x);
+}
+
 const songId = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}\u0001${s.album ?? ""}`;
 const itemId = (i: SavedItem) => i.uri ?? `${i.name}\u0001${i.by ?? ""}`;
 
@@ -120,6 +128,7 @@ class Playlists {
 	private readonly songs = new Unique<SavedSong>();
 	private readonly bySource = new Map<string | number, ExportedPlaylist[]>();
 	private entries = 0;
+	private lists = 0;
 
 	read(json: unknown, source: string | number): boolean {
 		const lists: ExportedPlaylist[] = [];
@@ -129,6 +138,8 @@ class Playlists {
 			const name = str(p, "name", "playlistName", "title");
 			const items = [p.items, p.tracks].find((v) => Array.isArray(v));
 			if (!name || !items) continue;
+			// The playlists of a few exports, of which the later one's are kept.
+			if (++this.lists > 4 * CAPS.playlists) break;
 			filled ||= items.length > 0;
 			const list: ExportedPlaylist = {
 				name,
@@ -292,7 +303,7 @@ class Recaps {
 		}
 		for (const m of months) {
 			const before = this.months.get(m.month);
-			if (!before || said(m) > said(before)) this.months.set(m.month, m);
+			if (!before || said(m) > said(before)) putAt(this.months, m.month, m);
 		}
 		return months.length > 0;
 	}
@@ -350,20 +361,20 @@ export class PartsReader {
 				return this.readMarquee(json);
 			case "taste": {
 				const notes = findTexts(json, TASTE_KEYS, false);
-				for (const n of notes) this.notes.set(`${n.at}|${n.text}`, n);
+				for (const n of notes) putAt(this.notes, `${n.at}|${n.text}`, n);
 				return notes.length > 0;
 			}
 			case "prompts":
 			case "voice": {
 				const kind = file === "voice" ? "voice" : "prompt";
 				const asked = findTexts(json, file === "voice" ? VOICE_KEYS : PROMPT_KEYS, true);
-				for (const x of asked) this.requests.push({ ...x, kind });
+				for (const x of asked) put(this.requests, { ...x, kind });
 				return asked.length > 0;
 			}
 			case "podcasts": {
 				const { ratings, comments } = readPodcasts(json);
-				for (const r of ratings) this.podcasts.ratings.push(r);
-				for (const c of comments) this.podcasts.comments.push(c);
+				for (const r of ratings) put(this.podcasts.ratings, r);
+				for (const c of comments) put(this.podcasts.comments, c);
 				return ratings.length + comments.length > 0;
 			}
 		}
@@ -378,11 +389,12 @@ export class PartsReader {
 			if (!query || at === null) continue;
 			found = true;
 			const opened = x.searchInteractionURIs ?? x.searchInteractionUris ?? x.interactionURIs;
-			this.searches.push({
+			const search = {
 				at,
 				query,
 				opened: (Array.isArray(opened) ? opened.slice(0, MAX_OPENED) : []).flatMap((u) => uri(u) ?? []),
-			});
+			};
+			put(this.searches, search, CAPS.searchesRead);
 		}
 		return found;
 	}
@@ -418,7 +430,7 @@ export class PartsReader {
 			if (!name) continue;
 			found = true;
 			const key = name.toLowerCase();
-			if (!this.interests.has(key)) this.interests.set(key, name);
+			if (!this.interests.has(key)) putAt(this.interests, key, name);
 		}
 		return found;
 	}
@@ -431,7 +443,7 @@ export class PartsReader {
 			const group = str(x, "segment", "group", "audience");
 			if (!artist || !group) continue;
 			found = true;
-			this.audiences.set(artist, group);
+			putAt(this.audiences, artist, group);
 		}
 		return found;
 	}

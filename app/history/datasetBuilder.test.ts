@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { summary } from "../analytics/history";
-import { emptyDataset, FLAG, type Dataset } from "./dataset";
+import { emptyDataset, FLAG, PODCAST_CAPS, sanitizePodcasts, type Dataset } from "./dataset";
 import { datasetFromExport, exportedPlay, trackUri, webTrack } from "./dataset.testdata";
 import { DatasetBuilder } from "./datasetBuilder";
 import { importSources, ingestRecords, sourceSummary } from "./parse";
@@ -213,5 +213,16 @@ describe("adding plays", () => {
 		const ds = b.finish();
 		expect(ds.tracks[0].n.length).toBe(300);
 		expect(ds.ms[0]).toBe(0);
+	});
+
+	it("adds no more podcast plays or shows than a saved history keeps", () => {
+		vi.spyOn(PODCAST_CAPS, "shows", "get").mockReturnValue(2);
+		vi.spyOn(PODCAST_CAPS, "plays", "get").mockReturnValue(3);
+		const b = new DatasetBuilder(emptyDataset("u"));
+		const at = (day: number, show: string) => b.addPodcast(60_000, Date.UTC(2024, 0, day), show);
+		expect([at(1, "A"), at(2, "B"), at(3, "C"), at(4, "A"), at(5, "A")]).toEqual([true, true, false, true, false]);
+		expect(b.rejected).toBe(2);
+		const { podcasts } = b.finish();
+		expect(podcasts).toEqual(sanitizePodcasts(podcasts));
 	});
 });

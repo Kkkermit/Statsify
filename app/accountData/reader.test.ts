@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { accountDataFiles, exportSong, SECRET } from "../../e2e/fake-export";
 import { mulberry32 } from "../spotify/demo/data";
 import { hasContent, partFile, type PartFile } from "./files";
@@ -456,6 +456,52 @@ describe("whatever a file holds", () => {
 		expect(parts.searches!.searches[0].query).toBe(`q${n - 1}`);
 		expect(parts.playlists!.lists[0].songs).toHaveLength(CAPS.items);
 		expect(parts.playlists!.lists[0].others).toBe(n - CAPS.items);
+	});
+
+	it("stops taking entries once a crafted export has filled a list, however many files follow", () => {
+		vi.spyOn(CAPS, "items", "get").mockReturnValue(10);
+		vi.spyOn(CAPS, "searchesRead", "get").mockReturnValue(10);
+		vi.spyOn(CAPS, "playlists", "get").mockReturnValue(5);
+		const reader = new PartsReader();
+		for (let file = 0; file < 5; file++) {
+			// Each file newer than the one before, and the newest are what is kept.
+			const each = (make: (id: string, time: string) => unknown) =>
+				Array.from({ length: 10 }, (_, i) => make(`File ${file} no ${i}`, `2024-0${file + 1}-01T10:00:0${i}Z`));
+			reader.read(
+				"searches",
+				"a.json",
+				each((id, time) => ({ searchQuery: id, searchTime: time })),
+			);
+			reader.read(
+				"prompts",
+				"b.json",
+				each((id, time) => ({ prompt: id, timestamp: time })),
+			);
+			reader.read(
+				"taste",
+				"c.json",
+				each((id, time) => ({ summary: id, timestamp: time })),
+			);
+			reader.read(
+				"podcasts",
+				"d.json",
+				each((id, time) => ({ show: id, rating: 5, comment: id, timestamp: time })),
+			);
+			reader.read(
+				"playlists",
+				"e.json",
+				each((id, time) => ({ name: id, items: [], lastModified: time })),
+				file,
+			);
+		}
+		const { searches, requests, taste, podcasts, playlists } = reader.finish();
+		const first = (all: unknown[]) => all.length > 0 && !/File [1-4]/.test(JSON.stringify(all));
+		expect(first(searches!.searches)).toBe(true);
+		expect(first(requests!.requests)).toBe(true);
+		expect(first(taste!.notes)).toBe(true);
+		expect(first(podcasts!.ratings)).toBe(true);
+		expect(first(podcasts!.comments)).toBe(true);
+		expect(JSON.stringify(playlists!.lists)).not.toMatch(/File [2-4]/);
 	});
 
 	it("doesn't get lost in a file nested without end", () => {
