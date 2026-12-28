@@ -14,7 +14,7 @@ describe("<RecordsSection />", () => {
 		b.add({ ...play, ts: month(10), track: "Undertow" });
 		for (const i of [1, 2]) b.add({ ...play, ts: month(11) + i * 3_600_000, track: "Harbour", image: "https://i.scdn.co/image/tides" });
 		const ds = b.finish();
-		const { container } = renderWithProviders(<RecordsSection records={records(ds)} ds={ds} open={vi.fn()} />);
+		const { container } = renderWithProviders(<RecordsSection data={{ records: records(ds) }} ds={ds} open={vi.fn()} />);
 		expect(screen.getByText("Harbour · Mara Vale")).toBeInTheDocument();
 		expect(container.querySelector("img")).toHaveAttribute("src", "https://i.scdn.co/image/tides");
 	});
@@ -24,10 +24,12 @@ describe("<DiscoverySection />", () => {
 	it("says so when no month of the period brought a new artist, rather than charting zeros", () => {
 		render(
 			<DiscoverySection
-				points={[
-					{ t: month(10), newArtists: 0, newTracks: 0 },
-					{ t: month(11), newArtists: 0, newTracks: 2 },
-				]}
+				data={{
+					discovery: [
+						{ t: month(10), newArtists: 0, newTracks: 0 },
+						{ t: month(11), newArtists: 0, newTracks: 2 },
+					],
+				}}
 			/>,
 		);
 		expect(screen.getByText("No new artists in this period.")).toBeInTheDocument();
@@ -40,7 +42,7 @@ describe("<DiscoverySection />", () => {
 			newArtists: i === 0 ? 3 : 0,
 			newTracks: 0,
 		}));
-		render(<DiscoverySection points={points} />);
+		render(<DiscoverySection data={{ discovery: points }} />);
 		expect(screen.getByText("The last 24 months of the period")).toBeInTheDocument();
 		expect(screen.getByText("No new artists in these months.")).toBeInTheDocument();
 	});
@@ -48,10 +50,12 @@ describe("<DiscoverySection />", () => {
 	it("charts every month of the period once one has a new artist", () => {
 		render(
 			<DiscoverySection
-				points={[
-					{ t: month(10), newArtists: 0, newTracks: 0 },
-					{ t: month(11), newArtists: 1, newTracks: 3 },
-				]}
+				data={{
+					discovery: [
+						{ t: month(10), newArtists: 0, newTracks: 0 },
+						{ t: month(11), newArtists: 1, newTracks: 3 },
+					],
+				}}
 			/>,
 		);
 		expect(

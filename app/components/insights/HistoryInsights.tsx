@@ -92,11 +92,11 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 			title: "Your top lists",
 			content: <TopListsSection data={data} periodLabel={preset.label} rankBy={rankBy} onRankBy={setRankBy} shownBy={deferredRankBy} open={open} />,
 		},
-		{ id: "records", title: "Records", content: <RecordsSection records={data.records} ds={ds} open={open} /> },
+		{ id: "records", title: "Records", content: <RecordsSection data={data} ds={ds} open={open} /> },
 		{ id: "habits", title: "Listening habits", content: <HabitsSection data={data} /> },
-		{ id: "discovery", title: "Discovery", content: <DiscoverySection points={data.discovery} /> },
+		{ id: "discovery", title: "Discovery", content: <DiscoverySection data={data} /> },
 		{ id: "least-played", title: "Least played & forgotten", content: <LongTailSection periodLabel={preset.label} data={data} ds={ds} open={open} /> },
-		{ id: "years", title: "Year by year", content: <YearsSection years={data.years} podcastMs={ds.podcastMs} /> },
+		{ id: "years", title: "Year by year", content: <YearsSection data={data} podcastMs={ds.podcastMs} /> },
 	];
 	if (data.podcasts) sections.push({ id: "podcasts", title: "Podcasts & audiobooks", content: <PodcastsSection podcasts={data.podcasts} periodLabel={preset.label} /> });
 
