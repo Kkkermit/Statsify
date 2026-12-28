@@ -287,5 +287,5 @@ test("an artist's page says how Spotify counts you, and how often you searched f
 	await page.goto(`/search?q=${encodeURIComponent(name)}`);
 	await page.getByRole("main").getByRole("link", { name, exact: true }).first().click();
 	await expect(h1(page)).toHaveText(name);
-	await expect(region(page, `You and ${name}`)).toContainText("Spotify counts you among their super listeners.");
+	await expect(region(page, `You and ${name}`)).toContainText("Your Spotify export counts you among their super listeners.");
 });

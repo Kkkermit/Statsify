@@ -691,7 +691,7 @@ export function TasteSection({ data: { parts, audiences } }: { data: ExportInsig
 			title="How Spotify sees you"
 			description={
 				audiences.length
-					? "Spotify sorts every artist's listeners by how much they play them. These are the groups it put you in."
+					? "Spotify sorts every artist's listeners by how much they play them. These are the groups you were in when it made your export."
 					: undefined
 			}
 		>
