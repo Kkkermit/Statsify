@@ -107,6 +107,17 @@ describe("Streams", () => {
 		expect(screen.getByLabelText("to")).toHaveValue("2011-12-31");
 	});
 
+	it("averages over the days there have been when a period runs past today", () => {
+		vi.useFakeTimers({ now: new Date(2024, 2, 12, 15), toFake: ["Date"] });
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		for (const minute of [0, 10, 20, 30])
+			b.add({ ts: new Date(2024, 2, 12, 12, minute).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		// Next, from the ten days before, leads here.
+		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2024-03-11&to=2024-03-20" });
+		expect(screen.getByRole("region", { name: "Totals" })).toHaveTextContent("Streams42 a day on average");
+	});
+
 	it("steps by the length of the period", async () => {
 		useHistory.setState({ owner: "demo", status: "ready", dataset: generateDemoDataset(), storageError: null });
 		const user = userEvent.setup();

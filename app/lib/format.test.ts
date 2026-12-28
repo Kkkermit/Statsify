@@ -101,6 +101,8 @@ describe("counts in words", () => {
 		expect(formatAverage(1.25)).toBe("1.3");
 		expect(formatAverage(3)).toBe("3");
 		expect(formatAverage(12.6)).toBe("13");
+		expect(formatAverage(0)).toBe("0");
+		expect(formatAverage(0.01)).toBe("< 0.1");
 	});
 
 	it("splits a whole into percentages that add up to 100", () => {
@@ -121,6 +123,17 @@ describe("how long ago", () => {
 		expect(formatRelative(new Date(2026, 5, 1, 7).getTime(), tuesday)).toBe(days(1));
 		expect(formatRelative(new Date(2026, 4, 27, 9).getTime(), tuesday)).toBe(days(6));
 		expect(formatAgo(new Date(2026, 4, 31, 20).getTime(), tuesday)).toBe(days(2));
+	});
+});
+
+describe("formatAgo over months and years", () => {
+	it("counts only months that have passed in full", () => {
+		const ago = (from: Date, to: Date) => formatAgo(from.getTime(), to.getTime());
+		// A month short of two years, whatever the month numbers say.
+		expect(ago(new Date(2024, 0, 31), new Date(2026, 0, 2))).toBe("23 months ago");
+		expect(ago(new Date(2024, 0, 31), new Date(2026, 0, 31, 12))).toBe("2 years ago");
+		expect(ago(new Date(2025, 0, 31), new Date(2025, 4, 1))).toBe("3 months ago");
+		expect(ago(new Date(2015, 6, 20), new Date(2025, 6, 19))).toBe("9 years ago");
 	});
 });
 

@@ -6,7 +6,7 @@ export interface SheetEntry {
 	ref: EntityRef;
 	/** The period it was opened from: its totals show beside the all-time ones. */
 	range?: Range;
-	/** "Last month". */
+	/** "Past month". */
 	rangeLabel?: string;
 }
 

@@ -6,12 +6,13 @@ import { STREAM_MS } from "./history";
 export type StreamRangeId = "24h" | "1w" | "1m" | "6m" | "1y" | "all" | "custom";
 export type StreamBucket = "hour" | "day" | "week" | "month";
 
+/** "Past week", as "last week" is also the one before this. */
 export const STREAM_RANGES: { id: StreamRangeId; label: string; short: string }[] = [
 	{ id: "24h", label: "Last 24 hours", short: "24 hours" },
-	{ id: "1w", label: "Last week", short: "1 week" },
-	{ id: "1m", label: "Last month", short: "1 month" },
+	{ id: "1w", label: "Past week", short: "1 week" },
+	{ id: "1m", label: "Past month", short: "1 month" },
 	{ id: "6m", label: "Last 6 months", short: "6 months" },
-	{ id: "1y", label: "Last year", short: "1 year" },
+	{ id: "1y", label: "Past year", short: "1 year" },
 	{ id: "all", label: "All time", short: "All time" },
 	{ id: "custom", label: "Custom range", short: "Custom" },
 ];
