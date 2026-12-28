@@ -1,5 +1,5 @@
 import { ArrowDownWideNarrow, Search, X } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../../analytics/entities";
 import type { Range } from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
+import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, formatPeriod, formatRelative, pluralize } from "../../lib/format";
 import { foldText } from "../../lib/search";
@@ -96,10 +97,12 @@ export function Rankings({
 	const kind = fixedKind ?? savedKind;
 	const sort = useRankPrefs((s) => s.sort);
 	const setPrefs = useRankPrefs((s) => s.set);
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = useBackState("rank-query", "");
+	const filterRef = useRef<HTMLInputElement>(null);
 	const q = useDeferredValue(foldText(query.trim()));
-	const viewKey = `${kind}|${sort}|${range.from}|${range.to}|${q}`;
-	const [more, setMore] = useState({ key: viewKey, shown: FIRST_PAGE });
+	// The period by its name: "Last week" starts a minute later every minute, and is the same list.
+	const viewKey = `${kind}|${sort}|${rangeLabel}|${q}`;
+	const [more, setMore] = useBackState("rank-more", { key: viewKey, shown: FIRST_PAGE });
 	const shown = more.key === viewKey ? more.shown : FIRST_PAGE;
 
 	// First and last listened are across your whole history, so "First listened: newest" finds
@@ -142,13 +145,15 @@ export function Rankings({
 			</div>
 			<div className="mb-3 flex flex-wrap items-center gap-2">
 				<label className="relative min-w-0 flex-1 basis-56">
-					<span className="sr-only">Filter {label.toLowerCase()}</span>
 					<Search
 						aria-hidden
 						className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle"
 					/>
 					<input
+						ref={filterRef}
 						type="search"
+						// Its label holds "Clear filter" too, which its name shouldn't.
+						aria-label={`Filter ${label.toLowerCase()}`}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						placeholder={`Filter ${label.toLowerCase()}`}
@@ -159,7 +164,11 @@ export function Rankings({
 							type="button"
 							aria-label="Clear filter"
 							data-tip="Clear filter"
-							onClick={() => setQuery("")}
+							onClick={() => {
+								setQuery("");
+								// The button goes with the text: focus stays with the filter rather than being lost.
+								filterRef.current?.focus();
+							}}
 							className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
 						>
 							<X aria-hidden className="size-4" />

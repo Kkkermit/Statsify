@@ -121,3 +121,21 @@ test("a genre leads to the top artists who play it, and a taste profile's songs 
 	await expect(page.getByLabel("Player", { exact: true }).getByRole("link", { name: song, exact: true })).toBeVisible();
 	await expect(row.getByRole("link").first()).toHaveAttribute("href", /^\/artist\//);
 });
+
+test("Back finds a ranking opened out, filtered and scrolled as it was left", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/tracks?range=all_time");
+	const main = page.getByRole("main");
+	await main.getByRole("searchbox", { name: "Filter songs" }).fill("a");
+	const rows = main.getByRole("list", { name: /^Your songs/ }).getByRole("button");
+	const first = await rows.count();
+	await main.getByRole("button", { name: /^Show more/ }).click();
+	await expect.poll(() => rows.count()).toBeGreaterThan(first);
+	const shown = await rows.count();
+	await rows.last().click();
+	await page.getByRole("dialog").getByRole("link", { name: "Album page" }).click();
+	await expect(page).toHaveURL(/\/album\//);
+	await page.goBack();
+	await expect(rows).toHaveCount(shown);
+	await expect(rows.last()).toBeInViewport();
+});

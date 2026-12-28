@@ -33,6 +33,7 @@ import { downloadCsv, toCsv } from "../history/csv";
 import type { Range } from "../analytics/history";
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
+import { useBackState } from "../lib/backState";
 import { cn } from "../lib/cn";
 import {
 	formatAverage,
@@ -105,7 +106,7 @@ function describeWindow(id: StreamRangeId, w: Window): string {
 
 /** Every play in the period, newest first, a page at a time; each opens that song's details. */
 function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; window: Window; range: Range; rangeLabel: string; now: number }) {
-	const [shown, setShown] = useState(PAGE);
+	const [shown, setShown] = useBackState("plays", PAGE);
 	const plays = useMemo(() => playsInWindow(ds, w, shown), [ds, w, shown]);
 	const thisYear = new Date(now).getFullYear();
 	const when = (ts: number) =>
@@ -204,7 +205,7 @@ function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; windo
 			</ol>
 			{plays.total > plays.items.length ? (
 				<div className="mt-4 flex justify-center">
-					<Button variant="outline" size="sm" onClick={() => setShown((n) => n + PAGE * 4)}>
+					<Button variant="outline" size="sm" onClick={() => setShown(shown + PAGE * 4)}>
 						Show more ({formatNumber(plays.total - plays.items.length)} left)
 					</Button>
 				</div>
