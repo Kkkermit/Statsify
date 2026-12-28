@@ -824,6 +824,19 @@ describe("playing from the queue", () => {
 			expect(api.next).toHaveBeenCalledTimes(1 + 2);
 		});
 
+		it("counts to the song's place now when Spotify's queue moved on while the press waited for a look at the player", async () => {
+			// Back from the tray, a song later: the row pressed is of the list from before.
+			usePlayer.setState({ loaded: true });
+			shownFor(30_000);
+			const look = later<PlaybackState>();
+			vi.mocked(api.getPlaybackState).mockReturnValueOnce(look.promise);
+			const jump = usePlayer.getState().playFromQueue(upcoming[2], 2);
+			queryClient.setQueryData(queueKey(), { upcoming: upcoming.slice(1), currentUri: upcoming[0].uri, full: false });
+			look.resolve(snapshot(500, { item: upcoming[0] }));
+			await jump;
+			expect(api.next).toHaveBeenCalledTimes(2);
+		});
+
 		it("skips to another copy of the song that plays already", async () => {
 			shownFor(10_000);
 			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(1), track], currentUri: track.uri, full: false });

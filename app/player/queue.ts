@@ -127,7 +127,7 @@ interface From {
 	playing: Track | null;
 	/** Whether that song has run its time: what Spotify names now comes after it. */
 	ended: boolean;
-	/** The queue `track` was chosen from. */
+	/** The queue on show now. */
 	shown: ReturnType<typeof shownQueue>;
 }
 
@@ -136,7 +136,11 @@ interface From {
  * "skip to". 0 when it plays by now, null when it has left the queue.
  */
 export async function skipsTo(track: Track, position: number, { playing, ended, shown }: From): Promise<number | null> {
-	if (shown?.data && Date.now() - shown.dataUpdatedAt < FRESH_MS && follows(shown.data, playing) && !lacksAdded(shown.data)) return position + 1;
+	if (shown?.data && Date.now() - shown.dataUpdatedAt < FRESH_MS && follows(shown.data, playing) && !lacksAdded(shown.data)) {
+		// It may have come after the press, which waited for a look at the player.
+		const place = nearest(shown.data.upcoming, track.uri, position);
+		if (place >= 0) return place + 1;
+	}
 	const now = await queueNow();
 	if (!now) return position + 1;
 	const place = placeOf(now, playing);
