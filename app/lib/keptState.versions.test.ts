@@ -10,7 +10,7 @@ import type * as Env from "./env";
 import type * as KeptState from "./keptState";
 import type * as WebStorage from "./webStorage";
 import type * as Platform from "./platform";
-import type { SHELF } from "./releases.testdata";
+import type { SHELF } from "./olderVersions.testdata";
 import {
 	CLIENT_ID,
 	COLORS,
@@ -23,7 +23,7 @@ import {
 	releaseTokens,
 	SETTINGS,
 	type Release,
-} from "./releases.testdata";
+} from "./olderVersions.testdata";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const MiB = 1024 * 1024;
