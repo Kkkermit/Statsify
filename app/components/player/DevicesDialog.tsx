@@ -9,11 +9,10 @@ import { useDevices } from "../../spotify/queries";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Notice, Spinner } from "../ui/Feedback";
-import { DeviceList } from "./PlayerControls";
+import { DeviceList } from "./DeviceList";
 
 const thisComputer = IS_MAC ? "this Mac" : "this PC";
 
-/** Choose where music plays: any Spotify Connect device, the Spotify app, or this window. */
 export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
 	const devicesQuery = useDevices(open);
 	const devices = devicesQuery.data ?? [];
@@ -27,9 +26,9 @@ export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () =>
 	const webError = usePlayer((s) => s.webPlayerError);
 	const demo = useAuth((s) => s.status === "demo");
 	const issue = usePlayer((s) => s.issue);
-	// Not once Spotify turned out not to be installed: the button goes, so the text can't point to it.
+	// Not once Spotify turned out not to be installed: nothing here could start it.
 	const canStart = IS_DESKTOP && !demo && hiddenStart && issue !== "no_spotify";
-	const pcOnline = devices.some((d) => isComputer(d));
+	const pcOnline = devices.some(isComputer);
 
 	return (
 		<Dialog open={open} onClose={onClose} title="Connect to a device" description="Music plays on any Spotify device. This app is the remote.">
@@ -42,7 +41,7 @@ export function DevicesDialog({ open, onClose }: { open: boolean; onClose: () =>
 					<DeviceList
 						devices={devices}
 						onPick={(d) => {
-							// As Spotify's own device picker: the music moves as it is, playing or paused.
+							// As in Spotify's own device picker, the music moves as it is, playing or paused.
 							if (d.id && !d.isActive) void transfer(d.id, playing, d.name);
 							onClose();
 						}}

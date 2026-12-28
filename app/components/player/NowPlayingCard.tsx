@@ -10,10 +10,7 @@ import { LikeButton } from "../library/LibraryActions";
 import { Button } from "../ui/Button";
 import { ProgressBar, TransportControls } from "./PlayerControls";
 
-/**
- * Hero card on the Overview: what's playing right now, with full controls. Laid out by the room its
- * widget (the `@container`) gives it: at half width it can be as narrow as on a phone.
- */
+/** Laid out by the room its widget (the `@container`) gives it, which can be as narrow as a phone. */
 export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] }) {
 	const track = usePlayer((s) => s.state?.item);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
@@ -31,7 +28,7 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 				</div>
 				<div className="min-w-0 flex-1">
 					<p className="eyebrow">Now playing</p>
-					{/* Spotify didn't say what's playing: "Nothing" would be a guess (as on Now playing). */}
+					{/* Spotify didn't say what's playing: "Nothing" would be a guess. */}
 					<p className="mt-1 text-lg font-bold">
 						{failure ? "Couldn't check your player" : loaded ? "Nothing playing right now" : "Checking your player…"}
 					</p>
@@ -61,7 +58,7 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 						<Artwork images={track.album.images} size={144} priority className="size-36 shadow-pop" />
 					</TiltCover>
 				</Link>
-				{/* Centred under the centred cover on a phone, like the Now Playing page; beside it, from the left. */}
+				{/* Centred under the cover on a phone, beside it otherwise. */}
 				<div className="min-w-0 flex-1 text-center @lg:text-left">
 					<p className="eyebrow flex items-center justify-center gap-2 @lg:justify-start">
 						{playing ? <Equalizer /> : null}
@@ -75,7 +72,6 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 					<p className="mt-1 truncate text-muted">
 						<ArtistLinks track={track} /> · <AlbumLink track={track} />
 					</p>
-					{/* Beside the cover the controls start where the text does; under it (a phone) they're centred with it. */}
 					<div className="mt-4 flex flex-col gap-2 @lg:items-start lg:@2xl:flex-row lg:@2xl:items-center lg:@2xl:gap-6">
 						<TransportControls />
 						<ProgressBar className="lg:@2xl:max-w-md" />
