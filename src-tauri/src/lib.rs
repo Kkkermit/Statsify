@@ -5,8 +5,8 @@
 //! browser sandbox cannot do well: the OAuth loopback listener, the tray icon with playback
 //! shortcuts, single-instance handling, window state, the listening-history database (SQLite),
 //! which also holds what was kept of a data export, starting the Spotify app hidden when there's
-//! nothing to play on, the Windows material behind the see-through window, and a copy of the UI's
-//! settings and sign-in that outlasts the WebView's own storage.
+//! nothing to play on, the Windows material behind the see-through window, a copy of the UI's
+//! settings and sign-in that outlasts the WebView's own storage, and installing new versions.
 
 pub mod account_data;
 pub mod app_state;
@@ -14,6 +14,7 @@ pub mod history;
 mod oauth;
 pub mod spotify_app;
 mod tray;
+mod updates;
 pub mod window_material;
 
 use tauri::{Manager, Runtime};
@@ -51,14 +52,16 @@ fn open_devtools<R: Runtime>(window: tauri::WebviewWindow<R>) {
     window.open_devtools();
 }
 
-/// Every command the UI can call, with the state they use: the one list `run()` and the IPC
+/// Every command the UI can call, with the state and plugin they use: the one list `run()` and the IPC
 /// tests share, so a test calls exactly what the app registers.
 pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(oauth::OAuthState::default())
         .manage(history::HistoryDb::new())
         .manage(app_state::AppState::new())
         .manage(window_material::MaterialState::default())
+        .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             open_devtools,
@@ -77,6 +80,10 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
             app_state::state_save,
             spotify_app::spotify_launch_hidden,
             window_material::window_set_material,
+            updates::update_check,
+            updates::update_download,
+            updates::update_cancel,
+            updates::update_install,
         ])
 }
 
@@ -130,6 +137,11 @@ pub fn run() {
                 }
             }
             if let tauri::RunEvent::Exit = event {
+                // Elsewhere there's no half-written app: macOS swaps it in whole, and on Windows
+                // the installer replaces it once the app has gone.
+                if cfg!(target_os = "linux") {
+                    app.state::<updates::Updates>().finish_replacing();
+                }
                 app.state::<history::HistoryDb>().close();
             }
         });

@@ -2,13 +2,14 @@
 //! Tauri's IPC layer with the shipped tauri.conf.json and capabilities: only the app's own pages
 //! may call them. A page from anywhere else (a site the WebView were ever sent to, Spotify's own,
 //! a local server) is refused before the command runs, so it can't start a sign-in listener,
-//! read or erase the listening history or what was kept of an export, start a program or change the window. Arguments of the
-//! wrong shape are refused too, with an error rather than a crash.
+//! read or erase the listening history or what was kept of an export, start a program, change the
+//! window or install an update. Arguments of the wrong shape are refused too, with an error rather
+//! than a crash.
 
 mod common;
 
-use common::{invoke_request, open_main, APP_ORIGIN};
-use tauri::test::{get_ipc_response, mock_builder, noop_assets, MockRuntime};
+use common::{invoke_request, open_shipped, APP_ORIGIN};
+use tauri::test::get_ipc_response;
 
 /// Each command with the exact arguments the UI sends (`app/lib/platform.ts`, `history/sqlite.ts`,
 /// `accountData/storage.ts`, `lib/keptState.ts`).
@@ -59,14 +60,16 @@ fn commands() -> Vec<(&'static str, serde_json::Value)> {
             "window_set_material",
             serde_json::json!({ "material": "acrylic", "reassert": false }),
         ),
+        ("update_check", serde_json::json!({})),
+        ("update_download", serde_json::json!({})),
+        ("update_cancel", serde_json::json!({})),
+        ("update_install", serde_json::json!({})),
     ]
 }
 
 #[test]
 fn no_command_answers_a_page_from_another_origin() {
-    let context: tauri::Context<MockRuntime> =
-        tauri::generate_context!(test = true, assets = noop_assets());
-    let (_app, webview) = open_main(spotify_stats_lib::with_commands(mock_builder()), context);
+    let (_app, webview) = open_shipped();
 
     for (cmd, args) in commands() {
         for origin in [
@@ -107,11 +110,22 @@ fn no_command_answers_a_page_from_another_origin() {
     .expect("cancelling with no sign-in running is fine");
 }
 
+/// The plugin's own commands take a proxy, headers and a target from the page. The app's take
+/// nothing, and are the only way in.
+#[test]
+fn the_updater_answers_only_through_the_apps_own_commands() {
+    let (_app, webview) = open_shipped();
+    for cmd in ["check", "download", "install", "download_and_install"] {
+        let cmd = format!("plugin:updater|{cmd}");
+        let request = invoke_request(APP_ORIGIN, &cmd, serde_json::json!({}));
+        let refusal = get_ipc_response(&webview, request).unwrap_err().to_string();
+        assert!(refusal.contains("not allowed"), "{cmd}: {refusal}");
+    }
+}
+
 #[test]
 fn arguments_of_the_wrong_shape_are_refused() {
-    let context: tauri::Context<MockRuntime> =
-        tauri::generate_context!(test = true, assets = noop_assets());
-    let (_app, webview) = open_main(spotify_stats_lib::with_commands(mock_builder()), context);
+    let (_app, webview) = open_shipped();
     let change = serde_json::json!({ "replace": true, "insert": [], "delete": [],
         "meta": { "sources": [], "podcastMs": 0, "podcastPlays": 0, "updatedAt": 1 } });
     let bad: Vec<(&str, serde_json::Value)> = vec![
