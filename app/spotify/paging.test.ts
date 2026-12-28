@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSettings } from "../settings/store";
 import { signOut, useAuth } from "./auth";
-import { collectPages } from "./client";
+import { collectPages } from "./paging";
 
 const API = "https://api.spotify.com/v1";
 
@@ -14,9 +14,11 @@ function signIn() {
 	});
 }
 
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
 /**
- * A fake paged endpoint of `count` numbered items, 50 a page as Spotify sends them. `answer` can
- * replace an answer (by offset); later pages answer sooner, so they arrive out of order.
+ * A fake paged endpoint of `count` numbered items. `answer` can replace an answer, by offset. Later
+ * pages answer sooner, so they arrive out of order.
  */
 function pagedList(count: number, answer: (offset: number) => Response | undefined = () => undefined) {
 	const seen: string[] = [];
@@ -52,6 +54,60 @@ afterEach(() => {
 	signOut();
 });
 
+describe("collectPages, by next links", () => {
+	it("follows next links across pages", async () => {
+		signIn();
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(json({ items: [1, 2], next: "https://api.spotify.com/v1/me/tracks?offset=2", total: 3 }))
+			.mockResolvedValueOnce(json({ items: [3], next: null, total: 3 }));
+		vi.stubGlobal("fetch", fetchMock);
+		const progress: number[] = [];
+		const { items, total } = await collectPages<number>("/me/tracks", { onPage: (n) => progress.push(n) });
+		expect(items).toEqual([1, 2, 3]);
+		expect(total).toBe(3);
+		expect(progress).toEqual([2, 3]);
+		expect(fetchMock.mock.calls[1][0]).toBe("https://api.spotify.com/v1/me/tracks?offset=2");
+	});
+
+	it("stops at an empty page even when its next link leads back to itself", async () => {
+		signIn();
+		let calls = 0;
+		// Gives up after 20 pages, so the test ends either way.
+		const fetchMock = vi.fn(async () => json({ items: [], next: ++calls < 20 ? "https://api.spotify.com/v1/me/tracks?offset=0" : null, total: 0 }));
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(collectPages("/me/tracks", { max: 10_000 })).resolves.toEqual({ items: [], total: 0 });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("never sends the token anywhere but the Web API, whatever a next link says", async () => {
+		signIn();
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(json({ items: [1], next: "https://evil.example/steal?x=1" }))
+			.mockResolvedValueOnce(json({ items: [2], next: "//evil.example/steal" }))
+			.mockResolvedValueOnce(json({ items: [3], next: "https://api.spotify.com/v1@evil.example/" }))
+			.mockResolvedValueOnce(json({ items: [4], next: null }));
+		vi.stubGlobal("fetch", fetchMock);
+		await collectPages("/me/tracks");
+		for (const [url] of fetchMock.mock.calls as [string][]) expect(new URL(url).origin).toBe("https://api.spotify.com");
+	});
+
+	it("stops when another account signs in, instead of reading that account's pages", async () => {
+		signIn();
+		let page = 0;
+		const fetchMock = vi.fn(async () => {
+			signOut();
+			signIn();
+			page += 1;
+			return json({ items: [page], next: page < 3 ? `https://api.spotify.com/v1/me/tracks?offset=${page}` : null, total: 3 });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(collectPages("/me/tracks")).rejects.toMatchObject({ code: "cancelled" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe("collectPages, a few pages at a time", () => {
 	it("asks for the rest by offset once the first page gives the total, and reports it in order", async () => {
 		signIn();
@@ -66,13 +122,12 @@ describe("collectPages, a few pages at a time", () => {
 		expect(total).toBe(1_030);
 		expect(list.seen).toHaveLength(21);
 		expect(list.mostInFlight()).toBe(3);
-		// Every page once, each asking for what Spotify's own next link asks for.
 		const offsets = list.seen.slice(1).map((p) => Number(new URL(p, API).searchParams.get("offset")));
 		expect([...offsets].sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => (i + 1) * 50));
 		expect(
 			list.seen.slice(1).every((p) => new URL(p, API).searchParams.get("additional_types") === "track,episode"),
 		).toBe(true);
-		// Shown in order: each report is a longer run from the start, ending where it says.
+		// Each report is a longer run from the start.
 		for (const [loaded, length, last] of reports) {
 			expect(length).toBe(loaded);
 			expect(last).toBe(loaded - 1);
@@ -163,7 +218,7 @@ describe("collectPages, a few pages at a time", () => {
 		signIn();
 		let count = 100;
 		const list = pagedList(0, (offset) => {
-			// Added to the end of the playlist once its first page has been read.
+			// Added once the first page has been read.
 			if (offset === 0) setTimeout(() => (count = 170));
 			const items = Array.from({ length: Math.max(0, Math.min(50, count - offset)) }, (_, i) => offset + i);
 			const next = offset + 50 < count ? `${API}/playlists/p/items?offset=${offset + 50}&limit=50` : null;

@@ -1,8 +1,6 @@
 /**
- * Domain types used across the app. Raw Spotify responses are normalised into these
- * (normalize.ts) so the UI never depends on fields Spotify may remove: since the February
- * 2026 Development Mode changes, popularity, followers, album label and more can be missing,
- * so every such field is nullable.
+ * Domain types, which `normalize.ts` makes from Spotify's responses. What Spotify no longer gives
+ * every app (popularity, followers, an album's label) is nullable.
  */
 
 export interface SpotifyImage {
@@ -34,9 +32,9 @@ export interface AlbumRef {
 	artists: ArtistRef[];
 }
 
-/** An album or single as an artist's list of releases gives it (`/artists/{id}/albums`). */
+/** An album or single from an artist's list of releases (`/artists/{id}/albums`). */
 export interface ArtistAlbum extends AlbumRef {
-	/** Why it's in the artist's list ("album", "single", "compilation", "appears_on"), when Spotify says. */
+	/** Why it's in the list: "album", "single", "compilation" or "appears_on". */
 	group: string | null;
 	totalTracks: number | null;
 }
@@ -62,10 +60,7 @@ export interface Track {
 	trackNumber: number | null;
 	isLocal: boolean;
 	url: string;
-	/**
-	 * The song this one plays in place of: Spotify relinks a song not available in the account's
-	 * country to a copy that is, and names the original (`linked_from`).
-	 */
+	/** The original of a song Spotify relinked (`linked_from`) to a copy available in the account's country. */
 	linkedFromUri?: string;
 }
 
@@ -85,7 +80,7 @@ export interface Playlist {
 	collaborative: boolean;
 	trackCount: number | null;
 	uri: string;
-	/** Changes whenever the playlist does (songs added, removed or moved, details edited). */
+	/** Changes with every change to the playlist. */
 	snapshotId: string | null;
 }
 
@@ -137,12 +132,9 @@ export interface PlaybackState {
 	repeat: RepeatState;
 	item: Track | null;
 	context: { type: string; uri: string } | null;
-	/**
-	 * Controls Spotify says it would refuse right now (its `actions.disallows`): skipping during an
-	 * ad, shuffle on a podcast, going back from the first song of a list. Absent means none.
-	 */
+	/** Controls Spotify would refuse right now: skipping an ad, shuffling a podcast. */
 	disallows?: Partial<Record<PlayerAction, true>>;
-	/** Epoch ms when this snapshot was taken, for local progress interpolation. */
+	/** When this snapshot was taken (epoch ms), to work out the progress since. */
 	fetchedAt: number;
 }
 
@@ -150,13 +142,13 @@ export type PlayerAction = "pause" | "resume" | "seek" | "next" | "previous" | "
 
 export interface Queue {
 	upcoming: Track[];
-	/** The song the queue follows (Spotify's `currently_playing`): Up next is after it. */
+	/** The song `upcoming` comes after. */
 	currentUri: string | null;
 	/** The song that one was relinked from, if it was. */
 	currentLinkedFrom?: string;
-	/** Whether Spotify's answer was as long as they get (20 songs, or close). */
+	/** Whether the answer was about as long as Spotify's get (20 songs). */
 	full: boolean;
-	/** Whether something that can't be read comes after `upcoming`. */
+	/** Whether an entry that can't be read comes after `upcoming`. */
 	unread?: boolean;
 }
 

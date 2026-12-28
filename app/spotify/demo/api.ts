@@ -1,16 +1,14 @@
 /**
- * Local mock of the Spotify Web API used by demo mode (and the end-to-end tests).
- * Responses use Spotify's raw JSON shapes (2026 variants) so the real normalisers run.
+ * The Spotify Web API of demo mode and the end-to-end tests. It answers in Spotify's raw JSON shapes
+ * (2026), so the real normalisers run.
  */
 import { isDemo } from "../auth";
 import { SpotifyError } from "../client";
 import { shuffled } from "../../lib/shuffle";
 import { randomString } from "../pkce";
-import { demoCatalog, mulberry32 } from "./data";
+import type { Raw } from "../normalize";
+import { demoCatalog, mulberry32, stripAlbum } from "./data";
 import type { DemoReleases } from "./releases";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- mock raw Spotify JSON, read by the real normalisers
-type Raw = any;
 
 const latency = () => new Promise((r) => setTimeout(r, 60 + Math.random() * 140));
 
@@ -26,7 +24,7 @@ interface DemoPlayer {
 	uris: string[];
 	index: number;
 	userQueue: string[];
-	/** With shuffle on, the list in its own order (`uris` then holds the shuffled order). */
+	/** While shuffled, the list in its own order. */
 	unshuffled: string[] | null;
 }
 
@@ -38,7 +36,7 @@ const DEVICES = [
 
 let player: DemoPlayer | null = null;
 
-/** The demo's new releases (`releases.ts`), once an artist's releases have been asked for. */
+/** Set once an artist's releases have been asked for. */
 let releases: DemoReleases | null = null;
 
 const loadReleases = () => import("./releases").then((m) => ((releases = m.demoReleases()), m));
@@ -93,10 +91,7 @@ function setPosition(p: DemoPlayer, ms: number) {
 	p.anchor = Date.now();
 }
 
-/**
- * Shuffle on or off, as Spotify does it: the song playing stays, and the rest of the list follows
- * in a shuffled order (the queue shows it), or in its own order again.
- */
+/** As Spotify does it: the song playing stays, and the rest of the list follows shuffled or in its own order. */
 function setShuffle(p: DemoPlayer, on: boolean) {
 	if (on === p.shuffle) return;
 	p.shuffle = on;
@@ -115,7 +110,7 @@ function setShuffle(p: DemoPlayer, on: boolean) {
 function skip(p: DemoPlayer, dir: 1 | -1) {
 	const queued = dir === 1 ? p.userQueue.shift() : undefined;
 	if (queued) {
-		// In the list's own order too, after the same song: shuffle off then finds it playing.
+		// After the same song in the list's own order too, or turning shuffle off wouldn't find it.
 		p.unshuffled?.splice(p.unshuffled.indexOf(p.uris[p.index]) + 1, 0, queued);
 		p.uris.splice(p.index + 1, 0, queued);
 	}
@@ -159,19 +154,13 @@ function page(items: Raw[], path: URL, base: string, limit = 20) {
 	};
 }
 
-function stripAlbum(album: Raw) {
-	const { _trackIds: _ignored, ...rest } = album;
-	return rest;
-}
-
 /**
- * The demo history's latest plays of 30 s or more (those are the plays Spotify lists), newest
- * first, so Recently played agrees with Streams, Insights and the saved log. Made-up plays stand in
- * only if that history can't be had.
+ * The demo history's latest plays of 30 s or more (what Spotify lists), newest first, so Recently
+ * played agrees with Streams and Insights. Made-up plays stand in when that history isn't there.
  */
 async function recentlyPlayed(limit: number) {
 	const { useHistory } = await import("../../history/store");
-	// Loading the demo history makes it the store's: never once the demo has ended meanwhile.
+	// Loading makes the demo history the store's, which mustn't happen once the demo has ended.
 	if (!isDemo()) return madeUpRecentlyPlayed(limit);
 	await useHistory.getState().load("demo");
 	const ds = useHistory.getState().dataset;
@@ -252,7 +241,7 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 	if (path === "/search") {
 		const q = (url.searchParams.get("q") ?? "").toLowerCase().trim();
 		const match = (s: string) => s.toLowerCase().includes(q);
-		// Spotify's `artist:"Name"` filter, as an artist's page asks for songs.
+		// The filter an artist's page uses to ask for songs.
 		const by = /^artist:"([^"]*)"$/.exec(q)?.[1];
 		const hit = (t: Raw) => (by === undefined ? match(t.name) || t.artists.some((a: Raw) => match(a.name)) : t.artists.some((a: Raw) => a.name.toLowerCase().includes(by)));
 		return {
@@ -292,7 +281,6 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 	return notFound();
 }
 
-/** The track ids a context URI (playlist, album or artist) plays. */
 function contextTrackIds(ctx: string): string[] {
 	const cat = demoCatalog();
 	const id = ctx.split(":").pop();
@@ -306,7 +294,7 @@ function startIndex(p: DemoPlayer, offset: Raw): number {
 	return offset?.uri ? Math.max(0, p.uris.indexOf(offset.uri)) : Number(offset?.position ?? 0);
 }
 
-/** A new list to play, from `offset` or, shuffled without one, from a random song. */
+/** Plays a new list, from `offset` or, shuffled without one, from a random song. */
 function load(p: DemoPlayer, uris: string[], offset: Raw) {
 	const shuffle = p.shuffle;
 	p.shuffle = false;
@@ -336,7 +324,6 @@ function play(p: DemoPlayer, b: Raw) {
 	p.anchor = Date.now();
 }
 
-/** Player commands. Unknown paths are a 404, as on the real API. */
 function demoCommand(url: URL, path: string, b: Raw): void {
 	const p = getPlayer();
 	const deviceId = url.searchParams.get("device_id");
@@ -385,7 +372,7 @@ function demoCommand(url: URL, path: string, b: Raw): void {
 	}
 }
 
-/** The `uris` of a library request, held to Spotify's limit of 40. */
+/** Held to Spotify's limit of 40, like the real endpoint. */
 function libraryUris(url: URL): string[] {
 	const uris = (url.searchParams.get("uris") ?? "").split(",").filter(Boolean);
 	if (!uris.length) throw new SpotifyError("Missing required field: uris", 400, "server");
@@ -393,7 +380,7 @@ function libraryUris(url: URL): string[] {
 	return uris;
 }
 
-/** A library URI as [kind, id] when it names a song or album of the catalogue. */
+/** A song or album of the catalogue as [kind, id]. */
 function libraryItem(uri: string): ["track" | "album", string] | null {
 	const m = /^spotify:(track|album):([A-Za-z0-9]+)$/.exec(uri);
 	if (!m) return null;
@@ -409,7 +396,6 @@ function inLibrary(uri: string): boolean {
 	return item[0] === "track" ? cat.saved.some((s) => s.trackId === item[1]) : cat.savedAlbums.includes(item[1]);
 }
 
-/** Liked Songs and saved albums, kept until the page reloads: newest first, as Spotify lists them. */
 function libraryWrite(url: URL, save: boolean): void {
 	const cat = demoCatalog();
 	for (const uri of libraryUris(url)) {
@@ -426,7 +412,6 @@ function libraryWrite(url: URL, save: boolean): void {
 	}
 }
 
-/** A new private playlist owned by the demo listener, first in the library. */
 function createDemoPlaylist(b: Raw): Raw {
 	const cat = demoCatalog();
 	const id = `demo${randomString(10, "0123456789abcdefghijklmnopqrstuvwxyz")}`;
@@ -450,7 +435,7 @@ function createDemoPlaylist(b: Raw): Raw {
 
 function addDemoItems(id: string, b: Raw): Raw {
 	const p = playlistById(id);
-	// As on Spotify: only your own playlists, and collaborative ones, take new songs.
+	// As on Spotify: only your own playlists and collaborative ones.
 	if (p.meta.owner.id !== demoCatalog().user.id && !p.meta.collaborative) throw new SpotifyError("You cannot add items to a playlist you don't own.", 403, "forbidden");
 	const uris: unknown[] = Array.isArray(b.uris) ? b.uris : [];
 	const now = new Date().toISOString();
@@ -461,29 +446,28 @@ function addDemoItems(id: string, b: Raw): Raw {
 		p.addedAt.push(now);
 	}
 	p.meta.items = { total: p.trackIds.length };
-	// Its cover becomes the first song's artwork, as Spotify does.
+	// As on Spotify, a new playlist takes its first song's artwork.
 	if (!p.meta.images.length && p.trackIds.length) p.meta.images = trackById(p.trackIds[0])?.album?.images ?? [];
 	return { snapshot_id: `${id}-${p.trackIds.length}` };
 }
 
-/** Settles when the last command sent has been carried out. */
+/** Settles once the last command sent has been carried out. */
 let lastCommand: Promise<unknown> = Promise.resolve();
 
 export async function demoRequest<T>(fullPath: string, method: string, body?: unknown): Promise<T> {
 	const url = new URL(fullPath, "https://demo.local/v1");
 	const path = url.pathname.replace(/^\/v1/, "");
 	const seg = path.split("/").filter(Boolean);
-	// An artist's releases, an album or playing one: the new releases may be asked for (a page reloaded on one).
+	// Each of these may be about a new release.
 	const extra = seg[0] === "albums" || seg[2] === "albums" || path === "/me/player/play" ? await loadReleases() : null;
 	if (method === "GET") {
-		// At once: New releases asks for dozens of artists one after another, and paces only real requests.
+		// Without latency: the New releases scan asks for dozens of artists one after another.
 		if (extra && seg[0] === "artists") return extra.artistAlbums(url, seg[1]) as T;
 		await latency();
 		if (path === "/me/player/recently-played") return (await recentlyPlayed(Number(url.searchParams.get("limit") ?? 20))) as T;
 		return demoGet(url, path, seg) as T;
 	}
-	// Carried out in the order sent, as by a device: Repeat pressed twice in quick succession ends
-	// where the second press put it.
+	// In the order sent, or Repeat pressed twice quickly could end where the first press put it.
 	const turn = lastCommand.then(() => latency()).then(() => command<T>(url, path, seg, method, body));
 	lastCommand = turn.catch(() => undefined);
 	return turn;
@@ -498,7 +482,6 @@ function command<T>(url: URL, path: string, seg: string[], method: string, body?
 	return undefined as T;
 }
 
-/** Test helper: reset the simulated player. */
 export function resetDemoPlayer(): void {
 	player = null;
 }

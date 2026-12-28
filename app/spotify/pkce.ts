@@ -1,8 +1,8 @@
-/** PKCE helpers (RFC 7636). No client secret ever exists in this app. */
+/** PKCE helpers (RFC 7636): there is no client secret. */
 
 const CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
 
-/** Cryptographically random string. Rejection sampling keeps every character equally likely. */
+/** Rejection sampling keeps every character equally likely. */
 export function randomString(length = 64, alphabet = CHARSET): string {
 	const limit = 256 - (256 % alphabet.length);
 	let out = "";

@@ -1,6 +1,8 @@
 import { currentSession } from "./auth";
-import { collectPages, spotify, SpotifyError } from "./client";
+import { isLimitRefused, spotify, SpotifyError } from "./client";
 import * as N from "./normalize";
+import { entries, type Raw } from "./normalize";
+import { collectPages } from "./paging";
 import type {
 	Album,
 	AlbumRef,
@@ -20,24 +22,14 @@ import type {
 	User,
 } from "./types";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Spotify JSON; the normalisers check every field
-type Raw = any;
-
 const compact = <T>(arr: (T | null | undefined)[]): T[] => arr.filter((x): x is T => x != null);
 
-/** The entries of a list Spotify sent, nulls left out; anything but a list reads as empty. */
-const entries = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter((x) => x != null) : []);
-
-/** Pages of a long list asked for at once (see `collectPages`). */
 const PAGES_AT_ONCE = 3;
 
-/** How far a paged load has got, with the rows so far for views that show them as they arrive. */
+/** How far a paged load has got, with the rows so far. */
 export type OnProgress<R> = (loaded: number, total: number | null, rows: R[]) => void;
 
-/**
- * Normalises a paged list's raw items as the pages arrive, so the rows shown while it loads and
- * the finished list are the same work done once.
- */
+/** Normalises a paged list's items as they arrive, each once. */
 function normalising<R>(normalise: (raw: Raw) => R | null, report: OnProgress<R> | undefined) {
 	const rows: R[] = [];
 	let seen = 0;
@@ -90,10 +82,7 @@ export async function getPlaylist(id: string): Promise<Playlist> {
 /** The most songs of a playlist that are loaded. */
 export const PLAYLIST_MAX = 10_000;
 
-/**
- * All items of a playlist. Uses the 2026 `/items` endpoint and falls back to the legacy
- * `/tracks` path for apps that still have it.
- */
+/** From the 2026 `/items` endpoint, or the legacy `/tracks` for apps that still have it. */
 export async function getPlaylistItems(
 	id: string,
 	options: { signal?: AbortSignal; onProgress?: OnProgress<PlaylistItem>; max?: number } = {},
@@ -117,10 +106,7 @@ export async function getPlaylistItems(
 	});
 }
 
-/**
- * A new private playlist in the user's account. The 2026 API creates it at `/me/playlists`; apps
- * that still have the legacy per-user path get that instead.
- */
+/** A new private playlist, made at `/me/playlists` or, for apps that still have it, the legacy per-user path. */
 export async function createPlaylist(name: string, description: string, userId: string): Promise<Playlist> {
 	const body = { name, description, public: false };
 	const raw = await spotify<Raw>("/me/playlists", { method: "POST", body }).catch((err: unknown) => {
@@ -132,7 +118,7 @@ export async function createPlaylist(name: string, description: string, userId: 
 	return N.playlist(raw);
 }
 
-/** Add tracks to a playlist in order, 100 per request (Spotify's limit), `/items` or the legacy `/tracks`. */
+/** Adds tracks in order, 100 per request (Spotify's limit). */
 export async function addPlaylistItems(id: string, uris: string[]): Promise<void> {
 	const safeId = encodeURIComponent(id);
 	const session = currentSession();
@@ -149,8 +135,8 @@ export async function addPlaylistItems(id: string, uris: string[]): Promise<void
 	}
 }
 
-/** Spotify's limit on URIs per library request (save, remove, check). */
-export const LIBRARY_BATCH = 40;
+/** Spotify's limit on URIs per library request. */
+const LIBRARY_BATCH = 40;
 
 function batches<T>(items: T[], size: number): T[][] {
 	const out: T[][] = [];
@@ -158,31 +144,21 @@ function batches<T>(items: T[], size: number): T[][] {
 	return out;
 }
 
-/**
- * Save songs (or albums, shows...) to the user's library by URI: a song goes to Liked Songs.
- * Since February 2026 one endpoint takes every kind of item, as a comma-separated `uris` query
- * parameter of at most 40; Development Mode apps no longer have `PUT /me/tracks`, and every app
- * has the new one, so there is no fallback.
- */
-export async function saveToLibrary(uris: string[]): Promise<void> {
+/** One endpoint for songs (Liked Songs), albums and so on, by URI, which every app has had since February 2026. */
+async function changeLibrary(method: "PUT" | "DELETE", uris: string[]): Promise<void> {
 	const session = currentSession();
-	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method: "PUT", query: { uris: batch.join(",") }, session });
+	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method, query: { uris: batch.join(",") }, session });
 }
+export const saveToLibrary = (uris: string[]) => changeLibrary("PUT", uris);
+export const removeFromLibrary = (uris: string[]) => changeLibrary("DELETE", uris);
 
-/** Remove items from the user's library by URI (the counterpart of `saveToLibrary`). */
-export async function removeFromLibrary(uris: string[]): Promise<void> {
-	const session = currentSession();
-	for (const batch of batches(uris, LIBRARY_BATCH)) await spotify("/me/library", { method: "DELETE", query: { uris: batch.join(",") }, session });
-}
-
-/** Whether each URI is in the user's library (for a song: in Liked Songs), in the same order. */
+/** Whether each URI is in the user's library, in the same order. */
 export async function libraryContains(uris: string[]): Promise<boolean[]> {
 	const session = currentSession();
 	const out: boolean[] = [];
 	for (const batch of batches(uris, LIBRARY_BATCH)) {
 		const answer = await spotify<unknown>("/me/library/contains", { query: { uris: batch.join(",") }, session });
-		// One boolean per URI. Anything else is no answer at all: guessing "not saved" would offer
-		// to save a song that may already be there.
+		// Guessing "not saved" would offer to save a song that may already be there.
 		if (!Array.isArray(answer) || answer.length !== batch.length) throw new Error("Spotify sent an unexpected answer about your library.");
 		out.push(...answer.map((saved) => saved === true));
 	}
@@ -208,7 +184,7 @@ export async function getSavedTracks(
 	return { items: rows.finish(items), total };
 }
 
-/** The first page of Liked Songs (the newest 50) and how many there are: enough to tell whether it changed. */
+/** The newest 50 of Liked Songs and how many there are: enough to tell whether they changed. */
 export async function getSavedTracksHead(signal?: AbortSignal): Promise<{ items: SavedTrack[]; total: number | null }> {
 	const page = await spotify<Raw>("/me/tracks", { query: { limit: 50 }, signal });
 	const total = typeof page?.total === "number" && Number.isSafeInteger(page.total) && page.total >= 0 ? page.total : null;
@@ -247,8 +223,7 @@ export async function getArtist(id: string): Promise<Artist> {
 export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
 	const base = `/artists/${encodeURIComponent(id)}/albums?include_groups=album,single`;
 	const session = currentSession();
-	// Development Mode caps this endpoint's page size (20 is refused with "Invalid limit"), so
-	// page through in tens, and in fives if even that is refused.
+	// Development Mode refuses a page of 20 here ("Invalid limit"), and may refuse 10.
 	for (const limit of [10, 5]) {
 		try {
 			const { items } = await collectPages<Raw>(`${base}&limit=${limit}`, { max: 50, session });
@@ -256,27 +231,26 @@ export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
 			for (const album of items.map(N.albumRef)) if (album.id && !albums.has(album.id)) albums.set(album.id, album);
 			return [...albums.values()];
 		} catch (err) {
-			if (!(err instanceof SpotifyError && err.status === 400 && /limit/i.test(err.message))) throw err;
+			if (!isLimitRefused(err)) throw err;
 		}
 	}
 	return [];
 }
 
-/** Most albums fit in one answer; box sets and compilations can run to hundreds of tracks. */
+/** Box sets and compilations can run to hundreds of tracks. */
 const ALBUM_TRACKS_MAX = 1000;
 
 export async function getAlbum(id: string): Promise<Album> {
 	const session = currentSession();
 	const raw = await spotify<Raw>(`/albums/${encodeURIComponent(id)}`);
 	const album = N.album(raw);
-	// The album carries its first 50 tracks; the rest are paged from `tracks.next`.
+	// The album carries its first 50 tracks.
 	const next: unknown = raw?.tracks?.next;
 	if (typeof next === "string" && next && album.tracks.length) {
 		const max = ALBUM_TRACKS_MAX - album.tracks.length;
 		const { items } = await collectPages<Raw>(next, { max, session }).catch((err: unknown) => {
-			// Development Mode refuses larger pages on some endpoints (see getArtistAlbums), and the
-			// link asks for the size the album came with: ask in tens instead.
-			if (!(err instanceof SpotifyError && err.status === 400 && /limit/i.test(err.message))) throw err;
+			// The link asks for the size the album came with, which Development Mode may refuse.
+			if (!isLimitRefused(err)) throw err;
 			return collectPages<Raw>(next.replace(/([?&]limit=)\d+/, "$110"), { max, session });
 		});
 		const ref = N.albumRef(raw);
@@ -285,11 +259,11 @@ export async function getAlbum(id: string): Promise<Album> {
 	return album;
 }
 
-/** The longest search Spotify takes, by its reference; it refuses a longer one. */
+/** Spotify refuses a longer search. */
 const SEARCH_MAX = 250;
 
 export async function search(q: string, signal?: AbortSignal): Promise<SearchResults> {
-	// Development Mode apps are capped at 10 results per type.
+	// Development Mode's most per type.
 	const data = await spotify<Raw>("/search", { query: { q: q.slice(0, SEARCH_MAX), type: "track,artist,album,playlist", limit: 10 }, signal });
 	return {
 		tracks: compact(entries(data?.tracks?.items).map((t) => N.track(t))),
