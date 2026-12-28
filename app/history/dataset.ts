@@ -154,15 +154,18 @@ export function isValidDataset(value: unknown): value is Dataset {
 	return true;
 }
 
+/** What a podcast log holds at most. */
+export const PODCAST_CAPS = { shows: 50_000, plays: 2_000_000 };
+
 /** The well-formed plays of a stored podcast log, or null without any. */
 export function sanitizePodcasts(raw: unknown): PodcastLog | null {
 	const r = raw as Partial<PodcastLog> | null;
 	if (!r || !Array.isArray(r.shows) || !Array.isArray(r.plays)) return null;
 	const shows = r.shows
-		.slice(0, 50_000)
+		.slice(0, PODCAST_CAPS.shows)
 		.map((x) => ({ n: typeof x?.n === "string" ? x.n.slice(0, MAX_NAME) : "Unknown podcast", k: (x?.k === "audiobook" ? "audiobook" : "podcast") as ShowKind }));
 	const plays: PodcastLog["plays"] = [];
-	for (const p of r.plays.slice(0, 2_000_000)) {
+	for (const p of r.plays.slice(0, PODCAST_CAPS.plays)) {
 		if (Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === "number" && Number.isFinite(v)) && p[2] >= 0 && p[2] < shows.length && p[1] >= 0) {
 			plays.push([Math.floor(p[0]), Math.min(Math.round(p[1]), 86_400_000), p[2]]);
 		}
