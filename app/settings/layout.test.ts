@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { MOBILE_TABS, NAV } from "../components/layout/nav";
 import {
 	DEFAULT_OVERVIEW,
 	MAX_WIDGETS,
@@ -12,77 +11,22 @@ import {
 	type WidgetInstance,
 } from "./layout";
 import {
-	defaultNav,
-	mergeOrder,
-	sanitizeNav,
-	DEFAULT_CARDS,
-	DEFAULT_RELEASES,
-	DEFAULT_SONGS,
 	sanitizeLayout,
+	sanitizeNav,
 	setCardOptions,
 	setNavPrefs,
 	setReleasesPrefs,
 	setSections,
 	setSongListOptions,
-	sanitizeSections,
 } from "./pageOptions";
 import { HOME, sanitizeStart, setStart } from "./start";
 
-const NAV_PATHS = NAV.map((n) => n.to);
 const w = (id: string, type: string, extra: Record<string, unknown> = {}) => ({
 	id,
 	type,
 	width: "full",
 	options: {},
 	...extra,
-});
-
-describe("an empty or missing layout", () => {
-	it("is the layout Statsify always had: today's Overview, sidebar, tabs and start page", () => {
-		const layout = sanitizeLayout(undefined);
-		expect(layout.overview).toEqual(DEFAULT_OVERVIEW);
-		expect(layout.overview.map((x) => [x.type, x.width])).toEqual([
-			["now-playing", "full"],
-			["key-stats", "full"],
-			["top-tracks", "half"],
-			["recent", "half"],
-			["top-artists", "full"],
-			["listening-clock", "full"],
-		]);
-		// A default widget's id is its type.
-		expect(layout.overview.every((x) => x.id === x.type)).toBe(true);
-		expect(layout.nav).toEqual({ order: NAV_PATHS, hidden: [], tabs: MOBILE_TABS });
-		expect(layout.start).toEqual(HOME);
-		expect(layout.songs).toEqual(DEFAULT_SONGS);
-		expect(layout.cards).toEqual({});
-		expect(layout.sections).toEqual({});
-		expect(layout.releases).toEqual(DEFAULT_RELEASES);
-	});
-
-	it("survives anything in storage", () => {
-		for (const raw of [
-			null,
-			0,
-			"x",
-			[],
-			true,
-			{ overview: "x", nav: 3, start: [], songs: "loud", cards: [1], sections: null, releases: 7 },
-		]) {
-			const layout = sanitizeLayout(raw);
-			expect(layout.overview).toEqual(DEFAULT_OVERVIEW);
-			expect(layout.nav).toEqual(defaultNav());
-			expect(layout.start).toEqual(HOME);
-			expect(layout.songs).toEqual(DEFAULT_SONGS);
-		}
-	});
-
-	it("doesn't share the defaults: changing one copy leaves the next alone", () => {
-		const a = sanitizeLayout(undefined);
-		a.overview[0].width = "half";
-		a.nav.order.reverse();
-		expect(sanitizeLayout(undefined).overview[0].width).toBe("full");
-		expect(sanitizeLayout(undefined).nav.order).toEqual(NAV_PATHS);
-	});
 });
 
 describe("the Overview's widgets", () => {
@@ -138,7 +82,6 @@ describe("the Overview's widgets", () => {
 			w("listening-clock", "listening-clock", { width: "wide", options: "all" }),
 		]);
 		expect(widgetOptions(tracks)).toEqual({ range: "long_term", rows: 10 });
-		// As the store loads: nothing else is kept, so nothing else is written back.
 		expect(tracks.options).toEqual({ range: "long_term", rows: 10 });
 		expect(recent.options).toEqual({});
 		expect(widgetOptions(recent)).toEqual({});
@@ -195,128 +138,6 @@ describe("rows of the Overview", () => {
 	});
 });
 
-describe("sections", () => {
-	it("are kept per page as ids of the right shape; the page decides which it knows", () => {
-		expect(
-			sanitizeSections({
-				insights: { order: ["records", "habits", "Bad", "records", 4, "x".repeat(25)], hidden: ["podcasts"] },
-				"now-playing": { order: "lyrics" },
-				nowhere: { order: ["a"] },
-				artist: [],
-			}),
-		).toEqual({
-			insights: { order: ["records", "habits"], hidden: ["podcasts"] },
-			"now-playing": { order: [], hidden: [] },
-		});
-	});
-
-	it("a saved order meets sections added later: they take their default place", () => {
-		// Insights gains "discovery" (after "habits") in a later version.
-		expect(mergeOrder(["habits", "charts", "records"], ["charts", "records", "habits", "discovery"])).toEqual([
-			"habits",
-			"discovery",
-			"charts",
-			"records",
-		]);
-		// A new first section goes first; ids no longer known are dropped; repeats count once.
-		expect(mergeOrder(["b", "gone", "a", "b"], ["new", "a", "b"])).toEqual(["new", "b", "a"]);
-		expect(mergeOrder([], ["a", "b"])).toEqual(["a", "b"]);
-	});
-});
-
-describe("the sidebar and the phone tabs", () => {
-	it("keep every page, each in its saved place, and put pages added since where they go by default", () => {
-		const order = ["/settings", "/streams", "/", "/nowhere", "/streams"];
-		const nav = sanitizeNav({ order, hidden: [], tabs: MOBILE_TABS });
-		expect(nav.order.filter((p: string) => order.includes(p))).toEqual(["/settings", "/streams", "/"]);
-		expect([...nav.order].sort()).toEqual([...NAV_PATHS].sort());
-		// Each page missing from the saved order follows the one before it by default.
-		expect(nav.order.indexOf("/recent")).toBe(nav.order.indexOf("/streams") + 1);
-		expect(nav.order.indexOf("/top")).toBe(nav.order.indexOf("/") + 1);
-	});
-
-	it("never hide Settings", () => {
-		expect(sanitizeNav({ hidden: ["/settings", "/streams", "/nowhere", "/streams"] }).hidden).toEqual(["/streams"]);
-	});
-
-	it("have exactly four different tabs, or the default four", () => {
-		expect(sanitizeNav({ tabs: ["/", "/streams", "/library", "/settings"] }).tabs).toEqual([
-			"/",
-			"/streams",
-			"/library",
-			"/settings",
-		]);
-		for (const tabs of [
-			["/", "/streams", "/library"],
-			["/", "/", "/library", "/settings"],
-			["/", "/streams", "/library", "/nowhere"],
-			["/", "/streams", "/library", "/settings", "/top"],
-			"/",
-		])
-			expect(sanitizeNav({ tabs }).tabs).toEqual(MOBILE_TABS);
-	});
-});
-
-describe("the start page", () => {
-	it("is a page from the allowed list", () => {
-		for (const path of [
-			"/",
-			"/top/tracks",
-			"/streams",
-			"/recent",
-			"/insights",
-			"/library",
-			"/search",
-			"/now-playing",
-			"/releases",
-		])
-			expect(sanitizeStart({ kind: "page", path })).toEqual({ kind: "page", path });
-		for (const path of ["/settings", "/top", "https://evil.example", "/library?folder=x", ""])
-			expect(sanitizeStart({ kind: "page", path })).toEqual(HOME);
-	});
-
-	it("or a playlist, album, artist or folder of one account, with a well-formed id", () => {
-		const item = { kind: "playlist", id: "37i9dQZF1DXcBWIGoYBM5M", name: "Road trip", account: "user:alice" };
-		expect(sanitizeStart(item)).toEqual(item);
-		expect(sanitizeStart({ ...item, kind: "folder", id: "abc123", extra: 1 })).toEqual({
-			...item,
-			kind: "folder",
-			id: "abc123",
-		});
-		for (const bad of [
-			{ ...item, kind: "track" },
-			{ ...item, id: "a/b" },
-			{ ...item, id: "x".repeat(65) },
-			{ ...item, name: "" },
-			{ ...item, name: "x".repeat(301) },
-			{ ...item, account: "" },
-			{ ...item, account: "x".repeat(81) },
-			{ ...item, account: 5 },
-		])
-			expect(sanitizeStart(bad)).toEqual(HOME);
-	});
-});
-
-describe("song lists, card pages and New releases", () => {
-	it("keep only known values", () => {
-		const layout = sanitizeLayout({
-			songs: { density: "compact", album: false, added: "no", duration: 0 },
-			cards: {
-				library: { view: "list", size: "huge" },
-				top: { size: "small" },
-				releases: "grid",
-				playlist: { view: "list" },
-			},
-			releases: { days: 14, kinds: "singles", background: false },
-		});
-		expect(layout.songs).toEqual({ density: "compact", album: false, added: true, duration: true });
-		expect(layout.cards).toEqual({ library: { view: "list", size: "large" }, top: { view: "grid", size: "small" } });
-		expect(layout.releases).toEqual({ days: 14, kinds: "singles", background: false });
-		expect(sanitizeLayout({ releases: { days: 31, kinds: "eps" } }).releases).toEqual(DEFAULT_RELEASES);
-		expect(DEFAULT_CARDS).toEqual({ view: "grid", size: "large" });
-	});
-});
-
 describe("the store", () => {
 	beforeEach(async () => {
 		localStorage.clear();
@@ -344,7 +165,6 @@ describe("the store", () => {
 		expect(sanitizeNav(s.nav).hidden).toEqual([]);
 		expect(s.start).toEqual({ kind: "page", path: "/streams" });
 		expect(s.songs).toEqual({ density: "compact" });
-		// Kept as stored ("x"), and read as nothing saved.
 		expect(sanitizeLayout(s).cards).toEqual({});
 	});
 

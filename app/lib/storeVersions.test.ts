@@ -276,7 +276,7 @@ describe("names from storage", () => {
 		expect(shelf.ok.labels.ok).toEqual({ name: "Kept", image: undefined });
 		const layout = readLayout(app);
 		expect(layout.start).toEqual({ kind: "page", path: "/" });
-		expect(layout.overview.map((w) => [w.type, app.layout.record(w.options)?.rows])).toEqual([["recent", undefined]]);
+		expect(layout.overview.map((w) => [w.type, (w.options as { rows?: unknown }).rows])).toEqual([["recent", undefined]]);
 		expect(app.colors.useColors.getState()).toMatchObject({ tint: "off", chartFrom: "choice" });
 		for (const key of ["start", "type", "rows", "tint"]) expect(key in Object.prototype, key).toBe(false);
 	});

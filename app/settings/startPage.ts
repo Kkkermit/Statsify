@@ -20,19 +20,19 @@ function startTarget(): { path: string; gone?: string } {
 	if (start.kind === "page") return { path: start.path };
 	if (start.account !== startAccount()) return { path: "/" };
 	if (start.kind !== "folder") return { path: `/${start.kind}/${start.id}` };
-	// The account is the demo or `user:<id>`: never a name an object has already.
+	// Safe as a key: the account is "demo" or `user:<id>`, never a name every object has.
 	const folders = useShelfStore.getState().byAccount[start.account]?.folders ?? [];
 	return folders.some((f) => f.id === start.id)
 		? { path: `/library?folder=${start.id}` }
 		: { path: "/", gone: start.name };
 }
 
-/** The address to open for `path`: the start page's for the Overview's own address, otherwise `path`. */
+/** The address to open for `path`: the start page's in place of the Overview's own. */
 export function resolveStartPath(path = "/"): string {
 	return path === "/" ? startTarget().path : path;
 }
 
-/** How a page knows it was opened as the start page (`location.state.start`): if its item has gone, it says so. */
+/** The `location.state` of a page opened as the start page, which says so if its item has gone. */
 export const START_STATE = { start: true } as const;
 
 /** Decided once per page load, on its first address. */
@@ -43,7 +43,7 @@ export default function StartRedirect({ home }: { home: ReactNode }) {
 	const gone = first.gone;
 	const navigate = useNavigate();
 	useEffect(() => {
-		// Once only, and never another start page chosen since.
+		// Another start page may have been chosen since: that one stays.
 		if (gone && sanitizeStart(useLayout.getState().start).kind === "folder") startGone(gone, navigate);
 	}, [gone, navigate]);
 	return first.path === "/" ? home : createElement(Navigate, { to: first.path, replace: true, state: START_STATE });

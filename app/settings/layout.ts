@@ -1,20 +1,19 @@
 /**
- * How Statsify is laid out on this device, in one persisted store (`ss.layout`). Not part of
- * `ss.settings`: 1.3.0 rewrites settings without the fields it doesn't know, so a layout kept there
- * would be lost going back to 1.3.0 and forward again. A missing key means the layout Statsify
- * always had.
+ * How Statsify is laid out on this device, in a persisted store of its own (`ss.layout`): 1.3.0
+ * rewrites `ss.settings` without the fields it doesn't know, which would lose a layout kept there.
  *
  * Start-up holds this file, so it checks only the Overview's widgets as the store loads. Every
- * other part is kept as stored, so a newer version's sidebar pages or start page survive an older
- * one, and checked where it's read (start.ts, pageOptions.ts).
+ * other part is kept as stored, so a newer version's survives this one, and checked where it's
+ * read (`start.ts`, `pageOptions.ts`).
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { MOBILE_TABS, NAV } from "../components/layout/nav";
 import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
+import { asRecord } from "../lib/validate";
 import type { TimeRange } from "../spotify/types";
 
-/** Every widget and what it's called: on its frame in customise mode, in the gallery (in this order) and in messages. */
+/** Every widget's name, in the gallery's order. */
 export const WIDGET_TITLES = {
 	"now-playing": "Now playing",
 	"key-stats": "Key stats",
@@ -35,7 +34,7 @@ export const WIDGET_TITLES = {
 export type WidgetType = keyof typeof WIDGET_TITLES;
 export const WIDGET_TYPES = Object.keys(WIDGET_TITLES) as WidgetType[];
 
-/** Types the Overview can hold more than once (with other options); any other type, once. */
+/** Types the Overview can hold more than once. */
 export const REPEATABLE_WIDGETS: readonly WidgetType[] = ["top-tracks", "top-artists", "playlist", "top-albums"];
 export const MAX_WIDGETS = 16;
 
@@ -47,26 +46,22 @@ export type WidgetOptions = {
 };
 
 export interface WidgetInstance {
-	/** `^[a-z0-9-]{1,24}$`; a default widget's id is its type. */
+	/** `^[a-z0-9-]{1,24}$`. A default widget's id is its type. */
 	id: string;
 	type: WidgetType;
 	width: "full" | "half";
-	/**
-	 * Only those the widget's type takes, of the right kind (`widgetOptions`), checked as the store
-	 * loads and with every change: storage can hold anything, and nothing else is written back.
-	 * None means the widget's defaults (4 weeks, 6 rows).
-	 */
+	/** Checked as the store loads; `widgetOptions` gives them their types. */
 	options: Readonly<Record<string, unknown>>;
 }
 
 export type StartPath =
 	"/" | "/top/tracks" | "/streams" | "/recent" | "/insights" | "/library" | "/search" | "/now-playing" | "/releases";
 export type StartItemKind = "playlist" | "album" | "artist" | "folder";
-/** Where Statsify opens: a page, or one playlist, album, artist or folder of one account (`demo`, or `user:<id>`). */
+/** Where Statsify opens: a page, or an item of one account (`demo`, or `user:<id>`). */
 export type StartPage =
 	{ kind: "page"; path: StartPath } | { kind: StartItemKind; id: string; name: string; account: string };
 
-/** Pages whose sections can be put in another order and hidden. */
+/** Pages whose sections can be moved and hidden. */
 export type SectionsPage = "insights" | "spotify-data" | "now-playing" | "artist";
 export interface SectionPrefs {
 	order: string[];
@@ -87,18 +82,18 @@ export interface CardOptions {
 }
 
 export interface NavPrefs {
-	/** Every sidebar path, in order (each keeps to its group). */
+	/** Every sidebar path; each keeps to its group. */
 	order: string[];
-	/** Paths left out of the sidebar and the More sheet; never Settings. */
+	/** Paths left out of the sidebar and the More sheet. */
 	hidden: string[];
-	/** The phone's four tabs, beside More. */
+	/** The phone's four tabs. */
 	tabs: string[];
 }
 
 export interface ReleasesPrefs {
 	days: 7 | 14 | 30 | 90;
 	kinds: "all" | "albums" | "singles";
-	/** Check once a day in the background (only for accounts that have opened New releases). */
+	/** Check once a day in the background. */
 	background: boolean;
 }
 
@@ -113,8 +108,8 @@ export interface Layout {
 	start: StartPage;
 }
 
-/** The store: the Overview's widgets, checked; the other parts as stored (a plain object, or nothing), checked as they're read. */
-export type LayoutState = Pick<Layout, "overview"> & {
+/** The Overview's widgets, checked, and every other part as stored. */
+type LayoutState = Pick<Layout, "overview"> & {
 	nav?: unknown;
 	start?: unknown;
 	sections?: unknown;
@@ -130,7 +125,6 @@ const widget = (type: WidgetType, width: WidgetInstance["width"] = "full"): Widg
 	options: {},
 });
 
-/** The Overview as it was before it could be changed. */
 export const DEFAULT_OVERVIEW: readonly WidgetInstance[] = [
 	widget("now-playing"),
 	widget("key-stats"),
@@ -141,17 +135,15 @@ export const DEFAULT_OVERVIEW: readonly WidgetInstance[] = [
 ];
 export const defaultOverview = (): WidgetInstance[] => DEFAULT_OVERVIEW.map((w) => ({ ...w }));
 
-const ID = /^[a-z0-9-]{1,24}$/;
-type Raw = Record<string, unknown>;
-export const record = (v: unknown): Raw | undefined =>
-	v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : undefined;
+/** Whether `v` can be a widget's or a section's id. */
+export const isLayoutId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,24}$/.test(v);
 
-/** The most a part of the layout may take as stored, in characters of JSON: far more than Statsify writes. */
+/** The most a part of the layout may take as stored, in characters of JSON. */
 const MAX_PART = 20_000;
-/** How deep a part of the layout may nest: Statsify's go four levels at most. */
+/** How deep a part may nest; Statsify's go four levels at most. */
 const MAX_DEPTH = 16;
 
-/** Whether `v` nests no deeper than `max`, found without recursion. */
+/** Whether `v` nests no deeper than `max`. Not recursive, as `v` may nest thousands deep. */
 function shallow(v: unknown, max: number): boolean {
 	const stack: [unknown, number][] = [[v, 0]];
 	for (let item = stack.pop(); item; item = stack.pop()) {
@@ -164,16 +156,12 @@ function shallow(v: unknown, max: number): boolean {
 }
 
 /**
- * A value kept as stored, for what reads it to check (and a newer version's parts, for that
- * version): only if it writes back as JSON within `max` characters. Storage can hold anything:
- * nested deeper than JSON.stringify goes, it would make every later change of the layout throw;
- * huge, it would be written again with each. A "__proto__" key in an object is dropped: kept,
- * it would become the object's prototype the next time it's copied, its parts read as the
- * layout's own.
+ * `v`, if it can be kept as stored. Nested too deep it would make every later change of the layout
+ * throw, and huge it would be written again with each. A "__proto__" key is dropped: Zustand copies
+ * the state, which would make it the state's prototype.
  */
 function asStored<T>(v: T, max: number): T | undefined {
-	// Deep nesting is checked by depth, not only by whether it writes back: newer JavaScript engines
-	// write back far deeper than they can then copy or walk (V8 in Node 26 and current Chromium).
+	// JSON.stringify can write back what is nested far deeper than the engine can then copy or walk.
 	if (!shallow(v, MAX_DEPTH)) return undefined;
 	try {
 		const json = JSON.stringify(v);
@@ -181,7 +169,7 @@ function asStored<T>(v: T, max: number): T | undefined {
 	} catch {
 		return undefined;
 	}
-	const r = record(v);
+	const r = asRecord(v);
 	return r && Object.hasOwn(r, "__proto__")
 		? (Object.fromEntries(Object.entries(r).filter(([k]) => k !== "__proto__")) as T)
 		: v;
@@ -198,13 +186,13 @@ const WIDGET_OPTIONS: Partial<Record<WidgetType, readonly WidgetOption[]>> = {
 	"new-releases": ["rows"],
 };
 export const RANGES: readonly TimeRange[] = ["short_term", "medium_term", "long_term"];
-/** Whether `v` is shaped as a Spotify item's id: nothing that could lead an address or a request elsewhere. */
+/** Whether `v` is shaped as a Spotify id, so it can't lead an address or a request elsewhere. */
 export const isItemId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9]{1,64}$/.test(v);
 
 export const widgetTakes = (type: WidgetType, option: WidgetOption): boolean =>
 	WIDGET_OPTIONS[type]?.includes(option) ?? false;
 
-/** The widget's options that its type takes and that are well formed; one missing means the widget's default. */
+/** The options the widget's type takes that are well formed. One missing means the widget's default. */
 export function widgetOptions({ type, options: o }: Pick<WidgetInstance, "type" | "options">): WidgetOptions {
 	const out: WidgetOptions = {};
 	if (widgetTakes(type, "range") && RANGES.includes(o.range as TimeRange)) out.range = o.range as TimeRange;
@@ -217,20 +205,18 @@ export function widgetOptions({ type, options: o }: Pick<WidgetInstance, "type" 
 }
 
 /**
- * The Overview's widgets: known types with well-formed ids, no id twice, a type twice only if it
- * may be, at most 16, with only the options their type takes (`widgetOptions`). Not a list: the
- * default. A list where nothing could be used (it held only junk) gets the default too; an empty
- * one stays empty, as someone chose.
+ * The Overview's widgets, checked: known types, distinct well-formed ids, a type twice only if it
+ * may be. What isn't a list, or holds only junk, gives the default; an empty list was someone's
+ * choice and stays empty.
  */
 export function sanitizeOverview(raw: unknown): WidgetInstance[] {
 	if (!Array.isArray(raw)) return defaultOverview();
 	const out: WidgetInstance[] = [];
 	for (const item of raw.slice(0, 64)) {
-		const { id, type, width, options } = record(item) ?? {};
+		const { id, type, width, options } = asRecord(item) ?? {};
 		if (
 			out.length < MAX_WIDGETS &&
-			typeof id === "string" &&
-			ID.test(id) &&
+			isLayoutId(id) &&
 			WIDGET_TYPES.includes(type as WidgetType) &&
 			!out.some((w) => w.id === id || (w.type === type && !REPEATABLE_WIDGETS.includes(w.type)))
 		)
@@ -238,7 +224,7 @@ export function sanitizeOverview(raw: unknown): WidgetInstance[] {
 				id,
 				type: type as WidgetType,
 				width: width === "half" ? "half" : "full",
-				options: widgetOptions({ type: type as WidgetType, options: record(options) ?? {} }),
+				options: widgetOptions({ type: type as WidgetType, options: asRecord(options) ?? {} }),
 			});
 	}
 	return raw.length && !out.length ? defaultOverview() : out;
@@ -251,13 +237,13 @@ export const useLayout = create<LayoutState>()(
 		migrate: anyVersion,
 		storage: createJSONStorage(() => appStorage),
 		merge: (persisted) => {
-			const stored = record(persisted) ?? {};
-			const parts: Raw = {};
+			const stored = asRecord(persisted) ?? {};
+			const parts: Record<string, unknown> = {};
 			for (const [key, value] of Object.entries(stored)) {
 				const kept = key === "__proto__" || key === "overview" ? undefined : asStored(value, MAX_PART);
 				if (kept !== undefined) parts[key] = kept;
 			}
-			// Nothing kept from memory: a part storage no longer has was put back to its default in another tab.
+			// Nothing is kept from memory: a part storage no longer has was reset in another tab.
 			return { ...parts, overview: sanitizeOverview(stored.overview) };
 		},
 	}),
@@ -272,7 +258,6 @@ export const useOverviewWidgets = (): WidgetInstance[] => useLayout((s) => s.ove
 export const setOverviewWidgets = (overview: WidgetInstance[]): void =>
 	setLayout({ overview: sanitizeOverview(overview) });
 
-/** Change one widget's options, keeping its others. */
 export const setWidgetOptions = (id: string, patch: WidgetOptions): void =>
 	setOverviewWidgets(
 		useLayout.getState().overview.map((w) => (w.id === id ? { ...w, options: { ...w.options, ...patch } } : w)),
@@ -280,7 +265,7 @@ export const setWidgetOptions = (id: string, patch: WidgetOptions): void =>
 
 /**
  * Rows of the Overview: half-width widgets pair up in order, and one without a partner spans its
- * row. Never `grid-auto-flow: dense` or CSS `order`, so what is read first is what is seen first.
+ * row. Never `grid-auto-flow: dense` or CSS `order`: reading order must be the order seen.
  */
 export function overviewRows<T extends Pick<WidgetInstance, "width">>(widgets: readonly T[]): T[][] {
 	const rows: T[][] = [];
@@ -292,16 +277,15 @@ export function overviewRows<T extends Pick<WidgetInstance, "width">>(widgets: r
 	return rows;
 }
 
-const NAV_PATHS = NAV.map((n) => n.to);
+export const NAV_PATHS = NAV.map((n) => n.to);
 const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
 
 /**
- * The sidebar's order and hidden pages, and the phone's tabs, read safely as stored: the sidebar
- * (`arrangeNav`) only compares what it holds with its own paths, and tabs are four different pages
- * of the sidebar's or the default four. Settings › Layout checks and writes them (`setNavPrefs`).
+ * The sidebar's order and hidden pages and the phone's tabs, for the shell. The order and the
+ * hidden pages come as stored: `arrangeNav` only compares them with its own paths.
  */
 export function useNavPrefs(): NavPrefs {
-	const nav = record(useLayout((s) => s.nav));
+	const nav = asRecord(useLayout((s) => s.nav));
 	const tabs = list(nav?.tabs);
 	return {
 		order: list(nav?.order),

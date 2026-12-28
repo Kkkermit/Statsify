@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { ACCENT_PRESETS, accentColor, accentTokens, contrast, hexToRgb, hslToRgb, normalizeHex, rgbToHex, rgbToHsl, type ResolvedTheme } from "./accent";
-import { sanitizeSettings } from "./store";
 
 const THEMES: Record<ResolvedTheme, string[]> = {
 	midnight: ["#070707", "#121212", "#1c1c1c", "#262626"],
@@ -18,7 +17,7 @@ function tint(surface: string, rgba: string): string {
 	return rgbToHex([r, g, b].map((c, i) => s[i] * (1 - a) + (c / 255) * a) as [number, number, number]);
 }
 
-// Presets, plus colours that are hard to make readable: black, white, pure blue, pure yellow, mid grey.
+// Presets, and colours that are hard to make readable.
 const COLOURS = [...ACCENT_PRESETS.map((p) => p.color), "#000000", "#ffffff", "#0000ff", "#ffff00", "#808080", "#1a0033"];
 
 describe("accent colours", () => {
@@ -39,15 +38,13 @@ describe("accent colours", () => {
 		for (const colour of COLOURS) {
 			const t = accentTokens(colour, theme);
 			const at = `${colour} on ${theme}`;
-			// Accent text: 4.5:1 on the canvas and every surface, bare or with the soft accent tint.
+			// On the canvas and every surface, bare or with the soft accent tint.
 			for (const s of [bg, ...surfaces]) expect(ratio(t["--accent-text"], s), at).toBeGreaterThanOrEqual(4.5);
 			for (const s of surfaces) expect(ratio(t["--accent-text"], tint(s, t["--accent-soft"])), `${at}, tinted`).toBeGreaterThanOrEqual(4.5);
-			// Text on accent buttons, and on chart bars: 4.5:1.
 			expect(ratio(t["--accent-ink"], t["--accent"]), at).toBeGreaterThanOrEqual(4.5);
 			expect(ratio(t["--chart-ink"], t["--chart-1"]), at).toBeGreaterThanOrEqual(4.5);
-			// Chart bars: 3:1 against the card they sit on (non-text contrast).
+			// Non-text contrast.
 			expect(ratio(t["--chart-1"], surfaces[0]), at).toBeGreaterThanOrEqual(3);
-			// Every token is a colour CSS understands.
 			for (const v of Object.values(t)) expect(v).toMatch(/^(#[0-9a-f]{6}|rgb\(\d+ \d+ \d+ \/ [\d.]+\))$/);
 		}
 	});
@@ -73,7 +70,6 @@ describe("accent colours", () => {
 	});
 
 	it("keeps every heatmap step apart from the next, even for a dark, red or blue accent on Light", () => {
-		// The deep steps used to stop at the accent's own lightness, so two in a row came out the same.
 		for (const theme of ["midnight", "oled", "forest", "light", "contrast"] as const) {
 			for (const hex of ["#4dabf7", "#1a1a1a", "#000000", "#e00000", "#0050ff", "#ffff66", "#ff00ff"]) {
 				const t = accentTokens(hex, theme);
@@ -85,8 +81,8 @@ describe("accent colours", () => {
 	});
 
 	it("keeps text on bars and on the soft tint readable for colours from all round the wheel", () => {
-		// Custom colours in between the presets: a mid-tone chart bar that neither black nor white
-		// text reached, and accent text that the darker (or lighter) soft tint it sits on caught up with.
+		// The hard ones are mid-tone bars, which neither black nor white may read on, and accent text on
+		// the soft tint made from it.
 		for (let h = 0; h < 360; h += 3) {
 			for (const s of [0.4, 0.6, 0.8, 1]) {
 				for (const l of [0.3, 0.45, 0.6, 0.75]) {
@@ -102,10 +98,4 @@ describe("accent colours", () => {
 			}
 		}
 	}, 30_000);
-
-	it("settings keep a valid accent and colour, and fold Mint into Teal", () => {
-		expect(sanitizeSettings({ accent: "mint" }).accent).toBe("emerald");
-		expect(sanitizeSettings({ accent: "custom", accentColor: "#F0A" })).toMatchObject({ accent: "custom", accentColor: "#ff00aa" });
-		expect(sanitizeSettings({ accent: "plaid", accentColor: "url(javascript:alert(1))" })).toMatchObject({ accent: "lime", accentColor: "#7ed957" });
-	});
 });

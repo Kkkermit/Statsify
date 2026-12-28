@@ -5,8 +5,9 @@ import { cn } from "../../lib/cn";
 import { useShelf, type Folder, type PinRef, type PlaylistLabel } from "../../library/shelf";
 import { announce, toast } from "../../lib/notify";
 import { appStorage } from "../../lib/storage";
+import { asRecord } from "../../lib/validate";
 import { useReducedMotion } from "../../settings/apply";
-import { record, setLayout, useLayout } from "../../settings/layout";
+import { setLayout, useLayout } from "../../settings/layout";
 import { useReorder } from "../customise/useReorder";
 import { Artwork } from "../media/Artwork";
 import { Menu } from "../ui/Menu";
@@ -187,7 +188,7 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 	const pinOf = (key: string) => shelf.pins[keys.indexOf(key)];
 	const reorder = useReorder({ listRef, keys, move: (key, index) => shelf.movePinTo(pinOf(key), index), nameOf: (key) => nameOf(pinOf(key)) });
 	// Read as stored: only compared with this account's pins (start.ts checks it where it's used).
-	const start = record(useLayout((s) => s.start));
+	const start = asRecord(useLayout((s) => s.start));
 	const reduced = useReducedMotion();
 	// Pins sit below the main links, out of sight on shorter windows (1366 × 768 included) since the
 	// sidebar's scrollbar is hidden: bring a new pin into view so pinning visibly does something.
