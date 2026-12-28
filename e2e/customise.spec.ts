@@ -124,7 +124,7 @@ test.describe("customise mode", () => {
 		await seedDemo(page);
 		let arrive = () => undefined as void;
 		const slow = new Promise<void>((resolve) => (arrive = resolve));
-		await page.route(/\/assets\/editor-[\w-]+\.js$/, async (route) => {
+		await page.route(/\/assets\/customiseMode-[\w-]+\.js$/, async (route) => {
 			await slow;
 			await route.continue();
 		});
@@ -133,7 +133,7 @@ test.describe("customise mode", () => {
 		const nav = page.getByRole("navigation", { name: "Main" });
 		await nav.getByRole("link", { name: "Library", exact: true }).click();
 		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
-		const arrived = page.waitForResponse(/\/assets\/editor-/);
+		const arrived = page.waitForResponse(/\/assets\/customiseMode-/);
 		arrive();
 		await (await arrived).finished();
 		await nav.getByRole("link", { name: "Overview", exact: true }).click();
