@@ -1,7 +1,7 @@
 /** What the kept parts of an export say, on their own and next to the listening history. */
 import { FLAG, hasImportedHistory, rangeIndices, songKey, type Dataset } from "../history/dataset";
 import { formatDate } from "../lib/format";
-import { foldText } from "../lib/search";
+import { compareNames, foldText } from "../lib/search";
 import type {
 	ExportedPlaylist,
 	Parts,
@@ -307,8 +307,7 @@ export function audienceGroups({ audiences }: TastePart): AudienceGroup[] {
 		else groups.set(key, { id, name: group, artists: [artist] });
 	}
 	const rank = (g: AudienceGroup) => (g.id ? GROUPS.findIndex((x) => x.id === g.id) : GROUPS.length);
-	const byName = new Intl.Collator(undefined, { sensitivity: "base", numeric: true }).compare;
-	for (const g of groups.values()) g.artists = [...new Set(g.artists)].sort(byName);
+	for (const g of groups.values()) g.artists = [...new Set(g.artists)].sort(compareNames);
 	return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }
 
