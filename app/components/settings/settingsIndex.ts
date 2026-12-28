@@ -38,6 +38,7 @@ export const settingsIndex = (): { name: string; words?: string }[] => [
 	{ name: "Your Spotify export", words: "import history remove kept data" },
 	{ name: "Clear cached Spotify data", words: "cache" },
 	{ name: "Reset appearance", words: "default" },
+	...(IS_DESKTOP ? [{ name: "Check for updates", words: "new version upgrade release" }] : []),
 	{ name: "Data & about", words: "version github privacy" },
 ];
 

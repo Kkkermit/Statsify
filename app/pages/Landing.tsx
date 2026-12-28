@@ -9,6 +9,7 @@ import { IS_DESKTOP, IS_MAC, openExternal } from "../lib/platform";
 import { prefetchOnIntent } from "../routes";
 import { useSettings } from "../settings/store";
 import { TitleBar } from "../components/layout/TitleBar";
+import { UpdateLink } from "../components/layout/UpdateLink";
 import { enterDemo, useAuth } from "../spotify/auth";
 import { ClientIdInUse, SignInProblem } from "../components/auth/ClientIdHelp";
 import { SigningIn } from "../components/auth/SigningIn";
@@ -93,9 +94,12 @@ export default function Landing() {
 
 				<header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
 					<Wordmark />
-					<Button variant="ghost" size="sm" onClick={demo} {...demoIntent}>
-						Try the demo
-					</Button>
+					<div className="flex items-center gap-1">
+						<UpdateLink />
+						<Button variant="ghost" size="sm" onClick={demo} {...demoIntent}>
+							Try the demo
+						</Button>
+					</div>
 				</header>
 
 				<main id="main" tabIndex={-1} className="relative outline-none">
