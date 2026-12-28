@@ -27,7 +27,7 @@ import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { SpotifyError } from "../spotify/client";
 import { useShelf } from "../library/shelf";
 import { usePinToggle } from "../library/usePinToggle";
-import { matchesTrack } from "../lib/search";
+import { compareNames, matchesTrack } from "../lib/search";
 import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
 import { SongViewOptions } from "../components/pageOptions/ViewOptions";
@@ -42,27 +42,18 @@ const SORTS: { value: PlaylistSort; label: string }[] = [
 	{ value: "duration", label: "Duration" },
 ];
 
+const addedAt = (i: PlaylistItem) => (i.addedAt ? Date.parse(i.addedAt) : 0);
+
 function sortItems(items: PlaylistItem[], key: PlaylistSort, desc: boolean): PlaylistItem[] {
 	if (key === "position") return desc ? [...items].reverse() : items;
-	const val = (i: PlaylistItem): string | number => {
-		switch (key) {
-			case "title":
-				return i.track.name.toLowerCase();
-			case "artist":
-				return (i.track.artists[0]?.name ?? "").toLowerCase();
-			case "album":
-				return i.track.album.name.toLowerCase();
-			case "added":
-				return i.addedAt ? Date.parse(i.addedAt) : 0;
-			default:
-				return i.track.durationMs;
-		}
+	const by: Record<Exclude<PlaylistSort, "position">, (a: PlaylistItem, b: PlaylistItem) => number> = {
+		title: (a, b) => compareNames(a.track.name, b.track.name),
+		artist: (a, b) => compareNames(a.track.artists[0]?.name ?? "", b.track.artists[0]?.name ?? ""),
+		album: (a, b) => compareNames(a.track.album.name, b.track.album.name),
+		added: (a, b) => addedAt(a) - addedAt(b),
+		duration: (a, b) => a.track.durationMs - b.track.durationMs,
 	};
-	const sorted = [...items].sort((a, b) => {
-		const x = val(a);
-		const y = val(b);
-		return x < y ? -1 : x > y ? 1 : 0;
-	});
+	const sorted = [...items].sort(by[key]);
 	return desc ? sorted.reverse() : sorted;
 }
 

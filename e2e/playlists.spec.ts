@@ -12,7 +12,7 @@ import {
 	trackErrors,
 } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { webApiError } from "./respond";
+import { json, webApiError } from "./respond";
 
 /** Playlists made from your stats, the order a playlist is shown in, folders and pins. */
 
@@ -141,6 +141,24 @@ test("a playlist keeps the order you picked, and the sort menu has room for its 
 	await page.goto("/");
 	await page.goto(href!);
 	await expect(page.getByLabel("Sort by")).toHaveValue("title");
+});
+
+test("sorted by title, names with accents come among their letters and numbers in their order", async ({ page }) => {
+	await mockSpotify(page);
+	const names = ["Zebra", "Mix 10", "Örtlich", "élan", "Opus", "Mix 2", "eager"];
+	await page.route(/\/v1\/playlists\/playlist3\/items/, (route) =>
+		json(route, {
+			total: names.length,
+			next: null,
+			items: names.map((name, i) => ({ added_at: null, item: { id: `t${i}`, type: "track", name, uri: `spotify:track:t${i}`, duration_ms: 1000 * i, artists: [], album: { id: "a", name: "A", images: [] } } })),
+		}),
+	);
+	await page.goto("/playlist/playlist3");
+	const songs = page.getByRole("table").getByRole("button", { name: /^More options for / });
+	const shown = () => songs.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!.slice("More options for ".length)));
+	await expect.poll(shown).toEqual(names);
+	await page.getByLabel("Sort by").selectOption("title");
+	await expect.poll(shown).toEqual(["eager", "élan", "Mix 2", "Mix 10", "Opus", "Örtlich", "Zebra"]);
 });
 
 test("the playlist's sort order toggle names itself in its tip and says whether it's on", async ({ page }) => {
