@@ -4,10 +4,8 @@ import { cn } from "../../lib/cn";
 import { Button } from "../ui/Button";
 
 /**
- * The saved listening history couldn't be opened (the database is locked by another program,
- * damaged, from a newer version...): why, that new plays aren't being saved meanwhile, and Try
- * again. Renders nothing while the history is fine. Pages show this rather than an empty
- * history or a nudge to import one: the history is there, it just can't be read.
+ * Why the saved history couldn't be opened (locked, damaged, from a newer version...), with Try again; nothing
+ * while it's fine. Shown in place of an empty history or a nudge to import one: the history is there.
  */
 export function HistoryUnavailable({ className }: { className?: string }) {
 	const storageError = useHistory((s) => s.storageError);

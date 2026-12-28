@@ -3,13 +3,9 @@ import { toast } from "../../lib/notify";
 import { couldNotOpen } from "../../lib/onDemand";
 import { openEntity } from "./sheetStore";
 
-/**
- * Open a Spotify song's details from your listening history (streams, first and last listen...),
- * found by its link, else by name and artist. Says so when it hasn't been played yet. The lookup
- * comes with the history analytics, fetched here rather than at start-up (usually already here:
- * the details sheet preloads them while the app is idle).
- */
+/** Opens a Spotify song's details from the listening history, or says it hasn't been played yet. */
 export function openTrackStats(track: { uri: string | null; name: string; artists: { name: string }[] }): void {
+	// Fetched here, as start-up would otherwise carry the analytics.
 	import("../../analytics/entities").then(
 		({ findTrack }) => {
 			const ds = useHistory.getState().dataset;
