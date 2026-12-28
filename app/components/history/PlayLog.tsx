@@ -77,12 +77,12 @@ export function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset
 										{play.album ? ` · ${play.album}` : ""}
 									</span>
 									{/* On phones the time joins this line, which leaves the song's name the row's width. */}
-									<time dateTime={new Date(play.ts).toISOString()} className="shrink-0 whitespace-nowrap tabular-nums sm:hidden">
+									<time dateTime={new Date(play.ts).toISOString()} className="shrink-0 whitespace-nowrap tabular-nums sm:@md:hidden">
 										· {when(play.ts)}
 									</time>
 								</p>
 							</div>
-							<div className="hidden shrink-0 items-center gap-2 text-xs text-muted sm:flex">
+							<div className="hidden shrink-0 items-center gap-2 text-xs text-muted sm:@md:flex">
 								{play.skipped ? (
 									<span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5">
 										<SkipForward aria-hidden className="size-3" /> Skipped
@@ -102,7 +102,7 @@ export function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset
 							</div>
 							<time
 								dateTime={new Date(play.ts).toISOString()}
-								className="hidden min-w-24 shrink-0 text-right text-xs whitespace-nowrap text-muted tabular-nums sm:block"
+								className="hidden min-w-24 shrink-0 text-right text-xs whitespace-nowrap text-muted tabular-nums sm:@md:block"
 								data-tip={formatDate(play.ts, { dateStyle: "full", timeStyle: "short" })}
 							>
 								{when(play.ts)}

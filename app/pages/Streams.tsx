@@ -180,7 +180,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 
 	return (
 		<>
-			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+			<div className="mb-6 flex flex-col gap-3 sm:@md:flex-row sm:@md:flex-wrap sm:@md:items-center">
 				<Segmented
 					label="Time range"
 					value={rangeId}

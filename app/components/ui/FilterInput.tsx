@@ -20,7 +20,7 @@ export function FilterInput({
 	return (
 		<label
 			className={cn(
-				"flex h-11 w-full items-center gap-2 rounded-full border border-line-strong bg-surface-2 px-4 transition-colors focus-within:border-fg sm:w-80",
+				"flex h-11 w-full max-w-full items-center gap-2 rounded-full border border-line-strong bg-surface-2 px-4 transition-colors focus-within:border-fg sm:w-80",
 				className,
 			)}
 		>

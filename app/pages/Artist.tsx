@@ -303,7 +303,7 @@ export default function Artist() {
 
 	return (
 		<Page title={a?.name ?? "Artist"}>
-			<header className="relative mb-10 flex flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:text-left">
+			<header className="relative mb-10 flex flex-col items-center gap-6 text-center sm:@md:flex-row sm:@md:items-end sm:@md:text-left">
 				{a ? (
 					<TiltCover className="w-fit shrink-0 rounded-full">
 						<Artwork images={a.images} size={224} round priority alt={a.name} className="size-44 shadow-pop sm:size-56" />
@@ -319,30 +319,30 @@ export default function Artist() {
 							<>
 								<span className="sr-only">Loading artist</span>
 								{/* A set width on phones: centred, the heading is only as wide as what's in it. */}
-								<Skeleton className="mx-auto h-12 w-56 max-w-full sm:mx-0 sm:w-1/2" />
+								<Skeleton className="mx-auto h-12 w-56 max-w-full sm:@md:mx-0 sm:@md:w-1/2" />
 							</>
 						)}
 					</h1>
-					<div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
+					<div className="mt-4 flex flex-wrap justify-center gap-2 sm:@md:justify-start">
 						{a?.genres.slice(0, 4).map((g) => <Badge key={g}>{g}</Badge>)}
 						{a?.followers != null ? <Badge tone="accent">{formatCompact(a.followers)} followers</Badge> : null}
 					</div>
 				</div>
 			</header>
 
-			<div className="mb-8 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+			<div className="mb-8 flex flex-wrap items-center justify-center gap-3 sm:@md:justify-start">
 				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} disabled={!a} onClick={() => a && void playContext(a.uri)}>
 					Play
 				</Button>
 				{a ? (
 					<>
-						<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(a.uri)}>
+						<Button size="lg" variant="ghost" wrap icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(a.uri)}>
 							Open in Spotify
 						</Button>
 						<ItemMenu item={{ kind: "artist", id: a.id, name: a.name }} />
 					</>
 				) : null}
-				<div className="sm:ml-auto">
+				<div className="sm:@md:ml-auto">
 					<CustomiseButton page="artist" />
 				</div>
 			</div>
