@@ -35,7 +35,7 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 		const prev = summary(dataset, { from: startOfLastDays(day, 60), to: daysEarlier(latest, 30) + 1 }, day);
 		const top = topArtists(dataset, range, "ms", 1)[0];
 		const all = summary(dataset, {}, day);
-		return { cur, prev, top, topArtist: top ? dataset.artists.indexOf(top.name) : -1, all };
+		return { range, cur, prev, top, topArtist: top ? dataset.artists.indexOf(top.name) : -1, all };
 	}, [dataset, day]);
 	const recentStats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
 	const topGenre = useMemo(() => (artists.data ? genreBreakdown(artists.data)[0] : undefined), [artists.data]);
@@ -66,7 +66,8 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 							sub={history.top ? formatListening(history.top.ms) : undefined}
 							lead={
 								history.top && {
-									onSelect: () => openEntity({ ref: { kind: "artist", artist: history.topArtist } }),
+									onSelect: () =>
+										openEntity({ ref: { kind: "artist", artist: history.topArtist }, range: history.range, rangeLabel: "Last 30 days" }),
 									hint: "your stats",
 								}
 							}

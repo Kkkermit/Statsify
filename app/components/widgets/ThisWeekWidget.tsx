@@ -50,7 +50,12 @@ function Week() {
 					sub={week.topArtist ? formatListening(week.topArtist.ms) : "Nothing played yet"}
 					lead={
 						week.topArtist && {
-							onSelect: () => openEntity({ ref: { kind: "artist", artist: dataset!.artists.indexOf(week.topArtist!.name) } }),
+							onSelect: () =>
+								openEntity({
+									ref: { kind: "artist", artist: dataset!.artists.indexOf(week.topArtist!.name) },
+									range: { from: week.from },
+									rangeLabel: "This week",
+								}),
 							hint: "your stats",
 						}
 					}

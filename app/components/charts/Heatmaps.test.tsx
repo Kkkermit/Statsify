@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { calendarDays } from "../../analytics/history";
+import { calendarDays, heatmapDetail } from "../../analytics/history";
 import { datasetOf } from "../../history/dataset.testdata";
 import { renderWithProviders } from "../testUtils";
-import { CalendarHeatmap } from "./Heatmaps";
+import { CalendarHeatmap, WeekHeatmap } from "./Heatmaps";
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -23,4 +24,39 @@ it("leaves out the day Samoa's calendar skipped, rather than showing the day aft
 		["Sat, Dec 31, 2011", "3 min · 1 play"],
 	]);
 	expect(screen.getByText(/with listening/)).toHaveTextContent("2 of 3 days with listening");
+});
+
+it("keeps a readable key for a year without any listening", async () => {
+	const ds = datasetOf([2019, 2021].map((year) => ({ ts: new Date(year, 5, 1, 12).getTime(), ms: 200_000, track: "Song", artist: "A" })));
+	renderWithProviders(<CalendarHeatmap days={calendarDays(ds)!} label="Listening calendar" now={ds.ts[1]} />);
+	await userEvent.setup().click(screen.getByRole("radio", { name: "2020" }));
+	expect(screen.getByText(/with listening/)).toHaveTextContent("0 of 366 days with listening");
+	const key = within(screen.getByRole("list", { name: "Key" })).getAllByRole("listitem");
+	expect(key.map((item) => item.textContent)).toEqual([
+		"No listening",
+		"Under 5 min",
+		"5 min–10 min",
+		"10 min–15 min",
+		"15 min–20 min",
+		"20 min+",
+	]);
+});
+
+it("names no busiest hour when every song was skipped before it played", () => {
+	const ds = datasetOf([{ ts: new Date(2020, 5, 3, 12).getTime(), ms: 0, track: "Song", artist: "A" }]);
+	renderWithProviders(<WeekHeatmap detail={heatmapDetail(ds)} label="When you listen" />);
+	expect(screen.queryByText(/Busiest/)).toBeNull();
+	expect(screen.getByText("No listening in this period")).toBeInTheDocument();
+});
+
+it("doesn't round an hour with a sliver of the listening up to 1%", async () => {
+	const monday = (hour: number, minutes: number) => ({ ts: new Date(2020, 5, 1, hour, 59).getTime(), ms: minutes * 60_000, track: "Song", artist: "A" });
+	const ds = datasetOf([monday(3, 1), monday(9, 50), monday(12, 5), monday(15, 50), monday(18, 50), monday(21, 50), monday(22, 50)]);
+	const { container } = renderWithProviders(<WeekHeatmap detail={heatmapDetail(ds)} label="When you listen" />);
+	const user = userEvent.setup();
+	const readout = () => container.querySelector("p[aria-live]")!;
+	await user.click(container.querySelector('[data-cell="0-3"]')!);
+	expect(readout()).toHaveTextContent("1 min · 1 play · < 1% of your listening");
+	await user.click(container.querySelector('[data-cell="0-12"]')!);
+	expect(readout()).toHaveTextContent("5 min · 1 play · 2% of your listening");
 });
