@@ -57,7 +57,7 @@ describe("overlapping loads, syncs, imports, deletes and sign-outs", () => {
 	it("startup load + sync never wipes the saved history", async () => {
 		await seed("u1", 1000);
 		vi.mocked(ep.getRecentlyPlayed).mockResolvedValue([recent(Date.now() - 60_000, "new1"), recent(Date.now() - 600_000, "new2")]);
-		void useHistory.getState().load("u1"); // same order as the AppShell effects
+		void useHistory.getState().load("u1"); // in the order AppShell does
 		await syncRecentPlays("u1");
 		expect((await loadDataset("u1"))?.ts.length).toBe(1002);
 		expect(useHistory.getState().dataset?.ts.length).toBe(1002);
@@ -113,7 +113,7 @@ describe("overlapping loads, syncs, imports, deletes and sign-outs", () => {
 		await useHistory.getState().clear();
 		gate.resolve([recent(Date.now() - 60_000, "late")]);
 		await sync;
-		// Only the one late play may exist; the 10 deleted plays must not come back.
+		// The 10 deleted plays must not come back with it.
 		expect(useHistory.getState().dataset?.ts.length ?? 0).toBeLessThanOrEqual(1);
 	});
 
