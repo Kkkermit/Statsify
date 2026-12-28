@@ -37,7 +37,7 @@ describe("pressing F quickly", () => {
 	beforeEach(async () => {
 		await closeImmersive();
 		element = null;
-		// Like a browser: entering and leaving full screen take a moment.
+		// As in a browser, entering and leaving full screen take a moment.
 		Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
 		document.documentElement.requestFullscreen = async () => {
 			await tick();

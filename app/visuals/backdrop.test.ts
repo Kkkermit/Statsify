@@ -18,11 +18,9 @@ describe("backdropShown", () => {
 	});
 
 	it("not see-through (transparency off, or a full-screen desktop window): the album background setting decides", () => {
-		// "In full screen": a full-screen window that can't be see-through gets the waves, not a bare canvas.
 		expect(backdropShown({ ...base, ambient: false, windowFullscreen: true })).toBe(true);
 		expect(backdropShown({ ...base, windowFullscreen: false })).toBe(false);
 		expect(backdropShown({ ...base, ambient: false, albumBackground: "always" })).toBe(true);
-		// "Off" means off, even with album colours on for see-through.
 		expect(backdropShown({ ...base, ambient: true, albumBackground: "off", windowFullscreen: true })).toBe(false);
 	});
 
@@ -32,7 +30,6 @@ describe("backdropShown", () => {
 	});
 });
 
-/** How much of what's behind the window shows through the backdrop. */
 const behind = (l: ReturnType<typeof backdropLayers>) => 1 - l.opacity;
 
 describe("backdropLayers", () => {

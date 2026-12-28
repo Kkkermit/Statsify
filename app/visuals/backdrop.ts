@@ -1,11 +1,7 @@
 /**
- * How the album-colour backdrop (AlbumBackdrop) is layered behind the app.
- *
- * Opaque, the waves fill the window. See-through, the window must show exactly as much of what's
- * behind it as the transparency level says, so the backdrop is the theme's own canvas at that
- * level, with the album colours mixed in as a tint: toned album colours are far lighter than the
- * near-black canvas, so at full strength they read as a coloured sheet, not glass. Without colours
- * from artwork the glass stays neutral.
+ * How the album-colour backdrop is layered. See-through, the window shows exactly as much of what's
+ * behind it as the transparency level says: the backdrop is the theme's canvas at that level, with the
+ * album's colours as a tint (at full strength they look like a coloured sheet, not glass).
  */
 import { transparencyVars } from "../settings/apply";
 import type { Settings } from "../settings/store";
@@ -13,10 +9,8 @@ import type { Settings } from "../settings/store";
 export const SEE_THROUGH_TINT = 0.4;
 
 /**
- * Whether the backdrop is there at all. A full-screen desktop window is never see-through, so it
- * goes by "Album colour background", as with transparency off, not to a bare theme canvas. It stays
- * under the full-screen player: see-through, the window's glass is the player's background too;
- * opaque, the player would otherwise fade in over a bare canvas.
+ * A full-screen desktop window is never see-through, so there "Album colour background" decides. The
+ * backdrop stays under the full-screen player, which would otherwise fade in over a bare canvas.
  */
 export function backdropShown({
 	contrast,
@@ -37,9 +31,9 @@ export function backdropShown({
 }
 
 export interface BackdropLayers {
-	/** Opacity of the whole backdrop: in see-through mode, how much of what's behind is covered. */
+	/** Of the whole backdrop. */
 	opacity: number;
-	/** Opacity of the album-colour waves over the theme's neutral canvas (0: neutral glass). */
+	/** Of the album's colours over the theme's canvas. */
 	waves: number;
 }
 
@@ -53,7 +47,6 @@ export function backdropLayers({
 	tinted: boolean;
 }): BackdropLayers {
 	if (!seeThrough) return { opacity: 1, waves: 1 };
-	// The same coverage the canvas has without album colours, so turning them on never makes the
-	// window more or less see-through.
+	// The canvas's own coverage, so album colours never change how see-through the window is.
 	return { opacity: transparencyVars(true, level).bg, waves: tinted ? SEE_THROUGH_TINT : 0 };
 }

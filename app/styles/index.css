@@ -2,30 +2,23 @@
 @import "@fontsource-variable/figtree";
 
 /*
- * Design tokens: every colour is a role, defined per theme on <html data-theme>. Contrast pairs
- * were measured (WCAG): muted text >= 7:1, subtle text >= 4.5:1 on every surface; a slider's
- * empty track (--track) >= 3:1 against the panels it sits on and against its filled part, so a
- * slider at zero is still visible. Accent tokens (accent, its text, ink, charts, heatmap) are
- * computed for any colour by settings/accent.ts, which checks them against each theme's
- * surfaces: accent text >= 4.5:1, ink on accent >= 4.5:1, charts >= 3:1.
+ * Every colour is a role, defined per theme on <html data-theme>. Contrast on every surface (WCAG): muted
+ * text >= 7:1, subtle text >= 4.5:1, a slider's empty track >= 3:1. settings/accent.ts works out the accent's
+ * tokens and checks them against each theme's surfaces.
  */
 
 /* `dark:` follows the app's theme (data-scheme), not the operating system's. */
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 
-/* `short:` for windows 480 px high or less (a phone on its side, a laptop at 200 % zoom): the
-   shell's bars slim down there so the page between them keeps room to show something. */
+/* A phone on its side, or a laptop at 200 % zoom. */
 @custom-variant short (@media (max-height: 30rem));
 
-/* An element on its way out (components/ui/Presence.tsx): what it goes to. */
+/* An element on its way out (components/ui/Presence.tsx). */
 @custom-variant leaving (&[inert]);
 
 /*
- * `tilt:` styles a cover while it leans toward the pointer (usePointerTilt in
- * components/media/tilt.ts sets data-tilt and the --tilt-* variables on the element under the
- * pointer). Only for a mouse or pen that can hover: never on touch screens, with reduced motion
- * (the system's or the app's) or in performance mode, whatever the script did. --tilt-sheen (per
- * theme, below) is the light that follows the pointer, a touch stronger on Light's pale surfaces.
+ * A cover leaning toward the pointer: components/media/tilt.ts sets data-tilt and the --tilt-* variables. Only
+ * for a mouse or pen that can hover, and never with reduced motion or in performance mode.
  */
 @custom-variant tilt {
 	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -253,10 +246,8 @@
 	--scrim: 0 0 0;
 }
 
-/* Tooltips are opaque in every theme and at every transparency level, so their text keeps its
- * contrast over anything. Dark themes lift them a step above the panels (muted text >= 7:1 there
- * too); Light inverts them, as a pale tip on pale panels barely stands apart; High contrast
- * outlines them in white. */
+/* Opaque in every theme and at every transparency level, so tooltip text keeps its contrast over anything.
+ * Light inverts them: a pale tip on pale panels barely stands apart. */
 :root {
 	--tip-bg: var(--surface-3);
 	--tip-fg: var(--text);
@@ -280,17 +271,13 @@
 	--tip-key-line: #ffffff;
 }
 
-/* The desktop title bar's Close button turns Windows' caption red under the pointer or keyboard
-   focus, in every theme, as every Windows app's does (white on it: 5.6:1). */
+/* Windows' caption red, as on every Windows app's Close button (white on it: 5.6:1). */
 :root {
 	--caption-close: #c42b1c;
 	--caption-close-ink: #ffffff;
 }
 
-/* Accent: the logo's green, for the very first paint. The accent the user picks (a preset or any
- * colour) is turned into these same tokens for the current theme by settings/accent.ts,
- * contrast-checked against that theme's surfaces, and set on <html>. */
-
+/* The logo's green for the very first paint; settings/accent.ts then sets these for the chosen accent. */
 :root {
 	--accent: #7ed957;
 	--accent-hover: #95e672;
@@ -309,12 +296,8 @@
 	--accent-text: #9dff70;
 }
 
-/*
- * Transparency: settings/apply.ts writes --bg-alpha / --surface-alpha (0..1). What's behind shows
- * through the canvas: the album-colour tint while a song plays (AlbumBackdrop), and in the desktop
- * app the desktop itself (Mica/Acrylic on Windows 11). Surfaces stay more opaque than the canvas so
- * text keeps its contrast.
- */
+/* settings/apply.ts writes --bg-alpha and --surface-alpha. Panels stay more opaque than the canvas, so their
+ * text keeps its contrast. */
 :root {
 	--bg-alpha: 1;
 	--surface-alpha: 1;
@@ -343,9 +326,7 @@
 		background: var(--bg);
 	}
 
-	/* See-through, the app shell draws the glass itself (its canvas layer, or the album backdrop).
-	   Pages outside it (the landing page, set-up, the sign-in callback) have only the body, so it is
-	   their glass: without it they would have no background at all. */
+	/* Pages outside the app shell (landing, set-up, sign-in) have only the body to be their glass. */
 	html[data-transparent="true"]:not(:has([data-shell])) body {
 		background: var(--canvas);
 	}
@@ -361,8 +342,7 @@
 		color: var(--text);
 	}
 
-	/* The accent's text shade, not the fill: it keeps 4.5:1 against every surface of every theme
-	   (on Light the fill itself can be as pale as 1.6:1), so the ring is always easy to see. */
+	/* The accent's text shade: on Light the fill itself can be as pale as 1.6:1. */
 	:focus-visible {
 		outline: 2px solid var(--accent-text);
 		outline-offset: 2px;
@@ -391,8 +371,7 @@
 		user-select: none;
 	}
 
-	/* Page titles are often names from Spotify, and a name can be one long word (a URL, a run of
-	   letters): at heading size on a phone it would run off the screen, part of it out of reach. */
+	/* Titles are often names from Spotify, and one long word (a URL) would run off a phone's screen. */
 	[data-page-heading] {
 		overflow-wrap: anywhere;
 	}
@@ -444,18 +423,15 @@
 		background: var(--chrome);
 	}
 
-	/* Glass blur costs a compositing layer per element, so it only exists while the window is
-	   see-through with frosted glass on (data-glass, never in performance mode). The unprefixed
-	   property comes last: before the -webkit- one, the CSS minifier drops it, and Chromium
-	   (WebView2) ignores -webkit-backdrop-filter. */
+	/* Blur costs a compositing layer per element, so only frosted glass has it. The unprefixed property comes
+	   last: before the -webkit- one the CSS minifier drops it, and Chromium ignores -webkit-backdrop-filter. */
 	[data-glass="true"]:not([data-perf="true"]) :is(.card, .chrome) {
 		-webkit-backdrop-filter: blur(var(--glass-blur));
 		backdrop-filter: blur(var(--glass-blur));
 	}
 
-	/* Loaders (skeletons, spinners) appear once a wait is long enough to notice, in room kept from
-	   the start: a quick answer goes straight to its content, without a flash of grey. A transition
-	   rather than an animation, whose delay reduced motion takes away (below). */
+	/* Loaders fade in once a wait is long enough to notice. A transition, because reduced motion takes away
+	   an animation's delay (below). */
 	.loader {
 		transition: opacity 150ms ease 150ms;
 		@starting-style {
@@ -478,7 +454,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* A setting a link led to (useLinkedSetting.ts): marked until focus moves on, however it was followed. */
+	/* A setting that a link led to (useLinkedSetting.ts), marked until focus moves on. */
 	[data-found]:focus {
 		width: fit-content;
 		border-radius: 0.25rem;
@@ -507,8 +483,6 @@
 	.range:focus-visible::-webkit-slider-runnable-track {
 		background: linear-gradient(to right, var(--accent) var(--fill), var(--track) var(--fill));
 	}
-	/* A slider that does nothing (no device, or one without volume control) looks it, like the
-	   buttons beside it, instead of lighting up under the pointer. */
 	.range:disabled {
 		opacity: 0.4;
 		cursor: not-allowed;
@@ -545,6 +519,13 @@
 		border-radius: 999px;
 		background: var(--accent);
 	}
+	.range::-moz-range-thumb {
+		width: 14px;
+		height: 14px;
+		border: none;
+		border-radius: 999px;
+		background: var(--text);
+	}
 	.hue-range {
 		-webkit-appearance: none;
 		appearance: none;
@@ -575,24 +556,14 @@
 		outline: 2px solid var(--accent-text);
 		outline-offset: 3px;
 	}
-	.range::-moz-range-thumb {
-		width: 14px;
-		height: 14px;
-		border: none;
-		border-radius: 999px;
-		background: var(--text);
-	}
 }
 
 /*
- * Lyrics: lines are dim until they play. On the current line each word lights up as it is sung: the
- * word being sung fills left to right (a gradient clipped to the text, driven by --p from 0 to
- * 1), and sung words glow faintly in the accent colour. JavaScript only writes --p and a
- * data-s state on the one or two words that change each frame; everything else is CSS.
+ * Lyrics: the word being sung fills left to right, driven by --p from 0 to 1. JavaScript only writes --p and
+ * data-s on the one or two words that change each frame.
  */
 @layer components {
-	/* Dim lines stay at 3:1 contrast or better (large text); the current line is clearly brighter
-	   even before its first word, and sung words are full strength. */
+	/* Dim lines keep 3:1 (large text). */
 	.lyrics {
 		--lyric-sung: var(--text);
 		--lyric-unsung: color-mix(in srgb, var(--text) 64%, transparent);
@@ -668,12 +639,8 @@
 			transform 400ms var(--ease-out-expo),
 			text-shadow 400ms ease;
 	}
-	/*
-	 * Being sung and sung words never animate their colour: the word being sung already has the
-	 * sung colour underneath its gradient, so finishing it swaps nothing visible, and a colour
-	 * transition would flash it dim first. Only the glow and lift ease in. Lines still fade as a
-	 * whole when they stop being current.
-	 */
+	/* Sung words don't animate their colour: the word being sung already has it under its gradient, so a
+	   transition would flash it dim first. */
 	.lyric-line[data-status="active"] .lyric-word:is([data-s="1"], [data-s="2"]) {
 		color: var(--lyric-sung);
 		transition:
@@ -707,7 +674,7 @@
 		}
 	}
 
-	/* "• • •" during an instrumental break: dots fill one by one as it plays out. */
+	/* The dots of an instrumental break, filling one by one as it plays out. */
 	.lyric-gap {
 		display: flex;
 		align-items: center;
@@ -736,8 +703,7 @@
 		}
 	}
 
-	/* Fade lyrics out under the header and above the player rather than cutting them off. A line
-	   tabbed to stops short of the fades, its focus ring in view. */
+	/* A line tabbed to stops short of the fades, its focus ring in view. */
 	.lyrics-scroller {
 		mask-image: linear-gradient(to bottom, transparent 0, #000 2.5rem, #000 calc(100% - 4rem), transparent 100%);
 		scroll-padding-block: 2.5rem 4rem;
@@ -745,8 +711,7 @@
 	.lyrics-card-mask {
 		mask-image: linear-gradient(to bottom, transparent 0, #000 1.75rem, #000 calc(100% - 1.75rem), transparent 100%);
 	}
-	/* That fade would hide the scroller's own focus ring at the top and bottom, and the area it
-	   scrolls in clips anything drawn outside it: the box around it draws the ring, inside its edges. */
+	/* The fade would hide the scroller's own focus ring, so the box around it draws one, inside its edges. */
 	.lyrics-scroller:focus-visible {
 		outline: none;
 	}
@@ -763,9 +728,7 @@
 		outline-offset: -3px;
 	}
 
-	/* A box that scrolls with its scrollbar hidden (option rows sideways, the sidebar up and down)
-	   fades out on the side that hides more, so it's clear there's more to see. useScrollMore keeps
-	   data-more and data-more-y current. */
+	/* A box that scrolls with its scrollbar hidden fades on the side that hides more (useScrollMore). */
 	[data-more="end"] {
 		mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
 	}
@@ -787,15 +750,10 @@
 }
 
 /*
- * Album-colour background (AlbumBackdrop). Opaque: the canvas thins out and panels let a little
- * colour through. Transparent: the backdrop is the see-through background (the theme's canvas,
- * tinted with the album's colours), so the app's own canvas steps aside.
- *
- * Opaque, text sits straight on the waves, whose lit crests reach well above the theme's canvas,
- * and which start from a random phase each time: the canvas keeps 55 %. Measured over the
- * brightest crests of many phases, muted text stays at 5.4:1 or more in every theme (Midnight is
- * the lowest); at 45 % it falls to 4.5:1 and below. Subtle text takes the muted colour, since no
- * veil that still shows the colours could keep it 4.5:1. Panels over the waves get both for free.
+ * With AlbumBackdrop behind the app. Opaque, text sits straight on its waves, whose lit crests are far brighter
+ * than the canvas: with 55 % of the canvas kept, muted text stays at 5.4:1 or more over the brightest of them
+ * (at 45 % it falls to 4.5:1), and subtle text takes the muted colour. See-through, the backdrop has the canvas
+ * in it already.
  */
 [data-backdrop="album"]:not([data-transparent="true"]) {
 	--bg-alpha: 0.55 !important;
@@ -805,28 +763,25 @@
 [data-backdrop="album"][data-transparent="true"] {
 	--bg-alpha: 0 !important;
 }
-/* See-through, text on the glass has the window's material (or the desktop) behind it, lightened
-   further by the album tint: subtle text takes the muted colour there too (measured over Windows'
-   dark Acrylic with the tint on, subtle text falls to 4.4:1; muted keeps well above 4.5:1). */
+/* What's behind the glass lightens it (subtle text falls to 4.4:1 over Windows' dark Acrylic), so subtle
+   text takes the muted colour. */
 [data-transparent="true"] {
 	--text-subtle: var(--text-muted);
 }
 html[data-backdrop="album"] body {
 	background: transparent;
 }
-/* The app shell scrolls inside <main>, so the page itself never needs a scrollbar gutter (it would
-   show as a strip down the right edge behind a full-window background). */
+/* The app shell scrolls inside <main>: the page's own gutter would be a strip down its right edge. */
 html:has(#main) {
 	scrollbar-gutter: auto;
 }
-/* A 30-second preview floats over the page's end: its last rows scroll, and a control tabbed to
-   stops, clear of the dock at its tallest (Spotify's player). */
+/* A 30-second preview floats over the page's end: room for the dock at its tallest (Spotify's player). */
 [data-shell]:has([data-preview]) #main {
 	padding-bottom: 7.5rem;
 	scroll-padding-bottom: min(11rem, 50%);
 }
 
-/* Very see-through (50 % and up): a soft shadow under text keeps it readable over busy windows. */
+/* From 50 % see-through, a soft shadow keeps text readable over busy windows. */
 [data-legibility="boost"][data-scheme="dark"] :is(#main, .chrome, [data-shell], .immersive) {
 	text-shadow:
 		0 1px 2px rgb(0 0 0 / 0.7),
@@ -836,12 +791,7 @@ html:has(#main) {
 	text-shadow: 0 0 3px rgb(255 255 255 / 0.85);
 }
 
-/*
- * The full-screen player's text sits on its waves, whose lit crests are far brighter than the
- * theme's canvas: the veil is strong enough (measured over the crests) for muted text at 4.5:1 and
- * the dim lyric lines at 3:1 (large text), lighter where the light theme's pale waves need less,
- * and subtle text takes the muted colour, which no veil that still shows the colours could spare.
- */
+/* Over the waves' lit crests, the veil keeps muted text at 4.5:1 and dim lyric lines at 3:1 (large text). */
 .immersive-veil {
 	background: radial-gradient(120% 90% at 65% 50%, rgb(var(--scrim) / 0.66), rgb(var(--scrim) / 0.56));
 }
@@ -855,7 +805,7 @@ html:has(#main) {
 .immersive .lyrics ol {
 	font-size: clamp(2rem, 4.6cqi, 4.25rem);
 }
-/* Side by side: the lyrics column is the container, so the text sizes to the column. */
+/* Side by side, the lyrics column is the container. */
 .immersive[data-view="both"] .lyrics ol {
 	font-size: clamp(1.5rem, 5.2cqi, 3.4rem);
 }
@@ -865,16 +815,14 @@ html:has(#main) {
 .immersive .lyrics-scroller::-webkit-scrollbar {
 	display: none;
 }
-/* A soft shadow keeps the immersive player's big text readable on the see-through glass (and a
-   stronger one from 50 %, with the rest of the app, above). */
+/* Keeps big text readable on the see-through glass. */
 [data-transparent="true"][data-scheme="dark"] .immersive {
 	text-shadow: 0 1px 14px rgb(0 0 0 / 0.45);
 }
 
 /*
- * Performance mode: no blur, no glow and no decorative animation, each of which costs GPU time
- * while the app sits open all day. The accent glow is an inline variable (settings/apply.ts), hence
- * !important. Spinners and loading shimmer stay: they say something is happening.
+ * Performance mode: nothing that costs GPU time while the app sits open all day. Spinners and loading shimmer
+ * stay, since they say something is happening. The accent glow is an inline variable, hence !important.
  */
 [data-perf="true"] {
 	--glass-blur: 0px !important;
@@ -890,14 +838,9 @@ html:has(#main) {
 }
 
 /*
- * Reduced motion: animations jump to their end, transitions don't run. An animation starts already
- * over (a delay of minus its length): one that only lasted 1 ms would still show its first keyframe
- * until it starts on the next frame, which comes later while a page's arrival keeps the main thread
- * busy; for the page's entrance (`rise`) that is everything invisible and laid out 12 px low.
- * Transitions get no time at all rather than a tiny one: transition-property defaults to all, so a
- * tiny duration would give every element a transition on every property, each change drawing one
- * frame of the old value (a frame of glass on glass, or a solid window, as the window goes in or
- * out of full screen).
+ * Reduced motion. An animation starts already over (a delay of minus its length): even a 1 ms one shows its
+ * first keyframe until the next frame, which for `rise` is everything invisible. Transitions get no time at all:
+ * transition-property defaults to all, so a tiny duration would draw one frame of the old value on any change.
  */
 @media (prefers-reduced-motion: reduce) {
 	*,
@@ -925,8 +868,7 @@ html:has(#main) {
 		border: 1px solid CanvasText;
 	}
 
-	/* A contrast theme paints a switch's knob and track the same Canvas colour, which hides
-	   whether it's on: the knob in the text colour, and on, a Highlight track. */
+	/* A contrast theme paints a switch's knob and track the same colour, which hides whether it's on. */
 	[role="switch"] {
 		forced-color-adjust: none;
 		background-color: Canvas;
@@ -947,21 +889,18 @@ html:has(#main) {
 	}
 }
 
-/* Dragging the desktop app's custom title bar mustn't select its text. */
+/* Dragging the desktop title bar mustn't select its text. */
 [data-tauri-drag-region] {
 	-webkit-user-select: none;
 	user-select: none;
 }
 
-/* Under Windows' and Linux's title bar (h-9), not over it: a toast would take the clicks meant for
-   Minimise, Maximise and Close. Full screen has no bar, and a dialog holds its own toasts. */
+/* Below the title bar: a toast would take the clicks meant for Minimise, Maximise and Close. */
 [data-title-bar] ~ [data-toasts] {
 	top: 3.25rem;
 }
 
-/* Customise mode's bar holds Done and Cancel where toasts would cover them, and Esc there is Done,
-   not a way to clear toasts: they rise from above the player instead (CustomiseBar sets the
-   attribute). */
+/* Customise mode's bar holds Done and Cancel, which toasts would cover, so they rise from above the player. */
 [data-customising] [data-toasts] {
 	top: auto;
 	bottom: calc(var(--player-h) + 1rem);
