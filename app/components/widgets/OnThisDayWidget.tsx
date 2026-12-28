@@ -25,7 +25,7 @@ function Years({ day }: { day: number }) {
 		);
 	}
 	return (
-		<ol className="card grid grid-cols-1 gap-1 p-2">
+		<ol className="card @container grid grid-cols-1 gap-1 p-2">
 			{years.map((y) => (
 				<li key={y.year} className="flex items-center rounded-xl transition-colors has-[button:hover]:bg-surface-2 has-[button:focus-visible]:bg-surface-2">
 					<button
@@ -49,8 +49,11 @@ function Years({ day }: { day: number }) {
 						className="group/day shrink-0 rounded-xl p-2 text-right text-sm focus-visible:-outline-offset-2"
 					>
 						<span className="block font-semibold text-fg tabular-nums group-hover/day:underline">{y.year}</span>
-						<span className="block text-muted">
-							{formatListening(y.ms)} · {pluralize(y.streams, "play")}
+						{/* On two lines on a phone, to leave the song's name room. */}
+						<span className="flex flex-col text-muted @sm:block">
+							<span>{formatListening(y.ms)}</span>
+							<span className="@max-sm:hidden"> · </span>
+							<span>{pluralize(y.streams, "play")}</span>
 						</span>
 					</Link>
 				</li>

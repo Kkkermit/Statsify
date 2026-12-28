@@ -12,7 +12,7 @@ let latest = LIBRARY;
 /**
  * The sidebar's page the one on screen is part of (its link and tab stay marked): the page itself,
  * the Library for a playlist, and for an album or artist the section it was opened from, or the
- * Library when the app opened there. None for a page that doesn't exist.
+ * Library when the app opened there. None for an address outside all of them.
  */
 export function useSection(): { to: string | undefined; current: (to: string) => "page" | "true" | undefined } {
 	const { pathname, key } = useLocation();

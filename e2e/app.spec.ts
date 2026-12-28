@@ -388,6 +388,8 @@ test("asks Spotify for nothing but the player while hidden, with the daily relea
 	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	log.setPlaying(true);
+	// The last of what the Overview asks for as it opens: it reads the playlists kept on this device first.
+	await expect.poll(() => log.requests.some((r) => r.path.startsWith("/me/playlists"))).toBe(true);
 	await setVisible(page, false);
 	const from = log.requests.length;
 	// The daily check wakes two minutes after start-up, and waits for the window to show.
@@ -467,8 +469,8 @@ for (const { name, seed, heading, later } of STARTUP) {
 		const loaded = await Promise.all(scripts);
 		const kb = loaded.reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
 		console.log(`JavaScript to open ${name}: ${kb.toFixed(1)} KB gzip in ${loaded.length} files`);
-		// About 220 KB in 24 files for the Overview with the full-screen player's code (fetched once the
-		// window has loaded), its layout and Overview widgets included; 221 KB with a tint, whose code
+		// About 226 KB in 25 files for the Overview with the full-screen player's code (fetched once the
+		// window has loaded), its layout and Overview widgets included; 227 KB with a tint, whose code
 		// comes only then. The rest is room for features. Code that only some pages or dialogs need
 		// belongs with them, not in start-up; what every page needs comes in one file, not a round trip
 		// per sliver of it.
