@@ -120,22 +120,22 @@ changes. They're saved as you make them.
 
 ### The widgets
 
-| Widget | What it shows |
-| --- | --- |
-| **Now playing** | The song playing, with its controls (or a way to start your top tracks) |
-| **Key stats** | Listening time, plays, top artist and streak over 30 days (from Spotify without an imported history) |
-| **Top tracks**, **Top artists** | Spotify's top lists for the period you choose |
-| **Recently played** | Your latest plays on any device |
-| **Listening clock** | The hours you listen most |
-| **New releases** | The newest albums and singles from your artists (see [New releases](library.md#new-releases)) |
-| **Pinned** | Your pinned playlists and folders |
-| **Playlist** | A playlist you choose, with **Play** and **Shuffle**; the copy kept on this device shows at once |
-| **This week** | Monday to today next to the same time last week, and day by day (needs your listening history) |
-| **On this day** | The song you played most on today's date in earlier years (needs your listening history) |
-| **Top genres** | The genres of your top artists |
-| **Top albums** | Albums ranked from your top tracks |
-| **Quick links** | Big links to your pages, in your sidebar's order |
-| **Saved, never played** | Songs you saved but never played (needs [the rest of your export](importing.md#the-rest-of-your-export)) |
+| Widget                          | What it shows                                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Now playing**                 | The song playing, with its controls (or a way to start your top tracks)                                  |
+| **Key stats**                   | Listening time, plays, top artist and streak over 30 days (from Spotify without an imported history)     |
+| **Top tracks**, **Top artists** | Spotify's top lists for the period you choose                                                            |
+| **Recently played**             | Your latest plays on any device                                                                          |
+| **Listening clock**             | The hours you listen most                                                                                |
+| **New releases**                | The newest albums and singles from your artists (see [New releases](library.md#new-releases))            |
+| **Pinned**                      | Your pinned playlists and folders                                                                        |
+| **Playlist**                    | A playlist you choose, with **Play** and **Shuffle**; the copy kept on this device shows at once         |
+| **This week**                   | Monday to today next to the same time last week, and day by day (needs your listening history)           |
+| **On this day**                 | The song you played most on today's date in earlier years (needs your listening history)                 |
+| **Top genres**                  | The genres of your top artists                                                                           |
+| **Top albums**                  | Albums ranked from your top tracks                                                                       |
+| **Quick links**                 | Big links to your pages, in your sidebar's order                                                         |
+| **Saved, never played**         | Songs you saved but never played (needs [the rest of your export](importing.md#the-rest-of-your-export)) |
 
 Widgets that need your listening history suggest importing it until there is one. A widget that can't
 be shown (its part of the app couldn't be downloaded, say) says so with **Try again** and **Remove

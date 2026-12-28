@@ -125,7 +125,7 @@ The website is published with GitHub Actions. Once, in **Settings → Pages**, s
 gh api -X POST repos/Kkkermit/Statsify/pages -f build_type=workflow
 ```
 
-Then run the **Website** workflow from the Actions tab, or merge a change to `site/`.
+Then run the **Website** workflow from the Actions tab, or merge a change to `site/` or `docs/`.
 
 ### What a release contains
 
