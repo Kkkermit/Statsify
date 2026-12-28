@@ -82,9 +82,12 @@ export function AddToFolderDialog({ playlist, open, onClose }: { playlist: Playl
 	const shelf = useShelf();
 	const createFolder = useCreateFolder();
 	const [creating, setCreating] = useState(false);
+	/** The form took focus with it: the button to make another gets it. */
+	const [created, setCreated] = useState(false);
 	if (!playlist) return null;
 	const close = () => {
 		setCreating(false);
+		setCreated(false);
 		onClose();
 	};
 	return (
@@ -123,14 +126,15 @@ export function AddToFolderDialog({ playlist, open, onClose }: { playlist: Playl
 				<FolderNameForm
 					submitLabel="Create"
 					onSubmit={(name) => {
-						const created = createFolder(name, [playlist]);
-						if (!created) return;
-						toast(`Added to ${created.name}`, { tone: "success" });
+						const folder = createFolder(name, [playlist]);
+						if (!folder) return;
+						toast(`Added to ${folder.name}`, { tone: "success" });
 						setCreating(false);
+						setCreated(true);
 					}}
 				/>
 			) : (
-				<Button variant="outline" size="sm" icon={<FolderPlus aria-hidden className="size-4" />} onClick={() => setCreating(true)}>
+				<Button variant="outline" size="sm" icon={<FolderPlus aria-hidden className="size-4" />} onClick={() => setCreating(true)} autoFocus={created}>
 					New folder
 				</Button>
 			)}

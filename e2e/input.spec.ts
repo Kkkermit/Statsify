@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { box, fullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, trackErrors, visit } from "./helpers";
+import { box, fullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, toastSaying, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Focus, keys and clicks at awkward moments: held, doubled, or pressed as something opens or closes. */
@@ -112,6 +112,40 @@ test("a double-click that closes a menu or a dialog presses nothing on the page 
 		expect(await pressedBehind()).toEqual([]);
 	}
 	await expect(page).toHaveURL(/\/library$/);
+});
+
+test("Enter pressed twice, or held, does what it's on once, and doesn't open the dialog or menu again", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/library");
+	const newFolder = page.getByRole("button", { name: "New folder" });
+	const dialog = page.getByRole("dialog");
+	await newFolder.click();
+	await page.keyboard.type("Chill");
+	for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
+	await expect(toastSaying(page, "Created Chill")).toBeVisible();
+	await expect(dialog).toHaveCount(0);
+	await expect(newFolder).toBeFocused();
+
+	const more = playlistCard(page, "Focus Flow").getByRole("button", { name: /^More for / });
+	await more.focus();
+	await page.waitForTimeout(600);
+	await page.keyboard.press("Enter");
+	await expect(page.getByRole("menuitem", { name: "Pin to sidebar" })).toBeFocused();
+	for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+	await page.keyboard.up("Enter");
+	await expect(more).toBeFocused();
+	await expect(page.getByRole("menu")).toHaveCount(0);
+	await expect(page.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Focus Flow" })).toBeVisible();
+
+	// The dialog that stays open gives focus to the button to make another.
+	await page.waitForTimeout(600);
+	await page.keyboard.press("Enter");
+	await page.getByRole("menuitem", { name: "Add to folder…" }).click();
+	await dialog.getByRole("button", { name: "New folder" }).click();
+	await page.keyboard.type("Loud");
+	await page.keyboard.press("Enter");
+	await expect(dialog.getByRole("checkbox", { name: /^Loud/ })).toBeChecked();
+	await expect(dialog.getByRole("button", { name: "New folder" })).toBeFocused();
 });
 
 test("the keys that scroll work before anything has focus, in the app and on the pages outside it", async ({ page }) => {
