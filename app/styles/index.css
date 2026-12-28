@@ -17,6 +17,9 @@
    shell's bars slim down there so the page between them keeps room to show something. */
 @custom-variant short (@media (max-height: 30rem));
 
+/* An element on its way out (components/ui/Presence.tsx): what it goes to. */
+@custom-variant leaving (&[inert]);
+
 /*
  * `tilt:` styles a cover while it leans toward the pointer (usePointerTilt in
  * components/media/tilt.ts sets data-tilt and the --tilt-* variables on the element under the

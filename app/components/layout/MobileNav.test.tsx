@@ -1,6 +1,5 @@
 import { createEvent, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { domMin, LazyMotion, MotionConfig } from "framer-motion";
 import { Link } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLayout } from "../../settings/layout";
@@ -17,12 +16,10 @@ afterEach(() => signOut());
 
 function renderNav() {
 	return renderWithProviders(
-		<LazyMotion features={domMin} strict>
-			<MotionConfig reducedMotion="always">
-				<MobileNav />
-				<Link to="/insights">Elsewhere</Link>
-			</MotionConfig>
-		</LazyMotion>,
+		<>
+			<MobileNav />
+			<Link to="/insights">Elsewhere</Link>
+		</>,
 	);
 }
 
@@ -66,7 +63,7 @@ describe("<MobileNav /> More sheet", () => {
 		press(account, 1600);
 		expect(more).toHaveAttribute("aria-expanded", "false");
 		press(more, 2000);
-		press(within(sheet).getByRole("button", { name: "Close" }), 2300, 300);
+		press(within(screen.getByRole("dialog", { name: "More" })).getByRole("button", { name: "Close" }), 2300, 300);
 		expect(more).toHaveAttribute("aria-expanded", "false");
 	});
 
@@ -106,12 +103,7 @@ describe("<MobileNav /> tabs", () => {
 
 	it("marks More as where you are only on a page it holds", async () => {
 		setNavPrefs({ tabs: ["/top", "/search", "/library", "/settings"] });
-		renderWithProviders(
-			<LazyMotion features={domMin} strict>
-				<MobileNav />
-			</LazyMotion>,
-			{ route: "/" },
-		);
+		renderWithProviders(<MobileNav />, { route: "/" });
 		// Overview is under More now: More shows as the current section there.
 		expect(screen.getByRole("button", { name: "More" })).toHaveClass("text-fg");
 	});

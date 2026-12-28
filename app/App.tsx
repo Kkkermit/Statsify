@@ -1,5 +1,4 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { domMin, LazyMotion, MotionConfig } from "framer-motion";
 import { lazy, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
@@ -17,7 +16,7 @@ import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
 import { resetSyncStatus } from "./history/sync";
 import { usePreview } from "./player/preview";
 import { usePlayer } from "./player/store";
-import { useApplySettings, useReducedMotion, useZoomShortcuts } from "./settings/apply";
+import { useApplySettings, useZoomShortcuts } from "./settings/apply";
 import { StartRoute } from "./settings/startRoute";
 import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
@@ -151,17 +150,12 @@ export default function App() {
 	useZoomShortcuts();
 	useScrollKeys();
 	useSessionBoundary();
-	const reduced = useReducedMotion();
 	return (
 		<QueryClientProvider client={queryClient}>
-			<LazyMotion features={domMin} strict>
-				<MotionConfig reducedMotion={reduced ? "always" : "never"}>
-					{router}
-					<TooltipLayer />
-					<ContextMenu />
-					<DevlogLayer />
-				</MotionConfig>
-			</LazyMotion>
+			{router}
+			<TooltipLayer />
+			<ContextMenu />
+			<DevlogLayer />
 		</QueryClientProvider>
 	);
 }
