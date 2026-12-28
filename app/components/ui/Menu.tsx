@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/cn";
 
@@ -16,6 +16,9 @@ export interface MenuItem {
 }
 
 const ITEMS = '[role^="menuitem"]:not([disabled])';
+
+/** With every item disabled, the menu itself takes focus, so Esc still closes it. */
+const focusFirst = (menu: HTMLElement | null) => (menu?.querySelector<HTMLButtonElement>(ITEMS) ?? menu)?.focus({ preventScroll: true });
 
 /** An item's look, for menus that draw their own (`ChoiceMenu`). */
 export const MENU_ITEM =
@@ -103,10 +106,26 @@ export function Menu({
 		onOpenChange?.(open);
 	}, [open, onOpenChange]);
 
+	// An item that changes while it has the focus takes it along: the menu would hear no more keys.
+	useLayoutEffect(() => {
+		if (open && document.activeElement === document.body) focusFirst(menuRef.current);
+	});
+
+	// The button can have the focus instead: a press on it let go elsewhere is no click.
 	useEffect(() => {
 		if (!open) return;
-		// With every item disabled, the menu itself takes focus, so Esc still closes it.
-		(menuRef.current?.querySelector<HTMLButtonElement>(ITEMS) ?? menuRef.current)?.focus({ preventScroll: true });
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || menuRef.current?.contains(document.activeElement)) return;
+			e.preventDefault();
+			close();
+		};
+		document.addEventListener("keydown", onKey, true);
+		return () => document.removeEventListener("keydown", onKey, true);
+	}, [open, close]);
+
+	useEffect(() => {
+		if (!open) return;
+		focusFirst(menuRef.current);
 		const onDown = (e: PointerEvent) => {
 			if (!menuRef.current?.contains(e.target as Node) && !buttonRef.current?.contains(e.target as Node)) close(false);
 		};
@@ -124,7 +143,7 @@ export function Menu({
 		};
 	}, [open, close, place]);
 
-	const onMenuKey = (e: KeyboardEvent) => {
+	const onMenuKey = (e: ReactKeyboardEvent) => {
 		const nodes = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEMS) ?? []);
 		const index = nodes.indexOf(document.activeElement as HTMLButtonElement);
 		// Scrolls inside a menu too tall for the window, never the page.
