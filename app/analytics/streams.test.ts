@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DatasetBuilder, emptyDataset } from "../history/dataset";
+import { emptyDataset } from "../history/dataset";
+import { DatasetBuilder } from "../history/datasetBuilder";
 import { bucketFor, fromDateInput, playsInWindow, previousWindow, resolveWindow, streamSeries, toDateInput, windowTotals } from "./streams";
 
 const H = 3_600_000;
@@ -16,10 +17,16 @@ describe("resolveWindow", () => {
 	it("gives each preset the right span ending now", () => {
 		expect(resolveWindow("24h", NOW)).toEqual({ from: NOW - D, to: NOW });
 		expect(resolveWindow("1w", NOW)).toEqual({ from: NOW - 7 * D, to: NOW });
-		// Calendar months: 31 March minus a month is the end of February.
 		expect(new Date(resolveWindow("1m", NOW).from)).toEqual(new Date(2025, 1, 28, 15, 30));
 		expect(new Date(resolveWindow("6m", NOW).from)).toEqual(new Date(2024, 8, 30, 15, 30));
 		expect(new Date(resolveWindow("1y", NOW).from)).toEqual(new Date(2024, 2, 31, 15, 30));
+	});
+
+	it("runs All time from the day of the first play to now", () => {
+		const first = new Date(2024, 0, 1, 15).getTime();
+		expect(resolveWindow("all", NOW, undefined, first)).toEqual({ from: new Date(2024, 0, 1).getTime(), to: NOW });
+		// No history: a year.
+		expect(resolveWindow("all", NOW, undefined, null)).toEqual(resolveWindow("1y", NOW));
 	});
 
 	it("turns a custom range into whole local days, either way round", () => {
@@ -52,7 +59,7 @@ describe("streamSeries", () => {
 			{ at: NOW - 30 * 60_000, n: 1 },
 			{ at: NOW - 20 * 60_000, n: 2, ms: 10_000 },
 			{ at: NOW - 23 * H, n: 3 },
-			{ at: NOW - 2 * D, n: 4 }, // outside the window
+			{ at: NOW - 2 * D, n: 4 },
 		]);
 		const series = streamSeries(ds, w);
 		expect(series.length).toBeGreaterThanOrEqual(24);
@@ -77,7 +84,6 @@ describe("streamSeries", () => {
 });
 
 describe("streamSeries across daylight-saving changes", () => {
-	// Node applies a changed TZ straight away.
 	beforeAll(() => {
 		vi.stubEnv("TZ", "Europe/London");
 	});

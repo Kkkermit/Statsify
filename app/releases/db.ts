@@ -1,13 +1,6 @@
 /**
- * What New releases keeps between visits: each artist's releases and when they were checked, the
- * artists of the playlists read for it, the ranked list of artists and the scan's own state (the
- * requests it sent in the last day, a pause Spotify asked for). IndexedDB `ss.releases`, one
- * account at a time: opening it for another account empties it first, and it is deleted with the
- * library cache (`clearLibraryCache`: a sign-in ending, Erase, Clear cache). The demo keeps
- * everything in memory.
- *
- * Best-effort like the library cache: everything read is checked (anything malformed is left
- * out), and a write that fails is only work done again next time.
+ * What New releases keeps between visits, one account at a time: opening it for another empties it, and
+ * `clearLibraryCache` deletes it. The demo keeps everything in memory. A failed write is only work done again.
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { isItemId } from "../settings/layout";
@@ -26,20 +19,20 @@ export interface ArtistRecord {
 	name: string;
 	checkedAt: number;
 	releases: Release[];
-	/** How many albums and singles the artist had then, when Spotify said: the same number means nothing new. */
+	/** How many albums and singles Spotify listed then: the same number means nothing new. */
 	total?: number | null;
 }
 
 export interface PlaylistRecord {
 	id: string;
-	/** The playlist's snapshot when it was read: a new one means it changed. */
+	/** Its `snapshot_id` when read: a new one means it changed. */
 	snapshot: string | null;
 	readAt: number;
 	artists: ArtistCount[];
 }
 
 export interface ScanStatus {
-	/** When the last check started, across the scans it took: artists checked since then are done. */
+	/** When the last check started: artists checked since then are done, whichever scan did them. */
 	startedAt: number | null;
 	/** When a check last got through every artist it could; before `startedAt`, that one was cut short. */
 	finishedAt: number | null;
@@ -47,13 +40,10 @@ export interface ScanStatus {
 	pausedUntil: number;
 	/** When a check cut short carries on by itself. */
 	resumeAt: number;
-	/** The breaks it has taken so far. */
 	breaks: number;
-	/** The time between requests, as a multiple of the usual: Spotify's refusals stretch it. */
+	/** The time between requests, as a multiple of the usual: each 429 stretches it. */
 	slowdown: number;
-	/** The last "Check now". */
 	checkNowAt: number | null;
-	/** Artists the last scan couldn't check. */
 	failed: string[];
 }
 
@@ -80,7 +70,6 @@ export interface Kept {
 export interface ReleasesDb {
 	read(): Promise<Kept>;
 	putArtist(record: ArtistRecord): Promise<void>;
-	/** Keep these playlists' artists, and drop the playlists in `drop`. */
 	putPlaylists(records: PlaylistRecord[], drop: string[]): Promise<void>;
 	putMeta<K extends keyof Meta>(key: K, value: Meta[K]): Promise<void>;
 }
@@ -156,7 +145,6 @@ function playlistRecord(v: unknown): PlaylistRecord | null {
 	return { id: r.id, snapshot: r.snapshot, readAt: r.readAt, artists: r.artists.filter(isArtistCount).slice(0, 1000) };
 }
 
-/** The scan's kept state, field by field: what doesn't check out is as if never kept. */
 export function sanitizeMeta(raw: Partial<Record<keyof Meta, unknown>>): Partial<Meta> {
 	const meta: Partial<Meta> = {};
 	if (Array.isArray(raw.requests))
@@ -262,7 +250,6 @@ async function idbStore(account: string, session: number): Promise<ReleasesDb> {
 	};
 }
 
-/** The demo's: nothing of it goes into storage. */
 function memoryStore(): ReleasesDb {
 	const artists = new Map<string, ArtistRecord>();
 	const playlists = new Map<string, PlaylistRecord>();
@@ -278,10 +265,7 @@ function memoryStore(): ReleasesDb {
 	};
 }
 
-/**
- * The kept releases of `account` ("demo" or "user:<id>"), for `session`. Storage that can't be
- * opened works as the demo's does, for this session only.
- */
+/** What's kept for `account` ("demo" or "user:<id>"). In memory only when storage can't be opened. */
 export async function openReleasesDb(account: string, session: number): Promise<ReleasesDb> {
 	if (account === "demo") return memoryStore();
 	try {
@@ -291,7 +275,6 @@ export async function openReleasesDb(account: string, session: number): Promise<
 	}
 }
 
-/** Test helper: the next use opens the database afresh, as a new page would. */
 export async function closeReleasesDbForTests(): Promise<void> {
 	const d = dbPromise;
 	dbPromise = null;

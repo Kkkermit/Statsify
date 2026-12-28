@@ -1,8 +1,4 @@
-/**
- * Liking songs: Liked Songs in the user's Spotify library. The heart shows the change at once and
- * Spotify is told in the background; if Spotify refuses, the heart goes back to what Spotify
- * has and an error says why.
- */
+/** Liking songs. The heart changes at once, and goes back with an error if Spotify refuses. */
 import { errorMessage } from "../lib/errors";
 import { toast } from "../lib/notify";
 import { currentSession, LIBRARY_SCOPE } from "../spotify/auth";
@@ -12,27 +8,27 @@ import { cacheAccount, likedKey, queryClient, restartIfLoading, sessionScope, us
 import type { SavedTrack, Track } from "../spotify/types";
 import { updateList } from "./keptLists";
 
-/** Songs only: podcast episodes are saved elsewhere ("Your Episodes"), and local files can't be. */
+/** Songs only: Spotify saves podcast episodes elsewhere ("Your Episodes"), and local files not at all. */
 export const canLike = (track: Track | null | undefined): track is Track =>
 	Boolean(track && track.kind === "track" && !track.isLocal && /^spotify:track:[A-Za-z0-9]+$/.test(track.uri));
 
 /**
- * One song's pending change. Clicks only move `desired`; a single loop per song sends requests
- * until Spotify has it, one at a time, so a quick like-unlike-like can't arrive out of order.
+ * One song's pending change. Clicks only set `desired`, and `run` sends one request at a time until
+ * Spotify has it, so a quick like, unlike, like can't arrive out of order.
  */
 interface Sync {
 	session: number;
 	scope: ReturnType<typeof sessionScope>;
 	track: Track;
 	desired: boolean;
-	/** What Spotify has, as far as we know (null: never checked). */
+	/** What Spotify has, or null when it was never asked. */
 	confirmed: boolean | null;
 	running: boolean;
 }
 
 const syncs = new Map<string, Sync>();
 
-/** Show `liked` for the song now: drop a check still in flight, which would answer for the old state. */
+/** Shows `liked` at once, and drops a check in flight, which would answer for the old state. */
 function show(sync: Sync, liked: boolean) {
 	const key = likedKey(sync.scope, sync.track.uri);
 	queryClient.setQueryData(key, liked);
@@ -49,20 +45,17 @@ function withLike<L extends { items: { track: Track }[]; total: number | null }>
 	return { ...list, items, total: list.total === null ? null : Math.max(0, list.total + items.length - list.items.length) };
 }
 
-/**
- * The Library's Liked Songs list follows without downloading it all again: in memory if loaded,
- * and the copy kept on this device, which then still matches Spotify's newest songs and count.
- */
+/** Changes the Liked Songs list in memory and in the copy kept on this device, rather than download it again. */
 function updateLikedList(sync: Sync, liked: boolean) {
 	const { track } = sync;
 	const entry = { addedAt: new Date().toISOString(), track };
 	const key = [sync.scope, "saved-tracks"];
-	// As old as it was: an artist's page may have put the kept copy here, for the Library to check.
+	// No newer than it was: an artist's page may have put the kept copy here, for the Library to check.
 	const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt;
 	queryClient.setQueryData<{ items: SavedTrack[]; total: number | null }>(key, (old) => old && withLike(old, track, liked, entry), { updatedAt });
 	const account = cacheAccount(sync.scope);
 	if (account) void updateList(account, "liked", (kept) => withLike(kept, track, liked, entry));
-	// After the kept copy's change is queued: the check started again reads it, not the old one.
+	// Once the kept copy's change is queued, so the check that starts again reads it changed.
 	restartIfLoading(key);
 }
 
@@ -71,7 +64,7 @@ async function run(sync: Sync): Promise<void> {
 	const stale = () => currentSession() !== sync.session;
 	sync.running = true;
 	let sent = false;
-	/** The change being sent: a refusal is reported in its words, whatever was clicked since. */
+	/** The change being sent, which a refusal is about whatever was clicked since. */
 	let target = sync.desired;
 	try {
 		while (sync.desired !== sync.confirmed) {
@@ -106,7 +99,6 @@ async function run(sync: Sync): Promise<void> {
 	}
 }
 
-/** Save the song to Liked Songs (`liked`) or remove it. Asks to sign in again if the permission is missing. */
 export function setLiked(track: Track, liked: boolean): void {
 	if (!canLike(track) || !ensureScopes([LIBRARY_SCOPE], "like")) return;
 	const scope = sessionScope();
@@ -123,20 +115,17 @@ export function setLiked(track: Track, liked: boolean): void {
 	if (!sync.running) void run(sync);
 }
 
-/**
- * A song's place in Liked Songs. With `wanted` false nothing is asked of Spotify (a closed menu);
- * once wanted, the answer is checked once and cached for every view of that song.
- */
+/** Whether a song is liked, and a way to change it. Spotify isn't asked while `wanted` is false (a closed menu). */
 export function useLiked(track: Track | null | undefined, wanted = true) {
 	const likable = canLike(track);
 	const query = useIsLiked(likable && wanted ? track.uri : null);
 	const liked = likable && wanted ? query.data : undefined;
 	return {
 		likable,
-		/** Undefined while unknown (not checked yet, or the check failed). */
+		/** Undefined while unknown, or when the check failed. */
 		liked,
 		checking: likable && wanted && query.isPending && query.fetchStatus !== "idle",
-		/** Unknown counts as not liked: saving is harmless if it already was. */
+		/** Unknown counts as not liked: saving a song twice is harmless. */
 		toggle: () => {
 			if (likable) setLiked(track, !liked);
 		},

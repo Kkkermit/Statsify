@@ -1,4 +1,5 @@
 import { entityRows, findEntity, sortEntities } from "../../analytics/entities";
+import { autoBucket } from "../../analytics/calendar";
 import * as H from "../../analytics/history";
 import { FLAG, rangeIndices, UNKNOWN, type Dataset } from "../../history/dataset";
 
@@ -39,7 +40,7 @@ function habits(ds: Dataset, s: number, e: number) {
  */
 export function historyInsights(ds: Dataset, range: H.Range, rankBy: H.RankBy, now: number) {
 	const [s, e] = rangeIndices(ds, range.from, range.to);
-	const bucket = H.autoBucket(e > s ? ds.ts[e - 1] - ds.ts[s] : 0);
+	const bucket = autoBucket(e > s ? ds.ts[e - 1] - ds.ts[s] : 0);
 	const by = rankBy === "ms" ? "ms" : "streams";
 	const tracks = lazy(() => sortEntities(entityRows(ds, "track", range), by));
 	const skips = lazy(() => H.mostSkipped(ds, range, 4, PLAYLIST_SIZE));

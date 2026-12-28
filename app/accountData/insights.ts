@@ -1,5 +1,5 @@
-/** What the kept parts of a Spotify export say, on their own and next to the listening history. */
-import { FLAG, rangeIndices, songKey, type Dataset } from "../history/dataset";
+/** What the kept parts of an export say, on their own and next to the listening history. */
+import { FLAG, hasImportedHistory, rangeIndices, songKey, type Dataset } from "../history/dataset";
 import { formatDate } from "../lib/format";
 import { foldText } from "../lib/search";
 import type {
@@ -15,21 +15,22 @@ import type {
 
 type Kept = Partial<Parts>;
 
-/** What the history can answer for: every play since `from`, or only about a year of them (Account data holds no more). */
-export interface Coverage {
+/** The time the history can answer for. */
+interface Coverage {
 	from: number;
-	/** When the imported plays end, if that's over a month ago: since then there are only the plays Statsify saw. */
+	/** When the imported plays end, if that's a while ago: since then there are only the plays Statsify saw. */
 	to: number | null;
-	/** The whole history was imported, so a song that isn't in it was never played. */
+	/** The whole history was imported, not the year Account data holds: a song that isn't in it was never played. */
 	full: boolean;
 }
 
+const DAY = 86_400_000;
 /** An export of the whole history can take this long to arrive: one that ends no earlier is up to date. */
-const RECENT = 31 * 86_400_000;
+const RECENT = 31 * DAY;
 
-/** Null without an imported history: the few plays Statsify saved itself say nothing about what was never played. */
+/** Null without an imported history: the plays Statsify saved itself can't say what was never played. */
 export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
-	if (!ds?.sources.some((s) => s.kind !== "api")) return null;
+	if (!ds || !hasImportedHistory(ds)) return null;
 	const imported = (flags: number) => !(flags & FLAG.estimated);
 	const first = ds.flags.findIndex(imported);
 	if (first < 0) return null;
@@ -41,10 +42,9 @@ export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
 	};
 }
 
-/** What a song that isn't in the history is said to be: "never" is only true of the whole of it. */
 export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
 
-/** The time the history can answer for, in words: "since March 2014", "from March 2014 to January 2026". */
+/** "since March 2014", "from March 2014 to January 2026". */
 export function coveredPeriod({ from, to }: Coverage): string {
 	const [first, last] = [from, to].map((t) => t && formatDate(t, { month: "long", year: "numeric" }));
 	if (!last) return `since ${first}`;
@@ -55,19 +55,17 @@ export function coveredPeriod({ from, to }: Coverage): string {
 export interface ShelfSong {
 	song: SavedSong;
 	liked: boolean;
-	/** How many of the playlists have it. */
 	lists: number;
-	/** Its place in the dataset, and when it was last played; null when it never was. */
+	/** Index into `Dataset.tracks`; null, like `lastTs`, when it was never played. */
 	track: number | null;
 	lastTs: number | null;
 }
 
-export interface NotPlayed {
-	/** Not in the history at all: in the most places first. */
+interface NotPlayed {
+	/** Not in the history at all, the ones saved in the most places first. */
 	never: ShelfSong[];
-	/** Played before, but not in the last year: the longest ago first. */
+	/** Not played in the last year, the longest ago first. */
 	lapsed: ShelfSong[];
-	/** How many different songs are saved. */
 	saved: number;
 }
 
@@ -75,7 +73,7 @@ export interface NotPlayed {
 const RELEASE =
 	/(?:\s*[([]|\s+-\s+)(?:(?:feat|ft)\b|(?:\d{4} )?(?:digital )?remaster|(?:single|album|radio) (?:version|edit)\b)[^)\]]*[)\]]?/g;
 
-/** A song by its name and artist, the same for its releases and however they are spelt. */
+/** The same for every release of a song, however its name and artist are spelt. */
 function nameKey(name: string, artist: string): string {
 	const [title, by] = songKey(name, artist)
 		.split("\u0001")
@@ -84,10 +82,7 @@ function nameKey(name: string, artist: string): string {
 }
 const nameOf = (s: SavedSong) => nameKey(s.name, s.artist);
 
-/**
- * Liked songs and playlist songs the history has never seen, or not in the year before `until`.
- * Those hidden on Spotify are left out.
- */
+/** Liked and playlist songs not played, or not in the year before `until`, without those hidden on Spotify. */
 export function notPlayed(ds: Dataset, { library, playlists }: Kept, until: number): NotPlayed {
 	const last = new Float64Array(ds.tracks.length);
 	for (let i = 0; i < ds.ts.length; i++) last[ds.track[i]] = ds.ts[i];
@@ -106,7 +101,7 @@ export function notPlayed(ds: Dataset, { library, playlists }: Kept, until: numb
 	const hidden = new Set(library?.hiddenSongs.flatMap((s) => [s.uri, nameOf(s)]));
 	const hiddenArtists = new Set(library?.hiddenArtists.map((a) => foldText(a.name)));
 	const rows: ShelfSong[] = [];
-	// By link and by name: saved from two releases (the single, the album), a song is one row.
+	// By link and by name, so a song saved from both the single and the album is one row.
 	const shelf = new Map<string, ShelfSong>();
 	const add = (song: SavedSong, liked: boolean): ShelfSong | null => {
 		const name = nameOf(song);
@@ -145,7 +140,7 @@ export function notPlayed(ds: Dataset, { library, playlists }: Kept, until: numb
 	};
 }
 
-/** How many playlists have each of `songs` (what a playlist's indexes stand for): one with it twice counts once. */
+/** How many playlists have each of `songs`, which the playlists' indexes point into. */
 function listsPerSong<T>(lists: readonly ExportedPlaylist[], songs: readonly (T | null)[]): Map<T, number> {
 	const count = new Map<T, number>();
 	for (const list of lists)
@@ -156,8 +151,8 @@ function listsPerSong<T>(lists: readonly ExportedPlaylist[], songs: readonly (T 
 
 const size = (l: ExportedPlaylist) => l.songs.length + l.others;
 
-export interface PlaylistInsights {
-	/** Songs in two playlists or more, those in the most first. */
+interface PlaylistInsights {
+	/** Songs in several playlists, those in the most first. */
 	shared: { song: SavedSong; lists: number }[];
 	/** Changed the longest ago first. */
 	untouched: ExportedPlaylist[];
@@ -187,16 +182,15 @@ export function playlistInsights(part: PlaylistsPart, limit: number): PlaylistIn
 	};
 }
 
-/** A search as it's counted: without case, accents or extra spaces. */
 const searchKey = (query: string) => foldText(query).trim().replace(/\s+/g, " ");
 
-export interface SearchTerm {
+interface SearchTerm {
 	/** As it was typed the last time. */
 	text: string;
 	count: number;
 }
 
-/** What was searched for most, the most recent first among equals. A single letter, which the Search page doesn't search for, isn't a term. */
+/** What was searched for most, the latest first among equals. Single letters, which the Search page ignores, don't count. */
 export function searchTerms(searches: readonly PastSearch[], limit: number): SearchTerm[] {
 	const terms = new Map<string, SearchTerm>();
 	for (const { query } of searches) {
@@ -209,7 +203,7 @@ export function searchTerms(searches: readonly PastSearch[], limit: number): Sea
 	return [...terms.values()].sort((a, b) => b.count - a.count).slice(0, limit);
 }
 
-export interface SearchInsights {
+interface SearchInsights {
 	total: number;
 	since: number;
 	/** On average, from the first to the last. */
@@ -236,15 +230,15 @@ export function searchInsights({ searches }: SearchesPart, limit: number): Searc
 	return {
 		total: searches.length,
 		since,
-		// A week at least: one busy evening isn't a habit.
-		perDay: searches.length / Math.max(7, (until - since) / 86_400_000),
+		// Over a week at least: one busy evening isn't a habit.
+		perDay: searches.length / Math.max(7, (until - since) / DAY),
 		opened: opened / searches.length,
 		hours,
 		terms: searchTerms(searches, limit),
 	};
 }
 
-/** Listening in a calendar year of the history, and when the history starts if that's later in the year than January. */
+/** Listening in a calendar year, and `from` when the history starts, if that's after its January. */
 export function yearInHistory(ds: Dataset | null, year: number): { ms: number; from: number | null } | null {
 	if (!ds?.ts.length) return null;
 	const start = new Date(year, 0, 1).getTime();
@@ -255,12 +249,12 @@ export function yearInHistory(ds: Dataset | null, year: number): { ms: number; f
 	return { ms, from: ds.ts[0] >= new Date(year, 1, 1).getTime() ? ds.ts[0] : null };
 }
 
-export interface LinkName {
+interface LinkName {
 	name: string;
 	artist: string | null;
 }
 
-/** The names of songs and artists Spotify's recaps give only a link for, as far as the history and the other parts know them. */
+/** Names, from the history and the other parts, for the songs and artists the recaps give only a link for. */
 export function recapNames(ds: Dataset | null, { recaps, library, playlists }: Kept): Map<string, LinkName> {
 	const entries = [...(recaps?.wrapped ?? []), ...(recaps?.months ?? [])].flatMap((r) => [
 		...r.topSongs,
@@ -279,7 +273,6 @@ export function recapNames(ds: Dataset | null, { recaps, library, playlists }: K
 	return names;
 }
 
-/** A recap's entry with the name known for its link, if it came without one. */
 export function withName(entry: RecapEntry, names: ReadonlyMap<string, LinkName>): RecapEntry {
 	const known = entry.name === null && entry.uri ? names.get(entry.uri) : undefined;
 	return known ? { ...entry, name: known.name, artist: entry.artist ?? known.artist } : entry;
@@ -294,8 +287,8 @@ const GROUPS = [
 ] as const;
 export type GroupId = (typeof GROUPS)[number]["id"];
 
-export interface AudienceGroup {
-	/** Null for a group Statsify doesn't know: shown under Spotify's name for it. */
+interface AudienceGroup {
+	/** Null for a group Statsify doesn't know, shown under Spotify's name for it. */
 	id: GroupId | null;
 	name: string;
 	artists: string[];
@@ -303,7 +296,7 @@ export interface AudienceGroup {
 
 const groupId = (group: string): GroupId | null => GROUPS.find((g) => g.match.test(group.toLowerCase()))?.id ?? null;
 
-/** Artists by the group of listeners they have the user in, the closest group first, artists by name. */
+/** Artists by the group they have the user in: the closest group first, artists by name. */
 export function audienceGroups({ audiences }: TastePart): AudienceGroup[] {
 	const groups = new Map<string, AudienceGroup>();
 	for (const { artist, group } of audiences) {
@@ -319,7 +312,6 @@ export function audienceGroups({ audiences }: TastePart): AudienceGroup[] {
 	return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }
 
-/** What the kept parts know of one artist: the group of listeners Spotify counts the user in, and how often they searched for them. */
 export function artistNotes(
 	{ taste, searches }: Kept,
 	artist: { name: string; uri: string },

@@ -3,8 +3,10 @@
  * "recently played", in any order, whole or in part, again and again), against what was played.
  */
 import { describe, expect, it } from "vitest";
+import { mulberry32 } from "../spotify/demo/data";
 import type { RecentPlay, Track } from "../spotify/types";
-import { DatasetBuilder, emptyDataset, FLAG, type Dataset } from "./dataset";
+import { emptyDataset, FLAG, type Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 import { ingestRecords } from "./parse";
 import { mergeRecentPlays } from "./sync";
 
@@ -18,7 +20,6 @@ interface Song {
 
 interface Play {
 	song: Song;
-	/** When it ended. */
 	end: number;
 	ms: number;
 }
@@ -26,17 +27,7 @@ interface Play {
 type Source = "extended" | "account" | "synced";
 const SOURCES: Source[] = ["extended", "account", "synced"];
 
-/** Repeatable random numbers from 0 to 1 (mulberry32). */
-function random(seed: number): () => number {
-	return () => {
-		seed = (seed + 0x6d2b79f5) | 0;
-		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-
-/** Forty plays, one after the other: mostly songs on repeat, some skipped at once, some part-way. */
+/** Forty plays: mostly songs on repeat, some skipped at once, some part-way. */
 function listen(rand: () => number, compilations: boolean): Play[] {
 	const lengths = [15_000, 31_000, 45_000, 61_400, 90_700, 183_200, 247_000, 612_000];
 	const songs = Array.from({ length: 4 }, (_, i): Song => {
@@ -63,7 +54,7 @@ function listen(rand: () => number, compilations: boolean): Play[] {
 }
 
 const uri = (song: Song) => `spotify:track:${song.name.replace(" ", "").padEnd(22, "0")}`;
-/** Spotify lists only plays of 30 seconds or more as recently played. */
+/** "Recently played" has only plays of 30 seconds or more. */
 const listed = (play: Play) => play.ms >= 30_000;
 const iso = (time: number) => new Date(time).toISOString();
 
@@ -106,7 +97,7 @@ function add(ds: Dataset, source: Source, plays: Play[]): Dataset {
 	return builder.finish();
 }
 
-/** Up to 1.3.0, of an export's plays of one song in the same or the next minute, only the first was kept. */
+/** A history versions up to 1.3.0 saved: of a song's plays in the same or the next minute, only the first. */
 function thinned(plays: Play[]): Play[] {
 	const kept: Play[] = [];
 	const minute = (play: Play) => Math.floor(play.end / 60_000);
@@ -129,7 +120,7 @@ function count(names: string[]): Record<string, number> {
 describe("the same plays from more than one source", () => {
 	it("are what was played once the whole extended history is in, whatever part of them was there before", () => {
 		for (let seed = 1; seed <= 300; seed++) {
-			const rand = random(seed);
+			const rand = mulberry32(seed);
 			const plays = listen(rand, true);
 			let ds = emptyDataset("me");
 			const steps: string[] = [];
@@ -151,7 +142,7 @@ describe("the same plays from more than one source", () => {
 
 	it("are each counted once, in any order and imported or synced again", () => {
 		for (let seed = 1; seed <= 300; seed++) {
-			const rand = random(seed);
+			const rand = mulberry32(seed);
 			const plays = listen(rand, false);
 			let ds = emptyDataset("me");
 			const steps: Source[] = [];

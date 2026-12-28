@@ -13,9 +13,11 @@ import {
 import { PART_IDS } from "../accountData/types";
 import { emptyDataset } from "./dataset";
 import type { ImportMessage } from "./import.worker";
-import * as parse from "./parse";
+import { LIMITS } from "./importLimits";
+import { baseName } from "./parse";
+import * as zipReader from "./zip";
 
-/** Run the worker's message handler in this thread and return everything it posted. */
+/** Runs the worker's message handler in this thread and returns everything it posted. */
 async function runImport(files: File[]): Promise<ImportMessage[]> {
 	const posted: ImportMessage[] = [];
 	vi.spyOn(window, "postMessage").mockImplementation((msg: unknown) => posted.push(msg as ImportMessage));
@@ -83,8 +85,7 @@ describe("import worker", () => {
 	});
 
 	it("refuses a zip whose directory claims billions of entries, at once, and imports the other files", async () => {
-		// 98 bytes: a ZIP64 end record claiming 4,294,967,295 entries, its locator and the end
-		// record. Walking that many phantom entries would keep the import busy for many minutes.
+		// A ZIP64 end record claiming 4,294,967,295 entries, its locator and the end record.
 		const crafted = new Uint8Array(98);
 		const v = new DataView(crafted.buffer);
 		v.setUint32(0, 0x06064b50, true);
@@ -109,7 +110,7 @@ describe("import worker", () => {
 	});
 
 	it("refuses a plain zip whose end record claims more entries than an export has", async () => {
-		// 22 bytes: just an end record claiming 20,000 entries (no ZIP64), with nothing behind it.
+		// An end record alone, claiming 20,000 entries.
 		const crafted = new Uint8Array(22);
 		const v = new DataView(crafted.buffer);
 		v.setUint32(0, 0x06054b50, true);
@@ -219,7 +220,6 @@ describe("an Account data export", () => {
 	it("gives its plays and every part in one pass, counting every file it reads", async () => {
 		const posted = await runImport([zip(fullExportZip())]);
 		const read = posted.filter((m) => m.type === "progress");
-		// Plays first, extended history before Account data; one message for each file read.
 		expect(read.map((m) => m.file).slice(0, 4)).toEqual(["Streaming_History_Audio_2023-2024_0.json", ...PLAYS]);
 		expect(read).toHaveLength(1 + Object.keys(accountDataFiles()).length - Object.keys(PRIVATE_FILES).length);
 		expect(new Set(read.map((m) => m.count))).toEqual(new Set([read.length]));
@@ -241,12 +241,12 @@ describe("an Account data export", () => {
 	});
 
 	it("never opens a private file, in a zip or on its own", async () => {
-		const opened = vi.spyOn(parse, "readZipEntry");
+		const opened = vi.spyOn(zipReader, "readZipEntry");
 		const text = vi.spyOn(File.prototype, "text");
 		const loose = Object.entries(PRIVATE_FILES).map(([name, json]) => new File([JSON.stringify(json)], name));
 		const posted = await runImport([zip(accountDataZip()), ...loose]);
 		expect(opened).toHaveBeenCalled();
-		for (const [, name] of opened.mock.calls) expect(Object.keys(PRIVATE_FILES)).not.toContain(parse.baseName(name));
+		for (const [, name] of opened.mock.calls) expect(Object.keys(PRIVATE_FILES)).not.toContain(baseName(name));
 		expect(text).not.toHaveBeenCalled();
 		const all = JSON.stringify(posted);
 		expect(all).not.toContain(SECRET);
@@ -274,7 +274,7 @@ describe("an Account data export", () => {
 	});
 
 	it("reads the other files when some are damaged, unfamiliar or too large, and says which", async () => {
-		vi.spyOn(parse.LIMITS, "partBytes", "get").mockReturnValue(30_000);
+		vi.spyOn(LIMITS, "partBytes", "get").mockReturnValue(30_000);
 		const done = await importDone([
 			zip(
 				zipExport({
@@ -316,7 +316,7 @@ describe("an Account data export", () => {
 		]);
 		expect(done.dataset?.ts.length).toBe(2);
 		expect(Object.keys(done.found!.parts).sort()).toEqual(["library", "profile", "recaps"]);
-		// Nobody knows a prompt file by its shape: named as one, or not read.
+		// A prompt file is known by its name alone.
 		expect(done.results.map((r) => [r.name, r.kind])).toEqual([
 			["whatever.json", "unknown"],
 			["Playlist1.json", "account"],
@@ -354,8 +354,8 @@ describe("an Account data export", () => {
 			"SearchQueries.json": "x".repeat(400_000) + "\n".repeat(8_000_000),
 			...without("SearchQueries.json"),
 		});
-		const opened = vi.spyOn(parse, "readZipEntry");
-		vi.spyOn(parse.LIMITS, "partBytes", "get").mockReturnValue(1_000_000);
+		const opened = vi.spyOn(zipReader, "readZipEntry");
+		vi.spyOn(LIMITS, "partBytes", "get").mockReturnValue(1_000_000);
 		const done = await importDone([zip(bytes)]);
 		expect(opened.mock.calls.some(([, name]) => name.endsWith("SearchQueries.json"))).toBe(false);
 		expect(done.found!.unread).toEqual([{ name: "SearchQueries.json", error: "File is too large to import" }]);

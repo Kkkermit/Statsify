@@ -1,50 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { emptyDataset, type Dataset } from "../history/dataset";
+import { datasetOf, type TestPlay } from "../history/dataset.testdata";
 import { onThisDay, thisWeek } from "./widgets";
 
 const MIN = 60_000;
-
-interface Play {
-	ts: number;
-	ms: number;
-	track: string;
-	artist: string;
-	image?: string;
-}
-
-/** A dataset holding exactly these plays, interned the way the builder does. */
-function datasetOf(plays: Play[]): Dataset {
-	const ds = emptyDataset("me");
-	const sorted = [...plays].sort((a, b) => a.ts - b.ts);
-	const artists = new Map<string, number>();
-	const tracks = new Map<string, number>();
-	ds.albums.push("Album");
-	ds.ts = new Float64Array(sorted.length);
-	ds.ms = new Uint32Array(sorted.length);
-	ds.track = new Uint32Array(sorted.length);
-	ds.flags = new Uint8Array(sorted.length);
-	ds.platform = new Uint8Array(sorted.length);
-	ds.country = new Uint8Array(sorted.length);
-	sorted.forEach((p, i) => {
-		let a = artists.get(p.artist);
-		if (a === undefined) {
-			a = ds.artists.length;
-			ds.artists.push(p.artist);
-			artists.set(p.artist, a);
-		}
-		const key = `${p.track}\u0001${p.artist}`;
-		let t = tracks.get(key);
-		if (t === undefined) {
-			t = ds.tracks.length;
-			ds.tracks.push({ n: p.track, a, al: 0, u: `spotify:track:${t}`, ...(p.image ? { i: p.image } : {}) });
-			tracks.set(key, t);
-		}
-		ds.ts[i] = p.ts;
-		ds.ms[i] = p.ms;
-		ds.track[i] = t;
-	});
-	return ds;
-}
 
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
@@ -65,21 +23,17 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 
 			it("adds up Monday to now, day by day, and leaves the days to come empty", () => {
 				const ds = datasetOf([
-					// Sunday, the week before: not this week.
 					{ ts: at(2025, 3, 30, 23, 59), ms: 5 * MIN, track: "Late", artist: "B" },
 					{ ts: at(2025, 3, 31, 0, 1), ms: 3 * MIN, track: "Song", artist: "A" },
 					{ ts: at(2025, 3, 31, 9), ms: 10_000, track: "Skip", artist: "C" },
 					{ ts: at(2025, 4, 1, 12), ms: 4 * MIN, track: "Song", artist: "A" },
 					{ ts: at(2025, 4, 2, 14, 59), ms: 2 * MIN, track: "Late", artist: "B" },
-					// Later today: not played yet.
 					{ ts: at(2025, 4, 2, 15, 30), ms: 9 * MIN, track: "Later", artist: "D" },
 				]);
 				const week = thisWeek(ds, now());
 				expect(week.from).toBe(at(2025, 3, 31));
 				expect(week.ms).toBe(9 * MIN + 10_000);
 				expect(week.streams).toBe(3);
-				expect(week.tracks).toBe(3);
-				expect(week.artists).toBe(3);
 				expect(week.topTrack).toMatchObject({ name: "Song", artist: "A", ms: 7 * MIN, streams: 2 });
 				expect(week.topArtist).toEqual({ name: "A", ms: 7 * MIN });
 				expect(week.days).toEqual([3 * MIN + 10_000, 4 * MIN, 2 * MIN, null, null, null, null]);
@@ -107,7 +61,7 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 
 			it("is empty, not broken, with no plays", () => {
 				const week = thisWeek(datasetOf([]), now());
-				expect(week).toMatchObject({ ms: 0, streams: 0, tracks: 0, artists: 0, topTrack: null, topArtist: null });
+				expect(week).toMatchObject({ ms: 0, streams: 0, topTrack: null, topArtist: null });
 			});
 		});
 
@@ -118,10 +72,8 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 					{ ts: at(2023, 6, 14, 0, 5), ms: 2 * MIN, track: "Night", artist: "B" },
 					{ ts: at(2023, 6, 14, 23, 55), ms: 4 * MIN, track: "Day", artist: "C" },
 					{ ts: at(2023, 6, 14, 12), ms: 1 * MIN, track: "Night", artist: "B" },
-					// The days either side don't count.
 					{ ts: at(2023, 6, 13, 23, 59), ms: 60 * MIN, track: "Before", artist: "D" },
 					{ ts: at(2023, 6, 15, 0, 1), ms: 60 * MIN, track: "After", artist: "D" },
-					// Today itself is not "on this day".
 					{ ts: at(2025, 6, 14, 8), ms: 60 * MIN, track: "Today", artist: "E" },
 				]);
 				const days = onThisDay(ds, at(2025, 6, 14, 18));
@@ -132,12 +84,12 @@ for (const zone of ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacifi
 			});
 
 			it("keeps to the limit, and finds 29 February only in leap years", () => {
-				const plays: Play[] = [];
+				const plays: TestPlay[] = [];
 				for (let y = 2010; y < 2024; y++)
 					plays.push({ ts: at(y, 2, 28, 12), ms: MIN, track: `Song ${y}`, artist: "A" });
 				plays.push({ ts: at(2020, 2, 29, 12), ms: MIN, track: "Leap", artist: "A" });
 				const ds = datasetOf(plays);
-				expect(onThisDay(ds, at(2024, 2, 28, 12), 3).map((d) => d.year)).toEqual([2023, 2022, 2021]);
+				expect(onThisDay(ds, at(2024, 2, 28, 12)).map((d) => d.year)).toEqual([2023, 2022, 2021, 2020, 2019]);
 				const leap = onThisDay(ds, at(2024, 2, 29, 12));
 				expect(leap.map((d) => [d.year, d.top.name])).toEqual([[2020, "Leap"]]);
 			});

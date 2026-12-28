@@ -1,7 +1,4 @@
-/**
- * Adding a song to one of the user's playlists, or to a new one. Statsify only ever appends: it
- * never removes, reorders or renames anything in an existing playlist.
- */
+/** Adding a song to a playlist. Statsify only appends: it never removes, moves or renames anything in one. */
 import { create } from "zustand";
 import { currentSession, PLAYLIST_SCOPE, PUBLIC_PLAYLIST_SCOPE, useAuth } from "../spotify/auth";
 import { ensureScopes } from "../spotify/consent";
@@ -10,13 +7,10 @@ import { cacheAccount, queryClient, restartIfLoading, sessionScope } from "../sp
 import type { Playlist, PlaylistItem, Track, User } from "../spotify/types";
 import { updateList } from "./keptLists";
 
-/**
- * Both playlist scopes, asked for together before the dialog opens: which one a playlist needs
- * depends on whether it is public, and one sign-in grants both.
- */
+/** Which one a playlist needs depends on whether it's public, so both are asked for before the dialog opens. */
 const ADD_SCOPES = [PLAYLIST_SCOPE, PUBLIC_PLAYLIST_SCOPE];
 
-/** Songs and podcast episodes can go in a playlist; local files have no Spotify URI to add. */
+/** Songs and podcast episodes: local files have no Spotify URI to add. */
 export const canAddToPlaylist = (track: Track | null | undefined): track is Track =>
 	Boolean(track && !track.isLocal && /^spotify:(track|episode):[A-Za-z0-9]+$/.test(track.uri));
 
@@ -32,24 +26,17 @@ export function closeAddToPlaylist(): void {
 	useAddToPlaylist.setState({ track: null });
 }
 
-// The dialog belongs to the account that opened it.
 useAuth.subscribe((state, previous) => {
 	if (state.status !== previous.status || state.session !== previous.session) closeAddToPlaylist();
 });
 
-/**
- * Playlists a song can be added to: the user's own, and collaborative ones. Spotify refuses
- * additions to anyone else's (and Development Mode apps can't even list their songs).
- */
+/** The user's own playlists and collaborative ones: Spotify refuses additions to anyone else's. */
 export function addablePlaylists(playlists: Playlist[], me: Pick<User, "id"> | null | undefined): Playlist[] {
 	if (!me?.id) return [];
 	return playlists.filter((p) => p.owner.id === me.id || p.collaborative);
 }
 
-/**
- * Whether the playlist already has the song, judged only from songs Statsify has already loaded
- * (null when it hasn't loaded them: fetching a whole playlist just to check isn't worth it).
- */
+/** Null when the playlist's songs aren't loaded: downloading them all just to check isn't worth it. */
 export function knownToContain(playlistId: string, uri: string): boolean | null {
 	const items = queryClient.getQueryData<PlaylistItem[]>([sessionScope(), "playlist-items", playlistId]);
 	return items ? items.some((i) => i.track.uri === uri) : null;
@@ -57,10 +44,7 @@ export function knownToContain(playlistId: string, uri: string): boolean | null 
 
 type Scope = ReturnType<typeof sessionScope>;
 
-/**
- * Put the change into the cached playlist, its songs and the playlist list, in memory and in the
- * copies kept on this device, without reloading them.
- */
+/** Adds the song to the playlist, its songs and the playlist list, in memory and in the copies kept on this device. */
 function noteAdded(scope: Scope, playlistId: string, track: Track) {
 	const added: PlaylistItem = { addedAt: new Date().toISOString(), track };
 	const bump = (p: Playlist): Playlist =>
@@ -70,8 +54,8 @@ function noteAdded(scope: Scope, playlistId: string, track: Track) {
 	queryClient.setQueryData<Playlist[]>([scope, "playlists"], (old) => old?.map(bump));
 	const account = cacheAccount(scope);
 	if (account) {
-		// Without its version: adding changed the playlist's snapshot, and someone else may have changed
-		// it too, so the next visit shows this copy and checks every song.
+		// Adding changed the playlist's snapshot, and someone else may have changed it too: without a
+		// version, the next visit checks every song.
 		void updateList(account, `playlist:${playlistId}`, (kept) => ({
 			...kept,
 			version: null,
@@ -81,14 +65,11 @@ function noteAdded(scope: Scope, playlistId: string, track: Track) {
 		}));
 		void updateList(account, "playlists", (kept) => ({ ...kept, items: kept.items.map(bump) }));
 	}
-	// After the kept copy's change is queued: the download started again reads it, not the old one.
+	// Once the kept copy's change is queued, so the download that starts again reads it changed.
 	restartIfLoading([scope, "playlist-items", playlistId]);
 }
 
-/**
- * Append the song to a playlist (Spotify allows a song twice; the dialog warns when it knows).
- * Resolves false if the session changed meanwhile, so the caller shows nothing.
- */
+/** False if the session changed meanwhile: there's nobody left to tell. */
 export async function addToPlaylist(playlist: Playlist, track: Track): Promise<boolean> {
 	const session = currentSession();
 	const scope = sessionScope();
@@ -98,7 +79,6 @@ export async function addToPlaylist(playlist: Playlist, track: Track): Promise<b
 	return true;
 }
 
-/** Thrown when the playlist was made but the song couldn't be added to it. */
 export class PartlyCreatedError extends Error {
 	constructor(
 		public readonly playlist: Playlist,
@@ -109,7 +89,7 @@ export class PartlyCreatedError extends Error {
 	}
 }
 
-/** The new playlist first in the playlist list, in memory and kept on this device, until Spotify's list replaces it. */
+/** Puts the new playlist first in the playlist list, in memory and on this device, until Spotify's list replaces it. */
 function noteCreated(scope: Scope, made: Playlist) {
 	const first = (list: Playlist[]) => [made, ...list.filter((p) => p.id !== made.id)];
 	queryClient.setQueryData<Playlist[]>([scope, "playlists"], (old) => old && first(old));
@@ -118,7 +98,7 @@ function noteCreated(scope: Scope, made: Playlist) {
 	if (account) void updateList(account, "playlists", (kept) => ({ ...kept, items: first(kept.items) }));
 }
 
-/** A new private playlist named `name`, holding the song. Null if the session changed meanwhile. */
+/** A new private playlist holding the song. Null if the session changed meanwhile. */
 export async function createPlaylistWith(name: string, track: Track, meId: string): Promise<Playlist | null> {
 	const session = currentSession();
 	const scope = sessionScope();

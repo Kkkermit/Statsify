@@ -75,21 +75,18 @@ describe("what counts as a new release", () => {
 		expect(isWithin(release({ releaseDate: daysAgo(29) }), 30, NOW)).toBe(true);
 		const month = release({ releaseDate: "2026-12" });
 		expect(isWithin(month, 7, NOW)).toBe(true);
-		// Kept into January, it's no longer this month's.
 		expect(isWithin(month, 90, new Date(2027, 0, 2).getTime())).toBe(false);
 	});
 
 	it("keeps one of each, by id and by artist, name and kind", () => {
 		const a = release({ id: "same", artists: [{ id: "artist1", name: "Artist", uri: "" }] }, NOW - 5000);
 		const b = release({ id: "same", artists: [{ id: "artist2", name: "Other", uri: "" }] }, NOW - 1000);
-		// A clean copy of an album, under another id, with fewer songs.
 		const clean = release({ id: "clean", name: "Café Nights!", totalTracks: 9, releaseDate: daysAgo(3) });
 		const explicit = release({ id: "explicit", name: "cafe nights", totalTracks: 10, releaseDate: daysAgo(3) });
 		const single = release({ id: "single", name: "Cafe Nights", albumType: "single", releaseDate: daysAgo(3) });
 		const out = dedupe([a, b, clean, explicit, single]);
 		expect(out.map((r) => r.id).sort()).toEqual(["explicit", "same", "single"]);
 		expect(out.find((r) => r.id === "same")?.foundAt).toBe(NOW - 5000);
-		// Newest first.
 		expect(out[0].day).toBeGreaterThanOrEqual(out[1].day);
 	});
 
@@ -140,7 +137,6 @@ describe("keeping releases between checks", () => {
 
 describe("grouping", () => {
 	it("splits by calendar weeks from Monday", () => {
-		// Monday 21 December is this week; the 14th to the 20th last week.
 		const list = dedupe([
 			release({ releaseDate: "2026-12-21" }),
 			release({ releaseDate: "2026-12-20" }),

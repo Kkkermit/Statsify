@@ -5,7 +5,8 @@ import type * as AccountStorage from "../accountData/storage";
 import type { FoundData, Parts } from "../accountData/types";
 import { useToasts } from "../lib/notify";
 import { enterDemo, signOut } from "../spotify/auth";
-import { DatasetBuilder, type Dataset } from "./dataset";
+import type { Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 import { declineFound, keepFound, partsOnOffer, startImport, tickParts, useImportJob, watchImport } from "./importJob";
 import type { ImportMessage, ImportRequest } from "./import.worker";
 import { emptyResult } from "./parse";
@@ -17,7 +18,7 @@ vi.mock("../accountData/storage", async (importOriginal) => {
 	return { ...actual, updateAccountData: vi.fn(actual.updateAccountData) };
 });
 
-/** Stands in for the import worker: each says what a file of `plays` plays would when told to. */
+/** Stands in for the import worker, and answers when told to. */
 class FakeWorker {
 	static started: FakeWorker[] = [];
 	onmessage: ((event: MessageEvent<ImportMessage>) => void) | null = null;
@@ -78,7 +79,7 @@ const open = vi.fn();
 const job = () => useImportJob.getState();
 const { library, searches, interests } = demoAccountData().parts;
 
-/** Import an export for the demo that holds these parts. */
+/** Imports an export holding these parts, for the demo. */
 async function importParts(found: Partial<Parts> | null, plays: number | null = 3, podcasts = 0): Promise<void> {
 	FakeWorker.started = [];
 	const done = startImport(FILES, "demo", open);
@@ -86,7 +87,7 @@ async function importParts(found: Partial<Parts> | null, plays: number | null = 
 	await done;
 }
 
-/** Hold the next save until the returned function is called. */
+/** Holds the next save until the returned function is called. */
 function holdSave(): () => void {
 	const save = storage.saveDataset;
 	let release = () => undefined as void;
@@ -257,13 +258,12 @@ describe("what an import finds besides plays", () => {
 		await importParts({ library }, 0, 2);
 		expect(said()).toMatchObject({ title: "Imported 2 podcast or audiobook plays", action: undefined });
 		leave();
-		// What it found, never "nothing", when only the plays were there already.
 		await importParts({ library, searches, interests }, 0);
 		expect(said()).toMatchObject({
 			title: "Found Saved library, Searches and Ad interests",
 			description: "No new plays. Choose what to keep from your export.",
 		});
-		// Nothing in this one, though the last one's parts still wait.
+		// Nothing in this one, but the last one's parts still wait.
 		await importParts(null, 0);
 		expect(said()).toMatchObject({ title: "No new plays found", action: { label: "Choose" } });
 		declineFound();

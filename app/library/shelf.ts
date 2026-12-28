@@ -1,7 +1,6 @@
 /**
- * Your own organising of playlists: folders, and up to four pins (playlists or folders) in the
- * sidebar. Kept on this device, per Spotify account (and separately for the demo), because
- * Spotify's Web API doesn't expose the folders you make in the Spotify app.
+ * The user's own playlist folders and sidebar pins, kept on this device for each account: Spotify's Web
+ * API doesn't give the folders made in the Spotify app.
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -28,13 +27,12 @@ export interface Folder {
 	playlists: string[];
 }
 
-/** What the sidebar needs to show a pinned playlist without loading your whole library. */
+/** Lets the sidebar show a pinned playlist without loading the whole library. */
 export interface PlaylistLabel {
 	name: string;
 	image?: string;
 }
 
-/** The parts of a playlist the shelf works with. */
 export type PlaylistLike = Pick<Playlist, "id" | "name" | "images">;
 
 export interface Shelf {
@@ -45,12 +43,11 @@ export interface Shelf {
 
 const EMPTY: Shelf = { pins: [], folders: [], labels: {} };
 
-export type PinResult = "pinned" | "unpinned" | "full";
+type PinResult = "pinned" | "unpinned" | "full";
 
 interface Store {
 	byAccount: Record<string, Shelf>;
 	togglePin: (account: string, pin: PinRef, label?: PlaylistLabel) => PinResult;
-	/** Put a pin at this position (0 is the top), shifting the others. */
 	movePinTo: (account: string, pin: PinRef, index: number) => void;
 	createFolder: (account: string, name: string, playlists?: string[], labels?: Record<string, PlaylistLabel>) => Folder | null;
 	renameFolder: (account: string, id: string, name: string) => void;
@@ -62,7 +59,7 @@ interface Store {
 const samePin = (a: PinRef, b: PinRef) => a.kind === b.kind && a.id === b.id;
 const cleanName = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
 
-/** The name, and the smallest picture that is still sharp at sidebar size. */
+/** With the smallest picture that is still sharp in the sidebar. */
 function labelOf(p: Pick<Playlist, "name" | "images">): PlaylistLabel {
 	const bySize = [...p.images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
 	return { name: p.name, image: bySize.find((i) => (i.width ?? 64) >= 64)?.url ?? p.images[0]?.url };
@@ -70,7 +67,7 @@ function labelOf(p: Pick<Playlist, "name" | "images">): PlaylistLabel {
 
 const newId = () => randomString(8, ID_ALPHABET);
 
-/** Storage can hold anything: keep only well-formed data. */
+/** The well-formed parts of what storage holds. */
 export function sanitizeShelf(raw: unknown): Shelf {
 	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 	const str = (v: unknown, max = 200): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -146,7 +143,6 @@ export const useShelfStore = create<Store>()(
 					})),
 				rememberLabels: (account, playlists) => {
 					const shelf = get().byAccount[account] ?? EMPTY;
-					// Only playlists the shelf shows (pinned, or in a folder), and only when something changed.
 					const wanted = new Set([...shelf.pins.filter((p) => p.kind === "playlist").map((p) => p.id), ...shelf.folders.flatMap((f) => f.playlists)]);
 					const changed: Record<string, PlaylistLabel> = {};
 					for (const p of playlists) {
@@ -184,7 +180,7 @@ function useShelfAccount(): string | null {
 	return status === "signed-in" && account ? `user:${account}` : null;
 }
 
-/** The current account's shelf, and its actions bound to that account (no-ops until there is one). */
+/** The current account's shelf, and actions on it that do nothing until there is an account. */
 export function useShelf() {
 	const account = useShelfAccount();
 	const shelf = useShelfStore((s) => (account ? s.byAccount[account] : undefined)) ?? EMPTY;
