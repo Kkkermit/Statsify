@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeIndex, buildLyrics, buildTimeline, parseLrc, plainLines, progressOf, tokenize } from "./timeline";
-import type { LyricsRecord, TimedLine } from "./types";
+import { LIMITS, type LyricsRecord, type TimedLine } from "./types";
 
 const record = (r: Partial<LyricsRecord>): LyricsRecord => ({ id: 1, instrumental: false, plainLyrics: null, syncedLyrics: null, lyricsfile: null, source: "lrclib", ...r });
 const lines = (items: ReturnType<typeof buildTimeline>) => items.filter((i): i is TimedLine => i.kind === "line");
@@ -165,6 +165,20 @@ describe("buildLyrics", () => {
 	it("tidies plain lyrics into stanzas", () => {
 		expect(plainLines("\n\nVerse one\r\nline two\n\n\n\nChorus\n\n")).toEqual(["Verse one", "line two", "", "Chorus"]);
 	});
+});
+
+it("lays out no more text than a file can hold, however often its lines repeat", () => {
+	const text = "la ".repeat(500);
+	const length = (syncedLyrics: string) => {
+		const lyrics = buildLyrics(record({ syncedLyrics }), 200_000);
+		if (lyrics.kind !== "synced") throw new Error(lyrics.kind);
+		return lines(lyrics.items).reduce((n, l) => n + l.text.length + (l.sub?.length ?? 0), 0);
+	};
+	const stamps = Array.from({ length: 1_000 }, (_, i) => `[${Math.floor(i / 60)}:${i % 60}]`).join("");
+	for (const crafted of [stamps + text, `[0:01]first\n${"[0:01]".repeat(1_000)}${text}`]) {
+		expect(length(crafted)).toBeGreaterThan(text.length);
+		expect(length(crafted)).toBeLessThan(LIMITS.chars * 1.01);
+	}
 });
 
 // A case takes a few hundred milliseconds at most; a parser that backtracks would take minutes.

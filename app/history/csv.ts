@@ -1,8 +1,14 @@
 import { FLAG, rangeIndices, type Dataset } from "./dataset";
 
-/** Quoted if need be, and with a leading quote that stops a spreadsheet running it as a formula. */
+/**
+ * What a spreadsheet may take for the start of a formula: at the start of a field, and after anything
+ * some spreadsheet splits cells at. Many split at ";", and then don't see the quotes around the field.
+ */
+const FORMULA = /(^|[\t\r\n;|])((?:"|[^\S\t\r\n])*)(?=[=+\-@＝＋－＠])/g;
+
+/** Quoted if need be, and with a "'" before each formula, which makes it text. */
 function csvField(raw: string): string {
-	const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+	const s = raw.replace(FORMULA, "$1$2'");
 	return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

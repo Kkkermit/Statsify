@@ -161,9 +161,13 @@ export function buildTimeline(raw: RawLine[], durationMs: number): TimelineItem[
 	const lines = raw.slice(0, LIMITS.lines);
 	const items: TimelineItem[] = [];
 	const textual: TimedLine[] = [];
+	// A long line with thousands of timestamps would otherwise fill the page with copies of itself.
+	let room: number = LIMITS.chars;
 	for (let i = 0; i < lines.length; i++) {
 		const r = lines[i];
 		if (!r.text) continue;
+		room -= r.text.length;
+		if (room < 0) break;
 		const prev = textual[textual.length - 1];
 		// Usually a translation, shown under the first.
 		if (prev && r.time === prev.start) {

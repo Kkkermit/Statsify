@@ -6,12 +6,12 @@ import { ingestRecords } from "./parse";
 
 const NAMES = ['Comma, then "quotes"', "Line\nbreak", '=HYPERLINK("http://x","y")', "-Minus", "Beyoncé", "🔥 米津玄師"];
 
-function history() {
+function history(names = NAMES) {
 	const b = new DatasetBuilder(emptyDataset("me"));
 	ingestRecords(
 		"Streaming_History_Audio_2024.json",
-		NAMES.map((name, i) => ({
-			ts: `2024-01-01T10:0${i}:00Z`,
+		names.map((name, i) => ({
+			ts: `2024-01-01T10:${String(i).padStart(2, "0")}:00Z`,
 			ms_played: 200_000,
 			master_metadata_track_name: name,
 			master_metadata_album_artist_name: `Artist, ${i}`,
@@ -48,6 +48,23 @@ describe("exporting plays as CSV", () => {
 		expect(rows.map((r) => r.length)).toEqual(NAMES.map(() => 10));
 		expect(rows.map((r) => r[1])).toEqual([NAMES[0], NAMES[1], `'${NAMES[2]}`, "'-Minus", "Beyoncé", "🔥 米津玄師"]);
 		expect(rows[3].slice(2)).toEqual(["Artist, 3", "LP", "200000", "", "0", "0", "Windows", "GB"]);
+	});
+
+	it("leaves no formula live, however a spreadsheet splits the file into cells", () => {
+		const formulas = ["=1+1", "+1", "-1", "@SUM(1)", "＝1+1"];
+		const before = ["", "a;", "a; ", "a\t", "a\n", "a\r\n", "a\n\n", "a\n \t", "a|", 'a";', 'a;"', "a,"];
+		const names = before.flatMap((b) => formulas.map((f) => `${b}${f};z`));
+		const csv = toCsv(history(names));
+		expect(csv.split("\n").length).toBeGreaterThan(names.length);
+		// Where the list separator isn't a comma, as in much of Europe, quotes inside a cell protect nothing.
+		for (const separator of [/[;\r\n]/, /[\t\r\n]/, /[|\r\n]/])
+			expect(csv.split(separator).filter((cell) => /^[\s"]*[=+\-@＝＋－＠]/.test(cell))).toEqual([]);
+		expect(read(csv).filter((row) => /^\s*[=+\-@＝＋－＠]/.test(row[1]))).toEqual([]);
+	});
+
+	it("leaves ordinary punctuation in names as it is", () => {
+		const names = ["Up - Down", "Bang; bang", "a=b", "C+C", "me@home", "Low|High"];
+		expect(read(toCsv(history(names))).slice(1).map((r) => r[1])).toEqual(names);
 	});
 
 	it("starts with a byte order mark, so Excel reads accents as UTF-8", async () => {
