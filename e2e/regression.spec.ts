@@ -791,7 +791,7 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	// Idle after start-up: the pages people usually open next.
-	await expect.poll(() => fetched, { timeout: 15_000 }).toEqual(expect.arrayContaining(["Top", "Library", "Search", "NowPlaying", "Streams", "Insights"]));
+	await expect.poll(() => fetched, { timeout: 15_000 }).toEqual(expect.arrayContaining(["Top", "Library", "Search", "NowPlaying", "Streams", "Insights", "Playlist", "Artist", "Album"]));
 	expect(fetched).not.toContain("Recent");
 
 	const nav = page.getByRole("navigation", { name: "Main" });

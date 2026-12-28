@@ -190,8 +190,11 @@ export function prefetchOnIntent(to: string): { onPointerEnter: () => void; onPo
 	};
 }
 
-/** Where people usually go from the overview: the phone tabs, then the other main stats. */
-export const LIKELY_NEXT = ["/top", "/library", "/search", "/now-playing", "/streams", "/insights"];
+/**
+ * Where people usually go from the overview: the phone tabs, the other main stats, and what a cover
+ * or a name opens (on a touch screen nothing says so before the tap).
+ */
+export const LIKELY_NEXT = ["/top", "/library", "/search", "/now-playing", "/streams", "/insights", "/playlist/", "/artist/", "/album/"];
 
 interface NetworkInformationLike {
 	saveData?: boolean;

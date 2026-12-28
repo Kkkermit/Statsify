@@ -208,7 +208,7 @@ with Save-Data or on 2G, asks Spotify for the album or artist it opens (`prefetc
 `spotify/queries.ts`: one request, never for a playlist's songs). Touch prefetches nothing: a finger may
 be there to scroll. Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
 after the page on screen has its code and the window has loaded, the next idle moment fetches
-`LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights) side by side, never with
+`LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights, playlists, artists, albums) side by side, never with
 Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
 app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once
 the first render reaches it (the start page's, when the Overview's address opens one: see Layout and
