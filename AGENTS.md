@@ -203,10 +203,9 @@ route-level error while navigation and the player keep working.
 **Prefetching** (`routes.ts`): every page's loader is wrapped so the route (`React.lazy`), hovers
 and the idle preload share one load per page (loaded code is never fetched again; a failed load is
 tried again next time). `prefetchLinks` (one listener, in `App.tsx`) covers every link in the app: 60 ms
-of a mouse or pen resting on it, or keyboard focus, starts loading its page's code, and 200 ms, except
-with Save-Data or on 2G, asks Spotify for the album or artist it opens (`prefetchDetails` in
-`spotify/queries.ts`: one request, never for a playlist's songs). Touch prefetches nothing: a finger may
-be there to scroll. Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
+of a mouse or pen resting on it, or keyboard focus, starts loading its page's code. Touch prefetches
+nothing (a finger may be there to scroll), and no link asks Spotify for data ahead of a click: most
+links rested on aren't followed, and requests are few (a used-up quota stops the app for hours). Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
 after the page on screen has its code and the window has loaded, the next idle moment fetches
 `LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights, playlists, artists, albums) side by side, never with
 Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the

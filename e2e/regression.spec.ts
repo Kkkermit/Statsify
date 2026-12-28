@@ -812,25 +812,21 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	expect(errors).toEqual([]);
 });
 
-test("an album opened from its card shows its name and cover at once, and Spotify is asked once, as the pointer rests on it", async ({ page }) => {
+test("an album opened from its card shows its name and cover at once, and resting on the card asks Spotify nothing", async ({ page }) => {
 	const log = await mockSpotify(page);
 	const asked = () => log.requests.filter((r) => /^\/albums\//.test(r.path)).length;
 	await page.goto("/artist/artist0");
 	const card = page.getByRole("region", { name: "Albums and singles" }).getByRole("link").first();
 	const name = await card.innerText();
-	// Passing over it on the way somewhere else asks nothing.
 	await card.hover();
-	await page.getByRole("heading", { level: 1 }).hover();
-	await page.waitForTimeout(300);
+	await page.waitForTimeout(500);
 	expect(asked()).toBe(0);
 
 	// Its songs take their time.
 	const answer = await holdAnswers(page, "https://api.spotify.com/v1/albums/**");
-	const rested = page.waitForRequest("https://api.spotify.com/v1/albums/**");
-	await card.hover();
-	await rested;
 	await card.click();
 	await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+	await expect(page.getByRole("img", { name: `Cover of ${name}` })).toBeVisible();
 	const songs = page.getByRole("table", { name: `Tracks on ${name}` });
 	await expect(songs).toHaveCount(0);
 	answer();
