@@ -63,7 +63,7 @@ export default function Setup() {
 
 	const signIn = () =>
 		beginLogin()
-			.then(() => navigate("/", { replace: true }))
+			.then((signedIn) => signedIn && navigate("/", { replace: true }))
 			.catch(() => undefined);
 
 	/** Also for "Try again": back from Spotify's INVALID_CLIENT, people paste the right ID and press either button. */
