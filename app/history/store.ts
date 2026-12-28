@@ -30,6 +30,7 @@ interface HistoryStore {
 let epoch = 0;
 let loading: { owner: string; epoch: number; promise: Promise<void> } | null = null;
 let writes: Promise<unknown> = Promise.resolve();
+let erasures = 0;
 /** Aborts the import in progress, with the reason to show. Null once its plays are being saved. */
 let activeImport: AbortController | null = null;
 
@@ -89,7 +90,10 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 		const owner = get().owner;
 		if (!owner) return;
 		await enqueue(async () => {
+			// Otherwise it would put back what it read before the erase.
+			if (loading?.owner === owner) await loading.promise;
 			await deleteDataset(owner);
+			erasures++;
 			if (get().owner === owner) set({ dataset: null, status: "ready" });
 		});
 	},
@@ -113,6 +117,11 @@ export const historySettled = (): Promise<void> => writes.then(() => undefined);
 /** Identifies the current session; pass to `mutate` from work that started earlier. */
 export function historySession(): number {
 	return epoch;
+}
+
+/** How often the history was erased here: plays fetched before an erase must not be saved after it. */
+export function historyErasures(): number {
+	return erasures;
 }
 
 /**
