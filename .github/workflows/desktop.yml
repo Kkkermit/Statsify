@@ -1,13 +1,8 @@
 name: Desktop app
 
-# Builds the installable desktop app on Windows, Linux and macOS and uploads the installers as
-# downloadable artifacts of the run (Windows .exe/.msi and a portable .exe, Linux .deb/.AppImage,
-# a macOS .dmg for both Apple silicon and Intel). Runs by hand, from the release workflow, which
-# attaches these files to the GitHub Release, when a change to the app reaches main, and on pull
-# requests that change what the installers are built from: the Rust shell, the dependencies
-# (Tauri's CLI and API among them) or the build configuration. Pull requests that change only the
-# web app don't build them: CI builds and tests the same web app, and builds of main keep
-# installers of the latest code to download.
+# Builds the desktop installers, kept as artifacts of the run; the release workflow attaches them to
+# the GitHub Release. Pull requests build them only when they change the Rust shell, the dependencies
+# or the build configuration: CI tests the web app itself.
 on:
   workflow_dispatch:
   workflow_call:
@@ -34,8 +29,8 @@ permissions:
   contents: read
 
 concurrency:
-  # github.workflow is the caller's name when the release workflow runs this, so a release build
-  # and a push build of the same branch don't cancel each other.
+  # github.workflow is the caller's name in a called run, so that one and a push run of the same
+  # branch don't cancel each other.
   group: desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -53,22 +48,20 @@ jobs:
               src-tauri/target/release/bundle/msi/*.msi
               src-tauri/target/release/spotify-stats.exe
           - name: Linux
-            # The oldest supported Ubuntu, so the .deb and .AppImage run on older distributions too.
+            # The oldest supported Ubuntu, so the packages run on older distributions too.
             os: ubuntu-22.04
             artifacts: |
               src-tauri/target/release/bundle/deb/*.deb
               src-tauri/target/release/bundle/appimage/*.AppImage
           - name: macOS
             os: macos-latest
-            # One app for Apple silicon and Intel Macs.
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
             tauri-args: --target universal-apple-darwin
             artifacts: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
     runs-on: ${{ matrix.os }}
     env:
-      # Optional: a repository *variable* (not a secret; Client IDs are public) to pre-fill the
-      # Client ID in your builds. Leave unset and each user enters their own on first run.
+      # Optional, to build with a Client ID filled in. A variable, not a secret: Client IDs are public.
       VITE_SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,8 +90,7 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           bundles=()
-          # The MSI installer (WiX) only accepts numeric versions, so a pre-release such as
-          # 1.2.0-beta.1 ships with the NSIS installer alone.
+          # The MSI installer (WiX) only accepts numeric versions, so pre-releases have none.
           if [[ "$RUNNER_OS" == Windows && "$version" == *-* ]]; then bundles=(--bundles nsis); fi
           npx tauri build $TAURI_ARGS "${bundles[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

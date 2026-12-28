@@ -1,20 +1,10 @@
 name: Release
 
-# Builds and publishes a release: checks that the version matches in the code, runs every CI
-# check, builds the desktop installers on Windows, Linux and macOS plus the web app, and
-# publishes a GitHub Release tagged v<version> with them, their SHA-256 checksums and notes
-# generated from the merged pull requests (grouped by label, see .github/release.yml).
+# Builds and publishes a release: every CI check, the desktop installers and the web app, then a
+# GitHub Release with their checksums and generated notes. docs/RELEASING.md has the whole process.
 #
-# What starts a release:
-# - a version reaching main: release-on-main.yml calls this workflow when the version on main
-#   has no tag yet, and the release is tagged on that commit;
-# - pushing a version tag by hand (v1.2.0, or v1.2.0-beta.1 for a pre-release from any branch).
-#
-# Everything else is a dry run that builds and packages the release without creating one: pull
-# requests that change this workflow or the version script, and runs started by hand from a
-# branch. (Started by hand from a tag, it releases that tag.) A dry run builds the web app without
-# running CI's checks again: the pull request's own CI run has them.
-# docs/RELEASING.md has the whole process.
+# It releases when release-on-main.yml calls it for a version that has no tag yet, or when a version
+# tag is pushed by hand. Every other run is a dry run, which builds and packages without publishing.
 on:
   push:
     tags: ["v*.*.*"]
@@ -34,8 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  # github.workflow is the caller's name when release-on-main.yml runs this, so the two never wait
-  # on each other. Only dry runs give way to a newer one: a release is never stopped half-way.
+  # github.workflow is the caller's name in a called run, so this one and its caller never wait on
+  # each other. Only dry runs give way to a newer one: a release is never stopped half-way.
   group: release-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/feature/') }}
 
@@ -52,7 +42,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history, to check that a release is on main.
+          # To check that a release is on main.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -74,8 +64,6 @@ jobs:
               echo "::error::$tag isn't a version tag (v1.2.0 or v1.2.0-beta.1)."
               exit 1
             fi
-            # package.json, the lockfile, tauri.conf.json, Cargo.toml and Cargo.lock must all
-            # say the tag's version, or the installers would carry another number.
             node scripts/set-version.mjs --check "$tag"
             if [[ "$version" != *-* ]] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
               echo "::error::$tag isn't on main. Release from main (pre-releases such as v1.2.0-beta.1 may come from any branch)."
@@ -95,7 +83,7 @@ jobs:
     needs: version
     uses: ./.github/workflows/ci.yml
     with:
-      # A release runs every check; a dry run only needs the web build to package.
+      # A dry run's pull request runs the checks itself.
       run: ${{ needs.version.outputs.release == 'true' && 'all' || 'build' }}
 
   desktop:
@@ -117,7 +105,6 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir release
-          # The installers keep Tauri's names: Statsify_<version>_<architecture>.<ext>.
           find artifacts/statsify-Windows artifacts/statsify-Linux artifacts/statsify-macOS -type f \
             \( -name 'Statsify_*.exe' -o -name '*.msi' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' \) \
             -exec cp {} release/ \;
@@ -147,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # Starting the Website workflow (pages.yml) once the release is out.
+      # To start the Website workflow.
       actions: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -161,10 +148,9 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          # Publishing creates the tag when there is none, and the repository's "release tags"
-          # ruleset can refuse GitHub Actions that tag. So the release is made as a draft with
-          # every file first, then published: if that's refused, the draft stays, ready for an
-          # admin to publish. (gh deletes a release it fails to publish in one go.)
+          # Publishing creates the tag when there is none, which the repository's rules can refuse.
+          # A draft with every file is made first, so then it stays for an admin to publish; gh
+          # deletes a release it fails to publish in one go.
           refused() {
             echo "::error::$TAG is ready as a draft release, but publishing it would create the tag $TAG, which the repository's rules don't let GitHub Actions do. Publish the draft from the Releases page, or let GitHub Actions create release tags (docs/RELEASING.md, One-time set-up) and re-run this job."
             exit 1
@@ -174,14 +160,12 @@ jobs:
               echo "::error::$TAG is already published. Release a new version instead of changing its files."
               exit 1
             fi
-            # A run that stopped after creating the release: replace its files, keep its notes,
-            # and publish it.
+            # Left by a run that stopped before publishing it.
             gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY" || refused
             exit 0
           fi
           v="$VERSION"
-          # Pre-releases have no MSI (see desktop.yml).
           msi=""
           if [[ "$PRERELEASE" != true ]]; then msi=", \`Statsify_${v}_x64_en-US.msi\`"; fi
           cat > notes.md <<EOF
@@ -199,7 +183,6 @@ jobs:
           EOF
           flags=(--draft --generate-notes --notes-file notes.md --title "Statsify ${VERSION}")
           if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
-          # A pushed tag is released as it is; from main, the tag is created on the released commit.
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --silent 2> /dev/null; then
             flags+=(--verify-tag)
           else
@@ -208,8 +191,6 @@ jobs:
           gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
           gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY" || refused
       - name: Update the website
-        # The website lists the releases and links their files, so it's built again with this one.
-        # Its failing leaves the release as it is.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
