@@ -191,6 +191,8 @@ test.describe("adding to playlists (demo)", () => {
 		const name = dialog.getByRole("textbox", { name: "Name of the new playlist" });
 		await expect(name).toBeFocused();
 		await expect(name).toHaveValue(song.slice(0, 100));
+		await page.keyboard.type("Typed");
+		await expect(name).toHaveValue("Typed");
 		await name.fill("   ");
 		await dialog.getByRole("button", { name: "Create" }).click();
 		await expect(dialog.getByText("Give the playlist a name.")).toBeVisible();
