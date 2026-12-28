@@ -3,14 +3,8 @@
  *
  *   node e2e/shard.ts 2 4 shard.txt && npx playwright test --test-list shard.txt
  *
- * writes the second of four lists to shard.txt and runs it. Playwright's own `--shard` cuts the
- * ordered tests into consecutive runs of equal count, so the job that starts with the slowest
- * specs (a11y, app, autostart) took about twice as long as the job with the phone's tests. This
- * deals the tests out in turn instead, like cards, so every job gets its share of every spec and
- * they finish close together. Every test lands in exactly one list.
- *
- * The list is checked against what Playwright then selects from it: a test it didn't recognise
- * would otherwise be dropped without a word (an empty list passes).
+ * writes the second of four lists to shard.txt and runs it. The tests are dealt out in turn, so every
+ * job gets its share of the slow specs; Playwright's own `--shard` cuts them into consecutive runs.
  */
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -29,8 +23,7 @@ if (!Number.isInteger(shard) || !Number.isInteger(total) || shard < 1 || shard >
 	process.exit(2);
 }
 
-/** Playwright's JSON listing, with or without a test list to pick from. */
-function list(...args: string[]): JsonSuite[] {
+function listTests(...args: string[]): JsonSuite[] {
 	const json = execFileSync("npx", ["playwright", "test", "--list", "--reporter=json", ...args], {
 		encoding: "utf8",
 		maxBuffer: 256 * 1024 * 1024,
@@ -47,18 +40,18 @@ function lines(suites: JsonSuite[]): string[] {
 				found.push([`[${test.projectName}]`, suite.file, ...titles, spec.title].join(" › "));
 		for (const child of suite.suites ?? []) walk(child, [...titles, child.title]);
 	};
-	// The top-level suites are the files themselves, titled with their path.
+	// The top-level suites are the files.
 	for (const file of suites) walk(file, []);
 	return found;
 }
 
-const mine = lines(list()).filter((_, i) => i % total === shard - 1);
+const mine = lines(listTests()).filter((_, i) => i % total === shard - 1);
 writeFileSync(out, `${mine.join("\n")}\n`);
-const picked = new Set(lines(list("--test-list", out)));
+// Playwright drops a line it doesn't recognise without a word, and takes an empty list as passed.
+const picked = new Set(lines(listTests("--test-list", out)));
 if (mine.length === 0 || picked.size !== mine.length) {
 	console.error(`Shard ${shard}/${total}: wrote ${mine.length} tests, but Playwright picks ${picked.size} of them.`);
-	// The list's separator in a title (a describe or a test called "Settings › Layout") splits it
-	// in the wrong place: such a test can't be picked from a list, so name it.
+	// The list's separator inside a title makes a test impossible to pick.
 	for (const line of mine.filter((l) => !picked.has(l))) console.error(`  not picked: ${line}`);
 	process.exit(1);
 }

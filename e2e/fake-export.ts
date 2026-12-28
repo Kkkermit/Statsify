@@ -1,11 +1,10 @@
 /**
- * Fictional Spotify data exports, shaped like the real ones, for the unit tests and the end-to-end
- * ones (so nothing from Playwright here). Nobody and nothing in them exists. The private files hold
- * `SECRET`, which must never turn up anywhere.
+ * Fictional Spotify data exports, shaped like the real ones. Unit tests use them too, so nothing from
+ * Playwright belongs here.
  */
 import { strToU8, zipSync } from "fflate";
 
-/** In every private file, and beside the one field read from Userdata.json. */
+/** In every private file, and beside the one field read from Userdata.json. It must never turn up. */
 export const SECRET = "never-to-be-seen";
 
 type Files = Record<string, unknown>;
@@ -33,7 +32,7 @@ const inPlaylist = (n: number) => {
 };
 const range = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
 
-/** Files whose names say they are private: Statsify must never open them. */
+/** Files whose names say they are private, which Statsify never opens. */
 export const PRIVATE_FILES: Files = {
 	"Payments.json": { payment_method: SECRET },
 	"Purchases.json": [{ item: SECRET }],
@@ -239,7 +238,7 @@ export function accountDataFiles(): Files {
 }
 
 /** "Extended streaming history": `plays` plays, one every five minutes. */
-export function extendedHistoryFiles(plays = 60): Files {
+function extendedHistoryFiles(plays = 60): Files {
 	return {
 		"Streaming_History_Audio_2023-2024_0.json": range(plays, (n) => {
 			const s = exportSong(n % 40);
@@ -268,7 +267,7 @@ export function extendedHistoryFiles(plays = 60): Files {
 	};
 }
 
-/** A zip of `files` as Spotify makes them; a string or bytes go in as they are. */
+/** A zip as Spotify makes it. Strings and bytes go in as they are, anything else as JSON. */
 export function zipExport(files: Files, folder = "Spotify Account Data"): Uint8Array<ArrayBuffer> {
 	const entries: Record<string, Uint8Array> = { [`${folder}/ReadMeFirst.pdf`]: strToU8("%PDF-1.4") };
 	for (const [name, contents] of Object.entries(files))
@@ -282,5 +281,5 @@ export function zipExport(files: Files, folder = "Spotify Account Data"): Uint8A
 export const accountDataZip = () => zipExport(accountDataFiles());
 export const extendedHistoryZip = (plays?: number) =>
 	zipExport(extendedHistoryFiles(plays), "Spotify Extended Streaming History");
-/** Both exports in one zip, as someone who asked for everything has them. */
+/** Both exports in one zip. */
 export const fullExportZip = () => zipExport({ ...extendedHistoryFiles(), ...accountDataFiles() }, "MyData");

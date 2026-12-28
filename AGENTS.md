@@ -140,18 +140,20 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 
 ### `e2e/`, `scripts/`, `docs/`
 
-- `e2e/*.spec.ts`: Playwright specs (see [Testing](#testing)). `fake-history.ts` is the fake
-  desktop's history database, kept in the test (outside the page) and answered in the SSH1 load
-  format, so it survives reloads. `fake-export.ts` makes fictional Spotify data exports, private
-  files and all, for unit tests too. `mock-spotify.ts` fakes the Web API,
-  the accounts service, LRCLIB and image hosts with scriptable scenarios (`refresh: "rotating"`
-  refuses a spent refresh token, as Spotify does); `fake-desktop.ts` fakes
-  the Tauri bridge (full screen and maximised included; the Windows app, a Mac with
-  `os: "macos"` or Linux with `os: "linux"`, each with its WebView's user agent, which `desktopOs`
-  goes by when there is no build platform; the saved-state file;
-  `setFault(cmd, { delayMs | error | hang | times })` makes
-  any app command slow, fail or never answer, reloads included) and Spotify Connect devices; `helpers.ts` has the shared helpers, `pixels.ts` the
-  pixel measurements of the background specs.
+- `e2e/*.spec.ts`: Playwright specs (see [Testing](#testing)), one per thing they cover. What they share:
+  - `helpers.ts`: finding things, opening pages, seeding storage, axe; `pixels.ts` measures backgrounds.
+  - `mock-spotify.ts` fakes the Web API and the accounts service with scriptable scenarios
+    (`refresh: "rotating"` refuses a spent refresh token, as Spotify does), `mock-catalogue.ts` makes its
+    songs, playlists, releases and pictures, and `mock-lrclib.ts` fakes the lyrics. `respond.ts` has the
+    answers a spec's own routes give.
+  - `fake-desktop.ts` fakes the Tauri bridge (full screen and maximised included; the Windows app, a Mac
+    with `os: "macos"` or Linux with `os: "linux"`, each with its WebView's user agent, which `desktopOs`
+    goes by when there is no build platform; the saved-state file; `setFault(cmd, { delayMs | error |
+    hang | times })` makes any app command slow, fail or never answer, reloads included).
+    `fake-history.ts` is its history database, kept in the test (outside the page) and answered in the
+    SSH1 load format, so it survives reloads. `fake-connect.ts` has Spotify Connect devices that come
+    online.
+  - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too.
 - `scripts/setupTests.ts`: Vitest set-up (jest-dom matchers, fake IndexedDB, jsdom polyfills for
   `matchMedia`, observers, `<dialog>`, scrolling). `scripts/filenames.test.ts`: fails if two paths
   differ only by case (they would clash on Windows and macOS). `scripts/tauri-config.test.ts`: the
@@ -1288,7 +1290,7 @@ The code works around these; don't "fix" code that looks odd without checking th
 
 ### Accessibility
 
-WCAG 2.2 AA is a requirement, checked with axe in e2e (`WCAG_TAGS` in `e2e/helpers.ts`, which
+WCAG 2.2 AA is a requirement, checked with axe in e2e (`noSeriousA11y` in `e2e/helpers.ts`, which
 includes 2.2's target size). Use semantic elements and the `ui/` primitives (they handle roles,
 labels, focus and keyboard): every control has an accessible name that contains its visible
 label, menus and dialogs trap and restore focus (Tab out of a menu moves on to the next control),
@@ -1392,27 +1394,36 @@ modules that need context are welcome.
   wait with web-first assertions or `expect.poll` (a fixed `waitForTimeout` only to prove that
   something does _not_ happen), or with `page.clock` for the app's own long timers. CI splits the
   tests between four jobs with `e2e/shard.ts` (below).
-  - `app.spec.ts`: demo mode end to end: every route renders without errors, axe-clean, no
-    horizontal scroll, at every size; the landing page's cards coming into view; player, library,
-    import, settings and the skip link;
-    the Performance budget (desktop project only): memory after touring every page with every
-    widget on the Overview, start-up code per first page and colour choice (and the chunks it
-    must not fetch), nothing rendered, restyled or asked of Spotify while hidden (album colours,
-    the daily releases check, every widget; `mockSpotify` for the requests), main-thread work
-    while idle (`Performance.getMetrics`); the details sheet's code left out of the pages that
-    open it, the first page shown as soon as its code arrives, and extreme sizes.
-  - `real.spec.ts`: the signed-in code path against `mock-spotify.ts` (empty accounts, 5xx, 429
-    short and long, offline, a Wi-Fi sign-in page answering instead of Spotify, expired and revoked
-    tokens, no Premium, hostile names and links, callback replay, corrupt storage, 10,000-track
-    playlists and long albums, fixing a wrong Client ID on the web and desktop).
+  - `app.spec.ts`: demo mode end to end, at every size: every route renders without errors, axe-clean,
+    no horizontal scroll; the landing page's cards coming into view; player, library, import, settings
+    and the skip link.
+  - `performance.spec.ts`: the [Performance budget](#performance-budget): memory after touring every page
+    with every widget on the Overview, start-up code per first page and colour choice (and the chunks it
+    must not fetch, which must exist in the build), nothing rendered, restyled or asked of Spotify while
+    hidden, main-thread work while idle, and the details sheet's code left out of the pages that open it.
+  - `signed-in.spec.ts`: the pages against `mock-spotify.ts`: empty accounts, both playlist shapes, hostile
+    names and links, 10,000-track playlists and long albums, erasing local data.
+  - `sign-in.spec.ts`: the web callback (forged, denied, opened twice), fixing a wrong Client ID on the web
+    and desktop, the desktop wait, expired and revoked tokens.
+  - `network.spec.ts`: 429 short and long, 5xx, offline and back, a Wi-Fi sign-in page answering instead of
+    Spotify, and the words each is told in.
+  - `two-tabs.spec.ts`: tabs sharing storage: imports, folders, settings, token refreshes, sign-outs and a
+    sign-in as someone else in the other tab.
+  - `loading.spec.ts`: a page's code or answers still on their way: slow and failed code, prefetching on
+    hover and idle, loaders that wait before they show, shapes where songs and covers arrive.
+  - `input.spec.ts`: focus, keys and clicks at awkward moments: double-clicks on what closes a toast or a
+    preview, held shortcut keys, quick full-screen toggling, a seek set without pointer or keys, focus
+    while a page's code is still downloading.
+  - `player.spec.ts`: the player bar and its controls: no Premium, no device, a restricted device, Previous
+    at a playlist's first song, controls Spotify refuses greyed out, podcast episodes, quick presses.
   - `autostart.spec.ts`: starting Spotify hidden, with `fake-desktop.ts` (fake `__TAURI_INTERNALS__`
     bridge that records every command and rejects unknown ones) and `fakeConnect` (devices coming
-    online).
+    online, in `fake-connect.ts`).
   - `window-material.spec.ts`: every `window_set_material` request (`desktop.materials()`) while
     the fake window loses and regains focus, is dragged, maximised, made full screen (F11 and the
     full-screen player), moved to another scale and minimised: set once, never switched, one
     re-assert after each settles; the page solid before the window goes full screen; Settings,
-    performance mode and see-through off.
+    performance mode and see-through off, and its tint following the app's theme.
   - `macos.spec.ts`: the Mac app (`fakeDesktop(page, { os: "macos" })`): no window buttons and
     nothing to click under the traffic lights, the drag region, the bar at 380 px and in window
     points at 75 % interface size, ⌃⌘F let through to the app menu, the bar gone in full screen
@@ -1428,26 +1439,20 @@ modules that need context are welcome.
   - `library-actions.spec.ts`: liking from the player bar and from a song's menu, adding to an
     existing playlist and to a new one, the duplicate question, missing permissions (before
     trying and from Spotify's 403), and that list rows don't each ask Spotify; demo and fake.
-  - `playlists.spec.ts`: instant playlists (demo, signed in, missing permission), per-song lyrics
-    timing, dragging and keyboard-moving pins.
-  - `regression.spec.ts`: races and bad networks: saves and imports that outlive their page, two
-    tabs sharing storage, going offline and back, requests that never answer, quick full-screen
-    toggling, held shortcut keys, a double-click on what closes a toast or a preview or opens More,
-    a preview left open covering nothing, a seek set without pointer or keys (a screen reader),
-    focus while a page's code is still downloading, page code prefetched once on hover and idle.
+  - `playlists.spec.ts`: instant playlists (demo, signed in, missing permission), a playlist's sort order,
+    folders, and pins made, dragged and moved by keyboard and menu.
   - `a11y.spec.ts`: WCAG 2.2 AA beyond plain pages: every theme opaque and 90 % see-through,
     with the extreme accents (Mono, yellow, black; one test per theme and look) and the focus
-    ring's contrast, open menus, dialogs, sheets, toasts and the full-screen player, the phone's
-    More sheet, and what axe can't see: focus order out of menus,
-    visible focus, truncated links, radio groups, single-key shortcuts, moving pins without
-    dragging, hoverable tooltips (their state, key chips, contrast in every theme, no tips left
-    behind by a tap), form errors. For 1.4.0: axe in every theme with a strong tint, a custom
-    chart colour and 90 % see-through on the Overview with every widget, customise mode and the
-    widget gallery, View options, New releases, Insights with a hidden section and Settings ›
-    Layout and Colours; album accents from extreme covers; focus while moving items (in sight,
-    with its tooltip), after Reset and Restore default, and when a page opens in customise mode;
-    the customise bar at 200 % zoom; the New releases badge in the link's name everywhere; the
-    releases check's notices announced; Windows contrast themes; the start page's heading.
+    ring's contrast; open menus, dialogs, sheets, toasts and the full-screen player; a strong tint, a
+    custom chart colour and album accents from extreme covers on the Overview with every widget,
+    customise mode, the gallery, View options, New releases, Insights and Settings; and what axe can't
+    see: focus order out of menus, visible focus, truncated links, radio groups, single-key shortcuts,
+    form errors, Windows contrast themes.
+  - `customise-a11y.spec.ts`: moving things from the keyboard, by touch and for screen readers: focus and
+    tooltips following a moved widget, focus after Reset, Restore default and Done, the customise bar at
+    200 % zoom.
+  - `tooltips.spec.ts`: themed, hoverable, dismissed with Esc, their state and key chips, contrast in every
+    theme, one on every icon-only control, none left behind by a tap.
   - `versions.spec.ts`: updating from v1.0.0 and v1.2.2 (their storage as recorded in
     `app/lib/olderVersions.testdata.ts`), and switching to an older release and back: nothing reset,
     nobody signed out. 1.3.0 and 1.4.0 side by side (1.3.0 → 1.4.0 → 1.3.0 → 1.4.0, on the web and
@@ -1476,10 +1481,9 @@ modules that need context are welcome.
   - `updates.spec.ts`: new versions on the fake desktop (`release`, `endDownload`): offered once, the
     download cancelled, refused or cut short, saving before installing, skipped versions, copies that
     can't replace themselves, signed out, the check's timing, and none of it in the demo or on the web.
-  - `lyrics.spec.ts`, `fullscreen.spec.ts`, `personalise.spec.ts`, `streams.spec.ts`,
-    `devlog.spec.ts`, `uplift.spec.ts`: lyrics sync, full screen and album colours, accents and
-    pins and the desktop window, streams and the database round trip, the developer log, and UI
-    details.
+  - `lyrics.spec.ts`, `fullscreen.spec.ts`, `streams.spec.ts`, `devlog.spec.ts`: lyrics in time with the
+    song and every lyrics state; the full-screen player, its views' code and the album colours behind the
+    app; Streams' ranges and its database round trip; the right-click menu and the developer log.
   - `covers.spec.ts`: covers leaning toward the pointer, still with reduced motion and in
     performance mode, links under them still working, no sideways scroll.
   - `backgrounds.spec.ts`: a see-through window is the same glass everywhere (pages outside the
@@ -1509,15 +1513,11 @@ modules that need context are welcome.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
     Back, names, dates, genres and figures leading to their own page or stats, and the search
     finding pages, settings and folders.
-  - `ux.spec.ts`: what people notice in use: choices and new pins kept in view, whole values
-    rather than clipped ones, loading states that don't claim "nothing", the import nudge while
-    only synced plays exist, and the import summary's wording.
-  - `music.spec.ts`: the music pages and the player as people see them: song titles given room
-    on a phone, loading shapes where songs and covers arrive, the Now Playing song in view on a
-    laptop, section buttons under their title on a phone, very long names, disabled sliders,
-    headers that read evenly, and the player's controls: Previous at a playlist's first song,
-    controls Spotify refuses greyed out, a restricted device, device changes keeping play or pause,
-    and podcast episodes.
+  - `import.spec.ts`: importing an export: what each file came to, in view and named, an import that outlives
+    its page, cancelled or failed, a history of only podcasts, the nudge while only synced plays exist.
+  - `music.spec.ts`: the playlist, album, artist, Library, Search and Now Playing pages as laid out: song
+    titles given room on a phone, section buttons under their title there, very long names, cards' Play
+    buttons, an artist's most played, the Now Playing song in view on a laptop.
   - `stats.spec.ts`: the stats and history pages at the sizes and in the states where their layout
     gave way: names and figures given room on tablets and 320 px phones (rankings, every play, the
     saved log, the detail sheet), chart labels on one line, month axes, the calendar on a phone,
@@ -1539,13 +1539,13 @@ modules that need context are welcome.
   - `customise.spec.ts`: customise mode on the Overview (Done, Esc, also in F11 on the Windows app,
     Cancel and leaving by another page; dragging in reading order, Alt + arrows and the menus;
     removing, adding and Reset with Undo), the layout kept after a reload and in a second tab,
-    Settings › Layout (the sidebar's order and hidden pages, the phone tabs), a pin's "Open
-    Statsify here", and moving with the menus alone at every size.
+    Settings › Layout (the sidebar's order and hidden pages, the phone tabs),
+    Insights' sections, and moving with the menus alone at every size.
   - `widgets.spec.ts`: the default Overview laid out as before 1.4.0 (without the extra widgets'
     file), every widget in the gallery added, drawn and axe-clean, the gallery from the keyboard,
     half-width pairs and one column on narrow screens, options kept after a reload, the Playlist
     widget, a failing widget kept to itself, and an empty Overview.
-  - `colours.spec.ts`: the accent from the playing song's cover (changing at once, a
+  - `colours.spec.ts`: your own accent; the accent from the playing song's cover (changing at once, a
     black-and-white cover and nothing playing giving yours back), High contrast ignoring album
     colours and the tint, the tint chosen in Settings, album colours and tint on the first frame
     after a reload, a chart colour of its own, and no extra window-material request on Windows.
@@ -1555,25 +1555,27 @@ modules that need context are welcome.
     second and at most two per artist, none again after a reload, none while hidden, a 429 waited
     out, the day's 600 counted from what earlier visits kept, an artist that couldn't be checked and
     Try again, no artists, another account and sign-out.
-  - `page-options.spec.ts`: the start page of every kind opening on a reload (the logo and deep
-    links still opening what they say), an item gone (the toast) against offline and a server
-    error, another account's, the web sign-in landing there; a compact 10,000-song playlist; card
-    pages as lists at every size; Insights' sections kept after a reload.
+  - `start-page.spec.ts`: the start page of every kind opening on a reload (the logo and deep links still
+    opening what they say), an item gone (the toast) against offline and a server error, another
+    account's, and focus on its heading.
+  - `view-options.spec.ts`: a compact 10,000-song playlist, card pages as lists at every size, and the menu
+    from the keyboard.
   - `layout.spec.ts`: the alignment rules pages share, measured in pixels: nothing painted past the
     gutters on a 320 px phone, links and actions in line with their titles, sections and cards
     spaced and padded alike, settings rows set alike, theme tiles level, chart explanations their
-    card's width, and focus rings whole wherever a control sits.
+    card's width, focus rings whole wherever a control sits, and every page at extreme sizes.
   - `shell.spec.ts`: the app shell, the pages outside it and shared overlays as laid out: the
     More sheet and menus on short screens, the top bar against the page's edges up to 2560 px,
     slimmer bars at 384 px high, long pin names, Settings rows spaced alike, field errors and
-    focus, dialog buttons on a 320 px phone, the right-click menu over dialogs, toasts, the
-    sign-in wait taking focus, and the desktop title bar's focus rings and Close.
+    focus, dialog buttons on a 320 px phone, the right-click menu over dialogs, toasts, the interface
+    size, and the desktop title bar's focus rings and Close.
   - Shared helpers live in `helpers.ts`: `trackErrors` (assert no page or console errors),
     `noSeriousA11y` (axe WCAG 2.2 A/AA, no serious or critical violations), `enterDemo`, `seedDemo`,
-    `seedColours`, `settled` (wait for `aria-busy` to clear), `setVisible` (hide the window),
-    `customiseOverview`... What only the fakes need is beside them: `release` and `daysAgo` in
-    `mock-spotify.ts`, `restartAfter` and `savedHas` in `fake-desktop.ts`. A second spec that needs
-    a helper moves it there rather than copying it.
+    `seedColours`, `openPage` (through the sidebar), `settled` (wait for `aria-busy` to clear),
+    `holdAnswers` (requests that wait), `setVisible` (hide the window), `leaveApp` (another page of the
+    same origin), `startCustomising`... What only the fakes need is beside them: `release` and `daysAgo`
+    in `mock-catalogue.ts`, `restartAfter`, `argsOf` and `savedHas` in `fake-desktop.ts`. A second spec
+    that needs a helper moves it there rather than copying it.
   - Tests assert what users see, using roles and accessible names, not CSS classes.
   - `e2e/shard.ts <n> <total> <file>` writes the `n`th of `total` lists of tests, dealt out in
     turn (Playwright's `--shard` cuts consecutive runs, which gave one job all the slowest specs),
@@ -1698,8 +1700,8 @@ modules that need context are welcome.
    session-guarded children, and a nav entry in `components/layout/nav.ts` (and `MOBILE_TABS`, or
    the `g` shortcuts in `components/layout/useShortcuts.ts` plus the entry's `keys`, if it
    deserves one).
-5. Add the route to `ROUTES` in `e2e/app.spec.ts` (renders, no errors, axe, no horizontal scroll,
-   at every size) and spec its behaviour.
+5. Add the route to `ROUTES` in `e2e/helpers.ts` (`app.spec.ts` checks that it renders with no errors,
+   axe-clean and without horizontal scroll, at every size) and spec its behaviour.
 
 ### Add a setting
 

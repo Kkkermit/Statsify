@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { allDevices, fakeConnect, PHONE, THIS_PC, type ConnectOptions, type FakeConnect } from "./fake-connect";
+import { argsOf, fakeDesktop, finishSignIn, openedUrls, type FakeDesktop, type LaunchBehaviour } from "./fake-desktop";
+import { noSeriousA11y, openPage, playerBar, sidewaysScroll, storedJson, trackErrors, visit } from "./helpers";
 import { mockSpotify, type Scenario } from "./mock-spotify";
-import { allDevices, fakeConnect, fakeDesktop, PHONE, THIS_PC, type ConnectOptions, type FakeConnect, type FakeDesktop, type LaunchBehaviour } from "./fake-desktop";
-import { noSeriousA11y, trackErrors } from "./helpers";
 
 /**
- * "Start Spotify hidden automatically" in the desktop app, end to end: the web build runs with
- * a fake Tauri bridge (fake-desktop.ts) so IS_DESKTOP is true, and a fake Spotify Connect where
- * this PC's Spotify only comes online a few seconds after `spotify_launch_hidden` was called.
+ * Starting Spotify hidden when there is nothing to play on, in the desktop app. The fake Spotify on this PC
+ * comes online a few seconds after `spotify_launch_hidden`.
  */
 
 interface SetupOptions {
@@ -15,7 +15,7 @@ interface SetupOptions {
 	connect?: ConnectOptions;
 	scenario?: Scenario;
 	path?: string;
-	/** Install a fake clock (time still flows) so long waits can be fast-forwarded. */
+	/** A clock that can be fast-forwarded. */
 	clock?: boolean;
 	/** false: the plain web build (no Tauri bridge). */
 	desktop?: boolean;
@@ -34,27 +34,21 @@ async function setup(page: Page, o: SetupOptions = {}): Promise<Ctx> {
 	const desktop = o.desktop === false ? null : await fakeDesktop(page, { launch: o.launch, launchDelayMs: o.launchDelayMs });
 	await mockSpotify(page, { devices: allDevices(), ...o.scenario });
 	const connect = await fakeConnect(page, desktop, o.connect);
-	await page.goto(o.path ?? "/");
-	await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+	await visit(page, o.path);
 	return { errors, desktop: desktop!, connect };
 }
 
-const player = (page: Page) => page.getByRole("region", { name: "Player" });
-const playButton = (page: Page) => player(page).getByRole("button", { name: "Play", exact: true });
-const pauseButton = (page: Page) => player(page).getByRole("button", { name: "Pause", exact: true });
-const launchingStatus = (page: Page) => player(page).getByRole("status").filter({ hasText: "Starting Spotify in the background" });
-const banner = (page: Page) => player(page).getByRole("alert");
-const devicesButton = (page: Page) => player(page).getByRole("button", { name: /^(Devices|Connect to a device|Playing on .+\. Change device)$/ });
+const playButton = (page: Page) => playerBar(page).getByRole("button", { name: "Play", exact: true });
+const pauseButton = (page: Page) => playerBar(page).getByRole("button", { name: "Pause", exact: true });
+const launchingStatus = (page: Page) => playerBar(page).getByRole("status").filter({ hasText: "Starting Spotify in the background" });
+const banner = (page: Page) => playerBar(page).getByRole("alert");
+const devicesButton = (page: Page) => playerBar(page).getByRole("button", { name: /^(Devices|Connect to a device|Playing on .+\. Change device)$/ });
 const devicesDialog = (page: Page) => page.getByRole("dialog", { name: "Connect to a device" });
 const startButton = (page: Page) => devicesDialog(page).getByRole("button", { name: "Start Spotify in the background" });
 
 async function expectClean(ctx: Ctx) {
 	expect(ctx.errors).toEqual([]);
 	if (ctx.desktop) expect(await ctx.desktop.unknown()).toEqual([]);
-}
-
-async function openedUrls(desktop: FakeDesktop) {
-	return (await desktop.calls()).filter((c) => c.cmd === "plugin:opener|open_url").map((c) => (c.args as { url: string }).url);
 }
 
 const firstTransferAt = (connect: FakeConnect) => connect.requests.find((r) => r.method === "PUT" && r.path === "/me/player")?.at ?? null;
@@ -66,18 +60,17 @@ test.describe("Play with nothing to play on", () => {
 		await expect(launchingStatus(page)).toBeVisible();
 		await expect(launchingStatus(page)).toHaveText("Starting Spotify in the background… It stays hidden in the tray.");
 		await expect.poll(() => ctx.desktop.launches.length).toBe(1);
-		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-		expect(overflow, "page overflow while starting").toBeLessThanOrEqual(1);
+		expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
 		await expect(launchingStatus(page)).toHaveCount(0);
 		await expect(banner(page)).toHaveCount(0);
 		expect(ctx.connect.transfers()).toEqual([{ device_ids: [THIS_PC.id], play: false }]);
-		// The original Play failed (no device), then it was retried on this PC.
+		// The first had no device.
 		const plays = ctx.connect.plays();
 		expect(plays.map((p) => p.status)).toEqual([404, "mock"]);
 		expect(plays[1].params.device_id).toBe(THIS_PC.id);
-		// It waited for the device (online ~3 s after the launch), polling about once a second.
+		// This PC is online about 3 s after the launch, and looked for once a second.
 		const launchedAt = ctx.desktop.launches[0].at;
 		const transferAt = firstTransferAt(ctx.connect)!;
 		expect(transferAt - launchedAt).toBeGreaterThanOrEqual(2_900);
@@ -85,9 +78,8 @@ test.describe("Play with nothing to play on", () => {
 		const polls = ctx.connect.requests.filter((r) => r.path === "/me/player/devices" && r.at >= launchedAt && r.at <= transferAt).length;
 		expect(polls).toBeGreaterThanOrEqual(3);
 		expect(polls).toBeLessThanOrEqual(6);
-		await expect(player(page).getByText("Track 1", { exact: true }).filter({ visible: true })).toBeVisible();
+		await expect(playerBar(page).getByText("Track 1", { exact: true }).filter({ visible: true })).toBeVisible();
 
-		// Nothing else starts Spotify again afterwards, and pausing works on the new device.
 		await pauseButton(page).click();
 		await expect(playButton(page)).toBeVisible();
 		await playButton(page).click();
@@ -129,12 +121,11 @@ test.describe("Play with nothing to play on", () => {
 		expect(play.params.device_id).toBe(THIS_PC.id);
 		expect((play.body as { offset: { uri: string } }).offset.uri).toBe("spotify:track:track1");
 		expect((play.body as { uris: string[] }).uris).toContain("spotify:track:track1");
-		await expect(player(page).getByText("Track 2", { exact: true }).filter({ visible: true })).toBeVisible();
+		await expect(playerBar(page).getByText("Track 2", { exact: true }).filter({ visible: true })).toBeVisible();
 		await expectClean(ctx);
 	});
 
 	test("mashing Play five times starts Spotify once, then moves playback and plays once", async ({ page }) => {
-		// Queued presses don't each start Spotify, nor replay a transfer and a play once it's online.
 		const ctx = await setup(page);
 		for (let i = 0; i < 5; i++) await playButton(page).click();
 		await expect(launchingStatus(page)).toBeVisible();
@@ -160,17 +151,15 @@ test.describe("Play with nothing to play on", () => {
 
 	test("the tray's play/pause starts Spotify too, and then pauses it", async ({ page }) => {
 		const ctx = await setup(page);
-		await expect.poll(async () => (await ctx.desktop.calls()).some((c) => c.cmd === "plugin:event|listen" && (c.args as { event: string }).event === "tray-action")).toBe(true);
+		await expect.poll(async () => (await argsOf<{ event: string }>(ctx.desktop, "plugin:event|listen")).map((a) => a.event)).toContain("tray-action");
 		expect(await ctx.desktop.emit("tray-action", "play-pause")).toBe(1);
 		await expect(launchingStatus(page)).toBeVisible();
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
 		expect(ctx.desktop.launches.length).toBe(1);
 		await ctx.desktop.emit("tray-action", "play-pause");
 		await expect(playButton(page)).toBeVisible();
-		// The button flips at once; the request follows.
 		await expect.poll(() => ctx.connect.requests.some((r) => r.method === "PUT" && r.path === "/me/player/pause" && r.status === "mock")).toBe(true);
-		// The tray tooltip follows the song.
-		await expect.poll(async () => (await ctx.desktop.calls()).filter((c) => c.cmd === "set_tray_tooltip").map((c) => (c.args as { text: string }).text)).toContain("Track 1 · Artist 1");
+		await expect.poll(async () => (await argsOf<{ text: string }>(ctx.desktop, "set_tray_tooltip")).map((a) => a.text)).toContain("Track 1 · Artist 1");
 		await expectClean(ctx);
 	});
 
@@ -178,9 +167,8 @@ test.describe("Play with nothing to play on", () => {
 		const ctx = await setup(page, { connect: { pcOnlineAfterMs: 4_000 } });
 		await playButton(page).click();
 		await expect(launchingStatus(page)).toBeVisible();
-		const nav = page.getByRole("navigation", { name: "Main" });
 		for (const name of ["Top charts", "Library", "Settings", "Overview"]) {
-			await nav.getByRole("link", { name, exact: true }).click();
+			await openPage(page, name);
 			await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 		}
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
@@ -195,7 +183,7 @@ test.describe("Play with nothing to play on", () => {
 		await playButton(page).click();
 		await expect(launchingStatus(page)).toBeVisible();
 		await page.getByRole("button", { name: "Sign out" }).first().click();
-		await expect(player(page)).toHaveCount(0);
+		await expect(playerBar(page)).toHaveCount(0);
 		await page.waitForTimeout(4_000);
 		expect(ctx.connect.transfers()).toEqual([]);
 		expect(ctx.connect.plays().filter((p) => p.status !== 404)).toEqual([]);
@@ -204,30 +192,23 @@ test.describe("Play with nothing to play on", () => {
 	});
 
 	test("after signing out and back in during the wait, Play still works", async ({ page }) => {
-		// Session 1's wait is still running when session 2 presses Play (the first device poll
-		// after the launch takes 8 s; this PC comes online 7 s after the launch). Joining that
-		// wait would end "cancelled" and leave Play silently doing nothing.
+		// The first session is still waiting for the 8 s answer when the second one presses Play. Joining
+		// that cancelled wait would leave Play doing nothing.
 		const ctx = await setup(page, { connect: { pcOnlineAfterMs: 7_000, slowDevicesAfterLaunch: { ms: 8_000, count: 1 } } });
 		await playButton(page).click();
 		await expect.poll(() => ctx.desktop.launches.length).toBe(1);
 		await expect.poll(() => ctx.connect.requests.filter((r) => r.path === "/me/player/devices").length).toBe(2);
 		await page.getByRole("button", { name: "Sign out" }).first().click();
 		await page.getByRole("button", { name: "Connect Spotify" }).click();
-		const authorize = await expect
-			.poll(async () => (await openedUrls(ctx.desktop)).find((u) => u.startsWith("https://accounts.spotify.com/authorize")) ?? "")
-			.not.toBe("")
-			.then(async () => (await openedUrls(ctx.desktop)).find((u) => u.startsWith("https://accounts.spotify.com/authorize"))!);
-		const state = new URL(authorize).searchParams.get("state");
-		await ctx.desktop.emit("oauth-callback", { url: `http://127.0.0.1:43821/callback?code=again&state=${state}` });
+		await expect.poll(() => openedUrls(ctx.desktop)).toHaveLength(1);
+		await finishSignIn(ctx.desktop);
 		await expect(playButton(page)).toBeVisible();
 		await playButton(page).click();
-		// This PC has been online for a while now; Play should end up playing there.
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
 	});
 
 	test("if Spotify quits soon after starting, Play starts it again", async ({ page }) => {
-		// Spotify came online, then quit: the 30 s cooldown mustn't hold Play back, or it would
-		// wait 25 s for an app that isn't running and then say it "hasn't come online".
+		// Without the 30 s between starts, which would leave Play waiting for an app that isn't running.
 		const ctx = await setup(page);
 		await playButton(page).click();
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
@@ -248,8 +229,7 @@ test.describe("when Spotify can't be started", () => {
 		await expect(launchingStatus(page)).toHaveCount(0);
 		expect(ctx.desktop.launches.length).toBe(1);
 		expect(ctx.connect.transfers()).toEqual([]);
-		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-		expect(overflow, "page overflow with the banner").toBeLessThanOrEqual(1);
+		expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 		await noSeriousA11y(page, "not installed banner");
 
 		await alert.getByRole("button", { name: "Get Spotify" }).click();
@@ -260,7 +240,7 @@ test.describe("when Spotify can't be started", () => {
 		await page.keyboard.press("Escape");
 		await expect(devicesDialog(page)).toBeHidden();
 
-		// Dismiss, then try again: a failed start isn't held back by the 30 s cooldown.
+		// A failed start can be tried again at once.
 		await alert.getByRole("button", { name: "Dismiss" }).click();
 		await expect(banner(page)).toHaveCount(0);
 		await playButton(page).click();
@@ -287,7 +267,6 @@ test.describe("when Spotify can't be started", () => {
 		await playButton(page).click();
 		await expect(launchingStatus(page)).toBeVisible();
 		await expect.poll(() => ctx.desktop.launches.length).toBe(1);
-		// Still waiting well before the 25 s timeout.
 		await page.clock.fastForward(10_000);
 		await expect(launchingStatus(page)).toBeVisible();
 		await page.clock.fastForward(16_000);
@@ -302,7 +281,6 @@ test.describe("when Spotify can't be started", () => {
 		await page.keyboard.press("Escape");
 		await alert.getByRole("button", { name: "Open Spotify" }).click();
 		await expect.poll(() => openedUrls(ctx.desktop)).toEqual(["spotify:"]);
-		// Opening Spotify brings it online: it is picked up without another launch.
 		ctx.connect.setOnline(THIS_PC, true);
 		await expect.poll(() => ctx.connect.transfers(), { timeout: 15_000 }).toEqual([{ device_ids: [THIS_PC.id], play: false }]);
 		expect(ctx.desktop.launches.length).toBe(1);
@@ -326,13 +304,9 @@ test.describe("when Spotify can't be started", () => {
 	});
 
 	test("the wait gives up after 25 s even if a devices request hangs", async ({ page }) => {
-		// Each devices request is raced against the deadline; if only the time between polls
-		// were checked, a request that never answers would keep "Starting Spotify…" up (and
-		// every Play press waiting on it) indefinitely.
 		const ctx = await setup(page, { clock: true, connect: { pcOnlineAfterMs: null, slowDevicesAfterLaunch: { ms: 120_000, count: 1 } } });
 		await playButton(page).click();
 		await expect.poll(() => ctx.desktop.launches.length).toBe(1);
-		// The first poll after the launch is now in flight and doesn't answer for two minutes.
 		await expect.poll(() => ctx.connect.requests.filter((r) => r.path === "/me/player/devices").length).toBe(2);
 		await page.clock.fastForward(30_000);
 		await expect(launchingStatus(page)).toHaveCount(0, { timeout: 5_000 });
@@ -410,35 +384,32 @@ test.describe("devices dialog", () => {
 	});
 
 	test("if Spotify isn't installed, the dialog itself says so", async ({ page }) => {
-		// The banner is set behind the modal dialog, so the dialog says it itself, and stays open.
+		// The dialog covers the banner.
 		await setup(page, { launch: "not_installed" });
 		await devicesButton(page).click();
 		await startButton(page).click();
 		await expect(devicesDialog(page).getByText(/isn't installed/i)).toBeVisible({ timeout: 3_000 });
-		// Starting it again can't help: nothing is left busy, the button goes, and nothing points to it.
 		await expect(devicesDialog(page).getByRole("button", { name: "Starting Spotify…" })).toHaveCount(0);
 		await expect(startButton(page)).toHaveCount(0);
 		await expect(devicesDialog(page).getByText(/no devices found/i)).not.toContainText("in the background");
 	});
 
 	test("with Spotify already online on this PC, the button doesn't start it a second time", async ({ page }) => {
-		// Starting Spotify.exe again while it runs can bring its window to the front on Windows.
+		// A second Spotify.exe can bring the first one's window to the front on Windows.
 		const ctx = await setup(page, { connect: { online: [THIS_PC] } });
 		await devicesButton(page).click();
 		const pc = devicesDialog(page).getByRole("button", { name: new RegExp(THIS_PC.name) });
 		await expect(pc).toBeVisible();
-		// Either button gets music onto this PC; neither should start Spotify again.
 		if (await startButton(page).isVisible()) await startButton(page).click();
 		else await pc.click();
 		await expect(devicesDialog(page)).toBeHidden({ timeout: 10_000 });
-		// Picking a device closes the dialog at once; the transfer request follows.
 		await expect.poll(() => ctx.connect.transfers().map((t) => t.device_ids[0])).toEqual([THIS_PC.id]);
 		expect(ctx.desktop.launches).toEqual([]);
 	});
 });
 
 test.describe("setting", () => {
-	test("is in Settings → Stats & playback, on by default, and turning it off brings back the old banner", async ({ page }) => {
+	test("is on by default in Settings; off, Play says there is no device", async ({ page }) => {
 		const ctx = await setup(page, { path: "/settings" });
 		const toggle = page.getByRole("switch", { name: "Start Spotify in the background" });
 		await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -447,9 +418,9 @@ test.describe("setting", () => {
 		);
 		await toggle.click();
 		await expect(toggle).toHaveAttribute("aria-checked", "false");
-		expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ss.settings") ?? "{}").state?.startSpotifyHidden)).toBe(false);
+		expect((await storedJson(page, "ss.settings")).state.startSpotifyHidden).toBe(false);
 
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview", exact: true }).click();
+		await openPage(page, "Overview");
 		await playButton(page).click();
 		const alert = banner(page);
 		await expect(alert).toContainText("No active Spotify device.");
@@ -462,11 +433,10 @@ test.describe("setting", () => {
 		await expect(devicesDialog(page).getByRole("button", { name: "Open the Spotify app" })).toBeVisible();
 		await page.keyboard.press("Escape");
 
-		// Turned back on (and kept across a reload), Play starts Spotify again.
 		await page.goto("/settings");
 		await expect(toggle).toHaveAttribute("aria-checked", "false");
 		await toggle.click();
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview", exact: true }).click();
+		await openPage(page, "Overview");
 		await playButton(page).click();
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
 		expect(ctx.desktop.launches.length).toBe(1);
@@ -494,7 +464,7 @@ test.describe("setting", () => {
 test.describe("web build (no desktop bridge)", () => {
 	test("never starts Spotify; the dialog offers Play in this browser instead [all sizes]", async ({ page }) => {
 		const ctx = await setup(page, { desktop: false });
-		// A bridge that shows up after start-up must not be used either (IS_DESKTOP is read once).
+		// IS_DESKTOP is read once, so a bridge that shows up later isn't used either.
 		await page.evaluate(() => {
 			const w = window as unknown as Record<string, unknown>;
 			const calls: string[] = [];
@@ -537,7 +507,6 @@ test.describe("accessibility", () => {
 		await expect(status).toBeVisible();
 		await expect(page.locator('[aria-live="polite"][aria-atomic="true"]')).toHaveText("Starting Spotify in the background");
 		await noSeriousA11y(page, "starting status");
-		// It's a status, not an alert (the banners, checked with axe above, are alerts).
 		await expect(banner(page)).toHaveCount(0);
 		await expectClean(ctx);
 	});
