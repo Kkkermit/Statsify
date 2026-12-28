@@ -1,10 +1,8 @@
 name: Website
 
 # Builds, tests and publishes the website in site/ to GitHub Pages. Its releases and changelog come
-# from the repository's version tags and the commits between them, and its documentation pages from
-# docs/, so it is rebuilt when any of them changes on main and after every release (release.yml
-# starts it). On pull requests ci.yml builds and tests it. One-time set-up: Settings → Pages →
-# Source: GitHub Actions.
+# from the repository's tags and commits, so release.yml starts it after every release. Pull requests
+# build and test it in ci.yml. One-time set-up: Settings → Pages → Source: GitHub Actions.
 on:
   push:
     branches: [main]
@@ -23,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer build replaces one still running, but a publish already under way finishes.
+  # A publish under way always finishes.
   group: pages-${{ github.ref }}
   cancel-in-progress: false
 
@@ -36,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Every tag and the commits between them: they are the releases and their changes.
+          # The changelog needs every tag and the commits between them.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
