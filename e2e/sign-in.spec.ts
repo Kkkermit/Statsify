@@ -374,6 +374,30 @@ test.describe("waiting for Spotify", () => {
 		expect(await page.evaluate(() => localStorage.getItem("ss.auth"))).toBeNull();
 	});
 
+	test("desktop: Cancel works while Spotify's answer is on its way, which then signs nobody in", async ({ page }) => {
+		const desktop = await fakeDesktop(page);
+		await answerSignIn(page);
+		await seedClientId(page);
+		await page.goto("/");
+		const answer = await holdAnswers(page, "https://accounts.spotify.com/api/token");
+		await page.getByRole("button", { name: "Connect Spotify" }).click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(1);
+		const exchange = page.waitForRequest("https://accounts.spotify.com/api/token");
+		await finishSignIn(desktop);
+		await exchange;
+		await page.getByRole("button", { name: "Cancel" }).click();
+		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeFocused();
+		// Signing in again already: the first answer is still not the one being waited for.
+		await page.getByRole("button", { name: "Connect Spotify" }).click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(2);
+		const answered = page.waitForResponse("https://accounts.spotify.com/api/token");
+		answer();
+		await answered;
+		await finishSignIn(desktop);
+		await expect(overviewHeading(page)).toBeVisible();
+		expect(await page.evaluate(() => localStorage.getItem("ss.auth.pending"))).toBeNull();
+	});
+
 	test("opening the demo while Spotify's page is still loading stays in the demo", async ({ page, baseURL }) => {
 		await seedClientId(page);
 		await page.route("https://accounts.spotify.com/authorize**", (route) => html(route, "<p>Spotify</p>"));
