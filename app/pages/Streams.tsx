@@ -14,6 +14,7 @@ import { ButtonLink, IconButton } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
+import { daysEarlier, HOUR } from "../analytics/calendar";
 import {
 	bucketFor,
 	firstDay,
@@ -31,19 +32,36 @@ import {
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
-import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, formatTime, pluralize } from "../lib/format";
+import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, pluralize } from "../lib/format";
 import { useArrival, useInterval } from "../lib/hooks";
 import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
 
-const bucketLabel: Record<StreamBucket, (t: number) => string> = {
-	hour: (t) => formatTime(t),
+const isOneDay = (w: Window) => toDateInput(w.from) === toDateInput(w.to - 1);
+
+/**
+ * "3:00 PM", with its day where the period has more than one, and its zone when the clocks go back and the hour comes
+ * twice.
+ */
+function hourLabel(t: number, w: Window): string {
+	const hour = new Date(t).getHours();
+	const twice = [t - HOUR, t + HOUR].some((next) => new Date(next).getHours() === hour);
+	return formatDate(t, {
+		weekday: isOneDay(w) ? undefined : "short",
+		hour: "numeric",
+		minute: "2-digit",
+		timeZoneName: twice ? "short" : undefined,
+	});
+}
+
+const bucketLabel: Record<StreamBucket, (t: number, w: Window) => string> = {
+	hour: hourLabel,
 	day: (t) => formatDate(t, { weekday: "short", day: "numeric", month: "short" }),
 	week: (t) => `Week of ${formatDate(t, { day: "numeric", month: "short" })}`,
 	month: (t) => formatDate(t, { month: "long", year: "numeric" }),
 };
-const tickLabel: Record<StreamBucket, (t: number) => string> = {
-	hour: (t) => formatDate(t, { hour: "numeric" }),
+const tickLabel: Record<StreamBucket, (t: number, w: Window) => string> = {
+	hour: (t, w) => formatDate(t, { weekday: isOneDay(w) ? undefined : "short", hour: "numeric" }),
 	day: (t) => formatDate(t, { day: "numeric", month: "short" }),
 	week: (t) => formatDate(t, { day: "numeric", month: "short" }),
 	// With the year: months repeat in a period of a year or more.
@@ -82,11 +100,9 @@ function RangeDate({ label, value, max, onChange }: { label: string; value: stri
 function describeWindow(id: StreamRangeId, w: Window): string {
 	const preset = STREAM_RANGES.find((r) => r.id === id);
 	if (id !== "custom" && preset) return preset.label;
-	const last = w.to - 1;
-	const sameDay = toDateInput(w.from) === toDateInput(last);
-	return sameDay
+	return isOneDay(w)
 		? formatDate(w.from, { dateStyle: "medium" })
-		: `${formatDate(w.from, { dateStyle: "medium" })} – ${formatDate(last, { dateStyle: "medium" })}`;
+		: `${formatDate(w.from, { dateStyle: "medium" })} – ${formatDate(w.to - 1, { dateStyle: "medium" })}`;
 }
 
 function StreamsView({ ds }: { ds: Dataset }) {
@@ -148,11 +164,10 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		{ by: 1, name: "Next", icon: ChevronRight, end: w.to > now },
 	];
 	const step = (by: number) => {
-		const moved = (time: number) => {
-			const d = new Date(time);
-			return d.setDate(d.getDate() + by * span);
-		};
-		const to = { from: Math.max(moved(w.from), firstDay()), to: moved(w.to - 1) + 1 };
+		const moved = (days: number) => ({ from: Math.max(daysEarlier(w.from, days), firstDay()), to: daysEarlier(w.to - 1, days) + 1 });
+		let to = moved(-by * span);
+		// The day before is one the calendar skipped, which stands for the day after it: go one further.
+		if (to.from === w.from) to = moved(-by * (span + 1));
 		const next = current();
 		next.set("range", "custom");
 		next.set("from", toDateInput(to.from));
@@ -170,9 +185,9 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const days = Math.max(1, rangeId === "custom" ? Math.round(length) : length);
 	const columns: Column[] = data.series.map((pt, i) => ({
 		key: String(pt.t),
-		label: tickLabel[data.bucket](pt.t),
+		label: tickLabel[data.bucket](pt.t, deferred),
 		value: pt.streams,
-		tooltip: `${bucketLabel[data.bucket](pt.t)} · ${formatListening(pt.ms)}`,
+		tooltip: `${bucketLabel[data.bucket](pt.t, deferred)} · ${formatListening(pt.ms)}`,
 		highlight: i === data.series.length - 1 && rangeId !== "custom",
 	}));
 	const labelEvery = Math.max(1, Math.ceil(columns.length / 8));
@@ -254,7 +269,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 							table={{
 								columns: ["When", "Streams", "Time listened"],
 								rows: data.series.map((pt) => [
-									bucketLabel[data.bucket](pt.t),
+									bucketLabel[data.bucket](pt.t, deferred),
 									formatNumber(pt.streams),
 									formatListening(pt.ms),
 								]),

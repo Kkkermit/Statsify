@@ -1,13 +1,14 @@
 import type { Bucket } from "../../analytics/calendar";
-import { formatDate } from "../../lib/format";
+import { formatDate, wallTime } from "../../lib/format";
 
-const monthYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit" });
+const monthYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit", timeZone: "UTC" });
 
 /**
  * A month on an axis that spans years: "Oct ’23". Plain "Oct 23" is how day axes label the 23rd of October, so the
  * year gets its apostrophe where the language puts the month first.
  */
-export function monthTick(t: number | Date): string {
+export function monthTick(date: number | Date): string {
+	const t = wallTime(Number(date));
 	const parts = monthYear.formatToParts(t);
 	const month = parts.find((p) => p.type === "month");
 	const year = parts.find((p) => p.type === "year");
