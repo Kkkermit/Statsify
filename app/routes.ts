@@ -150,30 +150,45 @@ const DATA_INTENT_MS = 200;
 
 /**
  * Get what a link opens while someone is about to follow it, whichever link in the app it is: its
- * page's code, then (`data`, given the path) what the page asks Spotify for. A mouse or pen resting
- * on the link or keyboard focus counts; a finger doesn't, since it may be there to scroll. Returns a
- * function that stops it.
+ * page's code, then (`data`, given the path) what the page asks Spotify for. A mouse or pen moved
+ * onto the link and resting there, or keyboard focus, counts. A finger doesn't, since it may be
+ * there to scroll, nor does a still pointer when the page is redrawn under it (`pointerover` is
+ * reported again then, so this follows `pointermove`). Returns a function that stops it.
  */
 export function prefetchLinks(data: (path: string) => void): () => void {
 	let link: Element | null = null;
 	let timers: number[] = [];
-	const follow = (e: PointerEvent | FocusEvent) => {
-		const target = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
-		if (target === link || ("pointerType" in e && e.pointerType === "touch")) return;
-		link = target;
+	/** Forget the last link; the path of this one when it's another link into the app. */
+	const follow = (e: Event): string | null => {
+		const next = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
+		if (next === link) return null;
+		link = next;
 		timers.forEach(window.clearTimeout);
-		const path = target?.getAttribute("href");
-		if (!target || !path) return;
-		timers = [window.setTimeout(() => void prefetchPage(path), e.type === "focusin" ? 0 : HOVER_INTENT_MS)];
-		// A click or a tap focuses the link too, and opens it by itself.
-		if (!frugal() && (e.type !== "focusin" || target.matches(":focus-visible"))) timers.push(window.setTimeout(() => data(path), DATA_INTENT_MS));
+		timers = [];
+		return next?.getAttribute("href") ?? null;
 	};
-	document.addEventListener("pointerover", follow);
-	document.addEventListener("focusin", follow);
+	const dataSoon = (path: string) => {
+		if (!frugal()) timers.push(window.setTimeout(() => data(path), DATA_INTENT_MS));
+	};
+	const onMove = (e: PointerEvent) => {
+		const path = e.pointerType === "touch" ? null : follow(e);
+		if (!path) return;
+		timers.push(window.setTimeout(() => void prefetchPage(path), HOVER_INTENT_MS));
+		dataSoon(path);
+	};
+	const onFocus = (e: FocusEvent) => {
+		const path = follow(e);
+		if (!path) return;
+		void prefetchPage(path);
+		// A click or a tap focuses the link too, and opens it by itself.
+		if (link?.matches(":focus-visible")) dataSoon(path);
+	};
+	document.addEventListener("pointermove", onMove, { passive: true });
+	document.addEventListener("focusin", onFocus);
 	return () => {
 		timers.forEach(window.clearTimeout);
-		document.removeEventListener("pointerover", follow);
-		document.removeEventListener("focusin", follow);
+		document.removeEventListener("pointermove", onMove);
+		document.removeEventListener("focusin", onFocus);
 	};
 }
 

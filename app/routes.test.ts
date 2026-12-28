@@ -16,6 +16,7 @@ vi.mock("./pages/Top", page("top"));
 vi.mock("./pages/Playlist", page("playlist"));
 vi.mock("./pages/Album", page("album"));
 vi.mock("./pages/Artist", page("artist"));
+vi.mock("./pages/Import", page("import"));
 vi.mock("./pages/Library", page("library"));
 vi.mock("./pages/Search", page("search"));
 vi.mock("./pages/Recent", page("recent"));
@@ -85,7 +86,7 @@ describe("following links", () => {
 	const data = vi.fn();
 	let stop = () => {};
 	beforeEach(() => {
-		document.body.innerHTML = `<a href="/album/one"><span>One</span></a><a href="/artist/two">Two</a><a href="https://example.com/">Out</a><p>Text</p>`;
+		document.body.innerHTML = `<a href="/album/one"><span>One</span></a><a href="/artist/two">Two</a><a href="/import">Import</a><a href="https://example.com/">Out</a><p>Text</p>`;
 		stop = prefetchLinks(data);
 	});
 	afterEach(() => {
@@ -93,7 +94,7 @@ describe("following links", () => {
 		data.mockReset();
 		document.body.innerHTML = "";
 	});
-	const over = (selector: string, pointerType = "mouse") => document.querySelector(selector)!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType }));
+	const over = (selector: string, pointerType = "mouse", type = "pointermove") => document.querySelector(selector)!.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
 
 	it("gets a page's code, then its data, for a pointer that stays on any link to it", async () => {
 		over("[href='/album/one']");
@@ -112,6 +113,14 @@ describe("following links", () => {
 		await sleep(300);
 		expect(loaded).toEqual([]);
 		expect(data).not.toHaveBeenCalled();
+	});
+
+	it("counts keyboard focus, whatever the still pointer happens to be over", async () => {
+		document.querySelector<HTMLElement>("[href='/import']")!.focus();
+		// What a browser reports when the page changes under a pointer nobody moves.
+		over("[href='/album/one']", "mouse", "pointerover");
+		await loadedSoFar(["import"]);
+		await vi.waitFor(() => expect(data).toHaveBeenCalledExactlyOnceWith("/import"));
 	});
 
 	it("spends no requests to Spotify with Save-Data on, only the page's code", async () => {
