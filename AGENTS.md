@@ -2,8 +2,8 @@
 
 A guide to the Statsify codebase for AI coding agents and new contributors: what the app is, where
 things live, how data flows, the rules the code follows, and what "done" means. Read it before
-changing code. Human-facing docs: [README.md](README.md) (features, install, Spotify setup, FAQ),
-[docs/GUIDE.md](docs/GUIDE.md) (user guide and troubleshooting),
+changing code. Human-facing docs: [README.md](README.md) (the front page and quick start),
+[docs/README.md](docs/README.md) (the list of the user documentation, one page per topic),
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (setting up, commands, testing, debugging), [docs/DATABASE.md](docs/DATABASE.md) (history file format),
 [docs/RELEASING.md](docs/RELEASING.md) (versions and the release pipeline),
 [CONTRIBUTING.md](CONTRIBUTING.md) (workflow), [SECURITY.md](SECURITY.md).
@@ -82,9 +82,9 @@ Ports are fixed (`strictPort`): 5173 dev, 4173 preview/e2e, 43821 desktop sign-i
 app/                 the React app (web and desktop UI)
 src-tauri/           the desktop shell (Rust, Tauri 2)
 e2e/                 Playwright specs and their fakes
-site/                the website on GitHub Pages: downloads, changelog, set-up guide, troubleshooting, FAQ
+site/                the website on GitHub Pages: downloads, changelog, set-up guide, and docs/ as pages
 scripts/             test set-up, repository-wide checks, the version script
-docs/                user guide, development, database and release docs, README screenshots
+docs/                user documentation (lower-case names, also pages of the website), development, database and release docs, screenshots
 public/              static files served as-is (icons, web manifest, logo)
 .github/             workflows, release-notes and PR-label config, funding, CODEOWNERS, issue and PR templates, Dependabot
 index.html           entry page; its inline script applies the saved theme before first paint
@@ -153,6 +153,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   `matchMedia`, observers, `<dialog>`, scrolling). `scripts/filenames.test.ts`: fails if two paths
   differ only by case (they would clash on Windows and macOS). `scripts/tauri-config.test.ts`: the
   Mac window entry is the base one plus exactly the Mac keys, and its capability is macOS-only.
+  `scripts/links.test.ts`: every link and anchor between the Markdown files leads somewhere, and so
+  do the links to them from the app, the website, the issue templates and the workflows.
   `scripts/set-version.mjs`: sets or checks the version in `package.json`, `package-lock.json`,
   `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm run version:set`).
 - `site/`: the project's website, published by `pages.yml` at https://kkkermit.github.io/Statsify/.
@@ -161,14 +163,30 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   `v*` tag is a release, and the commit subjects since the tag before it (squash-merged pull
   request titles) are its changes, bundled into the page as `virtual:releases`. Download links
   follow the file names `release.yml` gives; keep `downloadsFor` in `releases.ts` in step with
-  it. `index.html` holds the content; `main.ts` adds the downloads, the changelog, install tabs,
-  copy buttons, the help search and the menu; `releases.ts` is the pure part, tested in
-  `releases.test.ts`; `e2e/` has its Playwright tests and the fixture release list they build
-  with (`SITE_RELEASES`). It uses the app's colours and font and follows the system's light or
-  dark mode. Keep its text in step with the README and the user guide.
-- `docs/GUIDE.md` user guide, `docs/DEVELOPMENT.md` developer set-up and debugging,
-  `docs/DATABASE.md` the SQLite schema and binary format, `docs/RELEASING.md` the release process,
-  `docs/screenshots/` README images.
+  it (`releases.ts` is the pure part). `index.html` is the home page: `main.ts` adds its downloads,
+  changelog, install tabs and help search, `page.ts` what every page has (the header's menu, copy
+  buttons). It uses the app's colours and font and follows the system's light or dark mode.
+  **The documentation pages** (`docs/<name>.html`) have no file here: `pages.ts` makes each from
+  `docs/<name>.md` and `partials/doc.html` while the site builds, through `markdown.ts` (`marked`,
+  a development dependency that never reaches the browser; everything is escaped, and `<kbd>` is the
+  only HTML a document can use). The menu, and the order Previous and Next follow, are the lists in
+  `docs/README.md`: a user document missing from it, or a link to a file that doesn't exist, stops
+  the build. Links between documents become links between pages, those to other files lead to GitHub.
+  The home page's Troubleshooting and FAQ are `docs/troubleshooting.md` (its `##` parts made only of
+  `###` questions) and `docs/faq.md`, and its search looks through the other documents' sections too
+  (`virtual:docs-search`, fetched when someone searches). `partials/` has the parts both kinds of
+  page share. Everything reads without JavaScript. `e2e/` has its Playwright tests and the fixture
+  release list they build with (`SITE_RELEASES`). Only the home page's features and set-up guide are
+  written twice: keep them in step with `docs/`.
+- `docs/`: files with **lower-case names are for users** and are pages of the website too:
+  `features`, `install` (updating and uninstalling too), `spotify-setup`, `importing`, `playing`,
+  `lyrics` (full screen too), `stats`, `library` (New releases too), `customising`, `shortcuts`,
+  `troubleshooting` (a `###` per message, so each has a link), `faq` (a `##` per question), `privacy`
+  and `roadmap`; `README.md` lists them. The **upper-case ones are for contributors** and stay on
+  GitHub: `DEVELOPMENT.md` developer set-up and debugging, `DATABASE.md` the SQLite schema and binary
+  format, `RELEASING.md` the release process. Say each thing on one page and link to it from the
+  others. Buttons, menus and messages are quoted word for word as the app shows them.
+  `screenshots/` has the pictures (WebP: the website reads their size).
 
 ## Architecture and data flow
 
@@ -1545,7 +1563,8 @@ modules that need context are welcome.
     run every pull request twice; start it by hand for a branch without one). Jobs side by side:
     **Build** (`vite build` once, uploaded as `statsify-web`), **Types, lint & unit tests**, four
     **End-to-end tests** jobs that download that build (`e2e/shard.ts`; screenshots of failures
-    as `e2e-failures-<n>`), and the three cargo checks. The branch rules require two checks by
+    as `e2e-failures-<n>`), **Website** (`npm run site:test` and `site:build`, on pull requests that
+    change `site/`, `docs/` or the README), and the three cargo checks. The branch rules require two checks by
     name: **Lint, test & build**, a job that needs the others and fails unless each passed or
     wasn't needed, and **Desktop shell (Rust)**; keep both names when changing the jobs. A
     "What changed" job skips the end-to-end tests for changes to Markdown, `docs/` and
@@ -1571,10 +1590,10 @@ modules that need context are welcome.
     (the pull request's own CI run has the checks).
   - `pages.yml` (**Website**): builds `site/` from the full git history and tags, runs its tests
     (`npm run site:test`: axe in both colour schemes, no sideways scroll from 320 px to 4K, the
-    downloads per system, the changelog, tabs, search and the menu) and publishes it to GitHub
-    Pages, on pushes to `main` that change the site and when `release.yml` starts it after a
-    release; pull requests that change the site run the build and tests only. CI's end-to-end
-    tests skip changes that only touch `site/`.
+    downloads per system, the changelog, tabs, search and the menu, and every documentation page)
+    and publishes it to GitHub Pages, on pushes to `main` that change `site/`, `docs/` or the README
+    and when `release.yml` starts it after a release. On pull requests `ci.yml` builds and tests it.
+    CI's end-to-end tests skip changes that only touch `site/`.
   - `codeql.yml`: code scanning for TypeScript, Rust and the workflows, on pull requests,
     pushes to `main` and weekly.
   - `labeler.yml`: labels pull requests by files (`.github/labeler.yml`) and title type; the
@@ -1722,8 +1741,10 @@ A change is done when:
       and phone to desktop sizes are handled; demo mode still works.
 - [ ] No secrets, personal data or new network hosts slipped in; anything secret-bearing is
       redacted in the developer log.
-- [ ] Docs match the code: README (features, install, setup, FAQ), `docs/GUIDE.md` (user-visible
-      behaviour and troubleshooting), `docs/DEVELOPMENT.md` (set-up, commands, CI),
+- [ ] Docs match the code: the page in `docs/` for what changed (user-visible behaviour, and
+      `docs/troubleshooting.md` for a new message), which is the website's page too; README and
+      `site/index.html` when a headline feature or the set-up changes; `docs/DEVELOPMENT.md`
+      (set-up, commands, CI),
       `docs/DATABASE.md` (schema), `docs/RELEASING.md` (the release pipeline), and this file
       (architecture, commands, conventions).
 - [ ] Commits follow the [commit style](CONTRIBUTING.md#commits) on a `feature/<name>` branch.
