@@ -702,8 +702,9 @@ Library's Liked songs list and count are updated in the cache rather than downlo
 one dialog in the app shell opened with `openAddToPlaylist`): "Add to playlist…" in the ⋯ menu
 and next to the heart on Now Playing. It lists only the playlists Spotify accepts additions to
 (your own and collaborative ones), with a filter past eight, and "New playlist" makes a private
-one that starts with the song. Spotify keeps duplicates; when the playlist's songs are already
-cached the dialog asks before adding again, and it never downloads a playlist just to check.
+one that starts with the song. Spotify keeps duplicates; when the song was added this session,
+or is among the playlist's cached songs, the dialog asks before adding again, and it never downloads
+a playlist just to check. Asked again before Spotify has answered, nothing is sent twice (`once`).
 The cached playlist, its songs and the playlist list are updated in place.
 
 **Permissions added later** (`spotify/consent.ts`, `components/auth/ConsentDialog.tsx`): sign-ins

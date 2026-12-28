@@ -125,9 +125,9 @@ export function useLiked(track: Track | null | undefined, wanted = true) {
 		/** Undefined while unknown, or when the check failed. */
 		liked,
 		checking: likable && wanted && query.isPending && query.fetchStatus !== "idle",
-		/** Unknown counts as not liked: saving a song twice is harmless. */
+		/** Unknown counts as not liked: saving a song twice is harmless. Of quick clicks, the second can come before `liked` follows the first. */
 		toggle: () => {
-			if (likable) setLiked(track, !liked);
+			if (likable) setLiked(track, !queryClient.getQueryData<boolean>(likedKey(sessionScope(), track.uri)));
 		},
 	};
 }

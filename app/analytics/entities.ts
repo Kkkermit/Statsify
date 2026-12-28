@@ -3,6 +3,7 @@
  * shows of each. An album is an album and its artist, so two "Greatest Hits" stay apart.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
+import { compareNames } from "../lib/search";
 import { autoBucket, bucketOfDay, dayStart, localDay, nextBucket, type Bucket } from "./calendar";
 import { STREAM_MS, type Range } from "./history";
 
@@ -207,8 +208,6 @@ export function albumCover(ds: Dataset, row: Pick<EntityRow, "ref" | "uri" | "na
 	return albumCoversOf(ds).get(album * ds.artists.length + artist) ?? null;
 }
 
-const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-
 export function sortEntities(rows: EntityRow[], sort: EntitySort): EntityRow[] {
 	const by: Record<EntitySort, (a: EntityRow, b: EntityRow) => number> = {
 		streams: (a, b) => b.streams - a.streams || b.ms - a.ms,
@@ -219,9 +218,9 @@ export function sortEntities(rows: EntityRow[], sort: EntitySort): EntityRow[] {
 		"last-asc": (a, b) => a.lastTs - b.lastTs,
 		first: (a, b) => b.firstTs - a.firstTs,
 		"first-asc": (a, b) => a.firstTs - b.firstTs,
-		name: (a, b) => collator.compare(a.name, b.name) || collator.compare(a.artist, b.artist),
+		name: (a, b) => compareNames(a.name, b.name) || compareNames(a.artist, b.artist),
 	};
-	return [...rows].sort((a, b) => by[sort](a, b) || collator.compare(a.name, b.name));
+	return [...rows].sort((a, b) => by[sort](a, b) || compareNames(a.name, b.name));
 }
 
 export function artistAlbums(ds: Dataset, artist: number, limit: number): EntityRow[] {

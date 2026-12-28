@@ -209,6 +209,35 @@ describe("adding (signed in)", () => {
 		await clearLibraryCache();
 	});
 
+	it("asked again before Spotify has answered, sends the song and makes the playlist once", async () => {
+		signIn("");
+		const sent: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL) => {
+				const path = new URL(String(input)).pathname;
+				sent.push(path);
+				await new Promise((r) => setTimeout(r, 5));
+				return new Response(JSON.stringify(path.endsWith("/me/playlists") ? { id: "p9", name: "Road trip", owner: { id: "me" } } : { snapshot_id: "s" }), { status: 201 });
+			}),
+		);
+		const track = { uri: "spotify:track:t1" } as Track;
+		const target = playlist("p1", "me");
+		await expect(Promise.all([addToPlaylist(target, track), addToPlaylist(target, track)])).resolves.toEqual([true, true]);
+		expect(sent).toEqual(["/v1/playlists/p1/items"]);
+		// Its songs aren't loaded.
+		expect(knownToContain("p1", track.uri)).toBe(true);
+		expect(knownToContain("p1", "spotify:track:t2")).toBeNull();
+
+		sent.length = 0;
+		await Promise.all([createPlaylistWith("Road trip", track, "me"), createPlaylistWith("Road trip ", track, "me")]);
+		expect(sent).toEqual(["/v1/me/playlists", "/v1/playlists/p9/items"]);
+
+		signOut();
+		signIn("");
+		expect(knownToContain("p1", track.uri)).toBeNull();
+	});
+
 	it("drops the result when the session changed while adding", async () => {
 		signIn("");
 		let answer: (r: Response) => void = () => undefined;

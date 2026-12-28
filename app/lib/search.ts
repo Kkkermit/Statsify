@@ -19,3 +19,6 @@ export function matchesText(query: string, ...texts: string[]): boolean {
 
 export const matchesTrack = (t: Track, query: string): boolean =>
 	matchesText(query, t.name, t.album.name, ...t.artists.map((a) => a.name));
+
+/** The order of names in a list: accents and case aside, and "Mix 2" before "Mix 10". */
+export const compareNames = new Intl.Collator(undefined, { sensitivity: "base", numeric: true }).compare;

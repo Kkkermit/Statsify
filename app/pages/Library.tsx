@@ -17,7 +17,7 @@ import { formatDate, formatNumber, pluralize } from "../lib/format";
 import { useBackState } from "../lib/backState";
 import { useDebounced } from "../lib/hooks";
 import { toast } from "../lib/notify";
-import { matchesText, matchesTrack } from "../lib/search";
+import { compareNames, matchesText, matchesTrack } from "../lib/search";
 import { shuffled } from "../lib/shuffle";
 import { useShelf, type Folder } from "../library/shelf";
 import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
@@ -179,7 +179,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 		}
 		if (owner !== "all" && me) items = items.filter(({ p }) => (owner === "mine" ? p.owner.id === me.id : p.owner.id !== me.id));
 		if (query) items = items.filter(({ p }) => matchesText(query, p.name, p.description, p.owner.name));
-		if (sort === "name") items.sort((a, b) => a.p.name.localeCompare(b.p.name));
+		if (sort === "name") items.sort((a, b) => compareNames(a.p.name, b.p.name));
 		else if (sort === "size") items.sort((a, b) => (b.p.trackCount ?? 0) - (a.p.trackCount ?? 0));
 		return items.map(({ p }) => p);
 	}, [data, query, sort, owner, me, folder]);
