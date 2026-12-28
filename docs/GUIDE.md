@@ -170,9 +170,16 @@ without it.
 | **Podcast ratings & comments** | What you rated and wrote |
 | **Ad interests** | What Spotify thinks you're into, used to choose your ads |
 
-- **Where it shows:** **Insights → Spotify data**, once you've kept something. Your searches are also
-  offered on the empty **Search** page, an artist's page says when Spotify counts you among their
-  listeners, and the Overview has a **Saved, never played** widget to add.
+- **Where it shows:** **Insights → Spotify data**, once you've kept something; **Customise** moves or
+  hides its sections. What you search for most is also offered on the empty **Search** page, an
+  artist's page says how often you searched for them and whose listener Spotify counts you as, and the
+  Overview has a **Saved, never played** widget to add.
+- **Never played** compares what you saved with your listening history, so it needs the **Extended
+  streaming history**. With Account data alone, which covers about a year, it says "Not played since"
+  and the month your history starts. You can play those songs from there, or save them as a private
+  playlist.
+- **Wrapped** shows Spotify's minutes for the year next to those in your history. Yours are often
+  higher: Wrapped stops counting in the autumn.
 - **Where it's kept:** on this device, for the account you're signed in to. It isn't sent anywhere.
 - **What's never opened:** files about your payments, address, family plan, contact details, messages,
   customer service chats, precise location and Spotify for Artists. The import says which it left
@@ -524,6 +531,7 @@ phone's).
   | **Top genres** | The genres of your top artists |
   | **Top albums** | Albums ranked from your top tracks |
   | **Quick links** | Big links to your pages, in your sidebar's order |
+  | **Saved, never played** | Songs you saved but never played (needs [the rest of your export](#the-rest-of-your-export)) |
 
   Widgets that need your listening history suggest importing it until there is one. A widget that
   can't be shown (its part of the app couldn't be downloaded, say) says so with **Try again** and

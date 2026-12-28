@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { accountDataZip } from "./fake-export";
 import { noSeriousA11y, seedDemo, settleAnimations, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
- * What was kept from a Spotify export, where it shows: Insights' Spotify data tab and the searches on
- * the Search page (the Overview's widget is in widgets.spec.ts, the tab at every size in
- * app.spec.ts). Without anything kept, none of it shows. The demo has every part.
+ * What was kept from a Spotify export, where it shows: Insights' Spotify data tab, the searches on
+ * the Search page and the line on an artist's page (the Overview's widget is in widgets.spec.ts,
+ * the tab at every size in app.spec.ts). Without anything kept, none of it shows.
+ * The demo has every part.
  */
 
 const SECTIONS = [
@@ -144,6 +146,33 @@ test("beside the queue the tab still fits its room", async ({ page }) => {
 		expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
+test("what is kept on the Import page shows on the tab, and goes when it is removed", async ({ page }) => {
+	const errors = trackErrors(page);
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	await page
+		.locator('input[type="file"]')
+		.setInputFiles({ name: "my_spotify_data.zip", mimeType: "application/zip", buffer: Buffer.from(accountDataZip()) });
+	const offer = region(page, "Also in your export");
+	await offer.getByRole("button", { name: "Untick all" }).click();
+	for (const name of ["Saved library", "Wrapped & Sound Capsule"]) await offer.getByRole("checkbox", { name }).check();
+	await offer.getByRole("button", { name: "Keep 2 parts" }).click();
+	await region(page, "Kept 2 parts of your export").getByRole("link", { name: "See it in Insights" }).click();
+	await expect(h2s(page)).toHaveText(["Wrapped 2024", "Sound Capsule", "Saved but not played", "Also in your export"]);
+	// Account data holds a year of plays: "never" would say too much.
+	await expect(region(page, "Not played since March 2024")).toContainText("38 of 40 songs");
+	await expect(page.getByRole("main")).not.toContainText("Never played");
+
+	await page.getByRole("link", { name: "See or remove what's kept" }).click();
+	await page.getByRole("button", { name: "Remove all" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Remove all" }).click();
+	await page.goBack();
+	await expect(page.getByText(/^Nothing from a Spotify export is kept here yet/)).toBeVisible();
+	await expect(tab(page)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test("with nothing kept there is no tab, its address points to Import, and its code stays away", async ({ page }) => {
 	const errors = trackErrors(page);
 	const code = codeFetched(page);
@@ -193,4 +222,18 @@ test("the empty Search page offers what was searched for most, without moving an
 	// On a touch screen focus in the box would bring up the keyboard, over the results.
 	const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
 	await expect(touch ? h1(page) : box).toBeFocused();
+});
+
+test("an artist's page says how Spotify counts you, and how often you searched for them", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/insights?tab=export");
+	const first = region(page, "How Spotify sees you")
+		.getByRole("list", { name: "Super listener" })
+		.getByRole("button")
+		.first();
+	const name = (await first.textContent())!;
+	await page.goto(`/search?q=${encodeURIComponent(name)}`);
+	await page.getByRole("main").getByRole("link", { name, exact: true }).first().click();
+	await expect(h1(page)).toHaveText(name);
+	await expect(region(page, `You and ${name}`)).toContainText("Spotify counts you among their super listeners.");
 });
