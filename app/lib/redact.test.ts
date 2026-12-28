@@ -51,6 +51,11 @@ describe("keeping secrets out", () => {
 		expect(redactUrl("https://app.example/#access_token=BQD8&token_type=Bearer")).not.toContain("BQD8");
 	});
 
+	it("masks a secret in an answer cut off before its closing quote", () => {
+		for (const text of ['{"access_token":"BQDsecret', '{"access_token":"BQDsecret","refresh_token":"AQsecret\\'])
+			expect(redactText(text)).not.toContain("secret");
+	});
+
 	it("shows a home folder as ~, so a shared path doesn't carry the account name", () => {
 		expect(withoutHome("/home/alice/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3")).toBe("~/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3");
 		expect(withoutHome("/Users/Bob Smith/Library/Application Support/x.sqlite3")).toBe("~/Library/Application Support/x.sqlite3");
