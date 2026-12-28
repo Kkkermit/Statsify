@@ -7,11 +7,11 @@ release.
 - [Versions](#versions)
 - [Make a release](#make-a-release): [pre-releases](#pre-releases),
   [a tag by hand](#releasing-a-tag-by-hand), [what a release contains](#what-a-release-contains)
-- Set-up, once: [release tags](#one-time-set-up-let-github-actions-tag-releases) and
-  [the website](#one-time-set-up-the-website)
+- Set-up, once: [release tags](#one-time-set-up-let-github-actions-tag-releases),
+  [the update key](#one-time-set-up-the-update-key) and [the website](#one-time-set-up-the-website)
 - [When something goes wrong](#when-something-goes-wrong)
 - [Trying the pipeline](#trying-the-pipeline)
-- [Code signing and updates](#code-signing-and-updates-not-set-up-yet)
+- [Code signing](#code-signing-not-set-up-yet)
 
 ## Versions
 
@@ -25,7 +25,8 @@ Statsify follows [Semantic Versioning](https://semver.org/):
 - **Major** (`2.0.0`): a change people must act on when they upgrade, such as data that doesn't
   carry over or a system that's no longer supported.
 - **Pre-release** (`1.3.0-beta.1`, `1.3.0-rc.1`): for testing before a release. Marked as a
-  pre-release on GitHub, so it never becomes "latest".
+  pre-release on GitHub, so it never becomes "latest" and
+  the app doesn't offer it.
 
 The version is written in six places that must agree: `package.json`, `package-lock.json` (twice),
 `src-tauri/tauri.conf.json` (the number installers and the app show), `src-tauri/Cargo.toml` and
@@ -64,6 +65,7 @@ npm run version:set -- --print         # show the current version
    - checks that the version matches in all six places;
    - runs all of CI (tests, end-to-end and accessibility checks, Rust checks);
    - builds the installers on Windows, Linux and macOS, and the web app;
+   - signs the packages the app updates itself with, and checks each signature as the app will;
    - publishes a GitHub Release tagged `v1.3.0` on the merged commit, with the files, their
      SHA-256 checksums and the generated notes;
    - starts the [Website workflow](https://github.com/Kkkermit/Statsify/actions/workflows/pages.yml),
@@ -74,8 +76,8 @@ npm run version:set -- --print         # show the current version
    version release nothing.
 
 5. **Try the release** from [Releases](https://github.com/Kkkermit/Statsify/releases): a
-   fresh install, an upgrade over the last version (history and settings must carry over), the
-   demo, and signing in. If something is wrong, fix it and release a patch version.
+   fresh install, an update from the last version with **Update and restart** (history and settings must
+   carry over), the demo, and signing in. If something is wrong, fix it and release a patch version.
 
 ### Pre-releases
 
@@ -116,6 +118,33 @@ A published tag still can't be moved or deleted. Only people with write access, 
 running this repository's own code on `main`, a tag or a feature branch, can create tags;
 pull requests from forks get a read-only token.
 
+### One-time set-up: the update key
+
+The app installs an update only if it was signed with a private key that you alone have. Until this is
+done, the app says when a version is out and leads to its download.
+
+1. Make the key, on your own computer. It asks for a password; choose a long one:
+
+   ```bash
+   npx tauri signer generate -w ~/statsify-update.key
+   ```
+
+2. In **Settings → Secrets and variables → Actions**, add two repository **secrets**:
+   - `TAURI_SIGNING_PRIVATE_KEY`: everything in `~/statsify-update.key`
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: its password
+3. Put everything in `~/statsify-update.key.pub`, which is no secret, in `src-tauri/tauri.conf.json` as
+   `plugins.updater.pubkey`, and merge that with the next version.
+4. Keep the key file and its password somewhere safe outside GitHub, a password manager for example, and
+   never in the repository.
+
+**Don't lose the key, or let anyone else have it.** Installed copies trust only the key they were built
+with. If it's lost or leaked, make a new one, release a version with it, and ask everyone in that release's
+notes to install it by hand: copies with the old key can't check it, and go on trusting the old key until
+then.
+
+A release signs with the key whenever the app has its public half, and stops before publishing if the secret
+is missing or belongs to another key.
+
 ### One-time set-up: the website
 
 The website is published with GitHub Actions. Once, in **Settings → Pages**, set **Source** to
@@ -129,16 +158,18 @@ Then run the **Website** workflow from the Actions tab, or merge a change to `si
 
 ### What a release contains
 
-| File                            | For                                                      |
-| ------------------------------- | -------------------------------------------------------- |
-| `Statsify_<v>_x64-setup.exe`    | Windows installer (per user, no admin needed)            |
-| `Statsify_<v>_x64_en-US.msi`    | Windows Installer package, for managed installs          |
-| `Statsify_<v>_x64-portable.exe` | Windows, no install (needs WebView2, part of Windows 11) |
-| `Statsify_<v>_universal.dmg`    | macOS, Apple silicon and Intel                           |
-| `Statsify_<v>_amd64.deb`        | Debian, Ubuntu and derivatives                           |
-| `Statsify_<v>_amd64.AppImage`   | Any Linux distribution                                   |
-| `Statsify_<v>_web.zip`          | The web app, to host yourself                            |
-| `SHA256SUMS.txt`                | Checksums of all of the above                            |
+| File                                | For                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| `Statsify_<v>_x64-setup.exe`        | Windows installer (per user, no admin needed)                               |
+| `Statsify_<v>_x64_en-US.msi`        | Windows Installer package, for managed installs                             |
+| `Statsify_<v>_x64-portable.exe`     | Windows, no install (needs WebView2, part of Windows 11)                    |
+| `Statsify_<v>_universal.dmg`        | macOS, Apple silicon and Intel                                              |
+| `Statsify_<v>_universal.app.tar.gz` | What an installed Mac app updates itself with                               |
+| `Statsify_<v>_amd64.deb`            | Debian, Ubuntu and derivatives                                              |
+| `Statsify_<v>_amd64.AppImage`       | Any Linux distribution                                                      |
+| `Statsify_<v>_web.zip`              | The web app, to host yourself                                               |
+| `SHA256SUMS.txt`                    | Checksums of all of the above                                               |
+| `latest.json`                       | Tells installed apps about this version: its notes, packages and signatures |
 
 The installers carry no Client ID unless the repository variable `SPOTIFY_CLIENT_ID` is set
 (Settings → Secrets and variables → Actions → Variables). Leave it unset for public releases:
@@ -156,6 +187,9 @@ their own, and the app asks for it on first run.
 - **"The repository's rules don't let GitHub Actions" create the tag:** the release is a draft
   with every file. Publish it from the Releases page, and do the one-time set-up above so the next
   one publishes itself. Then run the **Website** workflow by hand, so the website lists it.
+- **"The app expects signed updates, but the TAURI_SIGNING_PRIVATE_KEY secret isn't set"**, or a signature
+  the app wouldn't accept: the secrets don't match `plugins.updater.pubkey`. Put them right
+  ([the update key](#one-time-set-up-the-update-key)) and re-run the failed jobs. Nothing was published.
 - **A published release has a bug:** release a patch version. Never move or reuse a published
   tag: people's checksums and links depend on it. The pipeline refuses to change the files of a
   published release.
@@ -165,22 +199,21 @@ their own, and the app asks for it on first run.
 ## Trying the pipeline
 
 The Release workflow does a **dry run**, building and packaging everything without releasing,
-when a pull request changes it or the version script. You can
-also start one from **Actions → Release → Run workflow** on any branch. The run's `release`
+when a pull request changes it, the version script or `scripts/update-manifest.ts`. It signs the updates
+with a key it makes for that run, so nothing can be installed from it. You can also start one from **Actions → Release → Run workflow** on any branch. The run's `release`
 artifact holds exactly the files a release would have. Started from a tag instead of a branch,
 it releases that tag. Release on main only runs on `main`; all it does itself is read the version
 and look for its tag.
 
-## Code signing and updates (not set up yet)
+## Code signing (not set up yet)
 
-The installers aren't signed, so Windows SmartScreen and macOS Gatekeeper ask people to confirm
-the first launch ([Install Statsify](install.md) explains how). Signing needs certificates kept as
-repository **secrets** and passed to the desktop build step in `desktop.yml`:
+The installers aren't signed for Windows and macOS, so SmartScreen and Gatekeeper ask people to confirm
+the first launch ([Install Statsify](install.md) explains how). The key above is a different thing: it
+lets Statsify trust its own updates, which then open without those questions. Signing for the systems
+needs certificates kept as repository **secrets** and passed to the desktop build step in `desktop.yml`:
 
 - **Windows:** an Authenticode certificate or Azure Trusted Signing, configured under
   `bundle.windows` in `tauri.conf.json` ([Tauri's guide](https://v2.tauri.app/distribute/sign/windows/)).
 - **macOS:** an Apple Developer ID certificate and notarisation; Tauri reads `APPLE_CERTIFICATE`,
   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and
   `APPLE_TEAM_ID` from the environment ([Tauri's guide](https://v2.tauri.app/distribute/sign/macos/)).
-- **Auto-updates** would use Tauri's updater plugin, which needs signed update files and a
-  manifest published with each release. It's on the [roadmap](roadmap.md).

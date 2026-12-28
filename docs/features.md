@@ -55,5 +55,7 @@ More in [Make it yours](customising.md) and [Shortcuts and tips](shortcuts.md).
   [Privacy](privacy.md).
 - **A file you own:** the desktop app keeps every play in one SQLite file that you can open, query and
   back up. See [the history database](DATABASE.md).
+- **Updates when you say so:** the desktop app tells you when a new version is out, and installs it with
+  one button. See [Updating](install.md#updating).
 - **A demo:** a made-up library with three years of history, to try Statsify without a Spotify
   account. Choose **Explore the demo** on the welcome page.

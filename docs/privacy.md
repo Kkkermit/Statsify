@@ -8,6 +8,9 @@ Statsify has no server, no tracking and no analytics. Your listening history sta
 - **[LRCLIB](https://lrclib.net),** for lyrics. It gets the song's title, artist, album and length, and
   nothing about you. Turn lyrics off with **Settings → Lyrics → Show lyrics**; nothing is looked up
   then.
+- **GitHub,** in the desktop app, to see whether there's a new version and to download it when you choose
+  to. It gets nothing about you or your listening; like any site, it sees your internet address. Turn
+  the checking off with **Settings → Data & about → Check for updates**.
 
 Nothing else. There are no usage statistics and no crash reports.
 
