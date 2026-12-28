@@ -73,10 +73,18 @@ export function UpNext() {
 	// of them, from a row's menu), the control in focus would name another song: it follows its own,
 	// to the nearest row with it. Gone from the list, focus stays put, as in every list.
 	const focused = useRef<Focused | null>(null);
+	/** A song was chosen from a row that goes with the songs passed over. */
+	const rowGoes = useRef(false);
 	useLayoutEffect(() => {
 		const active = document.activeElement;
-		if (!box.current || !active || !box.current.contains(active)) return;
-		// A jump moves focus itself (see play).
+		if (!box.current) return;
+		// Focus went with the row (out of the Queue window, even): the song after the chosen one takes
+		// it, or the list.
+		if (rowGoes.current && jumpingThroughQueue() && (!active || active === document.body)) {
+			(box.current.querySelector<HTMLElement>('[role="row"] button:not(:disabled)') ?? box.current).focus();
+			return;
+		}
+		if (!active || !box.current.contains(active)) return;
 		const moved = jumpingThroughQueue() ? undefined : ownRow(box.current, active, focused.current);
 		if (moved) return moved.focus();
 		focused.current = describe(box.current, active);
@@ -84,15 +92,13 @@ export function UpNext() {
 	// The row's own song object, so a song queued twice plays from the row that was chosen.
 	const play = (track: Track) => {
 		const position = upcoming.indexOf(track);
-		const ignored = jumpingThroughQueue();
+		if (!jumpingThroughQueue()) {
+			// Rows are kept by place: those past the songs left after the skips go, once the jump starts
+			// (it may first wait for a look at the player).
+			const rows = Array.from(box.current?.querySelectorAll('[role="row"]') ?? []);
+			rowGoes.current = rows.findIndex((row) => row.contains(document.activeElement)) >= upcoming.length - position - 1;
+		}
 		void playFromQueue(track, position);
-		if (ignored || !jumpingThroughQueue()) return;
-		// Rows are kept by place, so a row past those left after the skips goes, and focus would go
-		// with it (out of the Queue window, even): the song after the chosen one takes it, or the list.
-		const rows = Array.from(box.current?.querySelectorAll('[role="row"]') ?? []);
-		const left = upcoming.length - position - 1;
-		if (rows.findIndex((row) => row.contains(document.activeElement)) < left) return;
-		(left ? rows[0]?.querySelector<HTMLElement>("button:not(:disabled)") : box.current)?.focus();
 	};
 
 	return (

@@ -273,6 +273,8 @@ test.describe("the Queue window", () => {
 			.getByRole("table", { name: "Up next" })
 			.getByRole("button", { name: `Play ${before[15]}` })
 			.focus();
+		// Right after Next, the jump first waits to hear what plays.
+		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Next", includeHidden: true }).dispatchEvent("click");
 		await page.keyboard.press("Enter");
 		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(before[15]);
 		// Its row is gone (four songs follow it): the next song's takes focus, not the page.
