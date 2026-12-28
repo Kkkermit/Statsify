@@ -140,6 +140,43 @@ test("how an import ended is where you can see it on a laptop screen", async ({ 
 	await expect(page.getByRole("link", { name: "See your insights" })).toBeInViewport({ ratio: 1 });
 });
 
+test("after years of files, what to do next is in view and one Tab away", async ({ page }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const choose = page.getByRole("button", { name: "Choose files" });
+	await expect(choose).toBeEnabled();
+	const chooser = page.waitForEvent("filechooser");
+	await choose.focus();
+	await page.keyboard.press("Enter");
+	await (await chooser).setFiles(
+		Array.from({ length: 12 }, (_, i) => ({
+			name: `Streaming_History_Audio_${2014 + i}.json`,
+			mimeType: "application/json",
+			buffer: Buffer.from(JSON.stringify([{ ts: `${2014 + i}-03-01T12:00:00Z`, ms_played: 180_000, master_metadata_track_name: "Song", master_metadata_album_artist_name: "Band" }])),
+		})),
+	);
+	const insights = page.getByRole("link", { name: "See your insights" });
+	await expect(insights).toBeInViewport({ ratio: 1 });
+	// The button they pressed made way for the progress: the keyboard goes on from the result.
+	await page.keyboard.press("Tab");
+	await expect(insights).toBeFocused();
+});
+
+test("Import leads people without an export to the steps for getting one [all sizes]", async ({ page, hasTouch }) => {
+	await mockSpotify(page);
+	await page.goto("/import");
+	// Once the plays Spotify remembers are saved, their card sits between the two in one column.
+	await expect(page.getByRole("heading", { name: "Your saved history" })).toBeVisible();
+	await expect(page.getByText(hasTouch ? "Add your Spotify data" : "Drop your Spotify data here")).toBeVisible();
+	const steps = page.getByRole("heading", { name: "How to get your data" });
+	if (hasTouch) {
+		await expect(steps).not.toBeInViewport();
+		await page.getByRole("button", { name: "Don't have it yet? How to get it" }).click();
+		await expect(page.getByRole("button", { name: "Privacy settings" })).toBeFocused();
+	}
+	await expect(steps).toBeInViewport({ ratio: 1 });
+});
+
 test("a history of only podcasts shows them in Insights, and can be deleted", async ({ page }) => {
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");
