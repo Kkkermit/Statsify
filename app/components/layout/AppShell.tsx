@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef } from "react";
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
@@ -31,6 +31,7 @@ import { Sidebar } from "./Sidebar";
 import { TitleBar } from "./TitleBar";
 import { TopBar } from "./TopBar";
 import { useRouteFocus } from "./useRouteFocus";
+import { closeShortcuts, openShortcuts, useShortcutsList } from "./shortcutsStore";
 import { useShortcuts } from "./useShortcuts";
 
 /**
@@ -235,17 +236,17 @@ function ConsentOnDemand() {
 }
 
 /** The list of keyboard shortcuts, once it has been opened. */
-function ShortcutsOnDemand({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
+function ShortcutsOnDemand() {
+	const open = useShortcutsList((s) => s.open);
 	const code = useOnDemand(dialogs.shortcuts, open, () => {
-		onClose();
-		couldNotOpen("the keyboard shortcuts", onOpen);
+		closeShortcuts();
+		couldNotOpen("the keyboard shortcuts", openShortcuts);
 	});
-	return code ? <code.ShortcutsDialog open={open} onClose={onClose} /> : null;
+	return code ? <code.ShortcutsDialog open={open} onClose={closeShortcuts} /> : null;
 }
 
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
-	const [shortcutsOpen, setShortcutsOpen] = useState(false);
 	// Here rather than in PageProgress: React shows a page that suspended no sooner than 300 ms after
 	// its fallback, unless the shell renders again, which it does when the code is here.
 	const pageLoading = usePageLoading();
@@ -253,7 +254,7 @@ export function AppShell() {
 	// Reordering's code too (pins, customise mode), so a first drag or Alt + arrow doesn't wait for it.
 	useEffect(() => preloadLikelyPages(window.location.pathname, { also: [...Object.values(dialogs), loadReorder] }), []);
 	usePreloadPlayer();
-	useShortcuts(() => setShortcutsOpen(true));
+	useShortcuts();
 	useDevlogWatchers();
 	useRouteFocus(scrollRef);
 	const playerWanted = useFullscreen((s) => s.view !== null);
@@ -283,7 +284,7 @@ export function AppShell() {
 						<Sidebar />
 						<div className="flex min-w-0 flex-1 flex-col">
 							{/* Outside the scroller, so pages never slide under a see-through bar. */}
-							<TopBar onShortcuts={() => setShortcutsOpen(true)} />
+							<TopBar />
 							{pageLoading ? <PageProgress /> : null}
 							{/* A scrollbar's room kept always, as the top bar keeps it: pages line up with the bar, scrolling or not.
 							    Scroll padding: a control tabbed to at the top or bottom edge stops short of it, with its focus ring in view. */}
@@ -301,7 +302,7 @@ export function AppShell() {
 				</div>
 				<Toasts />
 				<LiveAnnouncer />
-				<ShortcutsOnDemand open={shortcutsOpen} onOpen={() => setShortcutsOpen(true)} onClose={() => setShortcutsOpen(false)} />
+				<ShortcutsOnDemand />
 				<EntitySheetOnDemand />
 				<QueueOnDemand />
 				{/* In this order: a refused addition closes the playlist dialog before asking to sign in again. */}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSpotify } from "./mock-spotify";
-import { enterDemo, noSeriousA11y, trackErrors } from "./helpers";
+import { enterDemo, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
 
 /** Right-click menu and the developer log (errors, network, events, system). */
 
@@ -27,6 +27,22 @@ test("right-click shows the app's menu; text fields and Shift keep the normal on
 	await page.locator("#global-search").click({ button: "right" });
 	await expect(menu).toBeHidden();
 
+	await page.mouse.click(700, 400, { button: "right" });
+	await menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
+	await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+});
+
+test("the right-click menu lists the shortcuts with the ? key off too, and not where there are none", async ({ page }) => {
+	const menu = page.getByRole("menu", { name: "Menu" });
+	await page.goto("/");
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await page.mouse.click(700, 400, { button: "right" });
+	await expect(menu.getByRole("menuitem", { name: /^Developer log/ })).toBeVisible();
+	await expect(menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ })).toHaveCount(0);
+
+	await seedDemo(page, { singleKeyShortcuts: false });
+	await page.goto("/");
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	await page.mouse.click(700, 400, { button: "right" });
 	await menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
 	await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
