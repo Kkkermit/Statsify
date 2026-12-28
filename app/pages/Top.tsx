@@ -244,7 +244,7 @@ function TopGenres({ range }: { range: TimeRange }) {
 
 	if (artists.isPending || tracks.isPending) {
 		return (
-			<div role="status" aria-label="Loading" className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+			<div role="status" aria-label="Loading" className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
 				<ChartFrameSkeleton />
 				<ChartFrameSkeleton />
 			</div>
@@ -263,7 +263,7 @@ function TopGenres({ range }: { range: TimeRange }) {
 	}
 
 	return (
-		<div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+		<div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
 			<ChartFrame
 				title="Genres"
 				description="Weighted by how high each artist ranks"

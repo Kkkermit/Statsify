@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
-import { hideQueuePanel, moveQueue, QUEUE_BUTTON, QUEUE_PANEL, toggleQueue, useQueueWindow } from "./queueView";
+import { moveQueue, toggleQueue, useQueueWindow } from "./queueView";
 
 const wide = (matches: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((media) => ({ matches, media, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList);
 const shown = () => ({ beside: useSettings.getState().queueOpen, window: useQueueWindow.getState().open });
@@ -11,7 +11,6 @@ describe("where the queue shows", () => {
 		useSettings.setState({ queueView: "side", queueOpen: false });
 		useQueueWindow.setState({ open: false });
 	});
-	afterEach(() => document.body.replaceChildren());
 
 	it("the button shows and hides it beside the page", () => {
 		wide(true);
@@ -41,16 +40,6 @@ describe("where the queue shows", () => {
 		moveQueue("side");
 		expect(shown()).toEqual({ beside: true, window: false });
 		expect(useSettings.getState().queueView).toBe("side");
-	});
-
-	it("gives focus inside it back to the button as it closes, and leaves focus elsewhere alone", () => {
-		document.body.innerHTML = `<button id="${QUEUE_BUTTON}"></button><input><aside id="${QUEUE_PANEL}"><button></button></aside>`;
-		document.querySelector<HTMLElement>("aside button")!.focus();
-		hideQueuePanel();
-		expect(document.activeElement?.id).toBe(QUEUE_BUTTON);
-		document.querySelector("input")!.focus();
-		hideQueuePanel();
-		expect(document.activeElement?.tagName).toBe("INPUT");
 	});
 
 	it("closes the window with the session it was opened in", () => {

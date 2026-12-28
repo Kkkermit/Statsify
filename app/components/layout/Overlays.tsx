@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnnouncer, useToasts } from "../../lib/notify";
 import { cn } from "../../lib/cn";
@@ -13,6 +13,9 @@ export function Toasts() {
 	// While a dialog is open the toasts show inside it: anywhere else they would be under it, and
 	// inert, so neither seen nor read out ("Copied" in the developer log, say).
 	const dialog = useTopDialog();
+	// Moving the stack in or out of a dialog draws it anew: the toasts already showing don't come in again.
+	const [last, setLast] = useState({ toasts, dialog, shown: [] as number[] });
+	if (last.toasts !== toasts || last.dialog !== dialog) setLast({ toasts, dialog, shown: last.dialog === dialog ? last.shown : last.toasts.map((t) => t.id) });
 	const stackRef = useRef<HTMLDivElement>(null);
 	const focusInside = () => Boolean(stackRef.current?.contains(document.activeElement));
 	// A toast removed under the pointer sends no pointerleave: let go unless focus is still in
@@ -80,8 +83,8 @@ export function Toasts() {
 						onPointerMove={() => hold(true)}
 						className={cn(
 							"pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line-strong bg-surface-2 p-3.5 shadow-pop",
-							"transition duration-200 starting:scale-97 starting:opacity-0 leaving:scale-95 leaving:opacity-0",
-							dialog ? "starting:translate-y-3" : "starting:-translate-y-3",
+							"transition duration-200 leaving:scale-95 leaving:opacity-0",
+							!last.shown.includes(t.id) && cn("starting:scale-97 starting:opacity-0", dialog ? "starting:translate-y-3" : "starting:-translate-y-3"),
 						)}
 						{...leaving}
 					>

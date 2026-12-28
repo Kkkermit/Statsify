@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
+import { prefetchPage } from "../../routes";
 import { enterDemo, signOut } from "../../spotify/auth";
 import { queryClient } from "../../spotify/queries";
 import { AppShell } from "./AppShell";
@@ -22,6 +23,8 @@ afterEach(() => {
 
 it("doesn't redraw the whole shell for every player poll", async () => {
 	enterDemo();
+	// The shell redraws once when the page's code arrives.
+	await prefetchPage("/");
 	const router = createMemoryRouter([
 		{ element: <AppShell />, children: [{ index: true, element: <h1>Overview</h1> }] },
 	]);

@@ -128,12 +128,10 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 	const current = usePlayer((s) => markPlaying && s.state?.item?.uri === track.uri && Boolean(track.uri));
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const togglePlay = usePlayer((s) => s.togglePlay);
-	const [menuOpen, setMenuOpen] = useState(false);
 	// An open menu stays with its song: rows are kept by place, and a list that moves on (the queue,
 	// recent plays) puts another one here.
-	const [menuTrack, setMenuTrack] = useState(track);
-	if (!menuOpen && menuTrack !== track) setMenuTrack(track);
-	const menuItems = useTrackMenuItems(menuTrack, menuOpen);
+	const [menuTrack, setMenuTrack] = useState<Track | null>(null);
+	const menuItems = useTrackMenuItems(menuTrack ?? track, menuTrack !== null);
 	const hasHistory = useHistory((s) => Boolean(s.dataset?.ts.length));
 	const isCurrentPlaying = current && playing;
 	const playButton = useRef<HTMLButtonElement>(null);
@@ -254,7 +252,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				{/* Not in a phone-wide list: the title needs the room more (with the length beside it, a
 				    320 px screen cuts the title to six letters). */}
 				{showDuration ? <span className="hidden w-12 text-right text-sm text-muted tabular-nums @sm:block">{formatDuration(track.durationMs)}</span> : null}
-				<Menu label={`More options for ${menuTrack.name}`} items={menuItems} onOpenChange={setMenuOpen} />
+				<Menu label={`More options for ${(menuTrack ?? track).name}`} items={menuItems} onOpenChange={(open) => setMenuTrack((was) => (open ? (was ?? track) : null))} />
 			</div>
 		</div>
 	);
