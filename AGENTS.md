@@ -376,7 +376,8 @@ at start-up.
   copies and case aside), a loose one with another name by its shape where nothing else has it, and
   a part by the keys it is known to have had. Taste profiles, prompts, voice input and podcast
   interactivity, whose shapes nobody has written down, are searched for text under likely keys and
-  the time beside it. What doesn't fit is reported (`FoundData.unread`), never guessed at.
+  the time beside it. What doesn't fit, a file's one list too, is reported (`FoundData.unread`),
+  never guessed at.
 - **Private files are never opened**, not even to look at (`privateKind`, by name, in doubt too):
   payments, addresses and family plans, identity, messages, support, location, Spotify for Artists.
   Of `Userdata.json` only the day the account was made is taken, of `Follow.json` only counts.
