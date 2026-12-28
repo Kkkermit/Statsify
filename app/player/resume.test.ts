@@ -167,6 +167,12 @@ describe("Play after Spotify was closed", () => {
 		expect(api.play).toHaveBeenCalledWith({ deviceId: undefined, contextUri: "spotify:playlist:pl", offset: { uri: "spotify:track:abc" }, positionMs: 83_000 });
 	});
 
+	it("lets a paused ad play on rather than start the last song over it", async () => {
+		usePlayer.setState({ state: { device: null, isPlaying: false, progressMs: 5_000, shuffle: false, repeat: "off", item: null, ad: true, context: null, fetchedAt: Date.now() } });
+		await usePlayer.getState().togglePlay();
+		expect(api.play).toHaveBeenCalledWith({ deviceId: undefined });
+	});
+
 	it("just resumes Spotify when that's turned off", async () => {
 		useSettings.setState({ resumeSongs: false });
 		await usePlayer.getState().togglePlay();

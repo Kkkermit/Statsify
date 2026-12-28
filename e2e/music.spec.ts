@@ -78,6 +78,32 @@ test.describe("Now Playing with no song to show", () => {
 		await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 	});
 
+	test("an ad is called one wherever its song would show, until the music carries on [all sizes]", async ({ page }) => {
+		await mockSpotify(page);
+		let ad = true;
+		await page.route(apiPath("/me/player"), async (route) => {
+			if (!ad || route.request().method() !== "GET") return route.fallback();
+			await json(route, { device: null, is_playing: true, progress_ms: 4_000, item: null, currently_playing_type: "ad", actions: { disallows: { skipping_next: true, skipping_prev: true, seeking: true } } });
+		});
+		await page.goto("/now-playing");
+		const main = page.getByRole("main");
+		await expect(main.getByRole("heading", { name: "An ad is playing" })).toBeVisible();
+		await expect(main.getByRole("button", { name: "Play your top tracks" })).toHaveCount(0);
+		await playerBar(page).getByRole("button", { name: "Lyrics" }).filter({ visible: true }).click();
+		await expect(page).toHaveURL(/\/lyrics$/);
+		await expect(main.getByRole("heading", { name: "An ad is playing" })).toBeVisible();
+		await page.keyboard.press("q");
+		// Beside the page where there's room, or else in a window.
+		const beside = page.getByRole("complementary", { name: "Queue", exact: true });
+		await expect(beside.or(page.getByRole("dialog", { name: "Queue" }))).toContainText("An ad is playing. Your music carries on after it.");
+		await page.keyboard.press((await beside.isVisible()) ? "q" : "Escape");
+		await page.keyboard.press("f");
+		const player = fullScreenPlayer(page);
+		await expect(player.getByRole("heading", { name: "An ad is playing" })).toBeVisible();
+		ad = false;
+		await expect(player.getByRole("heading", { name: "Track 1" })).toBeVisible({ timeout: 10_000 });
+	});
+
 	test("a player Spotify won't show says so, with Try again, rather than that nothing plays", async ({ page }) => {
 		await mockSpotify(page);
 		let refused = true;

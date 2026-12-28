@@ -11,6 +11,7 @@ import { pickImage } from "../lib/images";
 import { useLyrics } from "../lyrics/useLyrics";
 import { usePollingBoost } from "../player/polling";
 import { usePlayer } from "../player/store";
+import { unnamed } from "../player/unnamed";
 import { useSettings } from "../settings/store";
 import { useTopTracks } from "../spotify/queries";
 import { openImmersive, useSeeThrough } from "../visuals/fullscreen";
@@ -18,21 +19,22 @@ import { openImmersive, useSeeThrough } from "../visuals/fullscreen";
 function NothingPlaying() {
 	const top = useTopTracks("short_term");
 	const playTracks = usePlayer((s) => s.playTracks);
+	const mystery = usePlayer((s) => unnamed(s.state));
 	const tracks = top.data;
 	return (
 		<EmptyState
 			icon={<MicVocal />}
-			title="Nothing is playing"
+			title={mystery?.title ?? "Nothing is playing"}
 			className="h-full"
 			action={
-				tracks?.length ? (
+				tracks?.length && !mystery ? (
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(tracks)}>
 						Play your top tracks
 					</Button>
 				) : null
 			}
 		>
-			Play a song and its lyrics show up here, in time with the music.
+			{mystery?.detail ?? "Play a song and its lyrics show up here, in time with the music."}
 		</EmptyState>
 	);
 }

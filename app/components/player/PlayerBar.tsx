@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { QUEUE_BUTTON, toggleQueue, useQueueBeside, useQueueDocks } from "../../player/queueView";
 import { shownProgress, usePlayer } from "../../player/store";
+import { unnamed } from "../../player/unnamed";
 import { useProgressTick } from "../../player/useProgressTick";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { ArtistLinks } from "../media/TrackRow";
@@ -55,7 +56,8 @@ export function PlayerBar() {
 	const track = usePlayer((s) => s.state?.item ?? null);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const device = usePlayer((s) => s.state?.device ?? null);
-	const nothing = usePlayer((s) => (s.error ? "Couldn't check your player" : "Nothing playing"));
+	const nothing = usePlayer((s) => (s.error ? "Couldn't check your player" : (unnamed(s.state)?.title ?? "Nothing playing")));
+	const hint = usePlayer((s) => (s.error ? undefined : unnamed(s.state)?.detail));
 	const [devicesOpen, setDevicesOpen] = useState(false);
 	const lyrics = useLyricsToggle();
 	const keys = useKeyShortcuts();
@@ -68,7 +70,7 @@ export function PlayerBar() {
 					<Artwork images={track?.album.images} size={44} className="size-11" />
 					<div className="min-w-0">
 						<p className="truncate text-sm font-semibold">{track?.name ?? nothing}</p>
-						<p className="truncate text-xs text-muted">{track ? track.artists.map((a) => a.name).join(", ") : "Pick something to play"}</p>
+						<p className="truncate text-xs text-muted">{track ? track.artists.map((a) => a.name).join(", ") : (hint ?? "Pick something to play")}</p>
 						<span className="sr-only">, open player</span>
 					</div>
 				</Link>
@@ -104,7 +106,7 @@ export function PlayerBar() {
 							<LikeButton track={track} />
 						</>
 					) : (
-						<p className="text-sm text-muted">{nothing}. Pick a track, playlist or album.</p>
+						<p className="text-sm text-muted">{nothing}. {hint ?? "Pick a track, playlist or album."}</p>
 					)}
 				</div>
 

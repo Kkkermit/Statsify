@@ -63,6 +63,11 @@ describe("normalisers", () => {
 		expect(state("all")).not.toHaveProperty("disallows");
 	});
 
+	it("tells an ad, which names no song, from nothing playing", () => {
+		expect(N.playbackState({ is_playing: true, item: null, currently_playing_type: "ad" })).toMatchObject({ isPlaying: true, item: null, ad: true });
+		expect(N.playbackState({ is_playing: true, item: rawTrack, currently_playing_type: "track" })).not.toHaveProperty("ad");
+	});
+
 	it("strips HTML from playlist descriptions", () => {
 		expect(N.descriptionText('Chill &amp; <a href="spotify:x">focus</a> &#x27;n&#x27; study')).toBe("Chill & focus 'n' study");
 	});
