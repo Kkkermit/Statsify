@@ -417,3 +417,9 @@ export async function restartAfter(page: Page, lose: (() => void) | string = () 
 export function lostLatestWrites(change: () => void): string {
 	return `(${change.toString()})(); localStorage.setItem("ss.kept", String(Math.max(0, Number(localStorage.getItem("ss.kept")) - 1)));`;
 }
+
+/** The addresses the app has opened in the browser, in order. */
+export const openedUrls = async (desktop: FakeDesktop): Promise<string[]> =>
+	(await desktop.calls())
+		.filter((c) => c.cmd === "plugin:opener|open_url")
+		.map((c) => (c.args as { url: string }).url);

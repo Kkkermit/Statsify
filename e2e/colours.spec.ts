@@ -1,31 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { cssVar, noSeriousA11y, seedColours, seedDemo, trackErrors } from "./helpers";
+import { cssVar, noSeriousA11y, openPage, playerBar, seedColours, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { empty } from "./respond";
 
-/**
- * Colours beyond the accent preset (settings/colors.ts): the accent from the playing song's cover,
- * the background tint, a chart colour of its own, and what High contrast ignores. Album colours
- * follow the song at once, keep your own for a black-and-white cover, and come back to your own a
- * while after nothing plays; the start-up cache paints them on the first frame; and none of it
- * touches the desktop window's material.
- */
+/** The accent (yours or the album's), the background tint and the chart colour. */
 
-/** The midnight theme's own accent for the default green: what "your own colours" look like. */
+/** The default accent as Midnight shows it. */
 const OWN_GREEN = "#7ed957";
 const BLUE = "#4dabf7";
 const TINT_NAMES = ["--bg", "--surface-1", "--surface-2", "--surface-3", "--border", "--border-strong"];
 
-const player = (page: Page) => page.getByRole("region", { name: "Player" });
-
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** A colour that is clearly red: red well above green and blue. */
 const reddish = (hex: string) => {
 	const [r, g, b] = rgb(hex);
 	return r > g + 60 && r > b + 60;
 };
 
-/** A cover of one flat colour, served with the CORS header Spotify's CDN sends (a canvas can read it). */
+/** A CSS variable as drawn: the theme's own value unless the app sets one. */
+const drawnVar = (page: Page, name: string) =>
+	page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+/** A cover of one flat colour. The app reads covers through a canvas, which needs the CORS header. */
 function cover(fill: string) {
 	return {
 		status: 200,
@@ -34,6 +30,44 @@ function cover(fill: string) {
 		body: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${fill}"/></svg>`,
 	};
 }
+
+test.describe("your own accent", () => {
+	test("presets and your own colour recolour the app, and stay after a restart", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/settings");
+		const group = page.getByRole("radiogroup", { name: "Accent colour" });
+		await expect(group.getByRole("radio")).toHaveCount(10);
+		await group.getByRole("radio", { name: "Blue" }).click();
+		await expect.poll(() => drawnVar(page, "--accent")).toBe("#4dabf7");
+		await page.keyboard.press("ArrowRight");
+		await expect(group.getByRole("radio", { name: "Purple" })).toHaveAttribute("aria-checked", "true");
+		await expect(group.getByRole("radio", { name: "Purple" })).toBeFocused();
+
+		await group.getByRole("radio", { name: "Custom colour" }).click();
+		await page.getByRole("textbox", { name: "Hex" }).fill("#ff3366");
+		await expect.poll(() => drawnVar(page, "--accent")).toBe("#ff3366");
+		await expect(page.getByRole("spinbutton", { name: "Red" })).toHaveValue("255");
+		await page.getByRole("spinbutton", { name: "Blue" }).fill("0");
+		await expect.poll(() => drawnVar(page, "--accent")).toBe("#ff3300");
+		const hue = page.getByRole("slider", { name: "Hue" });
+		await hue.fill("200");
+		await expect.poll(() => drawnVar(page, "--accent")).not.toBe("#ff3300");
+		const chosen = await drawnVar(page, "--accent");
+		await noSeriousA11y(page, "settings with a custom accent");
+
+		// Read at once: painted with the first frame.
+		await page.reload();
+		expect(await cssVar(page, "--accent")).toBe(chosen);
+		await expect(page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { name: "Custom colour" })).toHaveAttribute("aria-checked", "true");
+	});
+
+	test("on Light, text in a pale accent is darkened so it stays readable", async ({ page }) => {
+		await seedDemo(page, { theme: "light", accent: "yellow" });
+		await page.goto("/settings");
+		await expect.poll(() => drawnVar(page, "--accent-text")).not.toBe("#fcd34d");
+		await expect(page.getByText(/Shown a little darker on this theme/)).toBeVisible();
+	});
+});
 
 test.describe("album colours", () => {
 	test("in the demo, the accent follows the song: a new album changes it at once, and the page stays readable", async ({
@@ -47,24 +81,22 @@ test.describe("album colours", () => {
 		await expect.poll(() => cssVar(page, "--accent")).not.toBe(OWN_GREEN);
 		const first = await cssVar(page, "--accent");
 		expect(first).toMatch(/^#[0-9a-f]{6}$/);
-		// The preset is still yours: only the colours follow the album.
 		await expect(page.locator("html")).toHaveAttribute("data-accent", "lime");
 
-		// The demo's first two songs share an album (and so its colours); the third has its own.
-		const album = player(page).locator('a[href^="/album/"]');
+		// The demo's first two songs share an album; the third has another.
+		const album = playerBar(page).locator('a[href^="/album/"]');
 		const firstAlbum = await album.getAttribute("href");
 		await page.waitForTimeout(1_600);
-		const next = player(page).getByRole("button", { name: "Next", exact: true });
+		const next = playerBar(page).getByRole("button", { name: "Next", exact: true });
 		await next.click();
 		await expect(album).not.toHaveText((await album.textContent()) ?? "");
 		expect(await album.getAttribute("href")).toBe(firstAlbum);
 		expect(await cssVar(page, "--accent")).toBe(first);
 		await next.click();
 		await expect(album).not.toHaveAttribute("href", firstAlbum ?? "");
-		// At once: no fade, no waiting for skipping to stop after a single skip.
+		// After a single skip the colours don't wait for skipping to stop.
 		await expect.poll(() => cssVar(page, "--accent"), { timeout: 1_000 }).not.toBe(first);
 		expect(await cssVar(page, "--accent")).not.toBe(OWN_GREEN);
-		// Charts and the text shade follow too.
 		expect(await cssVar(page, "--chart-1")).not.toBe("");
 		expect(await cssVar(page, "--accent-text")).not.toBe("");
 		await noSeriousA11y(page, "overview with an album accent");
@@ -75,7 +107,7 @@ test.describe("album colours", () => {
 		page,
 	}) => {
 		const errors = trackErrors(page);
-		// The first song of the fake list has no cover; the next three have a red, a grey and a red one.
+		// The first song has no cover; the next three have a red, a grey and a red one.
 		await mockSpotify(page, { settings: { accent: "blue" } });
 		await page.route("https://i.scdn.co/**", (route) => {
 			const url = route.request().url();
@@ -90,21 +122,21 @@ test.describe("album colours", () => {
 			(route) => {
 				if (!nothing || route.request().method() !== "GET") return route.fallback();
 				nothingServed++;
-				return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
+				return empty(route);
 			},
 		);
 		await seedColours(page, { accentFrom: "album" });
 		await page.goto("/");
-		const song = player(page).locator('a[href^="/album/"]');
+		const song = playerBar(page).locator('a[href^="/album/"]');
 		await expect(song).toHaveText("Track 1");
 		expect(await cssVar(page, "--accent")).toBe(BLUE);
 
-		const next = player(page).getByRole("button", { name: "Next", exact: true });
+		const next = playerBar(page).getByRole("button", { name: "Next", exact: true });
 		await next.click();
 		await expect.poll(async () => reddish(await cssVar(page, "--accent"))).toBe(true);
 		const red = await cssVar(page, "--accent");
 
-		// Past the settle time for quick skips, the grey cover's song: your own accent, at once.
+		// Past the time the colours wait for after quick skips.
 		await page.waitForTimeout(1_600);
 		await next.click();
 		await expect(song).toHaveText("Track 27");
@@ -115,10 +147,10 @@ test.describe("album colours", () => {
 		await expect(song).toHaveText("Track 40");
 		await expect.poll(() => cssVar(page, "--accent"), { timeout: 2_000 }).toBe(red);
 
-		// Nothing playing: the album's colours stay a few seconds (a song may follow), then your own.
+		// The album's colours stay a few seconds: a song may follow.
 		nothing = true;
 		await expect.poll(() => nothingServed, { timeout: 10_000 }).toBeGreaterThan(0);
-		await expect(player(page).getByText("Nothing playing. Pick a track, playlist or album.")).toBeVisible();
+		await expect(playerBar(page).getByText("Nothing playing. Pick a track, playlist or album.")).toBeVisible();
 		await page.waitForTimeout(2_500);
 		expect(await cssVar(page, "--accent")).toBe(red);
 		await expect.poll(() => cssVar(page, "--accent"), { timeout: 6_000 }).toBe(BLUE);
@@ -134,7 +166,7 @@ test.describe("album colours", () => {
 		await expect(page.getByText("Not used with High contrast, which keeps your own accent.")).toBeVisible();
 		const accent = await cssVar(page, "--accent");
 		expect(accent).toMatch(/^#[0-9a-f]{6}$/);
-		await player(page).getByRole("button", { name: "Next", exact: true }).click();
+		await playerBar(page).getByRole("button", { name: "Next", exact: true }).click();
 		await page.waitForTimeout(1_000);
 		expect(await cssVar(page, "--accent")).toBe(accent);
 		for (const name of TINT_NAMES) expect(await cssVar(page, name), name).toBe("");
@@ -163,7 +195,6 @@ test.describe("background tint", () => {
 		const [r, , b] = rgb(blueish);
 		expect(b).toBeGreaterThan(r);
 
-		// Arrow keys move through the colours and pick them.
 		await colours.getByRole("radio", { name: "Blue" }).focus();
 		await page.keyboard.press("ArrowRight");
 		await expect(colours.getByRole("radio", { name: "Purple" })).toHaveAttribute("aria-checked", "true");
@@ -175,7 +206,7 @@ test.describe("background tint", () => {
 		await expect(strength.getByRole("radio", { name: "Strong" })).toHaveAttribute("aria-checked", "true");
 		await noSeriousA11y(page, "settings with a strong tint");
 
-		// Kept after a restart, and painted with the very first frame.
+		// Read at once: painted with the first frame.
 		const kept = await cssVar(page, "--surface-1");
 		await page.reload();
 		expect(await cssVar(page, "--surface-1")).toBe(kept);
@@ -217,7 +248,7 @@ test.describe("background tint", () => {
 		};
 		expect(want.bg).toMatch(/^#[0-9a-f]{6}$/);
 
-		// With none of the app's code, the page is what the start-up script paints: the same colours.
+		// Without the app's code, the page is as index.html's script paints it.
 		await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
 		await page.reload();
 		expect(await cssVar(page, "--accent")).toBe(want.accent);
@@ -226,7 +257,7 @@ test.describe("background tint", () => {
 		const [r, g, b] = rgb(want.bg);
 		expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(`rgb(${r}, ${g}, ${b})`);
 
-		// And with it, nothing changes as the app starts: never your own green, never untinted.
+		// With it, no frame shows other colours as the app starts.
 		await page.unroute(/\/assets\/.*\.js$/);
 		await page.addInitScript(() => {
 			const seen: [string, string][] = [];
@@ -238,7 +269,7 @@ test.describe("background tint", () => {
 		});
 		await page.reload();
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await expect(player(page).getByRole("button", { name: /^(Play|Pause)$/ })).toBeVisible();
+		await expect(playerBar(page).getByRole("button", { name: /^(Play|Pause)$/ })).toBeVisible();
 		await page.waitForTimeout(1_500);
 		const seen = await page.evaluate(() => (window as unknown as { seen: [string, string][] }).seen);
 		expect(seen.length).toBeGreaterThan(0);
@@ -262,7 +293,7 @@ test.describe("chart colour", () => {
 
 		await page.goto("/streams");
 		await expect(page.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
-		// One with plays: at some times of day the demo has none in the chart's first, partial day.
+		// Visible, as the first, partial day has no plays at some times of day.
 		const column = page
 			.getByRole("img", { name: /Highest/ })
 			.first()
@@ -288,17 +319,17 @@ test.describe("desktop window", () => {
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 		await expect.poll(() => desktop.materials()).toEqual(["acrylic"]);
 		await expect.poll(() => cssVar(page, "--accent")).not.toBe(OWN_GREEN);
-		// See-through over the album backdrop: the panels take the tint, the glass stays the backdrop's.
+		// See-through, the panels take the tint and the glass is the album backdrop's.
 		await expect.poll(() => cssVar(page, "--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
 		expect(await cssVar(page, "--bg")).toBe("");
 		const before = await cssVar(page, "--accent");
 		for (let i = 0; i < 2; i++) {
-			await player(page).getByRole("button", { name: "Next", exact: true }).click();
+			await playerBar(page).getByRole("button", { name: "Next", exact: true }).click();
 			await page.waitForTimeout(1_600);
 		}
 		await expect.poll(() => cssVar(page, "--accent")).not.toBe(before);
-		// In the app, not a new page: the window (and its record of requests) stays.
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+		// Without a reload, which would start the record of requests over.
+		await openPage(page, "Settings");
 		await page.getByRole("radiogroup", { name: "Background tint" }).getByRole("radio", { name: "Your colour" }).click();
 		await page.getByRole("radiogroup", { name: "Accent from" }).getByRole("radio", { name: "Your colour" }).click();
 		await expect.poll(() => cssVar(page, "--accent")).toBe(OWN_GREEN);
