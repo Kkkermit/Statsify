@@ -402,6 +402,9 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	await expect(close).toHaveCount(0);
 	await expect(page.getByRole("menu")).toHaveCount(0);
 	await expect(player).toContainText("Cherry Cola");
+	// On More, the second press lands on the sheet's scrim, or on the sheet sliding up under the finger.
+	await page.getByRole("button", { name: "More", exact: true }).dblclick();
+	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
 });
 
 test("Alt + arrow on a playlist inside a pinned folder doesn't move the folder", async ({ page }) => {
