@@ -38,7 +38,7 @@ export function TopArtistsWidget({ widget, options }: WidgetProps) {
 	const playContext = usePlayer((s) => s.playContext);
 	const title = `Top artists ${PERIOD[range].title}`;
 	return (
-		<Section id={widget.id} title={title} action={{ to: "/top/artists", label: "See all" }}>
+		<Section id={widget.id} title={title} action={{ to: `/top/artists?range=${range}`, label: "See all" }}>
 			{artists.isPending ? (
 				<ShelfSkeleton />
 			) : artists.isError ? (

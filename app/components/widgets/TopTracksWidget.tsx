@@ -18,7 +18,7 @@ export function TopTracksWidget({ widget, options }: WidgetProps) {
 			id={widget.id}
 			title={title}
 			description={`Your most-played tracks over ${PERIOD[range].span}`}
-			action={{ to: "/top/tracks", label: "See all" }}
+			action={{ to: `/top/tracks?range=${range}`, label: "See all" }}
 		>
 			{tracks.isPending ? (
 				<TrackListSkeleton rows={rows} showAlbum={false} />

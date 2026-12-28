@@ -1,5 +1,5 @@
 import { History, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { recentSummary } from "../analytics/topLists";
 import { StatTile, StatTileSkeleton } from "../components/charts/Charts";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
@@ -10,6 +10,7 @@ import { Page, PageHeader } from "../components/ui/Layout";
 import { openEntity } from "../components/history/sheetStore";
 import { FLAG } from "../history/dataset";
 import { useHistory } from "../history/store";
+import { useAddressState } from "../lib/addressState";
 import { dayLabel, formatDuration, formatListening, formatTime, pluralize } from "../lib/format";
 import { useDailyNow } from "../lib/hooks";
 import { usePlayer } from "../player/store";
@@ -35,7 +36,7 @@ export default function Recent() {
 	const recent = useRecentlyPlayed();
 	const dataset = useHistory((s) => s.dataset);
 	const playTracks = usePlayer((s) => s.playTracks);
-	const [view, setView] = useState<"spotify" | "log">("spotify");
+	const [view, setView] = useAddressState<"spotify" | "log">("view", "spotify", (v) => v === "log");
 	const stats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
 	// The page can stay open over midnight: "Today" becomes "Yesterday" then, here and in the saved log.
 	const today = useDailyNow();

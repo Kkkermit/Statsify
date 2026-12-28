@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, Notice, Skeleton } from "../components/ui/Feedb
 import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
 import { formatDuration, formatPercent, pluralize } from "../lib/format";
-import { useBackState } from "../lib/backState";
+import { useAddressState } from "../lib/addressState";
 import { useScrollMore } from "../lib/hooks";
 import { shuffled } from "../lib/shuffle";
 import { usePlayer } from "../player/store";
@@ -40,7 +40,7 @@ const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[]
 export default function Top() {
 	const { kind } = useParams();
 	const defaultRange = useSettings((s) => s.defaultRange);
-	const [range, setRange] = useBackState<DefaultRange>("range", defaultRange);
+	const [range, setRange] = useAddressState<DefaultRange>("range", defaultRange, (v) => RANGE_OPTIONS.some((r) => r.value === v));
 	const kindsRef = useRef<HTMLElement>(null);
 	useScrollMore(kindsRef, kind);
 	const current = KINDS.find((k) => k.id === kind);
@@ -66,7 +66,8 @@ export default function Top() {
 					{KINDS.map(({ id, label, icon: Icon }) => (
 						<NavLink
 							key={id}
-							to={`/top/${id}`}
+							// The range chosen goes along to the other charts.
+							to={{ pathname: `/top/${id}`, search: range === defaultRange ? "" : `?range=${range}` }}
 							className={({ isActive }) =>
 								cn(
 									"inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
