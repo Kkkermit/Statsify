@@ -239,7 +239,7 @@ test("a taste profile's songs keep their names readable, whatever the sidebars l
 	// The full sidebar alone, then the queue open too.
 	for (const width of [1024, 1366]) {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/insights?view=taste");
+		await page.goto("/insights?tab=taste");
 		const song = page.getByRole("table", { name: "On the rise" }).getByRole("row").first().getByRole("cell").nth(1);
 		// The cover, then room for a good part of the title, as on a 320 px phone.
 		expect((await box(song)).width, `${width} px`).toBeGreaterThan(120);
