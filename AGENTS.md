@@ -1023,9 +1023,9 @@ installed until the user says so.
   AppImage and a Mac app in a folder it can be replaced in. The portable `.exe`, the `.deb` and builds
   without a key lead to the release's page (`download`); a Mac app still on its disk image is told to
   move first (`move`).
-- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then every six hours, unless
-  "Check for updates" is off or the demo is on; opening `/updates` checks too. A failed check is said on
-  that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
+- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then six hours after each
+  answer, or ten minutes after a check that got none, unless "Check for updates" is off or the demo is on;
+  opening `/updates` checks too. A failed check is said on that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
   by the top bar's link until it's installed or skipped.
 - **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
   the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell

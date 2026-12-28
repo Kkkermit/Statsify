@@ -232,6 +232,21 @@ test("the automatic check comes back every few hours, and stops when it's turned
 	expect(await asked("update_check")).toBe(2);
 });
 
+test("an automatic check that couldn't reach GitHub is made again within minutes", async ({ page }) => {
+	const { asked } = await open(page, "/settings", {
+		faults: { update_check: { error: "Couldn't reach GitHub.", times: 2 } },
+	});
+	await firstCheck(page);
+	await expect.poll(() => asked("update_check")).toBe(1);
+	await page.clock.runFor(HOUR / 5);
+	await expect.poll(() => asked("update_check")).toBe(2);
+	await expect(link(page)).toHaveCount(0);
+	await page.clock.runFor(HOUR / 5);
+	await expect(link(page)).toBeVisible();
+	await page.clock.runFor(5 * HOUR);
+	expect(await asked("update_check")).toBe(3);
+});
+
 test("after an update, the app says which version it is now", async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem("ss.updates", JSON.stringify({ ran: "0.9.0" })));
 	await open(page, "/", { release: LATEST });
