@@ -4,13 +4,10 @@ import { useKeptData } from "../../accountData/store";
 
 const SHOWN = 6;
 
-/**
- * The searches made most on Spotify, from those kept from an export: under the empty Search page's
- * words, where nothing moves as they come.
- */
+/** What the user searched for on Spotify more than once, from an export they kept. */
 export default function PastSearches({ onPick }: { onPick: (query: string) => void }) {
 	const searches = useKeptData().data?.parts.searches?.searches;
-	// Counted once the page has drawn: tens of thousands take a moment.
+	// Counted once the page has drawn: an export can hold tens of thousands.
 	const ready = useDeferredValue(searches, undefined);
 	const terms = useMemo(() => searchTerms(ready ?? [], SHOWN).filter((t) => t.count > 1), [ready]);
 	if (!terms.length) return null;
