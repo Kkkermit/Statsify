@@ -223,8 +223,8 @@ fn spotify_running() -> bool {
     false
 }
 
-/// Remove what the AppImage's GTK hook sets for Statsify's own bundled GTK, or Spotify would load
-/// modules from the AppImage. List variables lose only their entries inside it.
+/// Remove what the AppImage sets for Statsify's own programs and libraries, or Spotify would load
+/// those instead of the system's. Lists such as the PATH lose only their entries inside it.
 #[cfg(target_os = "linux")]
 fn strip_appimage_env(cmd: &mut Command) {
     let Some(appdir) =
@@ -232,35 +232,21 @@ fn strip_appimage_env(cmd: &mut Command) {
     else {
         return;
     };
-    for name in [
-        "APPDIR",
-        "APPIMAGE",
-        "ARGV0",
-        "OWD",
-        "GDK_BACKEND",
-        "GTK_THEME",
-        "GTK_DATA_PREFIX",
-        "GTK_EXE_PREFIX",
-        "GTK_PATH",
-        "GTK_IM_MODULE_FILE",
-        "GDK_PIXBUF_MODULE_FILE",
-        "GIO_EXTRA_MODULES",
-        "GSETTINGS_SCHEMA_DIR",
-        "GI_TYPELIB_PATH",
-    ] {
+    for name in ["APPIMAGE", "ARGV0", "OWD", "GDK_BACKEND", "GTK_THEME"] {
         cmd.env_remove(name);
     }
-    let appdir = PathBuf::from(appdir);
-    for name in ["PATH", "XDG_DATA_DIRS", "LD_LIBRARY_PATH"] {
-        if let Some(value) = std::env::var_os(name) {
-            let kept: Vec<PathBuf> = std::env::split_paths(&value)
-                .filter(|p| !p.starts_with(&appdir))
-                .collect();
-            match std::env::join_paths(kept) {
-                Ok(v) if !v.is_empty() => cmd.env(name, v),
-                _ => cmd.env_remove(name),
-            };
+    for (name, value) in std::env::vars_os() {
+        let (inside, kept): (Vec<PathBuf>, Vec<PathBuf>) =
+            std::env::split_paths(&value).partition(|p| p.starts_with(&appdir));
+        if inside.is_empty() {
+            continue;
         }
+        // An empty entry would stand for the working folder.
+        let kept = kept.iter().filter(|p| !p.as_os_str().is_empty());
+        match std::env::join_paths(kept) {
+            Ok(v) if !v.is_empty() => cmd.env(name, v),
+            _ => cmd.env_remove(name),
+        };
     }
 }
 
