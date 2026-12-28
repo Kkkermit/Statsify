@@ -19,7 +19,6 @@ const { getAlbum, getPlaybackState, getQueue } = await import("../../spotify/end
 beforeEach(() => {
 	enterDemo();
 	resetDemoPlayer();
-	// A test's own answers (a failing queue) stay with that test.
 	vi.mocked(getQueue).mockReset();
 });
 afterEach(() => {
@@ -38,7 +37,7 @@ function setVisibility(state: "visible" | "hidden") {
 describe("<UpNext />", () => {
 	it("lists no queue that follows another song: each row's place would count skips from the wrong one", async () => {
 		const playing = (await getPlaybackState()) as PlaybackState;
-		// The player has moved on to another song; Spotify's queue still follows the one before.
+		// Spotify's queue still follows the song before.
 		const other = { ...playing.item!, uri: "spotify:track:somethingelse", id: "somethingelse" };
 		usePlayer.setState({ state: { ...playing, item: other } });
 		renderWithProviders(<UpNext />);
@@ -57,7 +56,6 @@ describe("<UpNext />", () => {
 		const list = await screen.findByRole("table", { name: "Up next" });
 		const { upcoming } = await vi.mocked(getQueue).mock.results[0].value;
 		vi.mocked(getQueue).mockReturnValue(new Promise(() => {}));
-		// Two songs on, from two quick presses of Next.
 		act(() => usePlayer.setState({ state: { ...playing, item: upcoming[1] } }));
 		expect(screen.getByRole("table", { name: "Up next" })).toBe(list);
 		expect(screen.getAllByRole("row")[0]).toHaveTextContent(upcoming[2].name);
@@ -168,8 +166,7 @@ describe("<UpNext />", () => {
 		const before = vi.mocked(getQueue).mock.calls.length;
 		renderWithProviders(<UpNext />);
 		await act(() => vi.advanceTimersByTimeAsync(30_000));
-		// Not a moment behind any more: Spotify names the song another way, or the player shown is
-		// behind Spotify's. Its list is what Spotify skips through.
+		// Its list is what Spotify skips through, whatever it calls the song.
 		expect(screen.getByRole("table", { name: "Up next" })).toBeInTheDocument();
 		const asked = vi.mocked(getQueue).mock.calls.length;
 		expect(asked - before).toBeLessThanOrEqual(6);
@@ -186,7 +183,6 @@ describe("<UpNext />", () => {
 		await act(() => vi.advanceTimersByTimeAsync(100));
 		act(() => setVisibility("hidden"));
 		const before = vi.mocked(getQueue).mock.calls.length;
-		// Hidden, the song changes and Spotify's queue is out of step: nothing is asked.
 		act(() => usePlayer.setState({ state: playing }));
 		await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
 		expect(getQueue).toHaveBeenCalledTimes(before);

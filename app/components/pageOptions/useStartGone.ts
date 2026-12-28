@@ -7,9 +7,8 @@ import { SpotifyError } from "../../spotify/client";
 import type { StartItem } from "./StartHere";
 
 /**
- * On a page opened as the start page: when Spotify says its item isn't there (404, or 400 for an id
- * it can't read), Statsify opens on the Overview from now on. Offline, a server error or a rate
- * limit keeps the start page: the item may well be back next time.
+ * Opens Statsify on the Overview from now on once Spotify says the page it started on is gone (404, or 400 for an id it
+ * can't read). Offline, a server error or a rate limit keeps the start page.
  */
 export function useStartGone(kind: StartItem["kind"], id: string | undefined, error: unknown): void {
 	const { state } = useLocation();
@@ -20,7 +19,7 @@ export function useStartGone(kind: StartItem["kind"], id: string | undefined, er
 	useEffect(() => {
 		if (!gone) return;
 		const start = sanitizeStart(useLayout.getState().start);
-		// Once only, and never another start page chosen since (a reload keeps the address's state).
+		// Not a start page chosen since: a reload keeps the address's state.
 		if (start.kind === kind && start.id === id && start.account === account) startGone(start.name, navigate);
 	}, [gone, kind, id, account, navigate]);
 }

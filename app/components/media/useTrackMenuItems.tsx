@@ -11,18 +11,14 @@ import type { Track } from "../../spotify/types";
 import { openTrackStats } from "../history/openTrack";
 import type { MenuItem } from "../ui/Menu";
 
-/** The Liked Songs item: what a press does, once Spotify has said whether the song is there. */
 function likeItem({ liked, checking }: { liked: boolean | undefined; checking: boolean }, track: Track): MenuItem {
 	if (checking) return { label: "Checking Liked Songs…", icon: <Heart />, onSelect: () => undefined, disabled: true };
-	// Unknown (the check failed) offers saving, which is harmless if the song is already there.
+	// Unknown (the check failed) offers saving, harmless if the song is there already.
 	if (liked) return { label: "Remove from Liked Songs", icon: <HeartOff />, onSelect: () => setLiked(track, false) };
 	return { label: "Save to Liked Songs", icon: <Heart />, onSelect: () => setLiked(track, true) };
 }
 
-/**
- * Actions offered in every track's "more" menu. `open`: whether the menu is showing; whether the
- * song is in Liked Songs is asked only then, never for every row of a list.
- */
+/** Whether the song is liked is asked only once the menu is `open`, not for every row of a list. */
 export function useTrackMenuItems(track: Track, open: boolean): MenuItem[] {
 	const navigate = useNavigate();
 	const addToQueue = usePlayer((s) => s.addToQueue);

@@ -8,11 +8,9 @@ import { Logo } from "../brand/Logo";
 import { MAC_TITLE_BAR_HEIGHT, macPoints } from "./macTitleBar";
 
 /**
- * macOS keeps the window's own frame (src-tauri/tauri.macos.conf.json): the system draws the
- * traffic lights over the left of this bar, and they close, minimise and fill the screen, so the
- * bar is only somewhere to drag the window by ("deep": its title too), with the title in the
- * middle like a native one. 80 pt each side keeps the lights clear and the title centred; a
- * double-click zooms (Tauri's drag script).
+ * macOS keeps the window's own frame (src-tauri/tauri.macos.conf.json), its traffic lights over the left of
+ * this bar, so it is only a place to drag the window by ("deep": its title too). 80 pt each side keep the
+ * lights clear and the title centred.
  */
 function MacTitleBar() {
 	return (
@@ -28,18 +26,13 @@ function MacTitleBar() {
 	);
 }
 
-/**
- * Custom title bar for the desktop app (drag to move, double-click to maximise). Hidden while the
- * window is full screen, like any app's title bar; F11 or Esc brings it back (on a Mac, ⌃⌘F or the
- * green button).
- */
+/** Hidden in full screen, like any title bar; F11 or Esc brings it back (on a Mac, ⌃⌘F or the green button). */
 export function TitleBar() {
 	const closeToTray = useSettings((s) => s.closeToTray);
 	const fullscreen = useFullscreen((f) => f.windowFullscreen);
 	const [maximized, setMaximized] = useState(false);
 
 	useEffect(() => {
-		// The Mac bar has no Maximise button to label.
 		if (!IS_DESKTOP || IS_MAC) return;
 		let disposed = false;
 		let timer = 0;
@@ -49,7 +42,7 @@ export function TitleBar() {
 				const win = getCurrentWindow();
 				const check = () => void win.isMaximized().then((on) => !disposed && setMaximized(on));
 				check();
-				// Resizing sends a burst of events: ask once it settles, not once per event.
+				// Resizing sends a burst of events: ask once it settles.
 				const fn = await win.onResized(() => {
 					window.clearTimeout(timer);
 					timer = window.setTimeout(check, 120);
@@ -67,9 +60,8 @@ export function TitleBar() {
 
 	if (!IS_DESKTOP || fullscreen) return null;
 	if (IS_MAC) return <MacTitleBar />;
-	// The buttons touch the window's edges, so their focus ring is drawn inside them (outside, the
-	// screen edge would cut it off). Close takes Windows' red instead of the grey; cn() doesn't
-	// merge classes, so the two colourings are kept apart rather than one overriding the other.
+	// The buttons touch the window's edges, so their focus ring is drawn inside them. Close is Windows' red; cn()
+	// doesn't merge classes, so the two colourings are kept apart.
 	const btn = "grid h-full w-12 place-items-center text-muted transition-colors focus-visible:-outline-offset-2";
 	const grey = "hover:bg-surface-3 hover:text-fg focus-visible:bg-surface-3 focus-visible:text-fg";
 	return (

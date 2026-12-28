@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => signOut());
 
-/** What the sidebar and the phone's tabs mark, with how (`aria-current`). */
+/** What the sidebar and the phone's tabs mark, with the `aria-current` each has. */
 const marked = () =>
 	screen.getAllByRole("navigation", { name: "Main" }).map((links) =>
 		within(links)
@@ -32,7 +32,7 @@ const marked = () =>
 	);
 const go = async (to: string | number) => act(async () => void (await nav.navigate?.(to as string)));
 
-// First: what was opened before stays known while the app is open.
+// First in the file: which section was opened last is kept while the app is open.
 it("marks the Library where the app opens on an album or artist", () => {
 	renderWithProviders(<Sidebar />, { route: "/album/b1" });
 	expect(marked()).toEqual([["Library true"]]);
@@ -53,7 +53,7 @@ it("keeps the section marked on the pages inside it, and finds it again with Bac
 	await go("/artist/a1");
 	await go("/album/b1");
 	expect(marked()).toEqual([["Top charts true"], ["Top true"]]);
-	// A playlist is the Library's, wherever its link was, and so is what's opened from it.
+	// A playlist is the Library's, wherever its link was.
 	await go("/playlist/p1");
 	expect(marked()).toEqual([["Library true"], ["Library true"]]);
 	await go("/artist/a2");
@@ -67,4 +67,8 @@ it("keeps the section marked on the pages inside it, and finds it again with Bac
 	expect(marked()[0]).toEqual(["Now playing true"]);
 	await go("/no-such-page");
 	expect(marked()).toEqual([[], []]);
+	await go("/constructor");
+	expect(marked()).toEqual([[], []]);
+	await go("/album/b1");
+	expect(marked()).toEqual([["Now playing true"], []]);
 });

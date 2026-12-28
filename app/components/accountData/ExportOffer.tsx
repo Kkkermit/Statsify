@@ -7,7 +7,6 @@ import { Button, ButtonLink } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
 import { KEPT_INSIGHTS, leftAlone, PART_TEXT, partFigures, replacing } from "./partText";
 
-/** A part on offer: its name, what it holds and what it adds. The whole row ticks it. */
 function PartRow({
 	id,
 	found,
@@ -58,7 +57,7 @@ function PartRow({
 	);
 }
 
-/** Files that couldn't be read, or only in part, with the reason, and the private ones that were left alone. */
+/** The files that couldn't be read in full, and the private ones left unopened. */
 export function ExportNotes({ found, className }: { found: FoundData; className?: string }) {
 	const { unread, leftAlone: kinds } = found;
 	if (!unread.length && !kinds.length) return null;
@@ -86,7 +85,7 @@ export function ExportNotes({ found, className }: { found: FoundData; className?
 	);
 }
 
-/** What an import found besides plays, part by part, for the user to keep or leave. */
+/** What an import found besides plays, to keep or leave part by part. */
 export function ExportOffer({
 	found,
 	kept,
@@ -169,7 +168,7 @@ export function ExportOffer({
 	);
 }
 
-/** Says what was kept, in place of the offer. Takes focus as it appears: the button pressed has gone. */
+/** Takes the offer's place, and the focus with it: the button pressed has gone. */
 export function ExportKept({ ids }: { ids: PartId[] }) {
 	const ref = useRef<HTMLElement>(null);
 	useEffect(() => {

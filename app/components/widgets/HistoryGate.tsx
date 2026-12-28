@@ -7,7 +7,7 @@ import { ImportPrompt } from "../history/ImportPrompt";
 import { useHistoryPhase } from "../history/useHistoryPhase";
 import { ErrorState } from "../ui/Feedback";
 
-/** A widget made from the listening history, once that has opened: never "nothing played" before then. */
+/** A widget made from the listening history, once that has opened: it never says "nothing played" before then. */
 export function HistoryGate({
 	prompt,
 	skeleton,

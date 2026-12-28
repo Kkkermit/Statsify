@@ -1,10 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Logo } from "../components/brand/Logo";
 
-/**
- * Shown instead of the app inside another page's frame (see main.tsx): nothing of the account
- * loads, and the only thing to click opens Statsify in a tab of its own.
- */
+/** Shown instead of the app inside another page's frame (see main.tsx): nothing of the account loads. */
 export function Framed() {
 	return (
 		<main id="main" className="grid min-h-dvh place-items-center px-6">

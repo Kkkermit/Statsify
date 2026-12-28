@@ -6,26 +6,26 @@ import type { MenuItem } from "../ui/Menu";
 import { moveMenuItems } from "./moveMenu";
 import type { useReorder } from "./useReorder";
 
-export interface EditFrameProps {
-	/** The item's key in its list (`useReorder`). */
+interface EditFrameProps {
+	/** Its key in the list (`useReorder`). */
 	itemKey: string;
-	/** What it's called: on its header, and in its menu's name ("Options for Top tracks"). */
+	/** On its header, and in its menu's name ("Options for Top tracks"). */
 	name: string;
 	index: number;
 	count: number;
 	reorder: ReturnType<typeof useReorder>;
-	/** "Remove" for a widget (it can be added again), "Hide" for a section (it waits in the Hidden tray). */
+	/** A widget can be added again; a section waits in the Hidden sections tray. */
 	removeLabel: "Remove" | "Hide";
 	onRemove: () => void;
-	/** Its own choices (Width, Rows, Range), between the moves and Remove. */
+	/** Its own choices, between the moves and Remove. */
 	options?: MenuItem[];
-	/** The text that says how to move it. */
+	/** The text that describes how to move it. */
 	hintId: string;
 	className?: string;
 	children: ReactNode;
 }
 
-/** One item of a page in customise mode: a header to drag it by, with its one menu, over a preview that takes no clicks and no focus. */
+/** One item of a page in customise mode: a header to drag it by, over a preview that takes no clicks and no focus. */
 export function EditFrame({
 	itemKey,
 	name,

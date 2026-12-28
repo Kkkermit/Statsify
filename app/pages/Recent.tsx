@@ -13,7 +13,7 @@ import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { FLAG } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { useAddressState } from "../lib/addressState";
-import { dayLabel, formatDuration, formatListening, formatTime, pluralize } from "../lib/format";
+import { dayLabel, formatDuration, formatListening, formatNumber, formatTime, pluralize } from "../lib/format";
 import { useDailyNow } from "../lib/hooks";
 import { usePlayer } from "../player/store";
 import { useRecentlyPlayed } from "../spotify/queries";
@@ -41,7 +41,7 @@ export default function Recent() {
 	const playTracks = usePlayer((s) => s.playTracks);
 	const [view, setView, chosenView] = useAddressState<"spotify" | "log">("view", "spotify", (v) => v === "log");
 	const stats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
-	// The page can stay open over midnight: "Today" becomes "Yesterday" then, here and in the saved log.
+	// On a page left open over midnight, "Today" becomes "Yesterday".
 	const today = useDailyNow();
 	const groups = useMemo(() => (recent.data ? groupByDay(recent.data, today) : []), [recent.data, today]);
 	const songs = useSongListOptions();
@@ -79,10 +79,9 @@ export default function Recent() {
 							onChange={setView}
 							options={[
 								{ value: "spotify", label: "Last 50" },
-								{ value: "log", label: `Saved log${dataset ? ` (${dataset.ts.length.toLocaleString()})` : ""}` },
+								{ value: "log", label: `Saved log${dataset ? ` (${formatNumber(dataset.ts.length)})` : ""}` },
 							]}
 						/>
-						{/* The saved log is a table of its own. */}
 						{view === "spotify" ? <SongViewOptions columns={["album", "duration"]} /> : null}
 					</div>
 				}
@@ -96,7 +95,6 @@ export default function Recent() {
 								<StatTileSkeleton key={i} />
 							))}
 						</div>
-						{/* The first day's heading, then its songs. */}
 						<div aria-hidden className="mb-2 flex h-7 items-center px-2">
 							<Skeleton className="h-5 w-24" />
 						</div>
@@ -190,7 +188,7 @@ export default function Recent() {
 											{row.name}
 										</button>
 										<p className="truncate text-muted">{row.artist}</p>
-										{/* Phones have no room for the When column. It wraps at 320 px: a cut date loses its time. */}
+										{/* In place of the When column on phones. It wraps at 320 px: a cut date would lose its time. */}
 										<p className="text-xs text-subtle sm:hidden">
 											{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
 										</p>

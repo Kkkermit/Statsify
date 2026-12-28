@@ -13,9 +13,8 @@ import {
 const prefetch = () => void loadCustomise().catch(() => undefined);
 
 /**
- * In the app shell, which sees every page change: going to another page ends customise mode,
- * keeping the changes. (Being in the shell also keeps the Customise button with the code every
- * page starts with, rather than in a file of its own that the first page would wait for.)
+ * Going to another page ends customise mode, keeping the changes. Mounted in the app shell, which also keeps
+ * the Customise button in the start-up file rather than one of its own.
  */
 export function CustomiseEndsElsewhere() {
 	const { pathname } = useLocation();
@@ -26,7 +25,6 @@ export function CustomiseEndsElsewhere() {
 	return null;
 }
 
-/** "Customise" in a page's header: lays the page out (pressed while it does; pressed again, done). */
 export function CustomiseButton({ page }: { page: CustomisePage }) {
 	const active = useCustomising(page);
 	const { pathname } = useLocation();

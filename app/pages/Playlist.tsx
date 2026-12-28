@@ -72,12 +72,12 @@ function folderLabel(names: string[]): string {
 	return `In ${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ""}`;
 }
 
-/** The playlist's secondary actions, smaller on a phone so they take two short rows, not four tall ones. */
+/** Smaller on a phone, so that the secondary actions take two short rows, not four tall ones. */
 const SECONDARY = "max-sm:h-9 max-sm:px-3";
 
 export default function Playlist() {
 	const { id } = useParams();
-	// A fresh view per playlist: a search or open panel must not carry over to the next one.
+	// A search or an open panel mustn't carry over to the next playlist.
 	return <PlaylistView key={id} id={id} />;
 }
 
@@ -87,7 +87,6 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const playContext = usePlayer((s) => s.playContext);
 	const playTracks = usePlayer((s) => s.playTracks);
 	const [q, setQ] = useBackState("q", "");
-	// Remembered per playlist, so coming back shows it the way it was left.
 	const { sort, desc, setSort, setDesc } = usePlaylistSort(id);
 	const [showStats, setShowStats] = useBackState("stats", false);
 	const [foldering, setFoldering] = useState(false);
@@ -97,7 +96,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const query = useDebounced(q, 120).trim();
 	useStartGone("playlist", id, playlist.error);
 
-	// Every song once loaded; until then, those that have arrived (a long playlist's first pages).
+	// Until every song has loaded, those that have arrived.
 	const all = items.data ?? items.progress.rows;
 	const complete = items.data !== undefined;
 	const view = useMemo(() => sortItems(all.filter((i) => matchesTrack(i.track, query)), sort, desc), [all, query, sort, desc]);
@@ -105,22 +104,21 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const positions = useMemo(() => new Map(all.map((item, i) => [item, i + 1])), [all]);
 	const totalMs = useMemo(() => all.reduce((n, i) => n + i.track.durationMs, 0), [all]);
 	const p = playlist.data;
-	// Spotify counts songs it no longer has without saying which they are, so they aren't in the list:
-	// said beside its count, which would otherwise not match the list's.
+	// Spotify counts songs it no longer has, which aren't in the list: said beside its count, or the two wouldn't match.
 	const missing = complete && !items.isFetching && all.length < PLAYLIST_MAX ? Math.max(0, (p?.trackCount ?? 0) - all.length) : 0;
 	const pinned = p ? shelf.isPinned({ kind: "playlist", id: p.id }) : false;
 
-	// A copy kept on this device still shows when Spotify can't be reached, not when it says the playlist is gone.
+	// A copy kept on this device still shows offline, but not once Spotify says the playlist is gone.
 	const gone = playlist.error instanceof SpotifyError && playlist.error.status === 404;
 	if (playlist.isError && (!p || gone)) return <Page title="Playlist"><ErrorState pageHeading error={playlist.error} onRetry={() => void playlist.refetch()} /></Page>;
 
-	// In its own order Spotify plays the playlist itself; any other order, or a search, plays the
-	// songs on screen, so Play waits until they have all arrived.
+	// In its own order Spotify plays the playlist itself. Any other order, or a search, plays the songs on screen, so Play
+	// waits until they have all arrived.
 	const inOrder = sort === "position" && !desc && !query;
 	const playFrom = (start?: Track) => {
 		if (!p || !inOrder) return void playTracks(tracks, start);
-		// A song that is in the playlist twice: only its place says which one to go on from. Its place
-		// here is Spotify's only while no song is missing (Spotify counts the unavailable ones too).
+		// For a song that is in the playlist twice, only its place says which one to go on from. Its place here is Spotify's
+		// only while no song is missing.
 		const at = start ? tracks.indexOf(start) : -1;
 		const again = at > 0 && all.length === p.trackCount && tracks.findIndex((t) => t.uri === start?.uri) < at;
 		void playContext(p.uri, { offsetUri: start?.uri, offsetPosition: again ? at : undefined });
@@ -182,7 +180,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 				<Button size="lg" variant="outline" icon={<Shuffle aria-hidden className="size-5" />} disabled={!p} onClick={() => p && void playContext(p.uri, { shuffle: true })}>
 					Shuffle
 				</Button>
-				{/* On a phone these wrap under Play and Shuffle as compact rows, their icons in line with the page's edge. */}
+				{/* On a phone these wrap under Play and Shuffle, their icons in line with the page's edge. */}
 				<div className="flex flex-wrap items-center gap-1 max-sm:-ml-3 max-sm:w-full sm:gap-3">
 					<Button variant="ghost" className={SECONDARY} icon={<ChartColumn aria-hidden className="size-4" />} aria-expanded={showStats} aria-controls="playlist-stats" onClick={() => setShowStats(!showStats)}>
 						{showStats ? "Hide stats" : "Playlist stats"}
@@ -229,7 +227,6 @@ function PlaylistView({ id }: { id: string | undefined }) {
 						onClick={() => setDesc(!desc)}
 						aria-label="Sort descending"
 						aria-pressed={desc}
-						// The tip names the toggle, as its accessible name does, and adds whether it's on.
 						data-tip="Sort descending"
 						data-tip-state={desc ? "on" : "off"}
 						className={cn("grid size-10 place-items-center rounded-full border border-line-strong text-muted transition-colors hover:text-fg", desc && "text-fg")}

@@ -1,21 +1,18 @@
 import { Activity, ChartColumn, Disc3, History, House, Library, Search, Settings, Sparkles, Trophy, Upload, type LucideIcon } from "lucide-react";
 import { ReleasesBadge } from "../releases/ReleasesBadge";
 import type { ReactNode } from "react";
-import { MOD_KEY } from "../ui/tips";
+import { MOD_KEY } from "../ui/shortcutKeys";
 
-export interface NavItem {
+interface NavItem {
 	to: string;
 	label: string;
 	icon: LucideIcon;
 	group: "Stats" | "Music" | "App";
-	/** Its keyboard shortcut (useShortcuts.ts), for its tooltip. */
+	/** For its tooltip; the shortcut itself is in useShortcuts.ts. */
 	keys?: string;
-	/**
-	 * Drawn inside the link after its label, its words part of the link's name ("New releases, 3
-	 * new"). A component, so it can follow a store. `compact`: the link shows only its icon.
-	 */
+	/** Drawn inside the link, its words part of the link's name. `compact`: the link shows only its icon. */
 	badge?: (props: { compact: boolean }) => ReactNode;
-	/** Its name as a phone tab, where the first word of the label wouldn't do. */
+	/** Its name as a phone tab, where the label's first word wouldn't do. */
 	tab?: string;
 }
 
@@ -35,10 +32,10 @@ export const NAV: NavItem[] = [
 
 export const sideLinkTone = (active: boolean): string => (active ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface-2/60 hover:text-fg");
 
-/** The phone's tabs by default, beside More. */
+/** Beside More, unless others are chosen. */
 export const MOBILE_TABS = ["/", "/top", "/search", "/library"];
 
-/** The links in the order chosen, without those hidden: never Settings, where they're shown again, whatever storage says. */
+/** Settings is never left out, whatever storage says: it's where hidden pages come back. */
 export function arrangeNav(order: readonly string[], hidden: readonly string[]): NavItem[] {
 	const at = (item: NavItem) => (order.includes(item.to) ? order.indexOf(item.to) : NAV.indexOf(item));
 	return NAV.filter((n) => n.to === "/settings" || !hidden.includes(n.to)).sort((a, b) => at(a) - at(b));

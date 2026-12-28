@@ -31,10 +31,7 @@ const COPY: Record<ConsentFeature, { title: string; description: string; could: 
 	},
 };
 
-/**
- * Asks to sign in again when the current sign-in lacks a permission a feature needs. One for the
- * whole app (in the app shell), opened through `askConsent` / `ensureScopes`.
- */
+/** For features whose permission was added after the current sign-in. Opened through `ensureScopes` or `askConsent`. */
 export function ConsentDialog() {
 	const feature = useConsent((s) => s.feature);
 	const signIn = useSignIn();

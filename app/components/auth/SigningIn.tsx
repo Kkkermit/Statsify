@@ -8,9 +8,8 @@ import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
 
 /**
- * Desktop sign-in in progress: what to do next, with a copy-link fallback. A wrong Client ID or
- * Redirect URI makes Spotify show its own error page and never call back, so the app would wait
- * five minutes: "Wrong Client ID?" stops waiting and goes to the set-up screen at once.
+ * The desktop app waiting for the browser. Spotify shows a wrong Client ID or Redirect URI on its own page and never
+ * calls back: "Wrong Client ID?" ends what would be a five-minute wait.
  */
 export function SigningIn({ className, onChangeClientId }: { className?: string; onChangeClientId?: () => void }) {
 	const manualUrl = useAuth((s) => s.manualUrl);
@@ -21,16 +20,13 @@ export function SigningIn({ className, onChangeClientId }: { className?: string;
 		if (onChangeClientId) onChangeClientId();
 		else navigate("/setup", { state: { editClientId: true } });
 	};
-	// It takes the place of the button that started the sign-in, and with it the keyboard focus:
-	// focus lands here instead of falling back to the top of the page, which also brings Cancel
-	// and Wrong Client ID? into view below the fold.
+	// Takes the place of the button that started the sign-in, and its focus, which would fall back to the page's top.
 	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const active = document.activeElement;
 		if (!active || active === document.body) ref.current?.focus();
 	}, []);
-	// On the set-up page it opens under the field, which keeps the focus after Enter: past the window's
-	// edge on a laptop, with no sign of Cancel or of the link to copy.
+	// On the set-up page it opens under the field, which keeps the focus: past the window's edge on a laptop.
 	useEffect(() => {
 		// In braces: newer Chromiums return a promise, which React would take for a clean-up.
 		ref.current?.scrollIntoView({ block: "nearest" });

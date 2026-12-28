@@ -1,4 +1,4 @@
-import { Activity, CalendarRange, ChevronLeft, ChevronRight, Disc3, Download, Headphones, Mic2, Music2, SkipForward, Upload } from "lucide-react";
+import { Activity, CalendarRange, ChevronLeft, ChevronRight, Disc3, Headphones, Mic2, Music2, Upload } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ColumnChart, StatTile, type Column } from "../components/charts/Charts";
@@ -8,10 +8,9 @@ import { SaveStatus } from "../components/history/SaveStatus";
 import { HistorySkeleton } from "../components/history/HistorySkeleton";
 import { OnlyPodcasts } from "../components/history/OnlyPodcasts";
 import { useHistoryPhase } from "../components/history/useHistoryPhase";
-import { EntityArt } from "../components/history/EntityArt";
-import { openEntity } from "../components/history/sheetStore";
+import { PlayLog } from "../components/history/PlayLog";
 import { Rankings } from "../components/history/Rankings";
-import { Button, ButtonLink, IconButton } from "../components/ui/Button";
+import { ButtonLink, IconButton } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
@@ -19,7 +18,6 @@ import {
 	bucketFor,
 	firstDay,
 	fromDateInput,
-	playsInWindow,
 	previousWindow,
 	resolveWindow,
 	STREAM_RANGES,
@@ -30,28 +28,13 @@ import {
 	type StreamRangeId,
 	type Window,
 } from "../analytics/streams";
-import { downloadCsv, toCsv } from "../history/csv";
-import type { Range } from "../analytics/history";
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
-import { useBackState } from "../lib/backState";
 import { cn } from "../lib/cn";
-import {
-	formatAverage,
-	formatDate,
-	formatDuration,
-	formatListening,
-	formatMinutes,
-	formatNumber,
-	formatRelative,
-	formatTime,
-	pluralize,
-} from "../lib/format";
+import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, formatTime, pluralize } from "../lib/format";
 import { useArrival, useInterval } from "../lib/hooks";
 import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
-
-const PAGE = 50;
 
 const bucketLabel: Record<StreamBucket, (t: number) => string> = {
 	hour: (t) => formatTime(t),
@@ -63,7 +46,7 @@ const tickLabel: Record<StreamBucket, (t: number) => string> = {
 	hour: (t) => formatDate(t, { hour: "numeric" }),
 	day: (t) => formatDate(t, { day: "numeric", month: "short" }),
 	week: (t) => formatDate(t, { day: "numeric", month: "short" }),
-	// With the year: a year or more of months repeats their names.
+	// With the year: months repeat in a period of a year or more.
 	month: monthTick,
 };
 
@@ -72,10 +55,9 @@ const isRangeId = (v: string | null): v is StreamRangeId => STREAM_RANGES.some((
 const DATE_INPUT = "h-9 rounded-full border border-line-strong bg-surface-2 px-3 text-fg [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]";
 
 /**
- * One end of a custom range. While it's being edited the field keeps what is typed: a date typed
- * from the keyboard passes through others (03/11, then 03/15, then the years 0002, 0020, 0202), and
- * putting the range's date back at each step would send the rest of it to the wrong part. Left
- * unfinished, it shows the range's date again.
+ * One end of a custom range. The field keeps what's typed until it's left: a date typed from the keyboard passes
+ * through others (03/11, then 03/15; the years 0002, 0020, 0202), and putting the range's date back at each step would
+ * send the rest of it to the wrong part.
  */
 function RangeDate({ label, value, max, onChange }: { label: string; value: string; max: string; onChange: (value: string) => void }) {
 	const [draft, setDraft] = useState<string | null>(null);
@@ -107,129 +89,18 @@ function describeWindow(id: StreamRangeId, w: Window): string {
 		: `${formatDate(w.from, { dateStyle: "medium" })} – ${formatDate(last, { dateStyle: "medium" })}`;
 }
 
-/** Every play in the period, newest first, a page at a time; each opens that song's details. */
-function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; window: Window; range: Range; rangeLabel: string; now: number }) {
-	const [shown, setShown] = useBackState("plays", PAGE);
-	const plays = useMemo(() => playsInWindow(ds, w, shown), [ds, w, shown]);
-	const thisYear = new Date(now).getFullYear();
-	const when = (ts: number) =>
-		now - ts < 86_400_000
-			? formatRelative(ts, now)
-			: formatDate(ts, {
-					day: "numeric",
-					month: "short",
-					// A period can span years, whose days repeat.
-					...(new Date(ts).getFullYear() === thisYear ? {} : { year: "numeric" }),
-					hour: "numeric",
-					minute: "2-digit",
-				});
-	return (
-		<section aria-labelledby="plays-heading" className="card mt-6 p-5 sm:p-6">
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<div>
-					<h3 id="plays-heading" className="font-bold text-fg">
-						Every play
-					</h3>
-					<p className="mt-1 text-sm text-muted">{pluralize(plays.total, "play")}, newest first</p>
-				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					icon={<Download aria-hidden className="size-4" />}
-					onClick={() =>
-						downloadCsv(
-							`streams-${toDateInput(w.from)}-to-${toDateInput(w.to - 1)}.csv`,
-							toCsv(ds, w.from, w.to),
-						)
-					}
-				>
-					Export CSV
-				</Button>
-			</div>
-			<ol className="divide-y divide-line">
-				{plays.items.map((play) => (
-					<li key={play.index}>
-						<button
-							type="button"
-							onClick={() =>
-								openEntity({ ref: { kind: "track", track: ds.track[play.index] }, range, rangeLabel })
-							}
-							className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
-						>
-							<EntityArt
-								row={{
-									ref: { kind: "track", track: ds.track[play.index] },
-									uri: play.uri,
-									image: play.image,
-									name: play.name,
-								}}
-							/>
-							<div className="min-w-0 flex-1">
-								<p className="truncate text-sm font-semibold text-fg">{play.name}</p>
-								<p className="flex min-w-0 gap-1 text-xs text-muted">
-									<span className="truncate">
-										{play.artist}
-										{play.album ? ` · ${play.album}` : ""}
-									</span>
-									{/* On phones the time joins this line, so the song's name keeps the row's width. */}
-									<time dateTime={new Date(play.ts).toISOString()} className="shrink-0 whitespace-nowrap tabular-nums sm:hidden">
-										· {when(play.ts)}
-									</time>
-								</p>
-							</div>
-							<div className="hidden shrink-0 items-center gap-2 text-xs text-muted sm:flex">
-								{play.skipped ? (
-									<span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5">
-										<SkipForward aria-hidden className="size-3" /> Skipped
-									</span>
-								) : null}
-								<span
-									className="tabular-nums"
-									data-tip={
-										play.estimated
-											? "Length of the song (Spotify doesn't say exactly how long it played)"
-											: "Time played"
-									}
-								>
-									{play.estimated ? "≈ " : ""}
-									{formatDuration(play.ms)}
-								</span>
-							</div>
-							<time
-								dateTime={new Date(play.ts).toISOString()}
-								className="hidden min-w-24 shrink-0 text-right text-xs whitespace-nowrap text-muted tabular-nums sm:block"
-								data-tip={formatDate(play.ts, { dateStyle: "full", timeStyle: "short" })}
-							>
-								{when(play.ts)}
-							</time>
-						</button>
-					</li>
-				))}
-			</ol>
-			{plays.total > plays.items.length ? (
-				<div className="mt-4 flex justify-center">
-					<Button variant="outline" size="sm" onClick={() => setShown(shown + PAGE * 4)}>
-						Show more ({formatNumber(plays.total - plays.items.length)} left)
-					</Button>
-				</div>
-			) : null}
-		</section>
-	);
-}
-
 function StreamsView({ ds }: { ds: Dataset }) {
 	const [params, setParams] = useSearchParams();
 	const rawRange = params.get("range");
 	const rangeId: StreamRangeId = isRangeId(rawRange) ? rawRange : "1w";
 	const customFrom = fromDateInput(params.get("from"));
 	const customTo = fromDateInput(params.get("to"));
-	// "Now" moves on every minute and whenever new plays are saved, so the last 24 hours stays current.
-	// It is never before the latest play: a device clock running slow would leave out the song
-	// Spotify says just ended.
+	// Moves on by the minute and with each saved play, but never before the latest play: a device clock running slow would
+	// leave out the song that just ended.
 	const [tick, setTick] = useState(() => Date.now());
 	useInterval(() => setTick(Date.now()), 60_000);
 	const now = Math.max(tick, ds.updatedAt, ds.ts.length ? ds.ts[ds.ts.length - 1] + 1 : 0);
-	// The play log starts over (first page only) whenever the range changes.
+	// The play log starts over whenever the range changes.
 	const rangeKey = `${rangeId}|${customFrom}|${customTo}`;
 
 	const firstPlay = ds.ts.length ? ds.ts[0] : null;
@@ -250,8 +121,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		};
 	}, [ds, deferred]);
 
-	// Build on the address as it is now, not as of the last render: two quick changes (From,
-	// then To) must not overwrite each other.
+	// The address as it is now, not as last drawn: two quick changes (From, then To) mustn't undo each other.
 	const current = () => new URLSearchParams(window.location.search);
 	const setRange = (id: StreamRangeId) => {
 		const next = current();
@@ -271,7 +141,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		setParams(next, { replace: true });
 	};
 
-	// Moves a custom range on by its own length: a day opened from the calendar or a record leads to the next.
+	// Steps move a custom range by its own length, so that a day opened from the calendar leads to the next.
 	const span = Math.round((w.to - w.from) / 86_400_000);
 	const steps = [
 		{ by: -1, name: "Previous", icon: ChevronLeft, end: firstPlay === null || w.from <= firstPlay },
@@ -296,7 +166,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const delta = (a: number, b: number) =>
 		b > 0 && rangeId !== "custom" && rangeId !== "all" ? { value: (a - b) / b, label: "vs the period before" } : null;
 	const length = (deferred.to - deferred.from) / 86_400_000;
-	// A custom range is whole days, one of them maybe 23 or 25 hours long as the clocks change.
+	// A custom range is whole days, one of them 23 or 25 hours long when the clocks change.
 	const days = Math.max(1, rangeId === "custom" ? Math.round(length) : length);
 	const columns: Column[] = data.series.map((pt, i) => ({
 		key: String(pt.t),
@@ -328,7 +198,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 									key={name}
 									size="sm"
 									label={`${name} ${span === 1 ? "day" : pluralize(span, "day")}`}
-									// Not `disabled` at the last one: that would throw keyboard focus off the button.
+									// Not `disabled` at the last one, which would take focus off the button.
 									aria-disabled={end || undefined}
 									className="border border-line-strong"
 									onClick={() => {

@@ -17,17 +17,14 @@ function formatBytes(n: number): string {
 	return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** Why the last sync saved nothing: this device's own words for a failed save, the app's for Spotify's refusals. */
+/** Why the last sync saved nothing. */
 function failure(error: unknown, saveFailed: boolean): string {
 	if (saveFailed) return `Couldn't save new plays: ${error instanceof Error ? error.message : String(error)}`;
 	if (error instanceof SpotifyError && error.code === "network") return "Couldn't reach Spotify to save new plays.";
 	return `New plays weren't saved: ${errorMessage(error).title}.`;
 }
 
-/**
- * Where history is saved and when new plays were last picked up, with "Save new plays now".
- * Shown on the Streams and Import pages.
- */
+/** Where the history is saved and when new plays were last picked up. */
 export function SaveStatus() {
 	const owner = useHistory((s) => s.owner);
 	const updatedAt = useHistory((s) => s.dataset?.updatedAt ?? 0);
@@ -89,7 +86,7 @@ export function SaveStatus() {
 			<Button
 				variant="ghost"
 				size="sm"
-				// Its text lines up with the rest when it wraps under it on a phone.
+				// Lines its text up with the rest when it wraps under it on a phone.
 				className="-ml-4"
 				icon={<RefreshCw aria-hidden className="size-4" />}
 				disabled={sync.syncing}

@@ -2,10 +2,7 @@ import { Podcast } from "lucide-react";
 import { ButtonLink } from "../ui/Button";
 import { EmptyState } from "../ui/Feedback";
 
-/**
- * For a history of podcasts and audiobooks with no songs yet. They're kept apart from music, so
- * the song pages have nothing to count, but "import your history" would be the wrong advice.
- */
+/** Podcasts are kept apart from music, so song pages have nothing to count, but there is nothing to import either. */
 export function OnlyPodcasts() {
 	return (
 		<EmptyState

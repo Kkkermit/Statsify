@@ -3,18 +3,13 @@ import { useNow } from "../../lib/hooks";
 import { ChartFrameSkeleton } from "../charts/ChartFrame";
 import { StatTileSkeleton } from "../charts/Charts";
 
-/** How long opening the saved history may take before the page says it is slow. */
 const SLOW_MS = 8_000;
 
-/**
- * A history page on its way: the row of stat tiles and the first chart it opens with, in their
- * own grid, so the page doesn't jump from a list of rows to cards when the history opens.
- */
+/** The stat tiles and first chart a history page opens with, in the same grid, so nothing jumps. */
 export function HistorySkeleton({ label = "Loading your history" }: { label?: string }) {
 	const since = useHistory((s) => (s.status === "loading" ? s.loadingSince : null));
 	const now = useNow(1_000, since !== null);
-	// A database another program holds, or a busy or sleeping disk: say why the page waits, and
-	// that waiting loses nothing.
+	// Another program may hold the database, or the disk be busy or asleep.
 	const slow = since !== null && now - since >= SLOW_MS;
 	return (
 		<div role="status" aria-label={label}>

@@ -11,12 +11,12 @@ import { Artwork } from "../media/Artwork";
 import { Button } from "../ui/Button";
 import { SkeletonRows } from "../ui/Feedback";
 import { FilterInput } from "../ui/FilterInput";
-import { ROW, ROW_BUTTON } from "./rows";
+import { ROW, ROW_BUTTON } from "./rowStyles";
 
 const FILTER_AFTER = 8;
 const MAX_SHOWN = 200;
 
-/** A playlist to choose: its name is the button's name; who made it and its length, its description. */
+/** Its name is the button's name; who made it and its length are the description. */
 function Choice({ playlist: p, chosen, onChoose }: { playlist: Playlist; chosen: boolean; onChoose: () => void }) {
 	const about = useId();
 	return (
@@ -42,13 +42,11 @@ function Choice({ playlist: p, chosen, onChoose }: { playlist: Playlist; chosen:
 	);
 }
 
-/** The user's playlists, their own and those they follow, to choose one from in a dialog. */
 export function PlaylistPicker({ chosen, onChoose }: { chosen?: string; onChoose: (playlist: Playlist) => void }) {
 	const playlists = useMyPlaylists();
 	const [filter, setFilter] = useState("");
 	const all = useMemo(() => playlists.data ?? [], [playlists.data]);
 	const matching = useMemo(() => all.filter((p) => matchesText(filter, p.name)), [all, filter]);
-	// The list scrolls inside the dialog: its bottom edge fades while more playlists are below it.
 	const scrollRef = useRef<HTMLUListElement>(null);
 	useScrollMore(scrollRef, `${matching.length} ${playlists.isPending}`, "y");
 

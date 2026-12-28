@@ -75,7 +75,7 @@ describe("your most played songs by an artist", () => {
 		useHistory.setState({ owner: "me", status: "ready", dataset: ds });
 		const page = renderWithProviders(<MostPlayedSongs artist="Mara Vale" songs={songs} ds={ds} releases={undefined} />);
 		expect(rowsOf("Your most played songs")).toHaveLength(4);
-		// The releases are still coming: nothing is asked for meanwhile.
+		// The releases are still coming.
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(api.getTrack).not.toHaveBeenCalled();
 		page.unmount();
@@ -96,7 +96,7 @@ describe("your most played songs by an artist", () => {
 		renderWithProviders(<MostPlayedSongs artist="Mara Vale" songs={songs} ds={ds} releases={[]} />);
 		await user.click(screen.getByRole("button", { name: "Play Undertow" }));
 		expect(playUris).toHaveBeenCalledWith([uri("Undertow"), uri("Ember")], "Undertow");
-		// No Spotify link: nothing to play.
+		// It has no Spotify link.
 		expect(screen.queryByRole("button", { name: "Play Local demo" })).toBeNull();
 
 		usePlayer.setState({ state: { isPlaying: true, item: { uri: uri("Undertow") } } as unknown as ReturnType<typeof usePlayer.getState>["state"] });

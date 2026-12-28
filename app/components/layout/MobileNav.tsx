@@ -11,24 +11,22 @@ import { MobilePins } from "./SidebarPins";
 import { useSection } from "./useSection";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
-/** The longest a double tap takes: a second press on More within it is part of the one that opened the sheet. */
+/** A press on More within this of the one that opened the sheet is the same double tap. */
 const DOUBLE_TAP_MS = 500;
-/** How the More sheet and the shade behind it come and go. */
 const SLIDE = "transition duration-280 ease-[cubic-bezier(0.25,0.15,0.3,1)]";
 
-/** Phone tab bar with a "More" sheet for the remaining destinations. */
+/** The phone's tab bar, with a "More" sheet for everything that isn't a tab. */
 export function MobileNav() {
 	const location = useLocation();
-	// The page the sheet was opened on: going anywhere else (a link, Back, a shortcut) closes it.
+	// Going anywhere else (a link, Back, a shortcut) closes the sheet.
 	const [openOn, setOpenOn] = useState<string | null>(null);
 	const open = openOn === location.pathname;
-	// Closed for good, that is: it mustn't open by itself when that page comes back.
+	// For good: it mustn't open by itself when that page comes back.
 	if (openOn !== null && !open) setOpenOn(null);
 	const moreRef = useRef<HTMLButtonElement>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
 	const status = useAuth((s) => s.status);
 	const signIn = useSignIn();
-	// The four tabs chosen in Settings › Layout; More holds the rest, in the sidebar's order.
 	const { order, hidden, tabs: tabPaths } = useNavPrefs();
 	const tabs = tabPaths.flatMap((to) => NAV.filter((n) => n.to === to));
 	const more = arrangeNav(order, hidden).filter((n) => !tabPaths.includes(n.to));
@@ -40,10 +38,7 @@ export function MobileNav() {
 		moreRef.current?.focus();
 	};
 
-	/**
-	 * The second press of a double tap on More: the sheet has slid under the finger by then (or its
-	 * scrim has), and would close, or open whatever is there.
-	 */
+	/** By the second press of a double tap on More, the sheet or its scrim is under the finger. */
 	const openedAt = useRef(0);
 	const ignoreSecondTap = (e: MouseEvent) => {
 		const more = moreRef.current?.getBoundingClientRect();
@@ -54,7 +49,6 @@ export function MobileNav() {
 		e.stopPropagation();
 	};
 
-	// Focus moves into the sheet when it opens, and Esc puts it back on "More".
 	useEffect(() => {
 		if (!open) return;
 		sheetRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
@@ -67,7 +61,6 @@ export function MobileNav() {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [open]);
 
-	// Tab stays inside the open sheet, as in any modal dialog.
 	const trapTab = (e: KeyboardEvent) => {
 		if (e.key !== "Tab" || !sheetRef.current) return;
 		const items = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
@@ -134,8 +127,7 @@ export function MobileNav() {
 							aria-label="More"
 							onKeyDown={trapTab}
 							onClickCapture={ignoreSecondTap}
-							// Never taller than the screen (a phone on its side is 320 px high): the list
-							// scrolls under a header that keeps Close in reach.
+							// Never taller than the screen: a phone on its side is 320 px high.
 							className={cn(
 								"fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col rounded-t-3xl border-t border-line-strong bg-surface pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden starting:translate-y-full leaving:translate-y-full",
 								SLIDE,
@@ -148,7 +140,7 @@ export function MobileNav() {
 									<X aria-hidden className="size-5" />
 								</button>
 							</div>
-							{/* Room above and below the first and last links for their focus rings. */}
+							{/* Padding for the first and last links' focus rings. */}
 							<div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-1">
 								<MobilePins onNavigate={() => setOpenOn(null)} />
 								<ul className="space-y-1">

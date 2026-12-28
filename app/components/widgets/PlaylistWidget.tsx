@@ -13,11 +13,7 @@ import { EmptyState, ErrorState } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import type { WidgetProps } from "./registry";
 
-/**
- * One playlist's first songs, with Play and Shuffle. The copy kept on this device shows at once, and
- * Spotify is asked only whether the playlist changed (its details: one request); a playlist not kept
- * yet is downloaded and kept, as opening it does.
- */
+/** A playlist's first songs. The copy kept on this device shows at once, while Spotify is asked whether it changed. */
 export function PlaylistWidget({ widget, options }: WidgetProps) {
 	const { playlistId, playlistName, rows = 6 } = options;
 	const playlist = usePlaylist(playlistId);
@@ -27,9 +23,8 @@ export function PlaylistWidget({ widget, options }: WidgetProps) {
 	const p = playlist.data;
 	const name = p?.name ?? playlistName ?? "Playlist";
 
-	// Renamed on Spotify since it was chosen: customise mode goes by the name kept with the widget. It
-	// follows Spotify's name alone: following the kept one too, two tabs with different copies of the
-	// playlist would write over each other for ever.
+	// Customise mode goes by the name kept with the widget, so a rename on Spotify is saved. It follows Spotify's name
+	// alone: following the kept one too, two tabs with different copies of the playlist would overwrite each other for ever.
 	const spotifyName = p?.name;
 	useEffect(() => {
 		const kept = useLayout.getState().overview.find((w) => w.id === widget.id)?.options;
@@ -55,7 +50,7 @@ export function PlaylistWidget({ widget, options }: WidgetProps) {
 			</Section>
 		);
 
-	// Every song once loaded; until then those that have arrived (a long playlist's first pages).
+	// A long playlist's first songs show before the rest have come.
 	const shown = (items.data ?? items.progress.rows).slice(0, rows);
 	const gone = [playlist.error, items.error].some((e) => e instanceof SpotifyError && e.status === 404);
 	const failed = items.error ?? playlist.error;
@@ -94,8 +89,7 @@ export function PlaylistWidget({ widget, options }: WidgetProps) {
 				</EmptyState>
 			) : shown.length ? (
 				<>
-					{/* Spotify couldn't say whether it changed: the copy kept on this device is showing (the
-					    playlist's page says why, with Try again). */}
+					{/* Spotify couldn't say whether it changed. The playlist's page says why. */}
 					{playlist.isError ? (
 						<p role="status" className="mb-3 text-sm text-muted">
 							Showing the copy saved on this device, which may be out of date.

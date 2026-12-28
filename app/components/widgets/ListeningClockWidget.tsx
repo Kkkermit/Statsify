@@ -39,8 +39,7 @@ export function ListeningClockWidget({ widget, day }: WidgetProps) {
 						: { columns: ["Hour", "Minutes"], rows: hours.map((ms, h) => [hourLabel(h), Math.round(ms / 60000)]) }
 				}
 			>
-				{/* Without a history the clock comes from recently played: while that loads or fails,
-				    say so rather than "no listening". */}
+				{/* Without a history the clock waits for recently played: "no listening" only once that has come. */}
 				{!history && recent.isPending ? (
 					<div role="status" aria-label="Loading">
 						<Skeleton className="h-[200px] w-full rounded-lg" />

@@ -4,16 +4,12 @@ import { cn } from "../../lib/cn";
 import { pickImage } from "../../lib/images";
 import type { SpotifyImage } from "../../spotify/types";
 
-/** A rounding class of its own, without a variant ("rounded-2xl", not only "md:rounded-2xl"). */
+/** A rounding class without a variant: "rounded-2xl", not only "md:rounded-2xl". */
 const OWN_ROUNDING = /(^|\s)rounded(-\S+)?(?=\s|$)/;
 
-/** Covers shown this session: one that comes back (another page, Back) is there at once, not faded in again. */
+/** Covers shown this session don't fade in again. */
 const shown = new Set<string>();
 
-/**
- * Lazy-loaded cover art sized for the slot it's shown in (see pickImage). Falls back to a
- * themed placeholder if there's no image or it fails to load.
- */
 export function Artwork({
 	images,
 	size,
@@ -23,7 +19,7 @@ export function Artwork({
 	priority,
 }: {
 	images: SpotifyImage[] | undefined;
-	/** Rendered CSS size in px (used to choose 64/300/640 variants). */
+	/** In CSS px: picks the 64, 300 or 640 px variant. */
 	size: number;
 	alt?: string;
 	round?: boolean;
@@ -31,11 +27,11 @@ export function Artwork({
 	priority?: boolean;
 }) {
 	const src = pickImage(images, size);
-	// Remembered per URL: the same slot often shows another picture next (the player bar, a new song).
+	// Per URL: the same slot often shows another picture next.
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(() => src !== undefined && shown.has(src));
-	// A rounding passed in replaces the default one rather than competing with it: cn() doesn't merge
-	// classes, and of two roundings the one the stylesheet lists last would win, whatever was asked.
+	// Instead of the default rounding, not beside it: cn() doesn't merge, and the later rule in the stylesheet
+	// would win.
 	const shape = OWN_ROUNDING.test(className ?? "") ? null : round ? "rounded-full" : size >= 120 ? "rounded-xl" : "rounded-md";
 	if (!src || failedSrc === src) {
 		return (
@@ -61,7 +57,6 @@ export function Artwork({
 	);
 }
 
-/** Animated "now playing" bars. Static when paused or when motion is reduced. */
 export function Equalizer({ playing = true, className }: { playing?: boolean; className?: string }) {
 	return (
 		<span aria-hidden className={cn("inline-flex h-3.5 items-end gap-[2px]", className)}>

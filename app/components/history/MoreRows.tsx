@@ -1,10 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../ui/Button";
 
-/**
- * A long list (its `li`s) a part at a time: a row looks its cover up once it shows. "Show more"
- * goes with the last rows, so focus goes on to the first of the new ones.
- */
+/** A long list (its `li`s) a part at a time, since each row on show looks its cover up. */
 export function MoreRows({
 	count,
 	first,
@@ -15,12 +12,13 @@ export function MoreRows({
 	count: number;
 	first: number;
 	step?: number;
-	/** What the rows are, for screen readers: "Show more songs". */
+	/** For screen readers: "Show more songs". */
 	what: string;
 	children: (shown: number) => ReactNode;
 }) {
 	const [shown, setShown] = useState(first);
 	const box = useRef<HTMLDivElement>(null);
+	/** The first of the rows just added: focus goes there, as "Show more" may go with the last rows. */
 	const added = useRef<number | null>(null);
 	useLayoutEffect(() => {
 		const row = added.current === null ? null : box.current?.querySelectorAll("li")[added.current];

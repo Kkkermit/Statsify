@@ -8,10 +8,7 @@ interface TableData {
 	rows: (string | number)[][];
 }
 
-/**
- * Card wrapper for every chart: title, optional subtitle, and a "Table" toggle so each chart
- * has an accessible, colour-independent twin.
- */
+/** The card of every chart. "Table" shows the same figures as a table, for whoever can't read the chart. */
 export function ChartFrame({
 	title,
 	description,
@@ -28,15 +25,12 @@ export function ChartFrame({
 	const [showTable, setShowTable] = useState(false);
 	return (
 		<section className={cn("card flex min-w-0 flex-col p-5 sm:p-6", className)} aria-label={title}>
-			{/* The Table button sits beside the title alone: beside the description as well, it would
-			    squeeze it into a narrow column on a phone. Its negative margin keeps it from making
-			    the title's line taller. */}
+			{/* Beside the title only: the button would squeeze the description into a narrow column on a phone. */}
 			<div className="mb-5">
 				<div className="flex items-start justify-between gap-3">
 					<h3 className="min-w-0 font-bold break-words text-fg">{title}</h3>
 					{table ? (
-						// A toggle keeps its name: "Table, pressed" means the table is showing. Renaming it
-						// to "Chart" while pressed would tell a screen reader the opposite.
+						// Keeps its name: "Chart, pressed" would tell a screen reader the opposite.
 						<button
 							type="button"
 							aria-pressed={showTable}
@@ -56,7 +50,7 @@ export function ChartFrame({
 	);
 }
 
-/** A chart card on its way: ChartFrame's card, title and description lines, and a plot. */
+/** ChartFrame's card, title and description lines, and a plot. */
 export function ChartFrameSkeleton({ className }: { className?: string }) {
 	return (
 		<div aria-hidden className={cn("card flex min-w-0 flex-col p-5 sm:p-6", className)}>
@@ -103,10 +97,7 @@ function DataTable({ table, caption }: { table: TableData; caption: string }) {
 	);
 }
 
-/**
- * Tooltip: the value leads (strong), the label follows. Text uses text tokens only. Drawn for the
- * eye only; the chart reads the same out through its `ChartStatus`.
- */
+/** For the eye only: `ChartStatus` reads the same out. */
 export function ChartTooltip({ x, y, label, value, align = "center" }: { x: number | string; y: number; label: ReactNode; value: ReactNode; align?: "center" | "left" | "right" }) {
 	return (
 		<div
@@ -125,9 +116,8 @@ export function ChartTooltip({ x, y, label, value, align = "center" }: { x: numb
 }
 
 /**
- * What the arrow keys (or the pointer) have picked in a chart, for screen readers. Always in the
- * page, outside the chart's image, so each change is read out: a live region that appears with
- * its first text, or sits inside an image, is often never announced.
+ * What the arrow keys or the pointer have picked, for screen readers. Always in the page and outside the chart's
+ * image: a live region that appears with its first text, or sits in an image, is often never announced.
  */
 export function ChartStatus({ children }: { children: ReactNode }) {
 	return (

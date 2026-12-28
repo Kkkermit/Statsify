@@ -1,4 +1,4 @@
-/** Songs known from a Spotify export (a name, an artist, maybe a link) as rows, with their covers. */
+/** Songs known from a Spotify export: a name, an artist, maybe a link. */
 import { Play } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SavedSong } from "../../accountData/types";
@@ -6,7 +6,7 @@ import { trackIdOf, useArt } from "../../media/art";
 import { usePlayer } from "../../player/store";
 import { Artwork } from "../media/Artwork";
 
-/** The cover of a song known by its link, or the photo of an artist by theirs (or by name, once met). */
+/** The cover of a song, or with `artist` that artist's photo. */
 export function LinkArt({ uri, artist }: { uri: string | null; artist?: string }) {
 	const images = useArt(artist === undefined ? { kind: "track", uri } : { kind: "artist", name: artist, uri });
 	const round = artist !== undefined;
@@ -17,7 +17,7 @@ export interface SongRow {
 	key: string;
 	song: SavedSong;
 	meta: ReactNode;
-	/** Opens the song's stats. Without it a press plays the song, and the ones after it. */
+	/** Without it, a press plays the song and those after it. */
 	onSelect?: () => void;
 }
 
@@ -41,7 +41,7 @@ export function SongRows({ rows, label }: { rows: SongRow[]; label: string }) {
 						<span className="relative shrink-0">
 							<LinkArt uri={song.uri} />
 							{playable ? (
-								// Always there on touch, which has no hover: small, in the corner, so the cover can be seen.
+								// Touch has no hover: always shown there, small and in the corner, so the cover can be seen.
 								<span
 									aria-hidden
 									className="absolute inset-0 grid place-items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:place-items-end [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100"

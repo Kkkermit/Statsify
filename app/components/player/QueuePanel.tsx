@@ -3,10 +3,7 @@ import { hideQueuePanel, moveQueue } from "../../player/queueView";
 import { IconButton } from "../ui/Button";
 import { QueueContents } from "./QueueContents";
 
-/**
- * The queue docked on the right of the page (AppShell has its place there). The player bar, always in
- * reach under it, has the controls.
- */
+/** What AppShell puts in its place on the right of the page. The player bar has the controls. */
 export function QueuePanel() {
 	return (
 		<>
@@ -19,7 +16,7 @@ export function QueuePanel() {
 					<X aria-hidden className="size-4" />
 				</IconButton>
 			</div>
-			{/* `relative`: the rows' screen reader text is cut off here with them, or it makes the app taller than the window. */}
+			{/* `relative` cuts off the rows' screen reader text with them, or it would make the app taller than the window. */}
 			<div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
 				<QueueContents />
 			</div>

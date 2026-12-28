@@ -56,7 +56,7 @@ export default function Releases() {
 	const fresh = since === undefined ? 0 : shown.filter((r) => r.foundAt > since).length;
 	const account = view.account;
 
-	// A check someone asked for says how it went when it's done.
+	// Only a check someone asked for says how it went.
 	const asked = useRef(false);
 	const checking = view.progress !== null;
 	const cutShort = Boolean(view.resumeAt || view.cappedUntil || view.stopped || view.error);
@@ -170,7 +170,7 @@ export default function Releases() {
 							size="sm"
 							icon={<RefreshCw aria-hidden className="size-4" />}
 							disabled={!account}
-							// Not `disabled` while checking: that would throw keyboard focus off the button.
+							// Not `disabled` while checking, which would take focus off the button.
 							aria-disabled={checking || undefined}
 							className="aria-disabled:cursor-wait aria-disabled:opacity-50"
 							onClick={() => {

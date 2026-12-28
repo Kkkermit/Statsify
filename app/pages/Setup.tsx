@@ -27,10 +27,8 @@ function CopyField({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * First-run setup: each user creates their own (free) Spotify developer app and pastes the
- * Client ID. Nothing secret is involved; the ID is stored only on this device. It is also where a
- * wrong Client ID gets fixed: signed-out people can't reach Settings, so the landing page, the
- * sign-in wait and sign-in errors all link here, with the saved ID filled in.
+ * Where each user pastes the Client ID of a Spotify app of their own, kept only on this device, and where a wrong one
+ * gets fixed: signed-out people can't reach Settings.
  */
 export default function Setup() {
 	useDocumentTitle("Set up Spotify access");
@@ -47,11 +45,11 @@ export default function Setup() {
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	useArrivalFocus(headingRef);
 	const buildId = envClientId();
-	// Empty is fine when the build has a Client ID of its own: sign-in falls back to it.
+	// Empty is fine when the build has a Client ID of its own.
 	const valid = isValidClientId(value) || (!value.trim() && Boolean(buildId));
 	const redirectUri = IS_DESKTOP ? DESKTOP_REDIRECT_URI : webRedirectUri();
 
-	/** Ready to type over: a wrong ID is usually replaced with a fresh paste. */
+	/** Selected, since a wrong ID is usually replaced with a fresh paste. */
 	const editField = () => {
 		fieldRef.current?.focus();
 		fieldRef.current?.select();
@@ -68,15 +66,11 @@ export default function Setup() {
 			.then(() => navigate("/", { replace: true }))
 			.catch(() => undefined);
 
-	/**
-	 * Sign in with the ID in the field, saved first. "Try again" does the same: back from Spotify's
-	 * INVALID_CLIENT, people paste the right ID and press either button.
-	 */
+	/** Also for "Try again": back from Spotify's INVALID_CLIENT, people paste the right ID and press either button. */
 	const saveAndSignIn = () => {
 		setTouched(true);
 		if (!valid) {
-			// Back to the field, which screen readers then read as invalid with the message below it. On a
-			// laptop that message sits just past the window's edge.
+			// Screen readers read the field as invalid with the message below it, which sits just past a laptop's window.
 			fieldRef.current?.focus();
 			helpRef.current?.scrollIntoView({ block: "nearest" });
 			return;
@@ -180,15 +174,13 @@ export default function Setup() {
 							<label htmlFor="client-id" className="font-bold">
 								Client ID
 							</label>
-							{/* Signed in, the session needs this ID to stay valid: it changes in Settings instead. */}
+							{/* A signed-in session needs this ID to stay valid: it changes in Settings instead. */}
 							{saved && status !== "signed-in" && !signingIn ? (
-								// Its text lines up with the field's right edge, as the label does on the left.
 								<Button variant="ghost" size="sm" className="-mr-4" onClick={clear}>
 									Clear saved ID
 								</Button>
 							) : null}
 						</div>
-						{/* The message sits right under the field, above the button when they stack on a phone. */}
 						<div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
 							<div className="min-w-0 flex-1">
 								<div className="relative">
@@ -216,7 +208,7 @@ export default function Setup() {
 											: "Stored only on this device. You can change it here, or in Settings once you're signed in."}
 								</p>
 							</div>
-							{/* As tall as the field beside it: `!` because cn() doesn't merge, and size's own height would win. */}
+							{/* `!`: cn() doesn't merge classes, and the size's own height would win. */}
 							<Button type="submit" size="lg" className="!h-12" disabled={signingIn}>
 								Save and sign in
 							</Button>

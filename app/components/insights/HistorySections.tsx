@@ -65,14 +65,14 @@ export function SummarySection({ s }: { s: H.Summary }) {
 	);
 }
 
-/** Two decimals: with little listening the steps are quarters, and "0.3, 0.5, 0.8" aren't even ones. */
+/** With little listening the steps are quarters: rounded to one decimal, "0.3, 0.5, 0.8" would look uneven. */
 const axisHours = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
 export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: number }) {
 	const calendar = data.calendar;
 	return (
 		<section aria-labelledby="charts-heading" className="mt-8 grid gap-6">
-			{/* The charts' own headings are h3; this keeps the outline from jumping from the page's h1. */}
+			{/* Without it the headings would jump from the page's h1 to the charts' h3. */}
 			<h2 id="charts-heading" className="sr-only">
 				Listening patterns
 			</h2>
@@ -89,7 +89,6 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 					points={data.series.map((p) => ({ t: p.t, v: p.ms / 3_600_000 }))}
 					formatX={BUCKET_LABEL[data.bucket]}
 					formatTick={BUCKET_TICK[data.bucket]}
-					// As everywhere else: "3 h 51 min", not "3.9 h", and "2 min", not "0.0 h".
 					formatValue={(v) => formatListening(v * 3_600_000)}
 					formatAxis={(v) => (v === 0 ? "0" : `${axisHours.format(v)} h`)}
 				/>
@@ -139,9 +138,10 @@ export function TopListsSection({
 }: {
 	data: HistoryInsightsData;
 	periodLabel: string;
-	/** What the switch shows; `shownBy` is what the lists are ranked by (it follows a moment later). */
+	/** What the switch shows. */
 	rankBy: H.RankBy;
 	onRankBy: (by: H.RankBy) => void;
+	/** What the lists are ranked by: `rankBy`, a moment later. */
 	shownBy: H.RankBy;
 	open: OpenEntity;
 }) {
@@ -197,7 +197,7 @@ export function TopListsSection({
 				</ChartFrame>
 				<ChartFrame
 					title="Top albums"
-					// Two columns leave it alone on its row: there it takes the whole row, not half.
+					// Alone on its row where there are two columns.
 					className="@2xl:col-span-2 @6xl:col-span-1"
 					table={{
 						columns: ["Album", "Minutes", "Plays"],
@@ -215,7 +215,7 @@ export function TopListsSection({
 	);
 }
 
-/** `art`: a cover, in the icon's place. */
+/** `art`: a cover, in place of the icon. */
 function RecordCard({ icon, art, label, value, sub, lead }: { icon: ReactNode; art?: ReactNode; label: string; value: string; sub: string; lead?: Lead | null }) {
 	return (
 		<div className="card card-interactive relative p-5">
@@ -386,7 +386,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 	);
 }
 
-/** Months the discovery chart has room for; longer periods show their latest. */
+/** What the chart has room for: longer periods show their latest. */
 const DISCOVERY_MONTHS = 24;
 
 export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "discovery"> }) {
@@ -406,7 +406,6 @@ export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "di
 					]),
 				}}
 			>
-				{/* Quiet months are in the points as zeros: a chart of nothing but those has nothing to show. */}
 				{points.some((d) => d.newArtists > 0) ? (
 					<ColumnChart
 						label="New artists per month"
@@ -414,7 +413,7 @@ export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "di
 						labelEvery={Math.max(1, Math.ceil(points.length / 8))}
 						columns={points.map((d) => ({
 							key: String(d.t),
-							// With the year, like other month axes: the chart spans years, and "Nov" twice is ambiguous.
+							// With the year: "Nov" could come twice.
 							label: monthTick(d.t),
 							value: d.newArtists,
 							tooltip: formatDate(d.t, { month: "long", year: "numeric" }),
@@ -446,7 +445,7 @@ function TrackLines({ rows, empty }: { rows: TrackLine[]; empty: string }) {
 					<button type="button" onClick={r.onSelect} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2">
 						<EntityArt row={r.art} />
 						<span className="min-w-0 flex-1">
-							{/* Two lines rather than an ellipsis: a phone leaves a name little room beside the figures. */}
+							{/* Wraps: beside the figures a phone leaves a name little room. */}
 							<span className="line-clamp-2 text-sm font-semibold break-words">{r.title}</span>
 							<span className="block truncate text-xs text-muted">{r.sub}</span>
 						</span>
@@ -488,7 +487,7 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 							key: `${t.index}`,
 							title: t.name,
 							sub: t.artist,
-							// Two short lines beside the song's two, so a phone keeps room for its name.
+							// On two lines, so a phone keeps room for the song's name.
 							meta: (
 								<>
 									<span className="block">{pluralize(t.plays, "play")}</span>
@@ -496,7 +495,7 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 								</>
 							),
 							art: trackArt(ds, t),
-							// Picked from your whole history, not this period, so they open on all-time figures.
+							// Picked from the whole history, so it opens without the period.
 							onSelect: () => openEntity({ ref: { kind: "track", track: t.index } }),
 						}))}
 						empty="No forgotten favourites. You're loyal!"
