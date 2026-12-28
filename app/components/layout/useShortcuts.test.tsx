@@ -20,7 +20,7 @@ vi.mock("../../lib/platform", async (importOriginal) => ({
 }));
 
 function Shell() {
-	useShortcuts(() => undefined);
+	useShortcuts();
 	return (
 		<>
 			<a href="/top">Top</a>
@@ -50,10 +50,11 @@ describe("Space", () => {
 	});
 	afterEach(() => togglePlay.mockClear());
 
-	it("does nothing under an open menu, which it would act behind", () => {
+	it("does nothing from an open menu, which it would act behind", () => {
 		const menu = document.body.appendChild(document.createElement("div"));
 		menu.setAttribute("role", "menu");
-		fireEvent.keyDown(document.body, { key: " " });
+		fireEvent.keyDown(menu.appendChild(document.createElement("button")), { key: "q" });
+		fireEvent.keyDown(menu, { key: " " });
 		menu.remove();
 		expect(togglePlay).not.toHaveBeenCalled();
 	});

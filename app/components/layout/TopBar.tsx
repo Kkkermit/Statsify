@@ -11,8 +11,9 @@ import { MOD_KEY, useKeyShortcuts } from "../ui/tips";
 import { IS_DESKTOP } from "../../lib/platform";
 import { toggleWindowFullscreen, useFullscreen, WINDOW_FULLSCREEN_KEYS } from "../../visuals/fullscreen";
 import { Menu } from "../ui/Menu";
+import { openShortcuts } from "./shortcutsStore";
 
-export function TopBar({ onShortcuts }: { onShortcuts: () => void }) {
+export function TopBar() {
 	const fullscreen = useFullscreen((f) => f.windowFullscreen);
 	const navigate = useNavigate();
 	const location = useLocation();
@@ -76,7 +77,7 @@ export function TopBar({ onShortcuts }: { onShortcuts: () => void }) {
 					>
 						{fullscreen ? <Shrink aria-hidden className="size-4" /> : <Expand aria-hidden className="size-4" />}
 					</IconButton>
-					<IconButton label="Keyboard shortcuts" size="sm" onClick={onShortcuts} aria-keyshortcuts={keys("?")} className="max-sm:hidden">
+					<IconButton label="Keyboard shortcuts" size="sm" onClick={openShortcuts} aria-keyshortcuts={keys("?")} className="max-sm:hidden">
 						<Keyboard aria-hidden className="size-4" />
 					</IconButton>
 					{status === "demo" ? (

@@ -138,7 +138,7 @@ test("Overview's sections sit the same distance below what comes before them", a
 	await page.goto("/");
 	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("row").first()).toBeVisible();
 	const gaps = await page
-		.locator("#main > div")
+		.locator("#main > div > div")
 		.first()
 		.evaluate((pageEl) =>
 			["top-tracks", "top-artists", "listening-clock"].map((id) => {
