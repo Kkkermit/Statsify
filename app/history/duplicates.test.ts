@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "../spotify/demo/data";
 import type { RecentPlay, Track } from "../spotify/types";
-import { DatasetBuilder, emptyDataset, FLAG, type Dataset } from "./dataset";
+import { emptyDataset, FLAG, type Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 import { ingestRecords } from "./parse";
 import { mergeRecentPlays } from "./sync";
 

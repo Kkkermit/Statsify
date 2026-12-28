@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DatasetBuilder, emptyDataset, FLAG, UNKNOWN_ALBUM } from "../history/dataset";
+import { emptyDataset, FLAG, UNKNOWN_ALBUM } from "../history/dataset";
+import { DatasetBuilder } from "../history/datasetBuilder";
 import { formatAgo } from "../lib/format";
 import { clampScale, sanitizeSettings } from "../settings/store";
 import { localDay } from "./calendar";

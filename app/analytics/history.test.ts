@@ -3,8 +3,9 @@
  * obvious implementation (`reference`, below), in several time zones.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DatasetBuilder, emptyDataset, FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
-import { datasetOf, type TestPlay } from "../history/testDataset";
+import { emptyDataset, FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
+import { DatasetBuilder } from "../history/datasetBuilder";
+import { datasetOf, type TestPlay } from "../history/dataset.testdata";
 import { mulberry32 } from "../spotify/demo/data";
 import { autoBucket, dayStart, localDay, type Bucket } from "./calendar";
 import { entityDetail, entityRows, findEntity, sortEntities, type EntityKind } from "./entities";

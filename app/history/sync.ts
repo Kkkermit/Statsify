@@ -7,7 +7,8 @@ import { getRecentlyPlayed } from "../spotify/endpoints";
 import { showRecentlyPlayed } from "../spotify/queries";
 import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
-import { DatasetBuilder, FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
+import { FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 import { historySession, mutate, StaleSessionError } from "./store";
 
 export function mergeRecentPlays(base: Dataset, plays: RecentPlay[]): { dataset: Dataset; added: number } {

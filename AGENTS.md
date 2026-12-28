@@ -370,10 +370,11 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   up, a read-only file is reopened once it is writable again, and the log is cut back to 16 MB
   after checkpoints (`journal_size_limit`). Erasing compacts the file and empties the
   write-ahead log, and quitting closes the database, which folds the log into the file.
-- **Import** (`history/parse.ts`, `history/import.worker.ts`): Spotify's Extended streaming history,
+- **Import** (`history/import.worker.ts`, `zip.ts`, `parse.ts`): Spotify's Extended streaming history,
   Account data and video history, from JSON or zip, parsed in a Web Worker one zip entry at a time
   with size caps (zip-bomb safe) and count caps (a zip's directory can claim billions of entries;
-  `LIMITS` in `parse.ts`), type-checked field by field, de-duplicated against existing plays (an
+  `importLimits.ts`), type-checked field by field, de-duplicated against existing plays
+  (`datasetBuilder.ts`; an
   exported play replaces the recorded one, and an extended-history play the same play from Account
   data, whichever was imported first; one import reads extended files first). A song is found by
   name and artist, and by its Spotify link too: an export gives a compilation's songs the album's

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { downloadCsv, toCsv } from "./csv";
-import { DatasetBuilder, emptyDataset } from "./dataset";
+import { emptyDataset } from "./dataset";
+import { DatasetBuilder } from "./datasetBuilder";
 import { ingestRecords } from "./parse";
 
 const NAMES = ['Comma, then "quotes"', "Line\nbreak", '=HYPERLINK("http://x","y")', "-Minus", "Beyoncé", "🔥 米津玄師"];

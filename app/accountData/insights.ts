@@ -1,5 +1,4 @@
 /** What the kept parts of an export say, on their own and next to the listening history. */
-import { DAY } from "../analytics/calendar";
 import { FLAG, hasImportedHistory, rangeIndices, songKey, type Dataset } from "../history/dataset";
 import { formatDate } from "../lib/format";
 import { foldText } from "../lib/search";
@@ -25,6 +24,7 @@ interface Coverage {
 	full: boolean;
 }
 
+const DAY = 86_400_000;
 /** An export of the whole history can take this long to arrive: one that ends no earlier is up to date. */
 const RECENT = 31 * DAY;
 
