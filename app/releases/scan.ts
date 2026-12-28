@@ -190,7 +190,7 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 	/** Wait for the next request's turn, and count it. */
 	const turn = async () => {
 		for (;;) {
-			stop();
+			if (signal.aborted) throw aborted(signal);
 			if (!env.isVisible()) {
 				await env.whenVisible(signal);
 				continue;
