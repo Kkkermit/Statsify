@@ -89,6 +89,8 @@ export function SaveStatus() {
 			<Button
 				variant="ghost"
 				size="sm"
+				// Its text lines up with the rest when it wraps under it on a phone.
+				className="-ml-4"
 				icon={<RefreshCw aria-hidden className="size-4" />}
 				disabled={sync.syncing}
 				onClick={() => void saveNow()}
