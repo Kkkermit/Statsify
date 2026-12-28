@@ -198,7 +198,7 @@ export function TopListsSection({
 				<ChartFrame
 					title="Top albums"
 					// Two columns leave it alone on its row: there it takes the whole row, not half.
-					className="lg:col-span-2 @6xl:col-span-1"
+					className="@2xl:col-span-2 @6xl:col-span-1"
 					table={{
 						columns: ["Album", "Minutes", "Plays"],
 						rows: data.albums.map((a) => [`${a.name} (${a.artist})`, Math.round(a.ms / 60000), a.streams]),

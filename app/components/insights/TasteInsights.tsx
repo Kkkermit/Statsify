@@ -62,6 +62,9 @@ function ShiftCard({
 	);
 }
 
+/** Three cards of songs: side by side only where each has as much room for its titles as on a phone. */
+const SONG_CARDS = "grid grid-cols-1 gap-6 @4xl:grid-cols-3";
+
 /** The Taste profile tab of Insights, from Spotify's own top lists (no history needed). */
 export function TasteInsights() {
 	const short = useTopTracks("short_term");
@@ -97,7 +100,7 @@ export function TasteInsights() {
 		return <ErrorState error={failed.error} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />;
 	if (!shift || !artistShift) {
 		return (
-			<div role="status" aria-label="Loading" className="grid grid-cols-1 gap-6 @2xl:grid-cols-3">
+			<div role="status" aria-label="Loading" className={SONG_CARDS}>
 				{Array.from({ length: 3 }, (_, i) => (
 					<ChartFrameSkeleton key={i} />
 				))}
@@ -120,7 +123,7 @@ export function TasteInsights() {
 				title="How your taste is shifting"
 				description="Comparing your last 4 weeks, 6 months and year"
 			>
-				<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-3">
+				<div className={SONG_CARDS}>
 					<ShiftCard
 						icon={<TrendingUp />}
 						title="On the rise"
