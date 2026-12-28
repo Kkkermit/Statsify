@@ -32,6 +32,16 @@ export function PreviewDock() {
 		if (audioRef.current) audioRef.current.volume = volume;
 	}, [volume, track]);
 
+	// However it closes, focus inside it goes back to the page: left on nothing, Page Down and the
+	// arrow keys would scroll nothing. As the store changes, before the dock on its way out is inert.
+	useEffect(
+		() =>
+			usePreview.subscribe((s) => {
+				if (!s.track && document.activeElement?.closest("[data-preview]")) document.getElementById("main")?.focus({ preventScroll: true });
+			}),
+		[],
+	);
+
 	// Before it's painted: Esc pressed as the dock appears would otherwise do nothing.
 	useLayoutEffect(() => {
 		if (!track) return;
@@ -49,6 +59,11 @@ export function PreviewDock() {
 				// or a double-click on Close would play the song in the list behind it.
 				<div
 					key={track.id}
+					data-preview
+					// A press the box itself takes leaves focus where closing the dock put it.
+					onMouseDown={(e) => {
+						if (e.target === e.currentTarget) e.preventDefault();
+					}}
 					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-50 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
 				>
 					<m.aside

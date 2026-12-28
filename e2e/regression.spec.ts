@@ -402,9 +402,22 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	await expect(close).toHaveCount(0);
 	await expect(page.getByRole("menu")).toHaveCount(0);
 	await expect(player).toContainText("Cherry Cola");
+	await expect(page.getByRole("main")).toBeFocused();
 	// On More, the second press lands on the sheet's scrim, or on the sheet sliding up under the finger.
 	await page.getByRole("button", { name: "More", exact: true }).dblclick();
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+});
+
+test("closing a toast over the full-screen player leaves the keyboard in the player", async ({ page }) => {
+	await mockSpotify(page, { fail: { "/me/player/next": 500 } });
+	await page.goto("/now-playing");
+	await expect(page.getByRole("region", { name: "Player" })).toContainText("Track 1");
+	await page.locator("body").press("f");
+	const player = page.getByRole("dialog", { name: "Full-screen player" });
+	await expect(player).toBeVisible();
+	await page.keyboard.press("Shift+ArrowRight");
+	await page.getByRole("button", { name: "Dismiss notification" }).click();
+	await expect(player).toBeFocused();
 });
 
 test("Alt + arrow on a playlist inside a pinned folder doesn't move the folder", async ({ page }) => {
