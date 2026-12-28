@@ -73,7 +73,7 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 		<div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
 			<ChartFrame
 				title="Genres, all time"
-				description={`By listening time of your ${genres.artists} most-played artists. Spotify tags artists, not songs, and an artist can have several genres.`}
+				description={`By listening time of your ${genres.artists === 1 ? "most-played artist" : `${genres.artists} most-played artists`}. Spotify tags artists, not songs, and an artist can have several genres.`}
 				table={genres.genres.length ? { columns: ["Genre", "Minutes", "Artists", "Share"], rows: genres.genres.map((g) => [g.name, Math.round(g.ms / 60_000), g.artists, formatPercent(g.share)]) } : undefined}
 			>
 				{genres.genres.length ? (
