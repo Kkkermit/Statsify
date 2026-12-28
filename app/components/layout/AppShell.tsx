@@ -197,7 +197,10 @@ function QueueBeside() {
 			aria-label="Queue"
 			// Esc closes it from inside; a menu or dialog open from it (drawn elsewhere on the page) has its own Esc.
 			onKeyDown={(e) => {
-				if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) hideQueuePanel();
+				if (e.key !== "Escape" || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+				// One thing a press: not an open preview or a toast too.
+				e.preventDefault();
+				hideQueuePanel();
 			}}
 			className="chrome relative flex w-80 shrink-0 animate-fade-in flex-col border-l border-line"
 		>

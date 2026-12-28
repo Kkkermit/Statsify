@@ -45,7 +45,10 @@ export default function Import() {
 	// failed import looks like nothing happened.
 	const outcome = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		if (error || results) outcome.current?.scrollIntoView({ block: "nearest" });
+		if (!error && !results) return;
+		outcome.current?.scrollIntoView({ block: "nearest" });
+		// "Choose files" makes way while an import runs, and leaves the keyboard nowhere.
+		if (document.activeElement === document.body) outcome.current?.focus({ preventScroll: true });
 	}, [error, results]);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -101,7 +104,7 @@ export default function Import() {
 							<div role="status" aria-live="polite" className="w-full max-w-sm">
 								<p className="font-bold">{job.phase === "saving" ? "Saving your history…" : "Reading your history…"}</p>
 								<p className="mt-1 truncate text-sm text-muted">
-									{job.phase === "saving" ? "Every file has been read." : progress ? `${progress.file} (${progress.index + 1} of ${progress.count}) · ${pluralize(progress.plays, "play")} so far` : "Preparing…"}
+									{job.phase === "saving" ? "Every file has been read." : progress ? `File ${progress.index + 1} of ${progress.count} · ${pluralize(progress.plays, "play")} so far` : "Preparing…"}
 								</p>
 								<div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3">
 									<div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress ? ((progress.index + 1) / progress.count) * 100 : 5}%` }} />
@@ -114,7 +117,11 @@ export default function Import() {
 						) : (
 							<>
 								<div>
-									<p className="text-lg font-bold">Drop your Spotify data here</p>
+									<p className="text-lg font-bold">
+										<span className="pointer-coarse:hidden">Drop your Spotify data here</span>
+										{/* Nothing can be dropped from a touch screen. */}
+										<span className="hidden pointer-coarse:inline">Add your Spotify data</span>
+									</p>
 									<p className="mt-1 text-sm text-muted">The .zip from Spotify, or the StreamingHistory / Streaming_History_Audio .json files</p>
 								</div>
 								<Button
@@ -125,6 +132,18 @@ export default function Import() {
 								>
 									Choose files
 								</Button>
+								{/* The steps are beside this where there's room, else under it, past the saved history. */}
+								<button
+									type="button"
+									className="min-h-6 text-sm font-semibold text-muted underline underline-offset-2 hover:text-fg @4xl:hidden"
+									onClick={() => {
+										const steps = document.getElementById("how-heading")?.closest("section");
+										steps?.querySelector("button")?.focus({ preventScroll: true });
+										steps?.scrollIntoView();
+									}}
+								>
+									Don't have it yet? How to get it
+								</button>
 								{/* A history is kept per account: until Spotify says which one this is, say why the
 								    button waits instead of leaving it dimmed without a word. */}
 								{owner ? null : me.isError && !me.isFetching ? (
@@ -166,16 +185,22 @@ export default function Import() {
 					</div>
 
 					{error ? (
-						<div ref={outcome} role="alert">
+						<div ref={outcome} role="alert" tabIndex={-1} className="outline-none">
 							<Notice tone="warning">{error}</Notice>
 						</div>
 					) : null}
 
 					{results ? (
-						<div ref={outcome} className="card p-5 sm:p-6">
-							<h2 className="flex items-center gap-2 font-bold">
-								<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
-							</h2>
+						<section ref={outcome} aria-labelledby="import-complete" tabIndex={-1} className="card p-5 outline-none sm:p-6">
+							{/* What to do next is up here: years of history are many files, and a long table. */}
+							<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+								<h2 id="import-complete" className="flex items-center gap-2 font-bold">
+									<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
+								</h2>
+								<ButtonLink to="/insights" size="sm">
+									See your insights
+								</ButtonLink>
+							</div>
 							<div className="mt-4 overflow-x-auto">
 								<table className="w-full text-left text-sm">
 									<caption className="sr-only">What was imported from each file</caption>
@@ -205,10 +230,7 @@ export default function Import() {
 									</tbody>
 								</table>
 							</div>
-							<div className="mt-5 flex flex-wrap gap-2">
-								<ButtonLink to="/insights">See your insights</ButtonLink>
-							</div>
-						</div>
+						</section>
 					) : null}
 
 					{dataset && hasListening(dataset) ? (
@@ -284,7 +306,7 @@ export default function Import() {
 							},
 							{ t: "Request “Extended streaming history”", b: <>Recommended: every play since you joined, with skips, devices and countries. Takes up to 30 days. “Account data” (last year) arrives within about 5 days.</> },
 							{ t: "Confirm the email from Spotify", b: <>Spotify emails you a link when your data is ready.</> },
-							{ t: "Download the .zip and drop it here", b: <>You can import both exports; duplicates are removed automatically.</> },
+							{ t: "Download the .zip and add it here", b: <>You can import both exports; duplicates are removed automatically.</> },
 						].map((s, i) => (
 							<li key={s.t} className="card flex gap-4 p-5">
 								<span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-ink">{i + 1}</span>
