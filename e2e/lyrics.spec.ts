@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { box, holdAnswers, noSeriousA11y, playerBar, seedDemo, sidewaysScroll, trackErrors, visit } from "./helpers";
+import { box, delayAnswers, holdAnswers, noSeriousA11y, openPage, playerBar, seedDemo, sidewaysScroll, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { contrastBehind } from "./pixels";
 
@@ -402,6 +402,25 @@ test.describe("lyrics", () => {
 		await expect(page).toHaveURL(/\/lyrics$/);
 		await page.locator("body").press("l");
 		await expect(page).toHaveURL(/\/$/);
+	});
+
+	test("a double-click on the lyrics button opens lyrics, and closes them back to the page they were opened from", async ({ page }) => {
+		await mockSpotify(page, { lyrics: "line" });
+		await page.goto("/library");
+		await openPage(page, "Insights");
+		await expect(page).toHaveURL(/\/insights$/);
+		// A slow connection: the page before stays on show while the first click's page downloads.
+		await delayAnswers(page, /\/assets\/Lyrics-/, 400);
+		const button = playerBar(page).getByRole("button", { name: "Lyrics" }).last();
+		await button.dblclick();
+		await expect(button).toHaveAttribute("aria-pressed", "true");
+		await page.keyboard.press("l");
+		await expect(page).toHaveURL(/\/insights$/);
+		await page.keyboard.press("l");
+		await expect(button).toHaveAttribute("aria-pressed", "true");
+		await button.dblclick();
+		await expect(button).toHaveAttribute("aria-pressed", "false");
+		await expect(page).toHaveURL(/\/insights$/);
 	});
 
 	test("the page's background reaches the player bar, and the page itself doesn't scroll [all sizes]", async ({ page }) => {
