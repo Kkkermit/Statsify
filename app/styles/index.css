@@ -337,6 +337,8 @@
 		@apply font-sans text-fg antialiased;
 		min-height: 100dvh;
 		overscroll-behavior: none;
+		/* Not `start`: a right-to-left name stays by its cover (see `.truncate`). */
+		text-align: left;
 	}
 
 	::selection {
@@ -376,6 +378,11 @@
 	/* Titles are often names from Spotify, and one long word (a URL) would run off a phone's screen. */
 	[data-page-heading] {
 		overflow-wrap: anywhere;
+	}
+
+	/* Each line follows its own text's direction, so an Arabic or Hebrew name is cut at its end, not its start. */
+	.truncate {
+		unicode-bidi: plaintext;
 	}
 
 	* {

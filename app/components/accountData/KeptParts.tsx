@@ -123,14 +123,7 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 							size="sm"
 							className="-ml-4 shrink-0 self-start @3xs:-mr-4 @3xs:ml-0 @3xs:self-center"
 							aria-label={`Remove ${PART_TEXT[id].name}`}
-							// The row after it comes up under the pointer, and takes the focus: the rest of a double-click,
-							// or of a key held down, isn't for that one.
-							onClick={(e) => {
-								if (e.detail <= 1) void remove(id);
-							}}
-							onKeyDown={(e) => {
-								if (e.repeat && e.key === "Enter") e.preventDefault();
-							}}
+							onClick={() => void remove(id)}
 						>
 							Remove
 						</Button>

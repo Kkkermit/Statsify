@@ -1,6 +1,8 @@
-import { act, fireEvent, render, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { lazy, useState, type ComponentType } from "react";
+import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useDailyNow, useNow, useScrollKeys } from "./hooks";
+import { useClosesOnMove, useDailyNow, useNow, useScrollKeys } from "./hooks";
 
 function setVisibility(state: "visible" | "hidden") {
 	Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
@@ -82,4 +84,35 @@ it("the keys that scroll go to the page with nothing focused, unless a modal she
 	rerender(<main id="main" tabIndex={-1} />);
 	fireEvent.keyDown(document.body, { key: "PageDown" });
 	expect(document.getElementById("main")).toHaveFocus();
+});
+
+it("a dialog closes when the app moves on, but not for a page that was already on its way", async () => {
+	vi.useRealTimers();
+	let arrive = (_page: { default: ComponentType }) => {};
+	const Slow = lazy(() => new Promise<{ default: ComponentType }>((resolve) => (arrive = resolve)));
+	function App() {
+		const [open, setOpen] = useState(false);
+		useClosesOnMove(open, () => setOpen(false));
+		return (
+			<>
+				<Link to="/slow">Slow</Link>
+				<Link to="/">Home</Link>
+				<button onClick={() => setOpen(true)}>Open</button>
+				{open ? <div role="dialog" /> : null}
+				<Routes>
+					<Route path="/" element={<h1>Home page</h1>} />
+					<Route path="/slow" element={<Slow />} />
+				</Routes>
+			</>
+		);
+	}
+	render(<App />, { wrapper: BrowserRouter });
+	fireEvent.click(screen.getByText("Slow"));
+	fireEvent.click(screen.getByText("Open"));
+	expect(screen.getByText("Home page")).toBeInTheDocument();
+	await act(async () => arrive({ default: () => <h1>Slow page</h1> }));
+	expect(screen.getByText("Slow page")).toBeInTheDocument();
+	expect(screen.getByRole("dialog")).toBeInTheDocument();
+	fireEvent.click(screen.getByText("Home"));
+	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

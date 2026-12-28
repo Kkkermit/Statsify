@@ -250,7 +250,7 @@ test.describe("keyboard", () => {
 			await page.keyboard.press("Enter");
 			await page.getByRole("menuitem", { name: "Add to folder…" }).press("Enter");
 			await expect(dialog).toBeVisible();
-			if (close === "Enter") await dialog.getByRole("button", { name: "Close" }).focus();
+			if (close === "Enter") await page.keyboard.press("Shift+Tab");
 			await page.keyboard.press(close);
 			await expect(dialog).toBeHidden();
 			await expect(more).toBeFocused();

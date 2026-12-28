@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import type { PlayRow } from "./fake-history";
-import { enterDemo, jsonFile, openPage, settled, trackErrors } from "./helpers";
+import { enterDemo, jsonFile, openPage, seedLayout, settled, trackErrors, widget } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { json } from "./respond";
 
@@ -196,6 +196,18 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	await expect(stats).toHaveText(/Top artist · 30 days\s*A\s*7 min/);
 	await expect(stats).toHaveText(/Listening streak\s*1 day\s*Best: 2 days/);
 	expect(errors).toEqual([]);
+});
+
+test("a top artist's stats begin with the period they are top of", async ({ page }) => {
+	await seedLayout(page, { overview: [widget("key-stats"), widget("this-week")] });
+	await open(page, "/", [play("2024-06-01T10:00:00Z", 600_000, "Morning", "A", "X"), ...HISTORY]);
+	const stats = page.getByRole("dialog");
+	for (const [section, period] of [["Key stats", "Last 30 days"], ["This week", "This week"]]) {
+		await page.getByRole("region", { name: section, exact: true }).getByRole("button", { name: "A: your stats" }).click();
+		await expect(stats).toContainText(`${period}: 3 streams · 7 min`);
+		await expect(stats).toContainText("17 minutes");
+		await page.keyboard.press("Escape");
+	}
 });
 
 test("the last 30 days are the same whole days on the Overview, Insights and Streams", async ({ page }) => {
