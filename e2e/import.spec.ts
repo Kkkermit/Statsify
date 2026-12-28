@@ -1,6 +1,9 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { enterDemo, historyFile, holdAnswers, jsonFile, openPage, settled, trackErrors } from "./helpers";
+import { accountDataFiles } from "./fake-export";
+import { box, enterDemo, historyFile, holdAnswers, jsonFile, openPage, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
 
@@ -182,6 +185,40 @@ test("files dropped while others are read are read next, and the result counts t
 	]);
 	await expect(page.getByText("Imported 12 plays", { exact: true })).toBeVisible();
 	await expect(page.getByText("12 plays in your history")).toBeVisible();
+});
+
+test("an export unpacked into a folder can be dropped anywhere on the page", async ({ page }, testInfo) => {
+	const errors = trackErrors(page);
+	const folder = testInfo.outputPath("my_spotify_data");
+	const inside = join(folder, "Spotify Account Data");
+	await mkdir(inside, { recursive: true });
+	for (const [name, contents] of Object.entries(accountDataFiles()))
+		await writeFile(join(inside, name), JSON.stringify(contents));
+	const empty = testInfo.outputPath("Holiday photos");
+	await mkdir(empty);
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	const cdp = await page.context().newCDPSession(page);
+	/** What the browser does when files are dragged from outside. */
+	const drag = async (type: "dragEnter" | "dragOver" | "drop", path: string) => {
+		const { x, y } = await box(page.getByRole("heading", { level: 1 }));
+		await cdp.send("Input.dispatchDragEvent", {
+			type,
+			x,
+			y,
+			data: { items: [], files: [path], dragOperationsMask: 1 },
+		});
+	};
+	for (const type of ["dragEnter", "dragOver", "drop"] as const) await drag(type, empty);
+	await expect(page.getByRole("alert")).toContainText("Nothing from a Spotify export was found in that folder.");
+	for (const type of ["dragEnter", "dragOver", "drop"] as const) await drag(type, folder);
+	await expect(page.getByText("Imported 2 plays", { exact: true })).toBeVisible();
+	const offer = page.getByRole("region", { name: "Also in your export" });
+	await expect(offer.getByRole("checkbox")).toHaveCount(9);
+	await expect(offer).toContainText("Left unopened: payments, messages,");
+	expect(page.context().pages()).toHaveLength(1);
+	expect(errors).toEqual([]);
 });
 
 test("an import can be cancelled until it is being saved, and one that fails says so on any page", async ({ page }) => {

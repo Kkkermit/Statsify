@@ -1,5 +1,5 @@
 import { CircleCheck, ExternalLink, FileArchive, LoaderCircle, RefreshCw, ShieldCheck, Upload } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import { useKeptData } from "../accountData/store";
 import { ExportKept, ExportNotes, ExportOffer } from "../components/accountData/ExportOffer";
@@ -10,7 +10,9 @@ import { SaveStatus } from "../components/history/SaveStatus";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { Notice } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
+import { topDialog } from "../components/ui/openDialogs";
 import { hasListening } from "../history/dataset";
+import { droppedFiles } from "../history/droppedFiles";
 import { partsOnOffer, refuseImport, startImport, useImportJob, watchImport } from "../history/importJob";
 import { kindLabel, type FileResult } from "../history/parse";
 import { cancelImport, useHistory } from "../history/store";
@@ -145,20 +147,34 @@ function DropArea({ owner, busy, chooseRef }: { owner: string | undefined; busy:
 		else refuseImport("Statsify can't tell yet which account to add this to: Spotify hasn't said who you are. Check your connection, then try again.");
 	};
 
-	const onDrop = (e: DragEvent) => {
-		e.preventDefault();
-		setDragging(false);
-		run(Array.from(e.dataTransfer.files));
-	};
+	const drop = useEffectEvent((data: DataTransfer) => {
+		void droppedFiles(data).then((files) => {
+			if (files.length) run(files);
+			else refuseImport("Nothing from a Spotify export was found in that folder. Drop the .zip from Spotify, or the .json files inside it.");
+		});
+	});
+	// Anywhere on the page: missing the box would open the file in the browser instead.
+	useEffect(() => {
+		const onDrag = (e: DragEvent) => {
+			if (!e.dataTransfer?.types.includes("Files")) return;
+			e.preventDefault();
+			if (topDialog()) {
+				e.dataTransfer.dropEffect = "none";
+				return;
+			}
+			// `relatedTarget` is what the pointer moved to: nothing once it's out of the window.
+			setDragging(e.type === "dragover" || (e.type === "dragleave" && e.relatedTarget !== null));
+			if (e.type === "drop") drop(e.dataTransfer);
+		};
+		const events = ["dragover", "dragleave", "drop"] as const;
+		for (const name of events) window.addEventListener(name, onDrag);
+		return () => {
+			for (const name of events) window.removeEventListener(name, onDrag);
+		};
+	}, []);
 
 	return (
 		<div
-			onDragOver={(e) => {
-				e.preventDefault();
-				setDragging(true);
-			}}
-			onDragLeave={() => setDragging(false)}
-			onDrop={onDrop}
 			className={cn(
 				"card relative flex flex-col items-center justify-center gap-4 border-2 border-dashed px-6 py-14 text-center transition-colors",
 				dragging ? "border-accent bg-accent-soft" : "border-line-strong",
