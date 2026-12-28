@@ -7,8 +7,8 @@ went wrong when none of these fit.
 
 ### Windows says "Windows protected your PC"
 
-That's SmartScreen, which warns about apps that aren't signed yet. Choose **More info**, then **Run
-anyway**.
+That's SmartScreen, which warns about apps that aren't signed yet, from an "Unknown publisher". It hasn't
+found a virus. Choose **More info**, then **Run anyway**.
 
 ### macOS says Statsify "is damaged and can't be opened"
 
