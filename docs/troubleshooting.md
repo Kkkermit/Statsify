@@ -33,19 +33,11 @@ Support_ extension and restart Statsify.
 It needs Microsoft Edge WebView2. Windows 11 has it. On Windows 10, use the installer, which adds
 WebView2 when it's missing.
 
-### An update didn't install
+### Statsify can't look for a new version
 
-The **Updates** page (**Settings → Data & about → Updates**) says why. Your version goes on working and
-nothing is lost.
-
-- **"Couldn't reach GitHub"** or a download that stopped: check your connection and try again.
-- **"The download isn't signed by Statsify's maker":** what arrived wasn't the genuine package, so it
-  was thrown away. Try again on another network. If it goes on, please
-  [report it](../SECURITY.md#reporting-a-vulnerability).
-- **"Statsify couldn't replace its own files":** close other copies of Statsify, and check the disk isn't
-  full and that you may change the folder Statsify is in.
-
-**Download it yourself** always works: [install it by hand](install.md#by-hand).
+The **Updates** page (**Settings → Data & about → Updates**) says why. With **"Couldn't reach GitHub"**,
+check your connection and try again. The newest version is always on
+[Releases](https://github.com/Kkkermit/Statsify/releases/latest).
 
 ### There's no "Update to" button
 

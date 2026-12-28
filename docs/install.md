@@ -81,26 +81,17 @@ and compare the two:
 ## Updating
 
 Statsify tells you when a new version is out: once in a message, and with an **Update to** button at the
-top of the window. Select it to see what's new, then choose **Update and restart**. It downloads while
-you go on using Statsify, which then closes and opens again as the new version. Your history, settings
-and sign-in are kept.
+top of the window. Select it to see what's new, then choose **Download** and install the new version over
+the old one. Your history, settings and sign-in are kept.
 
-- **Nothing happens without you.** Statsify only asks GitHub whether there's a new version. It never
-  downloads or installs one until you choose to.
+- **Nothing happens without you.** Statsify only asks GitHub whether there's a new version.
 - **Not now?** Leave the button, or choose **Skip this version** to hear only about the one after it.
 - **Look yourself:** **Settings → Data & about → Updates**. **Check for updates** there turns the
   checking off.
-- **It's checked first.** An update is installed only if it was signed with the key of Statsify's maker
-  and is the version it says it is.
 
-The portable `.exe` and the `.deb` can't replace themselves, and get a **Download** button instead. On a
-Mac, Statsify has to be in Applications, not still on its disk image. Versions 1.5.0 and older don't
-tell you about new ones at all: update them by hand.
-
-### By hand
-
-Download the new version and install it over the old one. On Windows, if the old version's uninstaller
-asks, leave **Delete the application data** unticked: ticked, it erases your history and settings too.
+On Windows, if the old version's uninstaller asks, leave **Delete the application data** unticked: ticked,
+it erases your history and settings too. Versions 1.5.0 and older don't tell you about new ones: get the
+new one from [Releases](https://github.com/Kkkermit/Statsify/releases/latest).
 
 [What's new](https://kkkermit.github.io/Statsify/#changelog) lists the changes in each version.
 

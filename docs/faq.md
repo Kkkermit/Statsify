@@ -61,9 +61,9 @@ in a phone's browser too, if you [host it yourself](install.md#the-web-version).
 
 ## How do I update Statsify?
 
-Choose **Update to** at the top of the window when it shows, then **Update and restart**. To look for a
-new version yourself, open **Settings → Data & about → Updates**. Your history, settings and sign-in are
-kept. Versions up to 1.5.0 don't have this: download the new one and install it over the old one.
+Choose **Update to** at the top of the window when it shows, then **Download**, and install the new version
+over the old one. To look for a new version yourself, open **Settings → Data & about → Updates**. Your
+history, settings and sign-in are kept. Versions up to 1.5.0 don't tell you about new ones.
 [Updating](install.md#updating) has the details.
 
 ## How do I uninstall it and delete my data?

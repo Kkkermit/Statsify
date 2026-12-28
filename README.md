@@ -40,7 +40,7 @@
 - **Your way:** arrange the pages, choose a theme and any accent colour, or let the playing song set
   the colours. Built to WCAG 2.2 AA and usable by keyboard alone.
 - **Your data:** on your computer, in a file you own. A demo shows it all without a Spotify account.
-- **Up to date:** the desktop app tells you when a new version is out, and installs it with one button.
+- **Up to date:** the desktop app tells you when a new version is out, and what's new in it.
 
 [All the features](docs/features.md)
 
