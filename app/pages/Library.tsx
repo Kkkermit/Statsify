@@ -112,15 +112,15 @@ function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: 
 		<section aria-label="Folders" className="mb-6">
 			<ul className="flex flex-wrap gap-2">
 				{folders.map((f) => (
-					<li key={f.id}>
+					<li key={f.id} className="max-w-full">
 						<Link
 							to={`/library?folder=${encodeURIComponent(f.id)}`}
 							className="flex h-11 items-center gap-2.5 rounded-xl border border-line bg-[var(--card)] px-3.5 text-sm font-semibold transition-colors hover:border-line-strong hover:bg-surface-2"
 						>
-							<FolderIcon aria-hidden className="size-4 text-accent-text" />
+							<FolderIcon aria-hidden className="size-4 shrink-0 text-accent-text" />
 							<span className="max-w-48 truncate">{f.name}</span>
 							<span className="text-xs font-medium text-subtle tabular-nums">{inFolder(f, library, shelf.labels).length}</span>
-							{shelf.isPinned({ kind: "folder", id: f.id }) ? <Pin aria-label="Pinned" className="size-3.5 text-muted" /> : null}
+							{shelf.isPinned({ kind: "folder", id: f.id }) ? <Pin aria-label="Pinned" className="size-3.5 shrink-0 text-muted" /> : null}
 						</Link>
 					</li>
 				))}

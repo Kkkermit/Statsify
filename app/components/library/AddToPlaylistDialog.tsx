@@ -395,6 +395,8 @@ function NewPlaylistForm({
 				id={`${id}-name`}
 				autoFocus
 				data-autofocus
+				// The song's title is only a suggestion: typing replaces it.
+				onFocus={(e) => e.currentTarget.select()}
 				value={name}
 				maxLength={100}
 				onChange={(e) => setName(e.target.value)}

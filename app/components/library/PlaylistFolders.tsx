@@ -24,6 +24,8 @@ function FolderNameForm({ initial, submitLabel, onSubmit }: { initial?: string; 
 					// autoFocus as it appears in an open dialog, data-autofocus as a dialog opens on it.
 					autoFocus
 					data-autofocus
+					// Typing replaces the name being changed.
+					onFocus={(e) => e.currentTarget.select()}
 					value={name}
 					maxLength={60}
 					onChange={(e) => setName(e.target.value)}

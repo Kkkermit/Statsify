@@ -35,7 +35,8 @@ const KINDS = [
 const LONGER: Record<TimeRange, TimeRange | null> = { short_term: "medium_term", medium_term: "long_term", long_term: null };
 
 const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[] = [
-	...TIME_RANGES.map((r) => ({ value: r.value, label: r.short, ariaLabel: r.label })),
+	// The label on show, in full: voice control goes by it (WCAG 2.5.3).
+	...TIME_RANGES.map((r) => ({ value: r.value, label: r.short, ariaLabel: `Last ${r.short}` })),
 	{ value: "all_time", label: "All time", ariaLabel: "All time, from your listening history" },
 ];
 
