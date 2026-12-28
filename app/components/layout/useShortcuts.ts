@@ -23,7 +23,7 @@ function focusSearch(navigate: NavigateFunction): void {
 	else navigate("/search");
 }
 
-/** App-wide keyboard shortcuts (listed in the shortcuts dialog). None fire while typing or in a dialog. */
+/** App-wide keyboard shortcuts (listed in the shortcuts dialog). None fire while typing, or in a dialog or menu. */
 export function useShortcuts(openShortcuts: () => void): void {
 	const navigate = useNavigate();
 	// Kept in a ref so re-renders (every playback poll) don't reset a pending "g" prefix.
@@ -35,7 +35,7 @@ export function useShortcuts(openShortcuts: () => void): void {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || isTypingTarget(e.target)) return;
-			if (document.querySelector("dialog[open]")) return;
+			if (document.querySelector('dialog[open], [role="menu"]')) return;
 			const p = usePlayer.getState();
 			const key = e.key;
 			// A held key repeats many times a second: act on the first press only, or holding Space,

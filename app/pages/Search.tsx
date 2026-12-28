@@ -44,7 +44,8 @@ function SearchView() {
 		inputRef.current?.focus();
 	}, []);
 	useEffect(() => {
-		setParams(term ? { q: term } : {}, { replace: true });
+		// A link followed while the last letters settle has the address already: writing here would undo it.
+		if (window.location.pathname === "/search") setParams(term ? { q: term } : {}, { replace: true });
 	}, [term, setParams]);
 
 	const remote = useSearch(term);

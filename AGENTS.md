@@ -214,8 +214,8 @@ is fetched as soon as the window has loaded (`AppShell`): fetched on the first F
 window would turn solid for full screen before the player could draw. What draws the words in its
 Lyrics and Both views (`LyricsPanel`, about 5 KB) comes with it only when F will open one of those
 views, or else once the player is open (`fullScreen` in `routes.ts`). Dialogs any page can open
-(the details sheet, "Add to playlist", the Queue panel, the device picker, "Sign in again", the
-keyboard shortcuts and the preview player: `dialogs` in `routes.ts`) and the developer log's panel
+(the details sheet, "Add to playlist", the Queue window, the device picker, "Sign in again", the
+keyboard shortcuts and the preview player: `dialogs` in `routes.ts`, with the Queue side panel) and the developer log's panel
 load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
 once idle; one whose code can't be fetched says so with Try again (`couldNotOpen`), as do the
 full-screen player (the app stays on screen until its code is here: an error in the shell itself
@@ -1076,7 +1076,10 @@ The code works around these; don't "fix" code that looks odd without checking th
 - **Playback control needs Premium** (403 `PREMIUM_REQUIRED`); with no active device the API
   answers 404 `NO_ACTIVE_DEVICE`; restricted devices answer 403. Spotify reports the playback
   position only when polled, so the UI interpolates, and the lyrics clock smooths.
-- **Rate limits:** 429 with `Retry-After`.
+- **Rate limits:** 429 with `Retry-After`. All Client IDs of one developer also share a quota: once
+  it's used up, the 429's `reason` is `QUOTA_EXCEEDED` and the wait can be most of a day. After any
+  long wait `spotify/client.ts` answers every request with that refusal and asks Spotify again
+  every five minutes, rather than spend the next quota on retries.
 - **Previews:** `preview_url` was deprecated for new apps (November 2024); the embed player is
   the fallback.
 - **No lyrics in the public API** (the private endpoint would need users' cookies): LRCLIB.

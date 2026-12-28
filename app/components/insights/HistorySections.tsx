@@ -173,7 +173,7 @@ export function TopListsSection({
 				/>
 			}
 		>
-			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2 @6xl:grid-cols-3">
+			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2 @6xl:grid-cols-3">
 				<ChartFrame
 					title="Top artists"
 					table={{
@@ -290,7 +290,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 	const hasDetail = habits.detailed > 0;
 	return (
 		<Section id="habits" title="Listening habits">
-			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
 				<ChartFrame title="How you listen" description={hasDetail ? "From plays with full details" : undefined}>
 					{hasDetail ? (
 						<div className="space-y-6">
@@ -463,7 +463,7 @@ function trackArt(ds: Dataset, t: H.RankedTrack): TrackLine["art"] {
 export function LongTailSection({ data, ds, open, periodLabel }: { data: HistoryInsightsData; ds: Dataset; open: OpenEntity; periodLabel: string }) {
 	return (
 		<Section id="long-tail" title="Least played & forgotten" description="The other end of the charts">
-			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
 				<ChartFrame
 					title="Played just once"
 					description={`Songs you played once in this period, latest first${data.oneHitArtists ? ` · ${pluralize(data.oneHitArtists, "artist")} heard just once` : ""}`}
@@ -509,7 +509,7 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 					<ChartFrame
 						title="Most skipped"
 						description="Tracks you skip most often (4+ plays)"
-						className="lg:col-span-2"
+						className="@2xl:col-span-2"
 					>
 						<BarList
 							label="Most skipped tracks"

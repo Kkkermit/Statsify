@@ -92,6 +92,14 @@ describe("an artist's songs you've liked", () => {
 		await waitFor(() => expect(result.current.songs.map((t) => t.id)).toEqual(["3"]));
 	});
 
+	it("aren't said to be none while the copy is read again, on another artist's page later on", async () => {
+		await saveList("me", "liked", { version: null, total: 3, items: liked.map((t) => ({ addedAt: "2024-01-01T00:00:00Z", track: t })), playlist: null });
+		queryClient.setQueryData(["user", "liked-here"], true, { updatedAt: Date.now() - 3_600_000 });
+		const { result } = renderHook(() => useLikedHere("mara"), { wrapper });
+		expect(result.current).toEqual({ songs: [], ready: false });
+		await waitFor(() => expect(result.current.songs).toHaveLength(2));
+	});
+
 	it("are none, and known to be, where Liked Songs never loaded", async () => {
 		const { result } = renderHook(() => useLikedHere("mara"), { wrapper });
 		await waitFor(() => expect(result.current.ready).toBe(true));

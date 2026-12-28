@@ -56,11 +56,14 @@ function withLike<L extends { items: { track: Track }[]; total: number | null }>
 function updateLikedList(sync: Sync, liked: boolean) {
 	const { track } = sync;
 	const entry = { addedAt: new Date().toISOString(), track };
-	queryClient.setQueryData<{ items: SavedTrack[]; total: number | null }>([sync.scope, "saved-tracks"], (old) => old && withLike(old, track, liked, entry));
+	const key = [sync.scope, "saved-tracks"];
+	// As old as it was: an artist's page may have put the kept copy here, for the Library to check.
+	const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt;
+	queryClient.setQueryData<{ items: SavedTrack[]; total: number | null }>(key, (old) => old && withLike(old, track, liked, entry), { updatedAt });
 	const account = cacheAccount(sync.scope);
 	if (account) void updateList(account, "liked", (kept) => withLike(kept, track, liked, entry));
 	// After the kept copy's change is queued: the check started again reads it, not the old one.
-	restartIfLoading([sync.scope, "saved-tracks"]);
+	restartIfLoading(key);
 }
 
 async function run(sync: Sync): Promise<void> {

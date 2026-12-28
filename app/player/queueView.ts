@@ -36,11 +36,7 @@ export function useQueueBeside(): boolean {
 export const QUEUE_BUTTON = "queue-button";
 export const QUEUE_PANEL = "queue-panel";
 
-/** Hide the side panel. Focus inside it would go with it, to the top of the page. */
-export function hideQueuePanel(): void {
-	if (document.getElementById(QUEUE_PANEL)?.contains(document.activeElement)) document.getElementById(QUEUE_BUTTON)?.focus();
-	useSettings.getState().set("queueOpen", false);
-}
+export const hideQueuePanel = () => useSettings.getState().set("queueOpen", false);
 
 /** The Queue button and Q: the side panel shown or hidden, or the window opened. */
 export function toggleQueue(): void {
@@ -54,7 +50,6 @@ export function toggleQueue(): void {
 export function moveQueue(to: "side" | "window"): void {
 	const { set } = useSettings.getState();
 	if (to === "window") {
-		// First, so the window gives focus back to the button when it closes, not to the panel that went.
 		hideQueuePanel();
 		openQueueWindow();
 	} else {

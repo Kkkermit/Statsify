@@ -13,6 +13,7 @@ import { formatListening, pluralize } from "../../lib/format";
 import { foldText } from "../../lib/search";
 import { trackIdOf, useKnownIds } from "../../media/art";
 import { usePlayer } from "../../player/store";
+import { songLinks } from "../library/songLinks";
 import type { AlbumRef } from "../../spotify/types";
 import { ChartFrame } from "../charts/ChartFrame";
 import { InstantPlaylist } from "../library/InstantPlaylist";
@@ -126,7 +127,7 @@ export function MostPlayedSongs({ artist, songs, ds, releases, className }: { ar
 	return (
 		<ChartFrame title="Your most played songs" className={className}>
 			<div className="@container -mx-2">
-				<ol aria-label="Most played tracks" className="gap-x-6 @min-[40rem]:columns-2">
+				<ol aria-label="Your most played songs" className="gap-x-6 @min-[40rem]:columns-2">
 					{songs.slice(0, SONGS_SHOWN).map((song, i) => (
 						<Row
 							key={song.index}
@@ -138,7 +139,7 @@ export function MostPlayedSongs({ artist, songs, ds, releases, className }: { ar
 							top={songs[0].plays}
 							size="size-11"
 							current={Boolean(playing) && playing === song.uri}
-							onPlay={trackIdOf(song.uri) ? () => void playUris(uris.slice(i).filter((u) => u !== null), song.name) : null}
+							onPlay={trackIdOf(song.uri) ? () => void playUris(songLinks(uris.slice(i)), song.name) : null}
 						/>
 					))}
 				</ol>

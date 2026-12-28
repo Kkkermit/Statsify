@@ -1,7 +1,7 @@
 import { Disc3, ExternalLink, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router";
-import { artistAlbums, findEntity } from "../analytics/entities";
+import { artistAlbums } from "../analytics/entities";
 import { artistHistory } from "../analytics/history";
 import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
 import { MostPlayedAlbums, MostPlayedSongs } from "../components/history/MostPlayed";
@@ -93,9 +93,11 @@ export default function Artist() {
 
 	const history = useMemo(() => (dataset && a ? artistHistory(dataset, a.name) : null), [dataset, a]);
 	const played = useMemo(() => {
-		const ref = dataset && a ? findEntity(dataset, "artist", a.name) : null;
-		return ref?.kind === "artist" && dataset ? { ref, albums: artistAlbums(dataset, ref.artist, 4).filter((al) => al.streams > 0) } : null;
-	}, [dataset, a]);
+		if (!dataset || !history) return null;
+		return { ref: { kind: "artist" as const, artist: history.artist }, albums: artistAlbums(dataset, history.artist, 4).filter((al) => al.streams > 0) };
+	}, [dataset, history]);
+	// None when Spotify's list couldn't be had: covers are then looked up another way.
+	const releases = albums.data ?? (albums.isError ? [] : undefined);
 
 	const liked = useLikedHere(id);
 	const { hidden } = useSections("artist", SECTIONS);
@@ -178,11 +180,11 @@ export default function Artist() {
 									artist={a?.name ?? ""}
 									songs={history.tracks}
 									ds={dataset}
-									releases={albums.data}
+									releases={releases}
 									className={beside ? "@4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1" : undefined}
 								/>
 							) : null}
-							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={albums.data} /> : null}
+							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
 						</div>
 					</div>
 				</Section>

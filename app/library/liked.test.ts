@@ -188,13 +188,16 @@ describe("liking songs", () => {
 		const kept = song("k1");
 		const track = song("s7");
 		const list = (items: SavedTrack[]) => ({ items, total: items.length });
-		queryClient.setQueryData(["user", "saved-tracks"], list([{ addedAt: "2024-01-01T00:00:00Z", track: kept }]));
+		// The copy kept on this device, from an hour ago: still for the Library to check with Spotify.
+		const anHourAgo = Date.now() - 3_600_000;
+		queryClient.setQueryData(["user", "saved-tracks"], list([{ addedAt: "2024-01-01T00:00:00Z", track: kept }]), { updatedAt: anHourAgo });
 		setLiked(track, true);
 		await flush();
 		requests[0].answer(ok());
 		await vi.waitFor(() =>
 			expect(queryClient.getQueryData<{ total: number }>(["user", "saved-tracks"])?.total).toBe(2),
 		);
+		expect(queryClient.getQueryState(["user", "saved-tracks"])?.dataUpdatedAt).toBe(anHourAgo);
 		const after = queryClient.getQueryData<{ items: SavedTrack[] }>(["user", "saved-tracks"])!;
 		expect(after.items.map((s) => s.track.id)).toEqual(["s7", "k1"]);
 

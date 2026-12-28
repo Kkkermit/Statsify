@@ -722,6 +722,21 @@ test.describe("the queue beside the page", () => {
 		await expect(button(page)).toBeFocused();
 	});
 
+	test("a window made narrower or wider changes where it shows, never both at once", async ({ page }) => {
+		await enterDemo(page, "/");
+		await button(page).click();
+		const dialog = page.getByRole("dialog", { name: "Queue" });
+		await panel(page).getByRole("button", { name: "Show the queue in a window" }).focus();
+		await page.setViewportSize({ width: 1200, height: 768 });
+		await expect(panel(page)).toBeHidden();
+		await expect(button(page)).toBeFocused();
+		await button(page).click();
+		await expect(dialog.getByRole("table", { name: "Up next" })).toBeVisible();
+		await page.setViewportSize({ width: 1366, height: 768 });
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		await expect(dialog).toBeHidden();
+	});
+
 	test("messages and previews show beside it, never over it", async ({ page }) => {
 		await enterDemo(page, "/");
 		await button(page).click();
@@ -738,13 +753,13 @@ test.describe("the queue beside the page", () => {
 		for (const box of [await toast.boundingBox(), await preview.boundingBox()]) expect(box!.x + box!.width).toBeLessThanOrEqual(edge);
 	});
 
-	test("a song queued or ended elsewhere doesn't change which song a tap plays", async ({ page }) => {
+	test("a song queued on another device doesn't change which song a tap plays", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);
 		await button(page).click();
 		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
-		// Shown for a while by the time another device queues a song.
-		await page.waitForTimeout(2_100);
+		// A list just shown is taken as Spotify's; this one is a moment old when the song goes in.
+		await page.waitForTimeout(1_100);
 		expect(await elsewhere(page, "queue?uri=spotify:track:track77")).toBe(204);
 		await playRow(page, "Up next", 2);
 		await expect.poll(() => skips(log)).toBe(4);
@@ -827,7 +842,7 @@ test.describe("the queue beside the page", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, album.length))).toEqual(album);
 	});
 
-	test("no page scrolls sideways beside it, down to the narrowest window that has room for it", async ({ page }) => {
+	test("pages fit beside it, down to the narrowest window that has room for it", async ({ page }) => {
 		await seedDemo(page);
 		await page.setViewportSize({ width: 1280, height: 720 });
 		await page.goto("/");
@@ -842,6 +857,12 @@ test.describe("the queue beside the page", () => {
 			});
 			expect(over, path).toBeLessThanOrEqual(0);
 		}
+		// Charts side by side in a window this wide take a row each in the room that's left.
+		await page.goto("/insights");
+		const chart = page.getByRole("region", { name: "By day of week" });
+		await expect(chart).toBeVisible();
+		const main = (await page.getByRole("main").boundingBox())!;
+		expect((await chart.boundingBox())!.width).toBeGreaterThan(main.width * 0.8);
 	});
 });
 

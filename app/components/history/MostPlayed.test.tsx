@@ -74,14 +74,14 @@ describe("your most played songs by an artist", () => {
 	it("take their covers from the artist's releases, and ask only for an album those don't list", async () => {
 		useHistory.setState({ owner: "me", status: "ready", dataset: ds });
 		const page = renderWithProviders(<MostPlayedSongs artist="Mara Vale" songs={songs} ds={ds} releases={undefined} />);
-		expect(rowsOf("Most played tracks")).toHaveLength(4);
+		expect(rowsOf("Your most played songs")).toHaveLength(4);
 		// The releases are still coming: nothing is asked for meanwhile.
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(api.getTrack).not.toHaveBeenCalled();
 		page.unmount();
 
 		renderWithProviders(<MostPlayedSongs artist="Mara Vale" songs={songs} ds={ds} releases={[release("TIDES"), release("Tides", { uri: "spotify:album:single", images: [] })]} />);
-		const [harbour, , undertow, ember] = rowsOf("Most played tracks");
+		const [harbour, , undertow, ember] = rowsOf("Your most played songs");
 		expect(coverOf(harbour)).toBe(COVER + id("TIDES"));
 		expect(coverOf(undertow)).toBe(COVER + id("TIDES"));
 		await waitFor(() => expect(coverOf(ember)).toBe(COVER + id("Out of print")));

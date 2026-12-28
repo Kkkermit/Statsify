@@ -36,7 +36,7 @@ export function useLikedHere(artistId: string | undefined): { songs: Track[]; re
 		enabled: enabled && scope !== "demo",
 	});
 	const songs = useMemo(() => (data?.items ?? []).map((s) => s.track).filter(isBy(artistId)), [data, artistId]);
-	return { songs, ready: data !== undefined || kept.isFetched };
+	return { songs, ready: data !== undefined || (kept.isFetched && !kept.isFetching) };
 }
 
 /** Spotify refuses a search past 250 characters. */
