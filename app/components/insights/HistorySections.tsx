@@ -5,6 +5,7 @@ import { findEntity, type EntityRef, type EntityRow } from "../../analytics/enti
 import { dayStart } from "../../analytics/calendar";
 import type * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
+import { cn } from "../../lib/cn";
 import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
@@ -232,7 +233,15 @@ function RecordCard({ icon, art, label, value, sub, lead }: { icon: ReactNode; a
 				{label}
 				{lead ? <LeadMark /> : null}
 			</p>
-			<p className="mt-1 truncate text-2xl font-extrabold tracking-tight">{lead ? <LeadText lead={lead}>{value}</LeadText> : value}</p>
+			<p className={cn("mt-1 text-2xl font-extrabold tracking-tight", !lead && "truncate")}>
+				{lead ? (
+					<LeadText lead={lead} className="block truncate">
+						{value}
+					</LeadText>
+				) : (
+					value
+				)}
+			</p>
 			<p className="mt-1 line-clamp-2 text-sm text-muted">{sub}</p>
 		</div>
 	);

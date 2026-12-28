@@ -9,19 +9,23 @@ export interface Lead {
 	hint: string;
 }
 
-/** The words of a `relative` card that leads somewhere: pressing anywhere on the card presses them. */
-export function LeadText({ lead: { to, onSelect, hint }, children }: { lead: Lead; children: string }) {
+/**
+ * The words of a `relative` card that leads somewhere: pressing anywhere on the card presses them. `className`
+ * cuts them short: a button is one box to the text around it, whose own ellipsis or clamp can't reach inside.
+ */
+export function LeadText({ lead: { to, onSelect, hint }, className, children }: { lead: Lead; className?: string; children: string }) {
 	const props = {
 		"aria-label": `${children}: ${hint}`,
-		className: "text-left after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent-text",
+		className: "max-w-full text-left after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent-text",
 	};
+	const words = <span className={className}>{children}</span>;
 	return to ? (
 		<Link to={to} {...props}>
-			{children}
+			{words}
 		</Link>
 	) : (
 		<button type="button" onClick={onSelect} {...props}>
-			{children}
+			{words}
 		</button>
 	);
 }
