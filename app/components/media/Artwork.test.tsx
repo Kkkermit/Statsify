@@ -16,6 +16,18 @@ describe("<Artwork />", () => {
 		expect(img).toHaveAttribute("src", "https://img.test/next.jpg");
 	});
 
+	it("fades a cover in the first time only: one seen before is there at once on the next page", () => {
+		const cover = <Artwork images={image("https://img.test/seen.jpg")} size={44} alt="Cover" />;
+		const first = render(cover);
+		expect(screen.getByRole("img")).toHaveClass("opacity-0");
+		fireEvent.load(screen.getByRole("img"));
+		expect(screen.getByRole("img")).toHaveClass("opacity-100");
+		first.unmount();
+
+		render(cover);
+		expect(screen.getByRole("img")).toHaveClass("opacity-100");
+	});
+
 	it("uses a placeholder when there is no picture", () => {
 		render(<Artwork images={[]} size={44} alt="Cover" />);
 		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("DIV");

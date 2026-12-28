@@ -7,6 +7,9 @@ import type { SpotifyImage } from "../../spotify/types";
 /** A rounding class of its own, without a variant ("rounded-2xl", not only "md:rounded-2xl"). */
 const OWN_ROUNDING = /(^|\s)rounded(-\S+)?(?=\s|$)/;
 
+/** Covers shown this session: one that comes back (another page, Back) is there at once, not faded in again. */
+const shown = new Set<string>();
+
 /**
  * Lazy-loaded cover art sized for the slot it's shown in (see pickImage). Falls back to a
  * themed placeholder if there's no image or it fails to load.
@@ -30,7 +33,7 @@ export function Artwork({
 	const src = pickImage(images, size);
 	// Remembered per URL: the same slot often shows another picture next (the player bar, a new song).
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
-	const [loaded, setLoaded] = useState(false);
+	const [loaded, setLoaded] = useState(() => src !== undefined && shown.has(src));
 	// A rounding passed in replaces the default one rather than competing with it: cn() doesn't merge
 	// classes, and of two roundings the one the stylesheet lists last would win, whatever was asked.
 	const shape = OWN_ROUNDING.test(className ?? "") ? null : round ? "rounded-full" : size >= 120 ? "rounded-xl" : "rounded-md";
@@ -48,7 +51,10 @@ export function Artwork({
 			loading={priority ? "eager" : "lazy"}
 			decoding="async"
 			draggable={false}
-			onLoad={() => setLoaded(true)}
+			onLoad={() => {
+				shown.add(src);
+				setLoaded(true);
+			}}
 			onError={() => setFailedSrc(src)}
 			className={cn("shrink-0 bg-surface-3 object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0", shape, className)}
 		/>
