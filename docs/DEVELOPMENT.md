@@ -180,7 +180,7 @@ npm run preview    # serves dist/ on http://127.0.0.1:4173
   page's own policy can't, so the app refuses to start inside a frame instead).
 
 Set `VITE_SPOTIFY_CLIENT_ID` at build time to fill in the Client ID for everyone using it (at most
-five accounts, see the [README](../README.md#why-do-i-need-my-own-client-id)); leave it unset and
+five accounts, see [Connect to Spotify](spotify-setup.md#why-do-i-need-my-own-client-id)); leave it unset and
 each person enters their own.
 
 ### The website

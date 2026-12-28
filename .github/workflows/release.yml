@@ -194,7 +194,7 @@ jobs:
           | Linux | \`Statsify_${v}_amd64.deb\` or \`Statsify_${v}_amd64.AppImage\` |
           | Your own web server | \`Statsify_${v}_web.zip\` |
 
-          The installers aren't code-signed yet; the [README](https://github.com/${GITHUB_REPOSITORY}#install) says how to open them on each system. \`SHA256SUMS.txt\` lists every file's checksum (\`sha256sum -c SHA256SUMS.txt\`).
+          The installers aren't code-signed yet; the [installation guide](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/install.md) says how to open them on each system. \`SHA256SUMS.txt\` lists every file's checksum (\`sha256sum -c SHA256SUMS.txt\`).
 
           EOF
           flags=(--draft --generate-notes --notes-file notes.md --title "Statsify ${VERSION}")
