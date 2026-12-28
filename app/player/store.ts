@@ -825,10 +825,11 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			jump = mine;
 			const before = get().state;
 			const paused = !before?.isPlaying;
-			const ended = !paused && liveProgress(before) >= (before.item?.durationMs ?? Number.POSITIVE_INFINITY);
-			// With a song on its way into the queue, or a skip that no look has shown yet, the list on show
-			// is no good to count on.
-			const shown = currentLine().out.some((c) => c.kind === "queue") || (skipUnseen() && !jumpedFrom) ? undefined : shownQueue();
+			// No look has shown the song Next or Previous went to yet.
+			const skipped = skipUnseen() && !jumpedFrom;
+			const left = skipped || (!paused && liveProgress(before) >= (before.item?.durationMs ?? Number.POSITIVE_INFINITY));
+			// Then, or with a song on its way into the queue, the list on show is no good to count on.
+			const shown = skipped || currentLine().out.some((c) => c.kind === "queue") ? undefined : shownQueue();
 			const takeBack = optimistic({ item: track, isPlaying: true, progressMs: 0, fetchedAt: Date.now() });
 			changeShown(track.uri, (upcoming) => upcoming.slice(nearest(upcoming, track.uri, position) + 1));
 			/** Null: the song has left the queue. */
@@ -838,7 +839,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			// Polls answered meanwhile are dropped (see refresh): they'd show the songs passed over.
 			const run = withDevice(
 				async (deviceId) => {
-					skips = await skipsTo(track, position, { playing: before?.item ?? null, ended, shown });
+					skips = await skipsTo(track, position, { playing: before?.item ?? null, left, shown });
 					const wanted = () => skips !== null && gen === generation && !mine.stopped;
 					// Counted outside, so a retry on another device carries on rather than starts over.
 					for (; wanted() && done < (skips ?? 0); done++) await api.next(deviceId);

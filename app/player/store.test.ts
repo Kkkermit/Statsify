@@ -854,6 +854,19 @@ describe("playing from the queue", () => {
 			expect(api.next).toHaveBeenCalledTimes(1 + 2);
 		});
 
+		it("counts from the song Previous went back to while the one it left is still on show", async () => {
+			vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(1_000));
+			await usePlayer.getState().refresh();
+			shownFor(0);
+			vi.mocked(api.previous).mockResolvedValue(undefined);
+			vi.mocked(api.getQueue).mockResolvedValue({ upcoming: [track, ...upcoming], currentUri: "spotify:track:before", full: false });
+			// Spotify doesn't say what plays now in time.
+			vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+			await usePlayer.getState().previous();
+			await usePlayer.getState().playFromQueue(upcoming[1], 1);
+			expect(api.next).toHaveBeenCalledTimes(3);
+		});
+
 		it("skips to another copy of the song that plays already", async () => {
 			shownFor(10_000);
 			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(1), track], currentUri: track.uri, full: false });
