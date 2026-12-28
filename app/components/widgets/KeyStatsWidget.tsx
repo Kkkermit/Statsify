@@ -32,7 +32,7 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 		const cur = summary(dataset, range, day);
 		// Today isn't over, so the 30 days before end at the same time of day.
 		const latest = Math.max(day, dataset.ts[dataset.ts.length - 1]);
-		const prev = summary(dataset, { from: startOfLastDays(day, 60), to: daysEarlier(latest, 30) + 1 }, day);
+		const prev = summary(dataset, { from: startOfLastDays(day, 60), to: Math.min(range.from, daysEarlier(latest, 30) + 1) }, day);
 		const top = topArtists(dataset, range, "ms", 1)[0];
 		const all = summary(dataset, {}, day);
 		return { range, cur, prev, top, topArtist: top ? dataset.artists.indexOf(top.name) : -1, all };
