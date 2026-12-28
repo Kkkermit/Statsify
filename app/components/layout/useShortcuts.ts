@@ -12,10 +12,32 @@ import { openShortcuts } from "./shortcutsStore";
 /** Pressed after "g". */
 const GO_TO: Record<string, string> = { o: "/", t: "/top", r: "/recent", i: "/insights", l: "/library", n: "/releases", s: "/settings" };
 const GO_WINDOW_MS = 1200;
-/** On these, Space works the control rather than playing or pausing. */
+/** On these, Space works the control rather than playing or pausing, unless focus is only there from a click. */
 const SPACE_ACTIVATES = 'button, summary, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role^="menuitem"], [role="tab"], [role="option"]';
 
-const spacePlays = (e: KeyboardEvent) => e.key === " " && !(e.target instanceof Element && e.target.closest(SPACE_ACTIVATES));
+/**
+ * Whether the control in focus got it from a mouse or finger: pressed, or given it back by the menu or dialog
+ * it opened. `:focus-visible` can't tell, as any key turns it on.
+ */
+let clicked = false;
+
+function followFocus(): () => void {
+	let pointer = false;
+	const onPointer = () => (pointer = clicked = true);
+	const onKey = () => (pointer = false);
+	const onFocus = () => (clicked = pointer);
+	// Captured, ahead of the keys that move focus themselves.
+	window.addEventListener("pointerdown", onPointer, true);
+	window.addEventListener("keydown", onKey, true);
+	window.addEventListener("focusin", onFocus, true);
+	return () => {
+		window.removeEventListener("pointerdown", onPointer, true);
+		window.removeEventListener("keydown", onKey, true);
+		window.removeEventListener("focusin", onFocus, true);
+	};
+}
+
+const spacePlays = (e: KeyboardEvent) => e.key === " " && (clicked || !(e.target instanceof Element && e.target.closest(SPACE_ACTIVATES)));
 
 function focusSearch(navigate: NavigateFunction): void {
 	const input = document.getElementById("global-search") ?? document.getElementById("search-page-input");
@@ -27,6 +49,7 @@ function focusSearch(navigate: NavigateFunction): void {
 export function useShortcuts(): void {
 	const navigate = useNavigate();
 	const pendingGRef = useRef(0);
+	useEffect(followFocus, []);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.defaultPrevented || isTypingTarget(e.target)) return;
