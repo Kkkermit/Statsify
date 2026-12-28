@@ -17,7 +17,7 @@ import {
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { coveredPeriod, unplayed, withName, type GroupId, type ShelfSong } from "../../accountData/insights";
-import type { CapsuleMonth, DatedText, RecapEntry, SavedSong, Wrapped } from "../../accountData/types";
+import type { CapsuleMonth, DatedText, ExportedPlaylist, RecapEntry, SavedSong, Wrapped } from "../../accountData/types";
 import { findEntity, findTrack } from "../../analytics/entities";
 import { useHistory } from "../../history/store";
 import { cn } from "../../lib/cn";
@@ -543,6 +543,9 @@ export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { dat
 	);
 }
 
+const inPlaylist = ({ songs, others }: ExportedPlaylist) =>
+	pluralize(songs.length + others, others ? "item" : "song");
+
 export function PlaylistsSection({ data: { playlists, now } }: { data: ExportInsightsData }) {
 	const open = useOpen();
 	// The export has no links to playlists: one is found by its name, if no other shares it.
@@ -582,7 +585,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 							items={playlists.untouched.map((l, i) => ({
 								key: `${l.name}${i}`,
 								label: l.name,
-								sublabel: pluralize(l.songs.length, "song"),
+								sublabel: inPlaylist(l),
 								display: formatAgo(l.changedAt ?? now, now),
 								href: pages(l.name),
 							}))}
@@ -597,7 +600,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 								key: `${l.name}${i}`,
 								label: l.name,
 								value: l.songs.length + l.others,
-								display: pluralize(l.songs.length + l.others, l.others ? "item" : "song"),
+								display: inPlaylist(l),
 								href: pages(l.name),
 							}))}
 						/>

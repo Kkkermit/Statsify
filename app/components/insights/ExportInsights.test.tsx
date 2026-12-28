@@ -246,6 +246,13 @@ describe("the Spotify data tab", () => {
 		expect(within(top).getByText("Noor Quinn")).toBeInTheDocument();
 	});
 
+	it("counts a playlist's podcasts and local files wherever it says how much is in it", async () => {
+		const list = { name: "Commute", changedAt: NOW, followers: null, songs: [], others: 50 };
+		show({ playlists: { songs: [], lists: [list] } });
+		for (const card of ["Unchanged the longest", "Biggest"])
+			expect(await screen.findByRole("region", { name: card })).toHaveTextContent("50 items");
+	});
+
 	it("draws a recap's bars against its most played, wherever in the list that is", async () => {
 		const entry = (name: string, streams: number) => ({ name, artist: null, uri: null, streams, ms: null });
 		const topSongs = [entry("First by minutes", 10), entry("Most played", 40)];
