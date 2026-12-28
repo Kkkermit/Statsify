@@ -1268,7 +1268,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   `grid-cols-1`: an implicit column grows to fit unwrappable content (a long name, a row of buttons)
   and pushes the page sideways on phones. Short windows count too: the `short:` variant (480 px high
   or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px, and sheets and menus
-  never grow past the window (they scroll inside).
+  never grow past the window (they scroll inside). `sideways:` is a short window at least 480 px wide,
+  where the full-screen player puts its two columns side by side whatever the breakpoint.
 - A button whose label may be longer than a 320 px phone is wide takes `wrap` (`Button`, `ButtonLink`), and
   grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it

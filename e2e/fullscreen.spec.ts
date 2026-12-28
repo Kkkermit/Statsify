@@ -327,6 +327,23 @@ test.describe("full-screen player", () => {
 			.toBe(true);
 	});
 
+	for (const [width, height] of [[568, 320], [740, 360], [844, 390]])
+		test(`on a phone on its side (${width} x ${height}) every view keeps its words and the main controls in sight`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await seedDemo(page, { motion: "reduced" });
+			await visit(page, "/now-playing");
+			await page.getByRole("button", { name: "Full-screen player" }).first().click();
+			const player = page.locator(".immersive");
+			for (const view of ["Cover", "Lyrics", "Both"]) {
+				await player.getByRole("radio", { name: view }).click();
+				await expect(player.locator("img").first()).toBeInViewport({ ratio: 0.99 });
+				await expect(player.getByRole("heading", { name: "Cherry Cola" })).toBeInViewport({ ratio: 0.99 });
+				await expect(player.getByRole("button", { name: "Play", exact: true })).toBeInViewport({ ratio: 0.99 });
+				await expect(player.getByRole("slider", { name: "Seek" })).toBeInViewport({ ratio: 0.99 });
+				if (view !== "Cover") await expect.poll(async () => (await player.locator(".lyrics").boundingBox())?.height ?? 0, view).toBeGreaterThan(90);
+			}
+		});
+
 	test("starts below the title bar while the window has its frame", async ({ page }) => {
 		await fakeDesktop(page);
 		await seedDemo(page);
