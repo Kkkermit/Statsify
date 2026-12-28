@@ -44,7 +44,7 @@ export function ThemePicker() {
 								selected ? "border-accent-text ring-2 ring-accent/40" : "border-line-strong hover:border-fg",
 							)}
 						>
-							<span aria-hidden className="flex h-14 overflow-hidden rounded-lg border border-line">
+							<span aria-hidden className="flex h-14 overflow-hidden rounded-lg border border-line forced-color-adjust-none">
 								<span className="w-1/2" style={{ background: t.swatch[0] }} />
 								<span className="flex w-1/2 items-end p-1.5" style={{ background: t.swatch[1] }}>
 									<span className="h-2 w-full rounded-full" style={{ background: accentOn(t.id) }} />
