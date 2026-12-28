@@ -41,6 +41,7 @@ const NOT_FOUND =
 	"Nothing from a Spotify export was found. Choose the .zip from Spotify, or the .json files inside it.";
 const PRIVATE = "Nothing was imported. What you chose holds personal details, which Statsify never opens.";
 const NOT_JSON = "Damaged or incomplete file";
+const NO_PLAYS = "No plays in it";
 const NOT_A_ZIP = "Damaged or incomplete zip";
 const TOO_LARGE = "File is too large to import";
 const UNFAMILIAR = "Not in a form Statsify can read";
@@ -103,9 +104,12 @@ async function planJobs(files: File[]): Promise<Plan> {
 					part,
 					source: i + 1,
 					load: async () => {
-						const bytes = readZipEntry(data, entry.name);
-						if (!bytes) throw new Error("Could not read this file from the zip");
-						return decoder.decode(bytes);
+						try {
+							return decoder.decode(readZipEntry(data, entry.name));
+						} catch {
+							// The unzipping's own reasons ("invalid distance") mean nothing to the person importing.
+							throw new Error(NOT_JSON);
+						}
 					},
 				});
 			}
@@ -164,12 +168,16 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 			post({ type: "progress", file: job.name, index, count: jobs.length, plays: builder.added });
 			try {
 				const contents: unknown = JSON.parse(await job.load());
-				// By what is in it before its name: people rename files. A history file cut short isn't a part.
-				const plays = isHistoryFile(job.name) || detectKind(contents) !== "unknown";
-				const part = plays ? null : (job.part ?? partFileByShape(contents));
-				if (!part) results.push(ingestRecords(job.name, contents, builder));
-				else if (!reader.read(part, job.name, contents, job.source) && hasContent(contents))
-					unread.push({ name: job.name, error: UNFAMILIAR });
+				// By what is in it before its name: people rename files.
+				if (detectKind(contents) !== "unknown") results.push(ingestRecords(job.name, contents, builder));
+				else if (isHistoryFile(job.name))
+					results.push(emptyResult(job.name, hasContent(contents) ? UNFAMILIAR : NO_PLAYS));
+				else {
+					const part = job.part ?? partFileByShape(contents);
+					if (!part) results.push(emptyResult(job.name));
+					else if (!reader.read(part, job.name, contents, job.source) && hasContent(contents))
+						unread.push({ name: job.name, error: UNFAMILIAR });
+				}
 			} catch (err) {
 				// One unreadable file never aborts the rest of the import. The parser's own message
 				// ("Expected property name at position 1") means nothing to the person importing.
