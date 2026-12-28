@@ -1,9 +1,9 @@
 /**
- * Analytics over a listening-history Dataset. All functions are pure and run as single
- * passes over typed arrays, so full-lifetime stats on 200k+ plays take milliseconds.
- * Times are bucketed in the user's local time zone.
+ * Lifetime figures over a listening-history Dataset: single passes over its typed arrays, so 200k
+ * plays take milliseconds. Days and hours are the user's local time, and a play counts when it ended.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset, type ShowKind } from "../history/dataset";
+import { bucketOfDay, bucketStart, DAY, dayStart, localDay, nextBucket, weekdayOf, type Bucket } from "./calendar";
 
 export interface Range {
 	from?: number;
@@ -13,24 +13,8 @@ export interface Range {
 /** A play counts as a "stream" at 30 s, matching Spotify's own threshold. */
 export const STREAM_MS = 30_000;
 
-const DAY = 86_400_000;
-
 /** Every time zone offset, and every change of one, is a multiple of 15 minutes. */
 const SLOT = 15 * 60_000;
-
-/** Weekday of a local day number, Monday = 0 (1970-01-01 was a Thursday). */
-export const weekdayOf = (day: number) => (((day + 3) % 7) + 7) % 7;
-
-/** Local calendar day number (days since 1970-01-01 in the user's time zone), DST-correct. */
-export function localDay(t: number): number {
-	return Math.floor((t - new Date(t).getTimezoneOffset() * 60_000) / DAY);
-}
-
-/** Local midnight (epoch ms) of a local day number. */
-export function dayStart(day: number): number {
-	const d = new Date(day * DAY);
-	return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
-}
 
 interface LocalColumns {
 	/** The time zone these were worked out in. */
@@ -264,27 +248,6 @@ export function topArtists(ds: Dataset, range: Range = {}, by: RankBy = "ms", li
 	return sortBy(groupNames(ds, range, "a"), by).slice(0, limit);
 }
 
-export type Bucket = "day" | "week" | "month" | "year";
-
-/** Start (local midnight) of the bucket containing local day `day`. */
-export function bucketOfDay(day: number, bucket: Bucket): number {
-	if (bucket === "day") return dayStart(day);
-	if (bucket === "week") return dayStart(day - weekdayOf(day));
-	const d = new Date(dayStart(day));
-	return bucket === "month" ? new Date(d.getFullYear(), d.getMonth(), 1).getTime() : new Date(d.getFullYear(), 0, 1).getTime();
-}
-
-function bucketStart(t: number, bucket: Bucket): number {
-	return bucketOfDay(localDay(t), bucket);
-}
-
-export function nextBucket(t: number, bucket: Bucket): number {
-	const d = new Date(t);
-	if (bucket === "year") return new Date(d.getFullYear() + 1, 0, 1).getTime();
-	if (bucket === "month") return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
-	return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (bucket === "week" ? 7 : 1)).getTime();
-}
-
 export interface SeriesPoint {
 	t: number;
 	ms: number;
@@ -319,14 +282,6 @@ export function timeSeries(ds: Dataset, range: Range = {}, bucket: Bucket = "mon
 		if (out.length > 5000) break;
 	}
 	return out;
-}
-
-/** Pick a bucket size that gives a readable number of points for the span. */
-export function autoBucket(spanMs: number): Bucket {
-	if (spanMs <= 45 * DAY) return "day";
-	if (spanMs <= 400 * DAY) return "week";
-	if (spanMs <= 8 * 365 * DAY) return "month";
-	return "year";
 }
 
 /** 7 x 24 grid of listening ms. Row 0 = Monday. */

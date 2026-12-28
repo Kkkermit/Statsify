@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatasetBuilder, emptyDataset, FLAG, type Dataset, type RawPlay } from "../history/dataset";
+import { localDay } from "./calendar";
 import { entityDetail, entityRows, findEntity, sortEntities } from "./entities";
 import * as H from "./history";
 import { resolveWindow, streamSeries, windowTotals } from "./streams";
@@ -144,7 +145,7 @@ describe("a hand-made week, worked out by hand", () => {
 
 	it("lays out the calendar day by day, a quiet Wednesday as zero", () => {
 		const c = H.calendarDays(week());
-		expect(c?.firstDay).toBe(H.localDay(at(3, 12, 0)));
+		expect(c?.firstDay).toBe(localDay(at(3, 12, 0)));
 		expect([...(c?.ms ?? [])]).toEqual([630_000, 179_999, 0, 300_000, 200_000, 580_000]);
 		expect([...(c?.plays ?? [])]).toEqual([3, 2, 0, 1, 1, 3]);
 		// "From Monday on", seen on Wednesday 12 March: runs to that day.

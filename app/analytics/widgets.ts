@@ -5,7 +5,8 @@
  * counts on the day it ended, as everywhere else.
  */
 import { rangeIndices, type Dataset } from "../history/dataset";
-import { dayStart, localDay, STREAM_MS, weekdayOf } from "./history";
+import { dayStart, localDay, weekdayOf } from "./calendar";
+import { STREAM_MS } from "./history";
 
 /** A song in one of these summaries. */
 export interface WidgetTrack {

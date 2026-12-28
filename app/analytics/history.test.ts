@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DatasetBuilder, emptyDataset, FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
+import { autoBucket, dayStart, localDay, type Bucket } from "./calendar";
 import { entityDetail, entityRows, findEntity, sortEntities, type EntityKind } from "./entities";
 import * as H from "./history";
 import { bucketFor, previousWindow, resolveWindow, streamSeries, windowTotals } from "./streams";
@@ -202,7 +203,7 @@ for (const zone of ZONES) {
 
 			it("lays out the calendar from the first day, streams per day", () => {
 				const cal = H.calendarDays(week())!;
-				expect(cal.firstDay).toBe(H.localDay(at(2025, 1, 6)));
+				expect(cal.firstDay).toBe(localDay(at(2025, 1, 6)));
 				expect(Array.from(cal.ms)).toEqual([330_000, 120_000, 0, 259_999]);
 				expect(Array.from(cal.plays)).toEqual([2, 1, 0, 2]);
 				// A year's calendar covers every day of it, played or not.
@@ -214,8 +215,8 @@ for (const zone of ZONES) {
 			it("runs a 'last N days' calendar up to today", () => {
 				const now = at(2025, 1, 20, 12);
 				const cal = H.calendarDays(week(), { from: now - 30 * DAY }, now)!;
-				expect(cal.firstDay).toBe(H.localDay(at(2024, 12, 21)));
-				expect(cal.firstDay + cal.ms.length - 1).toBe(H.localDay(now));
+				expect(cal.firstDay).toBe(localDay(at(2024, 12, 21)));
+				expect(cal.firstDay + cal.ms.length - 1).toBe(localDay(now));
 			});
 
 			it("fills every day, week and month of a time series", () => {
@@ -629,7 +630,7 @@ describe("daylight saving, worked out by hand", () => {
 			expect(heat.plays[6][1]).toBe(2);
 			const cal = H.calendarDays(ds)!;
 			expect(Array.from(cal.plays)).toEqual([1, 2]);
-			expect(H.dayStart(cal.firstDay + 1)).toBe(Date.UTC(2025, 10, 2, 4));
+			expect(dayStart(cal.firstDay + 1)).toBe(Date.UTC(2025, 10, 2, 4));
 			expect(H.timeSeries(ds, {}, "week").map((p) => [p.t, p.plays])).toEqual([[Date.UTC(2025, 9, 27, 4), 3]]);
 			expect(H.summary(ds).longestStreak).toEqual({
 				days: 2,
@@ -667,7 +668,7 @@ describe("a time zone that changes while the app runs", () => {
 		// 02:30 UTC on Monday is 21:30 on Sunday in New York.
 		expect(H.heatmapDetail(ds).plays[6][21]).toBe(1);
 		expect(H.summary(ds).longestStreak.start).toBe(Date.UTC(2025, 0, 5, 5));
-		expect(H.dayStart(H.localDay(Date.UTC(2025, 0, 6, 2, 30)))).toBe(Date.UTC(2025, 0, 5, 5));
+		expect(dayStart(localDay(Date.UTC(2025, 0, 6, 2, 30)))).toBe(Date.UTC(2025, 0, 5, 5));
 	});
 });
 
@@ -949,14 +950,14 @@ function reference(ds: Dataset) {
 	const isStream = (p: P) => p.ms >= 30_000;
 	const detailed = (p: P) => !(p.flags & FLAG.estimated) && p.platform !== UNKNOWN;
 	const unknownAlbum = ds.albums.indexOf(UNKNOWN_ALBUM);
-	const bucketOf = (t: number, b: H.Bucket) => {
+	const bucketOf = (t: number, b: Bucket) => {
 		const d = new Date(t);
 		if (b === "day") return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 		if (b === "week") return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
 		if (b === "month") return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
 		return new Date(d.getFullYear(), 0, 1).getTime();
 	};
-	const after = (t: number, b: H.Bucket) => {
+	const after = (t: number, b: Bucket) => {
 		const d = new Date(t);
 		if (b === "year") return new Date(d.getFullYear() + 1, 0, 1).getTime();
 		if (b === "month") return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
@@ -964,7 +965,7 @@ function reference(ds: Dataset) {
 	};
 	const filled = <T extends { t: number }>(
 		ps: P[],
-		b: H.Bucket,
+		b: Bucket,
 		make: (t: number) => T,
 		add: (row: T, p: P) => void,
 	): T[] => {
@@ -1052,7 +1053,7 @@ function reference(ds: Dataset) {
 		return { firstDay: first, ms, plays };
 	}
 
-	function timeSeries(r: H.Range, b: H.Bucket): H.SeriesPoint[] {
+	function timeSeries(r: H.Range, b: Bucket): H.SeriesPoint[] {
 		return filled(
 			inRange(r),
 			b,
@@ -1202,7 +1203,7 @@ function reference(ds: Dataset) {
 
 	function detail(kind: EntityKind, key: string) {
 		const ps = all.filter((p) => keyOf(kind, p) === key);
-		const bucket = H.autoBucket(ps[ps.length - 1].ts - ps[0].ts);
+		const bucket = autoBucket(ps[ps.length - 1].ts - ps[0].ts);
 		const series = filled(
 			ps,
 			bucket,

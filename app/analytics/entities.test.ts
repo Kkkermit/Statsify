@@ -5,7 +5,8 @@ import { trackIdOf } from "../media/art";
 import { clampScale, sanitizeSettings } from "../settings/store";
 import { albumCover, entityDetail, entityRows, findEntity, findTrack, genreShares, sortEntities, type EntityRow } from "./entities";
 import { resolveWindow } from "./streams";
-import { calendarDays, heatmapDetail, localDay } from "./history";
+import { localDay } from "./calendar";
+import { calendarDays, heatmapDetail } from "./history";
 
 const DAY = 86_400_000;
 const T0 = new Date(2024, 0, 1, 12).getTime(); // a Monday, noon local time
