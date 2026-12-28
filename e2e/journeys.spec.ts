@@ -151,6 +151,24 @@ test("Back finds a ranking opened out, filtered and scrolled as it was left", as
 	await expect(rows.last()).toBeInViewport();
 });
 
+test("a day opened over a period of Streams has lists of its own, and Back the period's filter", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/streams?range=1y");
+	const songs = page.getByRole("region", { name: "Your songs" });
+	const filter = songs.getByRole("searchbox", { name: "Filter songs" });
+	const song = songs.getByRole("list").getByRole("listitem").first().getByRole("button");
+	const name = (await song.innerText()).split(/\n+/)[0];
+	await filter.fill(name);
+	await song.click();
+	await page.getByRole("dialog").getByRole("region", { name: "All-time stats" }).getByRole("link").first().click();
+	await expect(page).toHaveURL(/range=custom/);
+	await expect(filter).toHaveValue("");
+	await filter.fill("another");
+	await page.goBack();
+	await expect(page).toHaveURL(/range=1y$/);
+	await expect(filter).toHaveValue(name);
+});
+
 test("the search finds Statsify's pages, a setting and a folder, and leads to each", async ({ page }) => {
 	await seedDemo(page);
 	await page.addInitScript(() =>
