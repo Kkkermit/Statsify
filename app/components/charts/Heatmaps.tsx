@@ -2,7 +2,7 @@ import { CalendarDays as CalendarIcon } from "lucide-react";
 import { playsLink } from "../history/playsLink";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
-import { dayStart, localDay, weekdayOf } from "../../analytics/calendar";
+import { dayExists, dayStart, localDay, weekdayOf } from "../../analytics/calendar";
 import type { CalendarDays, HeatmapDetail } from "../../analytics/history";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from "../../lib/format";
@@ -50,7 +50,7 @@ function Swatch({ color }: { color: string | null }) {
 	return (
 		<span
 			aria-hidden
-			className={cn("size-3 shrink-0 rounded-[3px]", color ? null : EMPTY_CELL)}
+			className={cn("size-3 shrink-0 rounded-[3px] forced-color-adjust-none", color ? null : EMPTY_CELL)}
 			style={color ? { background: color } : undefined}
 		/>
 	);
@@ -190,7 +190,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 										data-cell={`${r}-${c}`}
 										onPointerEnter={() => setActive({ r, c })}
 										className={cn(
-											"aspect-square rounded-[4px] transition-transform duration-150",
+											"aspect-square rounded-[4px] forced-color-adjust-none transition-transform duration-150",
 											st < 0 && EMPTY_CELL,
 											on && "z-10 scale-[1.18] ring-2 ring-fg",
 										)}
@@ -319,9 +319,11 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 		let active = 0;
 		let total = 0;
 		let best = -1;
+		let span = to - from + 1;
 		for (let d = from; d <= to; d++) {
 			const v = days.ms[d - days.firstDay];
 			total += v;
+			if (!v && !dayExists(d)) span--;
 			if (v > 0) active++;
 			if (best < 0 || v > days.ms[best - days.firstDay]) best = d;
 		}
@@ -341,7 +343,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 			}
 		}
 		const spaced = months.filter((m, i) => !months[i + 1] || months[i + 1].col - m.col >= 3);
-		return { from, to, bounds, gridStart, weeks, active, total, best, months: spaced, span: to - from + 1 };
+		return { from, to, bounds, gridStart, weeks, active, total, best, months: spaced, span };
 	}, [days, lastDay, year]);
 
 	const [focus, setFocus] = useState<number | null>(null);
@@ -475,7 +477,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 							<div className="flex items-center text-[11px] text-subtle">{r % 2 === 0 ? WEEKDAYS_SHORT[r] : ""}</div>
 							{Array.from({ length: view.weeks }, (_, col) => {
 								const d = view.gridStart + col * 7 + r;
-								if (d < view.from || d > view.to) return <div key={col} aria-hidden />;
+								if (d < view.from || d > view.to || !dayExists(d)) return <div key={col} aria-hidden />;
 								const v = days.ms[d - days.firstDay];
 								const level = levelOf(v, view.bounds);
 								return (
@@ -487,7 +489,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 										data-day={d}
 										onClick={() => openDay(d)}
 										className={cn(
-											"aspect-square w-full rounded-[3px] transition-transform duration-150 hover:z-10 hover:scale-[1.25]",
+											"aspect-square w-full rounded-[3px] forced-color-adjust-none transition-transform duration-150 hover:z-10 hover:scale-[1.25]",
 											level < 0 && EMPTY_CELL,
 											d === today && "ring-1 ring-fg/70",
 											focus === d && "z-10 scale-[1.25] ring-2 ring-fg",

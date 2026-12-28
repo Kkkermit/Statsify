@@ -1,4 +1,5 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { settingHash, settingsIndex } from "../components/settings/settingsIndex";
 import { renderWithProviders } from "../components/testUtils";
@@ -55,6 +56,18 @@ describe("Settings", () => {
 		const rows = text("p.font-medium, label.font-medium").filter((name) => !["Demo mode", "Statsify"].includes(name));
 		expect(rows.filter((name) => !indexed.includes(name))).toEqual([]);
 		expect(new Set(indexed.map(settingHash)).size).toBe(indexed.length);
+	});
+
+	it("asks for a Client ID rather than calling an empty field wrong", async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<Settings />);
+		const field = screen.getByLabelText("Spotify Client ID");
+		const save = within(field.closest("form") as HTMLElement).getByRole("button", { name: "Save" });
+		await user.click(save);
+		expect(field).toHaveAccessibleDescription(/Paste a Client ID here first/);
+		await user.type(field, "not-an-id");
+		await user.click(save);
+		expect(field).toHaveAccessibleDescription(/doesn't look right/);
 	});
 
 	it("keeps the slider controls reachable by their names", () => {

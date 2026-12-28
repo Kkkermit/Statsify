@@ -17,6 +17,7 @@ import {
 	type Release,
 	type System,
 } from "./releases";
+import { searchable, wordsOf } from "./search";
 
 const SYSTEM_NAMES: Record<Platform, string> = { windows: "Windows", macos: "macOS", linux: "Linux", web: "the web" };
 
@@ -174,7 +175,7 @@ const MOST_SECTIONS = 8;
 
 /** The sections with every word, those whose title or page has them first. */
 function searchDocs(entries: SearchEntry[], words: string[]): SearchEntry[] {
-	const has = (text: string) => words.every((w) => text.toLowerCase().includes(w));
+	const has = (text: string) => words.every((w) => searchable(text).includes(w));
 	const rank = (e: SearchEntry) => (has(e.title) ? 0 : has(`${e.page} ${e.title}`) ? 1 : 2);
 	return entries
 		.filter((e) => has(`${e.page} ${e.title} ${e.text}`))
@@ -213,13 +214,13 @@ function setupSearch(): void {
 
 	const items = [...document.querySelectorAll<HTMLDetailsElement>("#troubleshooting .qa, #faq .qa")].map((item) => ({
 		item,
-		text: (item.textContent ?? "").toLowerCase().replace(/\s+/g, " "),
+		text: searchable(item.textContent ?? ""),
 	}));
 	const groups = [...document.querySelectorAll<HTMLElement>("[data-qa-group]")];
 	const opened = new Set<HTMLDetailsElement>();
 
 	const run = () => {
-		const words = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+		const words = wordsOf(input.value);
 		const matches = items.filter(({ item, text }) => {
 			item.hidden = !words.every((w) => text.includes(w));
 			return !item.hidden;
@@ -256,6 +257,13 @@ function setupSearch(): void {
 		void loadDocs();
 		clearTimeout(timer);
 		timer = window.setTimeout(run, 120);
+	});
+	// A topic the search has hidden can't be scrolled to: choosing one ends the search.
+	box.parentElement?.querySelector(".toc")?.addEventListener("click", (event) => {
+		if (!input.value || !(event.target as Element).closest("a")) return;
+		clearTimeout(timer);
+		input.value = "";
+		run();
 	});
 }
 

@@ -3,6 +3,7 @@ import {
 	fromCardMenu,
 	fullScreenPlayer,
 	historyFile,
+	newFolder,
 	overviewHeading,
 	seedDemo,
 	signOut,
@@ -60,6 +61,29 @@ test("a folder made in one survives a pin made in the other", async ({ context }
 		await expect(tab.getByRole("main").getByRole("link", { name: /Made in tab A/ })).toBeVisible();
 		await expect(tab.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Focus Flow" })).toBeVisible();
 	}
+});
+
+test("a folder deleted in one closes the other's Rename, rather than turning it into New folder", async ({
+	context,
+}) => {
+	const [a, b] = await twoTabs(context);
+	for (const tab of [a, b]) {
+		await seedDemo(tab);
+		await visit(tab, "/library");
+	}
+	await newFolder(a, "Road trips");
+	for (const tab of [a, b])
+		await tab
+			.getByRole("main")
+			.getByRole("link", { name: /^Road trips/ })
+			.click();
+	await b.getByRole("button", { name: "Rename" }).click();
+	const renaming = b.getByRole("dialog");
+	await expect(renaming).toHaveAccessibleName("Rename folder");
+	await a.getByRole("button", { name: "Delete" }).click();
+	await a.getByRole("button", { name: "Delete folder" }).click();
+	await expect(renaming).toHaveCount(0);
+	await expect(b.getByRole("region", { name: "Folders" }).getByRole("link")).toHaveCount(0);
 });
 
 test("changing the theme in one doesn't get undone by the other", async ({ context }) => {
@@ -153,9 +177,7 @@ test("tabs refreshing at the same moment both stay signed in, though Spotify ref
 	for (const tab of tabs)
 		await expect(tab.getByRole("main").getByText("Playlist 1", { exact: true })).toBeVisible({ timeout: 20_000 });
 	expect(refused).toEqual(["refresh-0"]);
-	await expect
-		.poll(() => storedJson(tabs[0], "ss.auth").then((auth) => auth.refreshToken))
-		.toBe("refresh-new");
+	await expect.poll(() => storedJson(tabs[0], "ss.auth").then((auth) => auth.refreshToken)).toBe("refresh-new");
 });
 
 test("a sign-in as someone else in one closes the other's song details", async ({ context }) => {

@@ -1,5 +1,5 @@
 /** Reads an export's zip one entry at a time, whatever a crafted one claims to hold. */
-import { unzipSync } from "fflate";
+import { unzipSync, type UnzipFileInfo } from "fflate";
 import { LIMITS } from "./importLimits";
 
 export class TooManyEntriesError extends Error {
@@ -9,11 +9,11 @@ export class TooManyEntriesError extends Error {
 	}
 }
 
-/** Called for each entry read, stops the read past the limit. */
-function entryCounter(): () => void {
+/** Called for each entry read, stops the read past `most`. */
+function entryCounter(most: number): () => void {
 	let seen = 0;
 	return () => {
-		if (++seen > LIMITS.zipEntries) throw new TooManyEntriesError();
+		if (++seen > most) throw new TooManyEntriesError();
 	};
 }
 
@@ -39,25 +39,28 @@ function claimedEntries(data: Uint8Array): number {
 	return 0;
 }
 
-function refuseTooMany(data: Uint8Array): void {
-	if (claimedEntries(data) > LIMITS.zipEntries) throw new TooManyEntriesError();
+function refuseTooMany(data: Uint8Array, most: number): void {
+	if (claimedEntries(data) > most) throw new TooManyEntriesError();
 }
+
+/** Never less than what an entry takes in the zip: one stored as it is can claim to be smaller. */
+const sizeOf = (file: UnzipFileInfo) => Math.max(file.originalSize, file.size);
 
 export interface ZipEntry {
 	name: string;
-	/** Uncompressed, as the zip claims. */
+	/** Uncompressed. */
 	size: number;
 }
 
-/** A zip's entries, one of each name, without decompressing any. */
-export function zipEntries(data: Uint8Array): ZipEntry[] {
-	refuseTooMany(data);
+/** A zip's entries, one of each name and `most` at most, without decompressing any. */
+export function zipEntries(data: Uint8Array, most = LIMITS.zipEntries): ZipEntry[] {
+	refuseTooMany(data, most);
 	const entries = new Map<string, ZipEntry>();
-	const count = entryCounter();
+	const count = entryCounter(most);
 	unzipSync(data, {
 		filter: (file) => {
 			count();
-			if (!entries.has(file.name)) entries.set(file.name, { name: file.name, size: file.originalSize });
+			if (!entries.has(file.name)) entries.set(file.name, { name: file.name, size: sizeOf(file) });
 			return false;
 		},
 	});
@@ -66,13 +69,13 @@ export function zipEntries(data: Uint8Array): ZipEntry[] {
 
 /** Decompresses one entry, unless it's too large. */
 export function readZipEntry(data: Uint8Array, name: string): Uint8Array | undefined {
-	refuseTooMany(data);
+	refuseTooMany(data, LIMITS.zipEntries);
 	let seen = false;
-	const count = entryCounter();
+	const count = entryCounter(LIMITS.zipEntries);
 	const out = unzipSync(data, {
 		filter: (file) => {
 			count();
-			if (file.name !== name || seen || file.originalSize > LIMITS.fileBytes) return false;
+			if (file.name !== name || seen || sizeOf(file) > LIMITS.fileBytes) return false;
 			seen = true;
 			return true;
 		},

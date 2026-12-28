@@ -1,5 +1,5 @@
 import { CircleCheck, ExternalLink, FileArchive, LoaderCircle, RefreshCw, ShieldCheck, Upload } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import { useKeptData } from "../accountData/store";
 import { ExportKept, ExportNotes, ExportOffer } from "../components/accountData/ExportOffer";
@@ -10,7 +10,9 @@ import { SaveStatus } from "../components/history/SaveStatus";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { Notice } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
+import { topDialog } from "../components/ui/openDialogs";
 import { hasListening } from "../history/dataset";
+import { droppedFiles } from "../history/droppedFiles";
 import { partsOnOffer, refuseImport, startImport, useImportJob, watchImport } from "../history/importJob";
 import { kindLabel, type FileResult } from "../history/parse";
 import { cancelImport, useHistory } from "../history/store";
@@ -36,8 +38,9 @@ export default function Import() {
 	const error = mine || job.owner === null ? job.error : null;
 	const found = mine && !busy ? job.found : null;
 	const offered = partsOnOffer(found).length > 0;
-	const keptIds = mine ? job.kept : null;
 	const kept = useKeptData();
+	const stillKept = keptParts(kept.data);
+	const keptIds = mine ? (job.kept?.filter((id) => stillKept.includes(id)) ?? []) : [];
 	useEffect(watchImport, []);
 	// How it ended shows under the drop area, which fills a laptop's window: scroll to it, or nothing seems to happen.
 	const outcome = useRef<HTMLDivElement>(null);
@@ -80,7 +83,7 @@ export default function Import() {
 								<h2 id="import-complete" className="flex items-center gap-2 font-bold">
 									<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
 								</h2>
-								<ButtonLink to="/insights" size="sm" variant={offered || keptIds ? "outline" : "primary"}>
+								<ButtonLink to="/insights" size="sm" variant={offered || keptIds.length ? "outline" : "primary"}>
 									See your insights
 								</ButtonLink>
 							</div>
@@ -112,11 +115,11 @@ export default function Import() {
 							title={results ? "Also in your export" : "In your export"}
 							onDecline={() => (outcome.current ?? chooseRef.current)?.focus()}
 						/>
-					) : keptIds ? (
+					) : keptIds.length ? (
 						<ExportKept ids={keptIds} />
 					) : null}
 
-					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={keptParts(kept.data).length > 0} /> : null}
+					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={stillKept.length > 0} /> : null}
 
 					<KeptParts kept={kept} onEmpty={() => chooseRef.current?.focus()} />
 				</div>
@@ -145,20 +148,34 @@ function DropArea({ owner, busy, chooseRef }: { owner: string | undefined; busy:
 		else refuseImport("Statsify can't tell yet which account to add this to: Spotify hasn't said who you are. Check your connection, then try again.");
 	};
 
-	const onDrop = (e: DragEvent) => {
-		e.preventDefault();
-		setDragging(false);
-		run(Array.from(e.dataTransfer.files));
-	};
+	const drop = useEffectEvent((data: DataTransfer) => {
+		void droppedFiles(data).then((files) => {
+			if (files.length) run(files);
+			else refuseImport("Nothing from a Spotify export was found in that folder. Drop the .zip from Spotify, or the .json files inside it.");
+		});
+	});
+	// Anywhere on the page: missing the box would open the file in the browser instead.
+	useEffect(() => {
+		const onDrag = (e: DragEvent) => {
+			if (!e.dataTransfer?.types.includes("Files")) return;
+			e.preventDefault();
+			if (topDialog()) {
+				e.dataTransfer.dropEffect = "none";
+				return;
+			}
+			// `relatedTarget` is what the pointer moved to: nothing once it's out of the window.
+			setDragging(e.type === "dragover" || (e.type === "dragleave" && e.relatedTarget !== null));
+			if (e.type === "drop") drop(e.dataTransfer);
+		};
+		const events = ["dragover", "dragleave", "drop"] as const;
+		for (const name of events) window.addEventListener(name, onDrag);
+		return () => {
+			for (const name of events) window.removeEventListener(name, onDrag);
+		};
+	}, []);
 
 	return (
 		<div
-			onDragOver={(e) => {
-				e.preventDefault();
-				setDragging(true);
-			}}
-			onDragLeave={() => setDragging(false)}
-			onDrop={onDrop}
 			className={cn(
 				"card relative flex flex-col items-center justify-center gap-4 border-2 border-dashed px-6 py-14 text-center transition-colors",
 				dragging ? "border-accent bg-accent-soft" : "border-line-strong",
@@ -317,7 +334,7 @@ function HowToGetIt() {
 					{ t: "Confirm the email from Spotify", b: <>Your request only starts once you have.</> },
 					{ t: "Download each .zip and add it here", b: <>Spotify emails a link when each is ready. The link expires, so download the file when the email arrives. Plays that are in both are only counted once.</> },
 				].map((s, i) => (
-					<li key={s.t} className="card flex gap-4 p-5">
+					<li key={s.t} className="card flex flex-col gap-4 p-5 @3xs:flex-row">
 						<span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-ink">{i + 1}</span>
 						<div className="min-w-0">
 							<h3 className="font-bold">{s.t}</h3>

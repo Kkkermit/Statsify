@@ -8,8 +8,9 @@ export function formatNumber(n: number): string {
 
 const averageFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
-/** "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
+/** "< 0.1", "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
 export function formatAverage(n: number): string {
+	if (n > 0 && n < 0.05) return `< ${averageFmt.format(0.1)}`;
 	return Math.abs(n) < 10 ? averageFmt.format(n) : formatNumber(n);
 }
 
@@ -102,25 +103,34 @@ export function formatAgo(t: number, now = Date.now()): string {
 	const days = Math.floor((now - t) / 86_400_000);
 	if (days < 7) return formatRelative(t, now);
 	if (days < 60) return rtf.format(-Math.round(days / 7), "week");
-	const months = (new Date(now).getFullYear() - new Date(t).getFullYear()) * 12 + new Date(now).getMonth() - new Date(t).getMonth();
+	const [a, b] = [new Date(t), new Date(now)];
+	const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
 	if (months < 24) return rtf.format(-Math.max(2, months), "month");
 	return rtf.format(-Math.floor(months / 12), "year");
 }
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
+/**
+ * The time on the clock at `t` as a time in UTC, for a formatter that is kept and set to UTC. One in the device's zone
+ * would stay in it after a laptop has moved to another.
+ */
+export const wallTime = (t: number): number => t - new Date(t).getTimezoneOffset() * 60_000;
+
 /** A date in the user's locale, or "" for an invalid one, on which Intl throws. */
 export function formatDate(date: Date | number, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
-	if (!Number.isFinite(typeof date === "number" ? date : date.getTime())) return "";
+	const t = typeof date === "number" ? date : date.getTime();
+	if (!Number.isFinite(t)) return "";
+	if (opts.timeZoneName) return new Intl.DateTimeFormat(undefined, opts).format(t);
 	// Building a formatter is slow next to using one, and calendars format hundreds of dates.
 	const key = JSON.stringify(opts);
 	let f = dateFormats.get(key);
 	if (!f) {
-		f = new Intl.DateTimeFormat(undefined, opts);
+		f = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", ...opts });
 		if (dateFormats.size > 64) dateFormats.clear();
 		dateFormats.set(key, f);
 	}
-	return f.format(date);
+	return f.format(opts.timeZone ? t : wallTime(t));
 }
 
 /** Spotify release dates are calendar dates ("1999", "1999-03", "1999-03-04"), not instants. */

@@ -93,9 +93,9 @@ and sign-in are kept.
 - **It's checked first.** An update is installed only if it was signed with the key of Statsify's maker
   and is the version it says it is.
 
-Some copies can't replace themselves, and get a **Download** button instead: the portable `.exe`, the
-`.deb`, and the versions before this was added (1.5.0 and older, which don't tell you either). On a Mac,
-Statsify has to be in Applications, not still on its disk image.
+The portable `.exe` and the `.deb` can't replace themselves, and get a **Download** button instead. On a
+Mac, Statsify has to be in Applications, not still on its disk image. Versions 1.5.0 and older don't
+tell you about new ones at all: update them by hand.
 
 ### By hand
 

@@ -127,6 +127,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `src/spotify_app.rs`        | Starting the Spotify app hidden (`spotify_launch_hidden`): a pure `plan()` per OS, process spawning, the "already running" check |
 | `src/updates.rs`            | New versions (`update_check/download/cancel/install`), around Tauri's updater: how this copy can be updated, one download at a time, and only what the built-in key signed |
 | `src/lock.rs`               | `lock()`: takes a mutex whether or not it is poisoned |
+| `src/whole_file.rs`         | `replace()`: a new file written beside the old one, flushed, then renamed over it (the saved state, the AppImage) |
 | `src/tray.rs`               | Tray icon and menu (`set_tray_tooltip`); forwards playback actions to the UI as `tray-action` events                             |
 | `src/window_material.rs`    | Mica / Acrylic behind the window (`window_set_material`): a pure `plan()`, and on Windows the window subclass that keeps it drawn while inactive |
 | `assets/oauth-done.html`    | The page the browser shows after a successful sign-in                                                                            |
@@ -135,6 +136,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `icons/`                    | App icons: the round logo for Windows and Linux; `icon.icns`, a full square made from `macos.svg`, for macOS (docs/DEVELOPMENT.md) |
 | `tauri.conf.json`           | Window, bundle targets, identifier (fixes the data folder; never change it), CSP                                                 |
 | `tauri.macos.conf.json`     | macOS: the same main window with the system's frame (traffic lights over the title bar); merged over `tauri.conf.json` on a Mac  |
+| `linux/xdg-open`            | Opens links from the AppImage (`bundle > linux > appimage > files`): the system's `xdg-open`, without the environment the AppImage sets for itself |
 | `windows/installer-hooks.nsh` | NSIS hooks (`bundle > windows > nsis > installerHooks`): after installing, and after the finish page makes the desktop shortcut, tell Windows to redraw icons (an updated exe otherwise leaves a blank shortcut icon) |
 | `tests/`                    | Integration tests through Tauri's IPC layer with the mock runtime: history commands, what was kept of an export, the sign-in listener, the launcher, the window material's arguments, the saved state across restarts, the app killed mid-save (`process_kill.rs`), and what holds for every command (`every_command_ipc.rs`: remote origins and bad arguments refused, answers off the main thread); a history benchmark. `common/` has the mock app under the shipped config, calls and temp folders |
 
@@ -156,7 +158,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too.
 - `scripts/setupTests.ts`: Vitest set-up (jest-dom matchers, fake IndexedDB, jsdom polyfills for
   `matchMedia`, observers, `<dialog>`, scrolling). `scripts/filenames.test.ts`: fails if two paths
-  differ only by case (they would clash on Windows and macOS). `scripts/tauri-config.test.ts`: the
+  differ only by case (they would clash on Windows and macOS). `scripts/xdg-open.test.ts` runs the
+  AppImage's `xdg-open`. `scripts/tauri-config.test.ts`: the update key is one the app can read, the
   Mac window entry is the base one plus exactly the Mac keys, and its capability is macOS-only.
   `scripts/links.test.ts`: every link and anchor between the Markdown files leads somewhere, and so
   do the links to them from the app, the website, the issue templates and the workflows.
@@ -181,7 +184,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   the build. Links between documents become links between pages, those to other files lead to GitHub.
   The home page's Troubleshooting and FAQ are `docs/troubleshooting.md` (its `##` parts made only of
   `###` questions) and `docs/faq.md`, and its search looks through the other documents' sections too
-  (`virtual:docs-search`, fetched when someone searches). `partials/` has the parts both kinds of
+  (`virtual:docs-search`, fetched when someone searches; `search.ts` makes words and text alike, quotes,
+  hyphens and spelling aside). `partials/` has the parts both kinds of
   page share. Everything reads without JavaScript. `e2e/` has its Playwright tests and the fixture
   release list they build with (`SITE_RELEASES`). Only the home page's features and set-up guide are
   written twice: keep them in step with `docs/`.
@@ -389,6 +393,8 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   files with no plays leave the history as it is (`dataset: null`). The import and what it did live
   in `history/importJob.ts`, not in the page, so it goes on (and says how it ended) while other
   pages are open. Files added while it runs are read after its own, and its results count them all.
+  Deleting the history (`deleteHistory`) stops it, so no plays come back. Files can be dropped
+  anywhere on the page, folders too (`droppedFiles.ts`), whose names go with their files' to the worker.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
@@ -523,7 +529,8 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
 - **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
   `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,
   then the rest of the playlist or album, 20 at most). The store asks for it again (`queueChanged`)
-  when a look at the player shows another song, list, shuffle or repeat, or the song starting over;
+  when a look at the player shows another song, list, shuffle or repeat, or the song starting over,
+  and once more 1.6 s after changing the list, shuffle or repeat itself, which can take that long;
   it's also asked for every 30 s while it shows and music plays (songs queued on another device),
   and never while the window is hidden. A look that fails leaves the list of the song playing on
   show; for another song it's an error with Try again. The API marks no song as queued by hand and
@@ -695,8 +702,9 @@ Library's Liked songs list and count are updated in the cache rather than downlo
 one dialog in the app shell opened with `openAddToPlaylist`): "Add to playlist…" in the ⋯ menu
 and next to the heart on Now Playing. It lists only the playlists Spotify accepts additions to
 (your own and collaborative ones), with a filter past eight, and "New playlist" makes a private
-one that starts with the song. Spotify keeps duplicates; when the playlist's songs are already
-cached the dialog asks before adding again, and it never downloads a playlist just to check.
+one that starts with the song. Spotify keeps duplicates; when the song was added this session,
+or is among the playlist's cached songs, the dialog asks before adding again, and it never downloads
+a playlist just to check. Asked again before Spotify has answered, nothing is sent twice (`once`).
 The cached playlist, its songs and the playlist list are updated in place.
 
 **Permissions added later** (`spotify/consent.ts`, `components/auth/ConsentDialog.tsx`): sign-ins
@@ -933,8 +941,7 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   A control that removes itself (Reset sidebar, Reset tabs, Restore default) moves focus to what
   follows it (the group's label, the page's `h1`) and announces what it did. In a `short:` window
   the bar scrolls with the page rather than sticking, and the scroll padding applies only while it
-  sticks. Windows contrast themes (`forced-colors`) keep switches' on/off and the New releases dot
-  visible (`styles/index.css`).
+  sticks.
 - **The start page** (`useStart`, `setStart`, `sanitizeStart` in `settings/start.ts`): a page from
   `START_PATHS`, or a playlist, album, artist or folder ("Open Statsify here" in a pin's menu and in
   the ⋯ menu of a playlist's, album's or artist's header (`ItemMenu` in
@@ -1022,12 +1029,15 @@ installed until the user says so.
   AppImage and a Mac app in a folder it can be replaced in. The portable `.exe`, the `.deb` and builds
   without a key lead to the release's page (`download`); a Mac app still on its disk image is told to
   move first (`move`).
-- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then every six hours, unless
-  "Check for updates" is off or the demo is on; opening `/updates` checks too. A failed check is said on
-  that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
-  by the top bar's link until it's installed or skipped.
+- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then six hours after each
+  answer, or ten minutes after a check that got none, unless "Check for updates" is off or the demo is on;
+  opening `/updates` checks too, while no newer version is known. A failed check is said on that page
+  only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and by the top
+  bar's link until it's installed or skipped.
 - **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
-  the shell replaces the app and restarts it. Cancel counts at any moment before that, also before the
+  the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
+  replaces the AppImage itself (`replace_appimage`), since Tauri's updater moves the old one away before
+  it writes the new one. Cancel counts at any moment before that, also before the
   shell has started the download. `/updates` opens signed out too, since a new version may be what
   fixes signing in.
 - **Publishing** (`release.yml`'s "Sign the updates"): signs each package and writes `latest.json` with
@@ -1248,6 +1258,10 @@ The code works around these; don't "fix" code that looks odd without checking th
   `border-line`, `text-accent-text`, `bg-accent text-accent-ink`, ...). **Never hard-code colours**
   in components; add or reuse a token in `styles/index.css` (and, for accent-derived colours,
   `settings/accent.ts`) so every theme and accent keeps its contrast.
+- **Windows contrast themes** (`forced-colors`) paint every background in the page's colour. At the
+  end of `styles/index.css` the tokens become the contrast theme's own colours, and the fills that say
+  something (`bg-accent`, `bg-fg`, `bg-chart`, sliders, switches...) are kept. A colour set any other
+  way that means something (a heatmap's cells, a swatch) needs `forced-color-adjust-none`.
 - Shared component classes live in `styles/index.css` (`card`, `chrome`, `eyebrow`, `num`,
   `skeleton`, ...); `cn()` joins class names (clsx) but **doesn't merge Tailwind classes**: of two
   classes for the same property (`h-11` from a size, `h-12` passed in), the one the stylesheet
@@ -1265,7 +1279,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   `grid-cols-1`: an implicit column grows to fit unwrappable content (a long name, a row of buttons)
   and pushes the page sideways on phones. Short windows count too: the `short:` variant (480 px high
   or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px, and sheets and menus
-  never grow past the window (they scroll inside).
+  never grow past the window (they scroll inside). `sideways:` is a short window at least 480 px wide,
+  where the full-screen player puts its two columns side by side whatever the breakpoint.
 - A button whose label may be longer than a 320 px phone is wide takes `wrap` (`Button`, `ButtonLink`), and
   grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
@@ -1329,9 +1344,9 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   opens, and opening focuses Close). Esc is taken by the dialog itself (`cancel`), which calls
   `onClose`: the browser would close it at once but report it a moment later, and a key pressed in
   between would find it still open in the app. It ignores the second click of the double-click that
-  opened it. When the first click takes away what it pressed (a menu's item, a dialog's Close, a link
-  to another page), `lib/strayClicks.ts` drops the second, on the whole page: it would press what
-  came up under the pointer. A dialog about something on the page makes way when the app moves to another address
+  opened it. When the first click, or Enter, takes away what it pressed (a menu's item, a dialog's
+  Close, a link to another page), `lib/strayClicks.ts` drops the second, on the whole page: it would
+  press what came up under the pointer, or has focus now. A dialog about something on the page makes way when the app moves to another address
   (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a dialog leave the keys
   to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes when focus goes
   elsewhere, and `useRouteFocus` leaves focus in one that's open.
@@ -1517,8 +1532,10 @@ modules that need context are welcome.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
     Back, names, dates, genres and figures leading to their own page or stats, and the search
     finding pages, settings and folders.
-  - `import.spec.ts`: importing an export: what each file came to, in view and named, files added
-    while others are read, an import that outlives its page, cancelled or failed, a history of only podcasts, the nudge while only synced plays exist.
+  - `import.spec.ts`: importing an export: what each file came to, in view and named, files added while
+    others are read, a real folder dropped on the page, an import that outlives its page, cancelled,
+    failed or stopped by deleting the history, a history of only podcasts, the nudge while only synced
+    plays exist.
   - `music.spec.ts`: the playlist, album, artist, Library, Search and Now Playing pages as laid out: song
     titles given room on a phone, section buttons under their title there, very long names, cards' Play
     buttons, an artist's most played, the Now Playing song in view on a laptop.

@@ -19,9 +19,9 @@ it. Importing is optional, and free.
 
 ## Import it
 
-Drop each `.zip` on **Import history** just as it is, or use **Choose files**. The `.json` files from
-inside it work too. They're read on this device; nothing is uploaded. Your plays are added straight
-away.
+Drop each `.zip` anywhere on the **Import history** page just as it is, or use **Choose files**. The
+`.json` files from inside it work too, and so does the folder a Mac unpacks it into, dropped on the
+page. They're read on this device; nothing is uploaded. Your plays are added straight away.
 
 - **Import each when it arrives:** you can import Account data now and the extended streaming history
   later. Plays in both are counted once and keep the extended history's details (album, device,
@@ -109,4 +109,4 @@ data export fills the gaps: an exported play replaces the saved one.
   played a song: when, for how long, the album, device and country, and whether you skipped it.
   **Streams → Export CSV** saves the period on screen. Podcasts and audiobooks aren't included.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
-  device. To delete everything at once, see [Deleting your data](privacy.md#deleting-your-data).
+  device, and stops an import still running. To delete everything at once, see [Deleting your data](privacy.md#deleting-your-data).

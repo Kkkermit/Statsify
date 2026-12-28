@@ -14,8 +14,8 @@ artist**, **Go to album**, **Open in Spotify** and **Copy link**.
   playlist…** on any song. Pick one of your playlists (yours and collaborative ones: Spotify doesn't
   let anyone add to other people's), type to filter a long list (the cursor starts in the box), or
   choose **New playlist** to make a private one that starts with the song. **Open** in the message
-  goes to the playlist. If Statsify has already loaded that playlist and the song is in it, it asks
-  before adding it a second time.
+  goes to the playlist. If you've just added the song there, or Statsify has already loaded that
+  playlist and the song is in it, it asks before adding it a second time.
 - **Previews** play without Premium. **Settings → Stats & playback → Preview volume** sets how loud
   they are.
 
@@ -59,7 +59,8 @@ Spotify doesn't let other apps see the folders you make in the Spotify app, so S
 
 - **Folders:** **Library → Playlists → New folder**. Add playlists from a playlist's **⋯** menu →
   **Add to folder…**, or **Add to folder** on its page. Open a folder to see just its playlists, and
-  rename, delete (its playlists stay) or pin it.
+  rename, delete (its playlists stay) or pin it. A playlist marked **Not in your library** is one you
+  don't follow, or that's gone from Spotify: take it out with its **⋯** menu.
 - **Pins:** up to four playlists or folders in the sidebar, under **Pinned**: **⋯ → Pin to sidebar**
   on a playlist, **Pin** on its page, or **Pin to sidebar** in a folder. A pinned folder opens in the
   sidebar (the arrow) to show its playlists. Hover a pin and open its **⋯** menu to unpin it.

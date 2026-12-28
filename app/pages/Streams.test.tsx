@@ -11,6 +11,7 @@ import Streams from "./Streams";
 afterEach(() => {
 	useHistory.getState().reset();
 	vi.useRealTimers();
+	vi.unstubAllEnvs();
 });
 
 describe("Streams", () => {
@@ -61,6 +62,60 @@ describe("Streams", () => {
 		const on = screen.getByRole("button", { name: "Next day" });
 		for (let i = 0; i < 4; i++) await user.click(on);
 		expect(dates()).toEqual(["2024-03-12", "2024-03-12"]);
+	});
+
+	it("says which day an hour belongs to, and tells the two 1 AMs apart when the clocks go back", async () => {
+		vi.stubEnv("TZ", "Europe/London");
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		for (const ts of [Date.UTC(2025, 9, 25, 14, 5), Date.UTC(2025, 9, 26, 0, 30), Date.UTC(2025, 9, 26, 1, 30)])
+			b.add({ ts, ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		const user = userEvent.setup();
+		const hours = async (route: string) => {
+			const { unmount } = renderWithProviders(<Streams />, { route });
+			const chart = screen.getByRole("region", { name: /^Streams · / });
+			const label = within(chart).getByRole("img").getAttribute("aria-label");
+			await user.click(within(chart).getByRole("button", { name: "Table" }));
+			const rows = within(chart).getAllByRole("row").slice(1).map((r) => r.textContent!.replace(/\s/g, " "));
+			unmount();
+			return { label, rows };
+		};
+
+		const weekend = await hours("/streams?range=custom&from=2025-10-25&to=2025-10-26");
+		expect(weekend.rows).toHaveLength(49);
+		expect(weekend.rows[15]).toBe("Sat 3:00 PM13 min");
+		expect(weekend.rows[39]).toBe("Sun 2:00 PM00 min");
+		expect(weekend.label).toMatch(/Highest: Sat.*3\sPM with 1 stream\./);
+
+		const sunday = await hours("/streams?range=custom&from=2025-10-26&to=2025-10-26");
+		expect(sunday.rows.slice(0, 4)).toEqual(["12:00 AM00 min", "1:00 AM GMT+113 min", "1:00 AM GMT13 min", "2:00 AM00 min"]);
+	});
+
+	it("steps over a day the calendar skipped", async () => {
+		// Samoa went from Thursday 29 to Saturday 31 December 2011.
+		vi.stubEnv("TZ", "Pacific/Apia");
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		b.add({ ts: new Date(2011, 11, 20, 12).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		const user = userEvent.setup();
+		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2011-12-31&to=2011-12-31" });
+		await user.click(screen.getByRole("button", { name: "Previous day" }));
+		expect(screen.getByLabelText("From")).toHaveValue("2011-12-29");
+		expect(screen.getByLabelText("to")).toHaveValue("2011-12-29");
+		await user.click(screen.getByRole("button", { name: "Next day" }));
+		expect(screen.getByLabelText("From")).toHaveValue("2011-12-31");
+		expect(screen.getByLabelText("to")).toHaveValue("2011-12-31");
+	});
+
+	it("averages over the days there have been when a period runs past today", () => {
+		vi.useFakeTimers({ now: new Date(2024, 2, 12, 15), toFake: ["Date"] });
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		for (const minute of [0, 10, 20, 30])
+			b.add({ ts: new Date(2024, 2, 12, 12, minute).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		// Next, from the ten days before, leads here.
+		renderWithProviders(<Streams />, { route: "/streams?range=custom&from=2024-03-11&to=2024-03-20" });
+		expect(screen.getByRole("region", { name: "Totals" })).toHaveTextContent("Streams42 a day on average");
 	});
 
 	it("steps by the length of the period", async () => {

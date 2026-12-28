@@ -54,7 +54,7 @@ describe("<Rankings />", () => {
 					<button type="button" onClick={() => setNow((n) => n + 60_000)}>
 						A minute
 					</button>
-					<Rankings ds={ds} range={{ from: now - 7 * DAY, to: now + 1 }} rangeLabel="Last week" now={now} />
+					<Rankings ds={ds} range={{ from: now - 7 * DAY, to: now + 1 }} rangeLabel="Past week" now={now} />
 				</>
 			);
 		}

@@ -54,10 +54,10 @@ export default function Lyrics() {
 		// window it takes the space it's given, or <main> would scroll too.
 		<div className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0">
 			{art && !perf && !seeThrough ? (
-				<img src={art} alt="" aria-hidden data-testid="lyrics-backdrop" className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 object-cover opacity-45 blur-[90px] saturate-150" />
+				<img src={art} alt="" aria-hidden data-testid="lyrics-backdrop" className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 forced-colors:hidden object-cover opacity-45 blur-[90px] saturate-150" />
 			) : null}
 			{seeThrough ? null : (
-				<div aria-hidden data-testid="lyrics-shade" className="pointer-events-none absolute inset-0 -z-10" style={{ background: "linear-gradient(to bottom, rgb(var(--scrim) / 0.3), rgb(var(--scrim) / 0.7))" }} />
+				<div aria-hidden data-testid="lyrics-shade" className="pointer-events-none absolute inset-0 -z-10 forced-colors:hidden" style={{ background: "linear-gradient(to bottom, rgb(var(--scrim) / 0.3), rgb(var(--scrim) / 0.7))" }} />
 			)}
 
 			{/* One slim row in a short window, where more would leave the lyrics a line or two. */}

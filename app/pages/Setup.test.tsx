@@ -30,6 +30,22 @@ afterEach(() => {
 });
 
 describe("<Setup />", () => {
+	it("asks for a Client ID when there's none, rather than calling an empty field wrong", async () => {
+		const user = userEvent.setup();
+		useSettings.setState({ clientId: "" });
+		renderSetup();
+		const field = screen.getByLabelText("Client ID");
+		await user.click(field);
+		await user.tab();
+		expect(field).toHaveAttribute("aria-invalid", "false");
+		expect(field).toHaveAccessibleDescription(/Stored only on this device/);
+		await user.click(screen.getByRole("button", { name: "Save and sign in" }));
+		expect(field).toHaveFocus();
+		expect(field).toHaveAttribute("aria-invalid", "true");
+		expect(field).toHaveAccessibleDescription(/Paste your Client ID here first/);
+		expect(useAuth.getState().status).toBe("signed-out");
+	});
+
 	it("can clear a saved ID, and says so next to the field when what's typed is wrong", async () => {
 		const user = userEvent.setup();
 		renderSetup();
@@ -43,8 +59,13 @@ describe("<Setup />", () => {
 		await user.click(screen.getByRole("button", { name: "Save and sign in" }));
 		expect(field).toHaveFocus();
 		expect(field).toHaveAttribute("aria-invalid", "true");
-		expect(field).toHaveAccessibleDescription(/doesn't look right/);
+		expect(field).toHaveAccessibleDescription(/doesn't look right.*numbers and the letters a to f/);
 		expect(useSettings.getState().clientId).toBe("");
+	});
+
+	it("sends people who opened localhost, which Spotify refuses, to the same port on 127.0.0.1", () => {
+		renderSetup();
+		expect(screen.getByText(/doesn't accept/)).toHaveTextContent("Open this app at http://127.0.0.1:3000 instead.");
 	});
 
 	it("takes the ID out of the pasted address of the app's dashboard page", async () => {

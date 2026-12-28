@@ -288,7 +288,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 	}, [renderer]);
 
 	return (
-		<div aria-hidden className="absolute inset-0 overflow-hidden" data-renderer={renderer} data-motion={motion} data-palette={colors.map(toHex).join(",")}>
+		<div aria-hidden className="absolute inset-0 overflow-hidden forced-colors:hidden" data-renderer={renderer} data-motion={motion} data-palette={colors.map(toHex).join(",")}>
 			{renderer === "webgl" ? <div ref={hostRef} className="size-full" /> : <CssWaves colors={colors} motion={motion} />}
 		</div>
 	);

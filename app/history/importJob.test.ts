@@ -7,7 +7,17 @@ import { useToasts } from "../lib/notify";
 import { enterDemo, signOut } from "../spotify/auth";
 import type { Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
-import { declineFound, keepFound, partsOnOffer, startImport, tickParts, useImportJob, watchImport } from "./importJob";
+import {
+	declineFound,
+	deleteHistory,
+	keepFound,
+	partsOnOffer,
+	refuseImport,
+	startImport,
+	tickParts,
+	useImportJob,
+	watchImport,
+} from "./importJob";
 import type { ImportMessage, ImportRequest } from "./import.worker";
 import { emptyResult } from "./parse";
 import * as storage from "./storage";
@@ -189,6 +199,31 @@ describe("an import", () => {
 		leave();
 	});
 
+	it("is stopped by deleting the history, files added to it too, and brings nothing back", async () => {
+		await useHistory.getState().load("me");
+		for (const saving of [false, true]) {
+			FakeWorker.started = [];
+			useToasts.setState({ toasts: [] });
+			const release = saving ? holdSave() : () => undefined;
+			const done = startImport(FILES, "me", open);
+			void startImport(FILES, "me", open);
+			const worker = await reading(1);
+			if (saving) {
+				worker.finish(3);
+				await vi.waitUntil(() => job().phase === "saving");
+			}
+			const deleted = deleteHistory();
+			release();
+			await Promise.all([done, deleted]);
+			expect(FakeWorker.started).toHaveLength(1);
+			expect(worker.stopped).toBe(true);
+			expect(job()).toMatchObject({ phase: "idle", next: 0, results: null, error: null });
+			expect(useHistory.getState().dataset).toBeNull();
+			expect(await storage.loadDataset("me")).toBeNull();
+			expect(toasts()).toEqual(saving ? ["Imported 3 plays"] : []);
+		}
+	});
+
 	it("cancelled, leaves the files added to it unread, and says that what had been read stays", async () => {
 		await useHistory.getState().load("me");
 		const done = startImport(FILES, "me", open);
@@ -266,6 +301,23 @@ describe("what an import finds besides plays", () => {
 		expect(partsOnOffer(job().found)).toEqual(["library"]);
 		await importParts({ interests });
 		expect(partsOnOffer(job().found)).toEqual(["library", "interests"]);
+	});
+
+	it("is left alone by files that can't be imported, as an import that is running is", async () => {
+		await importParts({ library });
+		refuseImport("Nothing in that folder.");
+		expect(job()).toMatchObject({ phase: "idle", error: "Nothing in that folder." });
+		expect(partsOnOffer(job().found)).toEqual(["library"]);
+
+		FakeWorker.started = [];
+		const done = startImport(FILES, "demo", open);
+		await reading(1);
+		refuseImport("Nothing in that folder.");
+		expect(job()).toMatchObject({ phase: "reading", error: null });
+		expect(toasts()).toContain("Couldn't add those files");
+		FakeWorker.started[0].finish(3);
+		await done;
+		expect(job()).toMatchObject({ phase: "idle", error: null, results: [{ added: 3 }] });
 	});
 
 	it("adds an earlier export's searches to a later one's, as keeping one after the other does", async () => {

@@ -1093,6 +1093,27 @@ describe("playing from the queue", () => {
 		expect(looks).toHaveBeenCalledTimes(1);
 	});
 
+	it("looks at the queue once more when Spotify has had time to change it: after shuffle, repeat or a list played", async () => {
+		vi.useFakeTimers();
+		usePlayer.setState({ state: snapshot(30_000) });
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => ({ ...usePlayer.getState().state!, fetchedAt: Date.now() }));
+		const looks = vi.spyOn(queryClient, "invalidateQueries");
+		const p = usePlayer.getState();
+		for (const press of [p.toggleShuffle, p.cycleRepeat, () => p.playContext("spotify:playlist:p"), () => p.playTracks([{ ...song(5), artists: [] }]), () => p.playUris([song(5).uri])]) {
+			await press();
+			await vi.advanceTimersByTimeAsync(1_000);
+			looks.mockClear();
+			// Another press meanwhile doesn't make it forget.
+			await p.seek(20_000);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(looks).toHaveBeenCalledTimes(1);
+		}
+		looks.mockClear();
+		await p.seek(20_000);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(looks).not.toHaveBeenCalled();
+	});
+
 	it("looks at the queue again when Next lands on the same song: another copy of it", async () => {
 		usePlayer.setState({ state: snapshot(4_000) });
 		await usePlayer.getState().next();

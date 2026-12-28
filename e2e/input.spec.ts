@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { box, fullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, trackErrors, visit } from "./helpers";
+import { box, fullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, toastSaying, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Focus, keys and clicks at awkward moments: held, doubled, or pressed as something opens or closes. */
@@ -112,6 +112,40 @@ test("a double-click that closes a menu or a dialog presses nothing on the page 
 		expect(await pressedBehind()).toEqual([]);
 	}
 	await expect(page).toHaveURL(/\/library$/);
+});
+
+test("Enter pressed twice, or held, does what it's on once, and doesn't open the dialog or menu again", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/library");
+	const newFolder = page.getByRole("button", { name: "New folder" });
+	const dialog = page.getByRole("dialog");
+	await newFolder.click();
+	await page.keyboard.type("Chill");
+	for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
+	await expect(toastSaying(page, "Created Chill")).toBeVisible();
+	await expect(dialog).toHaveCount(0);
+	await expect(newFolder).toBeFocused();
+
+	const more = playlistCard(page, "Focus Flow").getByRole("button", { name: /^More for / });
+	await more.focus();
+	await page.waitForTimeout(600);
+	await page.keyboard.press("Enter");
+	await expect(page.getByRole("menuitem", { name: "Pin to sidebar" })).toBeFocused();
+	for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+	await page.keyboard.up("Enter");
+	await expect(more).toBeFocused();
+	await expect(page.getByRole("menu")).toHaveCount(0);
+	await expect(page.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Focus Flow" })).toBeVisible();
+
+	// The dialog that stays open gives focus to the button to make another.
+	await page.waitForTimeout(600);
+	await page.keyboard.press("Enter");
+	await page.getByRole("menuitem", { name: "Add to folder…" }).click();
+	await dialog.getByRole("button", { name: "New folder" }).click();
+	await page.keyboard.type("Loud");
+	await page.keyboard.press("Enter");
+	await expect(dialog.getByRole("checkbox", { name: /^Loud/ })).toBeChecked();
+	await expect(dialog.getByRole("button", { name: "New folder" })).toBeFocused();
 });
 
 test("the keys that scroll work before anything has focus, in the app and on the pages outside it", async ({ page }) => {
@@ -258,6 +292,33 @@ test("holding a shortcut key acts once, not on every repeat", async ({ page }) =
 	expect(errors).toEqual([]);
 });
 
+test("Space plays and pauses after a click on a button, and presses one reached with the keyboard", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/tracks");
+	const bar = playerBar(page);
+	const shuffle = bar.getByRole("button", { name: "Shuffle" });
+	await shuffle.click();
+	await expect(shuffle).toHaveAttribute("aria-pressed", "true");
+	await page.keyboard.press("Space");
+	await expect(bar.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	await expect(shuffle).toHaveAttribute("aria-pressed", "true");
+	// The menu gives focus back to its button.
+	const more = page.getByRole("button", { name: /^More options for/ }).first();
+	await more.click();
+	await page.getByRole("menuitem", { name: "Add to queue" }).click();
+	await expect(more).toBeFocused();
+	await page.keyboard.press("Space");
+	await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+	await expect(page.getByRole("menu")).toHaveCount(0);
+
+	await bar.getByRole("button", { name: "Previous", exact: true }).focus();
+	await page.keyboard.press("Shift+Tab");
+	await expect(shuffle).toBeFocused();
+	await page.keyboard.press("Space");
+	await expect(shuffle).toHaveAttribute("aria-pressed", "false");
+	await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});
+
 test("a seek set without a pointer or keys (as a screen reader does) is sent, and the bar keeps moving", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/now-playing");
@@ -328,4 +389,36 @@ test("clearing the search leaves the cursor in it, so the next one is typed ther
 	await expect(field).toHaveValue("");
 	await expect(field).toBeFocused();
 	await expect(page).toHaveURL(/\/search$/);
+});
+
+test.describe("a phone turned mid-task", () => {
+	const upright = { width: 390, height: 844 };
+	const sideways = { width: 844, height: 390 };
+
+	test("a menu whose button leaves the screen closes and gives it the focus back", async ({ page }) => {
+		await page.setViewportSize(upright);
+		await seedDemo(page);
+		await visit(page);
+		const more = page.getByRole("button", { name: /^More options for/ }).first();
+		await more.evaluate((el) => el.scrollIntoView({ block: "center" }));
+		await more.click();
+		await expect(page.getByRole("menuitem").first()).toBeFocused();
+		await page.setViewportSize({ width: 568, height: 320 });
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		await expect(more).toBeFocused();
+	});
+
+	test("the More sheet closes where the sidebar takes over, and stays closed on the way back", async ({ page }) => {
+		await page.setViewportSize(upright);
+		await seedDemo(page);
+		await visit(page);
+		await page.getByRole("button", { name: "More", exact: true }).click();
+		const sheet = page.locator("#more-sheet");
+		await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
+		await page.setViewportSize(sideways);
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole("main")).toBeFocused();
+		await page.setViewportSize(upright);
+		await expect(page.getByRole("button", { name: "More", exact: true })).toHaveAttribute("aria-expanded", "false");
+	});
 });

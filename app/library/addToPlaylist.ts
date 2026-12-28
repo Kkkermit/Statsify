@@ -26,9 +26,25 @@ export function closeAddToPlaylist(): void {
 	useAddToPlaylist.setState({ track: null });
 }
 
+const songIn = (playlistId: string, uri: string) => `${playlistId} ${uri}`;
+/** Songs added since the session began: a playlist whose songs aren't loaded can't say it has them. */
+const addedSongs = new Set<string>();
+
 useAuth.subscribe((state, previous) => {
-	if (state.status !== previous.status || state.session !== previous.session) closeAddToPlaylist();
+	if (state.status === previous.status && state.session === previous.session) return;
+	closeAddToPlaylist();
+	addedSongs.clear();
 });
+
+const onTheirWay = new Map<string, Promise<unknown>>();
+
+/** Asked again before Spotify has answered (from the dialog, closed and opened meanwhile), gives the answer still to come. */
+function once<T>(what: string, send: () => Promise<T>): Promise<T> {
+	const key = `${currentSession()} ${what}`;
+	const answer = (onTheirWay.get(key) as Promise<T> | undefined) ?? send().finally(() => onTheirWay.delete(key));
+	onTheirWay.set(key, answer);
+	return answer;
+}
 
 /** The user's own playlists and collaborative ones: Spotify refuses additions to anyone else's. */
 export function addablePlaylists(playlists: Playlist[], me: Pick<User, "id"> | null | undefined): Playlist[] {
@@ -36,16 +52,17 @@ export function addablePlaylists(playlists: Playlist[], me: Pick<User, "id"> | n
 	return playlists.filter((p) => p.owner.id === me.id || p.collaborative);
 }
 
-/** Null when the playlist's songs aren't loaded: downloading them all just to check isn't worth it. */
+/** Null when there's no telling: downloading all the playlist's songs just to check isn't worth it. */
 export function knownToContain(playlistId: string, uri: string): boolean | null {
 	const items = queryClient.getQueryData<PlaylistItem[]>([sessionScope(), "playlist-items", playlistId]);
-	return items ? items.some((i) => i.track.uri === uri) : null;
+	return items ? items.some((i) => i.track.uri === uri) : addedSongs.has(songIn(playlistId, uri)) || null;
 }
 
 type Scope = ReturnType<typeof sessionScope>;
 
 /** Adds the song to the playlist, its songs and the playlist list, in memory and in the copies kept on this device. */
 function noteAdded(scope: Scope, playlistId: string, track: Track) {
+	addedSongs.add(songIn(playlistId, track.uri));
 	const added: PlaylistItem = { addedAt: new Date().toISOString(), track };
 	const bump = (p: Playlist): Playlist =>
 		p.id === playlistId && p.trackCount !== null ? { ...p, trackCount: p.trackCount + 1 } : p;
@@ -70,13 +87,15 @@ function noteAdded(scope: Scope, playlistId: string, track: Track) {
 }
 
 /** False if the session changed meanwhile: there's nobody left to tell. */
-export async function addToPlaylist(playlist: Playlist, track: Track): Promise<boolean> {
-	const session = currentSession();
-	const scope = sessionScope();
-	await api.addPlaylistItems(playlist.id, [track.uri]);
-	if (currentSession() !== session) return false;
-	noteAdded(scope, playlist.id, track);
-	return true;
+export function addToPlaylist(playlist: Playlist, track: Track): Promise<boolean> {
+	return once(`add ${songIn(playlist.id, track.uri)}`, async () => {
+		const session = currentSession();
+		const scope = sessionScope();
+		await api.addPlaylistItems(playlist.id, [track.uri]);
+		if (currentSession() !== session) return false;
+		noteAdded(scope, playlist.id, track);
+		return true;
+	});
 }
 
 export class PartlyCreatedError extends Error {
@@ -99,19 +118,22 @@ function noteCreated(scope: Scope, made: Playlist) {
 }
 
 /** A new private playlist holding the song. Null if the session changed meanwhile. */
-export async function createPlaylistWith(name: string, track: Track, meId: string): Promise<Playlist | null> {
-	const session = currentSession();
-	const scope = sessionScope();
-	const created = await api.createPlaylist(name.trim(), "", meId);
-	if (currentSession() !== session) return null;
-	let made = created;
-	try {
-		await api.addPlaylistItems(created.id, [track.uri]);
-		made = { ...created, trackCount: 1 };
-	} catch (err) {
-		throw new PartlyCreatedError(created, err);
-	} finally {
-		if (currentSession() === session) noteCreated(scope, made);
-	}
-	return currentSession() === session ? made : null;
+export function createPlaylistWith(name: string, track: Track, meId: string): Promise<Playlist | null> {
+	return once(`create ${track.uri} ${name.trim()}`, async () => {
+		const session = currentSession();
+		const scope = sessionScope();
+		const created = await api.createPlaylist(name.trim(), "", meId);
+		if (currentSession() !== session) return null;
+		let made = created;
+		try {
+			await api.addPlaylistItems(created.id, [track.uri]);
+			addedSongs.add(songIn(created.id, track.uri));
+			made = { ...created, trackCount: 1 };
+		} catch (err) {
+			throw new PartlyCreatedError(created, err);
+		} finally {
+			if (currentSession() === session) noteCreated(scope, made);
+		}
+		return currentSession() === session ? made : null;
+	});
 }

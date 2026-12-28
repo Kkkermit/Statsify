@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { box, noSeriousA11y, openPage, playerBar, seedDemo, songOf, trackErrors } from "./helpers";
+import { box, holdAnswers, noSeriousA11y, openPage, playerBar, seedDemo, songOf, toastSaying, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
 
@@ -313,6 +313,37 @@ test.describe("signed in", () => {
 		await expect(dialog).toBeHidden();
 		await expect(page.getByText("Couldn't add the song to “Playlist 3”")).toBeVisible();
 		expect(errors).toEqual([]);
+	});
+
+	test("the same playlist chosen again before Spotify answers gets the song once, and later asks first", async ({ page }) => {
+		const log = await mockSpotify(page, { scope: ALL_SCOPES });
+		await page.goto("/now-playing");
+		const dialog = await openAddToPlaylist(page);
+		const list = dialog.getByRole("list", { name: "Your playlists" });
+		await expect(list.getByRole("button", { name: /^Playlist 2/ })).toBeVisible();
+		const answer = await holdAnswers(page, /\/v1\/(me\/playlists|playlists\/[^/]+\/items)$/);
+		for (let i = 0; i < 3; i++) {
+			if (i) await openAddToPlaylist(page);
+			await list.getByRole("button", { name: /^Playlist 2/ }).click();
+			await page.keyboard.press("Escape");
+			await expect(dialog).toBeHidden();
+		}
+		for (let i = 0; i < 3; i++) {
+			await openAddToPlaylist(page);
+			await dialog.getByRole("button", { name: "New playlist" }).click();
+			await page.keyboard.press("Enter");
+			await page.keyboard.press("Escape");
+			await expect(dialog).toBeHidden();
+		}
+		answer();
+		await expect(toastSaying(page, "Added to “Playlist 2”")).toHaveCount(1);
+		await expect(toastSaying(page, "Added to “Track 1”")).toHaveCount(1);
+		expect(log.added).toEqual([{ playlist: "playlist1", uris: ["spotify:track:track0"] }]);
+		expect(log.created.map((p) => p.uris)).toEqual([["spotify:track:track0"]]);
+
+		await openAddToPlaylist(page);
+		await list.getByRole("button", { name: /^Playlist 2.*Has this song$/ }).click();
+		await expect(dialog.getByRole("group", { name: /Already added/ })).toBeVisible();
 	});
 
 	test("an add that fails says so in the open dialog, in sentences", async ({ page }) => {

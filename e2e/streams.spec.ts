@@ -18,10 +18,10 @@ test.describe("streams (demo history)", () => {
 		const counts: number[] = [];
 		for (const [label, id, title, fewest, most] of [
 			["24 hours", "24h", "Last 24 hours", 24, 25],
-			["1 week", "1w", "Last week", 8, 8],
-			["1 month", "1m", "Last month", 29, 32],
+			["1 week", "1w", "Past week", 8, 8],
+			["1 month", "1m", "Past month", 29, 32],
 			["6 months", "6m", "Last 6 months", 26, 28],
-			["1 year", "1y", "Last year", 13, 13],
+			["1 year", "1y", "Past year", 13, 13],
 		] as const) {
 			await range.getByRole("radio", { name: label }).click();
 			await expect(page).toHaveURL(new RegExp(`range=${id}`));

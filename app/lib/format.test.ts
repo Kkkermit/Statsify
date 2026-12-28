@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	dayLabel,
 	formatAgo,
@@ -9,11 +9,44 @@ import {
 	formatMinutes,
 	formatPeriod,
 	formatRelative,
+	formatTime,
 	pluralize,
 	wholePercents,
 } from "./format";
+import { monthTick } from "../components/charts/bucketLabels";
 
 const local = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
+
+describe("a time zone that changes while the app runs", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("shows dates and times in the zone the device is in now", () => {
+		const t = Date.UTC(2025, 0, 8, 23, 30);
+		const midnight = () => new Date(2025, 0, 9).getTime();
+		const day = { weekday: "short", day: "numeric", month: "short" } as const;
+		for (const [zone, time, date] of [
+			["America/New_York", /^6:30\sPM$/, "Wed, Jan 8"],
+			["Europe/Paris", /^12:30\sAM$/, "Thu, Jan 9"],
+			["Asia/Kolkata", /^5:00\sAM$/, "Thu, Jan 9"],
+		] as const) {
+			vi.stubEnv("TZ", zone);
+			expect(formatTime(t)).toMatch(time);
+			expect(formatDate(t, day)).toBe(date);
+			expect(formatDate(midnight(), day)).toBe("Thu, Jan 9");
+			expect(monthTick(new Date(2025, 0, 1))).toBe("Jan ’25");
+		}
+	});
+
+	it("keeps to a zone that is asked for, and names the one the device is in", () => {
+		const t = Date.UTC(2025, 9, 26, 0, 30);
+		vi.stubEnv("TZ", "Europe/London");
+		expect(formatDate(t, { hour: "numeric", timeZoneName: "short" })).toMatch(/^1\sAM GMT\+1$/);
+		expect(formatDate(t + 3_600_000, { hour: "numeric", timeZoneName: "short" })).toMatch(/^1\sAM GMT$/);
+		expect(formatDate(t, { hour: "numeric", timeZone: "UTC" })).toMatch(/^12\sAM$/);
+	});
+});
 
 describe("period names", () => {
 	it("names whole months and years the way people say them", () => {
@@ -68,6 +101,8 @@ describe("counts in words", () => {
 		expect(formatAverage(1.25)).toBe("1.3");
 		expect(formatAverage(3)).toBe("3");
 		expect(formatAverage(12.6)).toBe("13");
+		expect(formatAverage(0)).toBe("0");
+		expect(formatAverage(0.01)).toBe("< 0.1");
 	});
 
 	it("splits a whole into percentages that add up to 100", () => {
@@ -88,6 +123,17 @@ describe("how long ago", () => {
 		expect(formatRelative(new Date(2026, 5, 1, 7).getTime(), tuesday)).toBe(days(1));
 		expect(formatRelative(new Date(2026, 4, 27, 9).getTime(), tuesday)).toBe(days(6));
 		expect(formatAgo(new Date(2026, 4, 31, 20).getTime(), tuesday)).toBe(days(2));
+	});
+});
+
+describe("formatAgo over months and years", () => {
+	it("counts only months that have passed in full", () => {
+		const ago = (from: Date, to: Date) => formatAgo(from.getTime(), to.getTime());
+		// A month short of two years, whatever the month numbers say.
+		expect(ago(new Date(2024, 0, 31), new Date(2026, 0, 2))).toBe("23 months ago");
+		expect(ago(new Date(2024, 0, 31), new Date(2026, 0, 31, 12))).toBe("2 years ago");
+		expect(ago(new Date(2025, 0, 31), new Date(2025, 4, 1))).toBe("3 months ago");
+		expect(ago(new Date(2015, 6, 20), new Date(2025, 6, 19))).toBe("9 years ago");
 	});
 });
 

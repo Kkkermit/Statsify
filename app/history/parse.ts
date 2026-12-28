@@ -133,11 +133,13 @@ function ingestAccount(r: Raw, builder: DatasetBuilder, result: FileResult, repe
 		return;
 	}
 	const track = str(r.trackName);
-	if (!track || !end) {
+	const artist = str(r.artistName) ?? UNKNOWN_ARTIST;
+	// Spotify's stand-in for a play it has no song for.
+	const nameless = track === "Unknown Track" && artist.toLowerCase() === "unknown artist";
+	if (!track || !end || nameless) {
 		result.ignored++;
 		return;
 	}
-	const artist = str(r.artistName) ?? UNKNOWN_ARTIST;
 	builder.add({
 		ts: parseAccountTime(end),
 		ms,

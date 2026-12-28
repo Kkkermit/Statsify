@@ -123,6 +123,66 @@ describe("import worker", () => {
 		});
 	});
 
+	it("counts the entries of all the zips together", async () => {
+		vi.spyOn(LIMITS, "zipEntries", "get").mockReturnValue(5);
+		const history = (n: number) =>
+			strToU8(JSON.stringify([play(new Date(Date.UTC(2024, 0, 1, n)).toISOString(), `Song ${n}`)]));
+		const zipOf = (n: number, ...others: string[]) =>
+			new File(
+				[
+					zipSync({
+						[`Streaming_History_Audio_${n}.json`]: history(n),
+						...Object.fromEntries(others.map((name) => [name, strToU8("-")])),
+					}),
+				],
+				`${n}.zip`,
+			);
+		const posted = await runImport([zipOf(0, "a.txt", "b.txt"), zipOf(1, "a.txt", "b.txt"), zipOf(2, "a.txt")]);
+		const done = posted.at(-1);
+		if (done?.type !== "done" || !done.dataset) throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		expect(done.results.map((r) => [r.name, r.added, r.error ?? null])).toEqual([
+			["1.zip", 0, "Too many files inside to be a Spotify export"],
+			["Streaming_History_Audio_0.json", 1, null],
+			["Streaming_History_Audio_2.json", 1, null],
+		]);
+	});
+
+	it("goes by an entry's real size when the zip claims it is tiny", async () => {
+		vi.spyOn(LIMITS, "fileBytes", "get").mockReturnValue(1_000);
+		const name = "Streaming_History_Audio_2024.json";
+		const zip = zipSync(
+			{ [name]: strToU8(JSON.stringify(Array.from({ length: 20 }, () => play("2024-01-01T10:00:00Z", "A")))) },
+			{ level: 0 },
+		);
+		const v = new DataView(zip.buffer);
+		// The uncompressed size in the directory's one entry.
+		v.setUint32(v.getUint32(zip.length - 6, true) + 24, 1, true);
+		const posted = await runImport([new File([zip], "my_spotify_data.zip")]);
+		expect(posted).toEqual([{ type: "error", message: `Nothing was imported. ${name}: File is too large to import.` }]);
+	});
+
+	it("refuses a file that would take far more room read than it does as text", async () => {
+		vi.spyOn(LIMITS, "values", "get").mockReturnValue(1_000);
+		const parse = vi.spyOn(JSON, "parse");
+		const posted = await runImport([
+			new File([`[${"{},".repeat(1_000)}{}]`], "Streaming_History_Audio_0.json"),
+			new File([JSON.stringify([play("2024-01-01T10:00:00Z", "A")])], "Streaming_History_Audio_1.json"),
+		]);
+		expect(parse).toHaveBeenCalledTimes(1);
+		const done = posted.at(-1);
+		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		expect(done.results).toMatchObject([
+			{ name: "Streaming_History_Audio_0.json", error: "File is too large to import" },
+			{ name: "Streaming_History_Audio_1.json", added: 1 },
+		]);
+	});
+
+	it("shortens an absurdly long file name", async () => {
+		const zip = zipSync({ [`endsong_${"W".repeat(60_000)}.json`]: strToU8("cut sho") });
+		const [failed] = await runImport([new File([zip], "my_spotify_data.zip")]);
+		expect(failed.type === "progress" && failed.file.length).toBeLessThan(400);
+	});
+
 	it("reads at most 500 history files in one import, and says how many it left", async () => {
 		const entries: Record<string, Uint8Array> = {};
 		for (let i = 0; i < 502; i++)
@@ -321,6 +381,24 @@ describe("an Account data export", () => {
 			["whatever.json", "unknown"],
 			["Playlist1.json", "account"],
 		]);
+	});
+
+	it("takes each dropped folder for an export of its own, and its name for its files' privacy", async () => {
+		const text = vi.spyOn(File.prototype, "text");
+		const playlists = (name: string, day: string) =>
+			JSON.stringify({ playlists: [{ name, lastModifiedDate: day, items: [], numberOfFollowers: day.length }] });
+		const done = await importDone([
+			new File([playlists("Mix", "2023-01-01")], "January/Playlist1.json"),
+			new File([playlists("Mix", "2024-01-01")], "June/Playlist1.json"),
+			new File([SECRET], "June/Messages/2024.json"),
+			new File([SECRET], "June/broken.zip"),
+		]);
+		expect(done.found!.parts.playlists!.lists.map((l) => [l.name, l.changedAt])).toEqual([
+			["Mix", Date.UTC(2024, 0, 1, 12)],
+		]);
+		expect(done.found!.leftAlone).toEqual(["messages"]);
+		expect(text).toHaveBeenCalledTimes(2);
+		expect(done.results).toMatchObject([{ name: "broken.zip", error: "Damaged or incomplete zip" }]);
 	});
 
 	it("names a Wrapped's songs from the listening history when the library isn't there", async () => {

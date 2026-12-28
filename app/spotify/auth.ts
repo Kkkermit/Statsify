@@ -193,7 +193,9 @@ async function prepareAuthorizeUrl(id: string, redirectUri: string, state = rand
 	return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 
-let desktopCancel: (() => void) | null = null;
+let cancelCurrent: (() => void) | null = null;
+/** Counts up as a sign-in is cancelled, so that an answer Spotify still sends doesn't complete it. */
+let attempts = 0;
 let loginInFlight: Promise<boolean> | null = null;
 
 /** Then Connect works again: the user may have stopped the page from loading. */
@@ -208,7 +210,17 @@ function leaveForSpotify(url: string): Promise<void> {
 	return new Promise((resolve) => {
 		setTimeout(resolve, LEAVING_MS);
 		// Back again, with the page as it was left.
-		window.addEventListener("pageshow", (event) => event.persisted && resolve());
+		window.addEventListener("pageshow", (event) => {
+			if (!event.persisted) return;
+			cancelCurrent = null;
+			resolve();
+		});
+		cancelCurrent = () => {
+			removeKey(PENDING_KEY);
+			// Only another page load calls that one off: `window.stop()` would drop the app's own code on its way too.
+			window.location.replace("/");
+			resolve();
+		};
 	});
 }
 
@@ -237,14 +249,14 @@ async function startLogin(): Promise<boolean> {
 		const state = randomString(32, ALPHANUMERIC);
 		// Cancel can be pressed while the listener still waits for its port.
 		let early = false;
-		desktopCancel = () => {
+		cancelCurrent = () => {
 			early = true;
 		};
 		const listener = await desktopOAuthListen(DESKTOP_SIGN_IN_PORT, state).catch((err: unknown) => {
 			// Another app has the port, say: Spotify was never asked.
 			throw new AuthError(err instanceof Error ? err.message : String(err), "unavailable");
 		});
-		desktopCancel = listener.cancel;
+		cancelCurrent = listener.cancel;
 		if (early) {
 			listener.cancel();
 			await listener.waitForCallback;
@@ -252,7 +264,12 @@ async function startLogin(): Promise<boolean> {
 		const url = await prepareAuthorizeUrl(id, DESKTOP_REDIRECT_URI, state);
 		// With no browser to open, keep listening and let the user copy the link.
 		if (!(await openExternal(url))) useAuth.setState({ manualUrl: url });
-		await completeLogin(await listener.waitForCallback);
+		const callback = await listener.waitForCallback;
+		// Cancel works while Spotify answers too.
+		const cancelled = new Promise<never>((_, reject) => {
+			cancelCurrent = () => reject(new Error("Sign-in cancelled"));
+		});
+		await Promise.race([completeLogin(callback), cancelled]);
 		return true;
 	} catch (err) {
 		const cancelled = err instanceof Error && err.message === "Sign-in cancelled";
@@ -260,18 +277,21 @@ async function startLogin(): Promise<boolean> {
 		const restore = previous === "demo" || (previous === "signed-in" && useAuth.getState().tokens) ? previous : "signed-out";
 		// Before the pages hear that the sign-in has ended, or they'd offer it as one that never came back.
 		removeKey(PENDING_KEY);
+		// Someone who opened the demo meanwhile stays there.
+		if (useAuth.getState().status !== "signing-in") throw err;
 		useAuth.setState({ status: restore, error: cancelled ? null : err instanceof Error ? err.message : String(err), signInFailed: !cancelled && mayBeClientId(err) });
 		// The saved copy, read late, may have put back a sign-in meanwhile.
 		followStoredSession(false);
 		throw err;
 	} finally {
-		desktopCancel = null;
+		cancelCurrent = null;
 		useAuth.setState({ manualUrl: null });
 	}
 }
 
 export function cancelLogin(): void {
-	desktopCancel?.();
+	attempts++;
+	cancelCurrent?.();
 }
 
 const OAUTH_ERRORS: Record<string, string> = {
@@ -313,6 +333,7 @@ const expiresAt = (data: Record<string, unknown>) => Date.now() + (Number(data.e
 
 /** Finishes a sign-in from its redirect URL (`?code=...&state=...` or `?error=...&state=...`). */
 export async function completeLogin(callbackUrl: string): Promise<void> {
+	const attempt = attempts;
 	const url = new URL(callbackUrl);
 	const error = url.searchParams.get("error");
 	const code = url.searchParams.get("code");
@@ -336,6 +357,7 @@ export async function completeLogin(callbackUrl: string): Promise<void> {
 		{ grant_type: "authorization_code", code, redirect_uri: pending.redirectUri, client_id: id, code_verifier: pending.verifier },
 		"Can't reach Spotify. Check your connection and try again.",
 	);
+	if (attempt !== attempts) throw new AuthError("Sign-in cancelled", "cancelled");
 	if (response.status >= 500 || response.status === 429) {
 		throw new AuthError("Spotify couldn't finish signing you in just now. Please try again in a moment.", "unavailable");
 	}
@@ -531,6 +553,8 @@ export function enterDemo(): void {
 	newSession();
 	writeJSON(DEMO_KEY, true);
 	useAuth.setState({ status: "demo", error: null, signInFailed: false, session: sessionEpoch });
+	// Or the demo would end by itself when that sign-in does.
+	cancelLogin();
 }
 
 /**

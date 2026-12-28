@@ -19,14 +19,16 @@ export function useNow(ms: number, active = true): number {
 }
 
 /**
- * The time, moving on only when the date changes: for figures too heavy to work out every minute
+ * The time, moving on only when the date or the time zone changes: for figures too heavy to work out every minute
  * whose periods ("last 30 days") follow the date, on a page that can stay open for days.
  */
 export function useDailyNow(): number {
 	const clock = useNow(60_000);
-	const [now, setNow] = useState(clock);
-	if (new Date(clock).toDateString() !== new Date(now).toDateString()) setNow(clock);
-	return now;
+	const date = new Date(clock);
+	const day = `${date.toDateString()} ${date.getTimezoneOffset()}`;
+	const [kept, setKept] = useState({ day, now: clock });
+	if (kept.day !== day) setKept({ day, now: clock });
+	return kept.now;
 }
 
 /**

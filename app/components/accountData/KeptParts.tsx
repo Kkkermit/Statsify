@@ -62,8 +62,11 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 	const buttons = useRef(new Map<PartId, HTMLButtonElement>());
 	const ids = keptParts(data);
 	const { owner } = data;
+	const removing = useRef(new Set<PartId>());
 
 	const remove = async (id: PartId) => {
+		if (removing.current.has(id)) return;
+		removing.current.add(id);
 		const session = currentSession();
 		const at = ids.indexOf(id);
 		try {
@@ -71,6 +74,8 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 		} catch (err) {
 			failed("Couldn't remove it")(err);
 			return;
+		} finally {
+			removing.current.delete(id);
 		}
 		toast(`Removed ${PART_TEXT[id].name}`, {
 			action: {
@@ -99,7 +104,7 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 			</div>
 			<ul className="mt-2 divide-y divide-line">
 				{ids.map((id) => (
-					<li key={id} className="flex items-center justify-between gap-4 py-3">
+					<li key={id} className="flex flex-col justify-between gap-x-4 py-3 @3xs:flex-row @3xs:items-center">
 						<div className="min-w-0 text-sm">
 							<p className="text-base font-medium">{PART_TEXT[id].name}</p>
 							<p className="mt-0.5 flex flex-wrap gap-x-3 text-muted">
@@ -116,9 +121,16 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 							}}
 							variant="ghost"
 							size="sm"
-							className="-mr-4 shrink-0"
+							className="-ml-4 shrink-0 self-start @3xs:-mr-4 @3xs:ml-0 @3xs:self-center"
 							aria-label={`Remove ${PART_TEXT[id].name}`}
-							onClick={() => void remove(id)}
+							// The row after it comes up under the pointer, and takes the focus: the rest of a double-click,
+							// or of a key held down, isn't for that one.
+							onClick={(e) => {
+								if (e.detail <= 1) void remove(id);
+							}}
+							onKeyDown={(e) => {
+								if (e.repeat && e.key === "Enter") e.preventDefault();
+							}}
 						>
 							Remove
 						</Button>

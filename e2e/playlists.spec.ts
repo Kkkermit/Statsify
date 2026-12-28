@@ -9,10 +9,11 @@ import {
 	playerBar,
 	playlistCard,
 	seedDemo,
+	toastSaying,
 	trackErrors,
 } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { webApiError } from "./respond";
+import { json, webApiError } from "./respond";
 
 /** Playlists made from your stats, the order a playlist is shown in, folders and pins. */
 
@@ -143,6 +144,24 @@ test("a playlist keeps the order you picked, and the sort menu has room for its 
 	await expect(page.getByLabel("Sort by")).toHaveValue("title");
 });
 
+test("sorted by title, names with accents come among their letters and numbers in their order", async ({ page }) => {
+	await mockSpotify(page);
+	const names = ["Zebra", "Mix 10", "Örtlich", "élan", "Opus", "Mix 2", "eager"];
+	await page.route(/\/v1\/playlists\/playlist3\/items/, (route) =>
+		json(route, {
+			total: names.length,
+			next: null,
+			items: names.map((name, i) => ({ added_at: null, item: { id: `t${i}`, type: "track", name, uri: `spotify:track:t${i}`, duration_ms: 1000 * i, artists: [], album: { id: "a", name: "A", images: [] } } })),
+		}),
+	);
+	await page.goto("/playlist/playlist3");
+	const songs = page.getByRole("table").getByRole("button", { name: /^More options for / });
+	const shown = () => songs.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!.slice("More options for ".length)));
+	await expect.poll(shown).toEqual(names);
+	await page.getByLabel("Sort by").selectOption("title");
+	await expect.poll(shown).toEqual(["eager", "élan", "Mix 2", "Mix 10", "Opus", "Örtlich", "Zebra"]);
+});
+
 test("the playlist's sort order toggle names itself in its tip and says whether it's on", async ({ page }) => {
 	await enterDemo(page, "/library");
 	await page.locator('a[href^="/playlist/"]').first().click();
@@ -203,6 +222,26 @@ test.describe("folders and pins", () => {
 		await expect(tile).toHaveText(/Road trips\s*2$/);
 		await tile.click();
 		await expect(page.getByText("2 playlists", { exact: true })).toBeVisible();
+	});
+
+	test("a folder shows a playlist that isn't in your library, and lets go of it", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await page.goto("/playlist/playlist1");
+		await page.getByRole("button", { name: "Add to folder" }).click();
+		await page.getByRole("dialog").getByRole("textbox", { name: "Folder name" }).fill("Road trips");
+		await page.keyboard.press("Enter");
+		await expect(toastSaying(page, "Added to Road trips")).toBeVisible();
+		log.deletePlaylist("playlist1");
+		await page.goto("/library");
+		const tile = page.getByRole("region", { name: "Folders" }).getByRole("link", { name: /Road trips/ });
+		await expect(playlistCard(page, "Playlist 1")).toBeVisible();
+		await expect(playlistCard(page, "Playlist 2")).toHaveCount(0);
+		await expect(tile).toHaveText(/Road trips\s*1$/);
+		await tile.click();
+		await expect(page.getByText("1 playlist", { exact: true })).toBeVisible();
+		await expect(playlistCard(page, "Playlist 2")).toContainText("Not in your library");
+		await fromCardMenu(page, "Playlist 2", "Remove from Road trips");
+		await expect(page.getByRole("heading", { name: "This folder is empty" })).toBeVisible();
 	});
 
 	test("pinning a playlist on a laptop-height window brings the pin into view", async ({ page }) => {

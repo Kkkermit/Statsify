@@ -1,5 +1,5 @@
 import { KeyRound, RotateCcw, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "../../lib/cn";
 import { DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, maskClientId, webRedirectUri } from "../../lib/env";
@@ -37,8 +37,8 @@ export function ClientIdInUse({ className }: { className?: string }) {
 function RedirectHint() {
 	return (
 		<p className="mt-1 text-muted">
-			A wrong Client ID makes Spotify answer “INVALID_CLIENT: Invalid client”. “Invalid redirect URI” means your Spotify app's Redirect URIs need{" "}
-			<code className="text-fg [overflow-wrap:anywhere]">{IS_DESKTOP ? DESKTOP_REDIRECT_URI : webRedirectUri()}</code>, exactly.
+			A wrong Client ID makes Spotify answer “INVALID_CLIENT: Invalid client”. “Invalid redirect URI” means your Spotify app's Redirect URIs need exactly this one:{" "}
+			<code className="text-fg [overflow-wrap:anywhere]">{IS_DESKTOP ? DESKTOP_REDIRECT_URI : webRedirectUri()}</code>
 		</p>
 	);
 }
@@ -64,6 +64,12 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 			unsubscribe();
 		};
 	}, []);
+	// It opens under the buttons: past the window's edge on a laptop.
+	const ref = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		// In braces: newer Chromiums return a promise, which React would take for a clean-up.
+		ref.current?.scrollIntoView({ block: "nearest" });
+	}, [error, abandoned, signingIn]);
 
 	const actions = (
 		<div className="mt-3 flex flex-wrap gap-2">
@@ -84,7 +90,7 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 	if (signingIn) return null;
 	if (error) {
 		return (
-			<div role="alert" className={cn("w-full max-w-lg", className)}>
+			<div ref={ref} role="alert" className={cn("w-full max-w-lg scroll-my-6", className)}>
 				<Notice tone="warning" className="text-left">
 					<p>{error}</p>
 					{signInFailed ? (
@@ -99,7 +105,7 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 	}
 	if (!abandoned) return null;
 	return (
-		<div role="status" className={cn("w-full max-w-lg", className)}>
+		<div ref={ref} role="status" className={cn("w-full max-w-lg scroll-my-6", className)}>
 			<Notice className="relative pr-12 text-left">
 				<p className="font-semibold text-fg">Sign-in didn't finish</p>
 				<RedirectHint />
