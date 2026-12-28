@@ -1,6 +1,6 @@
 import { ChevronsLeft, LogIn, LogOut } from "lucide-react";
 import { Fragment, useRef } from "react";
-import { NavLink } from "react-router";
+import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { useMediaQuery, useScrollMore } from "../../lib/hooks";
 import { useShelf } from "../../library/shelf";
@@ -15,6 +15,7 @@ import { Artwork } from "../media/Artwork";
 import { isSingleKey, useKeyShortcuts } from "../ui/tips";
 import { arrangeNav, sideLinkTone } from "./nav";
 import { SideLabel, SidebarPins } from "./SidebarPins";
+import { useSection } from "./useSection";
 
 const GROUPS = ["Stats", "Music", "App"] as const;
 
@@ -37,6 +38,7 @@ export function Sidebar() {
 	// with none left goes; App always has Settings, which can't be hidden, and the pins).
 	const { order, hidden } = useNavPrefs();
 	const links = arrangeNav(order, hidden);
+	const section = useSection();
 	useScrollMore(scrollRef, `${pins}${collapsedSetting}${links.length}`, "y");
 
 	return (
@@ -50,12 +52,12 @@ export function Sidebar() {
 			)}
 		>
 			<div className={cn("flex h-16 shrink-0 items-center gap-2.5 px-4 short:h-12", collapsedSetting ? "lg:justify-center lg:px-0" : "lg:px-5", "justify-center")}>
-				<NavLink to="/" aria-label="Statsify home" data-tip={iconOnly ? "Statsify home" : undefined} data-tip-side="right" className="flex items-center gap-2.5 rounded-lg">
+				<Link to="/" aria-label="Statsify home" data-tip={iconOnly ? "Statsify home" : undefined} data-tip-side="right" className="flex items-center gap-2.5 rounded-lg">
 					<Logo className="size-9 transition-transform duration-500 hover:rotate-[8deg]" title={null} />
 					<span className={cn("hidden text-lg font-extrabold tracking-tight", !collapsedSetting && "lg:inline")}>
 						Stats<span className="text-accent-text">ify</span>
 					</span>
-				</NavLink>
+				</Link>
 			</div>
 
 			<button
@@ -77,40 +79,34 @@ export function Sidebar() {
 						<div className="mt-4 first:mt-1">
 							<p className={cn("eyebrow mb-1.5 hidden px-3", !collapsedSetting && "lg:block")}>{group}</p>
 							<ul className="space-y-0.5">
-								{links.filter((n) => n.group === group).map(({ to, label, icon: Icon, end, keys: sequence, badge: Badge }) => (
+								{links.filter((n) => n.group === group).map(({ to, label, icon: Icon, keys: sequence, badge: Badge }) => (
 									<li key={to}>
-										<NavLink
+										<Link
 											to={to}
-											end={end}
+											aria-current={section.current(to)}
 											{...prefetchOnIntent(to)}
 											data-tip={iconOnly || shortcutWorks(sequence) ? label : undefined}
 											data-tip-keys={sequence ?? ""}
 											data-tip-side="right"
-											className={({ isActive }) =>
-												cn(
-													"group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150",
-													"justify-center",
-													!collapsedSetting && "lg:justify-start",
-													sideLinkTone(isActive),
-												)
-											}
-										>
-											{({ isActive }) => (
-												<>
-													<span
-														aria-hidden
-														className={cn(
-															"absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-all duration-300",
-															// Exclusive, so the bar grows in: cn() doesn't merge, and h-5 beside h-0 would win.
-															isActive ? "h-5 opacity-100" : "h-0 opacity-0",
-														)}
-													/>
-													<Icon aria-hidden className={cn("size-5 shrink-0 transition-colors", isActive && "text-accent-text")} />
-													<SideLabel collapsed={collapsedSetting}>{label}</SideLabel>
-													{Badge ? <Badge compact={iconOnly} /> : null}
-												</>
+											className={cn(
+												"group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150",
+												"justify-center",
+												!collapsedSetting && "lg:justify-start",
+												sideLinkTone(section.to === to),
 											)}
-										</NavLink>
+										>
+											<span
+												aria-hidden
+												className={cn(
+													"absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-all duration-300",
+													// Exclusive, so the bar grows in: cn() doesn't merge, and h-5 beside h-0 would win.
+													section.to === to ? "h-5 opacity-100" : "h-0 opacity-0",
+												)}
+											/>
+											<Icon aria-hidden className={cn("size-5 shrink-0 transition-colors", section.to === to && "text-accent-text")} />
+											<SideLabel collapsed={collapsedSetting}>{label}</SideLabel>
+											{Badge ? <Badge compact={iconOnly} /> : null}
+										</Link>
 									</li>
 								))}
 							</ul>

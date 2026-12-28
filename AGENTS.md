@@ -824,7 +824,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   and the More sheet, comparing what's stored only with its own paths, and never leaves Settings out
   whatever is stored; a group with every page hidden goes. `NavItem.badge` is a component drawn
   inside the link (its words are part of the link's name), told whether the link shows only its
-  icon (`compact`).
+  icon (`compact`). Pages without a link of their own mark the section they're in (`useSection.ts`):
+  the Library for a playlist, Now playing for the lyrics, and for an album or artist the section it
+  was opened from (`aria-current="true"`, not `"page"`).
 - **Focus and announcements while customising**: entering customise mode moves focus to the bar's
   heading, and a page opened in customise mode keeps it there (`useRouteFocus` prefers the bar's
   heading to the page's `h1`); Done, Esc and Cancel give it back to Customise. A move (Alt + ↑ / ↓,
