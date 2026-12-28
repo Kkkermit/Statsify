@@ -308,6 +308,30 @@ test("a name that is one very long word never pushes past the screen", async ({ 
 	expect(t.x + t.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
+test("an Arabic name too long for its row is cut at its end, still in line with its cover", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await mockSpotify(page, { hostile: true });
+	await page.goto("/top/tracks");
+	const title = page.getByRole("main").getByRole("button", { name: /^مرحبا/ }).first();
+	await expect(title).toBeVisible();
+	await expect
+		.poll(() =>
+			title.evaluate((el) => {
+				const range = document.createRange();
+				range.setStart(el.firstChild!, 0);
+				range.setEnd(el.firstChild!, 1);
+				const first = range.getBoundingClientRect();
+				const line = el.getBoundingClientRect();
+				return {
+					tooLong: el.scrollWidth > el.clientWidth,
+					startShows: first.left >= line.left - 1 && first.right <= line.right + 1,
+					align: getComputedStyle(el).textAlign,
+				};
+			}),
+		)
+		.toEqual({ tooLong: true, startShows: true, align: "left" });
+});
+
 test("a song with a long name keeps the full-screen player's controls on a laptop screen", async ({ page }) => {
 	await mockSpotify(page);
 	const name = "Symphony No. 9 in D Minor, Op. 125 “Choral”: IV. Presto – Allegro assai – Alla marcia – Andante maestoso – Allegro energico";
