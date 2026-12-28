@@ -1,8 +1,8 @@
 import { CalendarDays as CalendarIcon } from "lucide-react";
+import { playsLink } from "../history/playsLink";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { dayStart, localDay, weekdayOf, type CalendarDays, type HeatmapDetail } from "../../analytics/history";
-import { toDateInput } from "../../analytics/streams";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, hourLabel, pluralize } from "../../lib/format";
 import { Segmented } from "../ui/Controls";
@@ -378,8 +378,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 			: `${dayText(d)}\nNo listening`;
 	};
 	const openDay = (d: number) => {
-		const date = toDateInput(dayStart(d));
-		navigate(`/streams?range=custom&from=${date}&to=${date}`);
+		navigate(playsLink(dayStart(d)));
 	};
 	const onKey = (e: KeyboardEvent) => {
 		const current = focus ?? (view.best >= 0 ? view.best : view.to);

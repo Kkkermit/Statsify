@@ -16,6 +16,7 @@ import { Rankings } from "./Rankings";
 import { HistorySkeleton } from "./HistorySkeleton";
 import { OnlyPodcasts } from "./OnlyPodcasts";
 import { HistoryUnavailable } from "./HistoryUnavailable";
+import { dayLead, streakLead } from "./playsLink";
 import { useHistoryPhase } from "./useHistoryPhase";
 
 type AllTimeKind = "tracks" | "artists" | "albums" | "genres";
@@ -51,9 +52,9 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} />
 				<StatTile label="Songs" icon={<Music2 />} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
 				<StatTile label="Days listened" icon={<CalendarPlus />} value={formatNumber(s.activeDays)} sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`} />
-				<StatTile label="First listen" icon={<CalendarPlus />} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} />
-				<StatTile label="Latest listen" icon={<CalendarClock />} value={formatDate(s.lastTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.lastTs, now)} />
-				<StatTile label="Longest streak" icon={<Sparkles />} value={pluralize(s.longestStreak.days, "day")} sub={s.longestStreak.start ? `From ${formatDate(s.longestStreak.start)}` : undefined} />
+				<StatTile label="First listen" icon={<CalendarPlus />} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} lead={dayLead(s.firstTs)} />
+				<StatTile label="Latest listen" icon={<CalendarClock />} value={formatDate(s.lastTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.lastTs, now)} lead={dayLead(s.lastTs)} />
+				<StatTile label="Longest streak" icon={<Sparkles />} value={pluralize(s.longestStreak.days, "day")} sub={s.longestStreak.start ? `From ${formatDate(s.longestStreak.start)}` : undefined} lead={streakLead(s.longestStreak)} />
 				<StatTile
 					label="Top genre"
 					icon={<Tags />}

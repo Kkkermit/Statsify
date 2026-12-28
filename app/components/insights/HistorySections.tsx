@@ -10,10 +10,12 @@ import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
 import { CalendarHeatmap, WeekHeatmap } from "../charts/Heatmaps";
 import { EntityArt } from "../history/EntityArt";
+import { dayLead, streakLead } from "../history/playsLink";
 import { openEntity } from "../history/sheetStore";
 import { Segmented } from "../ui/Controls";
 import { Notice } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
+import { LeadMark, LeadText, type Lead } from "../ui/Lead";
 import type { HistoryInsightsData } from "./historyInsightsData";
 
 type OpenEntity = (ref: EntityRef) => void;
@@ -43,6 +45,7 @@ export function SummarySection({ s }: { s: H.Summary }) {
 					icon={<Flame />}
 					value={pluralize(s.longestStreak.days, "day")}
 					sub={s.longestStreak.start ? `From ${formatDate(s.longestStreak.start)}` : undefined}
+					lead={streakLead(s.longestStreak)}
 				/>
 				<StatTile
 					label="Skip rate"
@@ -213,9 +216,9 @@ export function TopListsSection({
 }
 
 /** `art`: a cover, in the icon's place. */
-function RecordCard({ icon, art, label, value, sub }: { icon: ReactNode; art?: ReactNode; label: string; value: string; sub: string }) {
+function RecordCard({ icon, art, label, value, sub, lead }: { icon: ReactNode; art?: ReactNode; label: string; value: string; sub: string; lead?: Lead | null }) {
 	return (
-		<div className="card card-interactive p-5">
+		<div className="card card-interactive relative p-5">
 			{art ?? (
 				<span
 					aria-hidden
@@ -224,14 +227,17 @@ function RecordCard({ icon, art, label, value, sub }: { icon: ReactNode; art?: R
 					{icon}
 				</span>
 			)}
-			<p className="mt-4 text-sm text-muted">{label}</p>
-			<p className="mt-1 truncate text-2xl font-extrabold tracking-tight">{value}</p>
+			<p className="mt-4 text-sm text-muted">
+				{label}
+				{lead ? <LeadMark /> : null}
+			</p>
+			<p className="mt-1 truncate text-2xl font-extrabold tracking-tight">{lead ? <LeadText lead={lead}>{value}</LeadText> : value}</p>
 			<p className="mt-1 line-clamp-2 text-sm text-muted">{sub}</p>
 		</div>
 	);
 }
 
-export function RecordsSection({ records: r, ds }: { records: H.Records; ds: Dataset }) {
+export function RecordsSection({ records: r, ds, open }: { records: H.Records; ds: Dataset; open: OpenEntity }) {
 	const song = r.obsession && ds.tracks[r.obsession.track];
 	return (
 		<Section id="records" title="Records" description="Your personal bests in this period">
@@ -241,12 +247,14 @@ export function RecordsSection({ records: r, ds }: { records: H.Records; ds: Dat
 					label="Biggest day"
 					value={r.biggestDay ? formatListening(r.biggestDay.ms) : "–"}
 					sub={r.biggestDay ? formatDate(r.biggestDay.date, { dateStyle: "full" }) : ""}
+					lead={r.biggestDay && dayLead(r.biggestDay.date)}
 				/>
 				<RecordCard
 					icon={<Timer />}
 					label="Longest session"
 					value={r.longestSession ? formatListening(r.longestSession.ms) : "–"}
 					sub={r.longestSession ? `${pluralize(r.longestSession.plays, "play")} on ${formatDate(r.longestSession.start)}` : ""}
+					lead={r.longestSession && dayLead(r.longestSession.start, r.longestSession.end)}
 				/>
 				<RecordCard
 					icon={<Repeat />}
@@ -254,6 +262,7 @@ export function RecordsSection({ records: r, ds }: { records: H.Records; ds: Dat
 					label="Biggest obsession"
 					value={r.obsession ? `${r.obsession.plays}× in a day` : "–"}
 					sub={r.obsession ? `${r.obsession.name} · ${r.obsession.artist}` : ""}
+					lead={r.obsession && { onSelect: () => open({ kind: "track", track: r.obsession!.track }), hint: `your stats for ${r.obsession.name}` }}
 				/>
 				<RecordCard
 					icon={<Headphones />}
@@ -551,6 +560,7 @@ export function YearsSection({ years, podcastMs }: { years: H.YearRow[]; podcast
 							sublabel: pluralize(y.plays, "play", formatCompact),
 							value: y.ms,
 							display: formatListening(y.ms),
+							href: `/insights?period=y${y.year}`,
 						}))}
 				/>
 			</ChartFrame>

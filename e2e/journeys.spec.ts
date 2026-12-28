@@ -47,3 +47,52 @@ test("Top charts opens on the period it was linked with, and keeps it from chart
 	await page.goto("/");
 	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/top/tracks?range=short_term");
 });
+
+test("records, streaks and years on Insights lead to the days, the song and the year they're about", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/insights");
+	const records = page.getByRole("region", { name: "Records" });
+	const day = records.getByRole("link", { name: /: what you played that day$/ }).first();
+	const minutes = (await day.innerText()).trim();
+	// Pressed anywhere: the whole card leads there, not only its words.
+	await records.getByText("Biggest day").click({ force: true });
+	await expect(page).toHaveURL(/\/streams\?range=custom&from=(\d{4}-\d\d-\d\d)&to=\1$/);
+	await expect(page.getByRole("region", { name: "Totals" })).toContainText(`Time listened${minutes}`);
+	await page.goBack();
+	await expect(day).toBeInViewport();
+
+	await records.getByRole("button", { name: /× in a day: your stats for / }).click();
+	await expect(page.getByRole("dialog")).toContainText("Song");
+	await page.keyboard.press("Escape");
+
+	const main = page.getByRole("main");
+	await page.getByRole("list", { name: "Listening per year" }).getByRole("link").last().click();
+	await expect(page).toHaveURL(/\/insights\?period=y\d{4}$/);
+	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
+	expect(await main.evaluate((el) => el.scrollTop)).toBe(0);
+	await page.goBack();
+	await expect(page.getByRole("radiogroup", { name: "Date range" }).getByRole("radio", { name: "All time" })).toBeChecked();
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(1000);
+
+	await page.getByRole("region", { name: "Summary" }).getByRole("link", { name: /^\d+ days: what you played on those days$/ }).click();
+	await expect(page.getByRole("region", { name: "Totals" })).toBeVisible();
+});
+
+test("the details of an artist or a song play it, queue it, and lead to the days it was played", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/artists?range=all_time");
+	await page.getByRole("list", { name: /^Your artists, / }).getByRole("button").first().click();
+	const sheet = page.getByRole("dialog");
+	const artist = await sheet.getByRole("heading", { level: 2 }).innerText();
+	await sheet.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByLabel("Player", { exact: true })).toContainText(artist);
+
+	await sheet.getByRole("list", { name: "Top songs" }).getByRole("button").first().click();
+	const song = await sheet.getByRole("heading", { level: 2 }).innerText();
+	await sheet.getByRole("button", { name: "Add to queue" }).click();
+	await expect(page.getByText(`Added “${song}” to the queue`)).toBeVisible();
+	await sheet.getByRole("region", { name: "All-time stats" }).getByRole("link").first().click();
+	await expect(page).toHaveURL(/\/streams\?range=custom&from=/);
+	await expect(sheet).toBeHidden();
+	await expect(page.getByRole("region", { name: "Every play" })).toContainText(song);
+});

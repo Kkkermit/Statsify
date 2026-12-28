@@ -6,8 +6,10 @@ import {
 	ExternalLink,
 	Headphones,
 	Hash,
+	ListPlus,
 	Play,
 	Repeat,
+	Search,
 	SkipForward,
 	Sparkles,
 } from "lucide-react";
@@ -25,9 +27,10 @@ import { useAuth } from "../../spotify/auth";
 import { BUCKET_LABEL, BUCKET_TICK } from "../charts/bucketLabels";
 import { BarList, ColumnChart } from "../charts/Charts";
 import { Artwork } from "../media/Artwork";
-import { Button } from "../ui/Button";
+import { Button, IconButton } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { EntityArt } from "./EntityArt";
+import { playsLink } from "./playsLink";
 import { useEntitySheet, type SheetEntry } from "./sheetStore";
 
 const KIND_LABEL = { track: "Song", artist: "Artist", album: "Album" } as const;
@@ -56,6 +59,19 @@ function Stat({
 			<p className="mt-1 text-base font-extrabold tracking-tight break-words text-fg tabular-nums xs:text-lg">{value}</p>
 			{sub ? <p className="text-xs break-words text-muted">{sub}</p> : null}
 		</div>
+	);
+}
+
+/** A date that leads to everything played that day. */
+function DayLink({ t, weekday }: { t: number; weekday?: "short" }) {
+	return (
+		<Link
+			to={playsLink(t)}
+			data-tip="What you played that day"
+			className="underline decoration-line-strong decoration-1 underline-offset-4 hover:decoration-fg"
+		>
+			{formatDate(t, { weekday, day: "numeric", month: "short", year: "numeric" })}
+		</Link>
 	);
 }
 
@@ -90,15 +106,21 @@ function Header({
 	);
 	const ids = useKnownIds(row.uri, ref.kind === "track" ? undefined : row.artist || row.name);
 	const playUris = usePlayer((s) => s.playUris);
+	const playContext = usePlayer((s) => s.playContext);
+	const addToQueue = usePlayer((s) => s.addToQueue);
 	const signedIn = useAuth((s) => s.status === "signed-in" || s.status === "demo");
 	const trackId = ref.kind === "track" ? trackIdOf(row.uri) : null;
-	const page =
-		ref.kind === "artist" && ids.artist
-			? `/artist/${ids.artist}`
-			: ref.kind === "album" && ids.album
-				? `/album/${ids.album}`
-				: null;
+	const id = ref.kind === "artist" ? ids.artist : ids.album;
+	const page = id ? `/${ref.kind === "artist" ? "artist" : "album"}/${id}` : null;
 	const artistPage = ref.kind !== "artist" && ids.artist ? `/artist/${ids.artist}` : null;
+	const songUri = trackId ? `spotify:track:${trackId}` : null;
+	const play = songUri
+		? () => playUris([songUri], row.name)
+		: ref.kind !== "track" && id
+			? () => playContext(`spotify:${ref.kind}:${id}`)
+			: null;
+	const pill =
+		"inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold text-fg transition-colors hover:bg-surface-2";
 	return (
 		<div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
 			<Artwork
@@ -134,24 +156,32 @@ function Header({
 					)}
 				</p>
 				<div className="mt-3 flex flex-wrap gap-2">
-					{ref.kind === "track" && trackId && signedIn ? (
-						<Button
-							size="sm"
-							icon={<Play aria-hidden className="size-4 fill-current" />}
-							onClick={() => void playUris([`spotify:track:${trackId}`], row.name)}
-						>
+					{play && signedIn ? (
+						<Button size="sm" icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void play()}>
 							Play
 						</Button>
 					) : null}
-					{page ? (
-						<Link
-							to={page}
-							onClick={close}
-							className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold text-fg transition-colors hover:bg-surface-2"
+					{songUri && signedIn ? (
+						<IconButton
+							label="Add to queue"
+							size="sm"
+							className="border border-line-strong"
+							onClick={() => void addToQueue({ uri: songUri, name: row.name })}
 						>
+							<ListPlus aria-hidden className="size-4" />
+						</IconButton>
+					) : null}
+					{page ? (
+						<Link to={page} onClick={close} className={pill}>
 							{ref.kind === "artist" ? "Artist page" : "Album page"}
 						</Link>
 					) : null}
+					{/* The Account data export names songs without their links: searching is the way to them. */}
+					{row.uri ? null : (
+						<Link to={`/search?q=${encodeURIComponent(ref.kind === "artist" ? row.name : `${row.name} ${row.artist}`)}`} className={pill}>
+							<Search aria-hidden className="size-4" /> Find on Spotify
+						</Link>
+					)}
 					{trackId ? (
 						<Button
 							variant="ghost"
@@ -219,13 +249,13 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 				<Stat
 					icon={<CalendarPlus />}
 					label="First listened"
-					value={formatDate(all.firstTs, { day: "numeric", month: "short", year: "numeric" })}
+					value={<DayLink t={all.firstTs} />}
 					sub={formatAgo(all.firstTs, now)}
 				/>
 				<Stat
 					icon={<CalendarClock />}
 					label="Last listened"
-					value={formatDate(all.lastTs, { day: "numeric", month: "short", year: "numeric" })}
+					value={<DayLink t={all.lastTs} />}
 					sub={formatAgo(all.lastTs, now)}
 				/>
 				{detail.skipRate !== null ? (
@@ -253,7 +283,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 				<p className="text-sm text-muted">
 					Biggest day:{" "}
 					<span className="font-semibold text-fg">
-						{formatDate(detail.bestDay.t, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+						<DayLink t={detail.bestDay.t} weekday="short" />
 					</span>
 					, {pluralize(detail.bestDay.streams, "stream")}.
 					{detail.firstPlay && entry.ref.kind !== "track" ? (

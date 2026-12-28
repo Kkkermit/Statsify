@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { records } from "../../analytics/history";
 import { DatasetBuilder, emptyDataset } from "../../history/dataset";
+import { renderWithProviders } from "../testUtils";
 import { DiscoverySection, RecordsSection } from "./HistorySections";
 
 const month = (m: number) => new Date(2026, m, 1).getTime();
@@ -13,7 +14,7 @@ describe("<RecordsSection />", () => {
 		b.add({ ...play, ts: month(10), track: "Undertow" });
 		for (const i of [1, 2]) b.add({ ...play, ts: month(11) + i * 3_600_000, track: "Harbour", image: "https://i.scdn.co/image/tides" });
 		const ds = b.finish();
-		const { container } = render(<RecordsSection records={records(ds)} ds={ds} />);
+		const { container } = renderWithProviders(<RecordsSection records={records(ds)} ds={ds} open={vi.fn()} />);
 		expect(screen.getByText("Harbour · Mara Vale")).toBeInTheDocument();
 		expect(container.querySelector("img")).toHaveAttribute("src", "https://i.scdn.co/image/tides");
 	});
