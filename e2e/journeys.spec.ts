@@ -96,6 +96,16 @@ test("the details of an artist or a song play it, queue it, and lead to the days
 	await expect(page).toHaveURL(/\/streams\?range=custom&from=/);
 	await expect(sheet).toBeHidden();
 	await expect(page.getByRole("region", { name: "Every play" })).toContainText(song);
+	const heading = page.getByRole("heading", { level: 1, name: "Streams" });
+	await expect(heading).toBeFocused();
+
+	// From one day to another, the page is the same one: focus starts at its top again all the same.
+	await page.getByRole("region", { name: "Every play" }).getByRole("listitem").getByRole("button", { name: song }).first().click();
+	const day = page.url();
+	await sheet.getByRole("region", { name: "All-time stats" }).getByRole("link").last().click();
+	await expect(sheet).toBeHidden();
+	await expect(page).not.toHaveURL(day);
+	await expect(heading).toBeFocused();
 });
 
 test("a genre leads to the top artists who play it, and a taste profile's songs play", async ({ page }) => {

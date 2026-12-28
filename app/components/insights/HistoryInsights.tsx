@@ -1,6 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useRef } from "react";
-import { useLocation, useNavigationType } from "react-router";
+import { useDeferredValue, useEffect, useMemo } from "react";
 import type { EntityRef } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
@@ -51,16 +50,6 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 	const preset = presets.find((p) => p.id === presetId) ?? presets[0];
 	const range = preset.range;
 	const data = useMemo(() => historyInsights(ds, range, deferredRankBy, now), [ds, range, deferredRankBy, now]);
-
-	// A year's bar leads to this page again, above it: focus goes to the top as well, as on opening a page.
-	const { key } = useLocation();
-	const type = useNavigationType();
-	const shown = useRef(key);
-	useEffect(() => {
-		if (shown.current === key) return;
-		shown.current = key;
-		if (type === "PUSH") document.querySelector<HTMLElement>("[data-page-heading]")?.focus({ preventScroll: true });
-	}, [key, type]);
 
 	const hasSections = data.summary.plays > 0;
 	useEffect(() => onSections?.(hasSections), [onSections, hasSections]);

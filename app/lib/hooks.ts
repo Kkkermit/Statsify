@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigationType } from "react-router";
 
 /**
  * Re-render every `ms` while `active` and the page is visible: hidden or in the tray, nobody sees
@@ -47,6 +47,18 @@ export function useClosesOnMove(open: boolean, close: () => void): void {
 		if (open && openedAt.current !== key) closes();
 		openedAt.current = key;
 	}, [open, key]);
+}
+
+/**
+ * The history entry a page was opened at, by a link or Back and Forward, even one to the page it's
+ * on. The page's own changes to its address (a tab, a search as it's typed) replace it and count for none.
+ */
+export function useArrival(): string {
+	const { key } = useLocation();
+	const own = useNavigationType() === "REPLACE";
+	const [arrival, setArrival] = useState(key);
+	if (!own && arrival !== key) setArrival(key);
+	return arrival;
 }
 
 export function useDebounced<T>(value: T, ms = 250): T {
