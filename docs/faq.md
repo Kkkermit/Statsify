@@ -4,8 +4,8 @@ For what a message means, see [Troubleshooting](troubleshooting.md).
 
 ## Is Statsify free?
 
-Yes. It's open source under the [Apache-2.0](../LICENSE) licence, with no ads and no subscription. If
-you'd like to support it, [star it on GitHub](https://github.com/Kkkermit/Statsify) or
+Yes, it costs nothing. It's open source under the [Apache-2.0](../LICENSE) licence, with no ads and no
+subscription. If you'd like to support it, [star it on GitHub](https://github.com/Kkkermit/Statsify) or
 [buy me a coffee](https://buymeacoffee.com/Kkermit).
 
 ## Is it made by Spotify?
@@ -56,8 +56,8 @@ Your [next data export](importing.md) fills the gaps with the exact plays.
 
 ## Is there a phone app?
 
-No. Statsify runs on Windows, macOS and Linux. The web version works in a phone's browser too, if you
-[host it yourself](install.md#the-web-version).
+No, neither for iPhone nor for Android. Statsify runs on Windows, macOS and Linux. The web version works
+in a phone's browser too, if you [host it yourself](install.md#the-web-version).
 
 ## How do I update Statsify?
 
