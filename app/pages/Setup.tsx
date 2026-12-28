@@ -8,7 +8,7 @@ import { CopyButton } from "../components/ui/CopyButton";
 import { Notice } from "../components/ui/Feedback";
 import { SignInProblem } from "../components/auth/ClientIdHelp";
 import { SigningIn } from "../components/auth/SigningIn";
-import { DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, isLocalhostOrigin, isValidClientId, maskClientId, SPOTIFY_DASHBOARD_URL, webRedirectUri } from "../lib/env";
+import { clientIdIn, DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, isLocalhostOrigin, isValidClientId, maskClientId, SPOTIFY_DASHBOARD_URL, webRedirectUri } from "../lib/env";
 import { useDocumentTitle } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
@@ -195,7 +195,7 @@ export default function Setup() {
 										ref={fieldRef}
 										id="client-id"
 										value={value}
-										onChange={(e) => setValue(e.target.value)}
+										onChange={(e) => setValue(clientIdIn(e.target.value))}
 										onBlur={() => setTouched(true)}
 										autoComplete="off"
 										spellCheck={false}

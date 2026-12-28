@@ -49,6 +49,16 @@ export function isValidClientId(id: string): boolean {
 }
 
 /**
+ * What was typed or pasted, or the Client ID in it when there's exactly one: people copy the
+ * address of their app's dashboard page, or the ID with its quotes or label. Two such codes are
+ * left alone, for one may be the client secret.
+ */
+export function clientIdIn(text: string): string {
+	const ids = text.split(/[^a-z0-9]+/i).filter(isValidClientId);
+	return ids.length === 1 ? ids[0] : text;
+}
+
+/**
  * A Client ID shortened to its first and last four characters ("1a2b…9f0e"): enough to tell
  * which one is in use, or that a paste went wrong, without filling the screen.
  */

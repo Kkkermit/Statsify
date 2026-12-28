@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { desktopOs } from "./env";
+import { clientIdIn, desktopOs } from "./env";
 
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const WINDOWS =
@@ -32,6 +32,23 @@ describe("desktopOs", () => {
 			expect(desktopOs(platform, "")).toBe("windows");
 			// "like Mac OS X" is an iPad's, not a Mac's.
 			expect(desktopOs(platform, IPAD)).toBe("windows");
+		}
+	});
+});
+
+describe("clientIdIn", () => {
+	const ID = "0123456789abcdef0123456789abcdef";
+	const OTHER = "fedcba9876543210fedcba9876543210";
+
+	it("takes the Client ID out of what people copy with it", () => {
+		for (const text of [ID, ` ${ID}\n`, `"${ID}"`, `Client ID: ${ID}`, `https://developer.spotify.com/dashboard/${ID}`, `https://developer.spotify.com/dashboard/${ID}/settings?tab=1`]) {
+			expect(clientIdIn(text), text).toBe(ID);
+		}
+	});
+
+	it("leaves anything else as typed: a part of an ID, a longer code, or two codes, one of which may be the secret", () => {
+		for (const text of ["", "0123456789", `${ID}0`, `https://developer.spotify.com/dashboard`, `${ID} ${OTHER}`]) {
+			expect(clientIdIn(text), text).toBe(text);
 		}
 	});
 });

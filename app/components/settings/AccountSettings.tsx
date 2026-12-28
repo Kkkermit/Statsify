@@ -1,7 +1,7 @@
 import { ExternalLink, KeyRound, LogIn, LogOut, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useHistory } from "../../history/store";
-import { DESKTOP_REDIRECT_URI, envClientId, isValidClientId, REPO_URL, webRedirectUri } from "../../lib/env";
+import { clientIdIn, DESKTOP_REDIRECT_URI, envClientId, isValidClientId, REPO_URL, webRedirectUri } from "../../lib/env";
 import { toast } from "../../lib/notify";
 import { appInfo, IS_DESKTOP, openExternal } from "../../lib/platform";
 import { clearLibraryCache } from "../../library/keptLists";
@@ -70,7 +70,7 @@ function ClientIdForm() {
 							<input
 								id="settings-client-id"
 								value={draft}
-								onChange={(e) => setDraft(e.target.value)}
+								onChange={(e) => setDraft(clientIdIn(e.target.value))}
 								spellCheck={false}
 								autoComplete="off"
 								placeholder="32-character Client ID"
