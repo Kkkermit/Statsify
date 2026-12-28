@@ -2,7 +2,7 @@
 //! UI's `invoke` calls.
 
 use tauri::ipc::{CallbackFn, InvokeBody};
-use tauri::test::{MockRuntime, INVOKE_KEY};
+use tauri::test::{mock_builder, noop_assets, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
 use tauri::{App, WebviewWindow, WebviewWindowBuilder};
 
@@ -19,6 +19,21 @@ pub fn open_main(
         .build()
         .unwrap();
     (app, webview)
+}
+
+/// The shipped tauri.conf.json and capabilities.
+#[allow(dead_code)]
+pub fn shipped_context() -> tauri::Context<MockRuntime> {
+    tauri::generate_context!(test = true, assets = noop_assets())
+}
+
+/// The app with every command it registers, under the shipped configuration.
+#[allow(dead_code)]
+pub fn open_shipped() -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
+    open_main(
+        spotify_stats_lib::with_commands(mock_builder()),
+        shipped_context(),
+    )
 }
 
 /// `invoke(cmd, body)` from a page at `origin`.
