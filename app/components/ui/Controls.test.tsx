@@ -85,7 +85,7 @@ describe("<Slider /> commits", () => {
 });
 
 describe("<Slider /> value", () => {
-	// The browser does the same to what it's given; the two must agree (see regression.spec.ts, the seek bar).
+	// The browser does the same to what it's given; the two must agree (see input.spec.ts, the seek bar).
 	it("is always one the range holds: the nearest step, inside the range", () => {
 		const { rerender } = render(<Slider label="Seek" value={43} max={95} step={10} onChange={() => undefined} />);
 		const slider = screen.getByRole("slider", { name: "Seek" });
