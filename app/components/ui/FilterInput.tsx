@@ -1,11 +1,7 @@
 import { Search } from "lucide-react";
 import { cn } from "../../lib/cn";
 
-/**
- * A search box for filtering a list. `className` adds to its box (its own width wins over a plain
- * one: override with "!", as in "sm:!w-full"). `focusOnOpen`: in a dialog, it takes focus as the
- * dialog opens (data-autofocus).
- */
+/** `className` adds to its box: an override needs "!", as in "sm:!w-full". */
 export function FilterInput({
 	value,
 	onChange,

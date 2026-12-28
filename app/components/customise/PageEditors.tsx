@@ -12,7 +12,7 @@ import {
 } from "../../settings/layout";
 import { setSections, useSections } from "../../settings/pageOptions";
 import { Button } from "../ui/Button";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { AddWidget } from "../widgets/AddWidget";
 import { widgetLabel, widgetMenu } from "../widgets/widgetMenu";
 import type { SectionDef } from "./CustomisableSections";
@@ -22,14 +22,13 @@ import { focusAfter, focusItem, moveAmong, offerUndo, returnWidget } from "./edi
 import { moveItem } from "./reorder";
 import { useReorder } from "./useReorder";
 
-/** What describes each frame's options button to a screen reader. */
+/** Describes each frame's options button. */
 const HowToMove = ({ id, item }: { id: string; item: "widget" | "section" }) => (
 	<p id={id} className="sr-only">
 		Drag the {item} by its header, use its options menu, or press {ALT_KEY_NAME} with the up or down arrow to move it.
 	</p>
 );
 
-/** The Overview in customise mode: every widget in an edit frame, in the same rows as on the page. */
 export function OverviewEditor({ render }: { render: (widget: WidgetInstance) => ReactNode }) {
 	const widgets = useOverviewWidgets();
 	const listRef = useRef<HTMLOListElement>(null);
@@ -70,7 +69,7 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 		offerUndo(`Removed ${label(widget)}`, undo);
 		focusAfter(listRef.current, index);
 	};
-	// A half-width widget without a partner spans its row, as on the page.
+	// Without a partner, a half-width widget spans its row, as on the page.
 	const alone = new Set(overviewRows(widgets).flatMap((row) => (row.length === 1 ? [row[0].id] : [])));
 	const add = <AddWidget onAdded={focusItem} />;
 
@@ -119,11 +118,7 @@ export function OverviewEditor({ render }: { render: (widget: WidgetInstance) =>
 	);
 }
 
-/**
- * A page's sections in customise mode: each in an edit frame to move or hide, and the hidden ones
- * in a tray below, each with Show. `sections` are those on the page now; `defaults`, every
- * section it knows, in their default order.
- */
+/** `sections` are those on the page now; `defaults` is every one it knows, in their default order. */
 export function SectionsEditor({
 	page,
 	sections,
@@ -160,7 +155,7 @@ export function SectionsEditor({
 	};
 
 	return (
-		// On Insights it follows the summary, which isn't one of the sections to move.
+		// On Insights it follows the summary, which isn't a section to move.
 		<div className="[section+&]:mt-6">
 			<CustomiseBar />
 			<HowToMove id={hintId} item="section" />

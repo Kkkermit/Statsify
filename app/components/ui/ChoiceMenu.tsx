@@ -58,10 +58,7 @@ function Choices({ items, pick, id }: { items: MenuItem[]; pick: (item: MenuItem
 	});
 }
 
-/**
- * A `Menu` that offers choices as well as actions (`MenuItem`'s `kind`, `checked` and `group`). Its
- * own file, so it loads with the pages that offer choices and not at start-up.
- */
+/** A `Menu` with choices as well as actions. Its own file, so that it isn't part of start-up. */
 export function ChoiceMenu(props: Omit<ComponentProps<typeof Menu>, "Items">) {
 	return <Menu {...props} Items={Choices} />;
 }

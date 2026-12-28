@@ -43,7 +43,6 @@ describe("<Sidebar />", () => {
 			hidden: ["/recent", "/settings", "/search"],
 		});
 		renderWithProviders(<Sidebar />);
-		// The logo first, then each group in turn: Stats, Music, App.
 		expect(links()).toEqual([
 			"/",
 			"/streams",
@@ -59,7 +58,7 @@ describe("<Sidebar />", () => {
 	});
 
 	it("never leaves Settings out, whatever storage holds (it's where hidden pages come back)", () => {
-		// As stored, by hand or by damage: Settings › Layout itself never hides it.
+		// As damaged storage could hold it: Settings › Layout never hides it.
 		useLayout.setState({ nav: { hidden: ["/settings", "/insights"], order: [5, null, "/settings"] } });
 		renderWithProviders(<Sidebar />);
 		expect(links()).toContain("/settings");
@@ -80,7 +79,7 @@ describe("<Sidebar />", () => {
 			const { unmount } = renderWithProviders(<Sidebar />);
 			expect(screen.getByRole("link", { name: "Top charts, 3 new" })).toHaveAttribute("href", "/top");
 			unmount();
-			// Collapsed, the sidebar shows icons only: the compact badge.
+			// With icons only: the compact badge.
 			useSettings.setState({ sidebarCollapsed: true });
 			renderWithProviders(<Sidebar />);
 			expect(screen.getByRole("link", { name: "Top charts, new" })).toHaveAttribute("href", "/top");

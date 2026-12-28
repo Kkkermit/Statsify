@@ -7,13 +7,10 @@ import { Artwork } from "../media/Artwork";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../media/Cards";
 import { Skeleton } from "../ui/Feedback";
 
-/** Inside a `CardView` shown as a list: its size. Outside one, or in a grid: null. */
+/** The size of the rows in a `CardView` shown as a list; null in a grid, or outside one. */
 const ListSize = createContext<CardOptions["size"] | null>(null);
 
-/**
- * A page's `CardItem`s as its View options lay them out: a grid of large or small cards, or a list
- * of rows. Not in Cards.tsx, which loads at start-up.
- */
+/** A page's `CardItem`s as its View options lay them out. Not in Cards.tsx, which loads at start-up. */
 export function CardView({ options, children }: { options: CardOptions; children: ReactNode }) {
 	if (options.view === "grid") return <CardGrid small={options.size === "small"}>{children}</CardGrid>;
 	return (
@@ -30,10 +27,6 @@ export function CardItem(props: CardProps) {
 	return size ? <MediaRow {...props} size={size} /> : <MediaCard {...props} />;
 }
 
-/**
- * A card as a row: its link covers the row (so the row shows its keyboard focus), Play sits on the
- * cover (as on a card) and the menu at the end. A rank leads; a badge goes under the subtitle.
- */
 function MediaRow({
 	to,
 	images,
@@ -88,7 +81,6 @@ function MediaRow({
 	);
 }
 
-/** Cards on their way, laid out as they will arrive: the grid's cards or the list's rows. */
 export function CardViewSkeleton({
 	options,
 	count = 12,

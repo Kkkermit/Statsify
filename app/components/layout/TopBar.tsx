@@ -7,7 +7,7 @@ import { useMe } from "../../spotify/queries";
 import { Logo } from "../brand/Logo";
 import { Artwork } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
-import { MOD_KEY, useKeyShortcuts } from "../ui/tips";
+import { MOD_KEY, useKeyShortcuts } from "../ui/shortcutKeys";
 import { IS_DESKTOP } from "../../lib/platform";
 import { toggleWindowFullscreen, useFullscreen, WINDOW_FULLSCREEN_KEYS } from "../../visuals/fullscreen";
 import { Menu } from "../ui/Menu";
@@ -32,8 +32,7 @@ export function TopBar() {
 	};
 
 	return (
-		// Its controls line up with the page below at every width: the same gutters and maximum width
-		// as a page (Layout.tsx), and room for a scrollbar like the page's scroller (<main>) keeps.
+		// The page's gutters, maximum width and scrollbar room (ui/Layout.tsx), so its controls line up with the page.
 		<div className="chrome relative z-20 h-16 shrink-0 overflow-hidden border-b border-line [scrollbar-gutter:stable] short:h-12">
 			<div className="mx-auto flex h-full w-full max-w-[96rem] items-center gap-2 px-4 sm:px-6 lg:px-10">
 				<Logo className="size-8 md:hidden" title={null} />
@@ -67,7 +66,7 @@ export function TopBar() {
 
 				<div className="ml-auto flex items-center gap-1">
 					<UpdateLink />
-					{/* A toggle keeps its name and says it's on with aria-pressed; the tip says what a press does. */}
+					{/* `aria-pressed` says it's on; the tip says what a press does. */}
 					<IconButton
 						label="Full screen"
 						data-tip={fullscreen ? "Exit full screen" : "Full screen"}

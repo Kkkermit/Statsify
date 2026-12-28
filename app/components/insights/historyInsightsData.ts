@@ -2,23 +2,19 @@ import { entityRows, findEntity, sortEntities } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import { FLAG, rangeIndices, UNKNOWN, type Dataset } from "../../history/dataset";
 
-/** How many songs an instant playlist made from these lists holds. */
 const PLAYLIST_SIZE = 50;
 
-/** `work`, done the first time its result is asked for and kept. */
 function lazy<T>(work: () => T): () => T {
 	let kept: { value: T } | undefined;
 	return () => (kept ??= { value: work() }).value;
 }
 
-/** An object whose fields are each worked out when first read. */
 function lazyFields<T extends Record<string, () => unknown>>(work: T): { readonly [K in keyof T]: ReturnType<T[K]> } {
 	const fields = {};
 	for (const key in work) Object.defineProperty(fields, key, { get: lazy(work[key]), enumerable: true });
 	return fields as { readonly [K in keyof T]: ReturnType<T[K]> };
 }
 
-/** How the period's songs were played: to the end or skipped, shuffled, offline. */
 function habits(ds: Dataset, s: number, e: number) {
 	let completed = 0;
 	let skipped = 0;
@@ -26,7 +22,7 @@ function habits(ds: Dataset, s: number, e: number) {
 	let detailed = 0;
 	let offline = 0;
 	for (let i = s; i < e; i++) {
-		// Only extended-history plays carry skip/shuffle/offline data (same rule as summary()).
+		// Only extended-history plays carry these, as in `summary` (analytics/history.ts).
 		if (ds.flags[i] & FLAG.estimated || ds.platform[i] === UNKNOWN) continue;
 		detailed++;
 		if (ds.flags[i] & FLAG.skipped) skipped++;
@@ -38,9 +34,8 @@ function habits(ds: Dataset, s: number, e: number) {
 }
 
 /**
- * Everything the Listening history tab shows for one period, each figure worked out by the first
- * section to read it. All at once would stop the window for a fifth of a second on a long history;
- * between two sections React lets it answer. A hidden section's figures are never worked out.
+ * The Listening history tab's figures for one period, each worked out by the first section to read it. All at once
+ * would stop the window for a fifth of a second on a long history, and a hidden section's are never needed.
  */
 export function historyInsights(ds: Dataset, range: H.Range, rankBy: H.RankBy, now: number) {
 	const [s, e] = rangeIndices(ds, range.from, range.to);
@@ -66,7 +61,7 @@ export function historyInsights(ds: Dataset, range: H.Range, rankBy: H.RankBy, n
 		oneHitArtists: () => H.oneHitArtistsCount(ds, range),
 		forgotten: () => forgotten().slice(0, 10),
 		skips: () => skips().slice(0, 15),
-		// Longer lists than shown, for playing or saving as a playlist.
+		// Longer than the lists shown.
 		playlists: () =>
 			lazyFields({
 				top: () => tracks().slice(0, PLAYLIST_SIZE).map((r) => r.uri),

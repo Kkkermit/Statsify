@@ -7,10 +7,7 @@ import { Section } from "../ui/Layout";
 import { PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
-/**
- * Placeholder in the shape of the artists' shelf: one row of round cards (a scrolling strip on
- * phones), so nothing moves when the shelf arrives.
- */
+/** The shape of the artists' shelf: one row, scrolling on phones. */
 function ShelfSkeleton() {
 	return (
 		<div
@@ -21,7 +18,7 @@ function ShelfSkeleton() {
 			{Array.from({ length: 8 }, (_, i) => (
 				<div key={i} className="w-40 shrink-0 p-3 lg:w-auto">
 					<Skeleton className="aspect-square w-full rounded-full" />
-					{/* The title and subtitle lines of a card, as in CardGridSkeleton. */}
+					{/* A card's two lines, as in CardGridSkeleton. */}
 					<div className="mt-3 px-1">
 						<Skeleton className="my-1 h-4 w-3/4" />
 						<Skeleton className="mt-1.5 mb-0.5 h-3.5 w-1/2" />

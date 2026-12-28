@@ -16,7 +16,7 @@ import { CATALOG } from "./catalog";
 
 const ROWS = [6, 10] as const;
 
-/** What a widget is called on its frame and in messages: a playlist's name, or its type's with any period but the default. */
+/** What a widget is called on its frame and in messages. */
 export function widgetLabel(widget: WidgetInstance): string {
 	const { range, playlistName } = widgetOptions(widget);
 	if (playlistName) return playlistName;
@@ -25,10 +25,10 @@ export function widgetLabel(widget: WidgetInstance): string {
 	return period ? `${title} · ${period}` : title;
 }
 
-/** The widget whose playlist is being chosen from its menu, if any. */
-export const useChoosing = create<{ id: string | null }>()(() => ({ id: null }));
+/** The widget whose playlist is being chosen. */
+export const useChoosingPlaylist = create<{ id: string | null }>()(() => ({ id: null }));
 
-/** A widget's own choices, between its moves and Remove, as its type takes them. */
+/** The choices a widget's type gives it, for its menu. */
 export function widgetMenu(widget: WidgetInstance): MenuItem[] {
 	const { id, type, width } = widget;
 	const options = widgetOptions(widget);
@@ -74,7 +74,7 @@ export function widgetMenu(widget: WidgetInstance): MenuItem[] {
 		items.push({
 			label: options.playlistId ? "Choose another playlist…" : "Choose a playlist…",
 			icon: <ListMusic />,
-			onSelect: () => useChoosing.setState({ id }),
+			onSelect: () => useChoosingPlaylist.setState({ id }),
 		});
 	return items;
 }

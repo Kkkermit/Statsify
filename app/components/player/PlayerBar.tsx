@@ -1,7 +1,5 @@
-import { Crown, ListMusic, LoaderCircle, Maximize2, MicVocal, MonitorSpeaker, WifiOff, X } from "lucide-react";
-import { SPOTIFY_DOWNLOAD_URL } from "../../lib/env";
-import { IS_MAC, openExternal } from "../../lib/platform";
-import { useState, type ReactNode } from "react";
+import { ListMusic, Maximize2, MicVocal, MonitorSpeaker } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { QUEUE_BUTTON, toggleQueue, useQueueBeside, useQueueDocks } from "../../player/queueView";
 import { shownProgress, usePlayer } from "../../player/store";
@@ -12,109 +10,13 @@ import { LikeButton } from "../library/LibraryActions";
 import { useLyricsToggle } from "../lyrics/useLyricsToggle";
 import { openImmersive } from "../../visuals/fullscreen";
 import { IconButton } from "../ui/Button";
-import { useKeyShortcuts } from "../ui/tips";
+import { useKeyShortcuts } from "../ui/shortcutKeys";
+import { DeviceIcon } from "./DeviceIcon";
 import { DevicesOnDemand } from "./DevicesOnDemand";
-import { DeviceIcon, PlayPauseButton, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
+import { IssueBanner } from "./IssueBanner";
+import { PlayPauseButton, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 
-/** A line of the player bar's banner. The icon stays beside the first line of text when it wraps. */
-function Banner({ role, icon, onDismiss, children }: { role: "status" | "alert"; icon: ReactNode; onDismiss?: () => void; children: ReactNode }) {
-	return (
-		<div role={role} className="flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted">
-			<div className="flex min-w-0 flex-1 items-start gap-2">
-				<span className="grid h-5 shrink-0 place-items-center">{icon}</span>
-				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{children}</div>
-			</div>
-			{onDismiss ? (
-				<IconButton label="Dismiss" size="sm" onClick={onDismiss}>
-					<X aria-hidden className="size-4" />
-				</IconButton>
-			) : null}
-		</div>
-	);
-}
-
-/**
- * Why a press did nothing (no Premium, no device, offline), and what to do. Also in what covers this
- * bar: the full-screen player and the Queue window.
- */
-export function IssueBanner({ onDevices }: { onDevices: () => void }) {
-	const issue = usePlayer((s) => s.issue);
-	const launching = usePlayer((s) => s.launching);
-	const clear = usePlayer((s) => s.clearIssue);
-	const openApp = usePlayer((s) => s.openSpotifyApp);
-	// Spotify takes no commands from any app for some devices (`is_restricted`): every control is
-	// greyed out then, and this says why, once per device.
-	const restricted = usePlayer((s) => (s.state?.device?.isRestricted ? s.state.device : null));
-	const [dismissed, setDismissed] = useState<string | null>(null);
-	if (launching) {
-		return (
-			<Banner role="status" icon={<LoaderCircle aria-hidden className="size-4 animate-spin text-accent-text" />}>
-				<span>Starting Spotify in the background… {IS_MAC ? "Its window stays hidden." : "It stays hidden in the tray."}</span>
-			</Banner>
-		);
-	}
-	const link = "font-semibold text-fg underline underline-offset-2";
-	const chooseDevice = (label = "Choose a device") => (
-		<button type="button" className={link} onClick={onDevices}>
-			{label}
-		</button>
-	);
-	const openSpotify = (
-		<>
-			<button type="button" className={link} onClick={() => void openApp()}>
-				Open Spotify
-			</button>
-			<span aria-hidden>·</span>
-		</>
-	);
-	const warning = (Icon: typeof MonitorSpeaker) => <Icon aria-hidden className="size-4 text-warning" />;
-	const restrictedKey = restricted ? (restricted.id ?? restricted.name) : null;
-	if (!issue && restricted && restrictedKey !== dismissed) {
-		return (
-			<Banner role="status" icon={warning(MonitorSpeaker)} onDismiss={() => setDismissed(restrictedKey)}>
-				<span>Spotify doesn't let apps control {restricted.name}. Use it there, or play somewhere else.</span>
-				{chooseDevice()}
-			</Banner>
-		);
-	}
-	if (!issue) return null;
-	return (
-		<Banner
-			role="alert"
-			icon={issue === "premium" ? warning(Crown) : issue === "offline" ? warning(WifiOff) : issue === "no_device" ? <MonitorSpeaker aria-hidden className="size-4 text-accent-text" /> : warning(MonitorSpeaker)}
-			onDismiss={clear}
-		>
-			{issue === "premium" ? (
-				<span>Playback control needs Spotify Premium. You can still preview tracks and open them in Spotify.</span>
-			) : issue === "offline" ? (
-				<span>Can't reach Spotify. Check your connection.</span>
-			) : issue === "no_spotify" ? (
-				<>
-					<span>Spotify isn't installed on {IS_MAC ? "this Mac" : "this PC"}, so there's nothing to play on.</span>
-					<button type="button" className={link} onClick={() => void openExternal(SPOTIFY_DOWNLOAD_URL)}>
-						Get Spotify
-					</button>
-					<span aria-hidden>·</span>
-					{chooseDevice("Choose another device")}
-				</>
-			) : issue === "spotify_offline" ? (
-				<>
-					<span>Spotify started but hasn't come online. If it's asking you to sign in, open it once.</span>
-					{openSpotify}
-					{chooseDevice()}
-				</>
-			) : (
-				<>
-					<span>No active Spotify device.</span>
-					{openSpotify}
-					{chooseDevice()}
-				</>
-			)}
-		</Banner>
-	);
-}
-
-/** The mini player's thin progress line: the only part of the bar that changes every second. */
+/** Apart, as the only part of the bar that changes every second. */
 function MiniProgress() {
 	const state = usePlayer((s) => s.state);
 	useProgressTick(state);
@@ -127,7 +29,7 @@ function MiniProgress() {
 	);
 }
 
-/** Shows and hides the queue beside the page, or opens it in a window (Settings, or a window with no room for it). */
+/** Toggles the queue beside the page, or opens its window (by the setting, or for lack of room). */
 function QueueButton({ shortcut }: { shortcut: string | undefined }) {
 	const docks = useQueueDocks();
 	const shown = useQueueBeside();
@@ -146,9 +48,9 @@ function QueueButton({ shortcut }: { shortcut: string | undefined }) {
 	);
 }
 
-/** Persistent player at the bottom of the window (compact "mini player" on phones). */
+/** A compact bar on phones. */
 export function PlayerBar() {
-	// Not the whole snapshot, which is new on every poll: the store keeps these as they were.
+	// Not the whole state, which is new on every poll: the store keeps these as they were.
 	const track = usePlayer((s) => s.state?.item ?? null);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const device = usePlayer((s) => s.state?.device ?? null);
@@ -189,14 +91,11 @@ export function PlayerBar() {
 							<div className="min-w-0">
 								<p className="flex items-center gap-2 truncate text-sm font-semibold">
 									{playing ? <Equalizer className="shrink-0" /> : null}
-									{/* 24 px tall (2 px above and below the text): a target that size needs no spacing
-									    from the artist links under it (WCAG 2.5.8). */}
-									{/* A podcast's "album" is its show, which has no page here. */}
+									{/* 24 px tall (WCAG 2.5.8). A podcast's "album" is its show, which has no page here. */}
 									<Link to={track.album.id && track.kind === "track" ? `/album/${track.album.id}` : "/now-playing"} className="truncate py-0.5 hover:underline">
 										{track.name}
 									</Link>
 								</p>
-								{/* The gap gives the title and the artist links the 24 px target spacing of WCAG 2.5.8. */}
 								<p className="mt-2 truncate text-xs text-muted">
 									<ArtistLinks track={track} />
 								</p>

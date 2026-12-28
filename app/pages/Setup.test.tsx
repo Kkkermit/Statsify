@@ -1,0 +1,76 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { useSettings } from "../settings/store";
+import { signOut, useAuth } from "../spotify/auth";
+import Setup from "./Setup";
+
+const WRONG = "0123456789abcdef0123456789abcdef";
+const RIGHT = "fedcba9876543210fedcba9876543210";
+
+function renderSetup() {
+	return render(
+		<QueryClientProvider client={new QueryClient()}>
+			<MemoryRouter>
+				<Setup />
+			</MemoryRouter>
+		</QueryClientProvider>,
+	);
+}
+
+beforeEach(() => {
+	signOut();
+	useSettings.setState({ clientId: WRONG });
+});
+afterEach(() => {
+	signOut();
+	useSettings.setState({ clientId: "" });
+});
+
+describe("<Setup />", () => {
+	it("can clear a saved ID, and says so next to the field when what's typed is wrong", async () => {
+		const user = userEvent.setup();
+		renderSetup();
+		const field = screen.getByLabelText("Client ID");
+		await user.click(screen.getByRole("button", { name: "Clear saved ID" }));
+		expect(useSettings.getState().clientId).toBe("");
+		expect(field).toHaveValue("");
+		expect(field).toHaveFocus();
+		expect(screen.queryByRole("button", { name: "Clear saved ID" })).not.toBeInTheDocument();
+		await user.type(field, "not-an-id");
+		await user.click(screen.getByRole("button", { name: "Save and sign in" }));
+		expect(field).toHaveFocus();
+		expect(field).toHaveAttribute("aria-invalid", "true");
+		expect(field).toHaveAccessibleDescription(/doesn't look right/);
+		expect(useSettings.getState().clientId).toBe("");
+	});
+
+	it("takes the ID out of the pasted address of the app's dashboard page", async () => {
+		const user = userEvent.setup();
+		renderSetup();
+		const field = screen.getByLabelText("Client ID");
+		await user.clear(field);
+		await user.click(field);
+		await user.paste(`https://developer.spotify.com/dashboard/${RIGHT}`);
+		expect(field).toHaveValue(RIGHT);
+	});
+
+	it("while the browser sign-in is open, Wrong Client ID? goes back to the field", async () => {
+		const user = userEvent.setup();
+		renderSetup();
+		useAuth.setState({ status: "signing-in" });
+		await user.click(await screen.findByRole("button", { name: "Wrong Client ID?" }));
+		const field = screen.getByLabelText("Client ID");
+		expect(field).toHaveFocus();
+		expect(screen.getByRole("status")).toHaveTextContent("0123…cdef");
+	});
+
+	it("says in the first step, before the trip to Spotify, that creating an app needs Premium and what to do without it", () => {
+		renderSetup();
+		const [first] = screen.getAllByRole("listitem");
+		expect(first).toHaveTextContent("Create a free Spotify app");
+		expect(first).toHaveTextContent(/needs Spotify Premium; if yours doesn't have it, someone with Premium can create the app and add you in step 3/);
+	});
+});

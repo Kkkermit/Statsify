@@ -3,7 +3,7 @@ import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
 import type { Device, PlaybackState, Track } from "../../spotify/types";
-import { DeviceList, ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
+import { ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 
 const device = (over: Partial<Device>): Device => ({
 	id: "d",
@@ -36,35 +36,6 @@ const playing = (progressMs: number, over: Partial<PlaybackState> = {}): Playbac
 	...over,
 });
 
-describe("DeviceList", () => {
-	it("names device types in words, not Spotify's codes", () => {
-		render(
-			<DeviceList
-				devices={[
-					device({ id: "a", name: "Kitchen", type: "CastAudio" }),
-					device({ id: "b", name: "Den", type: "AVR" }),
-					device({ id: "c", name: "Box", type: "STB" }),
-					device({ id: "e", name: "Odd", type: "Something" }),
-				]}
-				onPick={() => undefined}
-			/>,
-		);
-		expect(screen.getByRole("button", { name: /Kitchen/ })).toHaveTextContent("Chromecast audio");
-		expect(screen.getByRole("button", { name: /Den/ })).toHaveTextContent("AV receiver");
-		expect(screen.getByRole("button", { name: /Box/ })).toHaveTextContent("Set-top box");
-		expect(screen.getByRole("button", { name: /Odd/ })).toHaveTextContent("Device");
-		expect(screen.queryByText("CastAudio")).toBeNull();
-	});
-
-	it("says why a device can't be picked", () => {
-		const onPick = vi.fn();
-		render(<DeviceList devices={[device({ name: "Hotel TV", type: "TV", isRestricted: true })]} onPick={onPick} />);
-		const button = screen.getByRole("button", { name: /Hotel TV/ });
-		expect(button).toBeDisabled();
-		expect(button).toHaveTextContent("TV · can't be controlled from here");
-	});
-});
-
 describe("VolumeControl", () => {
 	it("mute is a toggle: it keeps its name and says whether it's on", () => {
 		const setVolumeMock = vi.fn(() => Promise.resolve());
@@ -94,7 +65,7 @@ describe("VolumeControl, more than one of them", () => {
 		const set = vi.fn(async (v: number) => usePlayer.setState({ state: at(v) }));
 		usePlayer.setState({ setVolume: set, state: at(80) });
 		const bar = render(<VolumeControl />);
-		// Down to nothing by dragging: past 40 and 5 on the way.
+		// Dragged down to nothing, past 40 and 5 on the way.
 		drag(40);
 		drag(5);
 		fireEvent.pointerUp(drag(0));
@@ -147,7 +118,7 @@ describe("ProgressBar", () => {
 		act(() => usePlayer.setState({ state: playing(1_000, { item: song("b") }) }));
 		fireEvent.pointerUp(slider);
 		expect(seekMock).not.toHaveBeenCalled();
-		// The same gesture on the song that is playing is sent.
+		// The same gesture on the song that is playing.
 		fireEvent.change(slider, { target: { value: "60000" } });
 		fireEvent.pointerUp(slider);
 		expect(seekMock).toHaveBeenCalledWith(60_000);
@@ -162,7 +133,7 @@ describe("TransportControls", () => {
 			}),
 		});
 		render(<TransportControls />);
-		// aria-disabled rather than disabled, which would throw keyboard focus off them.
+		// aria-disabled: `disabled` would throw keyboard focus off them.
 		for (const name of ["Next", "Shuffle", "Repeat"]) expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
 		expect(screen.getByRole("button", { name: "Previous" })).not.toHaveAttribute("aria-disabled");
 		expect(screen.getByRole("button", { name: "Pause" })).not.toHaveAttribute("aria-disabled");

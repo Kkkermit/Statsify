@@ -11,11 +11,11 @@ interface ImportPromptProps {
 	children: ReactNode;
 }
 
-/** A card that explains what an imported history adds, with a link to the import page. */
+/** What an imported history adds here, with a link to the import page. */
 export function ImportPrompt({ icon, buttonIcon, className, onDecline, children }: ImportPromptProps) {
 	return (
 		<div className={cn("card @container p-5", className)}>
-			{/* By the card's own width: in a half-width widget the words get a line each beside the button. */}
+			{/* By the card's own width, which in a half-width widget is far less than the window's. */}
 			<div className="flex flex-col items-start gap-4 @lg:flex-row @lg:items-center">
 				<span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text [&_svg]:size-5">
 					{icon}

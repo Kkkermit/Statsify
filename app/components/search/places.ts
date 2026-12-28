@@ -24,7 +24,6 @@ const WORDS: Record<string, string> = {
 };
 const page = (to: string) => NAV.find((n) => n.to === to)!;
 
-/** The pages, the lists inside them with an address of their own, then every setting. */
 function places(): Place[] {
 	const top = page("/top");
 	const insights = page("/insights");
@@ -45,7 +44,7 @@ const wordsOf = (text: string) => foldText(text).split(/[^\p{L}\p{N}]+/u).filter
 /** Shorter ones begin the names of half the app. */
 const MIN_LENGTH = 3;
 
-/** The app's own pages and settings for what was typed: every word begins one of theirs, those in the name itself first. */
+/** Pages and settings that every word typed begins a word of, those matched by name first. */
 export function findPlaces(query: string, limit = 6): Place[] {
 	const typed = wordsOf(query);
 	if (query.trim().length < MIN_LENGTH || !typed.length) return [];

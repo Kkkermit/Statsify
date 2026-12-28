@@ -4,7 +4,6 @@ import { cn } from "../../lib/cn";
 import { accentColor, accentTokens } from "../../settings/accent";
 import { THEMES, useSettings, type ThemeId } from "../../settings/store";
 
-/** The themes as preview cards; each preview bar shows your accent as it looks on that theme. */
 export function ThemePicker() {
 	const theme = useSettings((s) => s.theme);
 	const accent = useSettings((s) => s.accent);
@@ -13,7 +12,6 @@ export function ThemePicker() {
 	const groupRef = useRef<HTMLDivElement>(null);
 	const accentOn = (id: ThemeId) => accentTokens(accentColor(accent, custom), id === "system" ? "midnight" : id)["--accent"];
 
-	// One tab stop; arrow keys move between themes (and pick them), like any radio group.
 	const onKeyDown = (e: KeyboardEvent) => {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
 		if (step === undefined) return;

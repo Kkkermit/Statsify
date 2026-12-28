@@ -3,7 +3,6 @@ import { useCallback, useEffect, useId, useRef, type ComponentProps, type Keyboa
 import { cn } from "../../lib/cn";
 import { useScrollMore } from "../../lib/hooks";
 
-/** A dropdown in the app's style: its own chevron with room to breathe, themed option list. */
 export function Select<T extends string>({
 	label,
 	value,
@@ -44,11 +43,11 @@ interface SegmentOption<T extends string> {
 	value: T;
 	label: ReactNode;
 	ariaLabel?: string;
-	/** A keyboard shortcut that picks this option (`aria-keyshortcuts`); its tooltip shows the key. */
+	/** A key that picks this option, as `aria-keyshortcuts` writes it; the tooltip shows it. */
 	shortcut?: string;
 }
 
-/** Single-choice control (radio group semantics, arrow-key navigation). */
+/** One choice of several: a radio group with arrow keys. */
 export function Segmented<T extends string>({
 	value,
 	onChange,
@@ -64,7 +63,7 @@ export function Segmented<T extends string>({
 }) {
 	const refs = useRef<(HTMLButtonElement | null)[]>([]);
 	const boxRef = useRef<HTMLDivElement>(null);
-	// Options can arrive after the choice they push out of view.
+	// Options can arrive later, pushing the choice out of view.
 	useScrollMore(boxRef, `${value} ${options.length}`);
 	const onKey = (e: KeyboardEvent, i: number) => {
 		const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -94,7 +93,7 @@ export function Segmented<T extends string>({
 						aria-checked={selected}
 						aria-label={opt.ariaLabel}
 						aria-keyshortcuts={opt.shortcut}
-						// The tip exists only to show the key: the visible label already names the option.
+						// Only to show the key: the visible label already names the option.
 						data-tip={opt.shortcut ? (opt.ariaLabel ?? (typeof opt.label === "string" ? opt.label : undefined)) : undefined}
 						tabIndex={selected ? 0 : -1}
 						onClick={() => onChange(opt.value)}
@@ -113,7 +112,7 @@ export function Segmented<T extends string>({
 	);
 }
 
-/** The switch alone, for a row that names it itself; `Switch` is one with its label and description. */
+/** The switch alone, for a row that names it itself. */
 export function Toggle({
 	checked,
 	onChange,
@@ -215,13 +214,11 @@ export function Slider({
 	showThumb?: boolean;
 }) {
 	const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
-	// The nearest step, which is all a range input can hold. Told a value in between (a song's time,
-	// 72,003 ms), React finds another in the box at the browser's next "change" event and calls it the
-	// user's: letting go of the seek bar would start a second drag that nothing ends, the time would
-	// stand still, and the next click anywhere would send the song back there.
+	// The nearest step, all a range input can hold. Given a value in between, React takes the difference it
+	// finds at the browser's next "change" for the user's, and the seek bar would start a drag that never ends.
 	const held = min + Math.max(0, Math.min(Math.round((value - min) / step), Math.floor((max - min) / step))) * step;
 	const ref = useRef<HTMLInputElement>(null);
-	// Changed since the last commit (each change is committed once), and a value key held down.
+	// Changed since the last commit, and a value key held down.
 	const moved = useRef(false);
 	const keyHeld = useRef(false);
 	const commitRef = useRef(onCommit);
@@ -233,9 +230,9 @@ export function Slider({
 		moved.current = false;
 		commitRef.current?.(Number(ref.current.value));
 	}, []);
-	// The browser's own "change" ends a gesture however it was made: a drag let go anywhere (outside
-	// the slider no pointerup arrives) or a screen reader setting the value (no pointer or key events
-	// at all). It also fires on every repeat of a held key, so then it waits for the key to come up.
+	// The browser's "change" ends every gesture: a drag let go outside the slider sends no pointerup, a screen
+	// reader sends no pointer or key events at all. It also fires on each repeat of a held key, so then the
+	// commit waits for the key to come up.
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
@@ -249,7 +246,7 @@ export function Slider({
 		<input
 			ref={ref}
 			type="range"
-			// A block of its own: inline, it would sit on a line of text with room below for descenders.
+			// Inline, it would sit on a line of text with room below for descenders.
 			className={cn("range block w-full", className)}
 			style={{ ["--fill" as string]: `${pct}%` }}
 			min={min}

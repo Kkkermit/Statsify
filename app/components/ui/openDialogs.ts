@@ -1,8 +1,6 @@
 /**
- * Which of the app's dialogs (ui/Dialog.tsx) are open. A modal dialog sits in the browser's top
- * layer, above anything else on the page whatever its z-index, and makes the rest of the page
- * inert (hidden from screen readers too): app-wide layers such as toasts render into the dialog
- * on top meanwhile, or nobody would see or hear them.
+ * Which of the app's dialogs are open. A modal dialog sits in the browser's top layer, above any z-index, and
+ * makes the rest of the page inert, so app-wide layers such as toasts draw inside the one on top.
  */
 import { useSyncExternalStore } from "react";
 
@@ -15,16 +13,15 @@ function set(next: readonly HTMLDialogElement[]) {
 	listeners.forEach((listener) => listener());
 }
 
-/** Note a dialog as open; the returned function notes it closed (or gone). */
+/** Returns the function that notes it closed. */
 export function dialogOpened(dialog: HTMLDialogElement): () => void {
 	set([...open.filter((d) => d !== dialog), dialog]);
 	return () => set(open.filter((d) => d !== dialog));
 }
 
 /**
- * The dialog on top, while one is open. A dialog closed with Esc leaves the top layer at once but
- * is only reported closed a moment later, so one the browser has already closed doesn't count: a
- * layer drawn into it in that moment (a right-click menu) would be hidden with it.
+ * The dialog on top. One closed with Esc is reported closed only a moment later, so those the browser has
+ * already closed don't count: a layer drawn into one would vanish with it.
  */
 export function topDialog(): HTMLDialogElement | null {
 	return open.findLast((d) => d.open) ?? null;

@@ -4,7 +4,7 @@ import { arrangeNav } from "../layout/nav";
 import { Section } from "../ui/Layout";
 import type { WidgetProps } from "./registry";
 
-/** Every page of the sidebar but the Overview, in the sidebar's order (pages hidden from it left out), as big targets. */
+/** The sidebar's pages, in its order and without the hidden ones, as big targets. */
 export function QuickLinksWidget({ widget }: WidgetProps) {
 	const { order, hidden } = useNavPrefs();
 	const links = arrangeNav(order, hidden).filter((n) => n.to !== "/");

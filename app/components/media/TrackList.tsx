@@ -6,16 +6,13 @@ import type { VirtualRowsProps } from "./VirtualRows";
 import { TrackRow, type Density, type TrackRowProps } from "./TrackRow";
 
 const VIRTUALIZE_AFTER = 80;
-/** Rows shown plainly while the virtualiser's code loads: more than a tall window holds. */
+/** Shown while the virtualiser's code loads: more than a tall window holds. */
 const FIRST_ROWS = 24;
 
-/** Whether the virtualiser has arrived, so a list can render with it without waiting. */
+/** The virtualiser is here, so a list can render with it without waiting. */
 let virtualReady = false;
 
-/**
- * Loaded with the first long list: most lists (the Overview's, Top's) never need it. If its code
- * can't be fetched, every row renders plainly, slower for a huge list but complete.
- */
+/** Most lists never need it. If its code can't be fetched, every row renders: slower for a huge list, but complete. */
 const VirtualRows = lazy(() =>
 	import("./VirtualRows").then(
 		(module) => {
@@ -39,21 +36,18 @@ interface TrackListProps {
 	movement?: (track: Track) => number | null | undefined;
 	popularity?: boolean;
 	numbering?: (index: number) => number;
-	/** Mark the row of the song playing (false for the queue, where a song can come round again). */
+	/** Not in the queue, where a song can come round again. */
 	markPlaying?: boolean;
-	/** A tap anywhere on a row plays it (Up next). */
+	/** A tap anywhere on a row plays it. */
 	tapToPlay?: boolean;
-	/** How many songs Spotify says the list holds, which can be more than have arrived so far. */
+	/** Songs in the list as Spotify counts them: more than `tracks` while it's still arriving. */
 	total?: number | null;
-	/** Rows and columns from a page's View options (`useSongListOptions`, which the page reads: not start-up code). */
+	/** Read from View options by the page, so the code for that stays out of start-up. */
 	density?: Density;
 	showDuration?: boolean;
 }
 
-/**
- * A track list on its way: rows of the same height and columns as TrackRow (number, artwork,
- * title and artist, album, length), so nothing moves when the songs arrive.
- */
+/** TrackRow's own height and columns, so nothing moves when the songs arrive. */
 export function TrackListSkeleton({ rows = 8, showAlbum = true, density }: { rows?: number; showAlbum?: boolean; density?: Density }) {
 	return (
 		<div role="status" aria-label="Loading songs" className="@container">
@@ -85,15 +79,11 @@ export function TrackListSkeleton({ rows = 8, showAlbum = true, density }: { row
 	);
 }
 
-/**
- * Track table. Long lists are virtualised against the main scroll pane so a 10,000-track
- * playlist renders ~20 rows at a time.
- */
+/** Long lists are virtualised: a 10,000-song playlist renders about 20 rows at a time. */
 export function TrackList(props: TrackListProps) {
 	const { tracks, label } = props;
-	// A list that will be long is virtual from its first rows, so a row in focus or with its menu open
-	// stays put as the rest arrive; but only with the virtualiser already here, as swapping its
-	// stand-in rows for it would lose them just the same.
+	// A list that will be long is virtual from its first rows, so the row in focus or with its menu open stays put
+	// as the rest arrive. Only with the virtualiser already here: swapping its stand-ins would lose that row too.
 	const [early] = useState(() => virtualReady);
 	const virtual = tracks.length > VIRTUALIZE_AFTER || (early && (props.total ?? 0) > VIRTUALIZE_AFTER);
 	return (
@@ -130,8 +120,8 @@ function rowProps(props: TrackListProps, track: Track, index: number): TrackRowP
 function PlainRows(props: TrackListProps) {
 	return (
 		<>
-			{/* Keyed by position, like the virtual rows: when a song leaves the list (unliked from its
-			    menu), the row in focus stays and shows the next song, instead of focus being lost. */}
+			{/* Keyed by position, as the virtual rows are: when a song leaves the list, the row in focus stays and
+			    shows the next one, rather than focus being lost. */}
 			{props.tracks.map((track, index) => (
 				<TrackRow key={index} {...rowProps(props, track, index)} />
 			))}

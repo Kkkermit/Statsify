@@ -12,7 +12,6 @@ import type { WidgetProps } from "./registry";
 
 const DAY = 86_400_000;
 
-/** Sub-line for a stat tile backed by a query: loading, failed, or the given text. */
 function tileStatus(query: { isPending: boolean; isError: boolean }, ready: string | undefined): string | undefined {
 	if (query.isError) return "Couldn't load right now";
 	if (query.isPending) return "Loading…";
@@ -21,16 +20,13 @@ function tileStatus(query: { isPending: boolean; isError: boolean }, ready: stri
 
 const delta = (a: number, b: number) => (b > 0 ? { value: (a - b) / b, label: "vs previous 30 days" } : null);
 
-/**
- * Four figures: the last 30 days from the listening history, or, without one, what Spotify shares
- * (recently played, top artists and playlists).
- */
+/** The last 30 days from the listening history, or without one what Spotify shares. */
 export function KeyStatsWidget({ day }: WidgetProps) {
 	const dataset = useHistory((s) => s.dataset);
 	const artists = useTopArtists("short_term");
 	const recent = useRecentlyPlayed();
 	const playlists = useMyPlaylists();
-	// Worked out again each day (the Overview can stay open for days in the tray) and on new plays.
+	// Worked out again each day, as the Overview can stay open for days in the tray.
 	const history = useMemo(() => {
 		if (!dataset || !dataset.ts.length) return null;
 		const cur = summary(dataset, { from: day - 30 * DAY }, day);
@@ -43,8 +39,8 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 	const topGenre = useMemo(() => (artists.data ? genreBreakdown(artists.data)[0] : undefined), [artists.data]);
 
 	return (
-		// By the page's room, not the window's: a larger interface size scales the content, and four tiles
-		// across would cut an artist's name to a few letters.
+		// By the page's room: a larger interface size scales the content, and an artist's name needs more than a
+		// quarter of a narrow window.
 		<section aria-label="Key stats" className="@container">
 			<div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @4xl:grid-cols-4">
 				{history ? (

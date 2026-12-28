@@ -41,7 +41,7 @@ class WidgetBoundary extends Component<
 							size="sm"
 							onClick={() => {
 								setOverviewWidgets(useLayout.getState().overview.filter((w) => w.id !== widget.id));
-								// The button goes with the widget: focus goes to the page's heading rather than being lost.
+								// The button goes with the widget, and would take focus with it.
 								document.querySelector<HTMLElement>("[data-page-heading]")?.focus();
 								announce(`Removed ${title}. Customise adds it again.`);
 							}}
@@ -55,7 +55,7 @@ class WidgetBoundary extends Component<
 	}
 }
 
-/** One widget, whose failure stays its own. Memoised: the page's clock moves every minute, and a widget needn't be drawn again for that. */
+/** A widget that fails leaves the others alone. Memoised, as the page's clock moves every minute. */
 export const Widget = memo(function Widget({ widget, day }: Omit<WidgetProps, "options">) {
 	return (
 		<WidgetBoundary widget={widget}>

@@ -48,14 +48,14 @@ describe("<ContextMenu />", () => {
 		);
 		const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
 		fireEvent.contextMenu(screen.getByText("Play / pause"), { clientX: 40, clientY: 40 });
-		// A modal dialog makes the rest of the page inert: the menu has to be in the dialog.
+		// The rest of the page is inert under a modal dialog.
 		expect(dialog).toContainElement(screen.getByRole("menu", { name: "Menu" }));
 		expect(screen.getByRole("menu", { name: "Menu" })).toContainElement(document.activeElement as HTMLElement);
 	});
 
 	it("stays open for a scroll that happened before it opened, and closes on a later one", async () => {
 		setup();
-		// Scroll events come with the next frame: this one is from scrolling done before the right-click.
+		// Scroll events come with the next frame: this one is from before the right-click.
 		fireEvent.scroll(document);
 		expect(screen.getByRole("menu", { name: "Menu" })).toBeInTheDocument();
 		await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));

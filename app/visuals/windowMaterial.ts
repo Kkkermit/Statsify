@@ -1,112 +1,64 @@
 /**
- * The material Windows draws behind the see-through desktop window (Settings → Window material:
- * Clear, Acrylic or Mica), and whether the page lets it show.
+ * The material Windows draws behind the see-through window (Clear, Acrylic or Mica).
  *
- * Why it works this way (Windows 11, WebView2, Tauri 2 with window-vibrancy):
- * - Mica and Acrylic are DWM system backdrops. Windows draws them only while the window's frame
- *   is drawn active and a flat, dark colour otherwise. The desktop shell keeps the frame drawn
- *   active while a material is on (src-tauri/src/window_material.rs), so a material looks the same
- *   whether the window has focus or not, and nothing here switches material on focus.
- * - There is no "blur" stand-in for an inactive window. Plain blur-behind is an undocumented
- *   accent that lags and flickers between clear and frosted while windows move on Windows 11 22H2
- *   and later, and Tauri's `set_effects` doesn't remove one effect before applying another, so it
- *   ends up stacked under Acrylic: dark, flickering glass.
- * - Full screen (F11, the full-screen player) is solid: a see-through window that covers a whole
- *   monitor has no frame for DWM to draw a backdrop in, and isn't drawn steadily. The material
- *   stays set behind the solid page, so entering and leaving full screen changes nothing on the
- *   window itself; it is re-asserted once the window has settled back.
- * - Windows may redraw a window's frame or backdrop when it moves to another monitor, changes
- *   scale, leaves full screen or comes back from minimised. The controller never trusts its own
- *   record blindly: once such a burst settles, it asks the shell to make sure the material is
- *   still drawn (a no-op on screen when it is).
+ * - Windows draws Mica and Acrylic flat and dark behind an inactive frame. The shell keeps the frame drawn
+ *   active (src-tauri/src/window_material.rs), so nothing here follows focus. There is no plain blur for an
+ *   inactive window: that accent is undocumented, and flickers while windows move.
+ * - Full screen is solid (useSeeThrough), with the material left set behind the page.
+ * - Windows may drop the backdrop when the window changes monitor or scale, or is restored, so the
+ *   controller re-asserts it once the window has settled.
  */
 import { useEffect, useRef } from "react";
 import { IS_DESKTOP, desktopMaterialWindow, windowMaterialsAvailable, type DesktopEffect } from "../lib/platform";
 
 export interface MaterialSettings {
-	/** The chosen material (`desktopEffect` in settings). */
 	material: DesktopEffect;
-	/** The see-through setting. */
 	transparency: boolean;
-	/** Performance mode: no material. */
 	performance: boolean;
 }
 
-export interface WindowState {
-	/** F11 or the full-screen player. While minimised: what the window comes back as. */
-	fullscreen: boolean;
-	maximized: boolean;
-	minimized: boolean;
-	/** The active window (another app or another monitor has focus when false). */
-	focused: boolean;
-}
-
-export interface MaterialDecision {
-	/** What Windows draws behind the window. */
-	effect: DesktopEffect;
-	/** Whether the page is see-through, letting the material (or the desktop) show. */
-	seeThrough: boolean;
-}
-
-/** The page is see-through when the setting is on, except while the desktop window is full screen. */
-export function pageSeeThrough(transparency: boolean, fullscreen: boolean): boolean {
-	return transparency && !fullscreen;
-}
-
-/**
- * The window's material and the page's see-through for the settings and the window's state.
- * Focus, maximising and minimising never change it: a material that changes with them flickers.
- * Full screen makes the page solid and keeps the material set behind it.
- */
-export function decideMaterial(settings: MaterialSettings, state: WindowState): MaterialDecision {
-	return {
-		effect: settings.transparency && !settings.performance ? settings.material : "none",
-		seeThrough: pageSeeThrough(settings.transparency, state.fullscreen),
-	};
+/** Follows only the settings: a material that changed with focus or the window's state would flicker. */
+export function materialFor({ material, transparency, performance }: MaterialSettings): DesktopEffect {
+	return transparency && !performance ? material : "none";
 }
 
 /** The parts of the desktop window the controller drives (a fake in tests). */
 export interface MaterialWindow {
-	/** Draw `effect` behind the window; with `reassert`, make sure the one set is still drawn. */
+	/** With `reassert`, only makes sure the material already set is still drawn. */
 	setMaterial(effect: DesktopEffect, reassert: boolean): Promise<void>;
-	readState(): Promise<Omit<WindowState, "focused">>;
+	readState(): Promise<{ minimized: boolean }>;
 	listen(handlers: MaterialWindowEvents): Promise<() => void>;
 }
 
 export interface MaterialWindowEvents {
 	focus(focused: boolean): void;
-	/** The window moved, was resized (maximise, full screen, minimise, restore) or changed scale. */
+	/** Maximising, full screen, minimising and restoring are resizes too. */
 	changed(kind: "move" | "resize" | "scale"): void;
 }
 
 /** A move or resize sends events every frame: act once they have stopped for this long. */
 export const SETTLE_MS = 250;
-/** Focus can flip several times in a row (a click through another window): act once it rests. */
+/** Focus can flip several times in a row (a click through another window). */
 export const FOCUS_SETTLE_MS = 150;
 
-export interface MaterialController {
+interface MaterialController {
 	start(): void;
 	update(settings: MaterialSettings): void;
 	dispose(): void;
 }
 
 /**
- * Applies the material to the window, one request at a time:
- * - a change of material is sent at once, unless the window is moving or resizing, minimised, or
- *   another change follows in the same tick; then once that's over, only the last one;
- * - after a move, resize, scale change or regained focus has settled, the material is
- *   re-asserted once (the shell checks what Windows draws and fixes it only if it differs);
- * - nothing is sent while minimised; restoring settles like any resize and re-asserts.
+ * One request at a time: a change goes out at once, or when a move or resize is over; once a move, resize,
+ * scale change or regained focus has settled, the material is re-asserted; minimised, nothing is sent.
  */
 export function createMaterialController(win: MaterialWindow): MaterialController {
 	let settings: MaterialSettings | null = null;
-	let state: WindowState = { fullscreen: false, maximized: false, minimized: false, focused: true };
-	/** What the last request set; null while unknown (nothing sent yet, or the last one failed). */
+	let minimized = false;
+	/** What the last request set; null when that isn't known. */
 	let applied: DesktopEffect | null = null;
 	let reassertDue = false;
-	/** Waiting for the window to settle (or reading its state): hold changes until then. */
+	/** Waiting for the window to settle, or reading its state: changes are held until then. */
 	let busy = false;
-	/** Within that, the window is moving, resizing or changing scale. */
 	let moving = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let flushQueued = false;
@@ -119,14 +71,14 @@ export function createMaterialController(win: MaterialWindow): MaterialControlle
 		requests = requests
 			.then(() => win.setMaterial(effect, reassert))
 			.catch(() => {
-				// Unknown again, so the next chance sends it afresh.
+				// Not known, so the next chance sends it afresh.
 				if (applied === effect) applied = null;
 			});
 	};
 
 	const flush = () => {
-		if (disposed || !settings || busy || state.minimized) return;
-		const { effect } = decideMaterial(settings, state);
+		if (disposed || !settings || busy || minimized) return;
+		const effect = materialFor(settings);
 		if (effect !== applied) {
 			reassertDue = false;
 			send(effect, false);
@@ -140,12 +92,11 @@ export function createMaterialController(win: MaterialWindow): MaterialControlle
 	const settle = async () => {
 		timer = undefined;
 		try {
-			const read = await win.readState();
-			state = { ...state, ...read };
+			minimized = (await win.readState()).minimized;
 		} catch {
 			/* keep the last known state */
 		}
-		// More events came while reading: the burst goes on, and its own settle will flush.
+		// More events came while reading: their own settle will flush.
 		if (disposed || timer !== undefined) return;
 		busy = false;
 		moving = false;
@@ -160,10 +111,8 @@ export function createMaterialController(win: MaterialWindow): MaterialControlle
 
 	const events: MaterialWindowEvents = {
 		focus(focused) {
-			state = { ...state, focused };
 			if (!focused || disposed) return;
 			reassertDue = true;
-			// Within a move or resize, wait for it to end; otherwise only for focus to rest.
 			wait(moving ? SETTLE_MS : FOCUS_SETTLE_MS);
 		},
 		changed() {
@@ -183,7 +132,7 @@ export function createMaterialController(win: MaterialWindow): MaterialControlle
 					else unlisten = off;
 				})
 				.catch(() => undefined);
-			// Read the state the window starts in (it can start maximised, or minimised) first.
+			// The window can start minimised.
 			busy = true;
 			void settle();
 		},
@@ -206,7 +155,6 @@ export function createMaterialController(win: MaterialWindow): MaterialControlle
 	};
 }
 
-/** Desktop (Windows): keep the window's material in step with the settings and the window. */
 export function useWindowMaterial(settings: MaterialSettings): void {
 	const controller = useRef<MaterialController | null>(null);
 
@@ -221,7 +169,7 @@ export function useWindowMaterial(settings: MaterialSettings): void {
 		};
 	}, []);
 
-	// Runs after the effect above whenever that one runs, so a new controller gets the settings.
+	// After the effect above, so that a new controller gets the settings.
 	const { material, transparency, performance } = settings;
 	useEffect(() => {
 		controller.current?.update({ material, transparency, performance });

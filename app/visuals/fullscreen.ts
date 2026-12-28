@@ -1,20 +1,10 @@
-/**
- * Full screen: the window itself (F11 in the desktop app, ⌃⌘F on a Mac, the Fullscreen API in a
- * browser), and the immersive player views (album cover, lyrics, or both side by side) that cover
- * the whole app.
- */
+/** Full screen: the window itself, and the immersive player (cover, lyrics or both) that covers the whole app. */
 import { useEffect } from "react";
 import { create } from "zustand";
 import { IS_DESKTOP, IS_MAC } from "../lib/env";
 import { appStorage } from "../lib/storage";
-import { pageSeeThrough } from "./windowMaterial";
 
-/**
- * The desktop app's key for a full-screen window, as `aria-keyshortcuts` writes it. On a Mac, F11
- * shows the desktop, and ⌃⌘F is the system's own: the app menu's Toggle Full Screen answers it
- * (the page lets it through) and the window ends up just as it does from F11 here, through the
- * resize that useWindowFullscreenSync follows.
- */
+/** As `aria-keyshortcuts` writes it. On a Mac F11 shows the desktop, and the app menu answers ⌃⌘F. */
 export const WINDOW_FULLSCREEN_KEYS = IS_MAC ? "Control+Meta+F" : "F11";
 
 export type ImmersiveView = "cover" | "lyrics" | "both";
@@ -24,7 +14,7 @@ const VIEW_KEY = "ss.fullscreenView";
 
 const isImmersiveView = (v: string | null): v is ImmersiveView => v !== null && IMMERSIVE_VIEWS.includes(v);
 
-/** The view chosen last time, so F opens the one you like. */
+/** The view chosen last time. */
 export function rememberedView(): ImmersiveView {
 	const v = appStorage.getItem(VIEW_KEY);
 	return isImmersiveView(v) ? v : "cover";
@@ -35,13 +25,12 @@ function rememberView(view: ImmersiveView): void {
 }
 
 interface FullscreenState {
-	/** The window (or browser page) fills the screen. */
 	windowFullscreen: boolean;
-	/** The immersive player is open, showing this view. */
+	/** The immersive player's view, or null while it's closed. */
 	view: ImmersiveView | null;
 	/** Opening the immersive view made the window full screen, so closing it should undo that. */
 	enteredForView: boolean;
-	/** Desktop: the window was asked to go full screen and isn't yet; the page is solid already. */
+	/** The window was asked to go full screen and isn't yet; the page is solid already. */
 	enteringFullscreen: boolean;
 }
 
@@ -64,24 +53,19 @@ async function readWindowFullscreen(): Promise<boolean> {
 }
 
 /**
- * Changes to the window's full screen, one at a time, and where the latest one asked to take it.
- * Going full screen takes a moment, and someone pressing F quickly asks again before it's done:
- * deciding from the state the window was in would leave the player open in a normal window, or
- * the window full screen with the player closed.
+ * Changes run one at a time, and a new one goes by where the last asked to take the window (`heading`):
+ * going by where it is now, pressing F twice quickly would leave the player open in a normal window.
  */
 let transitions: Promise<unknown> = Promise.resolve();
 let queued = 0;
 let heading = false;
 
-/** Whether the window is, or is about to be, full screen. */
+/** Whether the window is full screen, or about to be. */
 function fullscreenSoon(): boolean {
 	return queued > 0 ? heading : useFullscreen.getState().windowFullscreen;
 }
 
-/**
- * Resolves once the page has painted what was just rendered: after the next two animation frames,
- * or 100 ms if frames don't come (a hidden window).
- */
+/** Resolves two animation frames from now (what was just rendered is painted), or after 100 ms: hidden windows get no frames. */
 function painted(): Promise<void> {
 	return new Promise((resolve) => {
 		const fallback = window.setTimeout(resolve, 100);
@@ -95,12 +79,11 @@ function painted(): Promise<void> {
 }
 
 async function applyWindowFullscreen(on: boolean): Promise<boolean> {
-	// Asked again since (pressed twice quickly, say): only the latest request is carried out.
+	// A later request has replaced this one.
 	if (on === heading) {
 		try {
 			if (IS_DESKTOP) {
-				// The page turns solid before the window grows rather than after it, so a see-through
-				// window never covers the screen, not even for a few frames (see useSeeThrough).
+				// Solid before the window grows: a see-through window must never cover the screen (useSeeThrough).
 				if (on && document.documentElement.dataset.transparent === "true") {
 					useFullscreen.setState({ enteringFullscreen: true });
 					await painted();
@@ -120,7 +103,7 @@ async function applyWindowFullscreen(on: boolean): Promise<boolean> {
 	return now;
 }
 
-/** Make the window full screen (or not). Resolves to whether it now is. */
+/** Resolves to whether the window ended up full screen. */
 export function setWindowFullscreen(on: boolean): Promise<boolean> {
 	heading = on;
 	queued++;
@@ -134,12 +117,10 @@ export function toggleWindowFullscreen(): Promise<boolean> {
 }
 
 /**
- * Desktop: take the window out of full screen and resolve once it is out for real, so that it can
- * be hidden. macOS reports a window out of full screen the moment it's asked (tao), while it is
- * still animating back to its place, and a window hidden before that leaves its full-screen Space
- * behind, empty. The way out ends with a resize that finds the window no longer full screen: done
- * once `quietMs` pass without another, or after `timeoutMs` whatever happened. Resolves at once if
- * the window isn't full screen.
+ * Resolves once the window is really out of full screen, so that it can be hidden. tao reports a Mac
+ * window out as soon as it's asked, while macOS still animates it, and a window hidden then leaves its
+ * full-screen Space behind, empty. The animation ends with a resize: done once `quietMs` pass without
+ * another, or after `timeoutMs`.
  */
 export async function leaveWindowFullscreen({ quietMs = 400, timeoutMs = 1500 } = {}): Promise<void> {
 	if (!IS_DESKTOP || !(await readWindowFullscreen())) return;
@@ -156,7 +137,7 @@ export async function leaveWindowFullscreen({ quietMs = 400, timeoutMs = 1500 } 
 			resolve();
 		};
 		const deadline = window.setTimeout(end, timeoutMs);
-		// Listening before asking, so the resize that ends it can't be missed.
+		// Listening before asking, so that resize can't be missed.
 		void win
 			.onResized(() => {
 				window.clearTimeout(quiet);
@@ -182,14 +163,9 @@ export async function leaveWindowFullscreen({ quietMs = 400, timeoutMs = 1500 } 
 
 let returnFocus: HTMLElement | null = null;
 
-/**
- * Open the immersive player, taking the window full screen for it. With no view, it opens the
- * one used last. Asking for the cover or the lyrics while "both" is the favourite opens both,
- * since that shows them anyway.
- */
+/** Without a view, opens the one used last. If that's "both", it also answers a request for the cover or the lyrics. */
 export async function openImmersive(view?: ImmersiveView): Promise<void> {
-	// Where focus goes back to on close. Taken now: once the player is open the app behind it is
-	// inert, and the browser moves focus off anything inert.
+	// Taken before the player opens: the app behind it turns inert, and the browser moves focus off anything inert.
 	if (!useFullscreen.getState().view && document.activeElement instanceof HTMLElement) returnFocus = document.activeElement;
 	const last = rememberedView();
 	const chosen = !view ? last : last === "both" ? "both" : view;
@@ -199,7 +175,7 @@ export async function openImmersive(view?: ImmersiveView): Promise<void> {
 	if (!wasFullscreen) await setWindowFullscreen(true);
 }
 
-/** The element that had focus before the player opened (once; it's forgotten after). */
+/** The element that had focus before the player opened, forgotten once taken. */
 export function takeReturnFocus(): HTMLElement | null {
 	const el = returnFocus;
 	returnFocus = null;
@@ -212,7 +188,7 @@ export function switchImmersive(view: ImmersiveView): void {
 	rememberView(view);
 }
 
-/** Close the immersive player, leaving full screen if it was entered for it. */
+/** Also leaves full screen, if the player entered it. */
 export async function closeImmersive(): Promise<void> {
 	const { view, enteredForView } = useFullscreen.getState();
 	if (!view) return;
@@ -220,11 +196,7 @@ export async function closeImmersive(): Promise<void> {
 	if (enteredForView) await setWindowFullscreen(false);
 }
 
-/**
- * Keep `windowFullscreen` true to the window: F11, Esc in a browser, OS gestures. A resize sends
- * a burst of events (several per frame while dragging an edge), so the window is asked once the
- * burst settles rather than once per event.
- */
+/** Follows F11, Esc in a browser and OS gestures, looking once a burst of resizes has settled. */
 export function useWindowFullscreenSync(): void {
 	useEffect(() => {
 		let disposed = false;
@@ -234,9 +206,8 @@ export function useWindowFullscreenSync(): void {
 			void readWindowFullscreen().then((on) => {
 				const { windowFullscreen, enteredForView } = useFullscreen.getState();
 				if (disposed || on === windowFullscreen) return;
-				// A browser takes Esc itself in full screen (Android its Back too) and the page never hears it:
-				// left without being asked here, a full screen the player opened takes the player with it, as
-				// Esc does everywhere else.
+				// In full screen a browser takes Esc itself (Android its Back too) and the page never hears it:
+				// leaving a full screen the player entered closes the player with it.
 				const byBrowser = !IS_DESKTOP && !on && heading && queued === 0 && enteredForView;
 				useFullscreen.setState({ windowFullscreen: on, ...(byBrowser ? { view: null, enteredForView: false } : {}) });
 			});
@@ -267,13 +238,10 @@ export function useWindowFullscreenSync(): void {
 }
 
 /**
- * Whether the desktop window is see-through right now. Never while it's full screen, or about to
- * be: Windows can't keep a see-through window that covers the whole screen steady (it flickers
- * between see-through and solid), it has no frame to draw Mica or Acrylic in, and there's nothing
- * behind it worth seeing. The material stays set behind the solid page (see windowMaterial.ts). The
- * browser version is unaffected.
+ * Never while the desktop window is full screen, or about to be: Windows can't keep a see-through window
+ * that covers the screen steady (it flickers), and it has no frame to draw Mica or Acrylic in.
  */
 export function useSeeThrough(transparency: boolean): boolean {
 	const fullscreen = useFullscreen((f) => f.windowFullscreen || f.enteringFullscreen);
-	return pageSeeThrough(transparency, IS_DESKTOP && fullscreen);
+	return transparency && !(IS_DESKTOP && fullscreen);
 }

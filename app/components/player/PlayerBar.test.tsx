@@ -85,7 +85,7 @@ describe("PlayerBar", () => {
 		usePlayer.setState({ state: null, error: new Error("Forbidden") });
 		renderBar();
 		expect(screen.queryByText(/Nothing playing/)).not.toBeInTheDocument();
-		// Laid out twice, for phones and for wider windows.
+		// Laid out twice: for phones and for wider windows.
 		expect(screen.getAllByText(/Couldn't check your player/)).toHaveLength(2);
 		act(() => usePlayer.setState({ error: null }));
 		expect(screen.getAllByText(/Nothing playing/)).toHaveLength(2);

@@ -39,8 +39,7 @@ function PlainLyrics({ lines, variant }: { lines: string[]; variant: "full" | "c
 				{lines.length > shown.length ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-[var(--card)] to-transparent" /> : null}
 			</div>
 		);
-	// Focusable, as the synced view is, so the keyboard can scroll it where a browser doesn't make
-	// a scrolling area focusable on its own (WebKit).
+	// Focusable for the keyboard to scroll it: WebKit doesn't make a scrolling area focusable by itself.
 	return (
 		<div className="lyrics relative h-full min-h-0">
 			<div tabIndex={0} role="region" aria-label="Lyrics" className="lyrics-scroller h-full overflow-y-auto px-4 sm:px-6 lg:px-10">
@@ -64,18 +63,17 @@ function Message({ icon, title, children, action, variant, alert }: { icon: Reac
 	);
 }
 
-/** Lyrics for a track, in every state: off, loading, error, missing, instrumental, plain, synced. */
+/** A track's lyrics in every state, off and missing included. */
 export function LyricsPanel({ track, state, variant, className }: { track: Track | null; state: LyricsState; variant: "full" | "card"; className?: string }) {
 	const { status, lyrics, error, retry } = state;
-	const turnOn = useSettings((s) => s.set);
+	const setSetting = useSettings((s) => s.set);
 	const seekTo = usePlayer((s) => s.seek);
-	// Where in the song the line is sung, as timed for it: lyrics nudged 1 s later start 1 s after
-	// the time written with them (see usePlaybackClock).
+	// A line of lyrics nudged 1 s later is sung 1 s after the time written with it.
 	const offset = useSettings((s) => s.lyricsOffsetMs) + useSongOffset().ms;
 	const onSeek = useCallback((ms: number) => void seekTo(Math.max(0, Math.round(ms - offset))), [seekTo, offset]);
 	const demo = useAuth((s) => s.status === "demo");
 	const full = variant === "full";
-	// Here already, so the full-screen player opened from a page with lyrics has them from its first frame.
+	// The full-screen player opened from here then has the lyrics from its first frame.
 	useEffect(() => void quietly(fullScreen.lyrics), []);
 
 	let body: ReactNode;
@@ -87,7 +85,7 @@ export function LyricsPanel({ track, state, variant, className }: { track: Track
 				icon={<MicVocal />}
 				title="Lyrics are turned off"
 				action={
-					<Button size={full ? "md" : "sm"} icon={<MicVocal aria-hidden className="size-4" />} onClick={() => turnOn("lyrics", true)}>
+					<Button size={full ? "md" : "sm"} icon={<MicVocal aria-hidden className="size-4" />} onClick={() => setSetting("lyrics", true)}>
 						Turn on lyrics
 					</Button>
 				}
@@ -155,7 +153,6 @@ export function LyricsPanel({ track, state, variant, className }: { track: Track
 	return <div className={className}>{body}</div>;
 }
 
-/** "Word-synced", "Synced" or "Not synced", for the lyrics header. */
 export function LyricsBadge({ state, className }: { state: LyricsState; className?: string }) {
 	const l = state.lyrics;
 	if (state.status !== "ready" || !l || (l.kind !== "synced" && l.kind !== "plain")) return null;
@@ -185,10 +182,7 @@ function LyricsCredit({ source }: { source: "lrclib" | "demo" }) {
 	);
 }
 
-/**
- * Nudge the playing song's lyric timing, when its lyrics run a little early or late. Saved for that
- * song only, on top of the default timing for all songs in Settings.
- */
+/** The playing song's own timing, on top of the default for all songs in Settings. */
 export function LyricsTiming() {
 	const { ms: offset, set } = useSongOffset();
 	const defaultMs = useSettings((s) => s.lyricsOffsetMs);

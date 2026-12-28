@@ -8,16 +8,16 @@ export type ColourPreset = (typeof ACCENT_PRESETS)[number];
 const SWATCH = "grid size-10 place-items-center rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
 const RAINBOW = "conic-gradient(from 90deg, #ff6b6b, #fcd34d, #7ed957, #34d399, #4dabf7, #a78bfa, #f472b6, #ff6b6b)";
 
-/** Your own colour: the system colour picker, a hue slider, and hex or RGB values. `label` names the group of fields. */
+/** The system's colour picker, a hue slider, and hex or RGB values. */
 function CustomColour({ value, onChange, label }: { value: string; onChange: (hex: string) => void; label: string }) {
 	const id = useId();
 	const rgb = hexToRgb(value);
 	const [h, s, l] = rgbToHsl(rgb);
-	// What's typed in the hex box while it's being edited (a half-typed colour isn't applied).
+	// A half-typed colour, not applied yet.
 	const [hexDraft, setHexDraft] = useState<string | null>(null);
 
 	const setHue = (hue: number) => {
-		// Greys have no hue to turn, so the slider starts them from a clear, mid-bright colour.
+		// Greys have no hue to turn: start from a clear, mid-bright colour.
 		const sat = s < 0.15 ? 0.75 : s;
 		const light = l < 0.25 || l > 0.85 ? 0.62 : l;
 		onChange(rgbToHex(hslToRgb([hue, sat, light])));
@@ -29,10 +29,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 		next[i] = Math.min(255, Math.max(0, n)) / 255;
 		onChange(rgbToHex(next));
 	};
-	// Text fields show focus with a strong border, like every other field in the app. (An outline
-	// after `focus:outline-none` would never show: that sets the outline style to none for it too.)
 	const field = "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm tabular-nums text-fg focus:border-fg focus:outline-none aria-invalid:border-danger";
-	// A character no colour code has, or too many: said at once rather than ignored on blur.
 	const hexInvalid = hexDraft !== null && !/^#?[0-9a-f]{0,6}$/i.test(hexDraft.trim());
 
 	return (
@@ -51,7 +48,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 					</div>
 					<input id={`${id}-hue`} type="range" min={0} max={359} step={1} value={Math.round(h)} onChange={(e) => setHue(Number(e.target.value))} className="hue-range w-full" aria-valuetext={`${Math.round(h)} degrees`} />
 				</div>
-				{/* Hex on a row of its own where four fields would cut "255" short (a 320 px phone). */}
+				{/* Hex has its own row where four fields side by side would cut "255" short (a 320 px phone). */}
 				<div className="grid max-w-sm grid-cols-3 items-end gap-2 @3xs:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
 					<label className="col-span-3 grid gap-1 text-xs font-medium text-muted @3xs:col-span-1">
 						Hex
@@ -87,10 +84,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 	);
 }
 
-/**
- * A colour to choose, with its name and description: presets in a row, then any colour of your own
- * (`custom`), whose fields open below. `chosen` is a preset's id, or "custom".
- */
+/** Presets, then a colour of your own (`custom`), whose fields open below. `chosen` is a preset's id, or "custom". */
 export function ColourPicker({
 	label,
 	customLabel,
@@ -118,7 +112,6 @@ export function ColourPicker({
 		{ id: "custom", label: "Custom colour", color: custom },
 	];
 
-	// Arrow keys move between colours (and pick them), like any radio group.
 	const onKeyDown = (e: KeyboardEvent) => {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
 		if (step === undefined) return;

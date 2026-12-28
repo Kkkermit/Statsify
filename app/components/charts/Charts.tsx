@@ -36,7 +36,6 @@ export function StatTile({
 				</p>
 				{icon ? <span aria-hidden className="text-accent-text [&_svg]:size-4">{icon}</span> : null}
 			</div>
-			{/* Two lines before an ellipsis: a top artist cut to "The Analog S…" says too little. */}
 			<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{leads ? <LeadText lead={leads.lead}>{leads.value}</LeadText> : value}</p>
 			{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
 				<p className="truncate text-sm text-muted">{sub}</p>
@@ -45,10 +44,9 @@ export function StatTile({
 	);
 }
 
-/** "▲ 12% vs …"; a change that rounds to 0 % gets no arrow, since it shows no rise or fall. */
+/** A change that rounds to 0 % gets no arrow. */
 function Delta({ value, label }: { value: number; label: string }) {
-	// Half a percent rounds away from zero either way: Math.round alone shows +0.5 % as a rise and
-	// −0.5 % as no change.
+	// Rounded away from zero either way: Math.round alone would show +0.5 % as a rise and −0.5 % as no change.
 	const pct = Math.sign(value) * Math.round(Math.abs(value * 100));
 	return (
 		<p className="text-sm text-muted">
@@ -60,7 +58,7 @@ function Delta({ value, label }: { value: number; label: string }) {
 	);
 }
 
-/** A stat tile on its way: StatTile's card, padding and line heights, so nothing moves when it fills in. */
+/** StatTile's card, padding and line heights, so nothing moves when it fills in. */
 export function StatTileSkeleton({ className }: { className?: string }) {
 	return (
 		<div aria-hidden className={cn("card flex min-w-0 flex-col gap-2 p-5", className)}>
@@ -75,20 +73,16 @@ interface BarItem {
 	key: string;
 	label: string;
 	sublabel?: string;
-	/** Left out, the row has no bar. */
+	/** Without one, the row has no bar. */
 	value?: number;
 	display: string;
 	href?: string;
-	/** Opens details (a button instead of a link). */
+	/** A button instead of a link. */
 	onSelect?: () => void;
 	leading?: ReactNode;
 }
 
-/**
- * Ranked horizontal bars in one hue, the value at the end of each row. Bars are measured against
- * the longest one (or `max`), so shares as small as 0.08 still read apart. `ranked={false}` drops
- * the position numbers for lists in another order (years, oldest last).
- */
+/** Bars are measured against the longest one, or `max`. `ranked={false}`: no position numbers. */
 export function BarList({ items, max, label, ranked = true }: { items: BarItem[]; max?: number; label: string; ranked?: boolean }) {
 	const top = max ?? (Math.max(0, ...items.map((i) => i.value ?? 0)) || 1);
 	return (
@@ -144,7 +138,6 @@ interface Point {
 
 const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 
-/** Tracks an element's width as it resizes (window, sidebar, container). */
 function useWidth(ref: RefObject<HTMLElement | null>, initial: number): number {
 	const [width, setWidth] = useState(initial);
 	useLayoutEffect(() => {
@@ -167,7 +160,7 @@ function linearScales(count: number, innerW: number, innerH: number, top: number
 	};
 }
 
-/** Top of the value axis: the last round tick at or above the highest point. */
+/** The last round tick at or above the highest point. */
 function axisTop(points: Point[]): number {
 	const ticks = niceTicks(Math.max(1, ...points.map((p) => p.v)));
 	return ticks[ticks.length - 1];
@@ -180,7 +173,7 @@ function areaPaths(points: Point[], innerW: number, innerH: number): { line: str
 	return { line, area: `${line}L${x(points.length - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z` };
 }
 
-/** One series over time, with a crosshair and tooltip that follow the pointer or the arrow keys. */
+/** One series over time; a crosshair and tooltip follow the pointer or the arrow keys. */
 export function AreaChart({
 	points,
 	formatX,
@@ -194,7 +187,7 @@ export function AreaChart({
 	formatX: (t: number) => string;
 	formatTick?: (t: number) => string;
 	formatValue: (v: number) => string;
-	/** The value axis's round steps, when a value in full would be too long there. */
+	/** Shorter, for the value axis. */
 	formatAxis?: (v: number) => string;
 	label: string;
 	height?: number;
@@ -208,7 +201,7 @@ export function AreaChart({
 	const innerW = Math.max(10, width - PAD.left - PAD.right);
 	const innerH = height - PAD.top - PAD.bottom;
 	const { x, y } = linearScales(points.length, innerW, innerH, ticks[ticks.length - 1]);
-	// Memoised so hovering (a re-render per pointer move) doesn't rebuild long paths.
+	// Hovering renders on every pointer move, and the paths can be long.
 	const { line, area } = useMemo(() => areaPaths(points, innerW, innerH), [points, innerW, innerH]);
 
 	const xTickCount = Math.max(2, Math.min(6, Math.floor(innerW / 110)));
@@ -229,7 +222,7 @@ export function AreaChart({
 			e.preventDefault();
 			setActive((a) => Math.max(0, Math.min(points.length - 1, (a ?? points.length - 1) + (e.key === "ArrowRight" ? 1 : -1))));
 		} else if (e.key === "Home" || e.key === "End") {
-			// Prevented too: the page would jump to its top or bottom, taking the chart out of sight.
+			// Prevented too: the page would jump to its top or bottom.
 			e.preventDefault();
 			setActive(e.key === "Home" ? 0 : points.length - 1);
 		}
@@ -239,8 +232,7 @@ export function AreaChart({
 	const peak = points.reduce((best, p) => (p.v > best.v ? p : best), points[0] ?? { t: 0, v: 0 });
 
 	return (
-		// The live region (ChartStatus) sits beside the image: an image's contents are hidden from
-		// screen readers, and what changes there is never read out.
+		// The live region sits beside the image, whose contents screen readers skip.
 		<div className="relative w-full">
 			<div
 				ref={ref}
@@ -248,7 +240,7 @@ export function AreaChart({
 				tabIndex={0}
 				role="img"
 				aria-label={`${label}. ${points.length} points. Peak ${formatValue(peak.v)} on ${formatX(peak.t)}. Latest ${last ? formatValue(last.v) : "none"}. Use left and right arrow keys to explore.`}
-				// A tap may bring no move at all.
+				// A tap may bring no move.
 				onPointerDown={(e) => onMove(e.clientX)}
 				onPointerMove={(e) => onMove(e.clientX)}
 				onPointerLeave={leaveUnlessTouch(() => setActive(null))}
@@ -310,10 +302,7 @@ export interface Column {
 	highlight?: boolean;
 }
 
-/**
- * Ordered categories as columns (hours, weekdays, decades, days of a period). Hover, or focus and
- * the arrow keys, show each one's value.
- */
+/** Ordered categories (hours, weekdays, days of a period). Hover or the arrow keys show each one's value. */
 export function ColumnChart({
 	columns,
 	label,
@@ -333,7 +322,7 @@ export function ColumnChart({
 	const max = Math.max(1, ...columns.map((c) => c.value));
 	const peak = columns.reduce((b, c, i) => (c.value > columns[b].value ? i : b), 0);
 	const plotH = height - 24;
-	// The data can change under a hovered column (fewer columns): show no tooltip then.
+	// The data can change under a hovered column.
 	const hovered = active !== null ? columns[active] : undefined;
 	const step = labelStep(
 		columns.map((c) => c.label),
@@ -361,7 +350,7 @@ export function ColumnChart({
 	};
 
 	return (
-		// As in AreaChart, the live region sits beside the image, not inside it.
+		// The live region sits beside the image, as in AreaChart.
 		<div className="relative" onPointerLeave={leaveUnlessTouch(() => setActive(null))} onPointerCancel={() => setActive(null)}>
 			<div
 				ref={ref}
@@ -389,8 +378,7 @@ export function ColumnChart({
 						</div>
 					))}
 				</div>
-				{/* One line of labels, each centred under its column but kept inside the chart: a label
-				    may be wider than its column, never wider than the gap to the next label. */}
+				{/* Each label is centred under its column but kept inside the chart. */}
 				<div aria-hidden className="relative mt-2 h-4 text-[11px] whitespace-nowrap text-subtle">
 					{columns.map((c, i) => {
 						if (i % step !== 0) return null;
@@ -444,7 +432,6 @@ export function Meter({ value, label, valueText }: { value: number; label: strin
 	);
 }
 
-/** Tall segmented bar for a whole split into a few parts (accent vs neutral). */
 export function SplitBar({ parts, label }: { parts: { label: string; value: number; tone: "accent" | "muted" }[]; label: string }) {
 	const total = parts.reduce((n, p) => n + p.value, 0) || 1;
 	const pct = wholePercents(parts.map((p) => p.value));

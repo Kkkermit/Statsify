@@ -68,7 +68,7 @@ export function ErrorState({
 }: {
 	error: unknown;
 	onRetry?: () => void;
-	/** The error is all the page shows: its title is the page's h1 (and takes focus on navigation). */
+	/** The error is all the page shows: its title is the page's h1. */
 	pageHeading?: boolean;
 }) {
 	const { title, detail } = errorMessage(error);

@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { useNavigate } from "react-router";
 import { cn } from "../../lib/cn";
 import { errorMessage } from "../../lib/errors";
+import { pluralize } from "../../lib/format";
 import { useClosesOnMove, useScrollMore } from "../../lib/hooks";
 import { toast } from "../../lib/notify";
 import { matchesText } from "../../lib/search";
@@ -26,16 +27,13 @@ import { Dialog } from "../ui/Dialog";
 import { SkeletonRows } from "../ui/Feedback";
 import { FilterInput } from "../ui/FilterInput";
 
-/** Longer libraries get a filter above the list. */
 const FILTER_AFTER = 8;
-/** At most this many rows at once; the filter finds the rest. */
+/** The filter finds the rest. */
 const MAX_SHOWN = 200;
 
 type View = { kind: "list" } | { kind: "new" } | { kind: "duplicate"; playlist: Playlist };
 
-const songs = (n: number) => `${n.toLocaleString()} ${n === 1 ? "song" : "songs"}`;
-
-/** "Add to playlist": one for the whole app (in the app shell), opened with `openAddToPlaylist`. */
+/** One for the whole app, opened with `openAddToPlaylist`. */
 export function AddToPlaylistDialog() {
 	const track = useAddToPlaylist((s) => s.track);
 	useClosesOnMove(track !== null, closeAddToPlaylist);
@@ -58,7 +56,7 @@ export function AddToPlaylistDialog() {
 				</>
 			)}
 		>
-			{/* Mounted afresh on every opening, so the filter and form start empty. */}
+			{/* Mounted afresh each time, so the filter and the form start empty. */}
 			{track ? <Picker track={track} /> : null}
 		</Dialog>
 	);
@@ -73,12 +71,11 @@ function Picker({ track }: { track: Track }) {
 	const [busy, setBusy] = useState<string | null>(null);
 	const [problem, setProblem] = useState<string | null>(null);
 	const listRef = useRef<HTMLDivElement>(null);
-	/** Where focus goes back to when the list shows again (a playlist's id, or "new"). */
+	/** Where focus goes as the list shows again: a playlist's id, or "new". */
 	const returnTo = useRef<string | null>(null);
 	/**
-	 * Whether this opening of the dialog is still on screen. It can be closed (Esc) while Spotify is
-	 * still answering, and opened again for another song: what comes back then mustn't close that
-	 * one, and a failure is said in a toast instead of in a dialog nobody sees.
+	 * Whether this opening is still on screen. The dialog can be closed while Spotify is still answering, and opened again
+	 * for another song: a late answer mustn't close that one, and a late failure goes in a toast.
 	 */
 	const open = useRef(true);
 	useEffect(() => {
@@ -91,7 +88,6 @@ function Picker({ track }: { track: Track }) {
 	const addable = useMemo(() => addablePlaylists(playlists.data ?? [], me.data), [playlists.data, me.data]);
 	const matching = useMemo(() => addable.filter((p) => matchesText(filter, p.name)), [addable, filter]);
 
-	// The list scrolls inside the dialog: its bottom edge fades while more playlists are below it.
 	const scrollRef = useRef<HTMLUListElement>(null);
 	useScrollMore(scrollRef, `${view.kind} ${matching.length} ${playlists.isPending}`, "y");
 
@@ -107,7 +103,7 @@ function Picker({ track }: { track: Track }) {
 	};
 
 	const failed = (err: unknown, what: string, session: number) => {
-		// Another account signed in meanwhile (in another tab): this one's failure is no news to it.
+		// Another account signed in meanwhile, in another tab.
 		if (currentSession() !== session) return;
 		if (isMissingScope(err)) {
 			if (open.current) closeAddToPlaylist();
@@ -209,14 +205,10 @@ function Picker({ track }: { track: Track }) {
 						label="Filter your playlists"
 						placeholder="Filter your playlists"
 						className="sm:!w-full"
-						// Opening the dialog puts the cursor here, ready to type a name (when the list is
-						// long enough to have the filter). React's autoFocus would run before the dialog
-						// opens, and opening focuses Close.
 						focusOnOpen
 					/>
 				</div>
 			) : null}
-			{/* First, like a playlist of its own: always in reach, however long the list below. */}
 			<button
 				type="button"
 				data-return="new"
@@ -263,8 +255,7 @@ function Picker({ track }: { track: Track }) {
 				</p>
 			) : (
 				<>
-					{/* Scroll padding keeps a row reached with Tab clear of the faded edges (WebKit, in the macOS
-					    and Linux apps, scrolls it to the nearest edge; Chromium centres it). */}
+					{/* Scroll padding keeps a row reached with Tab clear of the faded edges: WebKit scrolls it only just into view. */}
 					<ul ref={scrollRef} aria-label="Your playlists" className="-mx-2 max-h-[min(20rem,45dvh)] scroll-py-12 space-y-0.5 overflow-y-auto p-0.5">
 						{matching.slice(0, MAX_SHOWN).map((p) => (
 							<PlaylistChoice
@@ -301,7 +292,7 @@ function PlaylistChoice({
 	const adding = busy === playlist.id;
 	const details = [
 		playlist.collaborative ? "Collaborative" : null,
-		playlist.trackCount !== null ? songs(playlist.trackCount) : null,
+		playlist.trackCount !== null ? pluralize(playlist.trackCount, "song") : null,
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -311,7 +302,7 @@ function PlaylistChoice({
 				type="button"
 				data-return={playlist.id}
 				onClick={onChoose}
-				// Not `disabled` while adding: that would throw keyboard focus off the button.
+				// Not `disabled` while adding, which would take focus off the button.
 				aria-disabled={busy !== null || undefined}
 				aria-busy={adding || undefined}
 				className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait"
@@ -327,7 +318,7 @@ function PlaylistChoice({
 	);
 }
 
-/** Spotify keeps a song twice if asked; when Statsify knows it's already there, it asks first. */
+/** Spotify keeps a song twice if asked, so ask first. */
 function Duplicate({
 	track,
 	playlist,
@@ -349,8 +340,7 @@ function Duplicate({
 				again?
 			</p>
 			<div className="mt-5 flex flex-wrap justify-end gap-2">
-				{/* Shown inside the open dialog, so autoFocus works; data-autofocus too, should it ever be
-				    what the dialog opens on. */}
+				{/* autoFocus as it appears in an open dialog, data-autofocus as a dialog opens on it. */}
 				<Button variant="ghost" onClick={onCancel} autoFocus data-autofocus>
 					Don't add
 				</Button>
@@ -388,7 +378,6 @@ function NewPlaylistForm({
 		e.preventDefault();
 		if (busy) return;
 		if (!name.trim()) {
-			// Said next to the field, and focus goes back to it.
 			setInvalid(true);
 			inputRef.current?.focus();
 			return;
@@ -404,8 +393,6 @@ function NewPlaylistForm({
 			<input
 				ref={inputRef}
 				id={`${id}-name`}
-				// The form only exists while it is shown, inside the open dialog: autoFocus focuses it
-				// as it appears, and data-autofocus would if the dialog ever opened on it.
 				autoFocus
 				data-autofocus
 				value={name}
@@ -442,7 +429,7 @@ function NewPlaylistForm({
 	);
 }
 
-/** An error inside the dialog: toasts sit behind it while it's open. */
+/** Toasts sit behind the dialog while it's open. */
 function Problem({ children, className }: { children: ReactNode; className?: string }) {
 	return (
 		<p

@@ -12,7 +12,7 @@ import { SoundCapsuleSection, WrappedSection } from "./ExportRecaps";
 import { NotPlayedSection, PlaylistsSection } from "./ExportSaved";
 import { InterestsSection, KeptSummary, MoreSection, SearchesSection, TasteSection } from "./ExportSections";
 
-/** The sections after the summary, in their default order (ids are kept in saved layouts). */
+/** The sections after the summary, in their default order. Saved layouts keep the ids. */
 const EXPORT_SECTIONS = [
 	"wrapped",
 	"sound-capsule",
@@ -24,11 +24,10 @@ const EXPORT_SECTIONS = [
 	"ad-interests",
 ];
 
-/** Insights' Spotify data tab: what was kept from the export (`data`), next to the listening history when there is one. */
+/** Insights' Spotify data tab. */
 export function ExportInsights({ data, ds }: { data: AccountData; ds: Dataset | null }) {
 	const now = useDailyNow();
-	// Drawn once the page has answered the press that opened it: matching a large library with a long
-	// history takes a moment.
+	// Deferred, so the tab opens at once: matching a large library with a long history takes a moment.
 	const kept = useMemo(() => ({ data, ds, now }), [data, ds, now]);
 	const ready = useDeferredValue(kept, null);
 	const shown = useMemo(() => (ready ? exportInsights(ready.data, ready.ds, ready.now) : null), [ready]);

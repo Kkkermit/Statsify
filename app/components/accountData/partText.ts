@@ -1,4 +1,3 @@
-/** What the parts of an export are called, and what each holds and adds, in words. */
 import { partSize } from "../../accountData/parts";
 import {
 	PART_IDS,
@@ -10,16 +9,15 @@ import {
 } from "../../accountData/types";
 import { formatDate, formatNumber, pluralize } from "../../lib/format";
 
-/** Where the kept parts show. */
 export const KEPT_INSIGHTS = "/insights?tab=export";
 
 interface PartText {
 	name: string;
 	/** What it adds to Insights. */
 	adds: string;
-	/** Says more about the person than about their music: the offer says that it stays on this device. */
+	/** More about the person than their music: the offer says that it stays on this device. */
 	personal?: boolean;
-	/** What keeping it from another export does to what is kept (as `mergePart` does it). */
+	/** What keeping it does to the part kept before, in step with `mergePart`. */
 	again: "Adds to" | "Updates" | "Replaces";
 }
 
@@ -70,7 +68,7 @@ export const PART_TEXT: Record<PartId, PartText> = {
 	},
 };
 
-/** The counts above zero, in words: "1,204 songs", "2 searches". */
+/** The counts above zero: "1,204 songs", "2 searches". */
 const counts = (all: [n: number, one: string, many?: string][]): string[] =>
 	all.flatMap(([n, one, many]) => (!n ? [] : many && n !== 1 ? `${formatNumber(n)} ${many}` : pluralize(n, one)));
 
@@ -101,7 +99,7 @@ const FIGURES: { [K in PartId]: (part: Parts[K]) => string[] } = {
 		...counts([[p.audiences.length, "artist"]]).map((artists) => `listener groups for ${artists}`),
 	],
 	profile: (p) => [
-		// The day as Spotify gave it: in the user's own time zone it could be the one before or after.
+		// The day as Spotify gave it: in a local time zone it could be the one before or after.
 		...(p.joinedAt ? [`joined ${formatDate(p.joinedAt, { dateStyle: "medium", timeZone: "UTC" })}`] : []),
 		...(p.followers === null ? [] : [pluralize(p.followers, "follower")]),
 		...(p.following === null ? [] : [`${formatNumber(p.following)} following`]),
@@ -122,7 +120,7 @@ const FIGURES: { [K in PartId]: (part: Parts[K]) => string[] } = {
 	interests: (p) => counts([[p.interests.length, "interest"]]),
 };
 
-/** What a part holds, in figures: "1,204 songs, 86 albums, 12 hidden songs". */
+/** What a part holds: "1,204 songs, 86 albums, 12 hidden songs". */
 export function partFigures<K extends PartId>(id: K, parts: Partial<Parts>): string {
 	const part = parts[id];
 	const said = part ? FIGURES[id](part as Parts[K]).join(", ") : "";
@@ -150,10 +148,7 @@ export function someParts(ids: PartId[]): string {
 	return listed.format(names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names);
 }
 
-/**
- * What keeping `ids` would replace, or null. An export doesn't say when it was made, so only the
- * user knows whether this one is newer than what they kept.
- */
+/** An export doesn't say when it was made: only the user knows whether it's newer than what they kept. */
 export function replacing(ids: PartId[], kept: AccountData | null): string | null {
 	const names = keptParts(kept)
 		.filter((id) => ids.includes(id) && PART_TEXT[id].again === "Replaces")

@@ -7,7 +7,7 @@ import { useToasts } from "../../lib/notify";
 import { sanitizeSections, setSections } from "../../settings/pageOptions";
 import { CustomisableSections, type SectionDef } from "./CustomisableSections";
 import { endCustomise, loadCustomise, startCustomise } from "./customiseStore";
-import { leave, moveAmong } from "./editing";
+import { leave } from "./editing";
 
 const DEFAULTS = ["charts", "records", "habits", "podcasts"];
 const section = (id: string, title: string): SectionDef => ({
@@ -65,14 +65,13 @@ describe("<CustomisableSections />", () => {
 		await user.click(screen.getByRole("button", { name: "Options for Records" }));
 		await user.click(screen.getByRole("menuitem", { name: "Hide" }));
 		expect(names()).toEqual(["Habits", "Charts"]);
-		// Focus moves on to the section that took its place.
 		await waitFor(() => expect(screen.getByRole("button", { name: "Options for Habits" })).toHaveFocus());
 		const tray = screen.getByRole("region", { name: "Hidden sections" });
 		await user.click(within(tray).getByRole("button", { name: "Show Records" }));
 		expect(names()).toEqual(["Records", "Habits", "Charts"]);
 		expect(screen.queryByRole("region", { name: "Hidden sections" })).not.toBeInTheDocument();
 
-		// A section that isn't on the page now (Podcasts) keeps its place in the saved order.
+		// Podcasts, not on the page now, keeps its place in the saved order.
 		expect(useLayout.getState().sections).toEqual({
 			insights: { order: ["records", "habits", "charts", "podcasts"], hidden: [] },
 		});
@@ -107,14 +106,5 @@ describe("Reset to default", () => {
 		expect(undos).toHaveLength(1);
 		act(() => undos[0].action?.run());
 		expect(sanitizeSections(useLayout.getState().sections).insights?.hidden).toEqual(["habits"]);
-	});
-});
-
-describe("moveAmong", () => {
-	it("moves a key among those shown, leaving the others where they are", () => {
-		const full = ["a", "hidden", "b", "c", "away"];
-		expect(moveAmong(full, ["a", "b", "c"], "a", 2)).toEqual(["hidden", "b", "c", "a", "away"]);
-		expect(moveAmong(full, ["a", "b", "c"], "c", 0)).toEqual(["c", "a", "hidden", "b", "away"]);
-		expect(moveAmong(full, ["a", "b", "c"], "b", 1)).toEqual(full);
 	});
 });

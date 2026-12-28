@@ -8,13 +8,10 @@ import { forgetAbandonedSignIn, hasAbandonedSignIn, useAuth } from "../../spotif
 import { Button, IconButton } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
 
-/** Where to go to fix the Client ID: the set-up screen, with its field focused and selected. */
+/** The set-up screen, with the saved Client ID selected to replace. */
 const EDIT_CLIENT_ID = { pathname: "/setup", state: { editClientId: true } } as const;
 
-/**
- * The Client ID sign-in will use, shortened, with a way to change it. Signed-out people can't
- * reach Settings, so this is how someone who pasted the wrong one gets back to fix it.
- */
+/** The Client ID sign-in will use. Signed-out people can't reach Settings, so this is their way to change a wrong one. */
 export function ClientIdInUse({ className }: { className?: string }) {
 	const saved = useSettings((s) => s.clientId.trim());
 	const id = saved || envClientId();
@@ -47,9 +44,8 @@ function RedirectHint() {
 }
 
 /**
- * Why the last sign-in didn't work, next to the sign-in buttons: a failed sign-in offers to check
- * the Client ID as well as to try again. A browser sign-in that went to Spotify and never came back
- * (Spotify shows a wrong Client ID on its own page) gets the same help.
+ * Why the last sign-in didn't work. One that went to Spotify and never came back gets the same help: Spotify shows a
+ * wrong Client ID on its own page.
  */
 export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry: () => void; onCheckClientId?: () => void; className?: string }) {
 	const error = useAuth((s) => s.error);
@@ -108,7 +104,7 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 				<p className="font-semibold text-fg">Sign-in didn't finish</p>
 				<RedirectHint />
 				{actions}
-				{/* `!absolute`: cn() doesn't merge, and the button's own `relative` would win. */}
+				{/* `!absolute`: cn() doesn't merge classes, and the button's own `relative` would win. */}
 				<IconButton
 					label="Dismiss"
 					size="sm"

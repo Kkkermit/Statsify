@@ -5,7 +5,7 @@ import { useSettings } from "../../settings/store";
 import { leaveWindowFullscreen } from "../../visuals/fullscreen";
 import { useMacWindowClose } from "./useMacWindowClose";
 
-/** The desktop app on a Mac, or (mac: false) on Windows and Linux. */
+/** `mac: false`: Windows and Linux. */
 const build = vi.hoisted(() => ({ mac: true }));
 vi.mock("../../lib/env", async (importOriginal) => ({
 	...(await importOriginal<typeof Env>()),
@@ -16,10 +16,9 @@ vi.mock("../../lib/env", async (importOriginal) => ({
 }));
 
 /**
- * The window as @tauri-apps/api drives it: a close request runs the listener, then destroys the
- * window unless the listener prevented that (window.js, onCloseRequested). Like tao on macOS, it
- * reports itself out of full screen as soon as it's asked; the resize at the end of the animation
- * is sent with `resize()`.
+ * As @tauri-apps/api drives it: a close request runs the listener, then destroys the window unless the listener
+ * prevented that. Like tao on macOS, it reports itself out of full screen as soon as it's asked, and the resize
+ * at the end of the animation is sent with `resize()`.
  */
 const win = vi.hoisted(() => {
 	const done: string[] = [];
@@ -69,7 +68,7 @@ const win = vi.hoisted(() => {
 });
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => win.api }));
 
-// Testing Library unmounts after this file's afterEach, which stops the listener: start afresh.
+// Not in afterEach: Testing Library unmounts after it, which stops the listener.
 beforeEach(() => win.reset());
 afterEach(() => {
 	build.mac = true;
@@ -111,11 +110,11 @@ describe("useMacWindowClose", () => {
 		await listening();
 		await win.requestClose();
 		await vi.waitFor(() => expect(win.done).toEqual(["fullscreen false"]));
-		// Pressed again while the window is still on its way out: nothing more, and not closed.
+		// Pressed again while the window is on its way out.
 		await win.requestClose();
 		await wait(500);
 		expect(win.done).toEqual(["fullscreen false"]);
-		// The resize at the end of the way out, then a quiet moment: now it hides, once.
+		// The resize that ends the way out, then a quiet moment.
 		win.resize();
 		await vi.waitFor(() => expect(win.done).toEqual(["fullscreen false", "hide"]));
 		await wait(100);
@@ -149,7 +148,7 @@ describe("leaveWindowFullscreen", () => {
 		await vi.waitFor(() => expect(win.done).toEqual(["fullscreen false"]));
 		await wait(100);
 		expect(finished).toBe(false);
-		// The animation sends a few: the quiet moment starts again after each.
+		// Each resize of the animation starts the quiet moment again.
 		win.resize();
 		await wait(40);
 		win.resize();

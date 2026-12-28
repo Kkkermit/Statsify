@@ -305,7 +305,7 @@ function chunksFetched(page: Page): string[] {
  * extra widgets, New releases' page, its scan and the demo's releases, the menu of View options
  * (its pages bring it) and the full-screen player's lyrics. `tint` too, unless a tint is on.
  */
-const LATER = ["editor", "extraWidgets", "Releases", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu", "LyricsPanel"];
+const LATER = ["customiseMode", "extraWidgets", "Releases", "useReleases", "releases", "keptArtists", "ViewOptions", "ChoiceMenu", "LyricsPanel"];
 
 test("stays light on memory after browsing every page, the Overview with every widget", async ({ page, browser, browserName }, info) => {
 	test.skip(browserName !== "chromium");
@@ -499,7 +499,7 @@ test("opens an Overview with every widget, its extra widgets one file more", asy
 	const files = loaded.map(([file, bytes]) => `${file}: ${(bytes / 1024).toFixed(1)} KB`).join("\n");
 	console.log(`JavaScript to open the Overview with every widget: ${kb.toFixed(1)} KB gzip in ${loaded.length} files\n${files}`);
 	// No hard limit (people choose these widgets), but still never customise mode's code.
-	expect(loaded.map(([file]) => chunkOf(`/assets/${file}`)).filter((chunk) => chunk === "editor" || chunk === "Releases")).toEqual([]);
+	expect(loaded.map(([file]) => chunkOf(`/assets/${file}`)).filter((chunk) => chunk === "customiseMode" || chunk === "Releases")).toEqual([]);
 });
 
 test("brings the details sheet's code when one opens, not with the pages that list songs", async ({ page }, info) => {
