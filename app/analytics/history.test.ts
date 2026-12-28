@@ -1,11 +1,11 @@
 /**
- * Ground truth for the listening-history analytics. Small histories with every figure worked out
- * by hand, and random histories checked against a slow, obvious implementation that reads each
- * play's local time from a Date. Both run in several time zones, including two with daylight
- * saving and one with a half-hour offset.
+ * Small histories with every figure worked out by hand, and random ones checked against a slow,
+ * obvious implementation (`reference`, below), in several time zones.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DatasetBuilder, emptyDataset, FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
+import { datasetOf, type TestPlay } from "../history/testDataset";
+import { mulberry32 } from "../spotify/demo/data";
 import { autoBucket, dayStart, localDay, type Bucket } from "./calendar";
 import { entityDetail, entityRows, findEntity, sortEntities, type EntityKind } from "./entities";
 import * as H from "./history";
@@ -15,65 +15,6 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const ZONES = ["Europe/London", "America/New_York", "Asia/Kolkata", "Pacific/Auckland", "UTC"];
-
-interface Play {
-	ts: number;
-	ms: number;
-	track: string;
-	artist: string;
-	album?: string;
-	flags?: number;
-	platform?: string | null;
-	country?: string | null;
-}
-
-/** A dataset holding exactly these plays (no de-duplication), interned the way the builder does. */
-function datasetOf(plays: Play[]): Dataset {
-	const ds = emptyDataset("me");
-	const sorted = [...plays].sort((a, b) => a.ts - b.ts);
-	const intern = (list: string[], map: Map<string, number>, value: string) => {
-		let i = map.get(value);
-		if (i === undefined) {
-			i = list.length;
-			list.push(value);
-			map.set(value, i);
-		}
-		return i;
-	};
-	const artists = new Map<string, number>();
-	const albums = new Map<string, number>();
-	const tracks = new Map<string, number>();
-	const platforms = new Map<string, number>();
-	const countries = new Map<string, number>();
-	const n = sorted.length;
-	ds.ts = new Float64Array(n);
-	ds.ms = new Uint32Array(n);
-	ds.track = new Uint32Array(n);
-	ds.flags = new Uint8Array(n);
-	ds.platform = new Uint8Array(n);
-	ds.country = new Uint8Array(n);
-	sorted.forEach((p, i) => {
-		const key = `${p.track}\u0001${p.artist}`;
-		let t = tracks.get(key);
-		if (t === undefined) {
-			t = ds.tracks.length;
-			ds.tracks.push({
-				n: p.track,
-				a: intern(ds.artists, artists, p.artist),
-				al: intern(ds.albums, albums, p.album ?? UNKNOWN_ALBUM),
-				u: `spotify:track:${t}`,
-			});
-			tracks.set(key, t);
-		}
-		ds.ts[i] = p.ts;
-		ds.ms[i] = p.ms;
-		ds.track[i] = t;
-		ds.flags[i] = p.flags ?? 0;
-		ds.platform[i] = p.platform ? intern(ds.platforms, platforms, p.platform) : UNKNOWN;
-		ds.country[i] = p.country ? intern(ds.countries, countries, p.country) : UNKNOWN;
-	});
-	return ds;
-}
 
 function inZone(zone: string, body: () => void) {
 	describe(zone, () => {
@@ -189,7 +130,7 @@ for (const zone of ZONES) {
 				expect(heat.ms[1][0]).toBe(120_000);
 				expect(heat.ms[3][18]).toBe(259_999);
 				expect(sum(heat.ms.flat())).toBe(709_999);
-				// Streams, as every other "plays" figure in Insights: the 10 s skip and the 29.999 s play don't count.
+				// The 10 s skip and the 29.999 s play aren't streams.
 				expect(heat.plays[0][8]).toBe(1);
 				expect(heat.plays[3][18]).toBe(2);
 				expect(sum(heat.plays.flat())).toBe(5);
@@ -206,7 +147,6 @@ for (const zone of ZONES) {
 				expect(cal.firstDay).toBe(localDay(at(2025, 1, 6)));
 				expect(Array.from(cal.ms)).toEqual([330_000, 120_000, 0, 259_999]);
 				expect(Array.from(cal.plays)).toEqual([2, 1, 0, 2]);
-				// A year's calendar covers every day of it, played or not.
 				const year = H.calendarDays(week(), { from: at(2025, 1, 1), to: at(2026, 1, 1) })!;
 				expect(year.ms.length).toBe(365);
 				expect(year.ms[5]).toBe(330_000);
@@ -243,7 +183,7 @@ for (const zone of ZONES) {
 				});
 				expect(r.avgSessionMs).toBeCloseTo(709_999 / 3);
 				// Every song was streamed at most once a day: the first one found keeps the record.
-				expect(r.obsession).toEqual({ track: 0, name: "Morning", artist: "A", date: at(2025, 1, 6), plays: 1 });
+				expect(r.obsession).toEqual({ track: 0, name: "Morning", artist: "A", plays: 1 });
 			});
 
 			it("ranks songs and artists by time and by streams, ties in a fixed order", () => {
@@ -256,10 +196,10 @@ for (const zone of ZONES) {
 				]);
 				expect(byTime[0]).toMatchObject({ firstTs: at(2025, 1, 6, 8, 15), lastTs: at(2025, 1, 9, 18) });
 				expect(H.topTracks(week(), {}, "plays").map((t) => t.name)).toEqual(["Morning", "Late", "Other", "Short"]);
-				expect(H.topArtists(week()).map((a) => [a.name, a.ms, a.plays, a.tracks])).toEqual([
-					["A", 440_000, 3, 2],
-					["B", 240_000, 2, 1],
-					["C", 29_999, 0, 1],
+				expect(H.topArtists(week()).map((a) => [a.name, a.ms, a.plays])).toEqual([
+					["A", 440_000, 3],
+					["B", 240_000, 2],
+					["C", 29_999, 0],
 				]);
 			});
 
@@ -311,13 +251,12 @@ for (const zone of ZONES) {
 					streams: 2,
 					plays: 3,
 					ms: 410_000,
-					skips: 1,
 					songs: 1,
 					firstTs: at(2025, 1, 6, 8, 15),
 					lastTs: at(2025, 1, 9, 18),
 				});
 				expect(d.inRange).toMatchObject({ streams: 1, plays: 1, ms: 200_000 });
-				expect(d.rank).toEqual({ streams: 1, ms: 1, of: 4 });
+				expect(d.rank).toEqual({ streams: 1, of: 4 });
 				expect(d.bucket).toBe("day");
 				expect(d.series.map((p) => [p.t, p.streams])).toEqual([
 					[at(2025, 1, 6), 1],
@@ -339,7 +278,7 @@ for (const zone of ZONES) {
 					["Other", 1],
 				]);
 				expect(artist.albums.map((a) => [a.name, a.streams])).toEqual([["X", 3]]);
-				expect(artist.rank).toEqual({ streams: 1, ms: 1, of: 3 });
+				expect(artist.rank).toEqual({ streams: 1, of: 3 });
 				// Account data has no albums: Short's isn't one.
 				expect(
 					entityRows(ds, "album")
@@ -368,7 +307,7 @@ for (const zone of ZONES) {
 				const tue = resolveWindow("custom", now, { from: at(2025, 1, 7), to: at(2025, 1, 7) });
 				expect(tue).toEqual({ from: at(2025, 1, 7), to: at(2025, 1, 8) });
 				expect(windowTotals(ds, tue)).toMatchObject({ plays: 1, streams: 1, ms: 120_000 });
-				// The end before the start: the same two days.
+				// The end before the start.
 				expect(resolveWindow("custom", now, { from: at(2025, 1, 9), to: at(2025, 1, 6) })).toEqual({
 					from: at(2025, 1, 6),
 					to: at(2025, 1, 10),
@@ -449,7 +388,7 @@ for (const zone of ZONES) {
 			let ref: ReturnType<typeof reference>;
 			let now: number;
 			let ranges: H.Range[];
-			// After the zone is set: the local midnights and year presets belong to it.
+			// In a hook, once the zone is set: the midnights and year presets belong to it.
 			beforeAll(() => {
 				ds = datasetOf(randomPlays(zone.length * 7919, 2500));
 				ref = reference(ds);
@@ -570,14 +509,7 @@ for (const zone of ZONES) {
 }
 
 describe("daylight saving, worked out by hand", () => {
-	describe("Europe/London", () => {
-		beforeAll(() => {
-			vi.stubEnv("TZ", "Europe/London");
-		});
-		afterAll(() => {
-			vi.unstubAllEnvs();
-		});
-
+	inZone("Europe/London", () => {
 		it("files both 1 AMs of the night the clocks go back under Sunday 1 AM", () => {
 			// 26 October 2025: 02:00 BST becomes 01:00 GMT. 25 Oct 23:30 UTC is already Sunday 00:30 BST.
 			const ds = datasetOf([
@@ -610,14 +542,7 @@ describe("daylight saving, worked out by hand", () => {
 		});
 	});
 
-	describe("America/New_York", () => {
-		beforeAll(() => {
-			vi.stubEnv("TZ", "America/New_York");
-		});
-		afterAll(() => {
-			vi.unstubAllEnvs();
-		});
-
+	inZone("America/New_York", () => {
 		it("keeps Saturday night apart from Sunday morning across the clocks going back", () => {
 			// 2 November 2025: 02:00 EDT becomes 01:00 EST.
 			const ds = datasetOf([
@@ -659,7 +584,6 @@ describe("a time zone that changes while the app runs", () => {
 	});
 
 	it("buckets by the zone the device is in now, not the one it was in before", () => {
-		// A laptop in the tray all day can fly from London to New York.
 		vi.stubEnv("TZ", "Europe/London");
 		const ds = datasetOf([{ ts: Date.UTC(2025, 0, 6, 2, 30), ms: 200_000, track: "A", artist: "X" }]);
 		expect(H.heatmapDetail(ds).plays[0][2]).toBe(1);
@@ -797,7 +721,6 @@ describe("histories that are unusual on purpose", () => {
 		expect(H.podcastSummary(ds)).toMatchObject({
 			ms: 6_000_000,
 			plays: 3,
-			podcastMs: 2_400_000,
 			audiobookMs: 3_600_000,
 		});
 		expect(H.podcastSummary(ds, { from: at(2025, 1, 1) })).toMatchObject({ ms: 4_200_000, plays: 2 });
@@ -828,27 +751,13 @@ describe("histories that are unusual on purpose", () => {
 		H.leastPlayed(ds);
 		H.platforms(ds);
 		for (const kind of ["track", "artist", "album"] as const) sortEntities(entityRows(ds, kind), "streams");
-		// About 0.3 s on a laptop: this catches a change that makes it ten times slower, with room
-		// for a busy machine.
+		// About 0.3 s on a laptop, with room for a busy machine.
 		expect(performance.now() - t0).toBeLessThan(3_000);
 	}, 20_000);
 });
 
-/* ------------------------------------------------------------------------------------------ */
-
-function mulberry32(seed: number) {
-	let a = seed >>> 0;
-	return () => {
-		a = (a + 0x6d2b79f5) >>> 0;
-		let t = a;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-
 /** Plays over three years, crowded around midnights, new years and the clock changes of several zones. */
-function randomPlays(seed: number, n: number): Play[] {
+function randomPlays(seed: number, n: number): TestPlay[] {
 	const rnd = mulberry32(seed);
 	const pick = <T>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
 	const from = Date.UTC(2023, 0, 1);
@@ -871,7 +780,7 @@ function randomPlays(seed: number, n: number): Play[] {
 		at(2024, 6, 10),
 		at(2025, 1, 6),
 	];
-	const out: Play[] = [];
+	const out: TestPlay[] = [];
 	for (let i = 0; i < n; i++) {
 		const base = rnd() < 0.35 ? pick(hotspots) + (rnd() - 0.5) * 8 * HOUR : from + rnd() * (to - from);
 		const t = Math.floor(rnd() * 60);
@@ -883,8 +792,8 @@ function randomPlays(seed: number, n: number): Play[] {
 			artist: `Artist ${t % 9}`,
 			album: t % 6 === 0 ? undefined : `Album ${t % 11}`,
 			flags: r < 0.2 ? FLAG.skipped : r < 0.3 ? FLAG.estimated : r < 0.4 ? FLAG.shuffle : 0,
-			platform: rnd() < 0.2 ? null : pick(["ios", "android", "web"]),
-			country: rnd() < 0.2 ? null : pick(["GB", "US"]),
+			platform: rnd() < 0.2 ? undefined : pick(["ios", "android", "web"]),
+			country: rnd() < 0.2 ? undefined : pick(["GB", "US"]),
 		});
 	}
 	return out;
@@ -892,7 +801,7 @@ function randomPlays(seed: number, n: number): Play[] {
 
 function bigDataset(n: number): Dataset {
 	const rnd = mulberry32(1);
-	const plays: Play[] = [];
+	const plays: TestPlay[] = [];
 	const start = Date.UTC(2014, 0, 1);
 	let ts = start;
 	for (let i = 0; i < n; i++) {
@@ -914,14 +823,11 @@ function bigDataset(n: number): Dataset {
 
 function rowsByKey(rows: ReturnType<typeof entityRows>) {
 	return Object.fromEntries(
-		rows.map((r) => [r.key, [r.streams, r.plays, r.ms, r.skips, r.songs, r.firstTs, r.lastTs]]),
+		rows.map((r) => [r.key, [r.streams, r.plays, r.ms, r.songs, r.firstTs, r.lastTs]]),
 	);
 }
 
-/**
- * The same figures, worked out the slow way: every play's local date and hour from a Date, days
- * and buckets as strings and Maps, nothing cached.
- */
+/** The same figures worked out the slow way: each play's local time from a Date, nothing cached. */
 function reference(ds: Dataset) {
 	const all = Array.from(ds.ts, (ts, i) => {
 		const meta = ds.tracks[ds.track[i]];
@@ -1081,7 +987,7 @@ function reference(ds: Dataset) {
 			if (!biggest || d.ms > biggest.ms) biggest = { date: midnight(day), ms: d.ms };
 			for (const [t, n] of d.perTrack)
 				if (!obsession || n > obsession.plays)
-					obsession = { track: t, name: ds.tracks[t].n, artist: ds.artists[ds.tracks[t].a], date: midnight(day), plays: n };
+					obsession = { track: t, name: ds.tracks[t].n, artist: ds.artists[ds.tracks[t].a], plays: n };
 		}
 		const sessions: { start: number; end: number; ms: number; plays: number }[] = [];
 		for (const p of ps) {
@@ -1179,16 +1085,15 @@ function reference(ds: Dataset) {
 	function entityRowsRef(kind: EntityKind, r: H.Range) {
 		const rows = new Map<
 			string,
-			{ streams: number; plays: number; ms: number; skips: number; songs: Set<number>; first: number; last: number }
+			{ streams: number; plays: number; ms: number; songs: Set<number>; first: number; last: number }
 		>();
 		for (const p of inRange(r)) {
 			if (kind === "album" && p.album === unknownAlbum) continue;
 			const k = keyOf(kind, p);
-			const row = rows.get(k) ?? { streams: 0, plays: 0, ms: 0, skips: 0, songs: new Set(), first: p.ts, last: p.ts };
+			const row = rows.get(k) ?? { streams: 0, plays: 0, ms: 0, songs: new Set(), first: p.ts, last: p.ts };
 			row.plays++;
 			if (isStream(p)) row.streams++;
 			row.ms += p.ms;
-			if (p.flags & FLAG.skipped) row.skips++;
 			row.songs.add(p.track);
 			row.last = p.ts;
 			rows.set(k, row);
@@ -1196,7 +1101,7 @@ function reference(ds: Dataset) {
 		return Object.fromEntries(
 			[...rows].map(([k, row]) => [
 				k,
-				[row.streams, row.plays, row.ms, row.skips, row.songs.size, row.first, row.last],
+				[row.streams, row.plays, row.ms, row.songs.size, row.first, row.last],
 			]),
 		);
 	}

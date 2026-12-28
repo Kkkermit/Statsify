@@ -1,7 +1,6 @@
 /**
- * A second, independent set of figures worked out by hand: one small week built through the
- * importer's own DatasetBuilder, at local times, so every expectation below holds in any time
- * zone (run with TZ=... to check), plus clock changes and offsets that aren't whole hours.
+ * The figures of every module here for one small week, worked out by hand: at local times, so they
+ * hold in any time zone. Then clock changes, and offsets that aren't whole hours.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatasetBuilder, emptyDataset, FLAG, type Dataset, type RawPlay } from "../history/dataset";
@@ -161,7 +160,7 @@ describe("a hand-made week, worked out by hand", () => {
 		expect(r.avgSessionMs).toBeCloseTo(TOTAL / 7, 6);
 		// Saturday noon: Alpha started at 11:56:40, Beta ended at 12:05 (Monday morning's is 390,000).
 		expect(r.longestSession).toEqual({ start: at(8, 11, 56, 40), end: at(8, 12, 5), ms: 400_000, plays: 2 });
-		expect(r.obsession).toEqual({ track: 0, name: "Alpha", artist: "Ann", date: midnight(3), plays: 2 });
+		expect(r.obsession).toEqual({ track: 0, name: "Alpha", artist: "Ann", plays: 2 });
 	});
 
 	it("ranks songs and artists by time and by streams", () => {
@@ -182,12 +181,12 @@ describe("a hand-made week, worked out by hand", () => {
 			"Zeta",
 			"Delta",
 		]);
-		expect(row(H.topArtists(ds, {}, "ms"), (a) => [a.name, a.ms, a.plays, a.tracks])).toEqual([
-			["Ann", 1_080_000, 6, 2],
-			["Dee", 300_000, 1, 1],
-			["Bob", 209_999, 1, 1],
-			["Eve", 180_000, 1, 1],
-			["Cy", 120_000, 1, 1],
+		expect(row(H.topArtists(ds, {}, "ms"), (a) => [a.name, a.ms, a.plays])).toEqual([
+			["Ann", 1_080_000, 6],
+			["Dee", 300_000, 1],
+			["Bob", 209_999, 1],
+			["Eve", 180_000, 1],
+			["Cy", 120_000, 1],
 		]);
 	});
 
@@ -221,7 +220,6 @@ describe("a hand-made week, worked out by hand", () => {
 	it("counts discoveries, and fills series with quiet buckets", () => {
 		const ds = week();
 		expect(H.discovery(ds)).toEqual([{ t: new Date(2025, 2, 1).getTime(), newArtists: 5, newTracks: 6 }]);
-		// Nothing new after the first Monday.
 		expect(H.discovery(ds, { from: midnight(5) })).toEqual([
 			{ t: new Date(2025, 2, 1).getTime(), newArtists: 2, newTracks: 2 },
 		]);
@@ -245,11 +243,10 @@ describe("a hand-made week, worked out by hand", () => {
 			streams: 5,
 			plays: 5,
 			ms: 870_000,
-			skips: 0,
 			firstTs: at(3, 8, 10),
 			lastTs: at(8, 12, 0),
 		});
-		expect(d?.rank).toEqual({ streams: 1, ms: 1, of: 6 });
+		expect(d?.rank).toEqual({ streams: 1, of: 6 });
 		expect(d?.days).toBe(4);
 		expect(d?.bestDay).toEqual({ t: midnight(3), streams: 2, ms: 440_000 });
 		expect(d?.recent.map((p) => p.ts)).toEqual([at(8, 12, 0), at(7, 12, 0), at(4, 0, 9), at(3, 21, 0), at(3, 8, 10)]);

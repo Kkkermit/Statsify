@@ -1,7 +1,6 @@
 /**
- * Insights computed purely from Spotify's top-items lists (no import needed).
- * Fields removed by Spotify's 2026 changes (popularity, followers) are treated as optional:
- * metrics that need them return null and the UI explains why.
+ * Figures from Spotify's top lists, which need no import. Development Mode apps get no popularity
+ * (since February 2026): what needs it is null then.
  */
 import type { Artist, RecentPlay, Track } from "../spotify/types";
 
@@ -16,7 +15,7 @@ export function rankMovement(current: Track[], previous: Track[] | undefined): M
 	return out;
 }
 
-export interface TasteShift<T> {
+interface TasteShift<T> {
 	rising: T[];
 	loyal: T[];
 	fading: T[];
@@ -57,8 +56,7 @@ export function genreBreakdown(artists: Artist[], limit = 12): Weighted[] {
 	return rows.slice(0, limit).map((r) => ({ ...r, weight: r.weight / total }));
 }
 
-export interface DecadeRow {
-	decade: number;
+interface DecadeRow {
 	label: string;
 	count: number;
 }
@@ -71,17 +69,17 @@ export function decades(tracks: Track[]): DecadeRow[] {
 		const d = Math.floor(y / 10) * 10;
 		map.set(d, (map.get(d) ?? 0) + 1);
 	}
-	return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([decade, count]) => ({ decade, label: `${decade}s`, count }));
+	return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([decade, count]) => ({ label: `${decade}s`, count }));
 }
 
-export interface TrackStats {
+interface TrackStats {
 	count: number;
 	explicitShare: number;
 	avgDurationMs: number;
 	avgPopularity: number | null;
 	avgReleaseYear: number | null;
 	uniqueArtists: number;
-	/** Distinct artists / tracks: 1 = every track by a different artist. */
+	/** 1 when every track is by a different artist. */
 	diversity: number;
 	totalDurationMs: number;
 }
@@ -106,24 +104,22 @@ export function trackStats(tracks: Track[]): TrackStats {
 	};
 }
 
-export interface PopularityExtremes {
-	most: Track[];
-	least: Track[];
-}
+/** The most songs in each of popularityExtremes' lists. */
+const EXTREMES = 5;
 
 /**
- * Most and least globally popular tracks, when Spotify still provides popularity. With fewer than
- * twice `limit` rated, each list takes its half, so no song is both a hit and a deep cut.
+ * The most and the least popular tracks. With fewer than twice EXTREMES rated, each list takes its
+ * half, so no song is in both.
  */
-export function popularityExtremes(tracks: Track[], limit = 5): PopularityExtremes | null {
+export function popularityExtremes(tracks: Track[]): { most: Track[]; least: Track[] } | null {
 	const rated = tracks.filter((t) => t.popularity != null);
 	if (rated.length < 5) return null;
 	const sorted = [...rated].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
-	const most = Math.min(limit, Math.ceil(sorted.length / 2));
-	return { most: sorted.slice(0, most), least: sorted.slice(Math.max(most, sorted.length - limit)).reverse() };
+	const most = Math.min(EXTREMES, Math.ceil(sorted.length / 2));
+	return { most: sorted.slice(0, most), least: sorted.slice(Math.max(most, sorted.length - EXTREMES)).reverse() };
 }
 
-export interface AlbumRank {
+interface AlbumRank {
 	id: string;
 	name: string;
 	artists: Track["artists"];
@@ -134,7 +130,7 @@ export interface AlbumRank {
 	releaseYear: number | null;
 }
 
-/** Albums ranked from your top tracks (Spotify has no "top albums" endpoint). */
+/** Albums ranked by the user's top tracks: Spotify has no list of top albums. */
 export function topAlbumsFromTracks(tracks: Track[]): AlbumRank[] {
 	const map = new Map<string, AlbumRank>();
 	tracks.forEach((t, i) => {
@@ -158,15 +154,15 @@ export function topAlbumsFromTracks(tracks: Track[]): AlbumRank[] {
 	return [...map.values()].sort((a, b) => b.score - a.score);
 }
 
-export interface RecentSummary {
+interface RecentSummary {
 	plays: number;
 	totalMs: number;
 	uniqueArtists: number;
 	spanMs: number;
+	/** Listening ms per local hour of the day. */
 	hours: number[];
 }
 
-/** Stats over the last-50 "recently played" window. */
 export function recentSummary(plays: RecentPlay[]): RecentSummary {
 	const hours = new Array<number>(24).fill(0);
 	let total = 0;

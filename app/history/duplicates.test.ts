@@ -3,6 +3,7 @@
  * "recently played", in any order, whole or in part, again and again), against what was played.
  */
 import { describe, expect, it } from "vitest";
+import { mulberry32 } from "../spotify/demo/data";
 import type { RecentPlay, Track } from "../spotify/types";
 import { DatasetBuilder, emptyDataset, FLAG, type Dataset } from "./dataset";
 import { ingestRecords } from "./parse";
@@ -25,16 +26,6 @@ interface Play {
 
 type Source = "extended" | "account" | "synced";
 const SOURCES: Source[] = ["extended", "account", "synced"];
-
-/** Repeatable random numbers from 0 to 1 (mulberry32). */
-function random(seed: number): () => number {
-	return () => {
-		seed = (seed + 0x6d2b79f5) | 0;
-		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
 
 /** Forty plays, one after the other: mostly songs on repeat, some skipped at once, some part-way. */
 function listen(rand: () => number, compilations: boolean): Play[] {
@@ -129,7 +120,7 @@ function count(names: string[]): Record<string, number> {
 describe("the same plays from more than one source", () => {
 	it("are what was played once the whole extended history is in, whatever part of them was there before", () => {
 		for (let seed = 1; seed <= 300; seed++) {
-			const rand = random(seed);
+			const rand = mulberry32(seed);
 			const plays = listen(rand, true);
 			let ds = emptyDataset("me");
 			const steps: string[] = [];
@@ -151,7 +142,7 @@ describe("the same plays from more than one source", () => {
 
 	it("are each counted once, in any order and imported or synced again", () => {
 		for (let seed = 1; seed <= 300; seed++) {
-			const rand = random(seed);
+			const rand = mulberry32(seed);
 			const plays = listen(rand, false);
 			let ds = emptyDataset("me");
 			const steps: Source[] = [];

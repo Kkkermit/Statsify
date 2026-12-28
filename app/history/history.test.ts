@@ -498,7 +498,7 @@ describe("analytics", () => {
 		expect(H.topTracks(ds, {}, "ms")[0].name).toBe("Gamma");
 		expect(H.topTracks(ds, {}, "plays").slice(0, 2).map((t) => t.name).sort()).toEqual(["Alpha", "Gamma"]);
 		const artists = H.topArtists(ds);
-		expect(artists[0]).toMatchObject({ name: "Solo", plays: 3, tracks: 2 });
+		expect(artists[0]).toMatchObject({ name: "Solo", plays: 3 });
 	});
 
 	it("fills empty days in a time series", () => {
@@ -508,7 +508,7 @@ describe("analytics", () => {
 	});
 
 	it("places listening on the right weekday/hour cell", () => {
-		const grid = H.heatmap(ds);
+		const grid = H.heatmapDetail(ds).ms;
 		const total = grid.flat().reduce((a, b) => a + b, 0);
 		expect(total).toBe(H.summary(ds).totalMs);
 		expect(grid).toHaveLength(7);
@@ -550,7 +550,7 @@ describe("analytics", () => {
 		H.summary(big);
 		H.topTracks(big);
 		H.topArtists(big);
-		H.heatmap(big);
+		H.heatmapDetail(big);
 		H.timeSeries(big, {}, "month");
 		H.records(big);
 		expect(performance.now() - t0).toBeLessThan(1500);
