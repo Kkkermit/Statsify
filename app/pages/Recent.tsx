@@ -39,7 +39,7 @@ export default function Recent() {
 	const dataset = useHistory((s) => s.dataset);
 	const history = useHistoryPhase();
 	const playTracks = usePlayer((s) => s.playTracks);
-	const [view, setView] = useAddressState<"spotify" | "log">("view", "spotify", (v) => v === "log");
+	const [view, setView, chosenView] = useAddressState<"spotify" | "log">("view", "spotify", (v) => v === "log");
 	const stats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
 	// The page can stay open over midnight: "Today" becomes "Yesterday" then, here and in the saved log.
 	const today = useDailyNow();
@@ -75,7 +75,7 @@ export default function Recent() {
 					<div className="flex max-w-full min-w-0 items-center gap-2">
 						<Segmented
 							label="Source"
-							value={view}
+							value={chosenView}
 							onChange={setView}
 							options={[
 								{ value: "spotify", label: "Last 50" },
