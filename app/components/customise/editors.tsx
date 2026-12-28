@@ -160,7 +160,8 @@ export function SectionsEditor({
 	};
 
 	return (
-		<div>
+		// On Insights it follows the summary, which isn't one of the sections to move.
+		<div className="[section+&]:mt-6">
 			<CustomiseBar />
 			<HowToMove id={hintId} item="section" />
 			{shown.length ? (

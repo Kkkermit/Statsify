@@ -15,6 +15,17 @@ describe("filters", () => {
 		expect(matchesTrack(track, "rihanna")).toBe(false);
 	});
 
+	it("tell words apart by marks that are part of the spelling, not accents", () => {
+		expect(matchesText("ดี", "ดีใจ")).toBe(true);
+		for (const [typed, other] of [
+			["ดี", "ดู"],
+			["दिल", "दाल"],
+			["が", "か"],
+		])
+			expect(matchesText(typed, other)).toBe(false);
+		expect(matchesText("سلام", "سَلَام")).toBe(true);
+	});
+
 	it("show everything until something is typed", () => {
 		expect(matchesTrack(track, "")).toBe(true);
 		expect(matchesText("  ", "Anything")).toBe(true);
