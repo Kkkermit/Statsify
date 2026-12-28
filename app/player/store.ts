@@ -77,6 +77,8 @@ const STALE_MS = 10_000;
 const FRESHEN_WAIT_MS = 1_500;
 
 let refreshTimers: number[] = [];
+/** Spotify's queue may still be the one from before a command, whatever other commands have followed it. */
+let queueUnsettled = false;
 /** Presses that wait for Spotify to start share that start; only the latest carries on. */
 let launchWaiter = 0;
 /** Bumped on every change of session, so that results from an older one are dropped. */
@@ -180,10 +182,18 @@ function reuseUnchanged(prev: PlaybackState | null, next: PlaybackState | null):
 	};
 }
 
-/** Spotify applies a command a moment after accepting it. */
-function scheduleRefresh(get: () => PlayerStore) {
+/** Spotify applies a command a moment after accepting it. `queue`: one that changes what plays next. */
+function scheduleRefresh(get: () => PlayerStore, { queue = false } = {}) {
+	queueUnsettled ||= queue;
 	refreshTimers.forEach((t) => window.clearTimeout(t));
 	refreshTimers = [450, 1600].map((ms) => window.setTimeout(() => void get().refresh(), ms));
+	if (queueUnsettled)
+		refreshTimers.push(
+			window.setTimeout(() => {
+				queueUnsettled = false;
+				queueChanged();
+			}, 1600),
+		);
 }
 
 const isDevices = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "devices";
@@ -556,7 +566,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!ok) return;
 			announce(next ? "Shuffle on" : "Shuffle off");
 			queueChanged();
-			scheduleRefresh(get);
+			scheduleRefresh(get, { queue: true });
 		},
 
 		cycleRepeat: async () => {
@@ -572,7 +582,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!ok) return;
 			announce(next === "off" ? "Repeat off" : next === "track" ? "Repeat one" : "Repeat all");
 			queueChanged();
-			scheduleRefresh(get);
+			scheduleRefresh(get, { queue: true });
 		},
 
 		setVolume: async (percent) => {
@@ -628,7 +638,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			listPlayed(uris);
 			const t = startAt ?? playable[0];
 			announce(`Playing ${t.name} by ${t.artists[0]?.name ?? "unknown artist"}`);
-			scheduleRefresh(get);
+			scheduleRefresh(get, { queue: true });
 		},
 
 		playContext: async (contextUri, { offsetUri, offsetPosition, shuffle } = {}) => {
@@ -644,7 +654,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!ok) return;
 			if (afterwards) await withDevice(() => api.setShuffle(shuffle), { command: pressed("shuffle") });
 			announce(shuffle ? "Shuffle playing" : "Playing");
-			scheduleRefresh(get);
+			scheduleRefresh(get, { queue: true });
 		},
 
 		playUris: async (uris, label) => {
@@ -654,7 +664,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!ok) return;
 			listPlayed(valid);
 			if (label) announce(`Playing ${label}`);
-			scheduleRefresh(get);
+			scheduleRefresh(get, { queue: true });
 		},
 
 		addToQueue: async (tracks, name) => {
@@ -798,6 +808,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			pollBeforeSkip = -1;
 			refreshTimers.forEach((t) => window.clearTimeout(t));
 			refreshTimers = [];
+			queueUnsettled = false;
 			set({ state: null, devices: [], issue: null, loaded: false, webDeviceId: null, webPlayerStatus: "off", webPlayerError: null, launching: false, error: null });
 		},
 	};

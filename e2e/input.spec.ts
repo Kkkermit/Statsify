@@ -258,6 +258,33 @@ test("holding a shortcut key acts once, not on every repeat", async ({ page }) =
 	expect(errors).toEqual([]);
 });
 
+test("Space plays and pauses after a click on a button, and presses one reached with the keyboard", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/tracks");
+	const bar = playerBar(page);
+	const shuffle = bar.getByRole("button", { name: "Shuffle" });
+	await shuffle.click();
+	await expect(shuffle).toHaveAttribute("aria-pressed", "true");
+	await page.keyboard.press("Space");
+	await expect(bar.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	await expect(shuffle).toHaveAttribute("aria-pressed", "true");
+	// The menu gives focus back to its button.
+	const more = page.getByRole("button", { name: /^More options for/ }).first();
+	await more.click();
+	await page.getByRole("menuitem", { name: "Add to queue" }).click();
+	await expect(more).toBeFocused();
+	await page.keyboard.press("Space");
+	await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+	await expect(page.getByRole("menu")).toHaveCount(0);
+
+	await bar.getByRole("button", { name: "Previous", exact: true }).focus();
+	await page.keyboard.press("Shift+Tab");
+	await expect(shuffle).toBeFocused();
+	await page.keyboard.press("Space");
+	await expect(shuffle).toHaveAttribute("aria-pressed", "false");
+	await expect(bar.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});
+
 test("a seek set without a pointer or keys (as a screen reader does) is sent, and the bar keeps moving", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/now-playing");

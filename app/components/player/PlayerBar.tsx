@@ -39,7 +39,8 @@ function QueueButton({ shortcut }: { shortcut: string | undefined }) {
 			label="Queue"
 			size="sm"
 			active={shown}
-			onClick={toggleQueue}
+			// The second click of a double-click would undo the first.
+			onClick={(e) => e.detail < 2 && toggleQueue()}
 			aria-keyshortcuts={shortcut}
 			{...(docks ? { "aria-pressed": shown, "data-tip-state": shown ? "on" : "off" } : { "aria-haspopup": "dialog" as const })}
 		>
