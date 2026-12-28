@@ -546,11 +546,46 @@ describe("API client", () => {
 		signIn();
 		vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 429, headers: { "Retry-After": "7200" } })));
 		expect(await spotify("/me").catch((e: unknown) => e)).toMatchObject({ code: "rate_limited", retryAfter: 7200 });
+		signOut();
+		signIn();
 		const inAnHour = new Date(Date.now() + 3_600_000).toUTCString();
 		vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 429, headers: { "Retry-After": inAnHour } })));
 		const err = (await spotify("/me").catch((e: unknown) => e)) as SpotifyError;
 		expect(err.retryAfter).toBeGreaterThan(3500);
 		expect(err.retryAfter).toBeLessThanOrEqual(3600);
+	});
+
+	it("sends nothing more for a while when the wait is long or the quota is used up, then asks again", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn();
+			const used = { error: { status: 429, message: "Quota exceeded", reason: "QUOTA_EXCEEDED" } };
+			const fetchMock = vi.fn(async () => json(used, { status: 429, headers: { "Retry-After": "68167" } }));
+			vi.stubGlobal("fetch", fetchMock);
+			const usedUp = { code: "rate_limited", reason: "QUOTA_EXCEEDED", retryAfter: 68167 };
+			await expect(spotify("/me")).rejects.toMatchObject(usedUp);
+			await expect(spotify("/me/player")).rejects.toMatchObject(usedUp);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(5 * 60_000);
+			fetchMock.mockResolvedValue(json({ ok: true }));
+			await expect(spotify("/me")).resolves.toEqual({ ok: true });
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("doesn't try a used-up quota again even when Spotify gives no wait, nor hold the next account to it", async () => {
+		signIn();
+		const fetchMock = vi.fn(async () => json({ error: { status: 429, message: "Quota exceeded", reason: "QUOTA_EXCEEDED" } }, { status: 429 }));
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(within(500, spotify("/me"))).rejects.toMatchObject({ reason: "QUOTA_EXCEEDED" });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		signOut();
+		signIn();
+		fetchMock.mockResolvedValue(json({ ok: true }));
+		await expect(spotify("/me")).resolves.toEqual({ ok: true });
 	});
 
 	it("holds every request while Spotify asks one to wait, rather than letting each run into a 429", async () => {

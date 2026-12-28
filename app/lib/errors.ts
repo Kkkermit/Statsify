@@ -1,5 +1,5 @@
 import { AuthError } from "../spotify/auth";
-import { SpotifyError } from "../spotify/client";
+import { QUOTA_EXCEEDED, SpotifyError } from "../spotify/client";
 import { pluralize } from "./format";
 
 const OFFLINE = { title: "You're offline", detail: "Can't reach Spotify. Check your connection and try again." };
@@ -27,6 +27,13 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 			case "network":
 				return OFFLINE;
 			case "rate_limited":
+				if (error.reason === QUOTA_EXCEEDED) {
+					const wait = error.retryAfter !== null && error.retryAfter >= 60 ? `It asked to wait ${aboutHowLong(error.retryAfter)}.` : "Try again later.";
+					return {
+						title: "Spotify's limit for your app is used up",
+						detail: `Spotify allows each developer account a number of requests, shared by all its apps (Client IDs). ${wait}`,
+					};
+				}
 				return {
 					title: "Spotify asked us to slow down",
 					detail:
