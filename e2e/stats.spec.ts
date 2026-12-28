@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import type { PlayRow } from "./fake-history";
-import { enterDemo, seedDemo, settled, trackErrors } from "./helpers";
+import { box, enterDemo, seedDemo, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -215,17 +215,34 @@ test("pointing at a chart, or tapping it, says what is there, and a tap's answer
 	await expect(streams.getByRole("status")).toHaveText(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ · .*: \d+ streams?$/);
 });
 
-test("a lone Top albums takes the whole row of the top lists", async ({ page }) => {
-	await enterDemo(page, "/insights");
-	await settled(page);
-	const albums = await page.getByRole("region", { name: "Top albums", exact: true }).boundingBox();
-	const artists = await page.getByRole("region", { name: "Top artists", exact: true }).boundingBox();
-	const tracks = await page.getByRole("region", { name: "Top tracks", exact: true }).boundingBox();
-	expect(albums && artists && tracks).toBeTruthy();
-	if (!albums || !artists || !tracks) return;
-	if (Math.abs(tracks.y - artists.y) < 2 && albums.y > artists.y + 10) {
-		// Two columns: the third list spans both instead of leaving half a row empty.
-		expect(albums.width).toBeGreaterThan(artists.width * 1.9);
+test("the top lists are of one width, and a lone Top albums takes its whole row, whatever the sidebars leave", async ({ page }) => {
+	await seedDemo(page, { queueOpen: true, motion: "reduced" });
+	const list = (name: string) => box(page.getByRole("region", { name, exact: true }));
+	// Two columns beside the slim sidebar and beside the full one; one, with the queue open too.
+	for (const [width, columns] of [
+		[900, 2],
+		[1100, 2],
+		[1280, 1],
+	]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/insights");
+		await settled(page);
+		const [artists, tracks, albums] = [await list("Top artists"), await list("Top tracks"), await list("Top albums")];
+		expect(tracks.y === artists.y ? 2 : 1, `columns at ${width} px`).toBe(columns);
+		expect(Math.abs(artists.width - tracks.width), `${width} px`).toBeLessThan(2);
+		expect(Math.abs(albums.x + albums.width - tracks.x - tracks.width), `${width} px`).toBeLessThan(2);
+	}
+});
+
+test("a taste profile's songs keep their names readable, whatever the sidebars leave", async ({ page }) => {
+	await seedDemo(page, { queueOpen: true, motion: "reduced" });
+	// The full sidebar alone, then the queue open too.
+	for (const width of [1024, 1366]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/insights?view=taste");
+		const song = page.getByRole("table", { name: "On the rise" }).getByRole("row").first().getByRole("cell").nth(1);
+		// The cover, then room for a good part of the title, as on a 320 px phone.
+		expect((await box(song)).width, `${width} px`).toBeGreaterThan(120);
 	}
 });
 
@@ -393,6 +410,15 @@ test.describe("signed in", () => {
 		await expect(page.getByRole("status", { name: "Loading your history" })).toBeVisible();
 		await expect(page.getByText("Unlock the full picture")).toHaveCount(0);
 		await expect(page.getByText("So far these are only the plays Statsify saved.")).toBeVisible({ timeout: 20_000 });
+	});
+
+	test("a saved log opened by its address isn't called empty before it has opened", async ({ page }) => {
+		await mockSpotify(page, { latency: 2500 });
+		await page.goto("/recent?view=log");
+		await expect(page.getByRole("heading", { level: 1, name: "Recently played" })).toBeVisible();
+		await expect(page.getByRole("main").getByRole("status", { name: "Loading" })).toBeVisible();
+		await expect(page.getByText("Your saved log is empty")).toHaveCount(0);
+		await expect(page.getByRole("table", { name: "Most recent 300 plays" })).toBeVisible({ timeout: 20_000 });
 	});
 
 	test("offline, the history pages say so with a retry instead of loading for ever", async ({ page }) => {
