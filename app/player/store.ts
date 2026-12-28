@@ -183,9 +183,10 @@ const independent = (a: CommandKind, b: CommandKind) => (a === b ? a === "skip" 
 const currentLine = (): Line => (line?.gen === generation ? line : (line = { gen: generation, out: [], latest: new Map() }));
 /**
  * A look at the player asked for while a command is out can be answered before Spotify has carried
- * it out: shown, it would take the press back, and a second press would count from there.
+ * it out: shown, it would take the press back, and a second press would count from there. A song
+ * on its way into the queue changes nothing such a look shows, and an album is many of them.
  */
-const commandOut = () => line?.gen === generation && line.out.length > 0;
+const commandOut = () => line?.gen === generation && line.out.some((c) => c.kind !== "queue");
 /**
  * A command unanswered for this long (one on a dropped connection takes 20 s to fail) stops holding
  * up the presses after it, and what Spotify says is shown again.
@@ -399,13 +400,14 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		const gen = generation;
 		// Until a poll shows the new song, the one on show is out of date.
 		const changesSong = command.kind === "skip" || command.kind === "list";
-		lastLocalChange = Date.now();
+		const changesPlayer = command.kind !== "queue";
+		if (changesPlayer) lastLocalChange = Date.now();
 		// A change of song is marked as it goes out and again as it lands: a poll answered between
 		// the two can still show the song before.
 		if (changesSong) markSkip();
 		const done = () => {
 			// Polls that started before Spotify applied this change would show the old state.
-			lastLocalChange = Date.now();
+			if (changesPlayer) lastLocalChange = Date.now();
 			if (changesSong) markSkip();
 			set({ issue: null });
 			return true;
