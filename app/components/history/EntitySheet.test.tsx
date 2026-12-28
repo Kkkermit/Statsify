@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { entityRows, sortEntities } from "../../analytics/entities";
-import type { Dataset } from "../../history/dataset";
+import { DatasetBuilder, emptyDataset, type Dataset } from "../../history/dataset";
 import { generateDemoDataset } from "../../history/demo";
 import { useHistory } from "../../history/store";
 import { enterDemo, signOut } from "../../spotify/auth";
@@ -61,10 +61,29 @@ describe("<EntitySheet />", () => {
 		);
 	});
 
+	it("doesn't say a song wasn't played when opened from all time, a period without bounds", async () => {
+		const song = sortEntities(entityRows(ds, "track"), "streams")[0];
+		renderWithProviders(<EntitySheet />);
+		act(() => openEntity({ ref: song.ref, range: {}, rangeLabel: "All time" }));
+		expect(await screen.findByRole("region", { name: "All-time stats" })).toBeInTheDocument();
+		expect(screen.queryByText(/not played/)).toBeNull();
+	});
+
 	it("leaves focus to the dialog when it first opens", async () => {
 		const artist = sortEntities(entityRows(ds, "artist"), "streams")[0];
 		renderWithProviders(<EntitySheet />);
 		act(() => openEntity({ ref: artist.ref }));
 		expect(await screen.findByRole("heading", { level: 2, name: artist.name })).not.toHaveFocus();
+	});
+
+	it("leads to a search for a song named without its link, as Account data names them", async () => {
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		b.add({ ts: Date.UTC(2025, 5, 1), ms: 200_000, track: "Tide & Moon", artist: "Mara Vale", album: "", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ dataset: b.finish() });
+		renderWithProviders(<EntitySheet />);
+		act(() => openEntity({ ref: { kind: "track", track: 0 } }));
+		const link = await screen.findByRole("link", { name: "Find on Spotify" });
+		expect(link).toHaveAttribute("href", "/search?q=Tide%20%26%20Moon%20Mara%20Vale");
+		expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
 	});
 });

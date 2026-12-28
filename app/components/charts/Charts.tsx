@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { formatCompact, wholePercents } from "../../lib/format";
 import { Skeleton } from "../ui/Feedback";
+import { LeadMark, LeadText, type Lead } from "../ui/Lead";
 import { ChartStatus, ChartTooltip } from "./ChartFrame";
 import { leaveUnlessTouch } from "./pointer";
 import { COLUMN_GAP, LABEL_CHAR_PX, labelStep, niceTicks } from "./scale";
@@ -13,6 +14,7 @@ export function StatTile({
 	sub,
 	icon,
 	delta,
+	lead,
 	className,
 }: {
 	label: string;
@@ -20,16 +22,22 @@ export function StatTile({
 	sub?: ReactNode;
 	icon?: ReactNode;
 	delta?: { value: number; label: string } | null;
+	/** Where the tile leads, for a `value` in words. */
+	lead?: Lead | null;
 	className?: string;
 }) {
+	const leads = lead && typeof value === "string" ? { lead, value } : null;
 	return (
-		<div className={cn("card card-interactive flex min-w-0 flex-col gap-2 p-5", className)}>
+		<div className={cn("card card-interactive relative flex min-w-0 flex-col gap-2 p-5", className)}>
 			<div className="flex items-center justify-between gap-2">
-				<p className="text-sm font-medium text-muted">{label}</p>
+				<p className="text-sm font-medium text-muted">
+					{label}
+					{leads ? <LeadMark /> : null}
+				</p>
 				{icon ? <span aria-hidden className="text-accent-text [&_svg]:size-4">{icon}</span> : null}
 			</div>
 			{/* Two lines before an ellipsis: a top artist cut to "The Analog S…" says too little. */}
-			<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{value}</p>
+			<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{leads ? <LeadText lead={leads.lead}>{leads.value}</LeadText> : value}</p>
 			{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
 				<p className="truncate text-sm text-muted">{sub}</p>
 			) : null}

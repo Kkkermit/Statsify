@@ -18,6 +18,7 @@ import { useScrollMore } from "../lib/hooks";
 import { shuffled } from "../lib/shuffle";
 import { usePlayer } from "../player/store";
 import { AllTime } from "../components/history/AllTime";
+import { genreLink } from "../components/widgets/period";
 import { useSettings, type DefaultRange } from "../settings/store";
 import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
 import { useTopArtists, useTopTracks } from "../spotify/queries";
@@ -155,26 +156,51 @@ function TopArtists({ range }: { range: TimeRange }) {
 	const artists = useTopArtists(range);
 	const playContext = usePlayer((s) => s.playContext);
 	const cards = useCardOptions("top");
+	// Reached from a genre, wherever one is named.
+	const [genre, setGenre] = useAddressState<string>("genre", "", () => true);
 	if (artists.isPending) return <CardViewSkeleton options={cards} round />;
 	if (artists.isError) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
 	const list = artists.data ?? [];
 	if (!list.length) return <EmptyState icon={<Mic2 />} title="No top artists yet">Listen a bit more and check back, or pick a longer time range.</EmptyState>;
+	const shown = genre ? list.filter((a) => a.genres.includes(genre)) : list;
 	return (
-		<CardView options={cards}>
-			{list.map((a, i) => (
-				<CardItem
-					key={a.id}
-					to={`/artist/${a.id}`}
-					images={a.images}
-					title={a.name}
-					subtitle={a.genres.slice(0, 2).join(", ") || "Artist"}
-					round
-					rank={i + 1}
-					priority={i < 6}
-					onPlay={() => void playContext(a.uri)}
-				/>
-			))}
-		</CardView>
+		<>
+			{genre ? (
+				<div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+					<p className="text-sm text-muted [overflow-wrap:anywhere]">
+						{shown.length} of your top {pluralize(list.length, "artist")} {shown.length === 1 ? "plays" : "play"} <strong className="text-fg">{genre}</strong>
+					</p>
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => {
+							setGenre("");
+							// The button goes with the genre: focus goes to the page's heading rather than being lost.
+							document.querySelector<HTMLElement>("[data-page-heading]")?.focus();
+						}}
+					>
+						Show every artist
+					</Button>
+				</div>
+			) : null}
+			<CardView options={cards}>
+				{list.map((a, i) =>
+					shown.includes(a) ? (
+						<CardItem
+							key={a.id}
+							to={`/artist/${a.id}`}
+							images={a.images}
+							title={a.name}
+							subtitle={(genre ? [genre, ...a.genres.filter((g) => g !== genre)] : a.genres).slice(0, 2).join(", ") || "Artist"}
+							round
+							rank={i + 1}
+							priority={i < 6}
+							onPlay={() => void playContext(a.uri)}
+						/>
+					) : null,
+				)}
+			</CardView>
+		</>
 	);
 }
 
@@ -243,7 +269,7 @@ function TopGenres({ range }: { range: TimeRange }) {
 				table={genres.length ? { columns: ["Genre", "Share"], rows: genres.map((g) => [g.name, formatPercent(g.weight)]) } : undefined}
 			>
 				{genres.length ? (
-					<BarList label="Top genres" items={genres.map((g) => ({ key: g.name, label: g.name, value: g.weight, display: formatPercent(g.weight), sublabel: `${g.count} of your top artists` }))} />
+					<BarList label="Top genres" items={genres.map((g) => ({ key: g.name, label: g.name, value: g.weight, display: formatPercent(g.weight), sublabel: `${g.count} of your top artists`, href: genreLink(range, g.name) }))} />
 				) : (
 					<EmptyState icon={<Tags />} title="No genre data">
 						Spotify didn't return genres for your top artists. This happens for some apps since Spotify's 2026 API changes.

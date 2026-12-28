@@ -47,3 +47,95 @@ test("Top charts opens on the period it was linked with, and keeps it from chart
 	await page.goto("/");
 	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/top/tracks?range=short_term");
 });
+
+test("records, streaks and years on Insights lead to the days, the song and the year they're about", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/insights");
+	const records = page.getByRole("region", { name: "Records" });
+	const day = records.getByRole("link", { name: /: what you played that day$/ }).first();
+	const minutes = (await day.innerText()).trim();
+	// Pressed anywhere: the whole card leads there, not only its words.
+	await records.getByText("Biggest day").click({ force: true });
+	await expect(page).toHaveURL(/\/streams\?range=custom&from=(\d{4}-\d\d-\d\d)&to=\1$/);
+	await expect(page.getByRole("region", { name: "Totals" })).toContainText(`Time listened${minutes}`);
+	await page.goBack();
+	await expect(day).toBeInViewport();
+
+	await records.getByRole("button", { name: /× in a day: your stats for / }).click();
+	await expect(page.getByRole("dialog")).toContainText("Song");
+	await page.keyboard.press("Escape");
+
+	const main = page.getByRole("main");
+	await page.getByRole("list", { name: "Listening per year" }).getByRole("link").last().click();
+	await expect(page).toHaveURL(/\/insights\?period=y\d{4}$/);
+	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
+	expect(await main.evaluate((el) => el.scrollTop)).toBe(0);
+	await page.goBack();
+	await expect(page.getByRole("radiogroup", { name: "Date range" }).getByRole("radio", { name: "All time" })).toBeChecked();
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(1000);
+
+	await page.getByRole("region", { name: "Summary" }).getByRole("link", { name: /^\d+ days: what you played on those days$/ }).click();
+	await expect(page.getByRole("region", { name: "Totals" })).toBeVisible();
+});
+
+test("the details of an artist or a song play it, queue it, and lead to the days it was played", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/artists?range=all_time");
+	await page.getByRole("list", { name: /^Your artists, / }).getByRole("button").first().click();
+	const sheet = page.getByRole("dialog");
+	const artist = await sheet.getByRole("heading", { level: 2 }).innerText();
+	await sheet.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByLabel("Player", { exact: true })).toContainText(artist);
+
+	await sheet.getByRole("list", { name: "Top songs" }).getByRole("button").first().click();
+	const song = await sheet.getByRole("heading", { level: 2 }).innerText();
+	await sheet.getByRole("button", { name: "Add to queue" }).click();
+	await expect(page.getByText(`Added “${song}” to the queue`)).toBeVisible();
+	await sheet.getByRole("region", { name: "All-time stats" }).getByRole("link").first().click();
+	await expect(page).toHaveURL(/\/streams\?range=custom&from=/);
+	await expect(sheet).toBeHidden();
+	await expect(page.getByRole("region", { name: "Every play" })).toContainText(song);
+});
+
+test("a genre leads to the top artists who play it, and a taste profile's songs play", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/genres?range=medium_term");
+	const genre = page.getByRole("list", { name: "Top genres" }).getByRole("link").first();
+	const name = (await genre.locator(".truncate").first().innerText()).trim();
+	await genre.click();
+	await expect(page).toHaveURL(/\/top\/artists\?range=medium_term&genre=/);
+	const main = page.getByRole("main");
+	await expect(main.getByText(new RegExp(`^\\d+ of your top \\d+ artists play ${name}$`))).toBeVisible();
+	const cards = main.locator("[data-card-link]");
+	const some = await cards.count();
+	await main.getByRole("button", { name: "Show every artist" }).click();
+	await expect.poll(() => cards.count()).toBeGreaterThan(some);
+	await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+
+	await page.goto("/insights?view=taste");
+	const row = page.getByRole("table", { name: "On the rise" }).getByRole("row").first();
+	const play = row.getByRole("button", { name: /^Play / });
+	const song = (await play.getAttribute("aria-label"))!.replace(/^Play /, "");
+	await row.hover();
+	await play.click();
+	await expect(page.getByLabel("Player", { exact: true }).getByRole("link", { name: song, exact: true })).toBeVisible();
+	await expect(row.getByRole("link").first()).toHaveAttribute("href", /^\/artist\//);
+});
+
+test("Back finds a ranking opened out, filtered and scrolled as it was left", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/tracks?range=all_time");
+	const main = page.getByRole("main");
+	await main.getByRole("searchbox", { name: "Filter songs" }).fill("a");
+	const rows = main.getByRole("list", { name: /^Your songs/ }).getByRole("button");
+	const first = await rows.count();
+	await main.getByRole("button", { name: /^Show more/ }).click();
+	await expect.poll(() => rows.count()).toBeGreaterThan(first);
+	const shown = await rows.count();
+	await rows.last().click();
+	await page.getByRole("dialog").getByRole("link", { name: "Album page" }).click();
+	await expect(page).toHaveURL(/\/album\//);
+	await page.goBack();
+	await expect(rows).toHaveCount(shown);
+	await expect(rows.last()).toBeInViewport();
+});

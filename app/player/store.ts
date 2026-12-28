@@ -24,6 +24,9 @@ import { askAgain, changeShown, listPlayed, nearest, resetQueue, shownQueue, ski
  */
 type PlayerIssue = "no_device" | "no_spotify" | "spotify_offline" | "premium" | "offline" | null;
 
+/** What queueing a song needs of it: songs from the listening history have no more. */
+type Queueable = Pick<Track, "uri" | "name"> & Partial<Pick<Track, "isLocal">>;
+
 interface PlayerStore {
 	state: PlaybackState | null;
 	devices: Device[];
@@ -55,7 +58,7 @@ interface PlayerStore {
 	/** Play songs by their spotify:track: links (from listening history). */
 	playUris: (uris: string[], label?: string) => Promise<void>;
 	/** Add a song, or all of an album (`name`), to the end of the songs already queued. */
-	addToQueue: (tracks: Track | Track[], name?: string) => Promise<void>;
+	addToQueue: (tracks: Queueable | Queueable[], name?: string) => Promise<void>;
 	/**
 	 * Play the song at `position` (from 0) in Up next by skipping to it, as Spotify's own queue
 	 * does: the songs after it, and the playlist or album it's from, play on as before. Its place is
