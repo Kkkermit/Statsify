@@ -3,6 +3,22 @@
 How to use Statsify day to day. For installing it and the one-time Spotify setup, see the
 [README](../README.md). If something doesn't work, see [Troubleshooting](#troubleshooting).
 
+- [Playing music](#playing-music): [starting Spotify](#spotify-starts-hidden-on-its-own),
+  [the queue](#up-next-and-the-queue), [if it doesn't start](#if-it-doesnt-start),
+  [in a browser](#in-a-browser)
+- [Your listening history](#your-listening-history): [importing](#importing-your-spotify-data),
+  [the stats pages](#the-stats-pages), [backing up and deleting](#backing-up-exporting-and-deleting)
+- [Your library](#your-library): [songs](#songs), [playlists](#playlists),
+  [pins and folders](#pinned-playlists-and-folders), [new releases](#new-releases),
+  [instant playlists](#instant-playlists)
+- [Lyrics](#lyrics) and [full screen](#full-screen)
+- [Make it yours](#make-it-yours): colours, the see-through window and [your layout](#your-layout)
+- [Keyboard, charts and other details](#keyboard-charts-and-other-details):
+  [shortcuts](#keyboard-shortcuts), [on a Mac](#on-a-mac)
+- [Your account](#your-account): [changing your Client ID](#changing-your-client-id)
+- [Installing, updating and uninstalling](#installing-updating-and-uninstalling)
+- [Troubleshooting](#troubleshooting) and [the developer log](#the-developer-log)
+
 ## Playing music
 
 Statsify is a remote control for Spotify. The music plays in the Spotify app (on this PC, or any
@@ -20,8 +36,8 @@ You don't need to open Spotify's window. In the desktop app:
 3. When Spotify comes online (usually 3–10 seconds), playback moves to it and your music starts.
    If a song stopped partway last time, it carries on from there.
 
-You can also start it without playing: **Devices** in the player bar (its icon is the device in use,
-or a screen and a speaker when there's none) → **Start Spotify in the background**.
+You can also start it without playing: the devices button in the player bar (its icon is the device
+in use, or a screen and a speaker when there's none) → **Start Spotify in the background**.
 
 Statsify only starts Spotify when there's nothing to play on this PC, and only for things that mean
 "play something": Play, Next, Previous, or playing a song, album or playlist. Pause, volume, seeking
@@ -33,6 +49,24 @@ button.
 
 To turn this off: **Settings → Stats & playback → Start Spotify in the background**. Then Play shows
 "No active Spotify device" with buttons to open Spotify or choose a device instead.
+
+### Up next and the queue
+
+**Queue** in the player bar, or <kbd>Q</kbd>, shows what plays next: songs you added first, then the
+rest of the playlist or album. On a phone, open **Now playing** and choose **Queue**.
+
+- **Where it shows:** on the right, beside the page, where it stays open while you move around. The
+  button in its header moves it to a window instead, and back; so does *Settings → Stats & playback →
+  Queue*. A Statsify window under 1280 px wide has no room beside the page, so there it always opens
+  as a window.
+- **Add songs:** **⋯ → Add to queue** on any song, or on an album's page for the whole album.
+- **Skip ahead:** choose a song in the list. The playlist carries on after it, as in Spotify, even if
+  you queued something on another device meanwhile. Each song passed over counts as a skip on your
+  Spotify device, as pressing Next would, and songs you added before it leave the queue.
+- **Keep it:** **Save** makes a private playlist of the song playing and what's in the list.
+
+Spotify only tells apps the next 20 songs, and doesn't let them remove or reorder what's in the
+queue: do that in the Spotify app, and Statsify shows the change.
 
 ### Tips
 
@@ -47,12 +81,6 @@ To turn this off: **Settings → Stats & playback → Start Spotify in the backg
 - **Previous** goes back a song in the first few seconds of one (a song you skipped partway picks
   up where it stopped, with **Start over**); later, or on the first song of a playlist, it starts
   the song again, as in Spotify's own apps.
-- **Up next and the queue:** **Queue** in the player bar (on a tablet or computer) shows the song
-  playing, where it's playing from, and what plays next: songs you added with **⋯ → Add to queue**
-  first, then the rest of the playlist or album. Choose a song there to skip straight to it; the
-  playlist carries on after it, as in Spotify. On a phone, **Now playing** has the same Up next
-  list. Each song skipped over this way counts as a skip on your Spotify device, as pressing Next
-  would.
 - **Greyed-out controls** are ones Spotify won't allow right now: skipping during an ad, shuffle
   on a podcast, or anything on a device Spotify doesn't let other apps control (some speakers and
   TVs).
@@ -76,10 +104,9 @@ Notes:
 
 - Spotify's window may flash briefly the first time on some setups (for example right after a
   Spotify update). Statsify never brings it to the front on purpose.
-- The Microsoft Store version of Spotify is started through its Windows app alias. If your PC has
-  that alias turned off (*Settings → Apps → Advanced app settings → App execution aliases*), Statsify
-  can't find it and says it isn't installed; turn the Spotify alias on, or install Spotify from
-  spotify.com.
+- The Microsoft Store version of Spotify is started through its Windows app alias. If Statsify says
+  Spotify isn't installed though you have the Store version, turn its alias on in Windows (*Settings
+  → Apps → Advanced app settings → App execution aliases*), or install Spotify from spotify.com.
 - On macOS Statsify uses `open -g -j` (starts Spotify hidden in the background); on Linux it starts
   `spotify` from your PATH, the Flatpak or the Snap.
 
@@ -107,16 +134,15 @@ it.
 2. Request **Extended streaming history**: every play since you joined, with skips, devices and
    countries. It can take up to 30 days. **Account data** (the last year) arrives within about 5
    days.
-3. Spotify emails you a link when your data is ready. Download the `.zip`.
-4. Drop it on **Import history**, or use **Choose files**. The `StreamingHistory` and
+3. Confirm the request in the email Spotify sends you.
+4. Spotify emails you a link when your data is ready. Download the `.zip`.
+5. Drop it on **Import history**, or use **Choose files**. The `StreamingHistory` and
    `Streaming_History_Audio` `.json` files from inside it work too.
 
 The files are read on this device; nothing is uploaded. You can import Account data now and the
 extended streaming history when it arrives: plays in both are counted once and keep the extended
-history's details (album, device, skips), and importing the same file again adds nothing. (Before
-1.4.0, a short song on repeat, or one you skipped and started again, was sometimes counted once,
-and a song from a compilation sometimes twice. Import your extended streaming history again to put
-both right.)
+history's details (album, device, skips), and importing the same file again adds nothing.
+
 You can open other pages while a long history is read. **Import complete** lists, for each file,
 the new plays, podcast plays, plays you already had, and entries skipped because they had no song
 or episode (ads, for example).
@@ -135,41 +161,46 @@ Because Spotify only shares the last 50 plays without their length, a saved play
 whole song, and if Statsify is closed while you play more than 50 songs, the oldest are missed.
 Your next data export fills the gaps: an exported play replaces the saved one.
 
-### All time, Streams and Insights
+### The stats pages
 
-Spotify's own charts stop at a year. **Top charts → All time** adds up your whole listening history
-(your imported Spotify export plus the plays Statsify saves): your first and latest listen, streams,
-listening time, songs, artists, albums, days listened, longest streak and top genre, then your
-songs, artists or albums ranked any way you like, or your genres by listening time and your
-listening per year. **Streams** has an **All time** range too. Make it the default in **Settings →
-Stats & playback → Default time range**.
+A **stream** is a play of 30 seconds or more, as Spotify counts them. The "plays" in **Insights**
+(the heatmap, calendar, devices, countries and sessions) are streams too: skips don't count.
 
-A **stream** is a play of 30 seconds or more, as Spotify counts them, and the "plays" in
-**Insights** (the heatmap, calendar, devices, countries and sessions) are streams too: skips don't
-count.
-
-Genres come from Spotify, which tags artists rather than songs: Statsify looks up your 50
-most-played artists (a few at a time, remembered on this PC), so the first visit can take a few
-seconds to fill in.
-
+- **Top charts:** Spotify's own ranking of your listening over the last **4 weeks**, **6 months** and
+  **1 year**. Arrows on your top tracks compare each one's place with the next longer period. Albums
+  are ranked from your top tracks, and **Genres & eras** adds release decades, how many tracks are
+  explicit and how varied your artists are.
+- **Top charts → All time:** Spotify's charts stop at a year, so this adds up your whole listening
+  history: your first and latest listen, streams, listening time, days listened, longest streak and
+  top genre, then your songs, artists or albums ranked any way you like, your genres by listening
+  time, and your listening per year. To open Top charts on it, choose it in **Settings → Stats &
+  playback → Default time range**.
 - **Streams:** how much you listened in the last 24 hours, week, month, 6 months, year, all time or
   any dates, with every play listed. Rank songs, artists or albums by most or fewest streams or
-  minutes, first or last listened, or name. A **stream** is a play of 30 seconds or more, the same
-  threshold Spotify uses.
-- **Details:** select any song, artist or album for streams, time, rank, first and last listen and
-  more.
-- **Insights:** **Listening history** has lifetime stats, a listening heatmap and calendar,
-  records, habits, discovery, least played and forgotten favourites, year-by-year totals, and
-  podcasts and audiobooks per show (kept apart from your music stats). **Taste profile** works
-  without an import, from Spotify's top lists.
+  minutes, first or last listened, or name.
+- **Recently played:** **Last 50** is what Spotify shares; **Saved log** shows the latest 300 plays
+  in your listening history.
+- **Insights → Listening history:** lifetime stats, a listening heatmap and calendar, records,
+  habits, discovery, least played and forgotten favourites, year-by-year totals, and podcasts and
+  audiobooks per show (kept apart from your music stats).
+- **Insights → Taste profile:** what's on the rise, what you always come back to and what's fading
+  out, from Spotify's top lists. It works without an import.
+- **Details:** select a song, artist or album in any ranking, or **Your listening stats** in a song's
+  **⋯** menu, for its streams, time listened, rank, first and last listen, skips, streams over time
+  and recent plays (and an artist's top songs and albums).
+
+Genres come from Spotify, which tags artists rather than songs. For **All time**, Statsify looks up
+your 50 most-played artists (a few at a time, remembered on this device), so the first visit can take
+a few seconds to fill in.
 
 ### Backing up, exporting and deleting
 
 - **Back up:** in the desktop app, your history is one SQLite file you can copy;
   [DATABASE.md](DATABASE.md#backups-and-moving-pcs) says where it is and how. In a browser it lives
   in the browser's storage for the site, so keep your Spotify export to import again.
-- **Export:** **Import history → Export as CSV** saves every song you played as a spreadsheet;
-  **Streams → Export CSV** saves the period on screen.
+- **Export:** **Import history → Export as CSV** saves a spreadsheet with a row for every time you
+  played a song: when, for how long, the album, device and country, and whether you skipped it.
+  **Streams → Export CSV** saves the period on screen. Podcasts and audiobooks aren't included.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
   device. **Settings → Account → Sign out and erase data** does the same and signs you out. It only
   erases once the history has loaded; if Spotify can't be reached it says so and keeps you signed
@@ -178,27 +209,40 @@ seconds to fill in.
 
 ## Your library
 
-### Liked Songs and your playlists
+### Songs
+
+Every song has a **⋯** menu: **Your listening stats** (once you have a listening history), **Play
+30-second preview**, **Add to queue**, **Save to Liked Songs**, **Add to playlist…**, **Go to
+artist**, **Go to album**, **Open in Spotify** and **Copy link**.
 
 - **Like a song:** the heart next to the song in the player bar (on wider screens), on the
   Overview's now-playing card and on **Now playing** saves the playing song to your Liked Songs;
-  it's filled while the song is in them, and pressing it again removes it. For any other song, open its **⋯** menu and
-  choose **Save to Liked Songs** (or **Remove from Liked Songs**). **Library → Liked songs**
-  follows straight away.
+  it's filled while the song is in them, and pressing it again removes it. For any other song, use
+  its **⋯** menu. **Library → Liked songs** follows straight away.
 - **Add to a playlist:** **Add to playlist** next to the heart on **Now playing**, or **⋯ → Add to
   playlist…** on any song. Pick one of your playlists (yours and collaborative ones: Spotify
   doesn't let anyone add to other people's), type to filter a long list (the cursor starts in the
   box), or choose **New playlist** to make a private one that starts with the song. **Open** in the
   message goes to the playlist. If Statsify has already loaded that playlist and the song is in it,
   it asks before adding it a second time.
+- **Previews** play without Premium. **Settings → Stats & playback → Preview volume** sets how loud
+  they are.
+- **Search** looks through your top tracks, recent plays and playlists first (**Include liked songs**
+  adds those), then the whole Spotify catalogue.
 
-Statsify only adds: it never removes or reorders songs in your playlists, and never deletes one.
+### Playlists
+
+A playlist's page has a search box, sorting (by playlist order, title, artist, album, date added or
+duration, remembered for each playlist) and **Playlist stats**: its length, its most featured
+artists, when its songs were released and when they were added.
+
+Statsify only adds to playlists: it never removes or reorders songs in them, and never deletes one.
 
 **Playlists open at once** after the first time, even after a restart: Statsify keeps the
 playlists and Liked Songs you've opened (up to 25) on your device, shows them straight away, and
-asks Spotify whether they've changed, downloading them again only if they have (or once a week). Without a
-connection it shows the kept copy with a note that it may be out of date. They're removed when you
-sign out, and **Settings → Data & about → Clear cache** removes them too.
+asks Spotify whether they've changed, downloading them again only if they have (or once a week).
+Without a connection it shows the kept copy with a note that it may be out of date. They're removed
+when you sign out, and **Settings → Data & about → Clear cache** removes them too.
 
 ### Pinned playlists and folders
 
@@ -262,9 +306,9 @@ creates private playlists.
 ## Lyrics
 
 Press <kbd>L</kbd> (or the microphone button in the player bar) to open the playing song's lyrics,
-and again to go back. They're also on the **Now playing** page and in the full-screen player. Synced lyrics light up word by word as they're sung (using real word timing when the song
-has it; otherwise words are spread across each line) and scroll by themselves. Click a line to jump
-there. On the Lyrics page, scrolling by hand or moving to a line with <kbd>Tab</kbd> stops the
+and again to go back. They're also on the **Now playing** page and in the full-screen player.
+Synced lyrics light up word by word as they're sung (using real word timing when the song has it;
+otherwise words are spread across each line) and scroll by themselves. Click a line to jump there. On the Lyrics page, scrolling by hand or moving to a line with <kbd>Tab</kbd> stops the
 scrolling, so the line you're on stays put; **Back to current line** picks it up again.
 
 - **Timing:** if a song's lyrics run early or late, nudge them with **−** / **+** next to the
@@ -398,16 +442,18 @@ phone's).
   - **Width:** **Full width** or **Half width** (Key stats always takes the whole width). Two
     half-width widgets next to each other share a row on a wide screen; on a phone, a tablet or a
     large interface size they sit one under the other.
-  - **Rows:** **6 rows** or **10 rows**, for Top tracks, Recently played, Top albums and Playlist.
+  - **Rows:** **6 rows** or **10 rows**, for Top tracks, Recently played, New releases, Top albums
+    and Playlist.
   - **Range:** **Last 4 weeks**, **Last 6 months** or **Last year**, for Top tracks, Top artists,
     Top genres and Top albums. A widget's name says its period when it isn't 4 weeks ("Top tracks
     · 6 months").
   - **Choose another playlist…** for a Playlist widget.
   - **Remove** takes a widget off the page (the message that says so has **Undo**).
-  - **Add widget** in the bar at the top lists the widgets the page doesn't have yet (and those it
-    can have more than once), each with what it shows and where its data comes from. A widget goes
-    at the end of the page, and its **⋯** button takes focus, ready to move it. A second Top tracks
-    (or Top artists, genres, albums) starts on a period the page doesn't show yet.
+  - **Add widget** in the bar at the top lists the widgets the page doesn't have yet, each with what
+    it shows and where its data comes from. Top tracks, Top artists, Top albums and Playlist can be
+    there more than once; a second chart starts on a period the page doesn't show yet. A widget goes
+    at the end of the page, and its **⋯** button takes focus, ready to move it. The Overview holds
+    up to 16 widgets.
 
   The widgets:
 
@@ -447,8 +493,9 @@ phone's).
   sections are laid out once for every artist.
 - **View options** (the sliders button):
   - On song lists (a playlist, an album, **Liked songs**, **Top tracks**, **Recently played**):
-    **Comfortable** or **Compact** rows, and which columns show: **Album**, **Date added** (on
-    playlists and Liked songs) and **Length**. Every song list follows the same choice.
+    **Comfortable** or **Compact** rows, and which columns show: **Album** (not on an album's own
+    page), **Date added** (on playlists and Liked songs) and **Length**. Every song list follows the
+    same choice.
   - On pages of cards (the Library's playlists, albums and artists, **Top artists** and **Top
     albums**, **New releases**): **Grid** or **List**, **Small** or **Large**. The Library, Top
     charts and New releases each keep their own.
@@ -467,12 +514,33 @@ phone's).
 
 ## Keyboard, charts and other details
 
-- **Keyboard shortcuts:** press <kbd>?</kbd> for the full list. If you use speech input, or keys
-  set things off by accident, turn off **Settings → Keyboard → Single-key shortcuts**: Space,
-  letters, <kbd>/</kbd>, <kbd>?</kbd> and <kbd>[</kbd> then do nothing, while <kbd>Shift</kbd>
-  <kbd>←</kbd> / <kbd>→</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> and <kbd>Esc</kbd> keep working. The
-  list (the keyboard button in the top bar, or **Keyboard shortcuts** in the right-click menu)
-  then says **Off** next to the ones that don't.
+### Keyboard shortcuts
+
+Press <kbd>?</kbd> for this list in the app. It's also behind the keyboard button in the top bar and
+**Keyboard shortcuts** in the right-click menu. On a Mac, <kbd>Ctrl</kbd> is <kbd>⌘</kbd>.
+
+| Keys | What they do |
+| --- | --- |
+| <kbd>Space</kbd> | Play or pause |
+| <kbd>Shift</kbd> <kbd>→</kbd> / <kbd>←</kbd> | Next or previous song |
+| <kbd>S</kbd>, <kbd>R</kbd> | Shuffle, repeat |
+| <kbd>L</kbd> | Show or hide lyrics |
+| <kbd>Q</kbd> | Show or hide the queue |
+| <kbd>F</kbd> | Full-screen player (then <kbd>C</kbd> cover, <kbd>L</kbd> lyrics, <kbd>B</kbd> both) |
+| <kbd>F11</kbd> (Mac: <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>) | Full-screen window, in the desktop app |
+| <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> | Search |
+| <kbd>G</kbd> then <kbd>O</kbd>, <kbd>T</kbd>, <kbd>R</kbd>, <kbd>I</kbd>, <kbd>L</kbd>, <kbd>N</kbd> or <kbd>S</kbd> | Go to Overview, Top charts, Recently played, Insights, Library, New releases or Settings |
+| <kbd>[</kbd> | Collapse or expand the sidebar |
+| <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> | Bigger, smaller or normal interface, in the desktop app |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd> | [Developer log](#the-developer-log) |
+
+If you use speech input, or keys set things off by accident, turn off **Settings → Keyboard →
+Single-key shortcuts**: <kbd>Space</kbd>, letters, <kbd>/</kbd>, <kbd>?</kbd> and <kbd>[</kbd> then
+do nothing, while those with <kbd>Shift</kbd> or <kbd>Ctrl</kbd>, and <kbd>Esc</kbd>, keep working.
+The list in the app then says **Off** next to the ones that don't.
+
+### Charts, lists and messages
+
 - **Charts:** most charts have a **Table** button with the same numbers. Hover or tap a chart, or
   reach it with <kbd>Tab</kbd> and use <kbd>←</kbd> / <kbd>→</kbd> (<kbd>Home</kbd> / <kbd>End</kbd> for the
   ends), to read each value; the heatmap and calendar also take <kbd>↑</kbd> / <kbd>↓</kbd>, and
@@ -488,17 +556,22 @@ phone's).
   them.
 - **Messages:** messages in the corner wait while the pointer is over them or one of their buttons
   has keyboard focus.
-- **On a Mac:** the window has the usual traffic lights at the top left. The green one (or
-  <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>, or the **View** menu) makes Statsify full
-  screen in a space of its own, like any Mac app, and takes it out again; <kbd>F11</kbd> is the
-  Mac's Show Desktop, and <kbd>Esc</kbd> doesn't leave full screen. The red one (or <kbd>⌘</kbd>
-  <kbd>W</kbd>) follows *Settings → Stats & playback → Keep running in the menu bar*: on, the
-  window hides and Statsify keeps running (click its Dock icon, or **Open Statsify** in its menu
-  bar icon, to bring it back), leaving full screen first if it's in it; off, Statsify quits.
-  Shortcuts with <kbd>Ctrl</kbd> use <kbd>⌘</kbd> instead: <kbd>⌘</kbd> <kbd>K</kbd> to search,
-  <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> for the interface size. Drag the
-  window by its title bar, and double-click the bar to zoom it. The window's frame is light or
-  dark with Statsify's theme.
+
+### On a Mac
+
+The window has the usual traffic lights at the top left.
+
+- **The green one** (or <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>, or the **View** menu) makes Statsify
+  full screen in a space of its own, like any Mac app, and takes it out again. <kbd>F11</kbd> is the
+  Mac's Show Desktop, and <kbd>Esc</kbd> doesn't leave full screen.
+- **The red one** (or <kbd>⌘</kbd> <kbd>W</kbd>) follows *Settings → Stats & playback → Keep running
+  in the menu bar*. On, the window hides and Statsify keeps running (click its Dock icon, or **Open
+  Statsify** in its menu bar icon, to bring it back), leaving full screen first if it's in it. Off,
+  Statsify quits.
+- **Shortcuts** with <kbd>Ctrl</kbd> use <kbd>⌘</kbd> instead: <kbd>⌘</kbd> <kbd>K</kbd> to search,
+  for example.
+- **The title bar** moves the window when you drag it and zooms it when you double-click it. The
+  window's frame is light or dark with Statsify's theme.
 
 ## Your account
 
@@ -536,6 +609,30 @@ In a browser, every Statsify tab shares one sign-in. Signing out in one signs ou
 and signing in (or opening the demo) in one does the same in the others. A history imported or
 deleted in one changes in all of them.
 
+## Installing, updating and uninstalling
+
+The [README](../README.md#install) says which file to download and how to open an app that isn't
+signed.
+
+- **Checking the download:** `SHA256SUMS.txt` in each release lists every file's SHA-256 checksum.
+  Compare it with `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS or
+  `Get-FileHash <file>` in Windows PowerShell.
+- **Updating:** Statsify doesn't update itself yet. Install the new version over the old one; your
+  history, settings and sign-in are kept. On Windows, if the old version's uninstaller asks, leave
+  **Delete the application data** unticked: ticked, it erases your history and settings too.
+- **Uninstalling:** remove Statsify like any other app. Your history and settings stay on your
+  computer unless you delete them: the uninstaller of the Windows `-setup.exe` offers to ("Delete
+  the application data"); elsewhere, delete the data folder yourself
+  ([where it is](DATABASE.md#where-it-is)).
+- **The portable Windows `.exe`** needs Microsoft Edge WebView2, which Windows 11 includes. The
+  installers add it on Windows 10 if it's missing.
+- **The web version:** each release also has `Statsify_<version>_web.zip` to host yourself; see
+  [Production web build](DEVELOPMENT.md#production-web-build).
+- **The latest changes, before a release:** builds of `main` are under
+  [Actions → Desktop app](https://github.com/Kkkermit/Statsify/actions/workflows/desktop.yml) for 14
+  days. Open a run and download `statsify-Windows`, `statsify-macOS` or `statsify-Linux` (you need to
+  be signed in to GitHub).
+
 ## Troubleshooting
 
 ### Common problems
@@ -560,6 +657,7 @@ deleted in one changes in all of them.
 | Stats or playlists look out of date | Statsify keeps Spotify's answers for a few minutes, and checks kept playlists with Spotify each time you open one. **Settings → Data & about → Clear cache** fetches everything again (your history is kept). |
 | "No streaming history files found" when importing | Choose the `.zip` from Spotify, or the `StreamingHistory` / `Streaming_History_Audio` `.json` files inside it. |
 | "Damaged or incomplete zip" in the import summary | The download didn't finish. Download the file from Spotify's email again. |
+| A song you had on repeat was counted once, or a song from a compilation twice, in a history imported before 1.4.0 | Import your extended streaming history again: that puts both right. |
 | "Your listening history couldn't be opened, so new plays aren't being saved." | Statsify stops saving rather than risk overwriting your history. Choose **Try again**. If the message says the file is from a newer version of Statsify, update Statsify. |
 | Play does nothing, or Spotify doesn't start | See [If it doesn't start](#if-it-doesnt-start). |
 | No lyrics | See [Lyrics](#lyrics). |
