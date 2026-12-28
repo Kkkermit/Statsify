@@ -39,10 +39,10 @@ test("Top charts opens on the period it was linked with, and keeps it from chart
 	await page.goto("/top/artists?range=long_term");
 	const range = page.getByRole("radiogroup", { name: "Time range" });
 	const checked = range.getByRole("radio", { checked: true });
-	await expect(checked).toHaveAccessibleName("Last year");
+	await expect(checked).toHaveAccessibleName("Last 1 year");
 	await page.getByRole("navigation", { name: "Chart type" }).getByRole("link", { name: "Albums" }).click();
 	await expect(page).toHaveURL(/\/top\/albums\?range=long_term$/);
-	await expect(checked).toHaveAccessibleName("Last year");
+	await expect(checked).toHaveAccessibleName("Last 1 year");
 	await page.goto("/");
 	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/top/tracks?range=short_term");
 });
@@ -317,7 +317,7 @@ test("going back to a long playlist finds it where it was left, still searched",
 test("Top charts keeps its time range on the way back from an artist", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/top/artists");
-	const year = page.getByRole("radiogroup", { name: "Time range" }).getByRole("radio", { name: "Last year" });
+	const year = page.getByRole("radiogroup", { name: "Time range" }).getByRole("radio", { name: "Last 1 year" });
 	await year.click();
 	await page.getByRole("main").locator("[data-card-link]").nth(3).click();
 	await expect(page.getByText("Artist", { exact: true }).first()).toBeVisible();
