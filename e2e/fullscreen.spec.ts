@@ -184,6 +184,27 @@ test.describe("full-screen player", () => {
 		await expect(page.getByRole("dialog").getByRole("heading", { name: "Nothing is playing" })).toBeVisible();
 	});
 
+	test("says why a press did nothing, and stays while the controls fade [all sizes]", async ({ page }) => {
+		// The player bar's banner says it elsewhere; behind the full-screen player nobody sees it.
+		await mockSpotify(page, { devices: [] });
+		await page.goto("/now-playing");
+		await page.locator("#main").getByRole("button", { name: "Full-screen player" }).click();
+		const player = page.getByRole("dialog", { name: "Full-screen player" });
+		await player.getByRole("button", { name: "Play", exact: true }).click();
+		const problem = player.getByRole("alert");
+		await expect(problem).toContainText("No active Spotify device.");
+		await expect(player).toHaveAttribute("data-idle", "true");
+		await expect(problem).toBeInViewport({ ratio: 1 });
+		await problem.getByRole("button", { name: "Choose a device" }).click();
+		const devices = page.getByRole("dialog", { name: "Connect to a device" });
+		await expect(devices).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(devices).toBeHidden();
+		await expect(player).toBeVisible();
+		await problem.getByRole("button", { name: "Dismiss" }).click();
+		await expect(problem).toBeHidden();
+	});
+
 	test("shows the cover's colours from the start, never the stand-in greens gliding into them", async ({ page }) => {
 		await recordPalettes(page);
 		await seedDemo(page);

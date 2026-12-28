@@ -33,7 +33,7 @@ function Banner({ role, icon, onDismiss, children }: { role: "status" | "alert";
 	);
 }
 
-/** Why nothing plays, or nothing can be controlled, and what to do about it. */
+/** Why a press did nothing (no Premium, no device, offline), and what to do. Also in what covers this bar: the full-screen player and the Queue window. */
 export function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	const issue = usePlayer((s) => s.issue);
 	const launching = usePlayer((s) => s.launching);
