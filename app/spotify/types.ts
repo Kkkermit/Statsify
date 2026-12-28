@@ -154,6 +154,8 @@ export interface Queue {
 	currentUri: string | null;
 	/** The song that one was relinked from, if it was. */
 	currentLinkedFrom?: string;
+	/** Whether Spotify's answer was as long as they get (20 songs, or close). */
+	full?: boolean;
 }
 
 export interface SearchResults {

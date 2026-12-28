@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enterDemo, noSeriousA11y, trackErrors } from "./helpers";
+import { enterDemo, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
@@ -45,7 +45,10 @@ const playRow = async (page: Page, list: string, index: number) => {
 	await row.getByRole("button", { name: /^Play / }).click();
 };
 
-test.describe("the queue", () => {
+test.describe("the Queue window", () => {
+	// No room beside a page this narrow: the queue has a window over it.
+	test.use({ viewport: { width: 1200, height: 768 } });
+
 	test("a song from Up next plays by skipping to it, and the playlist plays on after it", async ({ page }) => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page);
@@ -382,7 +385,7 @@ test.describe("the queue", () => {
 
 	test("a queue that won't load says so and loads again on Try again", async ({ page }) => {
 		await mockSpotify(page);
-		let failures = 2;
+		let failures = Number.POSITIVE_INFINITY;
 		await page.route(
 			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player/queue",
 			async (route) => {
@@ -400,6 +403,8 @@ test.describe("the queue", () => {
 		await playPlaylist(page);
 		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
 		const dialog = page.getByRole("dialog", { name: "Queue" });
+		// The playlist shows a moment after its song, and Up next asks again for it.
+		await expect(dialog.getByText("Playing from")).toContainText("Playlist 1");
 		await expect(dialog.getByRole("alert")).toContainText("Couldn't load the queue");
 		failures = 0;
 		await dialog.getByRole("button", { name: "Try again" }).click();
@@ -433,7 +438,10 @@ test.describe("the queue", () => {
 	});
 });
 
-test.describe("the Queue panel with its neighbours", () => {
+test.describe("the Queue window with its neighbours", () => {
+	// No room beside a page this narrow: the queue has a window over it.
+	test.use({ viewport: { width: 1200, height: 768 } });
+
 	test("a toast over it leaves its Close button free, on a tablet", async ({ page }) => {
 		await page.setViewportSize({ width: 820, height: 1180 });
 		await mockSpotify(page);
@@ -532,7 +540,10 @@ test.describe("Up next on Now playing", () => {
 	});
 });
 
-test.describe("the demo's queue", () => {
+test.describe("the demo's Queue window", () => {
+	// No room beside a page this narrow: the queue has a window over it.
+	test.use({ viewport: { width: 1200, height: 768 } });
+
 	test("a preview from a song's menu puts the queue away, to play in its dock", async ({ page }) => {
 		await enterDemo(page, "/");
 		const dialog = await openQueue(page);
@@ -626,4 +637,221 @@ test.describe("the demo's queue", () => {
 		await playRow(page, "Up next", 1);
 		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(next[2]);
 	});
+});
+
+test.describe("the queue beside the page", () => {
+	const panel = (page: Page) => page.getByRole("complementary", { name: "Queue", exact: true });
+	const button = (page: Page) =>
+		page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue", exact: true });
+	/** What another device does to the same player, which Statsify only hears of by asking. */
+	const elsewhere = (page: Page, path: string) =>
+		page.evaluate(
+			(p) =>
+				fetch(`https://api.spotify.com/v1/me/player/${p}`, {
+					method: "POST",
+					headers: { Authorization: "Bearer access-0" },
+				}).then((r) => r.status),
+			path,
+		);
+
+	test("opens on the right, makes room rather than cover the page, and stays from page to page", async ({ page }) => {
+		const errors = trackErrors(page);
+		await mockSpotify(page);
+		const order = await playPlaylist(page);
+		const main = page.getByRole("main");
+		const before = (await main.boundingBox())!;
+		await expect(button(page)).toHaveAttribute("aria-pressed", "false");
+		await button(page).click();
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		await expect(button(page)).toHaveAttribute("aria-pressed", "true");
+		expect((await titles(page, "Up next")).slice(0, 3)).toEqual(order.slice(1, 4));
+		await expect(panel(page)).toContainText(/Next 20 songs, \d/);
+		const [room, side] = [(await main.boundingBox())!, (await panel(page).boundingBox())!];
+		expect(room.width).toBeLessThan(before.width);
+		expect(room.x + room.width).toBeLessThanOrEqual(side.x + 1);
+		await noSeriousA11y(page, "queue beside the page");
+
+		// A link in it opens the page beside it.
+		await panel(page).getByRole("link", { name: "Playlist 1" }).click();
+		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+		await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
+		await expect(panel(page)).toBeVisible();
+		await page.reload();
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		await button(page).click();
+		await expect(panel(page)).toBeHidden();
+		expect(errors).toEqual([]);
+	});
+
+	test("moves to a window and back from its header, and Settings has the same choice", async ({ page }) => {
+		await enterDemo(page, "/settings");
+		const choice = page.getByRole("radiogroup", { name: "Queue" });
+		await expect(choice.getByRole("radio", { name: "Right sidebar" })).toBeChecked();
+		await button(page).click();
+		await panel(page).getByRole("button", { name: "Show the queue in a window" }).click();
+		const dialog = page.getByRole("dialog", { name: "Queue" });
+		await expect(dialog.getByRole("table", { name: "Up next" })).toBeVisible();
+		await expect(panel(page)).toBeHidden();
+		await page.keyboard.press("Escape");
+		await expect(button(page)).toBeFocused();
+		await expect(choice.getByRole("radio", { name: "Window" })).toBeChecked();
+		await button(page).click();
+		await dialog.getByRole("button", { name: "Show beside the page" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		await expect(choice.getByRole("radio", { name: "Right sidebar" })).toBeChecked();
+	});
+
+	test("Q shows and hides it, and Esc inside it closes it, back to its button", async ({ page }) => {
+		await enterDemo(page, "/");
+		await expect(button(page)).toBeVisible();
+		await page.keyboard.press("q");
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		await page.keyboard.press("q");
+		await expect(panel(page)).toBeHidden();
+		await page.keyboard.press("q");
+		const more = panel(page).getByRole("table", { name: "Up next" }).getByRole("button", { name: /^More options/ });
+		await more.first().click();
+		await expect(page.getByRole("menu")).toBeVisible();
+		// The menu's own Esc, then the panel's.
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("menu")).toBeHidden();
+		await expect(panel(page)).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(panel(page)).toBeHidden();
+		await expect(button(page)).toBeFocused();
+	});
+
+	test("messages and previews show beside it, never over it", async ({ page }) => {
+		await enterDemo(page, "/");
+		await button(page).click();
+		const more = panel(page).getByRole("table", { name: "Up next" }).getByRole("button", { name: /^More options/ });
+		await more.nth(1).click();
+		await page.getByRole("menuitem", { name: "Add to queue" }).click();
+		const toast = page.locator("[data-toast]").filter({ hasText: "to the queue" });
+		await expect(toast).toBeVisible();
+		await more.nth(2).click();
+		await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
+		const preview = page.getByRole("complementary", { name: /^Preview: / });
+		await expect(preview).toBeVisible();
+		const edge = (await panel(page).boundingBox())!.x;
+		for (const box of [await toast.boundingBox(), await preview.boundingBox()]) expect(box!.x + box!.width).toBeLessThanOrEqual(edge);
+	});
+
+	test("a song queued or ended elsewhere doesn't change which song a tap plays", async ({ page }) => {
+		const log = await mockSpotify(page);
+		const order = await playPlaylist(page);
+		await button(page).click();
+		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+		// Shown for a while by the time another device queues a song.
+		await page.waitForTimeout(2_100);
+		expect(await elsewhere(page, "queue?uri=spotify:track:track77")).toBe(204);
+		await playRow(page, "Up next", 2);
+		await expect.poll(() => skips(log)).toBe(4);
+		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[4]);
+		await expect(panel(page).getByRole("table", { name: "Now playing" })).toContainText(order[3]);
+	});
+
+	test("a song from it plays even while the music is paused", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await page.goto("/");
+		await button(page).click();
+		const next = (await titles(page, "Up next"))[0] ?? "";
+		await expect(page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+		await playRow(page, "Up next", 0);
+		await expect.poll(() => log.playBodies.length).toBe(1);
+		expect(listPlays(log)).toBe(0);
+		await expect(panel(page).getByRole("table", { name: "Now playing" })).toContainText(next);
+		await expect(page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+	});
+
+	test("a song added shows once Spotify's queue has it, and the list doesn't blink as songs change", async ({ page }) => {
+		await mockSpotify(page, { queueLag: 2 });
+		const order = await playPlaylist(page);
+		await button(page).click();
+		const list = panel(page).getByRole("table", { name: "Up next" });
+		await list.getByRole("button", { name: `More options for ${order[5]}`, exact: true }).click();
+		await page.getByRole("menuitem", { name: "Add to queue" }).click();
+		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, 2)), { timeout: 8_000 }).toEqual([order[5], order[1]]);
+		// Spotify takes its time over the queue: what follows the next song is on show already.
+		await page.route(
+			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player/queue",
+			async (route) => {
+				await new Promise((r) => setTimeout(r, 1_500));
+				await route.fallback();
+			},
+		);
+		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Next", exact: true }).click();
+		await expect(panel(page).getByRole("table", { name: "Now playing" })).toContainText(order[5]);
+		expect(await titles(page, "Up next").then((t) => t.slice(0, 2))).toEqual(order.slice(1, 3));
+	});
+
+	test("ends with the playlist's last song when Spotify's answer starts the list over", async ({ page }) => {
+		await mockSpotify(page, { padsQueue: true });
+		const order = await playPlaylist(page);
+		await playRow(page, "Tracks in Playlist 1", order.length - 3);
+		await button(page).click();
+		await expect.poll(() => titles(page, "Up next")).toEqual(order.slice(-2));
+	});
+
+	test("in its window, a song that can't play says why there, not behind it", async ({ page }) => {
+		await mockSpotify(page, { premium: false, settings: { queueView: "window" } });
+		await page.goto("/");
+		await button(page).click();
+		const dialog = page.getByRole("dialog", { name: "Queue" });
+		await playRow(page, "Up next", 1);
+		await expect(dialog.getByRole("alert")).toContainText("Playback control needs Spotify Premium");
+	});
+
+	test("saves what's in it as a private playlist, starting with the song playing", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await playPlaylist(page);
+		await button(page).click();
+		await panel(page).getByRole("button", { name: /^Save to Spotify/ }).click();
+		await expect(page.getByText(/^Saved “Queue, .+” to your Spotify$/)).toBeVisible();
+		expect(log.created).toHaveLength(1);
+		expect(log.created[0]).toMatchObject({ public: false, description: "Saved from the queue with Statsify." });
+		expect(log.created[0].uris).toHaveLength(21);
+	});
+
+	test("a whole album goes in from its menu, in order", async ({ page }) => {
+		await enterDemo(page, "/");
+		await page.getByRole("region", { name: "Player" }).locator('a[href^="/album/"]').filter({ visible: true }).first().click();
+		const songs = page.getByRole("main").getByRole("table", { name: /^Tracks on / });
+		await expect(songs.getByRole("row").first()).toBeVisible();
+		const album = await songs.getByRole("row").evaluateAll((rows) => rows.map((r) => r.querySelector("p")?.textContent?.trim() ?? ""));
+		await page.getByRole("main").getByRole("button", { name: /^More options for / }).first().click();
+		await page.getByRole("menuitem", { name: "Add to queue" }).click();
+		await expect(page.getByText(/^Added “.+” to the queue$/)).toBeVisible();
+		await button(page).click();
+		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, album.length))).toEqual(album);
+	});
+
+	test("no page scrolls sideways beside it, down to the narrowest window that has room for it", async ({ page }) => {
+		await seedDemo(page);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.goto("/");
+		await button(page).click();
+		for (const path of ["/", "/top/genres", "/streams", "/recent", "/insights", "/library", "/releases", "/search", "/now-playing", "/lyrics", "/import", "/settings"]) {
+			await page.goto(path);
+			await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
+			await expect(page.getByRole("main").getByRole("heading").first()).toBeAttached();
+			const over = await page.evaluate(() => {
+				const main = document.getElementById("main")!;
+				return Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - window.innerWidth);
+			});
+			expect(over, path).toBeLessThanOrEqual(0);
+		}
+	});
+});
+
+test("[all sizes] Now playing leads to the queue", async ({ page }, info) => {
+	await enterDemo(page, "/now-playing");
+	const phone = info.project.name === "phone";
+	const from = phone ? page.getByRole("main") : page.getByRole("region", { name: "Player" });
+	await from.getByRole("button", { name: "Queue", exact: true }).click();
+	const queue = info.project.name === "desktop" ? page.getByRole("complementary", { name: "Queue", exact: true }) : page.getByRole("dialog", { name: "Queue" });
+	await expect(queue.getByRole("table", { name: "Up next" })).toBeVisible();
+	// Beside the page, Up next isn't there twice.
+	await expect(page.getByRole("table", { name: "Up next", includeHidden: true })).toHaveCount(info.project.name === "desktop" ? 1 : 2);
 });

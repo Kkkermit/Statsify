@@ -55,6 +55,7 @@ export const dialogs = {
 	addToPlaylist: once(() => import("./components/library/AddToPlaylistDialog")),
 	devlog: once(() => import("./components/devlog/DevlogPanel")),
 	queue: once(() => import("./components/player/QueueDialog")),
+	queuePanel: once(() => import("./components/player/QueuePanel")),
 	shortcuts: once(() => import("./components/layout/ShortcutsDialog")),
 	consent: once(() => import("./components/auth/ConsentDialog")),
 	devices: once(() => import("./components/player/DevicesDialog")),

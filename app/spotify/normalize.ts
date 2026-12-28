@@ -215,6 +215,9 @@ export function playbackState(raw: Raw): PlaybackState | null {
 	};
 }
 
+/** Spotify answers with 20 songs at most, a few fewer at times. */
+const FULL_QUEUE = 18;
+
 export function queue(raw: Raw): Queue {
 	const upcoming: Track[] = [];
 	// A song's place counts the skips to it: past an entry that can't be read, every place would
@@ -225,7 +228,7 @@ export function queue(raw: Raw): Queue {
 		upcoming.push(t);
 	}
 	const current = track(raw?.currently_playing);
-	return { upcoming, currentUri: current?.uri || null, ...(current?.linkedFromUri ? { currentLinkedFrom: current.linkedFromUri } : {}) };
+	return { upcoming, currentUri: current?.uri || null, ...(upcoming.length >= FULL_QUEUE ? { full: true } : {}), ...(current?.linkedFromUri ? { currentLinkedFrom: current.linkedFromUri } : {}) };
 }
 
 const ENTITY_MAP: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#x27;": "'", "&#39;": "'", "&lt;": "<", "&gt;": ">", "&#x2F;": "/" };

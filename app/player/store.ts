@@ -5,8 +5,10 @@
  * desktop app on the same PC, so playing music costs this app almost no CPU or memory.
  * State is polled (by the app shell) and progress is interpolated locally between polls.
  */
+import type { QueryState } from "@tanstack/react-query";
 import { create } from "zustand";
 import { errorMessage } from "../lib/errors";
+import { pluralize } from "../lib/format";
 import { announce, toast } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { AuthError, useAuth } from "../spotify/auth";
@@ -52,10 +54,12 @@ interface PlayerStore {
 	playContext: (contextUri: string, options?: { offsetUri?: string; offsetPosition?: number; shuffle?: boolean }) => Promise<void>;
 	/** Play songs by their spotify:track: links (from listening history). */
 	playUris: (uris: string[], label?: string) => Promise<void>;
-	addToQueue: (track: Track) => Promise<void>;
+	/** Add a song, or all of an album (`name`), to the end of the songs already queued. */
+	addToQueue: (tracks: Track | Track[], name?: string) => Promise<void>;
 	/**
 	 * Play the song at `position` (from 0) in Up next by skipping to it, as Spotify's own queue
-	 * does: the songs after it, and the playlist or album it's from, play on as before.
+	 * does: the songs after it, and the playlist or album it's from, play on as before. Its place is
+	 * looked up again first in a list that has been on show for a while.
 	 */
 	playFromQueue: (track: Track, position: number) => Promise<void>;
 	openSpotifyApp: () => Promise<void>;
@@ -69,6 +73,9 @@ const REPEAT_CYCLE: RepeatState[] = ["off", "context", "track"];
 
 /** Past this far into a song, Previous starts it again rather than going back a song. */
 const RESTART_AFTER_MS = 3_000;
+
+/** How far apart two looks at the player can be while the window shows (player/polling.ts), and some. */
+const POLLED_MS = 7_000;
 
 /**
  * A snapshot older than this (the window has been in the tray, polled every 30 s) is looked at
@@ -91,6 +98,26 @@ let generation = 0;
 let jump: { gen: number; stopped: boolean } | null = null;
 /** Songs of the queue shown and playable: Spotify lists at most 20. */
 export const UP_NEXT_LENGTH = 20;
+/** An answer for the queue older than this may have moved on: a song ended, or was queued on a phone. */
+const QUEUE_FRESH_MS = 1_000;
+/** How long after each look the next one follows, while Spotify's queue doesn't have a song just added. */
+const QUEUE_LAG_MS = [0, 800, 1_600, 3_200];
+/** The last list of songs Statsify had Spotify play (from a playlist or album, Spotify knows the list): its order, for Up next. */
+let playedUris: string[] = [];
+export const lastPlayedUris = () => playedUris;
+/** The songs queued from here that haven't played yet, in order: Spotify's answers don't mark them. */
+let queued: string[] = [];
+export const queuedHere = (): readonly string[] => queued;
+/** The song queued last, and how many times the queue has it since. */
+let added: { uri: string; times: number; at: number } | null = null;
+/** An album is on its way into the queue, song by song. */
+let addingAlbum = false;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** What takes longer than this says so. */
+const SLOW_MS = 1_500;
+/** The song the last jump left. Spotify can still name it for a moment after the skips: it isn't shown again. */
+let jumpedFrom: { uri: string; at: number } | null = null;
+const JUMP_SETTLE_MS = 3_000;
 /** Whether a jump through the queue is under way: until it ends, Spotify's queue lags behind what is shown. */
 export const jumpingThroughQueue = () => jump?.gen === generation;
 /** Settles when the latest jump through the queue has. */
@@ -268,16 +295,67 @@ function scheduleRefresh(get: () => PlayerStore) {
 
 /** Refetch the cached device list or queue. Query keys are [session scope, kind, ...]. */
 function invalidate(kind: "devices" | "queue"): void {
+	// Partway through a jump, Spotify's queue isn't what it will be: it's asked for once that ends.
+	if (kind === "queue" && jumpingThroughQueue()) return;
 	void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[1] === kind });
+}
+
+const isQueue = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "queue";
+const cachedQueue = () => queryClient.getQueryCache().findAll({ predicate: isQueue })[0]?.state as QueryState<Queue> | undefined;
+
+const timesIn = (upcoming: Track[] | undefined, uri: string) => upcoming?.filter((t) => t.uri === uri).length ?? 0;
+
+/** Whether an answer for the queue is from before the song added last, a moment ago: Spotify's can lag. */
+const lacksAdded = (upcoming: Track[] | undefined) =>
+	added !== null && Date.now() - added.at < QUEUE_LAG_MS.reduce((sum, ms) => sum + ms, 1_000) && timesIn(upcoming, added.uri) < added.times;
+
+/** Look at the queue on show until it has the song added last. */
+async function untilAdded(): Promise<void> {
+	const gen = generation;
+	for (const wait of QUEUE_LAG_MS) {
+		if (wait) await sleep(wait);
+		// A jump asks for it when it ends.
+		if (gen !== generation || jumpingThroughQueue()) return;
+		await queryClient.invalidateQueries({ predicate: isQueue });
+		if (!lacksAdded(cachedQueue()?.data?.upcoming)) return;
+	}
+}
+
+/** The queue as Spotify has it now, to count skips on. Null if it doesn't say in time. */
+async function queueNow(): Promise<Queue | null> {
+	let now: Queue | null = null;
+	for (const wait of QUEUE_LAG_MS) {
+		if (wait) await sleep(wait);
+		now = await Promise.race([api.getQueue().catch(() => null), sleep(FRESHEN_WAIT_MS).then(() => null)]);
+		if (!now || !lacksAdded(now.upcoming)) break;
+	}
+	return now;
+}
+
+/** A song has started: it, and those queued before it, are out of the queue. */
+function played(uri: string): void {
+	queued = queued.slice(queued.indexOf(uri) + 1);
+	if (added?.uri === uri) added = null;
+}
+
+/** The place of a song in the queue nearest to where it was shown; -1 if it's gone. */
+function nearest(upcoming: Track[], uri: string, position: number): number {
+	const places = upcoming.flatMap((t, i) => (t.uri === uri ? [i] : []));
+	return places.sort((a, b) => Math.abs(a - position) - Math.abs(b - position))[0] ?? -1;
+}
+
+/** Spotify refuses to play what the skip has already started playing. */
+function unlessPlaying(err: unknown): void {
+	if (!(err instanceof SpotifyError && err.code === "restricted")) throw err;
 }
 
 /** Change the cached queue at once, before Spotify is asked for it again. */
 function updateQueue(currentUri: string, change: (upcoming: Track[]) => Track[]): void {
-	const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[1] === "queue";
+	const predicate = isQueue;
 	// An answer already on its way predates the change. Cancelling puts the cache back at once (not
 	// when the promise settles), so the change below holds.
 	void queryClient.cancelQueries({ predicate });
-	queryClient.setQueriesData<Queue>({ predicate }, (old) => (old ? { upcoming: change(old.upcoming), currentUri } : old));
+	queryClient.setQueriesData<Queue>({ predicate }, (old) => (old ? { upcoming: change(old.upcoming), currentUri, full: old.full } : old));
 }
 
 /**
@@ -500,6 +578,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				// user's latest local change reached Spotify, answered while a command is still on its
 				// way (the look after it follows), or in the middle of a jump through the queue.
 				if (gen !== generation || seq < lastAppliedPoll || startedAt < lastLocalChange || commandOut() || jumpingThroughQueue()) return;
+				if (jumpedFrom && state?.item?.uri === jumpedFrom.uri && startedAt - jumpedFrom.at < JUMP_SETTLE_MS) return;
+				if (state?.item && state.item.uri !== get().state?.item?.uri) played(state.item.uri);
 				if (state && pendingSeek && state.fetchedAt - pendingSeek.at < SEEK_SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
 					const expected = pendingSeek.ms + (state.isPlaying ? state.fetchedAt - pendingSeek.at : 0);
 					// Past its end, the song has ended and plays again (repeat one, or queued twice): no old position.
@@ -516,6 +596,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					const after = liveProgress(next, lastPollAt);
 					if (before > after && before - after < HOLD_MS) held.set(next, before);
 				}
+				// The same song from its start again: it was queued twice, and the queue has moved on by one.
+				if (shown?.item && shown.item.uri === next?.item?.uri && next.progressMs < RESTART_AFTER_MS + POLLED_MS && shown.progressMs > next.progressMs + POLLED_MS) invalidate("queue");
 				set({ state: next, loaded: true, error: null, issue: get().issue === "offline" ? null : get().issue });
 			} catch (err) {
 				if (gen !== generation || seq < lastAppliedPoll) return;
@@ -705,6 +787,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const offset = uris.indexOf(target) < position ? { position } : { uri: target };
 			const ok = await withDevice((deviceId) => api.play({ deviceId, uris, offset }), { command: pressed("list"), autostart: true });
 			if (!ok) return;
+			playedUris = uris;
 			const t = startAt ?? playable[0];
 			announce(`Playing ${t.name} by ${t.artists[0]?.name ?? "unknown artist"}`);
 			scheduleRefresh(get);
@@ -732,36 +815,82 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!valid.length || (waiting() && !(await readyForList()))) return;
 			const ok = await withDevice((deviceId) => api.play({ deviceId, uris: valid }), { command: pressed("list"), autostart: true });
 			if (!ok) return;
+			playedUris = valid;
 			if (label) announce(`Playing ${label}`);
 			scheduleRefresh(get);
 		},
 
-		addToQueue: async (track) => {
-			if (waiting() && !(await ready())) return;
-			const ok = await withDevice(() => api.addToQueue(track.uri), { command: pressed("queue") });
-			if (ok) toast(`Added “${track.name}” to the queue`, { tone: "success" });
-			invalidate("queue");
+		addToQueue: async (tracks, name) => {
+			const songs = [tracks].flat().filter((t) => t.uri && !t.isLocal);
+			const last = songs[songs.length - 1];
+			if (!last) return;
+			const gen = generation;
+			const what = `“${name ?? last.name}”`;
+			const album = songs.length > 1;
+			if (album && addingAlbum) return announce("Still adding songs to the queue");
+			addingAlbum ||= album;
+			const slow = album ? window.setTimeout(() => toast(`Adding ${what} to the queue`, { description: `${pluralize(songs.length, "song")}, one at a time.` }), SLOW_MS) : 0;
+			let done = 0;
+			// Spotify takes one at a time. Each has a turn of its own, so a Pause pressed meanwhile isn't held up.
+			for (const { uri } of songs) {
+				if (waiting() && !(await ready())) break;
+				const times = timesIn(cachedQueue()?.data?.upcoming, uri) + 1;
+				if (!(await withDevice(() => api.addToQueue(uri), { command: pressed("queue") }))) break;
+				queued = [...queued, uri];
+				added = { uri, times, at: Date.now() };
+				done++;
+			}
+			window.clearTimeout(slow);
+			if (gen !== generation) return;
+			if (album) addingAlbum = false;
+			if (!done) return;
+			const all = done === songs.length;
+			toast(all ? `Added ${what} to the queue` : `Added ${done} of ${pluralize(songs.length, "song")} from ${what} to the queue`, { tone: all ? "success" : undefined });
+			void untilAdded();
 		},
 
 		playFromQueue: async (track, position) => {
 			if (jumpingThroughQueue() || position < 0 || position >= UP_NEXT_LENGTH) return;
-			if (!canControl(get().state, "next")) return announce("Spotify doesn't allow skipping right now");
+			if (!canControl(get().state, "next")) {
+				toast("Spotify doesn't allow skipping right now", { description: "It may be playing an ad." });
+				return;
+			}
 			const gen = generation;
 			const mine = { gen, stopped: false };
 			jump = mine;
 			// The Web API has no "skip to": one skip per song before this one.
-			const skips = position + 1;
-			const takeBack = optimistic({ item: track, progressMs: 0, fetchedAt: Date.now() });
-			updateQueue(track.uri, (upcoming) => upcoming.slice(skips));
+			let skips = position + 1;
+			const shown = cachedQueue();
+			let counted = Date.now() - (shown?.dataUpdatedAt ?? 0) < QUEUE_FRESH_MS && !lacksAdded(shown?.data?.upcoming);
+			let gone = false;
+			const before = get().state;
+			const paused = !before?.isPlaying;
+			const takeBack = optimistic({ item: track, isPlaying: true, progressMs: 0, fetchedAt: Date.now() });
+			updateQueue(track.uri, (upcoming) => upcoming.slice(nearest(upcoming, track.uri, position) + 1));
 			let done = 0;
+			const slow = window.setTimeout(() => rateLimited() && toast(`“${track.name}” plays in a moment`, { description: "Spotify asked Statsify to slow down." }), SLOW_MS);
 			// Polls answered meanwhile are dropped (see refresh): they'd show the songs passed over.
 			const run = withDevice(
 				async (deviceId) => {
+					if (!counted) {
+						const now = await queueNow();
+						counted = true;
+						if (now) {
+							const place = nearest(now.upcoming, track.uri, position);
+							const plays = now.currentUri === track.uri;
+							// It has started by itself since; unless it played already, and this is another copy of it.
+							skips = plays && (before?.item?.uri !== track.uri || place < 0) ? 0 : place + 1;
+							gone = !skips && !plays;
+						}
+					}
 					// Counted outside, so a retry on another device carries on rather than starts over.
 					for (; done < skips && gen === generation && !mine.stopped; done++) await api.next(deviceId);
+					// A skip while paused can stay paused, and a song chosen here is to be heard.
+					if (paused && !gone && gen === generation && !mine.stopped) await api.play({ deviceId }).catch(unlessPlaying);
 				},
 				{ command: pressed("skip") },
 			).finally(() => {
+				window.clearTimeout(slow);
 				if (jump === mine) jump = null;
 				invalidate("queue");
 			});
@@ -769,10 +898,13 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const ok = await run;
 			// Another list plays instead, and says so.
 			if (gen !== generation || mine.stopped) return;
-			if (ok) {
+			if (ok && !gone) {
+				queued = queued.slice(skips);
+				jumpedFrom = before?.item && before.item.uri !== track.uri ? { uri: before.item.uri, at: Date.now() } : null;
 				announce(`Playing ${track.name}`);
 				scheduleRefresh(get);
 			} else {
+				if (gone) toast(`“${track.name}” isn't in the queue any more`, { description: "Up next shows what Spotify plays now." });
 				// Some skips may have been carried out: what Spotify plays now is the one to show.
 				takeBack();
 				void get().refresh();
@@ -819,6 +951,11 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			look = null;
 			pollsOut.clear();
 			pendingSeek = null;
+			playedUris = [];
+			queued = [];
+			added = null;
+			addingAlbum = false;
+			jumpedFrom = null;
 			pollBeforeSkip = -1;
 			refreshTimers.forEach((t) => window.clearTimeout(t));
 			refreshTimers = [];

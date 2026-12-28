@@ -27,15 +27,16 @@ function useStartHere(item: StartItem | null): MenuItem | null {
 	};
 }
 
-/** The ⋯ menu in a playlist's, album's or artist's header. */
-export function ItemMenu({ item, className }: { item: StartItem | null; className?: string }) {
+/** The ⋯ menu in a playlist's, album's or artist's header; `actions` come before its own. */
+export function ItemMenu({ item, actions = [], className }: { item: StartItem | null; actions?: MenuItem[]; className?: string }) {
 	const startHere = useStartHere(item);
-	if (!item || !startHere) return null;
+	const items = startHere ? [...actions, startHere] : actions;
+	if (!item || !items.length) return null;
 	return (
 		<Menu
 			plain
 			label={`More options for ${item.name}`}
-			items={[startHere]}
+			items={items}
 			className={cn(
 				"grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-fg aria-expanded:bg-surface-2 aria-expanded:text-fg",
 				className,

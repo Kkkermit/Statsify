@@ -18,6 +18,7 @@ const SHORTCUTS: { keys: string[]; what: string; withoutSingle?: string[] | null
 	{ keys: ["S"], what: "Toggle shuffle", withoutSingle: null },
 	{ keys: ["R"], what: "Cycle repeat", withoutSingle: null },
 	{ keys: ["L"], what: "Show or hide lyrics", withoutSingle: null },
+	{ keys: ["Q"], what: "Show or hide the queue", withoutSingle: null },
 	{ keys: ["F"], what: "Full-screen player (C / L / B: cover, lyrics, both)", withoutSingle: null },
 	{ keys: WINDOW_FULLSCREEN_KEYS.split("+").map(keyLabel), what: "Full-screen window (desktop app)" },
 	{ keys: ["["], what: "Collapse or expand the sidebar", withoutSingle: null },

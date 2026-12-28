@@ -9,7 +9,7 @@ import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
 import { usePlaybackPolling } from "../../player/polling";
 import { usePreview } from "../../player/preview";
-import { closeQueue, openQueue, useQueueView } from "../../player/queueView";
+import { closeQueueWindow, hideQueuePanel, openQueueWindow, QUEUE_PANEL, toggleQueue, useQueueBeside, useQueueWindow } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { checkReleasesLater } from "../../releases/later";
@@ -174,14 +174,36 @@ function AddToPlaylistOnDemand() {
 	return code ? <code.AddToPlaylistDialog /> : null;
 }
 
-/** The Queue panel, once it has been opened. */
+/** The queue's window, once it has been opened. */
 function QueueOnDemand() {
-	const open = useQueueView((s) => s.open);
+	const open = useQueueWindow((s) => s.open);
 	const code = useOnDemand(dialogs.queue, open, () => {
-		closeQueue();
-		couldNotOpen("the queue", openQueue);
+		closeQueueWindow();
+		couldNotOpen("the queue", openQueueWindow);
 	});
 	return code ? <code.QueueDialog /> : null;
+}
+
+/** The queue docked on the right. Its place is there from the start, so the page doesn't move when its code arrives. */
+function QueueBeside() {
+	const shown = useQueueBeside();
+	const code = useOnDemand(dialogs.queuePanel, shown, () => {
+		hideQueuePanel();
+		couldNotOpen("the queue", toggleQueue);
+	});
+	return shown ? (
+		<aside
+			id={QUEUE_PANEL}
+			aria-label="Queue"
+			// Esc closes it from inside; a menu or dialog open from it (drawn elsewhere on the page) has its own Esc.
+			onKeyDown={(e) => {
+				if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) hideQueuePanel();
+			}}
+			className="chrome relative flex w-80 shrink-0 animate-fade-in flex-col border-l border-line"
+		>
+			{code ? <code.QueuePanel /> : null}
+		</aside>
+	) : null;
 }
 
 /** The 30-second preview's player, once a preview has started. */
@@ -239,7 +261,7 @@ export function AppShell() {
 		<ScrollContext.Provider value={scrollRef}>
 			<BackgroundWork />
 			<CustomiseEndsElsewhere />
-			<div className="relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] md:[--player-h:5.5rem]">
+			<div className="relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] [--queue-w:0rem] has-[#queue-panel]:[--queue-w:20rem] md:[--player-h:5.5rem]">
 				<a href="#main" className="sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink">
 					Skip to content
 				</a>
@@ -261,6 +283,7 @@ export function AppShell() {
 								</Suspense>
 							</main>
 						</div>
+						<QueueBeside />
 					</div>
 					<PlayerBar />
 					<MobileNav />

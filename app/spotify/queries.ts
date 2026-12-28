@@ -4,7 +4,7 @@ import { forgetList, keepOnlyAccount, readList, saveList } from "../library/kept
 import { currentSession, rememberAccount, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import * as api from "./endpoints";
-import type { Playlist, PlaylistItem, RecentPlay, SavedTrack, TimeRange, User } from "./types";
+import type { Album, Playlist, PlaylistItem, RecentPlay, SavedTrack, TimeRange, User } from "./types";
 
 export const queryClient = new QueryClient({
 	defaultOptions: {
@@ -311,6 +311,15 @@ export function useArtistAlbums(id: string | undefined) {
 	return useQuery({ queryKey: [scope, "artist-albums", id], queryFn: id ? () => api.getArtistAlbums(id) : skipToken, enabled });
 }
 
+/** The songs of a playlist, album or Liked Songs in their own order, if they've been loaded already (nothing is asked). */
+export function cachedOrder(contextUri: string): string[] {
+	const [, type, id] = contextUri.split(":");
+	const scope = scopeOf(useAuth.getState().status);
+	if (type === "album") return queryClient.getQueryData<Album>([scope, "album", id])?.tracks.map((t) => t.uri) ?? [];
+	if (type === "playlist") return queryClient.getQueryData<PlaylistItem[]>([scope, "playlist-items", id])?.map((i) => i.track.uri) ?? [];
+	return [];
+}
+
 export function useAlbum(id: string | undefined) {
 	const { scope, enabled } = useSession();
 	return useQuery({ queryKey: [scope, "album", id], queryFn: id ? () => api.getAlbum(id) : skipToken, enabled });
@@ -328,9 +337,10 @@ export function useSearch(q: string) {
 	});
 }
 
-export function useQueue(wanted: boolean) {
+/** `playing`: asked again now and then, for songs queued on another device (never while the window is hidden). */
+export function useQueue(wanted: boolean, playing: boolean) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "queue"], queryFn: api.getQueue, enabled: enabled && wanted, staleTime: 5_000 });
+	return useQuery({ queryKey: [scope, "queue"], queryFn: api.getQueue, enabled: enabled && wanted, staleTime: 5_000, refetchInterval: playing && 30_000 });
 }
 
 export function useDevices(wanted: boolean) {

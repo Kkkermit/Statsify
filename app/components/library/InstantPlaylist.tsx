@@ -10,11 +10,7 @@ import { askConsent, ensureScopes, isMissingScope } from "../../spotify/consent"
 import * as api from "../../spotify/endpoints";
 import { queryClient } from "../../spotify/queries";
 import { Button } from "../ui/Button";
-
-/** As many songs as Spotify plays at once, so a saved list matches a played one. */
-const INSTANT_PLAYLIST_MAX = 100;
-
-const isTrackUri = (uri: string | null | undefined): uri is string => typeof uri === "string" && /^spotify:track:[A-Za-z0-9]+$/.test(uri);
+import { songLinks } from "./songLinks";
 
 /**
  * Lists saved, or being saved, since Statsify opened: a save outlives the page that started it, and
@@ -22,17 +18,9 @@ const isTrackUri = (uri: string | null | undefined): uri is string => typeof uri
  */
 const useSaves = create<Record<string, "saving" | "saved" | undefined>>(() => ({}));
 
-/**
- * Turn a list from your stats into music: play it now, or save it as a private playlist in your
- * Spotify account. `title` names the list in buttons and messages; `playlistName` is what the
- * saved playlist is called.
- */
-export function InstantPlaylist({ title, playlistName, uris }: { title: string; playlistName: string; uris: (string | null)[] }) {
-	const playUris = usePlayer((s) => s.playUris);
+/** Save songs (as links, at most 100) as a private playlist in your Spotify account, called `playlistName`. `title` names the list to screen readers; `short` says only Save, where there's little room. */
+export function SaveToSpotify({ title, playlistName, description, tracks, short = false }: { title: string; playlistName: string; description: string; tracks: string[]; short?: boolean }) {
 	const navigate = useNavigate();
-	// Unique, playable songs only (history can hold the same song twice, or none with a link).
-	const tracks = useMemo(() => [...new Set(uris.filter(isTrackUri))].slice(0, INSTANT_PLAYLIST_MAX), [uris]);
-	const none = tracks.length === 0;
 	const key = `${currentSession()}\n${playlistName}\n${tracks.join(" ")}`;
 	const saving = useSaves((s) => s[key]) === "saving";
 
@@ -56,7 +44,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 		try {
 			const me = await api.getMe();
 			if (stale()) return;
-			created = await api.createPlaylist(playlistName, "Made with Statsify from your listening history.", me.id);
+			created = await api.createPlaylist(playlistName, description, me.id);
 			if (stale()) return;
 			await api.addPlaylistItems(created.id, tracks);
 			if (stale()) return;
@@ -82,6 +70,37 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 	};
 
 	return (
+		<Button
+			size="sm"
+			variant="ghost"
+			icon={<ListPlus aria-hidden className="size-4" />}
+			disabled={tracks.length === 0}
+			// Not `disabled` while saving: that would throw keyboard focus off the button.
+			aria-disabled={saving || undefined}
+			aria-busy={saving || undefined}
+			className="aria-disabled:cursor-wait aria-disabled:opacity-50"
+			data-tip={`Save as a private playlist, “${playlistName}”`}
+			onClick={() => void save()}
+		>
+			{saving ? "Saving…" : short ? "Save" : "Save to Spotify"}
+			<span className="sr-only">
+				{short && !saving ? " to Spotify" : null}: {title.toLowerCase()}
+			</span>
+		</Button>
+	);
+}
+
+/**
+ * Turn a list from your stats into music: play it now, or save it as a private playlist in your
+ * Spotify account. `title` names the list in buttons and messages; `playlistName` is what the
+ * saved playlist is called.
+ */
+export function InstantPlaylist({ title, playlistName, uris }: { title: string; playlistName: string; uris: (string | null)[] }) {
+	const playUris = usePlayer((s) => s.playUris);
+	const tracks = useMemo(() => songLinks(uris), [uris]);
+	const none = tracks.length === 0;
+
+	return (
 		<div role="group" aria-label={`${title} as a playlist`} className="flex flex-wrap gap-1.5">
 			<Button
 				size="sm"
@@ -93,21 +112,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 			>
 				Play<span className="sr-only"> {title.toLowerCase()}</span>
 			</Button>
-			<Button
-				size="sm"
-				variant="ghost"
-				icon={<ListPlus aria-hidden className="size-4" />}
-				disabled={none}
-				// Not `disabled` while saving: that would throw keyboard focus off the button.
-				aria-disabled={saving || undefined}
-				aria-busy={saving || undefined}
-				className="aria-disabled:cursor-wait aria-disabled:opacity-50"
-				data-tip={`Save as a private playlist, “${playlistName}”`}
-				onClick={() => void save()}
-			>
-				{saving ? "Saving…" : "Save to Spotify"}
-				<span className="sr-only">: {title.toLowerCase()}</span>
-			</Button>
+			<SaveToSpotify title={title} playlistName={playlistName} description="Made with Statsify from your listening history." tracks={tracks} />
 		</div>
 	);
 }
