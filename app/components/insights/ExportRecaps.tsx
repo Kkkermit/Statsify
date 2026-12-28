@@ -76,7 +76,7 @@ function RecapBars({
 				const { uri } = e;
 				return {
 					key: `${uri ?? name ?? ""}${i}`,
-					label: name ?? (asked === null ? `Unknown ${kind}` : "Looking up its name…"),
+					label: name ?? (asked === null ? `Couldn't look up this ${kind}` : "Looking up its name…"),
 					sublabel: kind === "song" ? (artist ?? undefined) : undefined,
 					value: e.streams ?? undefined,
 					display: e.streams !== null ? pluralize(e.streams, "play") : e.ms !== null ? formatListening(e.ms) : "",
