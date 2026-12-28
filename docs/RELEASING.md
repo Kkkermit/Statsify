@@ -4,6 +4,15 @@ Releases are built and published by GitHub Actions. You set the version on a bra
 into `main`; the pipeline notices the new version, checks and builds everything, and publishes the
 release.
 
+- [Versions](#versions)
+- [Make a release](#make-a-release): [pre-releases](#pre-releases),
+  [a tag by hand](#releasing-a-tag-by-hand), [what a release contains](#what-a-release-contains)
+- Set-up, once: [release tags](#one-time-set-up-let-github-actions-tag-releases) and
+  [the website](#one-time-set-up-the-website)
+- [When something goes wrong](#when-something-goes-wrong)
+- [Trying the pipeline](#trying-the-pipeline)
+- [Code signing and updates](#code-signing-and-updates-not-set-up-yet)
+
 ## Versions
 
 Statsify follows [Semantic Versioning](https://semver.org/):
