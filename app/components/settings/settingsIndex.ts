@@ -35,6 +35,7 @@ export const settingsIndex = (): { name: string; words?: string }[] => [
 	{ name: "Phone tabs", words: "mobile" },
 	{ name: "Account", words: "sign out log out erase demo" },
 	{ name: "Spotify Client ID", words: "developer app dashboard" },
+	{ name: "Your Spotify export", words: "import history remove kept data" },
 	{ name: "Clear cached Spotify data", words: "cache" },
 	{ name: "Reset appearance", words: "default" },
 	{ name: "Data & about", words: "version github privacy" },

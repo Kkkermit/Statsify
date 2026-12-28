@@ -108,7 +108,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
 | `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
-| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
+| `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `accountData/` (choosing what to keep of an export, and what was kept), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
 
 Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
@@ -387,7 +387,13 @@ at start-up.
   demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
   first save **without** raising `SCHEMA_VERSION`, since older versions refuse a file with a newer
   one but ignore a table they don't know. Each change reads, changes and writes in one step.
-  Erasing the history and erasing this never touch each other.
+  Erasing the history and erasing this never touch each other ("Sign out and erase data" does both).
+- **On the Import page** (`components/accountData/`): the parts found wait in memory, with what the
+  user unticked, until some are kept (`keepFound`) or none, or the session ends; leaving the page or
+  a later import doesn't drop them. "Kept from your export" lists what `useKeptData()` has, with
+  Remove for each. `partText.ts` has the parts' names, figures and explanations. An export carries no
+  date to compare, so the offer names the parts that replace what is kept (`replacing`) and leaves it
+  to the user whether this one is newer; keep each part's `again` in step with `mergePart`.
 
 ### Analytics
 
@@ -1411,6 +1417,8 @@ modules that need context are welcome.
     tint and the album's accent), customise mode leaving the glass and the window's material
     alone, and a full-screen window that can't be see-through showing the chosen album background. Pixel helpers
     (`paintedAlpha`, `contrastBehind`, `recordBackground`) live in `e2e/pixels.ts`.
+  - `account-data.spec.ts`: what else an export holds (`fake-export.ts`), offered, kept and taken back:
+    a subset, across reloads, pages and accounts, a full disk, the keyboard alone, every size, the desktop.
   - `security.spec.ts`: attacks from outside: another site framing the app, sign-in scopes and
     PKCE parameters (web and desktop), secrets in the developer log's system info, double
     submits, and hostile values in every `ss.*` storage key: in 1.4.0's layout, colours, New

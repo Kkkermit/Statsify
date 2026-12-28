@@ -1,12 +1,16 @@
 /**
- * The import in progress, and what the last one did. Kept outside the Import page: reading a long
- * history takes a while and goes on while other pages are open, so coming back finds it where it is,
- * and one that fails meanwhile still says so.
+ * The import in progress, what the last one did, and what else it found for the user to choose from.
+ * Kept outside the Import page: reading a long history takes a while and goes on while other pages are
+ * open, so coming back finds it where it is, and one that fails meanwhile still says so.
  */
 import { create } from "zustand";
-import type { FoundData } from "../accountData/types";
+import { partSize } from "../accountData/parts";
+import { keepParts } from "../accountData/store";
+import { PART_IDS, type FoundData, type PartId } from "../accountData/types";
+import { someParts } from "../components/accountData/partText";
 import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
+import { currentSession, useAuth } from "../spotify/auth";
 import type { FileResult } from "./parse";
 import { historySession, IMPORT_CANCELLED, importFiles, StaleSessionError, type ImportProgress } from "./store";
 
@@ -17,21 +21,56 @@ export interface ImportJob {
 	phase: "idle" | "reading" | "saving";
 	progress: ImportProgress | null;
 	results: FileResult[] | null;
-	/** What the files held besides plays, until the user has chosen what to keep. */
+	/** What the files held besides plays. Its parts are on offer until the user has chosen what to keep. */
 	found: FoundData | null;
+	/** The parts on offer that the user has unticked. */
+	unticked: PartId[];
+	/** The chosen parts are being saved. */
+	keeping: boolean;
+	/** Why the chosen parts couldn't be saved. They are still on offer. */
+	keepError: string | null;
+	/** What was kept, for the page to say so until it's left. */
+	kept: PartId[] | null;
 	error: string | null;
 }
 
-const IDLE: ImportJob = { owner: null, phase: "idle", progress: null, results: null, found: null, error: null };
+const IDLE: ImportJob = {
+	owner: null,
+	phase: "idle",
+	progress: null,
+	results: null,
+	found: null,
+	unticked: [],
+	keeping: false,
+	keepError: null,
+	kept: null,
+	error: null,
+};
 
 export const useImportJob = create<ImportJob>(() => IDLE);
+
+// What one account's export held never waits for the next.
+useAuth.subscribe((state, before) => {
+	if (state.session !== before.session || state.status !== before.status) useImportJob.setState(IDLE);
+});
+
+/** The parts of `found` there is something to keep of, in the order they're offered. */
+export const partsOnOffer = (found: FoundData | null): PartId[] =>
+	found ? PART_IDS.filter((id) => partSize(id, found.parts)) : [];
+
+/** The offer still waiting for an answer from `owner`, if there is one. */
+function waiting(owner: string | null): Partial<ImportJob> {
+	const { owner: whose, found, unticked, keeping, keepError } = useImportJob.getState();
+	return owner && whose === owner && partsOnOffer(found).length ? { owner, found, unticked, keeping, keepError } : {};
+}
 
 /** Whether the Import page is on screen, to show how an import ended. */
 let watched = false;
 
-/** Drop what the last import did, unless one is running. */
+/** Drop what the last import did, unless one is running. What it found stays until the user has chosen. */
 export function forgetImport(): void {
-	if (useImportJob.getState().phase === "idle") useImportJob.setState(IDLE);
+	const { owner, phase } = useImportJob.getState();
+	if (phase === "idle") useImportJob.setState({ ...IDLE, ...waiting(owner) });
 }
 
 /** For the Import page while it's on screen. What it has shown isn't shown again on the next visit. */
@@ -48,11 +87,87 @@ export function refuseImport(error: string): void {
 	useImportJob.setState({ ...IDLE, error });
 }
 
+/** Tick or untick parts on offer. */
+export function tickParts(ids: readonly PartId[], on: boolean): void {
+	useImportJob.setState((s) => ({
+		unticked: on ? s.unticked.filter((id) => !ids.includes(id)) : [...new Set([...s.unticked, ...ids])],
+	}));
+}
+
+/** Keep the ticked parts. If they can't be saved, the offer stays as it is, with the reason. */
+export async function keepFound(): Promise<void> {
+	const { owner, found, unticked, keeping } = useImportJob.getState();
+	const ids = partsOnOffer(found).filter((id) => !unticked.includes(id));
+	if (!owner || !found || keeping || !ids.length) return;
+	const session = currentSession();
+	useImportJob.setState({ keeping: true, keepError: null });
+	try {
+		await keepParts(owner, found.parts, ids);
+		if (currentSession() !== session) return;
+		// Unless another import has added to it meanwhile.
+		const answered = useImportJob.getState().found === found;
+		useImportJob.setState({
+			keeping: false,
+			...(answered && { found: null, unticked: [], kept: watched ? ids : null }),
+		});
+	} catch (err) {
+		if (currentSession() !== session) return;
+		const keepError = err instanceof Error ? err.message : String(err);
+		useImportJob.setState({ keeping: false, keepError });
+		if (!watched) toast("Couldn't keep what you chose", { tone: "error", description: keepError });
+	}
+}
+
+/** "Not now": drop the offer, with a way back while the toast shows. */
+export function declineFound(): void {
+	const { owner, found, unticked, keeping } = useImportJob.getState();
+	if (!found || keeping) return;
+	const session = currentSession();
+	useImportJob.setState({ found: null, unticked: [], keepError: null });
+	toast("Nothing else was kept", {
+		description: "Add your export again to choose later.",
+		action: {
+			label: "Undo",
+			run: () => {
+				const now = useImportJob.getState();
+				if (currentSession() === session && now.phase === "idle" && !now.found)
+					useImportJob.setState({ owner, found, unticked });
+			},
+		},
+	});
+}
+
+/** What a finished import says, wherever the user is by then. `parts` came with it; `more`: some, its own or earlier ones, wait to be chosen. */
+function sayDone(results: FileResult[], plays: number, parts: PartId[], more: boolean, openImport: () => void): void {
+	const action = more && !watched ? { label: "Choose", run: openImport } : undefined;
+	const added = results.reduce((n, r) => n + r.added, 0);
+	const shows = results.reduce((n, r) => n + r.podcasts, 0);
+	if (parts.length && !added && !shows) {
+		const description = `${results.length ? "No new plays. " : ""}Choose what to keep from your export.`;
+		toast(`Found ${someParts(parts)}`, { tone: "success", description, action });
+		return;
+	}
+	const title = added
+		? `Imported ${pluralize(added, "play")}`
+		: shows
+			? `Imported ${pluralize(shows, "podcast or audiobook play")}`
+			: "No new plays found";
+	const total = plays ? `${pluralize(plays, "play")} in your history` : "";
+	toast(title, {
+		tone: added || shows ? "success" : "info",
+		description: more ? `${total ? `${total}. ` : ""}Choose what else to keep from your export.` : total || undefined,
+		action,
+	});
+}
+
 /** The session an import is running for, if one is. */
 let running: number | null = null;
 
-/** Import `files` into `owner`'s history. One at a time: another while it runs is ignored. */
-export async function startImport(files: File[], owner: string): Promise<void> {
+/**
+ * Import `files` into `owner`'s history. One at a time: another while it runs is ignored.
+ * `openImport` leads back to the Import page from wherever the user is when it ends.
+ */
+export async function startImport(files: File[], owner: string, openImport: () => void): Promise<void> {
 	const session = historySession();
 	if (!files.length || running === session) return;
 	running = session;
@@ -61,7 +176,7 @@ export async function startImport(files: File[], owner: string): Promise<void> {
 	const tell = (state: Partial<ImportJob>) => {
 		if (live()) useImportJob.setState(state);
 	};
-	tell({ ...IDLE, owner, phase: "reading" });
+	tell({ ...IDLE, ...waiting(owner), owner, phase: "reading" });
 	let end: Partial<ImportJob> = {};
 	try {
 		const { results, dataset, found } = await importFiles(
@@ -72,12 +187,11 @@ export async function startImport(files: File[], owner: string): Promise<void> {
 			() => tell({ phase: "saving" }),
 		);
 		if (!live()) return;
-		end = { owner, results, found };
-		const added = results.reduce((n, r) => n + r.added, 0);
-		toast(added ? `Imported ${pluralize(added, "play")}` : "No new plays found", {
-			tone: added ? "success" : "info",
-			description: `${pluralize(dataset.ts.length, "play")} in your history`,
-		});
+		// Parts still waiting for an answer from the export before this one stay on offer with these.
+		const before = waiting(owner).found ?? null;
+		const all = found ? { ...found, parts: { ...before?.parts, ...found.parts } } : before;
+		end = { owner, results, found: all };
+		sayDone(results, dataset.ts.length, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
 	} catch (err) {
 		if (!live() || err instanceof StaleSessionError) return;
 		const message = err instanceof Error ? err.message : String(err);
@@ -90,7 +204,7 @@ export async function startImport(files: File[], owner: string): Promise<void> {
 		// Unless the next account has started its own meanwhile.
 		if (running === session) {
 			running = null;
-			useImportJob.setState({ ...IDLE, ...end });
+			useImportJob.setState({ ...IDLE, ...waiting(owner), ...end });
 		}
 	}
 }
