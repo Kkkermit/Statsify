@@ -117,6 +117,42 @@ describe("saved but not played", () => {
 		expect(rows.saved).toBe(3);
 	});
 
+	it.each([
+		["Ember - 2011 Remaster", "Mara Vale"],
+		["Ember (Remastered 2009)", "Mara Vale"],
+		["Ember (feat. Isla Moss)", "Mara Vale"],
+		["Ember [ft. Isla Moss] - Remastered", "Mára Vale"],
+	])("knows %s by %s for the song that was played", (name, artist) => {
+		const saved = { library: library({ songs: [song(name, artist, link("another-release"))] }) };
+		expect(notPlayed(ds, saved, NOW).never).toEqual([]);
+	});
+
+	it("knows a played song by a title spelt with other quotes", () => {
+		const played = history([[NOW - DAY, "Don’t Look Down", "Mara Vale", link("one")]]);
+		const saved = { library: library({ songs: [song("Don't look down", "Mara Vale", link("two"))] }) };
+		expect(notPlayed(played, saved, NOW).never).toEqual([]);
+	});
+
+	it("tells recordings that are different songs apart: live, acoustic, a remix", () => {
+		const songs = ["Ember - Live at the Harbour", "Ember (Acoustic)", "Ember - Isla Moss Remix"].map((n) => song(n));
+		expect(notPlayed(ds, { library: library({ songs }) }, NOW).never).toHaveLength(3);
+	});
+
+	it("knows a song played by the link of any release it was saved from", () => {
+		const songs = [song("New name", "Mara Vale", link("new")), song("New name", "Mara Vale", link("ember"))];
+		expect(notPlayed(ds, { library: library({ songs }) }, NOW)).toEqual({ never: [], lapsed: [], saved: 1 });
+	});
+
+	it("counts a playlist once for a song it has from two releases", () => {
+		const songs = [song("Twin", "A", link("single")), song("Twin", "A", link("album")), song("Other", "A", link("o"))];
+		const lists = [list("Mix", [0, 1, 2]), list("Late", [1])];
+		expect(notPlayed(ds, { playlists: { songs, lists } }, NOW).never.map((s) => [s.song.name, s.lists])).toEqual([
+			["Twin", 2],
+			["Other", 1],
+		]);
+		expect(playlistInsights({ songs, lists }, 5).shared).toEqual([{ song: songs[0], lists: 2 }]);
+	});
+
 	it("puts a song saved in the most places first, once however often it's saved, and leaves hidden ones out", () => {
 		const songs = [
 			song("One list", "A", link("a")),
