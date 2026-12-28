@@ -5,6 +5,7 @@ import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { AddToFolderDialog, FolderNameDialog, PlaylistCardMenu } from "../components/library/PlaylistFolders";
 import { CardItem, CardView, CardViewSkeleton } from "../components/pageOptions/CardView";
 import { CardViewOptions, SongViewOptions } from "../components/pageOptions/ViewOptions";
+import { AlbumFacts } from "../components/media/ArtistNames";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
@@ -357,7 +358,15 @@ function Albums() {
 	return (
 		<CardView options={cards}>
 			{data.map(({ album }, i) => (
-				<CardItem key={album.id} to={`/album/${album.id}`} images={album.images} title={album.name} priority={i < 8} subtitle={[album.artists.map((a) => a.name).join(", "), album.releaseYear].filter(Boolean).join(" · ")} onPlay={() => void playContext(album.uri)} />
+				<CardItem
+					key={album.id}
+					to={`/album/${album.id}`}
+					images={album.images}
+					title={album.name}
+					priority={i < 8}
+					subtitle={<AlbumFacts artists={album.artists} year={album.releaseYear} />}
+					onPlay={() => void playContext(album.uri)}
+				/>
 			))}
 		</CardView>
 	);

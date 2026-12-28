@@ -126,7 +126,7 @@ export function popularityExtremes(tracks: Track[], limit = 5): PopularityExtrem
 export interface AlbumRank {
 	id: string;
 	name: string;
-	artist: string;
+	artists: Track["artists"];
 	images: Track["album"]["images"];
 	uri: string;
 	score: number;
@@ -144,7 +144,7 @@ export function topAlbumsFromTracks(tracks: Track[]): AlbumRank[] {
 			({
 				id: t.album.id,
 				name: t.album.name,
-				artist: t.album.artists[0]?.name ?? t.artists[0]?.name ?? "",
+				artists: t.album.artists.length ? t.album.artists : t.artists,
 				images: t.album.images,
 				uri: t.album.uri,
 				score: 0,

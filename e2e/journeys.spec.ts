@@ -161,3 +161,31 @@ test("the search finds Statsify's pages, a setting and a folder, and leads to ea
 	await places.getByRole("link", { name: "Insights" }).click();
 	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
 });
+
+test("an artist's name leads to them on an album's card, and from the full-screen player", async ({ page }) => {
+	await seedDemo(page);
+	await page.addInitScript(() =>
+		localStorage.setItem("ss.layout", JSON.stringify({ state: { overview: [{ id: "a", type: "top-albums", width: "full", options: {} }] }, version: 1 })),
+	);
+	const main = page.getByRole("main");
+	for (const [address, within] of [
+		["/top/albums", main],
+		["/library?tab=albums", main],
+		["/search?q=night", main],
+		["/", main.getByRole("region", { name: "Top albums" })],
+	] as const) {
+		await page.goto(address);
+		const cards = within.locator("li, .card-interactive").filter({ has: page.locator('a[href^="/album/"]') });
+		const artist = cards.first().locator('a[href^="/artist/"]').first();
+		const name = await artist.innerText();
+		await artist.click();
+		await expect(page.getByRole("heading", { level: 1, name }), address).toBeVisible();
+	}
+	await page.getByRole("button", { name: "Full-screen player" }).click();
+	const player = page.getByRole("dialog", { name: "Full-screen player" });
+	const album = player.getByRole("link").last();
+	const name = await album.innerText();
+	await album.click();
+	await expect(player).toBeHidden();
+	await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+});
