@@ -97,7 +97,7 @@ export function TasteInsights() {
 		return <ErrorState error={failed.error} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />;
 	if (!shift || !artistShift) {
 		return (
-			<div role="status" aria-label="Loading" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+			<div role="status" aria-label="Loading" className="grid grid-cols-1 gap-6 @2xl:grid-cols-3">
 				{Array.from({ length: 3 }, (_, i) => (
 					<ChartFrameSkeleton key={i} />
 				))}
@@ -120,7 +120,7 @@ export function TasteInsights() {
 				title="How your taste is shifting"
 				description="Comparing your last 4 weeks, 6 months and year"
 			>
-				<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+				<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-3">
 					<ShiftCard
 						icon={<TrendingUp />}
 						title="On the rise"
@@ -146,7 +146,7 @@ export function TasteInsights() {
 			</Section>
 
 			<Section id="artist-shift" title="Artists">
-				<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+				<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-3">
 					{[
 						{ title: "Rising artists", list: artistShift.rising, icon: <TrendingUp /> },
 						{ title: "Loyal artists", list: artistShift.loyal, icon: <Compass /> },
@@ -185,7 +185,7 @@ export function TasteInsights() {
 				description="Global popularity of the tracks in your charts"
 			>
 				{extremes ? (
-					<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+					<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
 						<ShiftCard
 							icon={<TrendingUp />}
 							title="Most mainstream"

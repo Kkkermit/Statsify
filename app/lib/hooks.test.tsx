@@ -1,6 +1,6 @@
-import { act, render, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useDailyNow, useNow } from "./hooks";
+import { useDailyNow, useNow, useScrollKeys } from "./hooks";
 
 function setVisibility(state: "visible" | "hidden") {
 	Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
@@ -57,4 +57,18 @@ it("useDailyNow stays put through the day and moves on once the date changes", (
 
 	act(() => vi.advanceTimersByTime(60 * 60_000));
 	expect(result.current).toBe(nextDay);
+});
+
+it("the keys that scroll go to the page with nothing focused, unless a modal sheet covers it", () => {
+	const { rerender } = render(
+		<main id="main" tabIndex={-1}>
+			<div role="dialog" aria-modal="true" />
+		</main>,
+	);
+	renderHook(() => useScrollKeys());
+	fireEvent.keyDown(document.body, { key: "PageDown" });
+	expect(document.body).toHaveFocus();
+	rerender(<main id="main" tabIndex={-1} />);
+	fireEvent.keyDown(document.body, { key: "PageDown" });
+	expect(document.getElementById("main")).toHaveFocus();
 });

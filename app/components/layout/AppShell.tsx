@@ -9,7 +9,7 @@ import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
 import { usePlaybackPolling } from "../../player/polling";
 import { usePreview } from "../../player/preview";
-import { closeQueueWindow, hideQueuePanel, openQueueWindow, QUEUE_PANEL, toggleQueue, useQueueBeside, useQueueWindow } from "../../player/queueView";
+import { closeQueueWindow, hideQueuePanel, openQueueWindow, QUEUE_BUTTON, QUEUE_PANEL, toggleQueue, useQueueBeside, useQueueWindow } from "../../player/queueView";
 import { useResumePlayback } from "../../player/resume";
 import { usePlayer } from "../../player/store";
 import { checkReleasesLater } from "../../releases/later";
@@ -177,6 +177,11 @@ function QueueOnDemand() {
 	return code ? <code.QueueDialog /> : null;
 }
 
+/** When the side panel goes (closed, or the window too narrow for it), focus inside it goes to the Queue button, not to the top of the page. */
+const handFocusOn = (panel: HTMLElement) => () => {
+	if (panel.contains(document.activeElement)) document.getElementById(QUEUE_BUTTON)?.focus();
+};
+
 /** The queue docked on the right. Its place is there from the start, so the page doesn't move when its code arrives. */
 function QueueBeside() {
 	const shown = useQueueBeside();
@@ -184,8 +189,13 @@ function QueueBeside() {
 		hideQueuePanel();
 		couldNotOpen("the queue", toggleQueue);
 	});
+	// A window made wide enough for the panel again, with the Queue window open over it.
+	useEffect(() => {
+		if (shown) closeQueueWindow();
+	}, [shown]);
 	return shown ? (
 		<aside
+			ref={handFocusOn}
 			id={QUEUE_PANEL}
 			aria-label="Queue"
 			// Esc closes it from inside; a menu or dialog open from it (drawn elsewhere on the page) has its own Esc.
@@ -259,7 +269,8 @@ export function AppShell() {
 		<ScrollContext.Provider value={scrollRef}>
 			<BackgroundWork />
 			<CustomiseEndsElsewhere />
-			<div className="relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] [--queue-w:0rem] has-[#queue-panel]:[--queue-w:20rem] md:[--player-h:5.5rem]">
+			{/* --queue-w: the room toasts and the preview leave the side panel, unless the full-screen player covers it. */}
+			<div className={cn("relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] [--queue-w:0rem] md:[--player-h:5.5rem]", !immersive && "has-[#queue-panel]:[--queue-w:20rem]")}>
 				<a href="#main" className="sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink">
 					Skip to content
 				</a>

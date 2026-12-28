@@ -31,7 +31,7 @@ import { useKeyShortcuts } from "../ui/tips";
 
 /**
  * `shortcuts`: whether the app's playback keys work where the controls are. Not in a modal
- * dialog (the Queue panel), where none of the app's shortcuts do.
+ * dialog (the Queue window), where none of the app's shortcuts do.
  */
 interface ControlsProps {
 	size?: "md" | "lg";

@@ -338,7 +338,7 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 				<StatTile label="Artists" icon={<Users />} value={formatNumber(stats.uniqueArtists)} sub={`${formatPercent(stats.diversity)} variety`} />
 				<StatTile label="Average release year" value={stats.avgReleaseYear ?? "–"} />
 			</div>
-			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
 				<ChartFrame title="Most featured artists" table={{ columns: ["Artist", "Tracks"], rows: artists.map((a) => [a.name, a.count]) }}>
 					<BarList label="Most featured artists" items={artists.map((a) => ({ key: a.name, label: a.name, value: a.count, display: pluralize(a.count, "track"), href: a.id ? `/artist/${a.id}` : undefined }))} />
 				</ChartFrame>
@@ -350,7 +350,7 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 					</div>
 				</ChartFrame>
 				{added.length ? (
-					<ChartFrame className="lg:col-span-2" title="Tracks added over time" table={{ columns: ["Month", "Tracks added"], rows: added.map((a) => [formatDate(a.t, { month: "short", year: "numeric" }), a.v]) }}>
+					<ChartFrame className="@2xl:col-span-2" title="Tracks added over time" table={{ columns: ["Month", "Tracks added"], rows: added.map((a) => [formatDate(a.t, { month: "short", year: "numeric" }), a.v]) }}>
 						<AreaChart label="Tracks added per month" points={added} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={(t) => formatDate(t, { month: "short", year: "2-digit" })} formatValue={(v) => String(Math.round(v))} height={200} />
 					</ChartFrame>
 				) : null}

@@ -163,6 +163,20 @@ test("the search finds Statsify's pages, a setting and a folder, and leads to ea
 	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
 });
 
+test("a link followed while a search is still settling isn't undone by it", async ({ page }) => {
+	await seedDemo(page);
+	// The page's code still on its way when the search settles.
+	await page.route("**/assets/Library-*.js", async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 1_000));
+		await route.continue();
+	});
+	await page.goto("/search");
+	await page.getByRole("searchbox", { name: "Search", exact: true }).fill("night");
+	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+	await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+	await expect(page).toHaveURL(/\/library$/);
+});
+
 test("an artist's name leads to them on an album's card, and from the full-screen player", async ({ page }) => {
 	await seedDemo(page);
 	await page.addInitScript(() =>

@@ -88,7 +88,7 @@ export function UpNext() {
 		void playFromQueue(track, position);
 		if (ignored || !jumpingThroughQueue()) return;
 		// Rows are kept by place, so a row past those left after the skips goes, and focus would go
-		// with it (out of the Queue panel, even): the song after the chosen one takes it, or the list.
+		// with it (out of the Queue window, even): the song after the chosen one takes it, or the list.
 		const rows = Array.from(box.current?.querySelectorAll('[role="row"]') ?? []);
 		const left = upcoming.length - position - 1;
 		if (rows.findIndex((row) => row.contains(document.activeElement)) < left) return;

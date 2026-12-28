@@ -50,6 +50,14 @@ describe("Space", () => {
 	});
 	afterEach(() => togglePlay.mockClear());
 
+	it("does nothing under an open menu, which it would act behind", () => {
+		const menu = document.body.appendChild(document.createElement("div"));
+		menu.setAttribute("role", "menu");
+		fireEvent.keyDown(document.body, { key: " " });
+		menu.remove();
+		expect(togglePlay).not.toHaveBeenCalled();
+	});
+
 	it("plays or pauses from anywhere that Space does nothing else", () => {
 		fireEvent.keyDown(document.body, { key: " " });
 		fireEvent.keyDown(screen.getByRole("link", { name: "Top" }), { key: " " });

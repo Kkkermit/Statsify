@@ -35,7 +35,7 @@ export function PageHeader({
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 				<div className="min-w-0">
 					{eyebrow ? <p className="eyebrow mb-2">{eyebrow}</p> : null}
-					<h1 tabIndex={-1} data-page-heading className="text-3xl font-extrabold tracking-tight text-balance outline-none sm:text-4xl lg:text-5xl">
+					<h1 tabIndex={-1} data-page-heading className="text-3xl font-extrabold tracking-tight text-balance outline-none sm:text-4xl @3xl:text-5xl">
 						{title}
 					</h1>
 					{description ? <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted">{description}</p> : null}

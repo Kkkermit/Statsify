@@ -13,6 +13,7 @@ import { Button, IconButton } from "../components/ui/Button";
 import { EmptyState, ErrorState, Spinner } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
 import { useKeyShortcuts } from "../components/ui/tips";
+import { cn } from "../lib/cn";
 import { useLyrics } from "../lyrics/useLyrics";
 import { openExternal } from "../lib/platform";
 import { usePreview } from "../player/preview";
@@ -147,7 +148,7 @@ export default function NowPlaying() {
 
 	return (
 		<Page title={`${track.name} · Now playing`}>
-			<div className="grid grid-cols-1 gap-10 @2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+			<div className={cn("grid grid-cols-1 gap-10", cards.length > 0 && "@2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]")}>
 				<section aria-label="Now playing" className="flex flex-col items-center text-center">
 					{/* As big as the window's height allows the song's name and heart to show under it
 					    without scrolling (at full size, a 768 px laptop screen hides the name under the
@@ -217,12 +218,14 @@ export default function NowPlaying() {
 					</div>
 				</section>
 
-				<div className="grid grid-cols-1 content-start gap-6">
-					<div className="flex justify-end">
-						<CustomiseButton page="now-playing" />
+				{cards.length ? (
+					<div className="grid grid-cols-1 content-start gap-6">
+						<div className="flex justify-end">
+							<CustomiseButton page="now-playing" />
+						</div>
+						<CustomisableSections page="now-playing" defaults={CARDS} sections={cards} />
 					</div>
-					<CustomisableSections page="now-playing" defaults={CARDS} sections={cards} />
-				</div>
+				) : null}
 			</div>
 			<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 		</Page>
