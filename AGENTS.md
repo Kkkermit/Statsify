@@ -188,45 +188,46 @@ in `media/art.ts`, the web player, the "sign in again" prompt), so the boundary 
 in.
 
 `AppShell` (in `components/layout/`) wires the long-running behaviour: playback polling, history
-loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the detail sheet, the
-"Add to playlist" and "Sign in again" dialogs, the immersive player and the album backdrop. Keyboard shortcuts live in `useShortcuts.ts` and focus
-handling after navigation in `useRouteFocus.ts`, next to it, with where `<main>` is scrolled to: a link opens a
-page at its top, Back and Forward return to where that page was left (waiting up to 5 s for it to load, unless
-the user scrolls first). What a page shows (its period, list or tab) is in its address (`useAddressState`,
-`lib/addressState.ts`, which leaves out what the page starts with), so links can lead to it. A new address is
-drawn in the background, so its control takes `chosen` from the hook, which changes at once. How a page is looked at
-(a search, a sort) comes back with it through `useBackState` (`lib/backState.ts`), a `useState` kept in memory per
-history entry until the session changes. Pages are lazy-loaded: the page before stays on
-screen while the next one's code downloads, with a progress line under the top bar (`usePageLoading` in
-`routes.ts`). A crash inside a page shows a
-route-level error while navigation and the player keep working.
+loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the detail sheet, the "Add
+to playlist" and "Sign in again" dialogs, the immersive player and the album backdrop. Keyboard
+shortcuts live in `useShortcuts.ts` and focus handling after navigation in `useRouteFocus.ts`, next
+to it, with where `<main>` is scrolled to: a link opens a page at its top, Back and Forward return
+to where that page was left (waiting up to 5 s for it to load, unless the user scrolls first). What
+a page shows (its period, list or tab) is in its address (`useAddressState`, `lib/addressState.ts`,
+which leaves out what the page starts with), so links can lead to it. A new address is drawn in the
+background, so its control takes `chosen` from the hook, which changes at once. How a page is looked
+at (a search, a sort) comes back with it through `useBackState` (`lib/backState.ts`), a `useState`
+kept in memory per history entry until the session changes. Pages are lazy-loaded: the page before
+stays on screen while the next one's code downloads, with a progress line under the top bar
+(`usePageLoading` in `routes.ts`). A crash inside a page shows a route-level error while navigation
+and the player keep working.
 
 **Prefetching** (`routes.ts`): every page's loader is wrapped so the route (`React.lazy`), hovers
 and the idle preload share one load per page (loaded code is never fetched again; a failed load is
-tried again next time). `prefetchLinks` (one listener, in `App.tsx`) covers every link in the app: 60 ms
-of a mouse or pen resting on it, or keyboard focus, starts loading its page's code. Touch prefetches
-nothing (a finger may be there to scroll), and no link asks Spotify for data ahead of a click: most
-links rested on aren't followed, and requests are few (a used-up quota stops the app for hours). Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
-after the page on screen has its code and the window has loaded, the next idle moment fetches
-`LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights, playlists, artists, albums) side by side, never with
-Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
-app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once
-the first render reaches it (the start page's, when the Overview's address opens one: see Layout and
-customisation). The full-screen player's code (one key away anywhere, about 12 KB)
-is fetched as soon as the window has loaded (`AppShell`): fetched on the first F instead, the
-window would turn solid for full screen before the player could draw. What draws the words in its
-Lyrics and Both views (`LyricsPanel`, about 5 KB) comes with it only when F will open one of those
-views, or else once the player is open (`fullScreen` in `routes.ts`). Dialogs any page can open
-(the details sheet, "Add to playlist", the Queue window, the device picker, "Sign in again", the
-keyboard shortcuts and the preview player: `dialogs` in `routes.ts`, with the Queue side panel) and the developer log's panel
-load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next pages
-once idle; one whose code can't be fetched says so with Try again (`couldNotOpen`), as do the
+tried again next time). `prefetchLinks` (one listener, in `App.tsx`) covers every link in the app:
+60 ms of a mouse or pen resting on it, or keyboard focus, starts loading its page's code. Touch
+prefetches nothing (a finger may be there to scroll), and no link asks Spotify for data ahead of a
+click: most links rested on aren't followed, and requests are few (a used-up quota stops the app for
+hours). Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds after the page on screen
+has its code and the window has loaded, the next idle moment fetches `LIKELY_NEXT` (Top, Library,
+Search, Now playing, Streams, Insights, playlists, artists, albums) side by side, never with
+Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the app
+opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once the
+first render reaches it (the start page's, when the Overview's address opens one: see Layout and
+customisation). The full-screen player's code (one key away anywhere, about 12 KB) is fetched as
+soon as the window has loaded (`AppShell`): fetched on the first F instead, the window would turn
+solid for full screen before the player could draw. What draws the words in its Lyrics and Both
+views (`LyricsPanel`, about 5 KB) comes with it only when F will open one of those views, or else
+once the player is open (`fullScreen` in `routes.ts`). Dialogs any page can open (the details sheet,
+"Add to playlist", the Queue window, the device picker, "Sign in again", the keyboard shortcuts and
+the preview player: `dialogs` in `routes.ts`, with the Queue side panel) and the developer log's
+panel load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next
+pages once idle; one whose code can't be fetched says so with Try again (`couldNotOpen`), as do the
 full-screen player (the app stays on screen until its code is here: an error in the shell itself
 would take the player bar with it), its lyrics (the player shows the cover instead) and the
-background tint, whose maths is fetched again once back online. Start-up code that only a
-session change needs stays out of it too: such modules follow the auth store themselves (see the
-session boundary above), and the kept playlists' cache is fetched only when there is something to
-empty.
+background tint, whose maths is fetched again once back online. Start-up code that only a session
+change needs stays out of it too: such modules follow the auth store themselves (see the session
+boundary above), and the kept playlists' cache is fetched only when there is something to empty.
 
 ### Sign-in (OAuth Authorization Code + PKCE)
 
@@ -347,20 +348,21 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   up, a read-only file is reopened once it is writable again, and the log is cut back to 16 MB
   after checkpoints (`journal_size_limit`). Erasing compacts the file and empties the
   write-ahead log, and quitting closes the database, which folds the log into the file.
-- **Import** (`history/parse.ts`, `history/import.worker.ts`): Spotify's Extended streaming
-  history, Account data and video history, from JSON or zip, parsed in a Web Worker one zip entry
-  at a time with size caps (zip-bomb safe) and count caps (a zip's directory can claim billions of
-  entries; `LIMITS` in `parse.ts`), type-checked field by field, de-duplicated against existing
-  plays (an exported play replaces the recorded one, and an extended-history play the same play
-  from Account data, whichever was imported first; one import reads extended files first). A song is
-  found by name and artist, and by its Spotify link too: an export gives a compilation's songs the
-  album's artist, the Web API their own. A song played again is never taken for a duplicate: two
+- **Import** (`history/parse.ts`, `history/import.worker.ts`): Spotify's Extended streaming history,
+  Account data and video history, from JSON or zip, parsed in a Web Worker one zip entry at a time
+  with size caps (zip-bomb safe) and count caps (a zip's directory can claim billions of entries;
+  `LIMITS` in `parse.ts`), type-checked field by field, de-duplicated against existing plays (an
+  exported play replaces the recorded one, and an extended-history play the same play from Account
+  data, whichever was imported first; one import reads extended files first). A song is found by
+  name and artist, and by its Spotify link too: an export gives a compilation's songs the album's
+  artist, the Web API their own. A song played again is never taken for a duplicate: two
   extended-history plays are the same only if they ended in the same second (and neither is a skip
-  within a second of starting), two from Account data if the minute and the time played agree and one
-  file doesn't list both. `duplicates.test.ts` checks the rules against random listening. One
+  within a second of starting), two from Account data if the minute and the time played agree and
+  one file doesn't list both. `duplicates.test.ts` checks the rules against random listening. One
   unreadable file never stops the others. The same pass reads what else Account data holds (below);
-  files with no plays leave the history as it is (`dataset: null`). The import and what it did live in `history/importJob.ts`,
-  not in the page, so it goes on (and says how it ended) while other pages are open.
+  files with no plays leave the history as it is (`dataset: null`). The import and what it did live
+  in `history/importJob.ts`, not in the page, so it goes on (and says how it ended) while other
+  pages are open.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
@@ -385,16 +387,17 @@ at start-up.
 - **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
   and gives back the same when run again. `mergePart` puts a later import into what is kept.
 - **Where it shows**, and only where its part is kept (without any, the tab's code isn't fetched):
-  Insights' **Spotify data** tab (`/insights?tab=export`, `components/insights/ExportInsights.tsx`), the
-  terms searched for most under the empty Search box (`components/search/PastSearches.tsx`), a line on an
-  artist's page (`components/history/ArtistNote.tsx`) and the widget "Saved, never played". The figures
-  are pure functions in `accountData/insights.ts`, in deferred renders. `coverageOf` says what the
-  history can answer for, and copy claims no more than that. Only an extended history can say "never
-  played": Account data covers a year, so there the page says since when. The time runs from the first
-  imported play to the last, since the plays Statsify saves itself miss most of what happens on other
-  devices: with an import over a month old, "the past year" is the year to its end. A saved song is
-  matched by link, then by name whatever the release adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by
-  the history, else by `useLinkNames` (`media/art.ts`), for the rows on screen. Copy says what a thing
+  Insights' **Spotify data** tab (`/insights?tab=export`, `components/insights/ExportInsights.tsx`),
+  the terms searched for most under the empty Search box (`components/search/PastSearches.tsx`), a
+  line on an artist's page (`components/history/ArtistNote.tsx`) and the widget "Saved, never
+  played". The figures are pure functions in `accountData/insights.ts`, in deferred renders.
+  `coverageOf` says what the history can answer for, and copy claims no more than that. Only an
+  extended history can say "never played": Account data covers a year, so there the page says since
+  when. The time runs from the first imported play to the last, since the plays Statsify saves
+  itself miss most of what happens on other devices: with an import over a month old, "the past
+  year" is the year to its end. A saved song is matched by link, then by name whatever the release
+  adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by the
+  history, else by `useLinkNames` (`media/art.ts`), for the rows on screen. Copy says what a thing
   is, not what Spotify calls its file ("Marquee", "inferences").
 - **Storage** (`accountData/storage.ts`): IndexedDB (`ss.account-data`) in the browser and for the
   demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
@@ -564,43 +567,43 @@ Timing = the default for all songs (`lyricsOffsetMs` in settings) + the song's o
 
 `visuals/palette.ts` draws the artwork into a tiny canvas, bins the pixels and picks prominent
 distinct colours, toned for readable text (dark behind light text, pale behind dark).
-`useArtworkPalette` is null while the artwork gives no colours (nothing playing, a first cover
-still being read, one that can't be read) and keeps the previous cover's colours while the next
-loads; a cover read before is known on the first render, and a failed read is tried again by the
-next view that asks. `usePalette` / `useAlbumColors` put the logo greens in that gap, for the views
-where colour is the point (full-screen player, opaque waves), except while a first cover is still
-being read or the player hasn't answered yet (`waiting`): those views show no waves until the
-colours are known and then fade them in, so the greens never glide into the cover's colours. `AlbumWaves.tsx` renders a domain-warped, lit
-wave field in WebGL at a fraction of the resolution, at most 24 fps (asleep on a timer between
-frames, not woken by every animation frame), paused when hidden, still for
-reduced motion or performance mode, with a CSS gradient fallback; its canvas keeps an alpha
+`useArtworkPalette` is null while the artwork gives no colours (nothing playing, a first cover still
+being read, one that can't be read) and keeps the previous cover's colours while the next loads; a
+cover read before is known on the first render, and a failed read is tried again by the next view
+that asks. `usePalette` / `useAlbumColors` put the logo greens in that gap, for the views where
+colour is the point (full-screen player, opaque waves), except while a first cover is still being
+read or the player hasn't answered yet (`waiting`): those views show no waves until the colours are
+known and then fade them in, so the greens never glide into the cover's colours. `AlbumWaves.tsx`
+renders a domain-warped, lit wave field in WebGL at a fraction of the resolution, at most 24 fps
+(asleep on a timer between frames, not woken by every animation frame), paused when hidden, still
+for reduced motion or performance mode, with a CSS gradient fallback; its canvas keeps an alpha
 channel, so the compositor still draws the theme's canvas under it and a missing frame is never a
-hole through a solid window to the desktop. `AlbumBackdrop.tsx` puts the
-colours behind the app (full screen, always, or never; never in High contrast). Whether it shows is
-`backdropShown` (`backdrop.ts`): see-through, "Album colours when see-through" decides; otherwise
-the opaque choice does, whatever the transparency setting, so a full-screen desktop window (never
-see-through, `useSeeThrough`) gets the user's album background rather than a bare theme canvas,
-from the frame the page turns solid, before the window grows (`enteringFullscreen` counts). It
-stays under the full-screen player, still when opaque (the player's waves cover it), so the
-player never fades in over a bare canvas while the app behind it is hidden. See-through, it
-is the theme's neutral canvas at the chosen transparency with the waves mixed in as a 40 % tint
-(`backdrop.ts`), and only with real artwork colours: no stand-in greens there, so the glass stays
-neutral without them (the tint fades in and out). Text sits straight on the opaque waves, whose lit
-crests are far brighter than the canvas, so it keeps its contrast through veils measured in pixels
-(`backgrounds.spec.ts`): the canvas keeps 55 % over the backdrop (the waves start from a random phase, so it holds for the brightest crests of any), the full-screen player has
-`.immersive-veil`, and subtle text takes the muted colour on both, and on see-through glass, whose
-tint and the window's material lighten it (`index.css`); a new view on the
-waves needs the same. A see-through window is the same glass
+hole through a solid window to the desktop. `AlbumBackdrop.tsx` puts the colours behind the app
+(full screen, always, or never; never in High contrast). Whether it shows is `backdropShown`
+(`backdrop.ts`): see-through, "Album colours when see-through" decides; otherwise the opaque choice
+does, whatever the transparency setting, so a full-screen desktop window (never see-through,
+`useSeeThrough`) gets the user's album background rather than a bare theme canvas, from the frame
+the page turns solid, before the window grows (`enteringFullscreen` counts). It stays under the
+full-screen player, still when opaque (the player's waves cover it), so the player never fades in
+over a bare canvas while the app behind it is hidden. See-through, it is the theme's neutral canvas
+at the chosen transparency with the waves mixed in as a 40 % tint (`backdrop.ts`), and only with
+real artwork colours: no stand-in greens there, so the glass stays neutral without them (the tint
+fades in and out). Text sits straight on the opaque waves, whose lit crests are far brighter than
+the canvas, so it keeps its contrast through veils measured in pixels (`backgrounds.spec.ts`): the
+canvas keeps 55 % over the backdrop (the waves start from a random phase, so it holds for the
+brightest crests of any), the full-screen player has `.immersive-veil`, and subtle text takes the
+muted colour on both, and on see-through glass, whose tint and the window's material lighten it
+(`index.css`); a new view on the waves needs the same. A see-through window is the same glass
 everywhere: the backdrop stays under the immersive player, which then draws no background of its
 own; the Lyrics page drops its blurred artwork and shade; pages outside the app shell (landing,
 set-up, callback) use the body as their glass (`index.css`). It is glass from the first frame
 (`index.html` sets the level before the app's code runs) and holds still: the attributes and
-variables `settings/apply.ts` writes, and the backdrop's `data-backdrop`, are set in layout
-effects, in the same commit as the views that read the same state, so no frame shows them
-disagreeing (glass on glass, or a solid slab), and nothing in the page follows window focus, moves
-or resizes (`window-states.spec.ts`). `fullscreen.ts` handles window
-full screen (Tauri API on desktop, Fullscreen API on the web) and the immersive player (cover,
-lyrics or both), a modal that keeps focus inside and shows the player bar's banner (no device, no Premium, offline), which it covers.
+variables `settings/apply.ts` writes, and the backdrop's `data-backdrop`, are set in layout effects,
+in the same commit as the views that read the same state, so no frame shows them disagreeing (glass
+on glass, or a solid slab), and nothing in the page follows window focus, moves or resizes
+(`window-states.spec.ts`). `fullscreen.ts` handles window full screen (Tauri API on desktop,
+Fullscreen API on the web) and the immersive player (cover, lyrics or both), a modal that keeps
+focus inside and shows the player bar's banner (no device, no Premium, offline), which it covers.
 
 **Covers that lean toward the pointer** (`components/media/tilt.ts`, `TiltCover.tsx`): the main
 covers (Now Playing page and card, the full-screen Cover and Both views, album, playlist and
@@ -645,10 +648,10 @@ because the API doesn't expose Spotify's folders. Pins reorder by dragging (poin
 
 **Instant playlists** (`components/library/InstantPlaylist.tsx`): lists from the stats (Insights'
 top tracks, forgotten favourites, most skipped, saved but not played; the song rankings on Streams
-and All time) can be played (`playUris`, up to 100) or saved as a **private** playlist (`createPlaylist` +
-`addPlaylistItems` in `spotify/endpoints.ts`, 100 per request, `/me/playlists` and `/items` with
-legacy fallbacks). Saving needs the `playlist-modify-private` scope, and a list already saved since
-the app opened asks before making a second one.
+and All time) can be played (`playUris`, up to 100) or saved as a **private** playlist
+(`createPlaylist` + `addPlaylistItems` in `spotify/endpoints.ts`, 100 per request, `/me/playlists`
+and `/items` with legacy fallbacks). Saving needs the `playlist-modify-private` scope, and a list
+already saved since the app opened asks before making a second one.
 
 **Liking songs** (`library/liked.ts`, the heart in `components/library/LibraryActions.tsx`): a
 heart in the player bar and on the Now Playing card and page, and "Save to / Remove from Liked
@@ -1196,16 +1199,16 @@ The code works around these; don't "fix" code that looks odd without checking th
   (`Menu`'s `plain`), or make the alternatives exclusive (`open ? "text-fg" : "text-muted"`).
   Likewise `focus-visible:outline-*` after `focus:outline-none` draws nothing (that sets the
   outline style to none): text fields show focus with `focus:border-fg`.
-- Layouts must work from 320 px phones to 4K, with no horizontal page scroll (the page or
-  `<main>`, which is the scroll container); the e2e tests check this. Use container-friendly
-  layouts and the `xs`/`3xl` breakpoints when needed. A component whose layout depends on its own
-  room rather than the window's (the sidebar and page padding take a different share at each size)
-  uses a container query: `@container` on it (a page's contents are one already, `Page`), `@3xl:`-style variants inside (the rankings' columns,
-  song rows). A grid that gains columns at a breakpoint
-  starts from `grid-cols-1`: an implicit column grows to fit unwrappable content (a long name, a
-  row of buttons) and pushes the page sideways on phones. Short windows count too: the `short:`
-  variant (480 px high or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px,
-  and sheets and menus never grow past the window (they scroll inside).
+- Layouts must work from 320 px phones to 4K, with no horizontal page scroll (the page or `<main>`,
+  which is the scroll container); the e2e tests check this. Use container-friendly layouts and the
+  `xs`/`3xl` breakpoints when needed. A component whose layout depends on its own room rather than
+  the window's (the sidebar and page padding take a different share at each size) uses a container
+  query: `@container` on it (a page's contents are one already, `Page`), `@3xl:`-style variants
+  inside (the rankings' columns, song rows). A grid that gains columns at a breakpoint starts from
+  `grid-cols-1`: an implicit column grows to fit unwrappable content (a long name, a row of buttons)
+  and pushes the page sideways on phones. Short windows count too: the `short:` variant (480 px high
+  or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px, and sheets and menus
+  never grow past the window (they scroll inside).
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
   the page's edges at every width; keep them in step.
@@ -1260,16 +1263,17 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 - **Modal dialogs** (`ui/Dialog.tsx`, the only way to open one) sit in the browser's top layer and
   make the rest of the page inert: app-wide layers draw inside the open dialog meanwhile (toasts
   through `useTopDialog()` in `ui/openDialogs.ts`, tooltips and `Menu` popovers inside their
-  control's dialog, the right-click menu). Use the same for any new layer; a portal to `document.body` would be hidden
-  under the dialog. A dialog's buttons go in `DialogActions` (they wrap on a 320 px phone, with
-  the same space above them in every dialog); a field that should have focus when its dialog
-  opens takes `data-autofocus` (React's `autoFocus` runs before the dialog opens, and opening
-  focuses Close). Esc is taken by the dialog itself (`cancel`), which calls `onClose`: the
-  browser would close it at once but report it a moment later, and a key pressed in between would
-  find it still open in the app. It ignores the second click of the double-click that opened it. A dialog about something on the page makes way when the app moves
-  to another address (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a
-  dialog leave the keys to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes
-  when focus goes elsewhere, and `useRouteFocus` leaves focus in one that's open.
+  control's dialog, the right-click menu). Use the same for any new layer; a portal to
+  `document.body` would be hidden under the dialog. A dialog's buttons go in `DialogActions` (they
+  wrap on a 320 px phone, with the same space above them in every dialog); a field that should have
+  focus when its dialog opens takes `data-autofocus` (React's `autoFocus` runs before the dialog
+  opens, and opening focuses Close). Esc is taken by the dialog itself (`cancel`), which calls
+  `onClose`: the browser would close it at once but report it a moment later, and a key pressed in
+  between would find it still open in the app. It ignores the second click of the double-click that
+  opened it. A dialog about something on the page makes way when the app moves to another address
+  (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a dialog leave the keys
+  to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes when focus goes
+  elsewhere, and `useRouteFocus` leaves focus in one that's open.
 - **Tooltips** come from one layer (`components/ui/Tooltips.tsx`, helpers in `tips.ts`) reading
   `data-tip` (never `title`). Give every icon-only or ambiguous control one; don't add one that
   only repeats a visible label. `data-tip-state` adds a toggle's state ("Repeat: off": say it
@@ -1285,14 +1289,15 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 ### Loading, empty and error states
 
 Every data view handles all three, using `components/ui/Feedback.tsx`: `Skeleton*` or `Spinner`
-while loading, which fade in after 150 ms so a quick answer doesn't flash one (`.loader`; song lists and card grids use `TrackListSkeleton` and `CardGridSkeleton` from
-`components/media/`, stat tiles and chart cards `StatTileSkeleton` and `ChartFrameSkeleton` from
-`components/charts/`, the same rows, grid and cards as what arrives, so nothing jumps; a page heading still
-waiting for its name says what's coming to screen readers), `EmptyState` (what's missing and what to do: import history, play something...)
-and `ErrorState` (friendly title and explanation from `lib/errors.ts`, a Retry button). Toasts
-(`lib/notify.ts`) for transient results; error toasts link to the developer log. A toast's title
-names what happened in a few words, without a full stop, and the description explains; the same
-toast again while it shows restarts its timer rather than stacking a copy. Features Spotify
+while loading, which fade in after 150 ms so a quick answer doesn't flash one (`.loader`; song lists
+and card grids use `TrackListSkeleton` and `CardGridSkeleton` from `components/media/`, stat tiles
+and chart cards `StatTileSkeleton` and `ChartFrameSkeleton` from `components/charts/`, the same
+rows, grid and cards as what arrives, so nothing jumps; a page heading still waiting for its name
+says what's coming to screen readers), `EmptyState` (what's missing and what to do: import history,
+play something...) and `ErrorState` (friendly title and explanation from `lib/errors.ts`, a Retry
+button). Toasts (`lib/notify.ts`) for transient results; error toasts link to the developer log. A
+toast's title names what happened in a few words, without a full stop, and the description explains;
+the same toast again while it shows restarts its timer rather than stacking a copy. Features Spotify
 no longer provides say so instead of showing zeros.
 
 ### Comments
@@ -1360,21 +1365,21 @@ modules that need context are welcome.
     labels, the red button hiding (in full screen, once out of it) or closing the window by "Keep
     running in the menu bar", no window materials; customise mode's bar clear of the traffic
     lights, Option + ↑ / ↓ and its keys written ⌥. How the real frame looks needs a Mac.
-  - `queue.spec.ts`: Up next and the queue, in its window and beside the page, against a fake queue: playing a song from it skips
-    to it and the playlist plays on, songs added play next, a double-click jumps once, song menus
-    and previews from the panel, focus kept in it, keyboard and axe, links closing the panel,
-    session changes, nothing playing, a queue that won't load, a skip that fails partway, Now
-    Playing's card at every size, and the demo's shuffled order.
+  - `queue.spec.ts`: Up next and the queue, in its window and beside the page, against a fake queue:
+    playing a song from it skips to it and the playlist plays on, songs added play next, a
+    double-click jumps once, song menus and previews from the panel, focus kept in it, keyboard and
+    axe, links closing the panel, session changes, nothing playing, a queue that won't load, a skip
+    that fails partway, Now Playing's card at every size, and the demo's shuffled order.
   - `library-actions.spec.ts`: liking from the player bar and from a song's menu, adding to an
     existing playlist and to a new one, the duplicate question, missing permissions (before
     trying and from Spotify's 403), and that list rows don't each ask Spotify; demo and fake.
   - `playlists.spec.ts`: instant playlists (demo, signed in, missing permission), per-song lyrics
     timing, dragging and keyboard-moving pins.
-  - `regression.spec.ts`: races and bad networks: saves and imports that outlive their page, two tabs sharing
-    storage, going offline and back, requests that never answer, quick full-screen toggling,
-    held shortcut keys, a double-click on what closes a toast or a preview or opens More, a preview
-    left open covering nothing, a seek set without pointer or keys (a screen reader), focus while a page's code is still downloading, page code
-    prefetched once on hover and idle.
+  - `regression.spec.ts`: races and bad networks: saves and imports that outlive their page, two
+    tabs sharing storage, going offline and back, requests that never answer, quick full-screen
+    toggling, held shortcut keys, a double-click on what closes a toast or a preview or opens More,
+    a preview left open covering nothing, a seek set without pointer or keys (a screen reader),
+    focus while a page's code is still downloading, page code prefetched once on hover and idle.
   - `a11y.spec.ts`: WCAG 2.2 AA beyond plain pages: every theme opaque and 90 % see-through,
     with the extreme accents (Mono, yellow, black; one test per theme and look) and the focus
     ring's contrast, open menus, dialogs, sheets, toasts and the full-screen player, the phone's
@@ -1433,8 +1438,9 @@ modules that need context are welcome.
     tint and the album's accent), customise mode leaving the glass and the window's material
     alone, and a full-screen window that can't be see-through showing the chosen album background. Pixel helpers
     (`paintedAlpha`, `contrastBehind`, `recordBackground`) live in `e2e/pixels.ts`.
-  - `account-data.spec.ts`: what else an export holds (`fake-export.ts`), offered, kept and taken back:
-    a subset, across reloads, pages and accounts, a full disk, the keyboard alone, every size, the desktop.
+  - `account-data.spec.ts`: what else an export holds (`fake-export.ts`), offered, kept and taken
+    back: a subset, across reloads, pages and accounts, a full disk, the keyboard alone, every size,
+    the desktop.
   - `security.spec.ts`: attacks from outside: another site framing the app, sign-in scopes and
     PKCE parameters (web and desktop), secrets in the developer log's system info, double
     submits, and hostile values in every `ss.*` storage key: in 1.4.0's layout, colours, New
