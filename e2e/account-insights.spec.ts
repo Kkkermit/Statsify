@@ -223,7 +223,9 @@ test("with nothing kept there is no tab, its address points to Import, and its c
 	expect(errors).toEqual([]);
 });
 
-test("when what was kept can't be read, the tab says so and the keyboard still reaches the others", async ({ page }) => {
+test("when what was kept can't be read, the tab says so and the keyboard still reaches the others", async ({
+	page,
+}) => {
 	await seedDemo(page);
 	await page.addInitScript(() => {
 		const open = indexedDB.open.bind(indexedDB);
@@ -287,5 +289,7 @@ test("an artist's page says how Spotify counts you, and how often you searched f
 	await page.goto(`/search?q=${encodeURIComponent(name)}`);
 	await page.getByRole("main").getByRole("link", { name, exact: true }).first().click();
 	await expect(h1(page)).toHaveText(name);
-	await expect(region(page, `You and ${name}`)).toContainText("Your Spotify export counts you among their super listeners.");
+	await expect(region(page, `You and ${name}`)).toContainText(
+		"Your Spotify export counts you among their super listeners.",
+	);
 });

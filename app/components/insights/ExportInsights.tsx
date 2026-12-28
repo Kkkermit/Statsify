@@ -8,17 +8,9 @@ import { useDailyNow } from "../../lib/hooks";
 import { CustomisableSections, type SectionDef } from "../customise/CustomisableSections";
 import { HistorySkeleton } from "../history/HistorySkeleton";
 import { exportInsights } from "./exportInsightsData";
-import {
-	InterestsSection,
-	KeptSummary,
-	MoreSection,
-	NotPlayedSection,
-	PlaylistsSection,
-	SearchesSection,
-	SoundCapsuleSection,
-	TasteSection,
-	WrappedSection,
-} from "./ExportSections";
+import { SoundCapsuleSection, WrappedSection } from "./ExportRecaps";
+import { NotPlayedSection, PlaylistsSection } from "./ExportSaved";
+import { InterestsSection, KeptSummary, MoreSection, SearchesSection, TasteSection } from "./ExportSections";
 
 /** The sections after the summary, in their default order (ids are kept in saved layouts). */
 const EXPORT_SECTIONS = [

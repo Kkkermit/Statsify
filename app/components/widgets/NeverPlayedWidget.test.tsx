@@ -85,7 +85,10 @@ describe("the Saved, never played widget", () => {
 		cleanup();
 		show(saved("Harbour"), "account");
 		expect(await screen.findByText(/^1 not played in August 2025/)).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: /^Save/ })).toHaveAttribute("data-tip", expect.stringContaining("not played lately"));
+		expect(screen.getByRole("button", { name: /^Save/ })).toHaveAttribute(
+			"data-tip",
+			expect.stringContaining("not played lately"),
+		);
 	});
 
 	it("says so when every saved song has been played", async () => {

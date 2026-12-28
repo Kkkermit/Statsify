@@ -198,7 +198,9 @@ describe("the Spotify data tab", () => {
 		]);
 		show({ recaps: { wrapped: [wrapped(2025, 180_000), wrapped(2024, 180_000)], months: [] } }, ds);
 		expect(
-			await screen.findByText("Your listening history has 7 minutes for 2025. Wrapped stops counting weeks before the year ends."),
+			await screen.findByText(
+				"Your listening history has 7 minutes for 2025. Wrapped stops counting weeks before the year ends.",
+			),
 		).toBeInTheDocument();
 		await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("radio", { name: "2024" }));
 		expect(screen.getByRole("heading", { name: "Wrapped 2024" })).toBeInTheDocument();
