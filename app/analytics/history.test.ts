@@ -147,9 +147,16 @@ for (const zone of ZONES) {
 				expect(cal.firstDay).toBe(localDay(at(2025, 1, 6)));
 				expect(Array.from(cal.ms)).toEqual([330_000, 120_000, 0, 259_999]);
 				expect(Array.from(cal.plays)).toEqual([2, 1, 0, 2]);
-				const year = H.calendarDays(week(), { from: at(2025, 1, 1), to: at(2026, 1, 1) })!;
+				const year = H.calendarDays(week(), { from: at(2025, 1, 1), to: at(2026, 1, 1) }, at(2026, 3, 1))!;
 				expect(year.ms.length).toBe(365);
 				expect(year.ms[5]).toBe(330_000);
+			});
+
+			it("ends this year's calendar today, or on a play a slow clock puts ahead of it", () => {
+				const year = { from: at(2025, 1, 1), to: at(2026, 1, 1) };
+				expect(H.calendarDays(week(), year, at(2025, 1, 20, 0))!.ms.length).toBe(20);
+				expect(H.calendarDays(week(), year, at(2025, 12, 31, 23, 59))!.ms.length).toBe(365);
+				expect(H.calendarDays(week(), year, at(2025, 1, 8, 12))!.ms.length).toBe(9);
 			});
 
 			it("runs a 'last N days' calendar up to today", () => {
@@ -945,9 +952,9 @@ function reference(ds: Dataset) {
 		const ps = inRange(r);
 		if (!ps.length) return null;
 		const first = r.from !== undefined ? dayNo(r.from) : dayNo(ps[0].ts);
-		let last =
-			r.to !== undefined ? Math.max(dayNo(r.to - 1), dayNo(ps[ps.length - 1].ts)) : dayNo(ps[ps.length - 1].ts);
-		if (r.from !== undefined && r.to === undefined) last = Math.max(last, dayNo(now));
+		let last = dayNo(ps[ps.length - 1].ts);
+		if (r.to !== undefined) last = Math.max(last, Math.min(dayNo(r.to - 1), dayNo(now)));
+		else if (r.from !== undefined) last = Math.max(last, dayNo(now));
 		const ms = new Float64Array(last - first + 1);
 		const plays = new Uint32Array(last - first + 1);
 		for (const p of ps) {
