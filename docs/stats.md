@@ -28,8 +28,9 @@ a few seconds to fill in.
 ## Streams
 
 How much you listened in the last 24 hours, week, month, 6 months, year, all time or any dates, with
-every play listed. Rank songs, artists or albums by most or fewest streams or minutes, first or last
-listened, or name.
+every play listed. The past week starts at this time of day seven days ago, and the past month and
+year likewise; dates you pick are whole days. Rank songs, artists or albums by most or fewest streams
+or minutes, first or last listened, or name.
 
 ## Recently played
 
@@ -40,7 +41,8 @@ history.
 
 - **Listening history:** lifetime stats, a listening heatmap and calendar, records, habits,
   discovery, least played and forgotten favourites, year-by-year totals, and podcasts and audiobooks
-  per show (kept apart from your music stats).
+  per show (kept apart from your music stats). The last 30 days, 90 days and 12 months are whole days,
+  today included.
 - **Taste profile:** what's on the rise, what you always come back to and what's fading out, from
   Spotify's top lists. It works without an import.
 - **Spotify data:** what you kept of [the rest of your export](importing.md#the-rest-of-your-export).
