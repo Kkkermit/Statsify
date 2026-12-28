@@ -230,7 +230,7 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await files.setInputFiles(historyFile(30));
 	await page.getByRole("button", { name: "Cancel import" }).click();
 	await expect(page.getByText("Import cancelled", { exact: true })).toBeVisible({ timeout: 2_000 });
-	await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
 	await expect(page.getByText("New plays saved")).toBeVisible();
 	expect(desktop.history.plays("me")).toBeNull();
 
@@ -251,6 +251,7 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(page.getByText("History deleted")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
 });
 
 test("deleting the history stops the import that would bring plays back", async ({ page }) => {
