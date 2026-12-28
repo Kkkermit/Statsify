@@ -96,3 +96,28 @@ test("the details of an artist or a song play it, queue it, and lead to the days
 	await expect(sheet).toBeHidden();
 	await expect(page.getByRole("region", { name: "Every play" })).toContainText(song);
 });
+
+test("a genre leads to the top artists who play it, and a taste profile's songs play", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/genres?range=medium_term");
+	const genre = page.getByRole("list", { name: "Top genres" }).getByRole("link").first();
+	const name = (await genre.locator(".truncate").first().innerText()).trim();
+	await genre.click();
+	await expect(page).toHaveURL(/\/top\/artists\?range=medium_term&genre=/);
+	const main = page.getByRole("main");
+	await expect(main.getByText(new RegExp(`^\\d+ of your top \\d+ artists play ${name}$`))).toBeVisible();
+	const cards = main.locator("[data-card-link]");
+	const some = await cards.count();
+	await main.getByRole("button", { name: "Show every artist" }).click();
+	await expect.poll(() => cards.count()).toBeGreaterThan(some);
+	await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+
+	await page.goto("/insights?view=taste");
+	const row = page.getByRole("table", { name: "On the rise" }).getByRole("row").first();
+	const play = row.getByRole("button", { name: /^Play / });
+	const song = (await play.getAttribute("aria-label"))!.replace(/^Play /, "");
+	await row.hover();
+	await play.click();
+	await expect(page.getByLabel("Player", { exact: true }).getByRole("link", { name: song, exact: true })).toBeVisible();
+	await expect(row.getByRole("link").first()).toHaveAttribute("href", /^\/artist\//);
+});

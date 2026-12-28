@@ -7,6 +7,7 @@ import { openEntity } from "../history/sheetStore";
 import { formatCompact, formatListening, formatNumber, pluralize } from "../../lib/format";
 import { useMyPlaylists, useRecentlyPlayed, useTopArtists } from "../../spotify/queries";
 import { StatTile } from "../charts/Charts";
+import { genreLink } from "./period";
 import type { WidgetProps } from "./registry";
 
 const DAY = 86_400_000;
@@ -110,6 +111,7 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 										? "Spotify returned no genres"
 										: "Not enough listening yet",
 							)}
+							lead={topGenre ? { to: genreLink("short_term", topGenre.name), hint: "your top artists who play it" } : null}
 						/>
 						<StatTile
 							label="Playlists"
