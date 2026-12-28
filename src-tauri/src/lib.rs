@@ -12,6 +12,7 @@ mod spotify_app;
 mod temp_dir;
 mod tray;
 mod updates;
+mod whole_file;
 pub mod window_material;
 
 use tauri::{Manager, Runtime};
@@ -125,7 +126,7 @@ pub fn run() {
                 }
             }
             if let tauri::RunEvent::Exit = event {
-                // Elsewhere there's no half-written app: macOS swaps it in whole, and on Windows
+                // Elsewhere there's nothing to wait for: macOS swaps the app in at once, and on Windows
                 // the installer replaces it once the app has gone.
                 if cfg!(target_os = "linux") {
                     app.state::<updates::Updates>().finish_replacing();
