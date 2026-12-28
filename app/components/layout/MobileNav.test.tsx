@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { createEvent, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { domMin, LazyMotion, MotionConfig } from "framer-motion";
 import { Link } from "react-router";
@@ -45,6 +45,28 @@ describe("<MobileNav /> More sheet", () => {
 
 		await user.keyboard("{Escape}");
 		expect(more).toHaveFocus();
+		expect(more).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("ignores the second press of a double tap on More, which finds the sheet under the finger", () => {
+		renderNav();
+		const more = screen.getByRole("button", { name: "More" });
+		more.getBoundingClientRect = () => new DOMRect(300, 700, 80, 64);
+		const press = (el: Element, at: number, clientY = 730) => {
+			const click = createEvent.click(el, { detail: 1, clientX: 340, clientY });
+			Object.defineProperty(click, "timeStamp", { value: at });
+			fireEvent(el, click);
+		};
+		press(more, 1000);
+		const sheet = screen.getByRole("dialog", { name: "More" });
+		const account = within(sheet).getByRole("button", { name: "Use my Spotify account" });
+		press(account, 1300);
+		expect(more).toHaveAttribute("aria-expanded", "true");
+		// Too late to be the same double tap, or somewhere else, it is meant.
+		press(account, 1600);
+		expect(more).toHaveAttribute("aria-expanded", "false");
+		press(more, 2000);
+		press(within(sheet).getByRole("button", { name: "Close" }), 2300, 300);
 		expect(more).toHaveAttribute("aria-expanded", "false");
 	});
 
