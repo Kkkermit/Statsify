@@ -4,17 +4,13 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-/**
- * Content Security Policy for hosted web builds (the desktop app gets its CSP from Tauri).
- * The inline theme-bootstrap script is allowed by hash, never by 'unsafe-inline'.
- */
+/** Content Security Policy for hosted web builds (the desktop app's is in tauri.conf.json). */
 function webCsp(): Plugin {
 	return {
 		name: "statsify-web-csp",
 		apply: "build",
 		transformIndexHtml(html) {
 			if (process.env.TAURI_ENV_PLATFORM) return html;
-			// Every inline script (any case, any attributes); those loaded with src need no hash.
 			const hashes = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
 				.filter((m) => !/\bsrc\s*=/i.test(m[1]))
 				.map((m) => `'sha256-${createHash("sha256").update(m[2]).digest("base64")}'`);
@@ -39,8 +35,6 @@ function webCsp(): Plugin {
 
 const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
-// Spotify rejects "localhost" redirect URIs, so the dev server is pinned to the loopback IP
-// literal. Register http://127.0.0.1:5173/callback in the Spotify dashboard.
 export default defineConfig({
 	plugins: [react(), tailwindcss(), webCsp()],
 	define: {
@@ -49,6 +43,7 @@ export default defineConfig({
 	// Keeps the Rust compiler's output visible while `npm run desktop:dev` runs Vite.
 	clearScreen: false,
 	server: {
+		// Spotify rejects "localhost" redirect URIs.
 		host: "127.0.0.1",
 		port: 5173,
 		strictPort: true,
@@ -58,27 +53,22 @@ export default defineConfig({
 		port: 4173,
 		strictPort: true,
 	},
-	// TAURI_ENV_* lets the UI know when it is running inside the desktop shell.
 	envPrefix: ["VITE_", "TAURI_ENV_"],
 	build: {
-		// Chromium 111+ / Safari 16.4+ — the floor for Tailwind 4 and WebView2.
+		// The oldest browsers Tailwind 4 supports.
 		target: ["es2022", "chrome111", "safari16"],
 		rolldownOptions: {
 			output: {
-				// Stable vendor chunks: cached across app updates and loaded in parallel.
 				codeSplitting: {
 					groups: [
 						{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
 						{ name: "router", test: /node_modules[\\/]react-router/ },
-						// Query only: the list virtualiser (also @tanstack) is for the song-list pages, not start-up.
+						// Not all of @tanstack: start-up doesn't need the list virtualiser.
 						{ name: "query", test: /node_modules[\\/]@tanstack[\\/](query-core|react-query)[\\/]/ },
-						// The rest of the code every page starts with, in one file: split by which lazy chunks
-						// also use it, it came as a dozen small ones (a 0.1 KB one too), a round trip each on
-						// a slow connection without HTTP/2.
+						// The rest of the start-up code in one file rather than a dozen small ones, each a
+						// round trip on a slow connection without HTTP/2.
 						{ name: "app", tags: ["$initial"] },
-						// Page options (View options, sections in your order, the start page), which half the
-						// pages share in slivers of a kilobyte or less: as six files they took a playlist
-						// opened as the start page past 30 files to start with.
+						// Shared by half the pages, in slivers of a kilobyte or less.
 						{
 							name: "pageOptions",
 							test: /app[\\/](settings[\\/](pageOptions|start)\.ts|components[\\/](pageOptions[\\/](ViewOptions|StartHere|useStartGone)|ui[\\/]ChoiceMenu|customise[\\/]CustomisableSections)\.tsx?)$/,

@@ -4,10 +4,7 @@ const port = Number(process.env.SITE_PORT) || 4174;
 const origin = `http://127.0.0.1:${port}`;
 const ci = Boolean(process.env.CI);
 
-/**
- * The website's tests (`npm run site:test`). They build it with a fixture release list
- * (e2e/releases.json) into site/dist-test, so they never depend on the repository's real tags.
- */
+/** Tests a build with a fixture release list, so they don't depend on the repository's tags. */
 export default defineConfig({
 	testDir: "./e2e",
 	timeout: 30_000,
