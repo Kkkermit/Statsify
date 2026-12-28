@@ -17,6 +17,7 @@ import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
 import {
 	bucketFor,
+	firstDay,
 	fromDateInput,
 	playsInWindow,
 	previousWindow,
@@ -281,7 +282,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 			const d = new Date(time);
 			return d.setDate(d.getDate() + by * span);
 		};
-		const to = { from: moved(w.from), to: moved(w.to - 1) + 1 };
+		const to = { from: Math.max(moved(w.from), firstDay()), to: moved(w.to - 1) + 1 };
 		const next = current();
 		next.set("range", "custom");
 		next.set("from", toDateInput(to.from));
