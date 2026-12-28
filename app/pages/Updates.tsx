@@ -12,7 +12,7 @@ import { useArrivalFocus, useDocumentTitle } from "../lib/hooks";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { useAuth } from "../spotify/auth";
 import { releaseUrl, type AppRelease } from "../updates/release";
-import { cancelDownload, checkForUpdate, installUpdate, skipUpdate, useUpdates } from "../updates/updates";
+import { cancelDownload, checkForUpdate, closeNews, installUpdate, skipUpdate, useUpdates } from "../updates/updates";
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
@@ -202,6 +202,7 @@ function DesktopUpdates({ header }: { header: (texts: ReturnType<typeof useTexts
 	const { release, busy, error } = useUpdates();
 	const texts = useTexts();
 	useEffect(() => {
+		closeNews();
 		if (!useUpdates.getState().release?.newer) void checkForUpdate();
 	}, []);
 	// Starting, cancelling and installing take away the button that was pressed.
