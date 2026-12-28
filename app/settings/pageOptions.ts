@@ -24,7 +24,7 @@ import { sanitizeStart } from "./start";
 export const DEFAULT_SONGS: SongListOptions = { density: "comfortable", album: true, added: true, duration: true };
 export const DEFAULT_CARDS: CardOptions = { view: "grid", size: "large" };
 export const DEFAULT_RELEASES: ReleasesPrefs = { days: 30, kinds: "all", background: true };
-const SECTION_PAGES: readonly SectionsPage[] = ["insights", "now-playing", "artist"];
+const SECTION_PAGES: readonly SectionsPage[] = ["insights", "spotify-data", "now-playing", "artist"];
 const CARD_PAGES: readonly CardsPage[] = ["library", "top", "releases"];
 
 const NAV_PATHS = NAV.map((n) => n.to);

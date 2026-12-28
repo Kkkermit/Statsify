@@ -75,7 +75,8 @@ interface BarItem {
 	key: string;
 	label: string;
 	sublabel?: string;
-	value: number;
+	/** Left out, the row has no bar. */
+	value?: number;
 	display: string;
 	href?: string;
 	/** Opens details (a button instead of a link). */
@@ -89,11 +90,11 @@ interface BarItem {
  * the position numbers for lists in another order (years, oldest last).
  */
 export function BarList({ items, max, label, ranked = true }: { items: BarItem[]; max?: number; label: string; ranked?: boolean }) {
-	const top = max ?? (Math.max(0, ...items.map((i) => i.value)) || 1);
+	const top = max ?? (Math.max(0, ...items.map((i) => i.value ?? 0)) || 1);
 	return (
 		<ol aria-label={label} className="space-y-1">
 			{items.map((item, idx) => {
-				const pct = Math.max(1.5, (item.value / top) * 100);
+				const pct = item.value === undefined ? null : Math.max(1.5, (item.value / top) * 100);
 				const content = (
 					<>
 						{ranked ? <span className="w-5 shrink-0 text-right text-xs text-subtle tabular-nums">{idx + 1}</span> : null}
@@ -104,9 +105,11 @@ export function BarList({ items, max, label, ranked = true }: { items: BarItem[]
 								<span className="shrink-0 text-sm text-muted tabular-nums">{item.display}</span>
 							</span>
 							{item.sublabel ? <span className="block truncate text-xs text-muted">{item.sublabel}</span> : null}
-							<span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-surface-3">
-								<span className="block h-1.5 rounded-full bg-chart transition-[width] duration-500" style={{ width: `${pct}%` }} />
-							</span>
+							{pct === null ? null : (
+								<span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-surface-3">
+									<span className="block h-1.5 rounded-full bg-chart transition-[width] duration-500" style={{ width: `${pct}%` }} />
+								</span>
+							)}
 						</span>
 					</>
 				);

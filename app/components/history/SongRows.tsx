@@ -1,0 +1,81 @@
+/** Songs known from a Spotify export (a name, an artist, maybe a link) as rows, with their covers. */
+import { Play } from "lucide-react";
+import type { ReactNode } from "react";
+import type { SavedSong } from "../../accountData/types";
+import { trackIdOf, useArt } from "../../media/art";
+import { usePlayer } from "../../player/store";
+import { Artwork } from "../media/Artwork";
+
+/** The cover of a song known by its link, or the photo of an artist by theirs (or by name, once met). */
+export function LinkArt({ uri, artist }: { uri: string | null; artist?: string }) {
+	const images = useArt(artist === undefined ? { kind: "track", uri } : { kind: "artist", name: artist, uri });
+	const round = artist !== undefined;
+	return <Artwork images={images} size={40} round={round} className={round ? "size-10" : "size-10 rounded-md"} />;
+}
+
+export interface SongRow {
+	key: string;
+	song: SavedSong;
+	meta: ReactNode;
+	/** Opens the song's stats. Without it a press plays the song, and the ones after it. */
+	onSelect?: () => void;
+}
+
+export function SongRows({ rows, label }: { rows: SongRow[]; label: string }) {
+	const playUris = usePlayer((s) => s.playUris);
+	return (
+		<ul aria-label={label} className="-mx-2">
+			{rows.map(({ key, song, meta, onSelect }, i) => {
+				const playable = !onSelect && trackIdOf(song.uri) !== null;
+				const press =
+					onSelect ??
+					(playable
+						? () =>
+								void playUris(
+									rows.slice(i).flatMap((r) => r.song.uri ?? []),
+									song.name,
+								)
+						: undefined);
+				const content = (
+					<>
+						<span className="relative shrink-0">
+							<LinkArt uri={song.uri} />
+							{playable ? (
+								// Always there on touch, which has no hover: small, in the corner, so the cover can be seen.
+								<span
+									aria-hidden
+									className="absolute inset-0 grid place-items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:place-items-end [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100"
+								>
+									<span className="grid size-7 place-items-center rounded-full bg-black/70 text-white [@media(hover:none)]:size-5">
+										<Play className="size-1/2 translate-x-[4%] fill-current" />
+									</span>
+								</span>
+							) : null}
+						</span>
+						<span className="min-w-0 flex-1">
+							{playable ? <span className="sr-only">Play </span> : null}
+							<span className="line-clamp-2 text-sm font-semibold break-words text-fg">{song.name}</span>
+							<span className="block truncate text-xs text-muted">{song.artist}</span>
+						</span>
+						<span className="shrink-0 text-right text-xs text-subtle tabular-nums">{meta}</span>
+					</>
+				);
+				return (
+					<li key={key}>
+						{press ? (
+							<button
+								type="button"
+								onClick={press}
+								className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
+							>
+								{content}
+							</button>
+						) : (
+							<div className="flex items-center gap-3 px-2 py-2">{content}</div>
+						)}
+					</li>
+				);
+			})}
+		</ul>
+	);
+}

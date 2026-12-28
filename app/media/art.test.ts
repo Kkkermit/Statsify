@@ -11,7 +11,7 @@ vi.mock("../spotify/endpoints", async (original) => ({
 
 const api = await import("../spotify/endpoints");
 const { useAuth } = await import("../spotify/auth");
-const { resetArtSession, useArt, useArtistGenres, useKnownIds } = await import("./art");
+const { resetArtSession, useArt, useArtistGenres, useKnownIds, useLinkNames } = await import("./art");
 
 const TRACK = "4uLU6hMCjMI75M1A2tKUQC";
 
@@ -245,5 +245,46 @@ describe("lookups waiting their turn", () => {
 		answer();
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
 		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3]);
+	});
+});
+
+describe("names of links alone", () => {
+	const ARTIST = "0TnOYISbd1XYRBk9myaseg";
+	const links = [`spotify:track:${TRACK}`, `spotify:artist:${ARTIST}`, "spotify:episode:4uLU6hMCjMI75M1A2tKUQC"];
+
+	it("are looked up once each and kept with the pictures, null for what can't have one", async () => {
+		vi.mocked(api.getTrack).mockResolvedValue({
+			name: "Undertow",
+			artists: [{ id: ARTIST, name: "Mara Vale" }],
+			album: { id: "album1", images: [] },
+		} as unknown as Track);
+		vi.mocked(api.getArtist).mockResolvedValue({ name: "Mara Vale", images: [], genres: [] } as unknown as Artist);
+		const first = renderHook(() => useLinkNames(links));
+		expect([...first.result.current]).toEqual([[links[2], null]]);
+		await waitFor(() =>
+			expect(Object.fromEntries(first.result.current)).toEqual({
+				[links[0]]: { name: "Undertow", artist: "Mara Vale" },
+				[links[1]]: { name: "Mara Vale", artist: null },
+				[links[2]]: null,
+			}),
+		);
+		first.unmount();
+		const again = renderHook(() => useLinkNames(links));
+		expect(again.result.current.size).toBe(3);
+		expect(api.getTrack).toHaveBeenCalledTimes(1);
+		expect(api.getArtist).toHaveBeenCalledTimes(1);
+	});
+
+	it("are asked for when only the picture was known, as in a cache from an older version", async () => {
+		seedCache({ v: 1, tracks: { [TRACK]: { img: ["https://i.scdn.co/image/x"], artists: [], at: Date.now() } }, artists: {}, names: {} });
+		vi.mocked(api.getTrack).mockResolvedValue({ name: "Undertow", artists: [], album: { id: "a", images: [] } } as unknown as Track);
+		const { result } = renderHook(() => useLinkNames([links[0]]));
+		await waitFor(() => expect(result.current.get(links[0])).toEqual({ name: "Undertow", artist: null }));
+	});
+
+	it("say Spotify has none once it answers so, rather than being looked up for ever", async () => {
+		vi.mocked(api.getTrack).mockResolvedValue(null as unknown as Track);
+		const { result } = renderHook(() => useLinkNames([links[0]]));
+		await waitFor(() => expect(result.current.get(links[0])).toBeNull());
 	});
 });

@@ -74,6 +74,7 @@ const ROUTES: [string, RegExp][] = [
 	["/streams?range=custom", /^streams$/i],
 	["/recent", /recently played/i],
 	["/insights", /insights/i],
+	["/insights?tab=export", /insights/i],
 	["/library", /library/i],
 	["/library?tab=liked", /library/i],
 	["/releases", /new releases/i],

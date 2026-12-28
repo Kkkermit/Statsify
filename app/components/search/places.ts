@@ -34,7 +34,7 @@ function places(): Place[] {
 		{ to: "/top/artists", name: "Top artists", icon: top.icon },
 		{ to: "/top/albums", name: "Top albums", icon: top.icon },
 		{ to: "/top/genres", name: "Genres & eras", icon: top.icon, words: "top decades" },
-		{ to: "/insights?view=taste", name: "Taste profile", icon: insights.icon },
+		{ to: "/insights?tab=taste", name: "Taste profile", icon: insights.icon },
 		{ to: "/library?tab=liked", name: "Liked songs", icon: Heart, words: "library saved" },
 		{ to: "/lyrics", name: "Lyrics", icon: MicVocal },
 		...settingsIndex().map(({ name, words }) => ({ to: `/settings#${settingHash(name)}`, name, in: "Settings", icon: Settings, words })),

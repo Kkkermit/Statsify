@@ -82,7 +82,7 @@ export function demoAccountData(now = Date.now()): AccountData {
 	const month = new Date(now);
 	const months = Array.from({ length: 12 }, (_, i) => {
 		const d = new Date(month.getFullYear(), month.getMonth() - 1 - i, 1);
-		const from = (i * 3) % 20;
+		const from = (4 + i * 3) % 20;
 		const streams = Math.round(620 + 260 * Math.sin(i / 1.7) + rng() * 120);
 		return {
 			month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
@@ -125,14 +125,26 @@ export function demoAccountData(now = Date.now()): AccountData {
 				wrapped: [
 					{
 						year,
-						ms: 41_300 * 60_000,
-						topSongs: recap(ranked.slice(0, 5).map(song), 96),
+						ms: 24_310 * 60_000,
+						topSongs: recap(ranked.slice(0, 10).map(song), 96),
 						topArtists: recap(artists.slice(0, 5), 410),
 						topGenres: genres.slice(0, 5),
-						songs: 412,
-						artists: 63,
+						songs: 598,
+						artists: 60,
 						genres: 18,
 						topDay: { day: `${year}-06-21`, ms: 402 * 60_000 },
+					},
+					{
+						year: year - 1,
+						ms: 21_240 * 60_000,
+						// Links alone, as some of Spotify's recaps have them.
+						topSongs: ranked.slice(6, 11).map((id) => ({ uri: song(id).uri })),
+						topArtists: artists.slice(3, 8).map((a) => ({ uri: a.uri })),
+						topGenres: genres.slice(3, 8),
+						songs: 571,
+						artists: 58,
+						genres: 16,
+						topDay: { day: `${year - 1}-08-02`, ms: 377 * 60_000 },
 					},
 				],
 				months,
