@@ -1,6 +1,6 @@
 import { Disc3, Mic2, Music2, Play, Shuffle, Tags } from "lucide-react";
 import { useMemo, useRef } from "react";
-import { NavLink, Navigate, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import { decades, genreBreakdown, rankMovement, topAlbumsFromTracks, trackStats } from "../analytics/topLists";
 import { ChartFrame, ChartFrameSkeleton } from "../components/charts/ChartFrame";
 import { BarList, ColumnChart, Meter, StatTile } from "../components/charts/Charts";
@@ -40,7 +40,8 @@ const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[]
 ];
 
 export default function Top() {
-	const { kind } = useParams();
+	// No redirect from /top: one with nothing to show yet would leave the page blank.
+	const { kind = "tracks" } = useParams();
 	const defaultRange = useSettings((s) => s.defaultRange);
 	const [range, setRange, chosenRange] = useAddressState<DefaultRange>("range", defaultRange, (v) => RANGE_OPTIONS.some((r) => r.value === v));
 	const kindsRef = useRef<HTMLElement>(null);
@@ -67,19 +68,18 @@ export default function Top() {
 			>
 				<nav ref={kindsRef} aria-label="Chart type" className="-m-1 flex scroll-px-1 gap-1 overflow-x-auto p-1 [scrollbar-width:none]">
 					{KINDS.map(({ id, label, icon: Icon }) => (
-						<NavLink
+						<Link
 							key={id}
 							to={{ pathname: `/top/${id}`, search: chosenRange === defaultRange ? "" : `?range=${chosenRange}` }}
-							className={({ isActive }) =>
-								cn(
-									"inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
-									isActive ? "border-transparent bg-fg text-canvas" : "border-line-strong text-muted hover:border-fg hover:text-fg",
-								)
-							}
+							aria-current={id === kind ? "page" : undefined}
+							className={cn(
+								"inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
+								id === kind ? "border-transparent bg-fg text-canvas" : "border-line-strong text-muted hover:border-fg hover:text-fg",
+							)}
 						>
 							<Icon aria-hidden className="size-4" />
 							{label}
-						</NavLink>
+						</Link>
 					))}
 				</nav>
 			</PageHeader>

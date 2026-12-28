@@ -29,6 +29,19 @@ test("a click on a page whose code is slow to arrive shows it's coming, over the
 	await expect(loading).toHaveCount(0);
 });
 
+test("Top charts clicked again while it opens still opens, over the page before it", async ({ page }) => {
+	await seedDemo(page);
+	const arrive = await holdAnswers(page, /\/assets\/Top-[\w-]+\.js$/);
+	await visit(page, "/import");
+	await openPage(page, "Top charts");
+	await expect(page.getByRole("status").filter({ hasText: "Loading page" })).toBeVisible();
+	await expect(page.getByRole("heading", { level: 1, name: "Import your listening history" })).toBeVisible();
+	await openPage(page, "Top charts");
+	arrive();
+	await expect(page.getByRole("heading", { level: 1, name: "Your top tracks" })).toBeVisible();
+	await expect(page.getByRole("navigation", { name: "Chart type" }).getByRole("link", { name: "Tracks" })).toHaveAttribute("aria-current", "page");
+});
+
 for (const motion of ["full", "reduced"]) {
 	test(`a loader waits a moment before it shows, so quick answers don't flash one (${motion} motion)`, async ({
 		page,
