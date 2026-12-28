@@ -713,8 +713,54 @@ test("search opened while the next page is still downloading keeps the focus", a
 	await expect(page.locator("#global-search")).toHaveValue("dream");
 });
 
-test("the first page shows as its code arrives, not once the spinner has had 300 ms", async ({ page }) => {
-	// The page's code arrives a moment after the shell has drawn its spinner.
+test("a click on a page whose code is slow to arrive shows it's coming, over the page before it", async ({ page }) => {
+	await seedDemo(page);
+	let arrive = () => {};
+	const arrived = new Promise<void>((resolve) => (arrive = resolve));
+	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
+		await arrived;
+		await route.fallback();
+	});
+	await page.goto("/import");
+	const before = page.getByRole("heading", { level: 1, name: "Import your listening history" });
+	await expect(before).toBeVisible();
+	const loading = page.getByRole("status").filter({ hasText: "Loading page" });
+	await expect(loading).toHaveCount(0);
+	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+	await expect(loading).toBeVisible();
+	await expect(before).toBeVisible();
+	arrive();
+	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+	await expect(loading).toHaveCount(0);
+});
+
+for (const motion of ["full", "reduced"]) {
+	test(`a loader waits a moment before it shows, so quick answers don't flash one (${motion} motion)`, async ({ page }) => {
+		await mockSpotify(page, { settings: { motion } });
+		// The artist never answers: the skeleton of the name stays.
+		await page.route("https://api.spotify.com/v1/artists/artist0", () => undefined);
+		// How visible it is, frame by frame, from the first one it's in.
+		await page.addInitScript(() => {
+			const seen: [number, number][] = [];
+			Object.assign(window, { seen });
+			const look = (now: number) => {
+				const skeleton = document.querySelector("h1 .skeleton");
+				if (skeleton) seen.push([now, Number(getComputedStyle(skeleton).opacity)]);
+				requestAnimationFrame(look);
+			};
+			requestAnimationFrame(look);
+		});
+		await page.goto("/artist/artist0");
+		const seen = () => page.evaluate(() => (window as unknown as { seen: [number, number][] }).seen);
+		await expect.poll(async () => (await seen()).at(-1)?.[1]).toBe(1);
+		const frames = await seen();
+		expect(frames.filter(([at]) => at - frames[0][0] < 100).map(([, opacity]) => opacity)).not.toContain(1);
+		expect(frames[0][1]).toBe(0);
+	});
+}
+
+test("the first page shows as its code arrives, not once its loader has had 300 ms", async ({ page }) => {
+	// The page's code arrives a moment after the shell has drawn.
 	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
 		await pause(150);
 		await route.fallback();
@@ -769,6 +815,37 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	await page.waitForTimeout(300);
 	expect(fetched.filter((name, i) => fetched.indexOf(name) !== i)).toEqual([]);
 	expect(errors).toEqual([]);
+});
+
+test("an album opened from its card shows its name and cover at once, and Spotify is asked once, as the pointer rests on it", async ({ page }) => {
+	const log = await mockSpotify(page);
+	const asked = () => log.requests.filter((r) => /^\/albums\//.test(r.path)).length;
+	await page.goto("/artist/artist0");
+	const card = page.getByRole("region", { name: "Albums and singles" }).getByRole("link").first();
+	const name = await card.innerText();
+	// Passing over it on the way somewhere else asks nothing.
+	await card.hover();
+	await page.getByRole("heading", { level: 1 }).hover();
+	await page.waitForTimeout(300);
+	expect(asked()).toBe(0);
+
+	// Its songs take their time.
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => (answer = resolve));
+	await page.route("https://api.spotify.com/v1/albums/**", async (route) => {
+		await answered;
+		await route.fallback();
+	});
+	const rested = page.waitForRequest("https://api.spotify.com/v1/albums/**");
+	await card.hover();
+	await rested;
+	await card.click();
+	await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+	const songs = page.getByRole("table", { name: `Tracks on ${name}` });
+	await expect(songs).toHaveCount(0);
+	answer();
+	await expect(songs).toBeVisible();
+	expect(asked()).toBe(1);
 });
 
 test("the tray's Play/Pause after a while in the tray does what is heard, not what was last shown", async ({ page }) => {

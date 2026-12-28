@@ -2,7 +2,6 @@ import { Folder as FolderIcon, ListMusic, Pin } from "lucide-react";
 import { Link } from "react-router";
 import { useShelf } from "../../library/shelf";
 import { pluralize } from "../../lib/format";
-import { prefetchOnIntent } from "../../routes";
 import { Artwork } from "../media/Artwork";
 import { ButtonLink } from "../ui/Button";
 import { EmptyState, SkeletonRows } from "../ui/Feedback";
@@ -19,7 +18,6 @@ export function PinnedWidget({ widget }: WidgetProps) {
 				{
 					key: `playlist:${pin.id}`,
 					to: `/playlist/${pin.id}`,
-					page: "/playlist/",
 					name: label?.name ?? "Playlist",
 					sub: "Playlist",
 					image: label?.image,
@@ -32,7 +30,6 @@ export function PinnedWidget({ widget }: WidgetProps) {
 					{
 						key: `folder:${folder.id}`,
 						to: `/library?folder=${encodeURIComponent(folder.id)}`,
-						page: "/library",
 						name: folder.name,
 						sub: `Folder · ${pluralize(folder.playlists.length, "playlist")}`,
 						image: undefined,
@@ -67,7 +64,6 @@ export function PinnedWidget({ widget }: WidgetProps) {
 						<li key={p.key}>
 							<Link
 								to={p.to}
-								{...prefetchOnIntent(p.page)}
 								className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:-outline-offset-2"
 							>
 								{p.image ? (

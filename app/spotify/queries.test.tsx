@@ -7,8 +7,8 @@ import { setLiked } from "../library/liked";
 import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../library/cache";
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
-import { getMyPlaylists } from "./endpoints";
-import { likedKey, queryClient, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
+import { getArtistAlbums, getMyPlaylists, getTopArtists } from "./endpoints";
+import { likedKey, queryClient, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
 import type { Playlist } from "./types";
 
 afterEach(() => signOut());
@@ -43,6 +43,23 @@ describe("queryClient", () => {
 			queryClient.unmount();
 			queryClient.clear();
 		}
+	});
+});
+
+describe("a page opened from a list", () => {
+	it("has its artist's or album's details at once, from the list, until Spotify answers", async () => {
+		enterDemo();
+		const client = new QueryClient();
+		const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+		const [artist] = await client.fetchQuery({ queryKey: ["demo", "top-artists", "short_term"], queryFn: () => getTopArtists("short_term") });
+		const [album] = await client.fetchQuery({ queryKey: ["demo", "artist-albums", artist.id], queryFn: () => getArtistAlbums(artist.id) });
+
+		const page = renderHook(() => useArtist(artist.id), { wrapper });
+		expect(page.result.current).toMatchObject({ data: artist, isPlaceholderData: true });
+		await waitFor(() => expect(page.result.current.isPlaceholderData).toBe(false));
+		expect(renderHook(() => useListedAlbum(album.id), { wrapper }).result.current).toEqual(album);
+		expect(renderHook(() => useListedAlbum("elsewhere"), { wrapper }).result.current).toBeUndefined();
+		client.clear();
 	});
 });
 

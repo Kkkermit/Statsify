@@ -8,6 +8,8 @@ import { toast } from "./notify";
 export interface LoadOnDemand<T> {
 	(): Promise<T>;
 	ready?: T;
+	/** It's on its way. */
+	loading?: boolean;
 }
 
 /**
