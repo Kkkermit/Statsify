@@ -1091,6 +1091,17 @@ describe("playing from the queue", () => {
 		expect(toasts()).toEqual(["Spotify doesn't allow skipping right now"]);
 		expect(queued()).toHaveLength(4);
 	});
+
+	it("blames an ad for a refused skip, but not on a device no app can control", async () => {
+		const reasons = () => useToasts.getState().toasts.map((t) => t.description);
+		usePlayer.setState({ state: snapshot(30_000, { disallows: { next: true } }) });
+		await usePlayer.getState().playFromQueue(upcoming[0], 0);
+		expect(reasons()).toEqual(["It may be playing an ad."]);
+		useToasts.setState({ toasts: [] });
+		usePlayer.setState({ state: snapshot(30_000, { device: { ...PC, isActive: true, isRestricted: true } }) });
+		await usePlayer.getState().playFromQueue(upcoming[0], 0);
+		expect(reasons()).toEqual([undefined]);
+	});
 });
 
 describe("polling", () => {

@@ -811,7 +811,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		playFromQueue: async (track, position) => {
 			if (jumpingThroughQueue() || position < 0 || position >= UP_NEXT_LENGTH) return;
 			if (!canControl(get().state, "next")) {
-				toast("Spotify doesn't allow skipping right now", { description: "It may be playing an ad." });
+				// Of a device that no app can control, the player bar's notice says why.
+				toast("Spotify doesn't allow skipping right now", { description: canControl(get().state) ? "It may be playing an ad." : undefined });
 				return;
 			}
 			// Just after Next or Previous, the song on show, which the skips are counted from, is the one
