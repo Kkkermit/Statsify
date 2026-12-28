@@ -24,7 +24,7 @@ export interface SongRow {
 export function SongRows({ rows, label }: { rows: SongRow[]; label: string }) {
 	const playUris = usePlayer((s) => s.playUris);
 	return (
-		<ul aria-label={label} className="-mx-2">
+		<ul aria-label={label} className="@container -mx-2">
 			{rows.map(({ key, song, meta, onSelect }, i) => {
 				const playable = !onSelect && trackIdOf(song.uri) !== null;
 				const press =
@@ -57,7 +57,10 @@ export function SongRows({ rows, label }: { rows: SongRow[]; label: string }) {
 							<span className="line-clamp-2 text-sm font-semibold break-words text-fg">{song.name}</span>
 							<span className="block truncate text-xs text-muted">{song.artist}</span>
 						</span>
-						<span className="shrink-0 text-right text-xs text-subtle tabular-nums">{meta}</span>
+						{/* Beside the name on a small phone at a large interface size, it would leave the name no room. */}
+						<span className="w-full shrink-0 pl-13 text-xs text-subtle tabular-nums @3xs:w-auto @3xs:pl-0 @3xs:text-right">
+							{meta}
+						</span>
 					</>
 				);
 				return (
@@ -66,12 +69,12 @@ export function SongRows({ rows, label }: { rows: SongRow[]; label: string }) {
 							<button
 								type="button"
 								onClick={press}
-								className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2"
+								className="group flex w-full flex-wrap items-center gap-x-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 @3xs:flex-nowrap"
 							>
 								{content}
 							</button>
 						) : (
-							<div className="flex items-center gap-3 px-2 py-2">{content}</div>
+							<div className="flex flex-wrap items-center gap-x-3 px-2 py-2 @3xs:flex-nowrap">{content}</div>
 						)}
 					</li>
 				);
