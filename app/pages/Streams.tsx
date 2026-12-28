@@ -1,4 +1,4 @@
-import { Activity, CalendarRange, Download, Disc3, Headphones, Mic2, Music2, SkipForward, Upload } from "lucide-react";
+import { Activity, CalendarRange, ChevronLeft, ChevronRight, Disc3, Download, Headphones, Mic2, Music2, SkipForward, Upload } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ColumnChart, StatTile, type Column } from "../components/charts/Charts";
@@ -11,7 +11,7 @@ import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { EntityArt } from "../components/history/EntityArt";
 import { openEntity } from "../components/history/sheetStore";
 import { Rankings } from "../components/history/Rankings";
-import { Button, ButtonLink } from "../components/ui/Button";
+import { Button, ButtonLink, IconButton } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
@@ -47,6 +47,7 @@ import {
 	pluralize,
 } from "../lib/format";
 import { useInterval } from "../lib/hooks";
+import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
 
 const PAGE = 50;
@@ -269,6 +270,26 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		setParams(next, { replace: true });
 	};
 
+	// Moves a custom range on by its own length: a day opened from the calendar or a record leads to the next.
+	const span = Math.round((w.to - w.from) / 86_400_000);
+	const steps = [
+		{ by: -1, name: "Previous", icon: ChevronLeft, end: firstPlay === null || w.from <= firstPlay },
+		{ by: 1, name: "Next", icon: ChevronRight, end: w.to > now },
+	];
+	const step = (by: number) => {
+		const moved = (time: number) => {
+			const d = new Date(time);
+			return d.setDate(d.getDate() + by * span);
+		};
+		const to = { from: moved(w.from), to: moved(w.to - 1) + 1 };
+		const next = current();
+		next.set("range", "custom");
+		next.set("from", toDateInput(to.from));
+		next.set("to", toDateInput(to.to - 1));
+		setParams(next, { replace: true });
+		announce(describeWindow("custom", to));
+	};
+
 	const t = data.totals;
 	const p = data.previous;
 	const delta = (a: number, b: number) =>
@@ -298,6 +319,23 @@ function StreamsView({ ds }: { ds: Dataset }) {
 						<legend className="sr-only">Custom date range</legend>
 						<RangeDate label="From" value={params.get("from") ?? ""} max={toDateInput(now)} onChange={(v) => setCustom("from", v)} />
 						<RangeDate label="to" value={params.get("to") ?? ""} max={toDateInput(now)} onChange={(v) => setCustom("to", v)} />
+						<span className="flex gap-1">
+							{steps.map(({ by, name, icon: Icon, end }) => (
+								<IconButton
+									key={name}
+									size="sm"
+									label={`${name} ${span === 1 ? "day" : pluralize(span, "day")}`}
+									// Not `disabled` at the last one: that would throw keyboard focus off the button.
+									aria-disabled={end || undefined}
+									className="border border-line-strong"
+									onClick={() => {
+										if (!end) step(by);
+									}}
+								>
+									<Icon aria-hidden className="size-4" />
+								</IconButton>
+							))}
+						</span>
 					</fieldset>
 				) : null}
 			</div>
