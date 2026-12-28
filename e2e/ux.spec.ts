@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { enterDemo, seedDemo, settled, trackErrors } from "./helpers";
+import { enterDemo, holdAnswers, seedDemo, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -242,6 +242,28 @@ test("Top charts keeps its time range on the way back from an artist", async ({ 
 	await expect(page.getByText("Artist", { exact: true }).first()).toBeVisible();
 	await page.goBack();
 	await expect(year).toHaveAttribute("aria-checked", "true");
+});
+
+test("a search shows one loader at a time: its rows at first, then beside what was typed", async ({ page }) => {
+	await mockSpotify(page);
+	const answer = await holdAnswers(page, "https://api.spotify.com/v1/search?**");
+	await page.goto("/search?q=track");
+	const main = page.getByRole("main");
+	const rows = main.getByRole("region", { name: "On Spotify" }).getByRole("status", { name: "Loading songs" });
+	const searching = main.getByText("Searching", { exact: true });
+	await expect(rows).toBeVisible();
+	await expect(searching).toHaveCount(0);
+	answer();
+	await expect(main.getByRole("table", { name: "Songs on Spotify" })).toBeVisible();
+
+	// The next search keeps these results on screen until its own arrive.
+	const answerNext = await holdAnswers(page, "https://api.spotify.com/v1/search?**");
+	await main.getByRole("searchbox", { name: "Search" }).fill("track 1");
+	await expect(searching).toBeAttached();
+	await expect(main.getByRole("table", { name: "Songs on Spotify" })).toBeVisible();
+	await expect(rows).toHaveCount(0);
+	answerNext();
+	await expect(searching).toHaveCount(0);
 });
 
 test("clearing the search leaves the cursor in it, so the next one is typed there and not at the app", async ({ page }) => {

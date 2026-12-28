@@ -20,7 +20,7 @@ import { useApplySettings, useZoomShortcuts } from "./settings/apply";
 import { StartRoute } from "./settings/startRoute";
 import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
-import { prefetchDetails, queryClient } from "./spotify/queries";
+import { queryClient } from "./spotify/queries";
 
 // Loaders shared with prefetching (routes.ts): a page fetched on hover or while idle is ready here.
 const Landing = lazy(pages.landing);
@@ -150,7 +150,7 @@ export default function App() {
 	useZoomShortcuts();
 	useScrollKeys();
 	useSessionBoundary();
-	useEffect(() => prefetchLinks(prefetchDetails), []);
+	useEffect(() => prefetchLinks(), []);
 	return (
 		<QueryClientProvider client={queryClient}>
 			{router}

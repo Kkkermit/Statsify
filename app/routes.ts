@@ -145,35 +145,40 @@ export function prefetchFirstPage(path: string, signedOut: boolean): Promise<voi
 
 /** A pointer passing over a link on its way somewhere else isn't intent; resting on it this long is. */
 const HOVER_INTENT_MS = 60;
-/** And this long, enough to spend a request to Spotify on. */
-const DATA_INTENT_MS = 200;
 
 /**
- * Get what a link opens while someone is about to follow it, whichever link in the app it is: its
- * page's code, then (`data`, given the path) what the page asks Spotify for. A mouse or pen resting
- * on the link or keyboard focus counts; a finger doesn't, since it may be there to scroll. Returns a
- * function that stops it.
+ * Get the code of the page a link opens while someone is about to follow it, whichever link in the
+ * app it is. A mouse or pen moved onto the link and resting there, or keyboard focus, counts. A
+ * finger doesn't, since it may be there to scroll, nor does a still pointer when the page is redrawn
+ * under it (`pointerover` is reported again then, so this follows `pointermove`). Only code, never
+ * what the page asks Spotify for: most links rested on aren't followed, and the requests Spotify
+ * allows are few. Returns a function that stops it.
  */
-export function prefetchLinks(data: (path: string) => void): () => void {
+export function prefetchLinks(): () => void {
 	let link: Element | null = null;
-	let timers: number[] = [];
-	const follow = (e: PointerEvent | FocusEvent) => {
-		const target = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
-		if (target === link || ("pointerType" in e && e.pointerType === "touch")) return;
-		link = target;
-		timers.forEach(window.clearTimeout);
-		const path = target?.getAttribute("href");
-		if (!target || !path) return;
-		timers = [window.setTimeout(() => void prefetchPage(path), e.type === "focusin" ? 0 : HOVER_INTENT_MS)];
-		// A click or a tap focuses the link too, and opens it by itself.
-		if (!frugal() && (e.type !== "focusin" || target.matches(":focus-visible"))) timers.push(window.setTimeout(() => data(path), DATA_INTENT_MS));
+	let timer = 0;
+	/** Forget the last link; the path of this one when it's another link into the app. */
+	const follow = (e: Event): string | null => {
+		const next = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
+		if (next === link) return null;
+		link = next;
+		window.clearTimeout(timer);
+		return next?.getAttribute("href") ?? null;
 	};
-	document.addEventListener("pointerover", follow);
-	document.addEventListener("focusin", follow);
+	const onMove = (e: PointerEvent) => {
+		const path = e.pointerType === "touch" ? null : follow(e);
+		if (path) timer = window.setTimeout(() => void prefetchPage(path), HOVER_INTENT_MS);
+	};
+	const onFocus = (e: FocusEvent) => {
+		const path = follow(e);
+		if (path) void prefetchPage(path);
+	};
+	document.addEventListener("pointermove", onMove, { passive: true });
+	document.addEventListener("focusin", onFocus);
 	return () => {
-		timers.forEach(window.clearTimeout);
-		document.removeEventListener("pointerover", follow);
-		document.removeEventListener("focusin", follow);
+		window.clearTimeout(timer);
+		document.removeEventListener("pointermove", onMove);
+		document.removeEventListener("focusin", onFocus);
 	};
 }
 
@@ -190,8 +195,11 @@ export function prefetchOnIntent(to: string): { onPointerEnter: () => void; onPo
 	};
 }
 
-/** Where people usually go from the overview: the phone tabs, then the other main stats. */
-export const LIKELY_NEXT = ["/top", "/library", "/search", "/now-playing", "/streams", "/insights"];
+/**
+ * Where people usually go from the overview: the phone tabs, the other main stats, and what a cover
+ * or a name opens (on a touch screen nothing says so before the tap).
+ */
+export const LIKELY_NEXT = ["/top", "/library", "/search", "/now-playing", "/streams", "/insights", "/playlist/", "/artist/", "/album/"];
 
 interface NetworkInformationLike {
 	saveData?: boolean;
