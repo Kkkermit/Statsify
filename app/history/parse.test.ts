@@ -33,7 +33,9 @@ describe("reading an export", () => {
 	});
 
 	it("parses account-data timestamps as UTC", () => {
-		expect(new Date(parseAccountTime("2024-03-05 14:07")).toISOString()).toBe("2024-03-05T14:07:00.000Z");
+		for (const time of ["2024-03-05 14:07", "2024-03-05 14:07:33", "2024-03-05T14:07:33Z", "2024-03-05T14:07:33.120Z"])
+			expect(new Date(parseAccountTime(time)).toISOString()).toBe("2024-03-05T14:07:00.000Z");
+		for (const time of ["", "2024-03-05", "2024-13-05 14:07", "2024-03-05 14:07 and more"]) expect(parseAccountTime(time)).toBeNaN();
 	});
 
 	it("reads extended history with skips, shuffle and podcasts", () => {

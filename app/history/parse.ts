@@ -40,9 +40,10 @@ export function detectKind(records: unknown): ExportKind {
 	return "unknown";
 }
 
-/** Account data's times are "YYYY-MM-DD HH:mm" in UTC. */
+/** Account data's times are "YYYY-MM-DD HH:mm" in UTC. Written with seconds they count too, to the minute like the others. */
 export function parseAccountTime(s: string): number {
-	return Date.parse(`${s.replace(" ", "T")}:00Z`);
+	const [, day, minute] = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)(?::\d\d(?:\.\d{1,9})?)?Z?$/.exec(s.trim()) ?? [];
+	return day ? Date.parse(`${day}T${minute}:00Z`) : NaN;
 }
 
 export interface FileResult {
