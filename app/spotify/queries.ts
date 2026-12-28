@@ -1,10 +1,10 @@
 import { onlineManager, QueryClient, skipToken, useQuery, useQueryClient, type QueryFunctionContext } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { forgetList, keepOnlyAccount, readList, saveList } from "../library/keptLists";
 import { currentSession, rememberAccount, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import * as api from "./endpoints";
-import type { Album, Playlist, PlaylistItem, RecentPlay, SavedTrack, TimeRange, User } from "./types";
+import type { Album, AlbumRef, Artist, Playlist, PlaylistItem, RecentPlay, SavedAlbum, SavedTrack, SearchResults, TimeRange, Track, User } from "./types";
 
 export const queryClient = new QueryClient({
 	defaultOptions: {
@@ -301,9 +301,25 @@ export function useFollowedArtists() {
 	return useQuery({ queryKey: [scope, "followed"], queryFn: api.getFollowedArtists, enabled });
 }
 
+/** The answers already here for every query whose key starts with `name` ("top-artists": each period's). */
+const cached = <T>(client: QueryClient, scope: Scope, name: string): T[] =>
+	client.getQueriesData<T>({ queryKey: [scope, name] }).flatMap(([, data]) => (data === undefined ? [] : [data]));
+
 export function useArtist(id: string | undefined) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "artist", id], queryFn: id ? () => api.getArtist(id) : skipToken, enabled });
+	const client = useQueryClient();
+	return useQuery<Artist>({
+		queryKey: [scope, "artist", id],
+		queryFn: id ? () => api.getArtist(id) : skipToken,
+		enabled,
+		// Opened from a list of artists, all their page's header shows is known already.
+		placeholderData: () =>
+			[
+				...cached<Artist[]>(client, scope, "top-artists").flat(),
+				...cached<Artist[]>(client, scope, "followed").flat(),
+				...cached<SearchResults>(client, scope, "search").flatMap((found) => found.artists),
+			].find((a) => a.id === id),
+	});
 }
 
 export function useArtistAlbums(id: string | undefined) {
@@ -318,6 +334,26 @@ export function cachedOrder(contextUri: string): string[] {
 	if (type === "album") return queryClient.getQueryData<Album>([scope, "album", id])?.tracks.map((t) => t.uri) ?? [];
 	if (type === "playlist") return queryClient.getQueryData<PlaylistItem[]>([scope, "playlist-items", id])?.map((i) => i.track.uri) ?? [];
 	return [];
+}
+
+/**
+ * An album as a list already here gives it (an artist's releases, your library, a search, a song):
+ * its name, cover and artists, for its page to show while its songs are on their way.
+ */
+export function useListedAlbum(id: string | undefined): AlbumRef | undefined {
+	const { scope } = useSession();
+	const client = useQueryClient();
+	return useMemo(
+		() =>
+			[
+				...cached<AlbumRef[]>(client, scope, "artist-albums").flat(),
+				...cached<SavedAlbum[]>(client, scope, "saved-albums").flatMap((saved) => saved.map((s) => s.album)),
+				...cached<SearchResults>(client, scope, "search").flatMap((found) => [...found.albums, ...found.tracks.map((t) => t.album)]),
+				...cached<Track[]>(client, scope, "top-tracks").flatMap((tracks) => tracks.map((t) => t.album)),
+				...cached<RecentPlay[]>(client, scope, "recent").flatMap((plays) => plays.map((p) => p.track.album)),
+			].find((al) => al.id === id),
+		[client, scope, id],
+	);
 }
 
 export function useAlbum(id: string | undefined) {
