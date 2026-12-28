@@ -1,5 +1,4 @@
 import { NavLink } from "react-router";
-import { prefetchOnIntent } from "../../routes";
 import { useNavPrefs } from "../../settings/layout";
 import { arrangeNav } from "../layout/nav";
 import { Section } from "../ui/Layout";
@@ -17,7 +16,6 @@ export function QuickLinksWidget({ widget }: WidgetProps) {
 						<li key={to}>
 							<NavLink
 								to={to}
-								{...prefetchOnIntent(to)}
 								className="card card-interactive flex h-full min-h-14 items-center gap-3 px-4 py-3 text-sm font-semibold text-fg"
 							>
 								<Icon aria-hidden className="size-5 shrink-0 text-accent-text" />

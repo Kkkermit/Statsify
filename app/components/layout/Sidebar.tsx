@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { useMediaQuery, useScrollMore } from "../../lib/hooks";
 import { useShelf } from "../../library/shelf";
-import { prefetchOnIntent } from "../../routes";
 import { useNavPrefs } from "../../settings/layout";
 import { useSettings } from "../../settings/store";
 import { signOut, useAuth } from "../../spotify/auth";
@@ -84,7 +83,6 @@ export function Sidebar() {
 										<Link
 											to={to}
 											aria-current={section.current(to)}
-											{...prefetchOnIntent(to)}
 											data-tip={iconOnly || shortcutWorks(sequence) ? label : undefined}
 											data-tip-keys={sequence ?? ""}
 											data-tip-side="right"

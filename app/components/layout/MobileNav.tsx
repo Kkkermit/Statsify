@@ -2,7 +2,6 @@ import { LogIn, LogOut, MoreHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { cn } from "../../lib/cn";
-import { prefetchOnIntent } from "../../routes";
 import { useNavPrefs } from "../../settings/layout";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
@@ -92,7 +91,6 @@ export function MobileNav() {
 							<Link
 								to={to}
 								aria-current={section.current(to)}
-								{...prefetchOnIntent(to)}
 								className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors short:h-12 short:gap-0.5", section.to === to ? "text-fg" : "text-subtle")}
 							>
 								<Icon aria-hidden className={cn("size-5", section.to === to && "text-accent-text")} />
@@ -159,7 +157,6 @@ export function MobileNav() {
 											<Link
 												to={to}
 												aria-current={section.current(to)}
-												{...prefetchOnIntent(to)}
 												onClick={() => setOpenOn(null)}
 												className={cn("flex h-12 items-center gap-3 rounded-xl px-3 font-semibold", section.to === to ? "bg-surface-2 text-fg" : "text-muted")}
 											>

@@ -145,13 +145,39 @@ export function prefetchFirstPage(path: string, signedOut: boolean): Promise<voi
 
 /** A pointer passing over a link on its way somewhere else isn't intent; resting on it this long is. */
 const HOVER_INTENT_MS = 60;
+/** And this long, enough to spend a request to Spotify on. */
+const DATA_INTENT_MS = 200;
 
 /**
- * Props for a link that start loading its page's code on hover or keyboard focus, so the page
- * is usually ready by the time the click lands.
- *
- *   <NavLink to={to} {...prefetchOnIntent(to)}>
+ * Get what a link opens while someone is about to follow it, whichever link in the app it is: its
+ * page's code, then (`data`, given the path) what the page asks Spotify for. A mouse or pen resting
+ * on the link or keyboard focus counts; a finger doesn't, since it may be there to scroll. Returns a
+ * function that stops it.
  */
+export function prefetchLinks(data: (path: string) => void): () => void {
+	let link: Element | null = null;
+	let timers: number[] = [];
+	const follow = (e: PointerEvent | FocusEvent) => {
+		const target = e.target instanceof Element ? e.target.closest("a[href^='/']") : null;
+		if (target === link || ("pointerType" in e && e.pointerType === "touch")) return;
+		link = target;
+		timers.forEach(window.clearTimeout);
+		const path = target?.getAttribute("href");
+		if (!target || !path) return;
+		timers = [window.setTimeout(() => void prefetchPage(path), e.type === "focusin" ? 0 : HOVER_INTENT_MS)];
+		// A click or a tap focuses the link too, and opens it by itself.
+		if (!frugal() && (e.type !== "focusin" || target.matches(":focus-visible"))) timers.push(window.setTimeout(() => data(path), DATA_INTENT_MS));
+	};
+	document.addEventListener("pointerover", follow);
+	document.addEventListener("focusin", follow);
+	return () => {
+		timers.forEach(window.clearTimeout);
+		document.removeEventListener("pointerover", follow);
+		document.removeEventListener("focusin", follow);
+	};
+}
+
+/** Props that load a page's code the same way, for a button that opens one (`prefetchLinks` sees to links). */
 export function prefetchOnIntent(to: string): { onPointerEnter: () => void; onPointerLeave: () => void; onFocus: () => void } {
 	let timer = 0;
 	return {
