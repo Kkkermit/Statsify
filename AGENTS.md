@@ -1713,7 +1713,7 @@ Linux; check again when you touch these paths):
 | JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
-| Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
+| Full Insights on 300k plays       | about 0.3 s, a section at a time in a deferred render so controls stay responsive    |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
 | Network while idle                | one player poll every 5 s visible, 30 s hidden; the queue every 30 s while it shows and music plays; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
