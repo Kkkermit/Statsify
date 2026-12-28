@@ -1,20 +1,16 @@
 /**
- * Turns lyrics text into a timeline the player can follow: lines, words and instrumental gaps,
- * all in milliseconds from the start of the track.
- *
- * Most synced lyrics only time each line. Words are then spread across the line in proportion
- * to their length, which is how line-synced karaoke views (Spicetify's included) animate word
- * by word. When the source has real word timing (enhanced LRC, or LRCLIB's word-synced
- * Lyricsfile) those times are used as-is.
+ * Turns lyrics into a timeline the player can follow, in milliseconds from the start of the track.
+ * Most synced lyrics time only the lines: their words are then spread over the line by length, as
+ * line-synced karaoke views do.
  */
 import { parseLyricsfile } from "./lyricsfile";
 import { LIMITS, type Lyrics, type LyricsRecord, type RawLine, type RawWord, type TimedLine, type TimedWord, type TimelineItem } from "./types";
 
-/** An instrumental break at least this long gets a "• • •" placeholder. */
+/** A break at least this long shows "• • •". */
 const MIN_GAP_MS = 5_000;
-/** A song that starts with this much music before the first line shows an intro placeholder. */
+/** So does music at least this long before the first line. */
 const MIN_INTRO_MS = 4_000;
-/** How long a line stays fully lit before a following gap placeholder takes over. */
+/** How long a line stays fully lit before the "• • •" after it. */
 const GAP_HOLD_MS = 400;
 
 const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/y;
@@ -30,7 +26,7 @@ function stampMs(min: string, sec: string, frac: string | undefined): number {
 /** Kana, CJK ideographs and half-width katakana: written without spaces, so lit per character. */
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/;
 
-/** Split text into highlightable units: words, or single characters for CJK scripts. */
+/** Splits text into the units that light up. */
 export function tokenize(text: string): { text: string; space: boolean }[] {
 	const out: { text: string; space: boolean }[] = [];
 	const parts = text.split(/(\s+)/);
@@ -54,7 +50,7 @@ export function tokenize(text: string): { text: string; space: boolean }[] {
 	return out;
 }
 
-/** Enhanced LRC: `<mm:ss.xx>` tags inside a line time individual words. */
+/** Enhanced LRC: `<mm:ss.xx>` tags inside a line time its words. */
 function enhancedWords(rest: string, lineTime: number): { words: RawWord[]; end: number | null } | null {
 	WORD_TAG.lastIndex = 0;
 	const tags = [...rest.matchAll(WORD_TAG)];
@@ -63,7 +59,7 @@ function enhancedWords(rest: string, lineTime: number): { words: RawWord[]; end:
 	let end: number | null = null;
 	const push = (segment: string, start: number) => {
 		if (!segment.trim()) {
-			// Whitespace between tags belongs to the previous word.
+			// It belongs to the word before.
 			if (segment && words.length) words[words.length - 1].space = true;
 			return;
 		}
@@ -83,7 +79,7 @@ function enhancedWords(rest: string, lineTime: number): { words: RawWord[]; end:
 	return { words, end };
 }
 
-/** Parse LRC text. Lines are returned sorted by time; blank timed lines mark breaks. */
+/** Lines sorted by time. Blank ones mark breaks. */
 export function parseLrc(input: string): RawLine[] {
 	const text = input.slice(0, LIMITS.chars).replace(/^\uFEFF/, "");
 	let offset = 0;
@@ -103,7 +99,7 @@ export function parseLrc(input: string): RawLine[] {
 		}
 		if (!times.length) {
 			const meta = META.exec(line);
-			// [offset:+500] means "show lyrics 500 ms sooner".
+			// [offset:+500] shows the lyrics 500 ms sooner.
 			if (meta && meta[1].toLowerCase() === "offset") {
 				const n = Number(meta[2].trim());
 				if (Number.isFinite(n) && Math.abs(n) < 600_000) offset = n;
@@ -126,7 +122,7 @@ export function parseLrc(input: string): RawLine[] {
 
 const letters = (word: string) => word.replace(/[^\p{L}\p{N}]/gu, "").length || 1;
 
-/** Rough singing time for a line: a little per word plus a little per letter. */
+/** Rough, from the number of words and letters. */
 function estimateSungMs(tokens: { text: string }[]): number {
 	const chars = tokens.reduce((n, t) => n + letters(t.text), 0);
 	return Math.min(9_000, Math.max(800, tokens.length * 300 + chars * 35));
@@ -134,8 +130,7 @@ function estimateSungMs(tokens: { text: string }[]): number {
 
 function interpolatedLine(text: string, start: number, gap: number): { words: TimedWord[]; end: number } {
 	const tokens = tokenize(text);
-	// Use the time until the next line (minus a breath), unless that is far longer than the
-	// line could take to sing, as before an instrumental break.
+	// Until the next line, less a breath, unless that is far longer than the line takes to sing.
 	const duration = Math.max(0, Math.min(gap * 0.9, Math.max(estimateSungMs(tokens) * 2, 3_500)));
 	const weights = tokens.map((t) => letters(t.text) + 2);
 	const total = weights.reduce((a, b) => a + b, 0) || 1;
@@ -148,11 +143,11 @@ function interpolatedLine(text: string, start: number, gap: number): { words: Ti
 	return { words, end: Math.round(start + duration) };
 }
 
-/** A line with real word timing: each word lasts until the next one starts. */
+/** Each word lasts until the next one starts. */
 function timedLine(raw: RawLine, words: RawWord[], next: number): { words: TimedWord[]; end: number; start: number } {
 	const last = words[words.length - 1];
 	const lastStart = last.start;
-	// No end time given: the last word lasts about as long as it takes to sing.
+	// Without an end time, the last word lasts about as long as it takes to sing.
 	const fallbackEnd = Math.min(next, lastStart + Math.min(2_000, Math.max(350, letters(last.text) * 80 + 250)));
 	const end = raw.end !== null && raw.end > lastStart ? Math.min(raw.end, Math.max(next, lastStart)) : fallbackEnd;
 	return {
@@ -162,7 +157,6 @@ function timedLine(raw: RawLine, words: RawWord[], next: number): { words: Timed
 	};
 }
 
-/** Lay raw lines out on the track: word times, line ends and instrumental gaps. */
 export function buildTimeline(raw: RawLine[], durationMs: number): TimelineItem[] {
 	const lines = raw.slice(0, LIMITS.lines);
 	const items: TimelineItem[] = [];
@@ -171,7 +165,7 @@ export function buildTimeline(raw: RawLine[], durationMs: number): TimelineItem[
 		const r = lines[i];
 		if (!r.text) continue;
 		const prev = textual[textual.length - 1];
-		// A second line with the same timestamp (usually a translation) is shown under the first.
+		// Usually a translation, shown under the first.
 		if (prev && r.time === prev.start) {
 			prev.sub = prev.sub ? `${prev.sub}\n${r.text}` : r.text;
 			continue;
@@ -192,7 +186,7 @@ export function buildTimeline(raw: RawLine[], durationMs: number): TimelineItem[
 	return items;
 }
 
-/** Index of the item playing at `ms` (the last one that has started), or -1 before the first. */
+/** The last item that has started by `ms`, or -1. */
 export function activeIndex(items: TimelineItem[], ms: number): number {
 	let lo = 0;
 	let hi = items.length - 1;
@@ -214,7 +208,7 @@ export function progressOf(span: { start: number; end: number }, ms: number): nu
 	return (ms - span.start) / (span.end - span.start);
 }
 
-/** Plain lyrics as trimmed lines, with runs of blank lines collapsed to one stanza break. */
+/** Trimmed lines, with runs of blank ones as one stanza break. */
 export function plainLines(text: string): string[] {
 	const lines = text
 		.slice(0, LIMITS.chars)

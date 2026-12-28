@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import App from "./App";
@@ -33,9 +33,8 @@ describe("<App />", () => {
 		useSettings.getState().set("transparency", true);
 		useSettings.getState().set("transparencyLevel", 50);
 		await screen.findByRole("heading", { level: 1 });
-		await new Promise((r) => setTimeout(r, 0));
 		const root = document.documentElement;
-		expect(root.dataset.theme).toBe("light");
+		await waitFor(() => expect(root.dataset.theme).toBe("light"));
 		expect(root.dataset.transparent).toBe("true");
 		expect(root.style.getPropertyValue("--bg-alpha")).toBe("0.5");
 		useSettings.getState().reset();

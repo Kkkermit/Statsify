@@ -8,12 +8,12 @@ export function formatNumber(n: number): string {
 
 const averageFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
-/** An average: "0.4", "3.5", "12". A tenth matters below 10, where rounding hides it ("0 a day"). */
+/** "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
 export function formatAverage(n: number): string {
 	return Math.abs(n) < 10 ? averageFmt.format(n) : formatNumber(n);
 }
 
-/** 1,284 / 12.9K / 4.2M — compact above 10,000 so stat tiles stay short. */
+/** "1,284", "12.9K", "4.2M" */
 export function formatCompact(n: number): string {
 	return Math.abs(n) < 10_000 ? formatNumber(n) : compactFmt.format(n);
 }
@@ -22,7 +22,7 @@ export function formatPercent(ratio: number): string {
 	return percentFmt.format(Number.isFinite(ratio) ? ratio : 0);
 }
 
-/** Track length: 3:07, 1:02:45 */
+/** A track's length: "3:07", "1:02:45" */
 export function formatDuration(ms: number): string {
 	const totalSeconds = Math.max(0, Math.floor(ms / 1000));
 	const hours = Math.floor(totalSeconds / 3600);
@@ -36,7 +36,6 @@ export function formatDuration(ms: number): string {
 export function formatListening(ms: number): string {
 	if (!(ms > 0)) return "0 min";
 	const minutes = Math.round(ms / 60000);
-	// A 20 s skip is some listening, not none.
 	if (minutes < 1) return "< 1 min";
 	if (minutes < 60) return `${minutes} min`;
 	const hours = Math.floor(minutes / 60);
@@ -47,16 +46,15 @@ export function formatListening(ms: number): string {
 	return restHours ? `${days} d ${restHours} h` : `${days} d`;
 }
 
-/** The minutes under a formatListening() figure: "1 minute", "1,204 minutes", and "< 1 minute" where it says "< 1 min". */
+/** The minutes under a `formatListening` figure: "1 minute", "1,204 minutes", "< 1 minute". */
 export function formatMinutes(ms: number): string {
 	return ms > 0 && ms < 30_000 ? "< 1 minute" : pluralize(ms > 0 ? ms / 60_000 : 0, "minute");
 }
 
 /**
- * Whole percentages of the parts of a total that add up to exactly 100 (largest remainder), for
- * parts shown side by side: rounding each alone turns 87.5 % and 12.5 % into 88 % and 13 %. A tie
- * goes to the smaller part, which rounding down would distort most (and which keeps the figure it
- * has when shown alone, as a skip rate is).
+ * Whole percentages of the parts of a total that add up to exactly 100 (largest remainder):
+ * rounded alone, 87.5 % and 12.5 % would be 88 % and 13 %. A tie goes to the smaller part, which
+ * then keeps the figure it has when shown alone, as a skip rate is.
  */
 export function wholePercents(values: number[]): number[] {
 	const parts = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
@@ -75,7 +73,7 @@ export function wholePercents(values: number[]): number[] {
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
-/** Local calendar days from `a` to `b` (rounded: a day the clocks change is 23 or 25 hours). */
+/** Local calendar days from `a` to `b`. Rounded, as a day the clocks change has 23 or 25 hours. */
 function calendarDaysBetween(a: number, b: number): number {
 	const day = (t: number) => {
 		const d = new Date(t);
@@ -84,7 +82,7 @@ function calendarDaysBetween(a: number, b: number): number {
 	return Math.round((day(b) - day(a)) / 86_400_000);
 }
 
-/** How long ago something happened. A time ahead of the clock (a device clock running slow) is "now". */
+/** How long ago. A time ahead of the clock (a device whose clock runs slow) is "now". */
 export function formatRelative(date: Date | number, now = Date.now()): string {
 	const t = typeof date === "number" ? date : date.getTime();
 	if (!Number.isFinite(t)) return "";
@@ -98,7 +96,7 @@ export function formatRelative(date: Date | number, now = Date.now()): string {
 	return formatDate(t);
 }
 
-/** How long ago, in words that stay useful for old dates: "3 days ago", "5 months ago", "2 years ago". */
+/** Like `formatRelative`, but in words for old dates too: "5 months ago", "2 years ago". */
 export function formatAgo(t: number, now = Date.now()): string {
 	if (!Number.isFinite(t)) return "";
 	const days = Math.floor((now - t) / 86_400_000);
@@ -111,10 +109,10 @@ export function formatAgo(t: number, now = Date.now()): string {
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** A date in the user's locale; "" for an invalid one (Intl throws on those, and times come from outside). */
+/** A date in the user's locale, or "" for an invalid one, on which Intl throws. */
 export function formatDate(date: Date | number, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
 	if (!Number.isFinite(typeof date === "number" ? date : date.getTime())) return "";
-	// Building a formatter is slow next to using one; lists and calendars format hundreds of dates.
+	// Building a formatter is slow next to using one, and calendars format hundreds of dates.
 	const key = JSON.stringify(opts);
 	let f = dateFormats.get(key);
 	if (!f) {
@@ -140,18 +138,17 @@ export function formatTime(date: Date | number): string {
 
 /** A time to come: "at 3:42 PM", "tomorrow at 9:15 AM", or further off "on Saturday, 9:15 AM". */
 export function formatWhen(t: number, now = Date.now()): string {
-	const day = (x: number) => new Date(x).toDateString();
-	if (day(t) === day(now)) return `at ${formatTime(t)}`;
-	if (day(t) === day(new Date(now).setDate(new Date(now).getDate() + 1))) return `tomorrow at ${formatTime(t)}`;
+	const days = calendarDaysBetween(now, t);
+	if (days === 0) return `at ${formatTime(t)}`;
+	if (days === 1) return `tomorrow at ${formatTime(t)}`;
 	return `on ${formatDate(t, { weekday: "long", hour: "numeric", minute: "2-digit" })}`;
 }
 
 export function dayLabel(date: Date, now = Date.now()): string {
-	const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-	const diff = Math.round((startOfDay(new Date(now)) - startOfDay(date)) / 86400000);
-	if (diff === 0) return "Today";
-	if (diff === 1) return "Yesterday";
-	if (diff < 7) return formatDate(date, { weekday: "long" });
+	const days = calendarDaysBetween(date.getTime(), now);
+	if (days === 0) return "Today";
+	if (days === 1) return "Yesterday";
+	if (days < 7) return formatDate(date, { weekday: "long" });
 	return formatDate(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
@@ -163,7 +160,7 @@ export function greeting(now = Date.now()): string {
 	return "Good evening";
 }
 
-/** "1 play", "2 plays", "12.9K plays" (with `formatCompact`). */
+/** "1 play", "2 plays", or "12.9K plays" with `formatCompact`. */
 export function pluralize(n: number, one: string, format: (n: number) => string = formatNumber): string {
 	return `${format(n)} ${Math.round(n) === 1 ? one : `${one}s`}`;
 }

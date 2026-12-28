@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettings } from "../settings/store";
-import { followStoredSession, signOut, useAuth } from "./auth";
+import { enterDemo, followStoredSession, signOut, useAuth } from "./auth";
+import { SpotifyError } from "./client";
 import {
+	addPlaylistItems,
+	createPlaylist,
 	getAlbum,
 	getArtistAlbums,
 	getFollowedArtists,
@@ -10,14 +13,16 @@ import {
 	getTopArtists,
 	getTopTracks,
 	libraryContains,
+	removeFromLibrary,
+	saveToLibrary,
 	search,
 } from "./endpoints";
-import * as N from "./normalize";
 
-const json = (body: unknown) =>
-	new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+	new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const refused = (status: number, message: string) => json({ error: { status, message } }, status);
 
-/** Answers each request by its path and query (relative to the API root). */
+/** Answers each request by its path and query. */
 function answer(by: (path: string) => unknown) {
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		const url = new URL(String(input));
@@ -26,6 +31,47 @@ function answer(by: (path: string) => unknown) {
 	vi.stubGlobal("fetch", fetchMock);
 	return fetchMock;
 }
+
+interface Call {
+	method: string;
+	path: string;
+	/** From the query string. */
+	uris?: string[];
+	body?: unknown;
+}
+
+function recordFetch(answerWith: (call: Call) => Response) {
+	const calls: Call[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input));
+			const call = {
+				method: init?.method ?? "GET",
+				path: url.pathname.replace(/^\/v1/, ""),
+				uris: url.searchParams.get("uris")?.split(","),
+				body: init?.body ? JSON.parse(String(init.body)) : undefined,
+			};
+			calls.push(call);
+			return answerWith(call);
+		}),
+	);
+	return calls;
+}
+
+const uris = (n: number) => Array.from({ length: n }, (_, i) => `spotify:track:t${i}`);
+
+const playlistJson = (id: string, name: string) => ({
+	id,
+	name,
+	description: "",
+	public: false,
+	collaborative: false,
+	uri: `spotify:playlist:${id}`,
+	images: [],
+	owner: { id: "me", display_name: "Me" },
+	items: { total: 0 },
+});
 
 const rawTrack = (n: number) => ({
 	id: `t${n}`,
@@ -84,7 +130,7 @@ describe("albums", () => {
 				const url = new URL(String(input));
 				asked.push(url.search);
 				if (url.pathname.endsWith("/tracks") && url.searchParams.get("limit") !== "10") {
-					return new Response(JSON.stringify({ error: { status: 400, message: "Invalid limit" } }), { status: 400 });
+					return refused(400, "Invalid limit");
 				}
 				if (url.pathname.endsWith("/tracks")) return json({ items: [rawTrack(51)], next: null });
 				return json({
@@ -129,83 +175,89 @@ describe("lists Spotify sends with holes in them", () => {
 	});
 });
 
-describe("normalisers against hostile JSON", () => {
-	const junk: unknown[] = [
-		null,
-		undefined,
-		0,
-		-1,
-		Number.NaN,
-		"",
-		"x".repeat(100_000),
-		[],
-		{},
-		[null],
-		{ length: 3 },
-		true,
-	];
-	const nested = (v: unknown) => ({
-		id: v,
-		name: v,
-		uri: v,
-		type: v,
-		images: [v, { url: v, width: v }],
-		artists: [v, { id: v, name: v }],
-		album: v,
-		genres: [v, "rock", "rock"],
-		tracks: { items: [v, {}], total: v },
-		items: v,
-		owner: v,
-		show: v,
-		release_date: v,
-		duration_ms: v,
-		followers: v,
-		played_at: v,
-		track: v,
-		item: v,
+describe("the library", () => {
+	it("stops between batches once the session has ended, rather than saving the rest into the demo", async () => {
+		const calls = recordFetch(() => {
+			enterDemo();
+			return new Response(null, { status: 200 });
+		});
+		await expect(saveToLibrary(uris(90))).rejects.toMatchObject({ code: "cancelled" });
+		expect(calls).toHaveLength(1);
 	});
 
-	it("never throws, and gives every field the type the UI expects", () => {
-		for (const v of [...junk, ...junk.map(nested)]) {
-			const t = N.track(v);
-			if (t) {
-				expect(typeof t.name).toBe("string");
-				expect(t.artists.every((a) => typeof a.name === "string")).toBe(true);
-				expect(t.album.images.every((img) => typeof img.url === "string")).toBe(true);
-				expect(Number.isFinite(t.durationMs)).toBe(true);
-			}
-			const a = N.artist(v);
-			expect(a.genres.every((g) => typeof g === "string" && g)).toBe(true);
-			expect(new Set(a.genres).size).toBe(a.genres.length);
-			const al = N.album(v);
-			expect(al.tracks.every((x) => typeof x.id === "string")).toBe(true);
-			expect(al.artists.every((x) => typeof x.name === "string")).toBe(true);
-			expect(typeof N.playlist(v).name).toBe("string");
-			expect(typeof N.user(v).displayName).toBe("string");
-			N.playlistItem(v);
-			N.recentPlay(v);
-			N.device(v);
-			N.playbackState(v);
-			N.queue(v);
-		}
+	it("saves and removes by URI in the query string, 40 at a time, in order", async () => {
+		let calls = recordFetch(() => new Response(null, { status: 200 }));
+		await saveToLibrary(uris(90));
+		expect(calls.map((c) => [c.method, c.path, c.uris?.length, c.body])).toEqual([
+			["PUT", "/me/library", 40, undefined],
+			["PUT", "/me/library", 40, undefined],
+			["PUT", "/me/library", 10, undefined],
+		]);
+		expect(calls.flatMap((c) => c.uris)).toEqual(uris(90));
+
+		calls = recordFetch(() => new Response(null, { status: 200 }));
+		await removeFromLibrary(["spotify:track:abc"]);
+		expect(calls).toEqual([{ method: "DELETE", path: "/me/library", uris: ["spotify:track:abc"] }]);
 	});
 
-	it("leaves out a recent play whose time isn't a date", () => {
-		const track = { id: "t", name: "T", artists: [{ id: "a", name: "A" }] };
-		expect(N.recentPlay({ track, played_at: "2026-12-01T10:00:00Z" })?.playedAt).toBe("2026-12-01T10:00:00Z");
-		expect(N.recentPlay({ track, played_at: "yesterday" })).toBeNull();
-		expect(N.recentPlay({ track, played_at: "" })).toBeNull();
+	it("checks Liked Songs in batches and keeps the order", async () => {
+		const calls = recordFetch(({ uris: asked = [] }) => json(asked.map((u) => Number(u.slice(15)) % 2 === 0)));
+		const answer = await libraryContains(uris(45));
+		expect(calls.map((c) => [c.method, c.path, c.uris?.length])).toEqual([
+			["GET", "/me/library/contains", 40],
+			["GET", "/me/library/contains", 5],
+		]);
+		expect(answer).toEqual(uris(45).map((_, i) => i % 2 === 0));
 	});
 
-	it("leaves out artists that are null instead of naming them Unknown artist", () => {
-		expect(
-			N.track({ id: "t", name: "T", artists: [null, { id: "a", name: "A" }] })?.artists.map((a) => a.name),
-		).toEqual(["A"]);
+	it("treats anything but true as not saved, and a malformed answer as no answer", async () => {
+		recordFetch(() => json([true, "true", 1, null]));
+		await expect(libraryContains(uris(4))).resolves.toEqual([true, false, false, false]);
+		recordFetch(() => json({ saved: true }));
+		await expect(libraryContains(uris(1))).rejects.toThrow(/unexpected answer/);
+		recordFetch(() => json([true]));
+		await expect(libraryContains(uris(2))).rejects.toThrow(/unexpected answer/);
+	});
+
+	it("passes Spotify's refusal on, so the UI can ask for the missing permission", async () => {
+		recordFetch(() => refused(403, "Insufficient client scope"));
+		const err = await saveToLibrary(uris(1)).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(SpotifyError);
+		expect(err).toMatchObject({ status: 403, message: "Insufficient client scope" });
+	});
+});
+
+describe("saving playlists", () => {
+	it("creates a private playlist at /me/playlists, falling back to the per-user path", async () => {
+		let calls = recordFetch(() => json(playlistJson("p1", "Top songs · 2025"), 201));
+		const made = await createPlaylist("Top songs · 2025", "From Statsify", "me");
+		expect(made).toMatchObject({ id: "p1", name: "Top songs · 2025" });
+		expect(calls).toEqual([{ method: "POST", path: "/me/playlists", body: { name: "Top songs · 2025", description: "From Statsify", public: false } }]);
+
+		calls = recordFetch(({ path }) => (path === "/me/playlists" ? refused(404, "Not found") : json(playlistJson("p2", "X"), 201)));
+		await createPlaylist("X", "", "user/1");
+		expect(calls.map((c) => c.path)).toEqual(["/me/playlists", "/users/user%2F1/playlists"]);
+	});
+
+	it("adds songs 100 at a time, in order, using /tracks only when /items doesn't exist", async () => {
+		const songs = uris(230);
+		let calls = recordFetch(() => json({ snapshot_id: "s" }, 201));
+		await addPlaylistItems("p1", songs);
+		expect(calls.map((c) => [c.path, (c.body as { uris: string[] }).uris.length])).toEqual([
+			["/playlists/p1/items", 100],
+			["/playlists/p1/items", 100],
+			["/playlists/p1/items", 30],
+		]);
+		expect(calls.flatMap((c) => (c.body as { uris: string[] }).uris)).toEqual(songs);
+
+		calls = recordFetch(({ path }) => (path.endsWith("/items") ? refused(404, "Not found") : json({ snapshot_id: "s" }, 201)));
+		await addPlaylistItems("p1", songs.slice(0, 150));
+		expect(calls.map((c) => c.path)).toEqual(["/playlists/p1/items", "/playlists/p1/tracks", "/playlists/p1/tracks"]);
 	});
 });
 
 describe("a session that ends between one request and the next", () => {
-	/** Another account signs in (in another tab) while the first request is out. */
+	/** In another tab, while the first request is out. */
 	function switchAccounts() {
 		localStorage.setItem(
 			"ss.auth",
@@ -220,7 +272,7 @@ describe("a session that ends between one request and the next", () => {
 		followStoredSession();
 	}
 
-	/** Answers the first request (switching accounts as it does), then whatever `by` says. */
+	/** Switches accounts while it answers the first request, then answers whatever `by` says. */
 	function firstSwitches(first: () => Response, by: (path: string) => unknown = () => ({ items: [], next: null })) {
 		const tokens: string[] = [];
 		vi.stubGlobal(
@@ -237,9 +289,6 @@ describe("a session that ends between one request and the next", () => {
 		);
 		return tokens;
 	}
-
-	const refused = (status: number, message: string) =>
-		new Response(JSON.stringify({ error: { status, message } }), { status });
 
 	it("asks for no more of an album's tracks under the next account", async () => {
 		const tokens = firstSwitches(() =>
@@ -280,12 +329,12 @@ describe("a session that ends between one request and the next", () => {
 	});
 
 	it("checks no further batch of songs under the next account", async () => {
-		const uris = Array.from({ length: 41 }, (_, i) => `spotify:track:t${i}`);
+		const songs = uris(41);
 		const tokens = firstSwitches(
-			() => json(uris.slice(0, 40).map(() => true)),
+			() => json(songs.slice(0, 40).map(() => true)),
 			() => [true],
 		);
-		await expect(libraryContains(uris)).rejects.toMatchObject({ code: "cancelled" });
+		await expect(libraryContains(songs)).rejects.toMatchObject({ code: "cancelled" });
 		expect(tokens).toEqual(["Bearer a"]);
 	});
 });

@@ -1,8 +1,8 @@
 /**
- * Raw Spotify JSON -> domain types. Written defensively: any field may be absent, and both
- * the pre- and post-February-2026 playlist shapes are accepted
- * (playlist.tracks -> playlist.items, playlistItem.track -> playlistItem.item).
+ * Raw Spotify JSON to domain types. Any field may be missing, and playlists come in two shapes: the
+ * February 2026 one (`playlist.items`, `entry.item`) and the older one (`playlist.tracks`, `entry.track`).
  */
+import { isNumber } from "../lib/validate";
 import type {
 	AlbumRef,
 	Album,
@@ -22,10 +22,13 @@ import type {
 } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Spotify JSON, checked field by field below
-type Raw = any;
+export type Raw = any;
+
+/** The entries of a list Spotify sent, nulls left out; anything but a list reads as empty. */
+export const entries = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter((x) => x != null) : []);
 
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const num = (v: unknown): number | null => (isNumber(v) ? v : null);
 const isTrack = (t: Track | null): t is Track => t !== null;
 
 function images(raw: Raw): SpotifyImage[] {
@@ -39,7 +42,7 @@ function artistRef(raw: Raw): ArtistRef {
 	return { id: str(raw?.id), name: str(raw?.name, "Unknown artist"), uri: str(raw?.uri) };
 }
 
-/** A list of artists; a null entry is no artist rather than an "Unknown artist". */
+/** Null entries are left out, rather than named "Unknown artist". */
 const artistRefs = (raw: Raw): ArtistRef[] => (Array.isArray(raw) ? raw.filter((a) => a && typeof a === "object").map(artistRef) : []);
 
 export function artist(raw: Raw): Artist {
@@ -70,7 +73,7 @@ export function albumRef(raw: Raw): AlbumRef {
 	};
 }
 
-/** Track or podcast episode -> Track. Returns null for unusable entries (deleted tracks). */
+/** A track or podcast episode; null for an unusable entry (a deleted track). */
 export function track(raw: Raw, albumFallback?: AlbumRef): Track | null {
 	if (!raw || typeof raw !== "object") return null;
 	if (raw.type === "episode") {
@@ -135,12 +138,11 @@ export function user(raw: Raw): User {
 }
 
 export function playlist(raw: Raw): Playlist {
-	// Feb 2026: `tracks` renamed to `items` on playlist objects. Accept both.
 	const container = raw?.items && !Array.isArray(raw.items) ? raw.items : raw?.tracks;
 	return {
 		id: str(raw?.id),
 		name: str(raw?.name, "Untitled playlist"),
-		description: decodeEntities(str(raw?.description)),
+		description: descriptionText(str(raw?.description)),
 		images: images(raw?.images),
 		owner: { id: str(raw?.owner?.id), name: str(raw?.owner?.display_name) || str(raw?.owner?.id, "Unknown") },
 		public: typeof raw?.public === "boolean" ? raw.public : null,
@@ -152,7 +154,6 @@ export function playlist(raw: Raw): Playlist {
 }
 
 export function playlistItem(raw: Raw): PlaylistItem | null {
-	// Feb 2026: playlist item `track` renamed to `item` (track kept as a deprecated alias).
 	const t = track(raw?.item ?? raw?.track);
 	if (!t) return null;
 	return {
@@ -191,7 +192,7 @@ const DISALLOWS: Record<string, PlayerAction> = {
 	transferring_playback: "transfer",
 };
 
-/** Spotify lists only the actions it refuses, each `true`; nothing refused leaves the field out. */
+/** Spotify lists only the actions it refuses, each `true`. */
 function disallows(raw: Raw): Pick<PlaybackState, "disallows"> {
 	if (!raw || typeof raw !== "object") return {};
 	const refused: Partial<Record<PlayerAction, true>> = {};
@@ -215,14 +216,13 @@ export function playbackState(raw: Raw): PlaybackState | null {
 	};
 }
 
-/** Spotify answers with 20 songs at most, a few fewer at times. */
+/** Spotify answers with 20 songs at most, at times a few fewer. */
 const FULL_QUEUE = 18;
 
 export function queue(raw: Raw): Queue {
 	const entries: Raw[] = Array.isArray(raw?.queue) ? raw.queue : [];
 	const tracks = entries.map((entry) => track(entry));
-	// A song's place counts the skips to it: past an entry that can't be read, every place would
-	// be one off, so the list stops there.
+	// A song's place counts the skips to it, so the list stops at an entry that can't be read.
 	const end = tracks.indexOf(null);
 	const upcoming = (end < 0 ? tracks : tracks.slice(0, end)) as Track[];
 	const current = track(raw?.currently_playing);
@@ -237,10 +237,7 @@ export function queue(raw: Raw): Queue {
 
 const ENTITY_MAP: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#x27;": "'", "&#39;": "'", "&lt;": "<", "&gt;": ">", "&#x2F;": "/" };
 
-/**
- * The text outside HTML tags. A `<` without a closing `>` drops the rest, so no part of a tag
- * survives in any form (a regex replace can leave one behind, as in `<scr<script>ipt>`).
- */
+/** The text outside HTML tags. Not a regex replace, which can leave a tag behind (`<scr<script>ipt>`). */
 function stripTags(text: string): string {
 	let out = "";
 	let from = 0;
@@ -255,12 +252,9 @@ function stripTags(text: string): string {
 	return out;
 }
 
-/**
- * Playlist descriptions arrive HTML-escaped and may contain links; render as plain text. Tags go
- * first, so an escaped `&lt;` comes back as the literal character the author typed.
- */
-export function decodeEntities(text: string): string {
-	return stripTags(text)
-		.replace(/&(amp|quot|lt|gt|#x27|#39|#x2F);/g, (m) => ENTITY_MAP[m] ?? m)
+/** A playlist's description as plain text. Tags go first, so an escaped `&lt;` comes back as the author typed it. */
+export function descriptionText(html: string): string {
+	return stripTags(html)
+		.replace(/&(amp|quot|lt|gt|#x27|#39|#x2F);/g, (entity) => ENTITY_MAP[entity])
 		.trim();
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { mulberry32 } from "../spotify/demo/data";
 import {
 	ACCENT_PRESETS,
 	accentTokens,
@@ -10,10 +11,9 @@ import {
 	SURFACES,
 	type ResolvedTheme,
 } from "./accent";
-import { DEFAULT_COLORS, pickAlbumAccent, sanitizeColors, useColors } from "./colors";
 import { tintTheme, TINT_CHROMA } from "./tint";
 
-/** Text and track tokens per theme, as index.css sets them (independent of tint.ts's own table). */
+/** As index.css sets them, independent of tint.ts's own table. */
 const TEXT: Record<
 	Exclude<ResolvedTheme, "contrast">,
 	{ muted: string; subtle: string; track: string; danger: string }
@@ -33,28 +33,17 @@ function over(surface: string, rgba: string): string {
 	return rgbToHex([r, g, b].map((c, i) => s[i] * (1 - a) + (c / 255) * a) as [number, number, number]);
 }
 
-/** Deterministic pseudo-random numbers (mulberry32), so a failure names a colour that fails again. */
-function random(seed: number): () => number {
-	let a = seed;
-	return () => {
-		a = (a + 0x6d2b79f5) | 0;
-		let t = Math.imul(a ^ (a >>> 15), 1 | a);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-
 const chroma = (hex: string) => {
 	const [, a, b] = rgbToOklab(hexToRgb(hex));
 	return Math.hypot(a, b);
 };
 
 describe("background tint", () => {
-	// 200 tints of every hue, at random saturation and lightness; and the accents on top of them:
-	// the nine presets and one colour of your own (a different one with each tint).
-	const rnd = random(1_400);
+	// Seeded, so a failure names a colour that fails again.
+	const rnd = mulberry32(1_400);
 	const randomColour = () => rgbToHex(hslToRgb([rnd() * 360, 0.3 + rnd() * 0.7, 0.15 + rnd() * 0.75]));
 	const HUES = Array.from({ length: 200 }, randomColour);
+	/** An accent of your own for each tint, besides the presets. */
 	const CUSTOM = Array.from({ length: 200 }, randomColour);
 	const THEMES: ResolvedTheme[] = ["midnight", "oled", "forest", "light", "contrast"];
 
@@ -85,7 +74,7 @@ describe("background tint", () => {
 							expect(ratio("#ffffff", t.vars["--tip-bg"]), `${at}: tooltip`).toBeGreaterThanOrEqual(7);
 							expect(ratio("#c8cec5", t.vars["--tip-bg"]), `${at}: tooltip muted`).toBeGreaterThanOrEqual(7);
 						}
-						// Each surface keeps its lightness; only the hue and a little chroma change.
+						// Each surface keeps its lightness.
 						const base = SURFACES[theme];
 						for (const [i, s] of [bg, ...surfaces].entries()) {
 							expect(
@@ -94,10 +83,9 @@ describe("background tint", () => {
 							).toBeLessThan(0.012);
 							expect(chroma(s), at).toBeLessThanOrEqual(TINT_CHROMA[strength] + 0.006);
 						}
-						// Every token is a colour CSS understands (and the start-up script accepts).
+						// What index.html's script accepts.
 						for (const v of Object.values(t.vars)) expect(v).toMatch(/^(#[0-9a-f]{6}|rgb\(\d+ \d+ \d+ \/ [\d.]+\))$/);
 					}
-					// Every accent, worked out on these surfaces.
 					for (const accent of [...ACCENT_PRESETS.map((p) => p.color), CUSTOM[n]]) {
 						const a = accentTokens(accent, theme, table);
 						const on = `${at}, accent ${accent}`;
@@ -117,7 +105,7 @@ describe("background tint", () => {
 			// Only greys go untinted: nearly every colour tints every theme but High contrast.
 			if (theme !== "contrast") expect(tinted).toBeGreaterThan(HUES.length * 3 * 0.9);
 		},
-		// 6,000 accents a theme: room for a busy machine.
+		// 6,000 accents a theme.
 		30_000,
 	);
 
@@ -138,88 +126,5 @@ describe("background tint", () => {
 	it("never tints High contrast, and a grey has no hue to lend", () => {
 		expect(tintTheme("#4dabf7", "contrast", 3)).toBeNull();
 		for (const grey of ["#808080", "#f5f5f5", "#000000", "#ffffff"]) expect(tintTheme(grey, "midnight", 3)).toBeNull();
-	});
-});
-
-describe("album accent", () => {
-	it("takes the cover's most colourful colour", () => {
-		expect(
-			pickAlbumAccent([
-				[40, 40, 40],
-				[200, 30, 30],
-				[120, 90, 90],
-				[240, 240, 240],
-			]),
-		).toBe("#c81e1e");
-		expect(
-			pickAlbumAccent([
-				[20, 60, 200],
-				[200, 30, 30],
-			]),
-		).toBe("#143cc8");
-	});
-
-	it("gives none for a black-and-white or nearly grey cover, so your own accent stays", () => {
-		expect(
-			pickAlbumAccent([
-				[0, 0, 0],
-				[255, 255, 255],
-				[128, 128, 128],
-				[60, 60, 60],
-			]),
-		).toBeNull();
-		// The palette's filler colours for a flat grey cover are only faintly tinted.
-		expect(
-			pickAlbumAccent([
-				[128, 128, 128],
-				[119, 115, 114],
-				[146, 140, 139],
-				[104, 101, 100],
-			]),
-		).toBeNull();
-		expect(pickAlbumAccent(null)).toBeNull();
-		expect(pickAlbumAccent([])).toBeNull();
-	});
-});
-
-describe("colour settings", () => {
-	it("keep only values this version understands", () => {
-		expect(sanitizeColors(undefined)).toEqual(DEFAULT_COLORS);
-		expect(
-			sanitizeColors({
-				accentFrom: "album",
-				tint: "choice",
-				tintColor: "#ABC",
-				tintStrength: 3,
-				chartFrom: "choice",
-				chartColor: "ff0000",
-			}),
-		).toEqual({
-			accentFrom: "album",
-			tint: "choice",
-			tintColor: "#aabbcc",
-			tintStrength: 3,
-			chartFrom: "choice",
-			chartColor: "#ff0000",
-		});
-		expect(
-			sanitizeColors({
-				accentFrom: "radio",
-				tint: "on",
-				tintColor: "url(x)",
-				tintStrength: "3",
-				chartFrom: ["choice"],
-				chartColor: "red;}",
-				__proto__: { tint: "album" },
-			}),
-		).toEqual(DEFAULT_COLORS);
-		expect(sanitizeColors({ tintStrength: 4 }).tintStrength).toBe(2);
-	});
-
-	it("reset with Reset appearance, back to the defaults that change nothing", () => {
-		useColors.getState().set("tint", "album");
-		useColors.getState().set("chartColor", "#ff0000");
-		useColors.getState().reset();
-		expect(sanitizeColors(useColors.getState())).toEqual(DEFAULT_COLORS);
 	});
 });

@@ -11,7 +11,7 @@ import { demoReleases } from "./releases";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Spotify JSON
 type Raw = any;
 
-/** FNV-1a over the UTF-16 code units, with the length: enough to see any change. */
+/** FNV-1a, with the length. */
 function fingerprint(text: string): string {
 	let hash = 0x811c9dc5;
 	for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
@@ -29,12 +29,11 @@ describe("the demo's new releases", () => {
 	it("leave the demo catalogue exactly as it was", () => {
 		const cat = demoCatalog();
 		demoReleases();
-		// Numbers to 12 digits: Node's maths functions differ in the last digit from one version to the
-		// next (22 and 26 do), which would change the fingerprint with nothing else changed.
+		// Numbers to 12 digits: the last ones of Node's maths functions differ between versions.
 		const json = JSON.stringify({ ...cat, affinity: [...cat.affinity] }, (_, v: unknown) =>
 			typeof v === "number" ? Number(v.toPrecision(12)) : v,
 		);
-		// Taken from 1.3.0's catalogue, before New releases came to the demo (the same on Node 22 and 26).
+		// The catalogue as released in 1.3.0.
 		expect(fingerprint(json)).toBe("1025628f:2023482");
 	});
 
@@ -44,7 +43,7 @@ describe("the demo's new releases", () => {
 		expect(albums).toHaveLength(12);
 		expect(albums.every((a: Raw) => demoCatalog().followed.includes(a.artists[0].id))).toBe(true);
 		const counted = albums.filter((a: Raw) => toRelease(artistAlbum(a), now, now));
-		// A dozen, less the one still to come and the compilation.
+		// Less the one still to come and the compilation.
 		expect(counted).toHaveLength(10);
 		expect(albums.filter((a: Raw) => a.release_date_precision === "month")).toHaveLength(1);
 	});
@@ -70,7 +69,6 @@ describe("the demo's new releases", () => {
 		}
 		const singles = await demoRequest<Raw>(`/artists/${artist}/albums?include_groups=single&limit=10`, "GET");
 		expect(singles.items.every((a: Raw) => a.album_group === "single")).toBe(true);
-		// The artist page's own list includes them.
 		expect((await api.getArtistAlbums(artist)).some((a) => a.id === albums[0].id)).toBe(true);
 	});
 

@@ -18,10 +18,10 @@ describe("queryClient", () => {
 		const retry = queryClient.getDefaultOptions().queries?.retry;
 		if (typeof retry !== "function") throw new Error("expected a retry function");
 		expect(retry(0, new SpotifyError("API rate limit exceeded", 429, "rate_limited"))).toBe(false);
-		// The client asked three times already: another three would only double the wait for the error.
+		// The client has already asked three times.
 		expect(retry(0, new SpotifyError("Bad gateway", 502, "server"))).toBe(false);
 		expect(retry(0, new SpotifyError("Invalid limit", 400, "bad_request"))).toBe(false);
-		// A deadline that passed isn't retried by the client.
+		// The client doesn't retry a deadline that passed.
 		expect(retry(0, new SpotifyError("Can't reach Spotify.", 0, "network"))).toBe(true);
 		expect(retry(1, new SpotifyError("Can't reach Spotify.", 0, "network"))).toBe(false);
 	});
@@ -33,7 +33,6 @@ describe("queryClient", () => {
 		const observer = new QueryObserver(queryClient, { queryKey: ["test", "offline"], queryFn, retry: false });
 		const unsubscribe = observer.subscribe(() => undefined);
 		try {
-			// An error with a Retry button, not a skeleton that waits for the network forever.
 			await waitFor(() => expect(observer.getCurrentResult().status).toBe("error"));
 			onlineManager.setOnline(true);
 			await waitFor(() => expect(observer.getCurrentResult().data).toBe("loaded"));
@@ -80,10 +79,7 @@ describe("usePlaylistItems", () => {
 	});
 });
 
-/**
- * A fake of the playlist and library endpoints: playlist `p1` with `songs` songs at `snapshot`,
- * and Liked Songs. `hold` keeps answers to a path waiting until it is let go.
- */
+/** Playlist `p1`, with `songs` songs at `snapshot`, and Liked Songs. `hold` keeps answers to a path waiting. */
 function fakeLibrary(state: { snapshot: string; songs: number; liked: number; gone?: boolean; offline?: boolean; me?: string }) {
 	const asked: string[] = [];
 	const held = new Map<string, () => void>();
@@ -129,7 +125,7 @@ function signedInAs(account: string) {
 
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 
-/** As after a restart: nothing in memory, the database opened afresh. */
+/** Nothing in memory, and the database opened afresh. */
 async function restart() {
 	queryClient.clear();
 	await closeLibraryCacheForTests();
@@ -156,7 +152,7 @@ describe("lists kept on this device", () => {
 		spotify.reset();
 		spotify.hold("/playlists/p1");
 		const again = renderHook(() => usePlaylistItems("p1"), { wrapper });
-		// The kept songs while Spotify is still being asked.
+		// Shown while Spotify is still being asked.
 		await waitFor(() => expect(again.result.current.data).toHaveLength(120));
 		expect(again.result.current.isFetching).toBe(true);
 		spotify.release("/playlists/p1");
@@ -206,7 +202,7 @@ describe("lists kept on this device", () => {
 			return items;
 		}, { wrapper });
 		await waitFor(() => expect(again.result.current.data).toHaveLength(60));
-		// The kept copy stays whole while the new one downloads: never part of either.
+		// Never part of either while the new one downloads.
 		expect(again.result.current.progress.rows).toEqual([]);
 		spotify.release("/playlists/p1/items");
 		await waitFor(() => expect(again.result.current.data).toHaveLength(70));
@@ -285,7 +281,7 @@ describe("lists kept on this device", () => {
 
 		await restart();
 		spotify.reset();
-		// A song liked in Spotify's app comes first.
+		// Liked in Spotify's app.
 		state.liked = 131;
 		const changed = renderHook(() => useSavedTracks(), { wrapper });
 		await waitFor(() => expect(changed.result.current.data?.items).toHaveLength(131));
@@ -315,13 +311,12 @@ describe("lists kept on this device", () => {
 		const view = renderHook(() => useSavedTracks(), { wrapper });
 		await waitFor(() => expect(view.result.current.data?.items).toHaveLength(130));
 		setLiked(song, true);
-		// Liked, and the check under way started again: it reads the kept copy with the like in it.
+		// The check starts again after the like, and reads the kept copy with it.
 		await waitFor(() => expect(spotify.asked).toEqual(["/me/tracks", "/me/tracks"]));
 		spotify.release("/me/tracks");
 		await waitFor(() => expect(view.result.current.isFetching).toBe(false));
 		expect(view.result.current.data?.items).toHaveLength(131);
 		expect(view.result.current.data?.items[0].track.id).toBe("t130");
-		// Spotify's newest songs and count match it: nothing more to download.
 		expect(spotify.asked).toEqual(["/me/tracks", "/me/tracks"]);
 		view.unmount();
 	});
@@ -335,7 +330,7 @@ describe("lists kept on this device", () => {
 		first.unmount();
 		await waitFor(async () => expect(await readList("me", "playlist:p1")).toBeDefined());
 
-		// Someone else signs in: until Spotify says who, nothing kept is read; then the first one's goes.
+		// Until Spotify says who signed in, nothing kept is read; then the previous account's lists go.
 		await restart();
 		signOut();
 		useAuth.setState({ status: "signed-in", tokens: { accessToken: "b", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" }, error: null });
@@ -360,8 +355,7 @@ describe("lists kept on this device", () => {
 		await waitFor(async () => expect((await readList("me", "playlist:p1"))?.version).toBe("s1"));
 
 		await restart();
-		// Spotify answers the playlist's details as they are when asked, but slowly; adding a song
-		// changes the playlist (and its snapshot) meanwhile.
+		// Spotify answers the details as they were when asked, but slowly.
 		const inner = globalThis.fetch;
 		let answerDetails!: () => void;
 		const slow = new Promise<void>((resolve) => (answerDetails = resolve));
@@ -385,7 +379,6 @@ describe("lists kept on this device", () => {
 		answerDetails();
 		await waitFor(() => expect(view.result.current.isFetching).toBe(false));
 		await new Promise((r) => setTimeout(r, 50));
-		// The song just added stays on screen: the copy kept from before it isn't Spotify's playlist any more.
 		expect(view.result.current.data).toHaveLength(11);
 		view.unmount();
 	});
@@ -394,14 +387,13 @@ describe("lists kept on this device", () => {
 		signedInAs("me");
 		const state = { snapshot: "s1", songs: 0, liked: 130 };
 		fakeLibrary(state);
-		// The first page answers at once; the rest wait, so they're read after the change.
+		// Only the first page answers at once, so the rest are read after the change.
 		const inner = globalThis.fetch;
 		let releasePages!: () => void;
 		const pages = new Promise<void>((resolve) => (releasePages = resolve));
 		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = new URL(String(input));
 			if (init?.method === "DELETE" && url.pathname === "/v1/me/library") {
-				// The newest song (t129) goes.
 				state.liked -= 1;
 				return new Response(null, { status: 200 });
 			}

@@ -1,15 +1,7 @@
 /**
- * Pick songs up where they stopped.
- *
- * - When a song changes partway through (skipped, or Spotify closed), where it stopped is
- *   remembered. The next time that song starts from the top, it jumps back to that point,
- *   with a "Start over" button in case you wanted the beginning.
- * - The last song playing, and where, is remembered too. If Spotify was closed and has
- *   forgotten it, Play continues that song (in its playlist or album) from the same point.
- *
- * Only songs (not podcasts, which Spotify resumes itself), and only stops between 20 seconds
- * in and 20 seconds from the end. Remembered for two weeks, on this device, for the session
- * that played them.
+ * Picks songs up where they stopped: one that stopped part-way jumps back there the next time it
+ * starts, and Play with nothing loaded continues the last song. Songs only: Spotify resumes podcasts
+ * itself.
  */
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -23,13 +15,14 @@ import type { PlaybackState } from "../spotify/types";
 import type { PlayRequest } from "../spotify/endpoints";
 import { jumpingThroughQueue, liveProgress, setResumeFallback, usePlayer } from "./store";
 
+/** A stop this near either end doesn't count. */
 const EDGE_MS = 20_000;
 const KEEP_MS = 14 * 86_400_000;
 const MAX_SONGS = 200;
-/** A song that has played less than this is "starting from the top". */
+/** Having played less than this, a song is starting from the top. */
 const FRESH_START_MS = 10_000;
 
-export interface LastPlayback {
+interface LastPlayback {
 	uri: string;
 	contextUri: string | null;
 	positionMs: number;
@@ -39,7 +32,7 @@ export interface LastPlayback {
 }
 
 interface ResumeStore {
-	/** Where unfinished songs stopped: track URI -> position. */
+	/** Where unfinished songs stopped, by link. */
 	songs: Record<string, { ms: number; at: number }>;
 	last: LastPlayback | null;
 	remember: (uri: string, ms: number, durationMs: number) => void;
@@ -107,20 +100,16 @@ export const useResume = create<ResumeStore>()(
 followOtherTabs(useResume);
 
 /**
- * What was played, and when, is listening history, and it isn't stored per account: it goes when
- * a session ends. The demo's made-up songs are dropped too, or the first Play in a real account
- * would ask Spotify for a song that doesn't exist.
+ * This is listening history, and not kept per account. The demo's songs go too: Spotify has none of
+ * them to play.
  */
 useAuth.subscribe((s, prev) => {
 	if (s.status === prev.status && s.session === prev.session) return;
-	// A new session (another tab may sign in as someone else without the status changing here).
+	// Another tab can sign in as someone else without the status changing here.
 	if (s.session !== prev.session || s.status === "signed-out" || s.status === "demo" || prev.status === "demo") useResume.getState().clear();
 });
 
-/**
- * Where song A stopped, given the last snapshot of it and the first snapshot of what came
- * after. The next song began about `next.progressMs` before `next.fetchedAt`.
- */
+/** Where a song stopped, from the last snapshot of it and the first one of what came after. */
 export function stoppedAt(prev: PlaybackState, next: PlaybackState | null): number {
 	const duration = prev.item?.durationMs ?? 0;
 	if (!prev.isPlaying) return prev.progressMs;
@@ -129,19 +118,15 @@ export function stoppedAt(prev: PlaybackState, next: PlaybackState | null): numb
 	return Math.min(duration || Number.POSITIVE_INFINITY, Math.max(prev.progressMs, ms));
 }
 
-/** The play request to continue the last song, when Spotify has nothing loaded. */
+/** Continues the last song, when Spotify has nothing loaded. */
 export function resumeRequest(last: LastPlayback): Pick<PlayRequest, "contextUri" | "uris" | "offset" | "positionMs"> {
 	const positionMs = unfinished(last.positionMs, last.durationMs) ? Math.round(last.positionMs) : 0;
-	// Artist "contexts" can't take an offset by song; play the song on its own then.
+	// Spotify takes no starting song for an artist: play the song on its own then.
 	if (last.contextUri && /^spotify:(playlist|album):/.test(last.contextUri)) return { contextUri: last.contextUri, offset: { uri: last.uri }, positionMs };
 	return { uris: [last.uri], offset: { uri: last.uri }, positionMs };
 }
 
-/**
- * Play pressed. If Spotify has nothing loaded (it was closed, or a new device), continue the
- * last song from where it stopped. If it loaded that same song back at the very start, start
- * it from where it stopped instead.
- */
+/** Play with nothing loaded, or with that same song loaded back at its very start. */
 setResumeFallback((state) => {
 	if (!useSettings.getState().resumeSongs) return null;
 	const last = useResume.getState().last;
@@ -151,10 +136,10 @@ setResumeFallback((state) => {
 	return null;
 });
 
-/** Watch playback: remember where songs stop, and resume them. Returns a stop function. */
+/** Returns a stop function. */
 export function watchPlayback(): () => void {
 	let lastSaved = 0;
-	/** A song chosen in Up next: shown at once, it starts when the skips through the queue reach it. */
+	/** A song chosen in Up next is shown at once, but starts when the skips reach it. */
 	let jumpedTo: string | null = null;
 	return usePlayer.subscribe((state, prevState) => {
 		const next = state.state;
@@ -165,13 +150,11 @@ export function watchPlayback(): () => void {
 		const prevUri = prev?.item?.uri ?? null;
 		const nextUri = next?.item?.uri ?? null;
 
-		// The song changed, or playback went away: remember where the old song stopped.
 		if (prev?.item && isSong(prevUri) && prevUri !== nextUri) {
 			r.remember(prevUri, stoppedAt(prev, next), prev.item.durationMs);
 		}
 
-		// Keep "last song" current: at most every few seconds, and not while it stays where it was
-		// (paused, maybe all day), as each change is written to storage and to the desktop copy.
+		// At most every few seconds, and not while paused: each change is written to storage.
 		if (next?.item && isSong(nextUri)) {
 			const now = Date.now();
 			const last = { uri: nextUri, contextUri: next.context?.uri ?? null, positionMs: liveProgress(next), durationMs: next.item.durationMs, name: next.item.name, at: now };
@@ -182,9 +165,8 @@ export function watchPlayback(): () => void {
 			}
 		}
 
-		// A song starting from the top that stopped partway last time: jump back there.
 		if (!enabled || !next?.item || !isSong(nextUri) || !next.isPlaying) return;
-		// A seek now would move the song Spotify still plays, one the skips pass over.
+		// A seek now would move a song the skips pass over.
 		if (jumpingThroughQueue()) {
 			if (nextUri !== prevUri) jumpedTo = nextUri;
 			return;
@@ -200,7 +182,7 @@ export function watchPlayback(): () => void {
 			description: "Where it stopped last time.",
 			action: {
 				label: "Start over",
-				// The toast outlives the song: by then it would start another one over.
+				// The toast can outlive the song.
 				run: () => {
 					if (usePlayer.getState().state?.item?.uri === nextUri) void usePlayer.getState().seek(0);
 				},
@@ -209,7 +191,6 @@ export function watchPlayback(): () => void {
 	});
 }
 
-/** Mounted once, in the app shell. */
 export function useResumePlayback(): void {
 	useEffect(() => watchPlayback(), []);
 }

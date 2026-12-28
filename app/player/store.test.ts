@@ -41,7 +41,7 @@ const toasts = () => useToasts.getState().toasts.map((t) => t.title);
 const offline = () => new SpotifyError("Can't reach Spotify.", 0, "network");
 const refused = () => new SpotifyError("Player command failed: Restriction violated", 403, "restricted");
 
-/** A promise settled from outside: an answer from Spotify that arrives when the test says. */
+/** An answer that arrives when the test says. */
 function later<T = void>() {
 	let resolve!: (value: T) => void;
 	let reject!: (err: unknown) => void;
@@ -86,12 +86,11 @@ describe("seeking", () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		await usePlayer.getState().seek(90_000);
 		expect(api.seek).toHaveBeenCalledWith(90_000);
-		// A poll answered before Spotify applied the seek still says 0:30.
+		// Answered before Spotify applied the seek.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_500));
 		await usePlayer.getState().refresh();
 		expect(progress()).toBeGreaterThanOrEqual(90_000);
 		expect(progress()).toBeLessThan(92_000);
-		// Once Spotify agrees, its numbers are used as they are.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(90_400));
 		await usePlayer.getState().refresh();
 		expect(progress()).toBe(90_400);
@@ -131,7 +130,6 @@ describe("opening the Spotify app", () => {
 		const opening = usePlayer.getState().openSpotifyApp();
 		await vi.advanceTimersByTimeAsync(1_500);
 		expect(api.getDevices).toHaveBeenCalledTimes(1);
-		// Signed out (or into another account) while Spotify was starting.
 		usePlayer.getState().resetAll();
 		vi.mocked(api.getDevices).mockResolvedValue([PC]);
 		await vi.advanceTimersByTimeAsync(12_000);
@@ -187,7 +185,6 @@ describe("a change Spotify refused", () => {
 		vi.mocked(api.pause).mockRejectedValueOnce(refused());
 		vi.mocked(api.getPlaybackState).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
 		await usePlayer.getState().togglePlay();
-		// What's on show is the press itself, which can't say the press wasn't needed.
 		expect(usePlayer.getState().state?.isPlaying).toBe(true);
 		expect(toasts()).toEqual(["Not available on this device"]);
 	});
@@ -235,7 +232,7 @@ describe("a session change while a command is out", () => {
 		const answer = later();
 		vi.mocked(api.setShuffle).mockReturnValueOnce(answer.promise);
 		const pressed = usePlayer.getState().toggleShuffle();
-		// Signed out: the auth store moves on at once; this store is reset a render later.
+		// This store is reset a render later.
 		useAuth.setState({ session: useAuth.getState().session + 1 });
 		usePlayer.setState({ state: snapshot(5_000, { shuffle: true }) });
 		answer.reject(new SpotifyError("Service unavailable", 503, "server"));
@@ -251,7 +248,7 @@ describe("a press on a view that is out of date", () => {
 		vi.useFakeTimers();
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
 		await usePlayer.getState().refresh();
-		// Paused on a phone; the window, in the tray, polls every 30 s.
+		// Paused on a phone while the window is in the tray.
 		await vi.advanceTimersByTimeAsync(15_000);
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000, { isPlaying: false }));
 		await usePlayer.getState().togglePlay();
@@ -271,7 +268,6 @@ describe("a press on a view that is out of date", () => {
 		}
 		expect(api.pause).not.toHaveBeenCalled();
 		expect(api.play).not.toHaveBeenCalled();
-		// Now that it shows what plays, the same button is a Pause.
 		await p.togglePlay();
 		expect(api.pause).toHaveBeenCalledTimes(1);
 	});
@@ -290,7 +286,7 @@ describe("a press on a view that is out of date", () => {
 		expect(api.play).not.toHaveBeenCalled();
 		look.resolve(snapshot(45_000));
 		await Promise.all(presses);
-		// One look for all three.
+		// One look for the three.
 		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
 		const order = [api.next, api.pause, api.play].map((command) => vi.mocked(command).mock.invocationCallOrder);
 		expect(order.flat()).toEqual(order.flat().toSorted((a, b) => a - b));
@@ -303,11 +299,10 @@ describe("a press on a view that is out of date", () => {
 		vi.mocked(api.setRepeat).mockReturnValueOnce(sent.promise);
 		const first = usePlayer.getState().cycleRepeat();
 		expect(usePlayer.getState().state?.repeat).toBe("track");
-		// Asked after the press went out, answered before Spotify carried it out: still repeating all.
+		// Answered before Spotify carried the press out: still repeating all.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_100, { device: { ...PC, isActive: true }, repeat: "context" }));
 		await usePlayer.getState().refresh();
 		expect(usePlayer.getState().state?.repeat).toBe("track");
-		// So the next press turns repeat off, as the button said it would.
 		const second = usePlayer.getState().cycleRepeat();
 		sent.resolve();
 		await Promise.all([first, second]);
@@ -329,7 +324,7 @@ describe("presses close together", () => {
 		for (const command of [api.pause, api.play, api.next, api.seek, api.setShuffle, api.setRepeat, api.setVolume, api.transferPlayback]) vi.mocked(command).mockReset().mockResolvedValue(undefined);
 	});
 
-	/** Commands in the order they went out; each waits for the test to answer it. */
+	/** Commands in the order they went out, each waiting for the test to answer it. */
 	function held() {
 		const sent: string[] = [];
 		const answers: (() => void)[] = [];
@@ -457,7 +452,6 @@ describe("presses close together", () => {
 		expect(sent).toEqual(["next"]);
 		await vi.advanceTimersByTimeAsync(1_500);
 		expect(sent).toEqual(["next", "pause"]);
-		// Neither is answered: what Spotify says is shown again all the same.
 		await vi.advanceTimersByTimeAsync(3_500);
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(37_000));
 		await p.poll();
@@ -500,7 +494,6 @@ describe("presses close together", () => {
 		await answer();
 		await Promise.all([there, back]);
 		expect(sent).toEqual(["device tv", "device pc"]);
-		// Not where the music is, after all.
 		vi.mocked(api.transferPlayback).mockRejectedValueOnce(offline());
 		await usePlayer.getState().transfer("tv");
 		expect(active()).toBe("pc");
@@ -552,7 +545,6 @@ describe("controls Spotify refuses", () => {
 		await usePlayer.getState().previous();
 		expect(api.previous).toHaveBeenCalledTimes(1);
 		expect(api.seek).not.toHaveBeenCalled();
-		// What Spotify says once it has gone back.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000, { disallows: { seek: true, previous: true } }));
 		await usePlayer.getState().refresh();
 		await usePlayer.getState().previous();
@@ -563,19 +555,18 @@ describe("controls Spotify refuses", () => {
 
 	it("goes back a song when pressed just after Next, before a look at the player shows the new one", async () => {
 		vi.useFakeTimers();
-		// The first song of a playlist, 30 s in: on show until Spotify is asked again.
+		// The first song of a playlist, 30 s in.
 		usePlayer.setState({ state: snapshot(30_000, { disallows: { previous: true } }) });
 		const skip = later();
 		vi.mocked(api.next).mockReturnValueOnce(skip.promise);
 		const next = usePlayer.getState().next();
-		// Even while the skip is still on its way.
+		// The skip is still on its way.
 		await usePlayer.getState().previous();
 		skip.resolve();
 		await next;
 		await usePlayer.getState().previous();
 		expect(api.previous).toHaveBeenCalledTimes(2);
 		expect(api.seek).not.toHaveBeenCalled();
-		// Once Spotify has shown the song, its own position counts again.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(30_000));
 		await usePlayer.getState().refresh();
 		await usePlayer.getState().previous();
@@ -600,7 +591,7 @@ describe("playing from the queue", () => {
 	const upcoming = [song(1), song(2), song(3), song(4)];
 	const playing = () => usePlayer.getState().state?.item?.uri;
 	const queued = () => queryClient.getQueryData<{ upcoming: Track[] }>(queueKey())?.upcoming.map((t) => t.name);
-	/** Skips that wait for the test to let each one through, as Spotify answers one at a time. */
+	/** Skips that wait for the test to let each one through. */
 	const heldSkips = (n: number) => {
 		const answers = Array.from({ length: n }, () => later());
 		for (const a of answers) vi.mocked(api.next).mockReturnValueOnce(a.promise);
@@ -608,7 +599,7 @@ describe("playing from the queue", () => {
 	};
 
 	beforeEach(() => {
-		// Answers queued by other tests' skips must not reach these.
+		// Without answers left over from other tests' skips.
 		vi.mocked(api.next).mockReset().mockResolvedValue(undefined);
 		usePlayer.setState({ state: snapshot(30_000, { context: { type: "playlist", uri: "spotify:playlist:p" } }) });
 		queryClient.setQueryData(queueKey(), { upcoming, currentUri: track.uri, full: false });
@@ -622,7 +613,7 @@ describe("playing from the queue", () => {
 		expect(queued()).toEqual(["Queued 4"]);
 		for (let i = 0; i < 3; i++) {
 			await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(i + 1));
-			// A poll answered between the skips, showing a song passed over, isn't shown.
+			// Showing a song passed over.
 			vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(0, { item: upcoming[i] }));
 			await usePlayer.getState().refresh();
 			expect(playing()).toBe(upcoming[2].uri);
@@ -631,7 +622,7 @@ describe("playing from the queue", () => {
 		await jump;
 		expect(api.next).toHaveBeenCalledTimes(3);
 		expect(api.play).not.toHaveBeenCalled();
-		// The playlist goes on after it: nothing replaced what Spotify plays.
+		// The playlist goes on after it.
 		expect(usePlayer.getState().state?.context?.uri).toBe("spotify:playlist:p");
 		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Playing Queued 3"));
 	});
@@ -640,7 +631,7 @@ describe("playing from the queue", () => {
 		const answer = later<{ upcoming: Track[] }>();
 		const asked = queryClient.fetchQuery({ queryKey: queueKey(), queryFn: () => answer.promise, staleTime: 0 });
 		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
-		// Asked before the skips: the songs passed over are still to come there.
+		// Asked before the skips.
 		answer.resolve({ upcoming });
 		await asked.catch(() => undefined);
 		expect(queued()).toEqual(["Queued 3", "Queued 4"]);
@@ -682,13 +673,13 @@ describe("playing from the queue", () => {
 		await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(1));
 		const album = usePlayer.getState().playContext("spotify:album:a");
 		await Promise.resolve();
-		// Sent now, the play could reach Spotify before the skip still out, which would pass its first song.
+		// It could reach Spotify before the skip still out, which would pass its first song.
 		expect(api.play).not.toHaveBeenCalled();
 		skips[0].resolve();
 		await Promise.all([jump, album]);
 		expect(api.next).toHaveBeenCalledTimes(1);
 		expect(api.play).toHaveBeenCalledWith(expect.objectContaining({ contextUri: "spotify:album:a" }));
-		// That list says what plays, not the song the skips were heading for.
+		// Of the list, not of the song the skips were heading for.
 		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Playing"));
 	});
 
@@ -697,7 +688,7 @@ describe("playing from the queue", () => {
 		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
 		await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(1));
 		const presses = [usePlayer.getState().next(), usePlayer.getState().previous(), usePlayer.getState().seek(60_000)];
-		// The seek shows at once; Spotify hears of it when it plays the song.
+		// Shown at once; Spotify hears of it when it plays the song.
 		expect(progress()).toBe(60_000);
 		skips[0].resolve();
 		await vi.waitFor(() => expect(api.next).toHaveBeenCalledTimes(2));
@@ -723,12 +714,12 @@ describe("playing from the queue", () => {
 		const skips = heldSkips(1);
 		const jump = usePlayer.getState().playFromQueue(upcoming[0], 0);
 		const seek = usePlayer.getState().seek(60_000);
-		// Spotify takes its time over the skip: longer than a seek is usually given to land.
+		// Longer than a seek is usually given to land.
 		await vi.advanceTimersByTimeAsync(5_000);
 		skips[0].resolve();
 		await Promise.all([jump, seek]);
 		expect(api.seek).toHaveBeenCalledWith(60_000);
-		// A look answered before Spotify moved there still has the song from its start.
+		// Answered before Spotify moved there.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(1_000, { item: upcoming[0] }));
 		await usePlayer.getState().refresh();
 		expect(progress()).toBeGreaterThanOrEqual(60_000);
@@ -761,7 +752,7 @@ describe("playing from the queue", () => {
 		vi.mocked(api.getDevices).mockResolvedValue([PC]);
 		await usePlayer.getState().playFromQueue(upcoming[2], 2);
 		expect(api.transferPlayback).toHaveBeenCalledWith("pc", false);
-		// One skip before the device was lost, two after: three in all, none repeated.
+		// One before the device was lost, and two after.
 		expect(api.next).toHaveBeenCalledTimes(4);
 		expect(vi.mocked(api.next).mock.calls.slice(2)).toEqual([["pc"], ["pc"]]);
 	});
@@ -819,13 +810,13 @@ describe("playing from the queue", () => {
 			await usePlayer.getState().next();
 			vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(500, { item: upcoming[0] }));
 			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming, currentUri: track.uri, full: false });
-			// Pressed on the list from before the skip, whose third row it is.
+			// The third row of the list from before the skip.
 			await usePlayer.getState().playFromQueue(upcoming[2], 2);
 			expect(api.next).toHaveBeenCalledTimes(1 + 2);
 		});
 
 		it("counts to the song's place now when Spotify's queue moved on while the press waited for a look at the player", async () => {
-			// Back from the tray, a song later: the row pressed is of the list from before.
+			// Back from the tray, a song later.
 			usePlayer.setState({ loaded: true });
 			shownFor(30_000);
 			const look = later<PlaybackState>();
@@ -842,7 +833,6 @@ describe("playing from the queue", () => {
 			await usePlayer.getState().refresh();
 			shownFor(0);
 			const [skip] = heldSkips(1);
-			// Spotify carries the skip out as it answers it.
 			vi.mocked(api.getQueue).mockImplementation(async () => (skipped ? { upcoming: upcoming.slice(1), currentUri: upcoming[0].uri, full: false } : { upcoming, currentUri: track.uri, full: false }));
 			let skipped = false;
 			const next = usePlayer.getState().next();
@@ -860,7 +850,7 @@ describe("playing from the queue", () => {
 			shownFor(0);
 			vi.mocked(api.previous).mockResolvedValue(undefined);
 			vi.mocked(api.getQueue).mockResolvedValue({ upcoming: [track, ...upcoming], currentUri: "spotify:track:before", full: false });
-			// Spotify doesn't say what plays now in time.
+			// What plays now isn't known in time.
 			vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
 			await usePlayer.getState().previous();
 			await usePlayer.getState().playFromQueue(upcoming[1], 1);
@@ -965,7 +955,6 @@ describe("playing from the queue", () => {
 			await vi.advanceTimersByTimeAsync(100);
 			expect(api.next).toHaveBeenCalledTimes(2);
 		};
-		// It was tapped, and plays.
 		await usePlayer.getState().addToQueue(song(9));
 		queryClient.setQueryData(queueKey(), { upcoming: [song(9), ...upcoming], currentUri: track.uri, full: false });
 		await usePlayer.getState().playFromQueue(song(9), 0);
@@ -975,7 +964,7 @@ describe("playing from the queue", () => {
 		queryClient.setQueryData(queueKey(), { upcoming: full, currentUri: track.uri, full: true });
 		await usePlayer.getState().addToQueue(song(20));
 		await tapSecond([song(20), ...full.slice(0, 19)]);
-		// The last song of a long album is past them all.
+		// The last song of a long album is past them.
 		await usePlayer.getState().addToQueue(Array.from({ length: 25 }, (_, i) => song(i + 1)), "The Album");
 		await tapSecond(full);
 	});
@@ -985,7 +974,7 @@ describe("playing from the queue", () => {
 		const looks = vi.spyOn(queryClient, "invalidateQueries");
 		for (const n of [5, 6, 7]) await usePlayer.getState().addToQueue(song(n));
 		await vi.advanceTimersByTimeAsync(10_000);
-		// Each asks at once; only the last goes on asking.
+		// Only the last goes on asking.
 		expect(looks).toHaveBeenCalledTimes(3 + 3);
 	});
 
@@ -1148,15 +1137,14 @@ describe("polling", () => {
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(64_900));
 		await usePlayer.getState().refresh();
 		await vi.advanceTimersByTimeAsync(5_000);
-		// Spotify reports 1:09.6 where the time on show says 1:09.9.
+		// Behind the 1:09.9 on show.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(69_600));
 		await usePlayer.getState().refresh();
 		const state = () => usePlayer.getState().state;
 		expect(shownProgress(state())).toBe(69_900);
 		expect(liveProgress(state())).toBe(69_600);
-		// Caught up: the song's own position again.
 		expect(shownProgress(state(), Date.now() + 500)).toBe(70_100);
-		// Moved back on another device: shown at once.
+		// Moved back on another device.
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(20_000));
 		await usePlayer.getState().refresh();
 		expect(shownProgress(state())).toBe(20_000);
@@ -1175,7 +1163,7 @@ describe("polling", () => {
 		expect(shown()).toBe(69_900);
 		await usePlayer.getState().cycleRepeat();
 		expect(shown()).toBe(69_900);
-		// Taken back too: Spotify refused the change of volume (and hasn't answered the look after it).
+		// Refused.
 		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
 		vi.mocked(api.setVolume).mockRejectedValueOnce(offline());
 		await usePlayer.getState().setVolume(20);
