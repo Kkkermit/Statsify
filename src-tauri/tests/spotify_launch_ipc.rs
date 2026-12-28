@@ -121,18 +121,28 @@ mod linux {
 
     use super::*;
 
-    /// Variables the AppImage's GTK hook sets for Statsify itself (linuxdeploy-plugin-gtk).
-    const APPIMAGE_VARIABLES: [(&str, &str); 5] = [
+    /// Some of the variables an AppImage's start script and GTK hook set for Statsify itself.
+    const APPIMAGE_VARIABLES: [(&str, &str); 9] = [
         ("APPIMAGE", "/home/me/Statsify.AppImage"),
         ("APPDIR", "/tmp/.mount_StatsiXXXX"),
-        (
-            "GTK_PATH",
-            "/tmp/.mount_StatsiXXXX/usr/lib/x86_64-linux-gnu/gtk-3.0",
-        ),
         ("GDK_BACKEND", "x11"),
+        ("GTK_PATH", "/tmp/.mount_StatsiXXXX//usr/lib/gtk-3.0"),
         (
-            "GIO_EXTRA_MODULES",
-            "/tmp/.mount_StatsiXXXX/usr/lib/x86_64-linux-gnu/gio/modules",
+            "GIO_MODULE_DIR",
+            "/tmp/.mount_StatsiXXXX//usr/lib/gio/modules",
+        ),
+        (
+            "LD_LIBRARY_PATH",
+            "/tmp/.mount_StatsiXXXX/usr/lib/:/tmp/.mount_StatsiXXXX/lib64/:",
+        ),
+        ("PYTHONHOME", "/tmp/.mount_StatsiXXXX/usr/"),
+        (
+            "GST_PLUGIN_SYSTEM_PATH",
+            "/tmp/.mount_StatsiXXXX/usr/lib/gstreamer:",
+        ),
+        (
+            "QT_PLUGIN_PATH",
+            "/tmp/.mount_StatsiXXXX/usr/lib/qt5/plugins/:",
         ),
     ];
 
@@ -191,7 +201,7 @@ mod linux {
              read -r _ _ _ _ group _ < /proc/$$/stat\n\
              {{ echo \"pid=$$\"; echo \"group=$group\"; for a in \"$@\"; do echo \"arg=$a\"; done\n\
                 echo \"stdin=$i\"; echo \"stdout=$o\"; echo \"stderr=$e\"\n\
-                for v in {variables}; do echo \"env:$v=$(printenv $v || echo '<unset>')\"; done\n\
+                for v in {variables} XDG_DATA_DIRS; do echo \"env:$v=$(printenv $v || echo '<unset>')\"; done\n\
              }} > \"$record.tmp\"\n\
              mv \"$record.tmp\" \"$record\"\n\
              sleep {seconds}\n"
@@ -331,11 +341,16 @@ mod linux {
         for (name, value) in APPIMAGE_VARIABLES {
             sandbox.set(name, value);
         }
+        sandbox.set(
+            "XDG_DATA_DIRS",
+            "/tmp/.mount_StatsiXXXX/usr/share:/usr/local/share:/usr/share",
+        );
         assert_eq!(sandbox.launch(), Ok(json!("path")));
         let started = sandbox.started();
         for (name, _) in APPIMAGE_VARIABLES {
             assert_eq!(started.env[name], "<unset>", "{name} reached Spotify");
         }
+        assert_eq!(started.env["XDG_DATA_DIRS"], "/usr/local/share:/usr/share");
     }
 
     #[test]
