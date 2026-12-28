@@ -1,7 +1,7 @@
 /**
- * An artist's songs, for their page. Spotify gives apps like this one no artist's top tracks, so
- * these are the ones you've liked, as this device has them, and what Spotify's search finds. Apart
- * from `queries.ts`, which loads at start-up.
+ * An artist's songs, for their page. Development Mode has no artist's top tracks, so these are the
+ * songs you've liked, as kept on this device, and what a search finds. Apart from `queries.ts`, which
+ * loads at start-up.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -16,8 +16,8 @@ import type { Track } from "./types";
 const isBy = (artistId: string | undefined) => (t: Track) => t.artists.some((a) => a.id === artistId);
 
 /**
- * Songs by an artist in Liked Songs as they are on this device: already loaded, or the copy kept
- * when they last were. Spotify isn't asked: it can only list them all. `ready` once that's known.
+ * An artist's songs in Liked Songs, already loaded or kept on this device. Never downloaded for this:
+ * Spotify can only list them all. `ready` once it's known what there is.
  */
 export function useLikedHere(artistId: string | undefined): { songs: Track[]; ready: boolean } {
 	const { scope, enabled } = useSession();
@@ -39,12 +39,12 @@ export function useLikedHere(artistId: string | undefined): { songs: Track[]; re
 	return { songs, ready: data !== undefined || (kept.isFetched && !kept.isFetching) };
 }
 
-/** Spotify refuses a search past 250 characters. */
+/** Leaves room in Spotify's 250 characters for the rest of the search. */
 const NAME_MAX = 200;
 
-/** Up to ten songs Spotify's search finds by the artist: the name finds others who share it, so theirs are left out. */
+/** Up to ten songs by the artist. A name also finds its namesakes, whose songs are left out. */
 async function searchSongs(artist: { id: string; name: string }, signal: AbortSignal): Promise<Track[]> {
-	// A search has no way to write a quote inside quotes: it would end the name there.
+	// A quote inside the quotes would end the name there.
 	const name = artist.name.replace(/["“”„]/g, " ").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
 	const data = await spotify<{ tracks?: { items?: unknown } }>("/search", { query: { q: `artist:"${name}"`, type: "track", limit: 10 }, signal });
 	const items: unknown = data?.tracks?.items;
@@ -52,7 +52,7 @@ async function searchSongs(artist: { id: string; name: string }, signal: AbortSi
 	return (Array.isArray(items) ? items : []).flatMap((raw) => {
 		const song = track(raw);
 		if (!song || !isBy(artist.id)(song)) return [];
-		// The same song from its single and from its album is one song here.
+		// A song from its single and from its album counts once.
 		const title = foldText(song.name);
 		if (seen.has(title)) return [];
 		seen.add(title);
@@ -60,7 +60,6 @@ async function searchSongs(artist: { id: string; name: string }, signal: AbortSi
 	});
 }
 
-/** Some of an artist's songs, asked for once `wanted`. */
 export function useArtistSongs(artist: { id: string; name: string } | undefined, wanted: boolean) {
 	const { scope, enabled } = useSession();
 	return useQuery({
