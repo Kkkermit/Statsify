@@ -57,6 +57,8 @@ export default defineConfig({
 	build: {
 		// The oldest browsers Tailwind 4 supports.
 		target: ["es2022", "chrome111", "safari16"],
+		// Inside the stylesheet, a small font file would hold up the first paint for characters few pages show.
+		assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
 		rolldownOptions: {
 			output: {
 				codeSplitting: {
