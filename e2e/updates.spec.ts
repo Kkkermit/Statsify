@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop, type FakeDesktopOptions } from "./fake-desktop";
-import { enterDemo, noSeriousA11y, settled, trackErrors } from "./helpers";
+import { accountDataZip, extendedHistoryZip } from "./fake-export";
+import { enterDemo, noSeriousA11y, settled, trackErrors, zipFile } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -169,6 +170,36 @@ test("saves that never finish hold an update up for a while, not for good", asyn
 	await expect(page.getByRole("heading", { name: "Installing Statsify 1.7.0" })).toBeVisible();
 	await page.clock.runFor(31_000);
 	await expect.poll(() => asked("update_install")).toBe(1);
+});
+
+test("an import under way isn't cut off, nor what's left to choose of an export forgotten unsaid", async ({ page }) => {
+	const { desktop, asked } = await open(page, "/import");
+	const files = page.locator('input[type="file"]');
+	await desktop.setFault("history_apply", { hang: true });
+	await files.setInputFiles(zipFile(extendedHistoryZip()));
+	await expect.poll(() => asked("history_apply")).toBe(1);
+	await firstCheck(page);
+	await link(page).click();
+	await page.getByRole("button", { name: "Update and restart" }).click();
+	await expect(page.getByRole("progressbar")).toBeVisible();
+	await desktop.endDownload();
+	await expect(page.getByRole("heading", { name: "Installing Statsify 1.7.0" })).toBeVisible();
+	await page.clock.runFor(31_000);
+	await expect(page.getByRole("alert").filter({ hasText: "Your export is still being imported." })).toBeVisible();
+	expect(await asked("update_install")).toBe(0);
+
+	await desktop.setFault("history_apply", null);
+	await page.goto("/import");
+	await files.setInputFiles(zipFile(accountDataZip()));
+	await expect(page.getByRole("button", { name: /^Keep / })).toBeVisible();
+	await firstCheck(page);
+	await link(page).click();
+	await page.getByRole("link", { name: "Choose now" }).click();
+	await page.getByRole("button", { name: /^Keep / }).click();
+	await expect(page.getByText(/^Kept /).first()).toBeVisible();
+	await link(page).click();
+	await expect(page.getByRole("button", { name: "Update and restart" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "Choose now" })).toHaveCount(0);
 });
 
 test("a version can be skipped, for good, until the next one", async ({ page }) => {
