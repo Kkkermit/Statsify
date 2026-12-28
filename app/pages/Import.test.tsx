@@ -140,7 +140,7 @@ it("shows an export without plays as what it is, with the files it couldn't read
 	const card = await offer("In your export");
 	expect(card).toHaveFocus();
 	expect(screen.queryByRole("heading", { name: "Import complete" })).toBeNull();
-	expect(card).toHaveTextContent("1 file couldn't be read:Playlist2.json: Damaged or incomplete file");
+	expect(card).toHaveTextContent("1 file couldn't be read in full:Playlist2.json: Damaged or incomplete file");
 	expect(card).toHaveTextContent("Left unopened: payments, messages and your address.");
 	await user.click(within(card).getByRole("button", { name: "Not now" }));
 	expect(screen.queryByRole("region", { name: "In your export" })).toBeNull();

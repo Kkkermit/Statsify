@@ -381,6 +381,89 @@ describe("other shapes", () => {
 		expect(hasContent({ list: [{ version: 3 }] })).toBe(true);
 	});
 
+	/** What is read of `json`, and what the reader says of it. */
+	const readAs = (file: PartFile, json: unknown, name = "x.json") => {
+		const reader = new PartsReader();
+		return [reader.read(file, name, json), reader.finish()] as const;
+	};
+
+	it.each<[string, PartFile, unknown]>([
+		[
+			"a recap a week, which isn't the month's",
+			"capsule",
+			{
+				stats: ["05", "12", "19"].map((day) => ({ date: `2024-08-${day}`, streamCount: 40, secondsPlayed: 9_000 })),
+			},
+		],
+		["recaps with none of their figures", "capsule", { stats: [{ date: "2024-08-01", listening: { total: 40 } }] }],
+		[
+			"playlists whose songs are written another way, which would all look empty",
+			"playlists",
+			{
+				playlists: [
+					{ name: "Mix", items: [{ song: { label: "A" }, addedDate: "2024-01-01" }] },
+					{ name: "Empty", items: [] },
+				],
+			},
+		],
+		["playlists without their songs", "playlists", { playlists: [{ name: "Mix", entries: [{ trackName: "A" }] }] }],
+		["songs without their names", "library", { tracks: [{ song: "A", by: "B" }], artists: [] }],
+		["an account without the day it was made", "user", { username: SECRET, since: "2014-03-12" }],
+		["ratings on another scale", "podcasts", [{ showName: "Harbour Stories", rating: 0.8 }]],
+	])("doesn't show %s", (_, file, json) => {
+		expect(readAs(file, json)).toEqual([false, {}]);
+	});
+
+	it("says when it could read only some of the library", () => {
+		const json = { tracks: [{ song: "A", by: "B" }], albums: [{ album: "Quiet Streets", artist: "B" }] };
+		const [read, { library }] = readAs("library", json);
+		expect(read).toBe("partly");
+		expect(library!.albums).toHaveLength(1);
+		expect(readAs("library", { ...json, tracks: [{ track: "A", artist: "B" }], shows: [] })[0]).toBe(true);
+	});
+
+	it.each<[string, PartFile, unknown]>([
+		["the answer", "prompts", [{ whatWasAsked: "Rainy day jazz", response: { text: "Here you go" } }]],
+		[
+			"the device and the language",
+			"voice",
+			[{ said: "play jazz", device: { value: "iPhone" }, locale: { value: "en-GB" } }],
+		],
+		["what is said of its results", "prompts", { items: [{ asked: "x", results: [{ text: "Smoky and slow" }] }] }],
+	])("doesn't take %s for what was asked", (_, file, json) => {
+		expect(readAs(file, json)).toEqual([false, {}]);
+	});
+
+	it("tells the user's words from the ones beside them", () => {
+		const [, { podcasts }] = readAs("podcasts", {
+			interactions: [
+				{ showName: "A", comment: "Lovely", replies: [{ author: "The host", text: "Thank you!" }] },
+				{
+					showName: "B",
+					question: { text: "Which one?" },
+					options: [{ text: "This" }, { text: "That" }],
+					answer: "That",
+				},
+				{ showName: "C", poll: { options: [{ text: "This" }, { text: "That" }] }, answer: { text: "This" } },
+				{ showName: "D", text: "Straight in the record" },
+			],
+		});
+		expect(podcasts!.comments.map((c) => [c.show, c.text])).toEqual([
+			["A", "Lovely"],
+			["B", "That"],
+			["C", "This"],
+			["D", "Straight in the record"],
+		]);
+		const [, { taste }] = readAs("taste", {
+			tasteProfile: {
+				description: "Slow mornings",
+				status: { value: "Active" },
+				artists: [{ name: "B", description: "A rock band" }],
+			},
+		});
+		expect(taste!.notes.map((n) => n.text)).toEqual(["Slow mornings"]);
+	});
+
 	it("tells a renamed file by its shape, only where nothing else has it", () => {
 		const files = accountDataFiles();
 		for (const [name, part] of [

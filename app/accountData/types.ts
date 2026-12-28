@@ -180,6 +180,6 @@ export interface FoundData {
 	parts: Partial<Parts>;
 	/** Private files in the export, left unopened. */
 	leftAlone: PrivateKind[];
-	/** Files that should have held a part but couldn't be read, with the reason. */
+	/** Files that should have held a part but couldn't be read, or only in part, with the reason. */
 	unread: { name: string; error: string }[];
 }

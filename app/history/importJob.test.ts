@@ -212,6 +212,14 @@ describe("what an import finds besides plays", () => {
 		expect(partsOnOffer(job().found)).toEqual(["library", "interests"]);
 	});
 
+	it("adds an earlier export's searches to a later one's, as keeping one after the other does", async () => {
+		const search = (year: number) => ({ at: Date.UTC(year, 5, 1), query: `in ${year}`, opened: [] });
+		await importParts({ library, searches: { searches: [search(2023)] } });
+		await importParts({ searches: { searches: [search(2024)] } });
+		expect(partsOnOffer(job().found)).toEqual(["library", "searches"]);
+		expect(job().found!.parts.searches!.searches.map((s) => s.query)).toEqual(["in 2024", "in 2023"]);
+	});
+
 	it("can be declined, and brought back while the toast shows", async () => {
 		await importParts({ library, searches });
 		tickParts(["searches"], false);

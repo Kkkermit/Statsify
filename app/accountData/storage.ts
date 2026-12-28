@@ -6,6 +6,7 @@
 import { openDB, type IDBPDatabase } from "idb";
 import { IS_DESKTOP } from "../lib/env";
 import { invokeDesktop } from "../lib/platform";
+import { storageError } from "../lib/storage";
 import type { AccountData } from "./types";
 
 const DB_NAME = "ss.account-data";
@@ -78,10 +79,7 @@ export async function updateAccountData(owner: string, change: Change): Promise<
 		await Promise.all([next ? tx.store.put(next) : tx.store.delete(owner), tx.done]);
 	} catch (err) {
 		// The browser takes nothing of a change it has no room for: what was kept before still is.
-		const full = err instanceof DOMException && /quota/i.test(`${err.name} ${err.message}`);
-		throw full
-			? new Error("Your browser has no room left to keep this. Free up some disk space, then try again.")
-			: err;
+		throw storageError(err);
 	}
 	tabs?.postMessage(owner);
 	return next;
