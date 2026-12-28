@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 /**
- * The app's version lives in six places that must agree: package.json and package-lock.json (twice;
- * the web build), src-tauri/tauri.conf.json (what installers and the About box show), and
- * src-tauri/Cargo.toml and Cargo.lock (the Rust crate).
+ * Sets or checks the app's version in the six places that hold it.
  *
  *   npm run version:set -- 1.2.0            set it everywhere
  *   npm run version:set -- --check 1.2.0    fail unless every place already says 1.2.0 (CI)
@@ -18,12 +16,10 @@ const CRATE = "spotify-stats";
 
 const read = (file) => readFileSync(join(root, file), "utf8");
 const write = (file, text) => writeFileSync(join(root, file), text);
-/** Keep each JSON file's own indentation (tabs here, two spaces in the lockfile). */
 const indentOf = (text) => /\n([ \t]+)"/.exec(text)?.[1] ?? "\t";
 const json = (file) => JSON.parse(read(file));
 const writeJson = (file, value, like) => write(file, `${JSON.stringify(value, null, indentOf(like))}\n`);
 
-/** The crate's own [package] version, not a dependency's. */
 const CARGO_TOML = /^(\[package\][^[]*?\nversion\s*=\s*")([^"]+)(")/m;
 const CARGO_LOCK = new RegExp(`(\\[\\[package\\]\\]\\nname = "${CRATE}"\\nversion = ")([^"]+)(")`);
 
