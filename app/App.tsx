@@ -87,8 +87,7 @@ const router = (
 					>
 						{/* The Overview, or on a page load's first address, the page Statsify opens on. */}
 						<Route index element={<StartRoute home={<Overview />} />} />
-						<Route path="top" element={<Navigate to="/top/tracks" replace />} />
-						<Route path="top/:kind" element={<Top />} />
+						<Route path="top/:kind?" element={<Top />} />
 						<Route path="recent" element={<Recent />} />
 						<Route path="streams" element={<StreamsPage />} />
 						<Route path="insights" element={<Insights />} />
