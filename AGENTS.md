@@ -523,7 +523,8 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
 - **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
   `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,
   then the rest of the playlist or album, 20 at most). The store asks for it again (`queueChanged`)
-  when a look at the player shows another song, list, shuffle or repeat, or the song starting over;
+  when a look at the player shows another song, list, shuffle or repeat, or the song starting over,
+  and once more 1.6 s after changing the list, shuffle or repeat itself, which can take that long;
   it's also asked for every 30 s while it shows and music plays (songs queued on another device),
   and never while the window is hidden. A look that fails leaves the list of the song playing on
   show; for another song it's an error with Try again. The API marks no song as queued by hand and
