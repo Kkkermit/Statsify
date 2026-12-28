@@ -1,7 +1,6 @@
 /**
- * Snippets: a 30-second preview of any track without touching the main player.
- * Uses the track's preview MP3 when Spotify provides one; most apps no longer get those
- * (deprecated Nov 2024), so the fallback is Spotify's official embed player.
+ * 30-second previews that leave the main player alone: the track's preview MP3 where Spotify gives
+ * one (deprecated in November 2024), otherwise its embed player.
  */
 import { create } from "zustand";
 import type { Track } from "../spotify/types";

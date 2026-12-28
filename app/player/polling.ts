@@ -3,10 +3,7 @@ import { create } from "zustand";
 import { useInterval, usePageVisible } from "../lib/hooks";
 import { liveProgress, usePlayer } from "./store";
 
-/**
- * Views that need a tighter playback position (lyrics) ask for faster polling while they are
- * on screen. A count, so overlapping views don't cancel each other.
- */
+/** How many views on screen need a tighter position (lyrics). */
 const useBoost = create<{ count: number }>(() => ({ count: 0 }));
 
 export function usePollingBoost(active: boolean): void {
@@ -17,15 +14,11 @@ export function usePollingBoost(active: boolean): void {
 	}, [active]);
 }
 
-export function usePollingBoosted(): boolean {
-	return useBoost((s) => s.count > 0);
-}
+const usePollingBoosted = () => useBoost((s) => s.count > 0);
 
 /**
- * Polls playback gently: 5 s while visible (3 s while lyrics are playing), 30 s in the background
- * or the tray, and once more right when the song should end, so the next one shows promptly.
- * Mounted once, in the app shell's BackgroundWork, which it re-renders only when playback starts
- * or stops: each poll's new snapshot is read outside React.
+ * Asks Spotify what plays, and once more when the song should end, so the next one shows promptly.
+ * Mounted once, in the app shell's BackgroundWork.
  */
 export function usePlaybackPolling(): void {
 	const visible = usePageVisible();
@@ -33,8 +26,7 @@ export function usePlaybackPolling(): void {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const started = useRef(false);
 	useEffect(() => {
-		// The first look as the app starts. On the way into the tray or back, a look now even with a
-		// routine one out: that one may have started before a press and be dropped (see refresh).
+		// Into the tray or back, even with a routine look out: that one may predate a press and be dropped.
 		if (started.current) void usePlayer.getState().refresh();
 		else void usePlayer.getState().poll();
 		started.current = true;

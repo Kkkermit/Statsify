@@ -1,28 +1,27 @@
 /**
- * What Statsify adds to Spotify's answers for the queue: they hold 20 songs at most, are a moment
- * behind a song that has just started or been added, don't tell the songs queued by hand from the
- * rest of the list, and can go round a short list again.
+ * What Statsify knows beyond Spotify's answers for the queue, which lag a moment behind, don't mark
+ * the songs queued by hand, and can go round a short list again.
  */
 import { getQueue } from "../spotify/endpoints";
 import { queryClient, queueKey } from "../spotify/queries";
 import type { Queue, Track } from "../spotify/types";
 
-/** Songs of the queue shown and playable: Spotify lists at most 20. */
+/** Spotify lists at most 20. */
 export const UP_NEXT_LENGTH = 20;
-/** An answer older than this may have moved on: a song ended, or one was queued on a phone. */
+/** After this long, a song may have ended or been queued on a phone. */
 const FRESH_MS = 1_000;
-/** The waits between looks at a queue that doesn't have the song just added yet. */
+/** The waits between looks for a song just added. */
 const LAG_WAITS = [0, 800, 1_600, 3_200];
 /** After this long, a queue without that song is taken as it is. */
 const ADDED_WITHIN_MS = 7_000;
 /** How long a tap waits for an answer to count its skips on. */
 const ANSWER_WAIT_MS = 1_500;
 
-/** The songs Statsify had Spotify play last, in order, when they weren't a playlist or album (Spotify knows the order of those). */
+/** The songs played last, in order, when they weren't a playlist or album. */
 let playedUris: string[] = [];
-/** The songs queued from here that haven't played yet, in order. */
+/** The songs queued from here that haven't played yet. */
 let queued: string[] = [];
-/** The song queued last, and how many of it the queue should hold by now. Null once that no longer matters. */
+/** The song queued last, and how many of it the queue should hold by now. */
 let added: { uri: string; times: number; at: number } | null = null;
 
 export const lastPlayedUris = (): readonly string[] => playedUris;
@@ -32,13 +31,12 @@ export function listPlayed(uris: string[]): void {
 	playedUris = uris;
 }
 
-/** A song has started: it, and those queued before it, are out of the queue. */
+/** Takes it, and those queued before it, out of the queue. */
 export function songStarted(uri: string): void {
 	queued = queued.slice(queued.indexOf(uri) + 1);
 	if (added?.uri === uri) added = null;
 }
 
-/** A jump went past this many songs. */
 export function songsPassed(count: number): void {
 	queued = queued.slice(count);
 	added = null;
@@ -50,42 +48,42 @@ export function resetQueue(): void {
 	added = null;
 }
 
-/** The queue on show, with when Spotify gave it. */
+/** With when Spotify gave it. */
 export const shownQueue = () => queryClient.getQueryState<Queue>(queueKey());
 
-/** Ask for the queue again: at once where it's on show, otherwise when it next is. */
+/** At once where the queue is on show, otherwise when it next is. */
 export const askAgain = () => queryClient.invalidateQueries({ queryKey: queueKey(), refetchType: document.visibilityState === "hidden" ? "none" : "active" });
 
-/** Change the queue on show at once, before Spotify is asked for it again. */
+/** Changes the queue on show before Spotify is asked again. */
 export function changeShown(currentUri: string, change: (upcoming: Track[]) => Track[]): void {
-	// An answer already on its way predates the change. Cancelling puts the cache back at once (not
-	// when the promise settles), so the change below holds.
+	// An answer on its way predates the change. Cancelling puts the cache back at once, not when the
+	// promise settles, so the change below holds.
 	void queryClient.cancelQueries({ queryKey: queueKey() });
 	queryClient.setQueryData<Queue>(queueKey(), (old) => old && { ...old, upcoming: change(old.upcoming), currentUri, currentLinkedFrom: undefined });
 }
 
-/** Spotify has taken a song for the queue: the `nth` (from 1) of those added together. */
+/** Spotify has taken a song: the `nth` (from 1) of those added together. */
 export function songAdded(uri: string, nth: number): void {
 	queued = [...queued, uri];
 	const shown = shownQueue()?.data;
-	// The songs added push as many out of a full answer, copies of this one among them.
+	// Songs added push as many out of a full answer, copies of this one among them.
 	const staying = shown?.upcoming.slice(0, shown.full ? -nth : undefined) ?? [];
 	// Past the end of what Spotify lists, it can't be waited for.
 	added = queued.length > UP_NEXT_LENGTH ? null : { uri, times: staying.filter((t) => t.uri === uri).length + 1, at: Date.now() };
 }
 
-/** Whether an answer is from before the last song was added, a moment ago. */
+/** Whether an answer predates the song added a moment ago. */
 const lacksAdded = ({ upcoming }: Queue) =>
 	added !== null && Date.now() - added.at < ADDED_WITHIN_MS && upcoming.filter((t) => t.uri === added?.uri).length < added.times;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Look at the queue on show until it has the song added last, or `ended` says to stop. */
+/** Asks for the queue on show until it has the song added last, or `ended` says to stop. */
 export async function untilAdded(ended: () => boolean): Promise<void> {
 	const mine = added;
 	for (const wait of LAG_WAITS) {
 		if (wait) await sleep(wait);
-		// Another song added since has a look of its own.
+		// Another song was added since, which has a look of its own.
 		if (ended() || added !== mine) return;
 		await askAgain();
 		const shown = shownQueue()?.data;
@@ -93,7 +91,7 @@ export async function untilAdded(ended: () => boolean): Promise<void> {
 	}
 }
 
-/** The queue as Spotify has it now, with one more look if a song just added isn't in it. Null if it doesn't say in time. */
+/** With one more look if a song just added isn't in it. Null if Spotify doesn't answer in time. */
 async function queueNow(): Promise<Queue | null> {
 	for (const wait of LAG_WAITS.slice(0, 2)) {
 		if (wait) await sleep(wait);
@@ -103,41 +101,40 @@ async function queueNow(): Promise<Queue | null> {
 	return null;
 }
 
-/** The links of the song playing: its own, and that of the one it stands in for (another copy, for the account's country). */
+/** The song's own link and that of the one it stands in for (another copy, for the account's country). */
 const linksOf = (song: Track | null | undefined) => [song?.uri, song?.linkedFromUri].filter((uri) => uri !== undefined);
 
-/** Whether an answer follows the song playing: Up next is after it. */
+/** Whether an answer is for the song playing. */
 export const follows = (queue: Queue, playing: Track | null | undefined) =>
 	queue.currentUri === null || [queue.currentUri, queue.currentLinkedFrom].some((uri) => uri && linksOf(playing).includes(uri));
 
-/** The place of the song playing in an answer from before it started; -1 if it isn't there. */
+/** The place of the song playing in an answer from before it started, or -1. */
 export const placeOf = (queue: Queue, playing: Track | null | undefined) => queue.upcoming.findIndex((t) => linksOf(playing).includes(t.uri));
 
-/** The place of a song nearest to where it was shown; -1 if it's gone. */
+/** The place of a song nearest to where it was shown, or -1. */
 export function nearest(upcoming: Track[], uri: string, position: number): number {
 	const places = upcoming.flatMap((t, i) => (t.uri === uri ? [i] : []));
 	return places.sort((a, b) => Math.abs(a - position) - Math.abs(b - position))[0] ?? -1;
 }
 
-/** An answer behind the song playing has it this near the front. Further on, it's a repeating list coming round again. */
+/** An answer that is behind has the song playing this near the front. Further on, the list has come round again. */
 const BEHIND_BY = 3;
 
 interface From {
 	/** The song on show when `track` was chosen. */
 	playing: Track | null;
-	/** Whether that song has run its time, or been skipped from: what Spotify names now isn't behind it. */
+	/** It has run its time, or been skipped from: an answer that names another song isn't behind. */
 	left: boolean;
-	/** The queue on show now. */
 	shown: ReturnType<typeof shownQueue>;
 }
 
 /**
- * How many skips play `track`, shown at `position` after the song playing: the Web API has no
- * "skip to". 0 when it plays by now, null when it has left the queue.
+ * How many skips play `track`, shown at `position` after the song playing (the Web API has no "skip
+ * to"): 0 when it plays by now, null when it has left the queue.
  */
 export async function skipsTo(track: Track, position: number, { playing, left, shown }: From): Promise<number | null> {
 	if (shown?.data && Date.now() - shown.dataUpdatedAt < FRESH_MS && follows(shown.data, playing) && !lacksAdded(shown.data)) {
-		// It may have come after the press, which waited for a look at the player.
+		// Not found, it may have come after the press, which waited for a look at the player.
 		const place = nearest(shown.data.upcoming, track.uri, position);
 		if (place >= 0) return place + 1;
 	}
@@ -146,7 +143,7 @@ export async function skipsTo(track: Track, position: number, { playing, left, s
 	const place = placeOf(now, playing);
 	const behind = !left && !follows(now, playing) && place >= 0 && place < BEHIND_BY;
 	const plays = !behind && now.currentUri === track.uri;
-	// It has started by itself since; unless it played already, and this is another copy of it.
+	// It has started by itself since, unless it played already and this is another copy of it.
 	if (plays && playing?.uri !== track.uri) return 0;
 	const found = nearest(behind ? now.upcoming.slice(place + 1) : now.upcoming, track.uri, position);
 	if (found >= 0) return found + 1;
@@ -154,20 +151,18 @@ export async function skipsTo(track: Track, position: number, { playing, left, s
 }
 
 interface Playing {
-	/** The song the answer follows. */
 	current: string;
-	/** The list playing, as links in its own order; empty when that isn't known (shuffled, or never opened here). */
+	/** The list playing, as links in its own order; empty when that isn't known (shuffled, say). */
 	order: readonly string[];
 	/** Songs queued from Statsify that haven't played yet, the next one first. */
 	queued: readonly string[];
-	/** Whether the answer is as long as Spotify's get. A shorter one is everything there is. */
+	/** Whether the answer is as long as Spotify's get: a shorter one is all there is. */
 	full: boolean;
 }
 
 /**
- * With repeat off, Spotify can fill its answer for a short queue by going round the list again
- * (reported on its developer forum), with songs it never gets to: Up next ends where that starts.
- * Only where all that follows is the list again, and never before a song queued by hand.
+ * With repeat off, Spotify can fill a short answer by going round the list again (reported on its
+ * developer forum): Up next ends where that starts, and never before a song queued by hand.
  */
 export function endWithList<T extends { uri: string }>(upcoming: T[], { current, order, queued, full }: Playing): T[] {
 	if (!full || !order.length) return upcoming;
@@ -181,7 +176,7 @@ export function endWithList<T extends { uri: string }>(upcoming: T[], { current,
 	return end < 0 ? upcoming : upcoming.slice(0, end);
 }
 
-/** Whether an answer goes round one short list, over and over: the song playing comes back, and the same songs after it. */
+/** Whether an answer goes round one short list: the song playing comes back, and the same songs after it. */
 export function goesRound({ upcoming, currentUri }: Queue): boolean {
 	const length = upcoming.findIndex((t) => t.uri === currentUri) + 1;
 	return length > 0 && upcoming.length > length && upcoming.every((t, i) => i < length || t.uri === upcoming[i - length].uri);
