@@ -392,6 +392,10 @@ Streams (`playsLink`), and a tile or record to what it names (`lead`, `ui/Lead.t
 presses its words, and a chevron tells it from one that only shows a figure). The sheet leads back to
 the music: play, queue, the pages and the days.
 
+**The search finds the app itself too** (`components/search/places.ts`, loaded with the Search page):
+pages, lists with an address of their own and settings, by name or by other words for them, and the
+folders beside your playlists. A link to a setting puts focus on its name (`useLinkedSetting`).
+
 **Charts** (`components/charts/`): `ChartFrame` is the card with the "Table" twin; `AreaChart`,
 `ColumnChart`, `BarList`, `SplitBar`, `Meter` and the heatmaps (`Heatmaps.tsx`) draw in the theme's
 chart and heat tokens. The area and column charts take focus and follow the arrow keys, and say
@@ -1376,7 +1380,8 @@ modules that need context are welcome.
     writes nothing back, and what is written once there's something to save holds only what was
     checked.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
-    Back, and names, dates, genres and figures leading to their own page or stats.
+    Back, names, dates, genres and figures leading to their own page or stats, and the search
+    finding pages, settings and folders.
   - `ux.spec.ts`: what people notice in use: choices and new pins kept in view, whole values
     rather than clipped ones, loading states that don't claim "nothing", the import nudge while
     only synced plays exist, and the import summary's wording.
@@ -1569,7 +1574,9 @@ modules that need context are welcome.
 2. Add the control to its group in `pages/Settings.tsx` (or `components/settings/` for the Account
    and Data groups, the theme and the accent pickers), using `SettingRow` from
    `components/settings/SettingsLayout.tsx` and `Switch`, `Segmented`, `Slider` or `Select` from
-   `components/ui/Controls.tsx`, with a label and a short description.
+   `components/ui/Controls.tsx`, with a label and a short description. Add the label to
+   `components/settings/settingsIndex.ts`, with other words people would look for it by: the search
+   finds it there, and links to it (`/settings#interface-size`).
 3. Read it with `useSettings((s) => s.field)`. Appearance settings are applied in
    `settings/apply.ts` (data attribute or CSS variable on `<html>`); if they must apply before first
    paint, extend `index.html`'s inline script and its allow-lists too.
