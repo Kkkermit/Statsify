@@ -1,7 +1,7 @@
 /**
  * Updating from each earlier release, and switching to an older one and back, as a person sees it:
  * the storage each release left (written the way it wrote it, read from the tags; see
- * app/lib/releases.testdata.ts for the full account) opens signed in, with the settings, folders
+ * app/lib/olderVersions.testdata.ts for the full account) opens signed in, with the settings, folders
  * and pins, on the web and on the desktop, whose saved copy (`keptState.ts`) then holds it all.
  */
 import { expect, test, type Page } from "@playwright/test";

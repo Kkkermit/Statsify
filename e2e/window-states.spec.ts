@@ -154,7 +154,7 @@ for (const { label, colours, ambient } of COLOURS) {
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 		if (ambient) await expect(page.getByTestId("album-backdrop")).toHaveAttribute("data-tint", "album");
 		if (colours) await coloursApplied(page);
-		// Colours from the album: what they settle on after the start (SETTLE_MS in settings/apply.ts).
+		// Colours from the album: what they settle on after the start (SETTLE_MS in settings/applyColors.ts).
 		if (colours) await page.waitForTimeout(1_600);
 
 		// Keys and plain clicks only: the pointer never moves, so nothing is hovered and the

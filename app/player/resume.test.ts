@@ -2,9 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useToasts } from "../lib/notify";
 import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
+import * as api from "../spotify/endpoints";
 import type { PlaybackState, Track } from "../spotify/types";
 import { resumeRequest, stoppedAt, useResume, watchPlayback } from "./resume";
 import { usePlayer } from "./store";
+
+vi.mock("../spotify/endpoints", async (original) => ({
+	...(await original<typeof api>()),
+	play: vi.fn(async () => {}),
+	getPlaybackState: vi.fn(async () => null),
+}));
 
 const MIN = 60_000;
 
@@ -35,9 +42,7 @@ describe("where a song stopped", () => {
 		const prev = state(track("a"), 60_000, 1_000_000);
 		// The next song had played 5 s when seen at t = 1,030,000, so it began at 1,025,000.
 		expect(stoppedAt(prev, state(track("b"), 5_000, 1_030_000))).toBe(85_000);
-		// Paused: exactly where it was.
 		expect(stoppedAt(state(track("a"), 60_000, 1_000_000, false), null)).toBe(60_000);
-		// Never past the end.
 		expect(stoppedAt(prev, state(track("b"), 0, 9_000_000, false))).toBe(4 * MIN);
 	});
 
@@ -45,7 +50,7 @@ describe("where a song stopped", () => {
 		const last = { uri: "spotify:track:a", contextUri: "spotify:album:x", positionMs: 90_000, durationMs: 4 * MIN, name: "A", at: 0 };
 		expect(resumeRequest(last)).toEqual({ contextUri: "spotify:album:x", offset: { uri: "spotify:track:a" }, positionMs: 90_000 });
 		expect(resumeRequest({ ...last, contextUri: "spotify:artist:y" })).toEqual({ uris: ["spotify:track:a"], offset: { uri: "spotify:track:a" }, positionMs: 90_000 });
-		// Almost finished: start it again rather than play the last few seconds.
+		// Almost finished: from its start.
 		expect(resumeRequest({ ...last, positionMs: 4 * MIN - 5_000 }).positionMs).toBe(0);
 	});
 });
@@ -125,7 +130,7 @@ describe("resuming", () => {
 		usePlayer.setState({ state: state(track("a"), 60_000, now) });
 		const saves = vi.fn();
 		const unsubscribe = useResume.subscribe(saves);
-		/** What Spotify answers `s` seconds from the start. */
+		/** Spotify's answer `s` seconds from the start. */
 		const poll = (s: number, progressMs: number, isPlaying: boolean) => {
 			vi.setSystemTime(now + s * 1_000);
 			usePlayer.setState({ state: state(track("a"), progressMs, now + s * 1_000, isPlaying) });
@@ -149,6 +154,26 @@ describe("resuming", () => {
 	});
 });
 
+describe("Play after Spotify was closed", () => {
+	beforeEach(() => {
+		vi.mocked(api.play).mockClear();
+		useSettings.setState({ resumeSongs: true });
+		usePlayer.setState({ state: null });
+		useResume.getState().setLast({ uri: "spotify:track:abc", contextUri: "spotify:playlist:pl", positionMs: 83_000, durationMs: 200_000, name: "Abc", at: Date.now() });
+	});
+
+	it("continues the last song in its playlist from where it stopped", async () => {
+		await usePlayer.getState().togglePlay();
+		expect(api.play).toHaveBeenCalledWith({ deviceId: undefined, contextUri: "spotify:playlist:pl", offset: { uri: "spotify:track:abc" }, positionMs: 83_000 });
+	});
+
+	it("just resumes Spotify when that's turned off", async () => {
+		useSettings.setState({ resumeSongs: false });
+		await usePlayer.getState().togglePlay();
+		expect(api.play).toHaveBeenCalledWith({ deviceId: undefined });
+	});
+});
+
 describe("across sessions", () => {
 	const remembered = () => {
 		useResume.getState().remember("spotify:track:a", 100_000, 4 * MIN);
@@ -164,7 +189,7 @@ describe("across sessions", () => {
 		forgotten();
 	});
 
-	it("never carries the demo's made-up songs into a real account", () => {
+	it("never carries the demo's fictional songs into a real account", () => {
 		useAuth.setState({ status: "demo" });
 		remembered();
 		useAuth.setState({ status: "signing-in" });

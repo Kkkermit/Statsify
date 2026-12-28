@@ -1,11 +1,8 @@
 /**
- * Lyrics for demo mode. The demo's songs are made up, so are their lyrics: original lines,
- * arranged into verses and choruses and timed to each track's length. Nothing is fetched.
- *
- * Every lyrics state appears somewhere in the demo: word-synced (including the song the demo
- * starts on), line-synced, plain-only, instrumental and missing. Loaded only in demo mode.
+ * Lyrics for demo mode: original lines, arranged into verses and choruses and timed to each track's
+ * length. Every lyrics state appears somewhere.
  */
-import { demoCatalog } from "../spotify/demo/data";
+import { demoCatalog, mulberry32 } from "../spotify/demo/data";
 import type { Track } from "../spotify/types";
 import type { LyricsRecord } from "./types";
 
@@ -46,26 +43,16 @@ function hash(s: string): number {
 	return h >>> 0;
 }
 
-function rng(seed: number): () => number {
-	let a = seed || 1;
-	return () => {
-		a = (a + 0x6d2b79f5) | 0;
-		let t = Math.imul(a ^ (a >>> 15), 1 | a);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-
 const stamp = (ms: number, angle = false) => {
 	const t = Math.max(0, Math.round(ms / 10));
 	const s = `${String(Math.floor(t / 6000)).padStart(2, "0")}:${String(Math.floor(t / 100) % 60).padStart(2, "0")}.${String(t % 100).padStart(2, "0")}`;
 	return angle ? `<${s}>` : `[${s}]`;
 };
 
-export type DemoLyricsKind = "word" | "line" | "plain" | "instrumental" | "missing";
+type DemoLyricsKind = "word" | "line" | "plain" | "instrumental" | "missing";
 
 export function demoLyricsKind(track: Pick<Track, "id" | "name">): DemoLyricsKind {
-	// The demo starts on this song, so it shows lyrics at their best.
+	// The demo opens on this song.
 	if (track.id && track.id === demoCatalog().top.short_term.tracks[0]) return "word";
 	const n = hash(track.id || track.name) % 12;
 	return n === 0 ? "instrumental" : n === 1 ? "missing" : n === 2 ? "plain" : n % 2 ? "word" : "line";
@@ -77,7 +64,7 @@ export function demoLyrics(track: Pick<Track, "id" | "name" | "durationMs">): Ly
 	if (kind === "missing") return null;
 	if (kind === "instrumental") return { ...base, instrumental: true };
 
-	const rand = rng(hash(track.id || track.name));
+	const rand = mulberry32(hash(track.id || track.name));
 	const pickVerse = () => VERSES[Math.floor(rand() * VERSES.length)];
 	const chorus = CHORUSES[Math.floor(rand() * CHORUSES.length)];
 	const verse = (n: number) => Array.from({ length: n }, pickVerse);

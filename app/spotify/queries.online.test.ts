@@ -7,7 +7,6 @@ afterEach(() => {
 	vi.resetModules();
 });
 
-/** The query layer as a fresh start with the network as `online` says. */
 async function startWith(online: boolean) {
 	Object.defineProperty(Navigator.prototype, "onLine", { get: () => online, configurable: true });
 	vi.resetModules();

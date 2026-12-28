@@ -1,29 +1,29 @@
 export const LIMITS = {
-	/** Longest lyrics text we will parse (real songs are a few KB). */
+	/** Real songs are a few KB. */
 	chars: 200_000,
-	/** Longest Lyricsfile: YAML with a timestamp per word runs far longer than the lyrics. */
+	/** YAML with a time for each word runs far longer than the lyrics. */
 	lyricsfileChars: 500_000,
 	lines: 2_000,
 	wordsPerLine: 120,
 } as const;
 
-/** Lyrics as fetched (and cached), before they are laid out against a track's duration. */
+/** Lyrics as fetched and cached. */
 export interface LyricsRecord {
-	/** LRCLIB record id, or null for demo lyrics. */
+	/** Null for the demo's lyrics. */
 	id: number | null;
 	instrumental: boolean;
 	plainLyrics: string | null;
 	/** LRC text: one `[mm:ss.xx]` timestamp per line. */
 	syncedLyrics: string | null;
-	/** LRCLIB "Lyricsfile" YAML, kept only when it carries word-level timing. */
+	/** LRCLIB's "Lyricsfile" (YAML), kept only when it times the words. */
 	lyricsfile: string | null;
 	source: "lrclib" | "demo";
 }
 
-/** One sung word (or syllable). Times are in ms from the start of the track. */
+/** A word or syllable. Times are in milliseconds from the start of the track. */
 export interface TimedWord {
 	text: string;
-	/** Whitespace follows this word (false inside a word split into syllables, or in CJK text). */
+	/** Whether a space follows: not inside a word split into syllables, nor in CJK text. */
 	space: boolean;
 	start: number;
 	end: number;
@@ -32,15 +32,15 @@ export interface TimedWord {
 export interface TimedLine {
 	kind: "line";
 	start: number;
-	/** When the last word finishes. The line stays current until the next item starts. */
+	/** When its last word ends. The line stays current until the next item starts. */
 	end: number;
 	text: string;
-	/** A second line sharing this timestamp, usually a translation. */
+	/** Another line with the same time, usually a translation. */
 	sub: string | null;
 	words: TimedWord[];
 }
 
-/** An instrumental stretch long enough to show a "• • •" placeholder. */
+/** An instrumental stretch, shown as "• • •". */
 interface TimedGap {
 	kind: "gap";
 	start: number;
@@ -55,7 +55,7 @@ export type Lyrics =
 	| { kind: "instrumental"; source: LyricsRecord["source"] }
 	| { kind: "missing" };
 
-/** Lyrics lines as parsed, before layout. */
+/** As parsed, before layout. */
 export interface RawWord {
 	text: string;
 	space: boolean;
@@ -65,8 +65,8 @@ export interface RawWord {
 export interface RawLine {
 	time: number;
 	text: string;
-	/** Real word timing, when the source has it. */
+	/** Null when the source times the line only. */
 	words: RawWord[] | null;
-	/** When the line ends, when the source says so. */
+	/** Null when the source doesn't say. */
 	end: number | null;
 }

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
+import { asRecord } from "../lib/validate";
 
 const PLAYLIST_SORTS = ["position", "title", "artist", "album", "added", "duration"] as const;
 export type PlaylistSort = (typeof PLAYLIST_SORTS)[number];
@@ -10,7 +11,7 @@ interface Prefs {
 	desc: boolean;
 }
 
-/** How many playlists' choices are kept (oldest forgotten first). */
+/** Playlists whose choice is kept; the oldest is forgotten first. */
 const MAX = 300;
 
 interface Store {
@@ -18,7 +19,7 @@ interface Store {
 	set: (id: string, prefs: Prefs) => void;
 }
 
-/** The sort order picked for each playlist, remembered across visits and restarts. */
+/** The sort order picked for each playlist. */
 const usePlaylistPrefs = create<Store>()(
 	persist(
 		(set) => ({
@@ -37,15 +38,13 @@ const usePlaylistPrefs = create<Store>()(
 			migrate: anyVersion,
 			storage: createJSONStorage(() => appStorage),
 			partialize: (s) => ({ byId: s.byId }),
-			// Storage can hold anything: keep only well-formed entries.
 			merge: (persisted, current) => {
-				const raw = (persisted as { byId?: unknown } | undefined)?.byId;
 				const byId: Store["byId"] = {};
-				if (raw && typeof raw === "object") {
-					for (const [id, v] of Object.entries(raw as Record<string, Partial<Prefs & { at: number }>>)) {
-						// Assigned, "__proto__" would replace the object's prototype rather than add a playlist.
-						if (id !== "__proto__" && v && PLAYLIST_SORTS.includes(v.sort as PlaylistSort) && typeof v.desc === "boolean") byId[id] = { sort: v.sort as PlaylistSort, desc: v.desc, at: Number(v.at) || 0 };
-					}
+				for (const [id, raw] of Object.entries(asRecord(asRecord(persisted)?.byId) ?? {})) {
+					const { sort, desc, at } = asRecord(raw) ?? {};
+					// Assigned, "__proto__" would replace the object's prototype rather than add a playlist.
+					if (id === "__proto__" || !PLAYLIST_SORTS.includes(sort as PlaylistSort) || typeof desc !== "boolean") continue;
+					byId[id] = { sort: sort as PlaylistSort, desc, at: Number(at) || 0 };
 				}
 				return { ...current, byId };
 			},

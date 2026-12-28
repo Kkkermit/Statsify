@@ -1,25 +1,26 @@
 import { AuthError } from "../spotify/auth";
 import { QUOTA_EXCEEDED, SpotifyError } from "../spotify/client";
 import { pluralize } from "./format";
+import { CODE_UNAVAILABLE } from "./onDemand";
 
 const OFFLINE = { title: "You're offline", detail: "Can't reach Spotify. Check your connection and try again." };
 const EXPIRED = { title: "Session expired", detail: "Please sign in again." };
 
-/** Code that loads when it's needed couldn't be fetched: no connection, or a newer version has replaced its file. */
+/** Code loaded on demand couldn't be fetched: no connection, or a newer version replaced its file. */
 export function isChunkError(error: unknown): boolean {
 	const message = error instanceof Error ? error.message : String(error ?? "");
-	return /dynamically imported module|Importing a module script failed|Loading chunk|error loading dynamically/i.test(message);
+	return /dynamically imported module|Importing a module script failed/i.test(message);
 }
 
-/** "about 5 minutes", "about 2 hours": a wait Spotify asked for, in words. */
+/** A wait Spotify asked for: "about 5 minutes", "about 2 hours". */
 function aboutHowLong(seconds: number): string {
 	const minutes = Math.max(1, Math.round(seconds / 60));
 	return `about ${minutes < 90 ? pluralize(minutes, "minute") : pluralize(Math.round(minutes / 60), "hour")}`;
 }
 
 /**
- * Friendly title + explanation for any error the UI shows. Spotify's own wording, written for
- * developers, stays in the developer log, which every error state and error toast links to.
+ * Any error as the UI shows it. Spotify's own wording, written for developers, stays in the
+ * developer log.
  */
 export function errorMessage(error: unknown): { title: string; detail: string } {
 	if (error instanceof SpotifyError) {
@@ -42,7 +43,7 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 							: "Too many requests in a short time. Wait a moment, then retry.",
 				};
 			case "forbidden":
-				// Development Mode refuses every request from an account the app's owner hasn't added.
+				// Development Mode refuses an account the app's owner hasn't added.
 				if (/not (be )?registered/i.test(error.message)) {
 					return {
 						title: "Your account isn't on this app's user list",
@@ -76,7 +77,7 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 	if (isChunkError(error)) {
 		return {
 			title: "This couldn't load",
-			detail: "Part of the app couldn't be downloaded. Check your connection, then try again. If the app was just updated, reload it.",
+			detail: CODE_UNAVAILABLE,
 		};
 	}
 	return { title: "Something went wrong", detail: error instanceof Error ? error.message : String(error) };

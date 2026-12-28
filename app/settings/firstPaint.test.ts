@@ -3,8 +3,7 @@ import html from "../../index.html?raw";
 
 /**
  * index.html's inline script, which puts the saved theme and colours on <html> before the first
- * paint. It reads localStorage, which anything can have written to: only the exact variable names
- * it knows, and only plain colours, may reach the page.
+ * paint. Anything can have written to the localStorage it reads.
  */
 const opens = html.indexOf("<script>");
 const script = opens < 0 ? "" : html.slice(opens + "<script>".length, html.indexOf("</script>", opens));
@@ -99,7 +98,7 @@ describe("the first paint", () => {
 					"--surface-4": "#123456",
 					"--bg2": "#123456",
 					"--tip-fg": "#123456",
-					// The tint never sets it (tint.ts): from the cache, nothing would take it away again.
+					// The tint never sets it, so it would stay for good.
 					"--tip-key": "#123456",
 					"--glass-blur": "#123456",
 					"--accent-soft": ["#123456"],
@@ -112,10 +111,10 @@ describe("the first paint", () => {
 				},
 			}),
 		});
-		// See-through comes from the settings alone (transparencyVars: 40 % → 0.6 and 0.78).
+		// From the settings alone: 40 % see-through.
 		expect(s.getPropertyValue("--bg-alpha")).toBe("0.6");
 		expect(s.getPropertyValue("--surface-alpha")).toBe("0.78");
-		// Only the two well-formed colours under known names got through.
+		// The two well-formed colours under known names.
 		expect(s.getPropertyValue("--chart-1")).toBe("rgb(10 20 30 / 0.5)");
 		expect(s.getPropertyValue("--surface-2")).toBe("#0a0b0c");
 		expect(s.cssText).not.toMatch(/url|display|evil|#123456|var\(|#ABCDEF|red/i);

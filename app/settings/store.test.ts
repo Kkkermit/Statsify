@@ -15,9 +15,15 @@ describe("settings", () => {
 		expect(DEFAULT_SETTINGS.albumBackground).toBe("fullscreen");
 	});
 
-	it("rejects unknown values for the new settings", () => {
+	it("replaces values it doesn't know or that are out of range", () => {
 		expect(sanitizeSettings({ albumBackground: "disco", lyricsOffsetMs: 99_999 })).toMatchObject({ albumBackground: "fullscreen", lyricsOffsetMs: 3_000 });
 		expect(sanitizeSettings({ albumBackground: "always" }).albumBackground).toBe("always");
+	});
+
+	it("keeps a valid accent and colour, and folds Mint into Teal", () => {
+		expect(sanitizeSettings({ accent: "mint" }).accent).toBe("emerald");
+		expect(sanitizeSettings({ accent: "custom", accentColor: "#F0A" })).toMatchObject({ accent: "custom", accentColor: "#ff00aa" });
+		expect(sanitizeSettings({ accent: "plaid", accentColor: "url(javascript:alert(1))" })).toMatchObject({ accent: "lime", accentColor: "#7ed957" });
 	});
 
 	it("keeps single-key shortcuts on unless turned off", () => {

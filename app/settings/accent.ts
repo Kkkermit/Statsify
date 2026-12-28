@@ -1,11 +1,10 @@
 /**
- * Accent colours: the presets, and turning any colour (a preset or one the user picks) into every
- * accent-coloured token the app uses: buttons and their text, accent text, glows, charts and
- * heatmaps. Lightness is adjusted (in OKLCH, so the hue stays put) until each token meets its
- * WCAG contrast target on the theme's own surfaces, so any colour stays readable on any theme.
+ * Accent colours: the presets, and turning any colour into every accent-coloured token (buttons
+ * and their text, accent text, glows, charts, heatmaps). Lightness is adjusted in OKLCH, which
+ * keeps the hue, until each token meets its WCAG contrast target on the theme's surfaces.
  */
 
-export type AccentPreset = "lime" | "emerald" | "blue" | "purple" | "pink" | "red" | "orange" | "yellow" | "white";
+type AccentPreset = "lime" | "emerald" | "blue" | "purple" | "pink" | "red" | "orange" | "yellow" | "white";
 export type AccentId = AccentPreset | "custom";
 
 export const ACCENT_PRESETS: { id: AccentPreset; label: string; color: string }[] = [
@@ -23,7 +22,7 @@ export const ACCENT_PRESETS: { id: AccentPreset; label: string; color: string }[
 export const ACCENT_IDS: readonly AccentId[] = [...ACCENT_PRESETS.map((p) => p.id), "custom"];
 export const DEFAULT_ACCENT_COLOR = "#7ed957";
 
-/** "#abc" or "#aabbcc" (any case) → "#aabbcc", or null. */
+/** "#abc" or "#aabbcc", in any case, as "#aabbcc". */
 export function normalizeHex(value: unknown): string | null {
 	if (typeof value !== "string") return null;
 	const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
@@ -46,7 +45,7 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 export function rgbToHex(rgb: Rgb): string {
-	return `#${rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, "0")).join("")}`;
+	return `#${rgb.map((c) => Math.round(clamp01(c) * 255).toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Hue 0..360, saturation and lightness 0..1. */
@@ -68,8 +67,12 @@ export function hslToRgb([h, s, l]: [number, number, number]): Rgb {
 	return [f(0), f(8), f(4)];
 }
 
+const clamp01 = (c: number) => Math.min(1, Math.max(0, c));
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-export const toGamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+const toGamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
+/** Linear light to sRGB, channels out of gamut clipped. */
+const toSrgb = (lin: Rgb) => lin.map((c) => toGamma(clamp01(c))) as Rgb;
 
 /** WCAG relative luminance. */
 function luminance(rgb: Rgb): number {
@@ -84,7 +87,7 @@ export function contrast(a: Rgb, b: Rgb): number {
 }
 
 /** OKLab: lightness 0..1, then the a and b axes. */
-export type Lab = [number, number, number];
+type Lab = [number, number, number];
 
 export function rgbToOklab(rgb: Rgb): Lab {
 	const [r, g, b] = rgb.map(toLinear);
@@ -94,58 +97,57 @@ export function rgbToOklab(rgb: Rgb): Lab {
 	return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
 
-/** OKLab to linear-light sRGB (out of gamut, channels fall outside 0..1). */
-export function oklabToLinear([L, a, b]: Lab): Rgb {
+/** OKLab to linear-light sRGB. Out of gamut, channels fall outside 0..1. */
+function oklabToLinear([L, a, b]: Lab): Rgb {
 	const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
 	const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
 	const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
 	return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
 }
 
-export const inGamut = (lin: Rgb) => lin.every((c) => c >= -1e-4 && c <= 1 + 1e-4);
+const inGamut = (lin: Rgb) => lin.every((c) => c >= -1e-4 && c <= 1 + 1e-4);
 
-/** The colour at OKLCH lightness L (0..1), same hue; chroma is reduced if needed to stay in sRGB. */
+/** OKLab to sRGB at the same lightness and hue, with less chroma if sRGB can't hold it all. */
+export function fitOklab([L, a, b]: Lab): Rgb {
+	const at = (k: number) => oklabToLinear([L, a * k, b * k]);
+	let k = 1;
+	if (!inGamut(at(1))) {
+		let hi = 1;
+		k = 0;
+		for (let i = 0; i < 20; i++) {
+			const mid = (k + hi) / 2;
+			if (inGamut(at(mid))) k = mid;
+			else hi = mid;
+		}
+	}
+	return toSrgb(at(k));
+}
+
+/** The colour at OKLCH lightness L (0..1), its hue kept. */
 function withLightness(rgb: Rgb, L: number): Rgb {
 	const [, a, b] = rgbToOklab(rgb);
-	const target = Math.min(1, Math.max(0, L));
-	let lo = 0;
-	let hi = 1;
-	let lin = oklabToLinear([target, a, b]);
-	if (!inGamut(lin)) {
-		for (let i = 0; i < 20; i++) {
-			const k = (lo + hi) / 2;
-			if (inGamut(oklabToLinear([target, a * k, b * k]))) lo = k;
-			else hi = k;
-		}
-		lin = oklabToLinear([target, a * lo, b * lo]);
-	}
-	return lin.map((c) => toGamma(Math.min(1, Math.max(0, c)))) as Rgb;
+	return fitOklab([clamp01(L), a, b]);
 }
 
 function lightness(rgb: Rgb): number {
 	return rgbToOklab(rgb)[0];
 }
 
-/** Mix in OKLab: t = 0 gives a, t = 1 gives b. */
+/** Mixed in OKLab: t = 0 gives a, t = 1 gives b. */
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
 	const A = rgbToOklab(a);
 	const B = rgbToOklab(b);
-	const lin = oklabToLinear([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]);
-	return lin.map((c) => toGamma(Math.min(1, Math.max(0, c)))) as Rgb;
+	return toSrgb(oklabToLinear([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]));
 }
 
-/**
- * The colour, made lighter (or darker) only as much as needed for `min` contrast against every
- * background. Returns it unchanged when it already passes.
- */
+/** The colour made lighter or darker only as much as `min` contrast against every background needs. */
 function ensureContrast(rgb: Rgb, backgrounds: Rgb[], min: number, direction: "lighter" | "darker"): Rgb {
-	// Judged on the colour as it will be written (#rrggbb), so rounding can't tip it under.
+	// Judged as it will be written (#rrggbb), so rounding can't tip it under.
 	const passes = (c: Rgb) => backgrounds.every((bg) => contrast(snap(c), bg) >= min);
 	if (passes(rgb)) return rgb;
 	const start = lightness(rgb);
 	let lo = direction === "lighter" ? start : 0;
 	let hi = direction === "lighter" ? 1 : start;
-	// Binary search the smallest change of lightness that passes.
 	for (let i = 0; i < 24; i++) {
 		const mid = (lo + hi) / 2;
 		const ok = passes(withLightness(rgb, mid));
@@ -159,17 +161,17 @@ function ensureContrast(rgb: Rgb, backgrounds: Rgb[], min: number, direction: "l
 }
 
 /** Round to the nearest #rrggbb colour. */
-const snap = (c: Rgb): Rgb => c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255) / 255) as Rgb;
+const snap = (c: Rgb): Rgb => c.map((v) => Math.round(clamp01(v) * 255) / 255) as Rgb;
 
 export type ResolvedTheme = "midnight" | "oled" | "forest" | "light" | "contrast";
 
-/** A theme's canvas and its three surfaces, as #rrggbb. */
+/** A theme's canvas and its three surfaces (#rrggbb). */
 export interface SurfaceTable {
 	bg: string;
 	surfaces: [string, string, string];
 }
 
-/** Each theme's canvas and surfaces (keep in step with the themes in index.css). */
+/** As index.css sets them: keep in step. */
 export const SURFACES: Record<ResolvedTheme, SurfaceTable> = {
 	midnight: { bg: "#070707", surfaces: ["#121212", "#1c1c1c", "#262626"] },
 	oled: { bg: "#000000", surfaces: ["#0b0b0b", "#151515", "#1f1f1f"] },
@@ -183,7 +185,7 @@ const WHITE: Rgb = [1, 1, 1];
 
 const rgba = (rgb: Rgb, alpha: number) => `rgb(${rgb.map((c) => Math.round(c * 255)).join(" ")} / ${alpha})`;
 
-/** How strong the soft accent tint is (`--accent-soft`). */
+/** How strong the soft accent tint (`--accent-soft`) is. */
 const SOFT_ALPHA = { light: 0.1, dark: 0.14 } as const;
 
 /** `fg` at `alpha` over `bg`, as the browser composites it (in sRGB, then rounded to #rrggbb). */
@@ -195,8 +197,8 @@ function inkFor(fill: Rgb): Rgb {
 }
 
 /**
- * The accent-coloured CSS custom properties for a colour on a theme, checked against `table`: the
- * theme's own surfaces, or the tinted ones when the background is tinted (tint.ts).
+ * The accent-coloured CSS custom properties for a colour on a theme. `table` is what they must read
+ * on: the theme's own surfaces, or the tinted ones (`tint.ts`).
  */
 export function accentTokens(hex: string, theme: ResolvedTheme, table: SurfaceTable = SURFACES[theme]): Record<string, string> {
 	const base = hexToRgb(hex);
@@ -213,7 +215,7 @@ export function accentTokens(hex: string, theme: ResolvedTheme, table: SurfaceTa
 		accent = ensureContrast(base, all, 14, "lighter");
 		text = accent;
 	} else if (light) {
-		// On light surfaces a near-white accent (Mono) flips to near-black, like ink on paper.
+		// On Light a near-white accent (Mono) flips to near-black, like ink on paper.
 		accent = mono ? hexToRgb("#0b0b0b") : ensureContrast(base, [surfaces[0]], 1.6, "darker");
 		text = ensureContrast(accent, all, 4.5, "darker");
 	} else {
@@ -221,17 +223,15 @@ export function accentTokens(hex: string, theme: ResolvedTheme, table: SurfaceTa
 		text = ensureContrast(accent, all, 4.5, "lighter");
 	}
 
-	// Text on the accent: black or white, at least 4.5:1 (lighten/darken the fill if neither is).
+	// Text on the accent: black or white at 4.5:1. If neither reads, the accent moves.
 	let ink = inkFor(accent);
 	if (contrast(ink, accent) < 4.5) {
 		accent = ensureContrast(accent, [ink], 4.5, ink === BLACK ? "lighter" : "darker");
 		ink = inkFor(accent);
 	}
 
-	// Accent text also sits on the soft accent tint (badges, selected rows), which is darker on Light
-	// and lighter on dark themes than the bare surface: hold it to 4.5:1 there too. On Light the tint
-	// is made from the text itself, so settle it until it holds (darker text, darker tint); on dark
-	// themes from the accent, so after the accent's last change.
+	// Accent text also sits on the soft accent tint (badges, selected rows): 4.5:1 there too. On Light
+	// the tint is made from the text itself, so darker text darkens it: repeat until it holds.
 	for (let pass = 0; pass < 4; pass++) {
 		const tinted = surfaces.map((s) => over(s, light ? text : accent, light ? SOFT_ALPHA.light : SOFT_ALPHA.dark));
 		const next = ensureContrast(text, [...all, ...tinted], 4.5, light ? "darker" : "lighter");
@@ -240,19 +240,18 @@ export function accentTokens(hex: string, theme: ResolvedTheme, table: SurfaceTa
 	}
 	const hover = withLightness(accent, lightness(accent) + (ink === BLACK ? 0.06 : -0.06));
 
-	// Charts: a step quieter than the accent, still 3:1 against the card they sit on.
+	// Charts are a step quieter than the accent, still 3:1 against the card they sit on.
 	let chart = light ? ensureContrast(withLightness(accent, Math.min(lightness(accent), 0.62)), [surfaces[0]], 3, "darker") : theme === "contrast" ? accent : ensureContrast(withLightness(accent, lightness(accent) * 0.86), [surfaces[0]], 3, "lighter");
 
-	// Text on a bar (black or white) at 4.5:1 too: a mid-tone bar that neither reaches moves away
-	// from the card, lighter on dark themes and darker on Light, so it keeps its 3:1 as well.
+	// Text on a bar at 4.5:1 too. A mid-tone bar that neither black nor white reads on moves away from
+	// the card, so it keeps its 3:1.
 	if (contrast(inkFor(chart), chart) < 4.5) chart = ensureContrast(chart, [light ? WHITE : BLACK], 4.5, light ? "darker" : "lighter");
 
-	// Heatmap: five steps of the accent's own hue, from dim to the accent itself (on Light, from pale
-	// to deep), keeping their colour rather than greying out. Empty cells are drawn hollow.
+	// Heatmap: five steps of the accent's own hue, from dim to the accent (on Light, pale to deep).
 	const L = lightness(accent);
-	// On Light, the pale steps tint white with a mid tone of the hue (white mixed with a dark accent
-	// is grey, darker than the steps after it), and the deep steps always step down: capped at the
-	// accent's own lightness, a red, a blue or a near-black accent would repeat a colour.
+	// On Light the pale steps mix white with a mid tone of the hue, since white with a dark accent is
+	// grey, and the deep ones are capped at the accent's own lightness, or a red, blue or near-black
+	// accent would repeat a colour.
 	const tone = L >= 0.74 ? accent : withLightness(accent, 0.74);
 	const deepest = Math.min(0.48, L);
 	const heat = light

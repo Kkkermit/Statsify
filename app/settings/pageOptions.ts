@@ -1,12 +1,14 @@
 /**
- * The parts of the layout (layout.ts) that pages other than the Overview read, and the sidebar and
- * phone tabs as Settings edits them. They're checked as they're read, here, so this code loads with
- * those pages and not at start-up.
+ * The parts of the layout (`layout.ts`) that pages other than the Overview read, and the sidebar
+ * as Settings edits it, checked as they're read. Apart from `layout.ts` so that this code loads
+ * with those pages and not at start-up.
  */
 import { useMemo } from "react";
-import { MOBILE_TABS, NAV } from "../components/layout/nav";
+import { MOBILE_TABS } from "../components/layout/nav";
+import { asRecord, bool, pick } from "../lib/validate";
 import {
-	record,
+	isLayoutId,
+	NAV_PATHS,
 	sanitizeOverview,
 	setLayout,
 	useLayout,
@@ -27,20 +29,15 @@ export const DEFAULT_RELEASES: ReleasesPrefs = { days: 30, kinds: "all", backgro
 const SECTION_PAGES: readonly SectionsPage[] = ["insights", "spotify-data", "now-playing", "artist"];
 const CARD_PAGES: readonly CardsPage[] = ["library", "top", "releases"];
 
-const NAV_PATHS = NAV.map((n) => n.to);
-const ID = /^[a-z0-9-]{1,24}$/;
-
-const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
-const bool = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
-/** Distinct strings from `v` that pass `ok`, at most `max` of them (and only so many looked at). */
+/** The distinct strings in `v` that pass `ok`, at most `max` of them. */
 const strings = (v: unknown, ok: (s: string) => boolean, max = 32): string[] =>
 	[
 		...new Set((Array.isArray(v) ? v.slice(0, 64) : []).filter((s): s is string => typeof s === "string" && ok(s))),
 	].slice(0, max);
 
 /**
- * `saved` kept to the ids in `defaults`, with any id it lacks (one added in a later version)
- * placed where it is by default: after the id that comes before it there.
+ * `saved` kept to the ids in `defaults`. An id it lacks (one added in a later version) goes after
+ * the one that comes before it by default.
  */
 export function mergeOrder(saved: readonly string[], defaults: readonly string[]): string[] {
 	const out = [...new Set(saved.filter((id) => defaults.includes(id)))];
@@ -52,9 +49,8 @@ export function mergeOrder(saved: readonly string[], defaults: readonly string[]
 
 export const defaultNav = (): NavPrefs => ({ order: [...NAV_PATHS], hidden: [], tabs: [...MOBILE_TABS] });
 
-/** The sidebar's order (pages added since take their default place), hidden pages (never Settings) and four distinct tabs. */
 export function sanitizeNav(raw: unknown): NavPrefs {
-	const r = record(raw) ?? {};
+	const r = asRecord(raw) ?? {};
 	const tabs = strings(r.tabs, (p) => NAV_PATHS.includes(p), 4);
 	return {
 		order: mergeOrder(
@@ -67,18 +63,18 @@ export function sanitizeNav(raw: unknown): NavPrefs {
 	};
 }
 
-/** Each page's saved order and hidden sections (ids the page doesn't know yet are kept: `useSections` leaves them out). */
+/** Ids the page doesn't know are kept here, for a newer version; `useSections` leaves them out. */
 export function sanitizeSections(raw: unknown): Layout["sections"] {
 	const out: Layout["sections"] = {};
 	for (const page of SECTION_PAGES) {
-		const s = record(record(raw)?.[page]);
-		if (s) out[page] = { order: strings(s.order, (id) => ID.test(id)), hidden: strings(s.hidden, (id) => ID.test(id)) };
+		const s = asRecord(asRecord(raw)?.[page]);
+		if (s) out[page] = { order: strings(s.order, isLayoutId), hidden: strings(s.hidden, isLayoutId) };
 	}
 	return out;
 }
 
-export function sanitizeSongs(raw: unknown): SongListOptions {
-	const r = record(raw) ?? {};
+function sanitizeSongs(raw: unknown): SongListOptions {
+	const r = asRecord(raw) ?? {};
 	const d = DEFAULT_SONGS;
 	return {
 		density: pick(r.density, ["comfortable", "compact"], d.density),
@@ -88,10 +84,10 @@ export function sanitizeSongs(raw: unknown): SongListOptions {
 	};
 }
 
-export function sanitizeCards(raw: unknown): Layout["cards"] {
+function sanitizeCards(raw: unknown): Layout["cards"] {
 	const out: Layout["cards"] = {};
 	for (const page of CARD_PAGES) {
-		const c = record(record(raw)?.[page]);
+		const c = asRecord(asRecord(raw)?.[page]);
 		if (c)
 			out[page] = {
 				view: pick(c.view, ["grid", "list"], DEFAULT_CARDS.view),
@@ -101,8 +97,8 @@ export function sanitizeCards(raw: unknown): Layout["cards"] {
 	return out;
 }
 
-export function sanitizeReleases(raw: unknown): ReleasesPrefs {
-	const r = record(raw) ?? {};
+function sanitizeReleases(raw: unknown): ReleasesPrefs {
+	const r = asRecord(raw) ?? {};
 	const d = DEFAULT_RELEASES;
 	return {
 		days: pick(r.days, [7, 14, 30, 90] as const, d.days),
@@ -111,9 +107,9 @@ export function sanitizeReleases(raw: unknown): ReleasesPrefs {
 	};
 }
 
-/** The whole layout, checked as the pages check each part: for tests. */
+/** The whole layout with every part checked, for tests: the app reads each part by itself. */
 export function sanitizeLayout(raw: unknown): Layout {
-	const r = record(raw) ?? {};
+	const r = asRecord(raw) ?? {};
 	return {
 		overview: sanitizeOverview(r.overview),
 		sections: sanitizeSections(r.sections),
@@ -125,7 +121,7 @@ export function sanitizeLayout(raw: unknown): Layout {
 	};
 }
 
-/** The sidebar and phone tabs, checked (Settings › Layout; the shell reads them with `useNavPrefs`). */
+/** The sidebar and phone tabs, checked, for Settings. The shell reads them with `useNavPrefs`. */
 export function useCheckedNav(): NavPrefs {
 	const raw = useLayout((s) => s.nav);
 	return useMemo(() => sanitizeNav(raw), [raw]);
@@ -135,8 +131,7 @@ export const setNavPrefs = (patch: Partial<NavPrefs>): void =>
 
 /**
  * A page's sections in the order to show them, and those hidden. `defaults` is every section the
- * page knows, in its default order: saved ids it doesn't know are left out, and known ones missing
- * from what was saved (sections added since) take their default place.
+ * page knows, in its default order.
  */
 export function useSections(page: SectionsPage, defaults: readonly string[]): SectionPrefs {
 	const raw = useLayout((s) => s.sections);
@@ -150,7 +145,7 @@ export function useSections(page: SectionsPage, defaults: readonly string[]): Se
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `defaults`, which a page may write inline (a new array every render).
 	}, [raw, page, key]);
 }
-/** Save a page's sections; null puts them back as they are by default. */
+/** Save a page's sections; null puts them back to the default. */
 export function setSections(page: SectionsPage, prefs: SectionPrefs | null): void {
 	const sections = sanitizeSections(useLayout.getState().sections);
 	if (prefs) sections[page] = { order: [...prefs.order], hidden: [...prefs.hidden] };
@@ -158,7 +153,7 @@ export function setSections(page: SectionsPage, prefs: SectionPrefs | null): voi
 	setLayout({ sections: sanitizeSections(sections) });
 }
 
-/** Rows and columns of every song list (Playlist, Album, Liked Songs, Top tracks, Recently played). */
+/** Shared by every song list. */
 export function useSongListOptions(): SongListOptions {
 	const raw = useLayout((s) => s.songs);
 	return useMemo(() => sanitizeSongs(raw), [raw]);

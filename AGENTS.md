@@ -107,7 +107,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
 | `updates/`    | New versions of the desktop app: when to check, what is offered (`offer.ts`, the small part start-up holds), downloading and installing (`updates.ts`), checking the shell's answer (`release.ts`) |
-| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
+| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log and its masking (`redact`), checks for untrusted values (`validate`), safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Updates, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
 | `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `accountData/` (choosing what to keep of an export, and what was kept), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
@@ -306,7 +306,7 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   by default `currentSession()`): its retries, and the pages and batches that share it, never go out
   after a sign-out or account switch (they fail as `AuthError("cancelled")`, which the UI ignores).
   A GET answered with text where JSON belongs (a Wi-Fi sign-in page, JSON cut off) is retried and
-  then counts as offline, rather than read as an empty list. `collectPages` reads the first page,
+  then counts as offline, rather than read as an empty list. `collectPages` (`spotify/paging.ts`) reads the first page,
   then, given a total and `concurrency`, asks for the rest by offset a few pages at a time (3 in
   `endpoints.ts`), adding them in order as they arrive so long lists render as they load; one page
   failing stops the rest, and a list cut short is never returned as whole. In demo mode every call
@@ -500,7 +500,7 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   1.5 s; presses made meanwhile wait for that look too and follow in order (`ready`). Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
   first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
   goes back a song (the position on show is the old song's). Commands go out in the order they were
-  pressed, each after Spotify's answer to the one before (`inTurn`), so the last press is what
+  pressed, each after Spotify's answer to the one before (`inTurn` in `player/commandOrder.ts`), so the last press is what
   Spotify is left with. One unanswered for 3 s (`TURN_MS`) stops holding up the rest and the polls,
   unless it is waiting out a rate limit and hasn't gone out yet. Of several Play/Pause presses, seeks,
   songs chosen and so on still waiting, only the last goes out; Next and Previous go out together, and
@@ -766,7 +766,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
 - `settings/store.ts`: one persisted Zustand store (`ss.settings`, versioned). Every field is
   validated on load by `sanitizeSettings` (storage may hold anything), and `migrateSettings`
   upgrades older versions.
-- `settings/apply.ts` writes settings onto `<html>` as data attributes (`data-theme`,
+- `settings/apply.ts` (and `applyColors.ts` for the colours) writes settings onto `<html>` as data attributes (`data-theme`,
   `data-scheme`, `data-accent`, `data-motion`, `data-transparent`, `data-glass` (frosted panels),
   `data-perf`, ...) and CSS variables (surface opacities from the transparency slider), before the
   paint (layout effects), the desktop window material (through `useWindowMaterial`, below), and
@@ -816,7 +816,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
     (`tint.test.ts` checks every theme, preset, 200 hues and each strength). A grey lends no hue
     (no tint); OLED's black stays black. See-through with the album backdrop, `--bg` stays
     untinted: the backdrop's own canvas is the glass, already tinted with the album.
-  - **Album colours** (`useAlbumColour` in `apply.ts`): the 64 px cover the backdrop reads, through
+  - **Album colours** (`useAlbumColour` in `applyColors.ts`): the 64 px cover the backdrop reads, through
     the same palette cache; `pickAlbumAccent` takes its most colourful colour (OKLCH C ≥ 0.05; a
     black-and-white cover gives none and your accent stays). They swap at once (no transitions),
     wait for 1.5 s of quiet after quick skips, stay through a pause, give way to yours 5 s after
@@ -829,7 +829,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   the page goes. `index.html`'s inline script applies them before first paint, together with the
   theme and the see-through level (`--bg-alpha` / `--surface-alpha`, from the settings with the
   same maths as `transparencyVars`), so there is no flash of the wrong colours or of a solid
-  window; `apply.ts` starts from the cached album colour until the player answers, and leaves the
+  window; `applyColors.ts` starts from the cached album colour until the player answers, and leaves the
   page as painted while the tint maths loads. The script allow-lists theme and accent ids, and
   takes from the cache only exact names: `--accent(-hover|-ink|-text|-glow|-soft)`,
   `--chart-(1|ink)`, `--heat-[1-5]`, and while `ss.colors` has a tint on (never on High contrast)
@@ -996,7 +996,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
 every `fetch` (method, endpoint, status, timing, bodies), desktop IPC calls (through
 `lib/platform.ts`'s `invoke`, with big payloads summarised), navigation and app events. It lives in
 memory only (capped at 1,500 entries and a size budget) and is exported only when the user
-chooses. **Secrets are masked before recording**: access/refresh tokens, authorisation codes,
+chooses. **Secrets are masked before recording** (`lib/redact.ts`): access/refresh tokens, authorisation codes,
 `state`, PKCE verifiers, client secrets, cookies and Authorization headers, in URLs, bodies and
 nested data; the System tab masks the address the same way and shows the home folder as `~`.
 A signed-in session ending (sign-out, expiry, demo) clears the log, since it holds that
@@ -1104,7 +1104,7 @@ the app abruptly when it shuts down or the installer updates it (tao answers `WM
 already replaced: signed out at the next start) or all of its storage (no settings, no Client ID,
 no sign-in, while the history in SQLite was fine). So every write to a kept `ss.*` key
 (everything but `NOT_KEPT`: the artwork and colour caches and a sign-in in progress; the layout,
-the colours and New releases' last look are kept, `KEPT_KEYS` in `lib/releases.testdata.ts`)
+the colours and New releases' last look are kept, `KEPT_KEYS` in `lib/olderVersions.testdata.ts`)
 also goes to
 the shell at once (`ss.resume` at most every 30 s; everything when the window hides), removals as
 `null` (keys the shell would refuse, or values over 1 MB, stay in localStorage only), and Rust
@@ -1212,7 +1212,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   version, so going back to one would reset it (`lib/storeVersions.test.ts` pins them). Change
   shapes compatibly instead (the store's `merge` validates every field), and give every store
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
-  in `lib/releases.testdata.ts`. IndexedDB:
+  in `lib/olderVersions.testdata.ts`. IndexedDB:
   `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device),
   `ss.releases` (New releases), `ss.account-data` (what was kept of a data export).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
@@ -1447,7 +1447,7 @@ modules that need context are welcome.
     the customise bar at 200 % zoom; the New releases badge in the link's name everywhere; the
     releases check's notices announced; Windows contrast themes; the start page's heading.
   - `versions.spec.ts`: updating from v1.0.0 and v1.2.2 (their storage as recorded in
-    `app/lib/releases.testdata.ts`), and switching to an older release and back: nothing reset,
+    `app/lib/olderVersions.testdata.ts`), and switching to an older release and back: nothing reset,
     nobody signed out. 1.3.0 and 1.4.0 side by side (1.3.0 → 1.4.0 → 1.3.0 → 1.4.0, on the web and
     on the fake Windows and Linux desktops): the layout (the Overview, the sidebar and tabs, View
     options, the page Statsify opens on, for its account only), colours and New releases' choices
@@ -1662,8 +1662,8 @@ modules that need context are welcome.
   can't reach it, so neither CSP names it). Lyrics can be switched off. Don't add new hosts without updating both CSPs and
   explaining why.
 - **Redaction:** anything that could carry a secret must pass through the developer log's
-  sanitiser; new secret-bearing parameter or field names go into its lists (with a test in
-  `lib/devlog.test.ts`).
+  sanitiser (`lib/redact.ts`); new secret-bearing parameter or field names go into its lists (with a
+  test in `lib/redact.test.ts`).
 - **Untrusted input** from Spotify, LRCLIB, imports, storage and IPC: render as text only (no
   `dangerouslySetInnerHTML`), validate types and sizes, open only `https:` and `spotify:` links
   (`isSafeExternalUrl`), neutralise CSV formulas, keep parsers linear-time with limits, and cap

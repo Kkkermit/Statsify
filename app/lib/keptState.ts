@@ -1,83 +1,69 @@
 /**
- * Desktop app: a copy of what Statsify keeps in localStorage (settings and the Client ID, the
- * sign-in, folders and pins, lyrics timing, where songs stopped...) in a file the Rust shell
- * writes in the app's data folder, beside the listening-history database
- * (`src-tauri/src/app_state.rs`). On start-up, whatever the WebView's storage lost is put back.
+ * Desktop app: a copy of the kept `ss.*` localStorage keys (settings, sign-in, folders...) in a
+ * file the Rust shell writes (`src-tauri/src/app_state.rs`). The WebView writes localStorage to
+ * disk a while after each change, and Windows ends the app abruptly on shutdown or an update, so
+ * it can lose its latest writes or all of its storage. Start-up puts back what was lost.
  *
- * The WebView saves localStorage to disk a while after each change, and Windows ends the app
- * abruptly when it shuts down and when the installer updates it. So the WebView can miss its
- * latest writes (a refresh token Spotify has already replaced: the next start is signed out) or
- * find its storage unreadable and start again empty: no settings, no Client ID, no sign-in, while
- * the history was safe in its database.
- *
- * Which of the two is right goes by the file's generation, which counts up with every write and
- * is noted in localStorage (`ss.kept`) after each save:
- * - localStorage behind the file (or empty): it lost writes, and the file is put back.
- * - level with it: the file has everything this version saved, so where localStorage differs it
- *   was changed without the file, by an older Statsify that doesn't keep it (switching versions
- *   back and forth), and localStorage is copied to the file.
- * Removed keys are saved too (`null`), so a sign-out the WebView lost can't sign anyone back in.
- * Nothing is saved until the file has been read, so a file that is slow or can't be read yet is
- * never overwritten with what an emptied WebView holds; and when the file turns out to be ahead,
- * it also wins over what the app changed meanwhile on a value the WebView had lost (a refresh
- * refused for a spent token, which signs out), keeping only the fields such a change touched in
- * a persisted store's value. A change made on what the file holds (signing out, trying the demo)
- * is the newest of all and stands. A token refresh waits for the file (`whenKeptRead`) too.
- *
- * The browser build has nothing of this: its storage is the browser's own.
+ * The file's generation counts up with every write and is noted in localStorage (`ss.kept`) once a
+ * save has landed. It decides which side is right:
+ * - localStorage behind the file, or empty, lost writes: the file's values are put back.
+ * - level with it but different, localStorage was changed by an older Statsify that doesn't know
+ *   the file: localStorage is copied to the file.
+ * A removed key is saved as `null`, so a lost sign-out can't sign anyone back in. Nothing is saved
+ * until the file has been read, so an emptied WebView never overwrites it. `reconcile` says what
+ * happens to changes made while the file was slow to answer.
  */
 import { IS_DESKTOP } from "./env";
 import { invokeDesktop } from "./platform";
+import { sleep } from "./sleep";
+import { asRecord } from "./validate";
 import { getLocal, localBehind, removeLocal, setLocal } from "./webStorage";
 
-/** The file's generation as of the last save that reached it (not itself kept). */
+/** Where localStorage notes the file's generation as of the last save that reached it. */
 export const MARKER_KEY = "ss.kept";
 
-/** Caches and passing state, cheap to lose: the rest of `ss.*` is kept. */
+/** Cheap to lose: every other `ss.*` key is kept. */
 const NOT_KEPT = new Set(["ss.art", "ss.accentVars", "ss.auth.pending", MARKER_KEY]);
 
-/** Saved at most this often (ms): where the playing song is changes with every poll. */
+/** Keys saved at most this often (ms): the playing song's position changes with every poll. */
 const SAVE_EVERY: Record<string, number> = { "ss.resume": 30_000 };
 
-/** After a failed save, try again this long after (ms). */
-const RETRY_MS = 5_000;
+const SAVE_RETRY_MS = 5_000;
 
-/** Reading the file is tried again this long after a failure (ms), doubling up to a minute. */
+/** Doubles after each failed read, up to a minute. */
 const LOAD_RETRY_MS = 2_000;
 
-/** How long start-up waits for the file (ms) before showing the app without it. */
+/** Start-up shows the app without the file after this long. */
 const LOAD_TIMEOUT_MS = 3_000;
 
-/** A save the shell hasn't answered after this long (ms) counts as failed (a hung disk or share). */
+/** After this long a save counts as failed (a hung disk or share). */
 const SAVE_TIMEOUT_MS = 15_000;
 
 /** The largest value the shell takes, in UTF-8 bytes (`MAX_VALUE` in app_state.rs). */
 const MAX_VALUE_BYTES = 1024 * 1024;
 
 /**
- * A read the shell hasn't answered after this long (ms) is asked again beside it: one answer that
- * got lost must not stop the file being read, and so saved to, for the rest of the session. A
- * slow read can still answer, and whichever answers first counts.
+ * A read with no answer after this long is asked again beside it: one lost answer must not keep
+ * the file from being read, and so saved to, for the rest of the session.
  */
 const READ_AGAIN_MS = 10_000;
 
-/** At most this many reads unanswered at once, so a shell that is stuck isn't asked again and again. */
 const MAX_READS = 2;
 
-/** The keys the shell accepts (`valid_key` in app_state.rs): anything else would fail every save. */
+/** What the shell accepts (`valid_key` in app_state.rs): any other key would fail the whole save. */
 const KEY_SHAPE = /^ss\.[A-Za-z0-9._-]{1,61}$/;
 
 export function isKept(key: string): boolean {
 	return KEY_SHAPE.test(key) && !NOT_KEPT.has(key);
 }
 
-/** Too big for the shell: it stays in localStorage only, rather than failing every save. */
+/** Too big for the shell, which would refuse the whole save: such a value stays in localStorage only. */
 function tooBig(value: string | null): boolean {
 	if (value === null || value.length * 3 <= MAX_VALUE_BYTES) return false;
 	return new TextEncoder().encode(value).length > MAX_VALUE_BYTES;
 }
 
-/** Time that only moves forward: the wall clock can be set back (a time sync at boot). */
+/** Only moves forward; the wall clock can be set back (a time sync at boot). */
 const clock = () => performance.now();
 
 interface Saved {
@@ -85,44 +71,41 @@ interface Saved {
 	entries: Map<string, string | null>;
 }
 
-/** Changes not yet saved: key → value, or null for a removed key. */
+/** Changes not yet saved; null for a removed key. */
 const pending = new Map<string, string | null>();
-/** When each throttled key (`SAVE_EVERY`) was last sent, on `clock`. */
+/** When each `SAVE_EVERY` key was last sent, on `clock`. */
 const sentAt = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
-/** When the timer fires. */
 let timerAt = 0;
 let saving: Promise<void> | null = null;
 let failedAt = 0;
-/** The file has been read and storage put in step with it: saving may begin. */
+/** The file has been read and storage put in step with it, so saving may begin. */
 let ready = false;
 let loading: Promise<string[]> | null = null;
 /** The app went on screen before the file answered. */
 let startedWithout = false;
-/** Told about keys put back after the app was already on screen (the file answered late). */
 let lateListener: ((keys: string[]) => void) | null = null;
-/** What the last restore put back into localStorage (to put back again: `putBackRestored`). */
+/** What the last restore put back into localStorage. */
 const restored = new Map<string, string | null>();
-/** Waiting for the file to be read (`whenKeptRead`). */
 const readWaiters = new Set<() => void>();
-/** Before the file was read: what each key changed since held before the change (null: nothing). */
+/** What each key changed before the file was read held before that change. */
 const bases = new Map<string, string | null>();
-/** Restored keys whose value is a merge with a change made meanwhile, still to be saved. */
+/** Restored keys merged with a change made meanwhile: still to be saved. */
 const merged = new Set<string>();
-/** What each persisted store saves before anything is changed (`lib/storage.ts`). */
+/** What each persisted store saves before anything is changed. */
 const defaults = new Map<string, () => string>();
 
 function dueAt(key: string): number {
 	const every = SAVE_EVERY[key];
 	const sent = sentAt.get(key);
-	return Math.max(every && sent !== undefined ? sent + every : 0, failedAt ? failedAt + RETRY_MS : 0);
+	return Math.max(every && sent !== undefined ? sent + every : 0, failedAt ? failedAt + SAVE_RETRY_MS : 0);
 }
 
 function schedule(): void {
 	if (!ready || saving || pending.size === 0) return;
 	const now = clock();
 	const next = Math.max(now, Math.min(...[...pending.keys()].map(dueAt)));
-	// A change due sooner (a sign-in while a song's position waits its turn) doesn't wait for it.
+	// A change due sooner than the one the timer waits for goes out in its own time.
 	if (timer) {
 		if (timerAt <= next) return;
 		clearTimeout(timer);
@@ -141,7 +124,7 @@ function readMarker(): number {
 
 function writeMarker(generation: number): void {
 	try {
-		// A value localStorage refused (full) lives only in memory: it is behind the file.
+		// A value localStorage refused (full) lives only in memory, so storage is behind the file.
 		if (localBehind()) localStorage.removeItem(MARKER_KEY);
 		else localStorage.setItem(MARKER_KEY, String(generation));
 	} catch {
@@ -149,7 +132,7 @@ function writeMarker(generation: number): void {
 	}
 }
 
-/** Send the pending changes that are due (all of them with `all`), one save at a time. */
+/** Send the pending changes that are due, or `all` of them, one save at a time. */
 function save(all: boolean): Promise<void> {
 	if (!ready) return loading ? loading.then(() => save(all)) : Promise.resolve();
 	if (saving) return saving.then(() => (all ? save(true) : undefined));
@@ -173,7 +156,7 @@ function save(all: boolean): Promise<void> {
 			if (typeof generation === "number" && Number.isSafeInteger(generation) && generation > 0) writeMarker(generation);
 		},
 		() => {
-			// Put back what failed, unless a newer change to the same key came in meanwhile.
+			// A newer change to the same key wins over the one that failed.
 			for (const key of keys) if (!pending.has(key)) pending.set(key, changes[key]);
 			failedAt = clock();
 		},
@@ -184,10 +167,7 @@ function save(all: boolean): Promise<void> {
 	});
 }
 
-/**
- * Note a change to a localStorage key, before it is written: until the file has been read, what
- * the key held is needed (`reconcile`). A kept one is saved to the file at once (desktop only).
- */
+/** Save a change to a localStorage key to the file. Call it before writing: `bases` needs the old value. */
 export function keep(key: string, value: string | null): void {
 	if (!IS_DESKTOP || !isKept(key)) return;
 	if (tooBig(value)) {
@@ -199,16 +179,11 @@ export function keep(key: string, value: string | null): void {
 	schedule();
 }
 
-/**
- * Register what a persisted store saves before anything is changed (its `{ state, version }`
- * JSON): a change made to it on an emptied WebView, before the file was read, then keeps the
- * file's other fields.
- */
+/** Register what a persisted store saves before anything is changed, as its `{ state, version }` JSON. */
 export function keepDefault(key: string, value: () => string): void {
 	defaults.set(key, value);
 }
 
-/** Save every pending change now: the window is being hidden or closed, or a test wants it done. */
 export function flushKept(): Promise<void> {
 	if (timer) {
 		clearTimeout(timer);
@@ -235,14 +210,14 @@ function read(key: string): string | null {
 	}
 }
 
-/** The file's answer, if it is one: anything else counts as a failed read. */
+/** The file's answer; null counts as a failed read. */
 function parseSaved(raw: unknown): Saved | null {
-	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-	const { generation, entries } = raw as { generation?: unknown; entries?: unknown };
+	const { generation, entries } = asRecord(raw) ?? {};
 	if (typeof generation !== "number" || !Number.isSafeInteger(generation) || generation < 0) return null;
-	if (!entries || typeof entries !== "object" || Array.isArray(entries)) return null;
+	const saved = asRecord(entries);
+	if (!saved) return null;
 	const map = new Map<string, string | null>();
-	for (const [key, value] of Object.entries(entries)) {
+	for (const [key, value] of Object.entries(saved)) {
 		if (isKept(key) && (typeof value === "string" || value === null)) map.set(key, value);
 	}
 	return { generation, entries: map };
@@ -257,10 +232,8 @@ interface StoreValue {
 function parseStore(raw: string | null | undefined): StoreValue | null {
 	if (!raw) return null;
 	try {
-		const value = JSON.parse(raw) as Partial<StoreValue> | null;
-		if (!value || typeof value !== "object" || typeof value.version !== "number") return null;
-		if (!value.state || typeof value.state !== "object" || Array.isArray(value.state)) return null;
-		return value as StoreValue;
+		const value = asRecord(JSON.parse(raw));
+		return value && typeof value.version === "number" && asRecord(value.state) ? (value as unknown as StoreValue) : null;
 	} catch {
 		return null;
 	}
@@ -275,9 +248,9 @@ function defaultOf(key: string): string | null {
 }
 
 /**
- * The file's value of a persisted store, with the fields `mine` changed from `base` (what storage
- * held under the change, or the store's defaults if nothing) laid over it; undefined unless all
- * three are that store's values at the same version.
+ * The file's value of a persisted store (`theirs`) with the fields `mine` changed from `base` laid
+ * over it. `base` is what storage held under the change, or the store's defaults. Undefined unless
+ * all three are the store's values at the same version.
  */
 function mergeStore(key: string, base: string | null, mine: string | null, theirs: string | null): string | undefined {
 	const b = parseStore(base ?? defaultOf(key));
@@ -294,12 +267,10 @@ function mergeStore(key: string, base: string | null, mine: string | null, their
 /**
  * Put storage and the file in step (see the top of this file). Returns the keys put back.
  *
- * Where the file is ahead, its values win over what changed since start-up too (`pending`) when
- * the change was made on a value the WebView had lost: the app was running on stale or emptied
- * storage, so a sign-out after a refresh refused for a spent token, or settings saved over an
- * empty screen, must not replace what the file kept (a store keeps the fields the change touched,
- * laid over the file's value). A change made on what the file holds (the user signing out, or
- * trying the demo, meanwhile) is the newest of all, as is any change where storage is level.
+ * Where the file is ahead, a change made since start-up on a value the WebView had lost gives way
+ * to it: a sign-out after a refresh refused for a spent token, or settings saved over an empty
+ * screen, must not replace what the file kept. A persisted store keeps the fields such a change
+ * touched. A change made on the value the file holds (the user signing out meanwhile) stands.
  */
 function reconcile(saved: Saved): string[] {
 	const changed: string[] = [];
@@ -309,15 +280,14 @@ function reconcile(saved: Saved): string[] {
 			.filter(isKept)
 			.map((key) => [key, read(key)] as const),
 	);
-	// What storage held before anything in this run changed it: what those changes were made on.
+	// What storage held before this run changed it.
 	const before = new Map(local);
 	for (const [key, base] of bases) {
 		if (base === null) before.delete(key);
 		else before.set(key, base);
 	}
-	// A WebView holding none of Statsify's keys lost them, whatever its note says (an older version
-	// that signed out still had its settings): it never gets to erase the file, whatever the app
-	// has written since.
+	// A WebView holding none of the kept keys lost them, whatever its note says: it never erases
+	// the file.
 	const emptied = before.size === 0 && [...saved.entries.values()].some((value) => value !== null);
 	restored.clear();
 	merged.clear();
@@ -325,7 +295,6 @@ function reconcile(saved: Saved): string[] {
 		for (const [key, file] of saved.entries) {
 			let value = file;
 			if (pending.has(key)) {
-				// Changed from what the file holds: the change stands.
 				if ((before.get(key) ?? null) === file) continue;
 				const mine = mergeStore(key, before.get(key) ?? null, pending.get(key) ?? null, file);
 				pending.delete(key);
@@ -336,15 +305,15 @@ function reconcile(saved: Saved): string[] {
 				}
 			}
 			if ((local.get(key) ?? null) === value) continue;
-			// Refused by localStorage (full), it is still what the app reads this session
-			// (webStorage.ts); and the next start must not take this storage as level with the file,
-			// or the key would be erased from the file as removed.
+			// Refused by localStorage (full), the value is still what the app reads this session.
+			// `complete` keeps the next start from taking this storage as level with the file, which
+			// would erase the key there.
 			if (value === null) removeLocal(key);
 			else if (!setLocal(key, value)) complete = false;
 			changed.push(key);
 			restored.set(key, value);
 		}
-		// Keys the file doesn't know yet (a feature newer than the file's last write).
+		// Keys the file doesn't know yet.
 		for (const [key, value] of local) if (!saved.entries.has(key) && !pending.has(key)) pending.set(key, value);
 	} else {
 		for (const [key, value] of local) {
@@ -361,13 +330,13 @@ function reconcile(saved: Saved): string[] {
 }
 
 /**
- * Write what the last restore put back into localStorage again, dropping changes made to those
- * keys since: a session change after a late restore makes some stores clear themselves (where
- * songs stopped), and the restored account's values must survive that.
+ * Write what the last restore put back again, dropping changes made to those keys since: a new
+ * session after a late restore makes some stores clear themselves, and the restored account's
+ * values must survive that.
  */
 export function putBackRestored(): void {
 	for (const [key, value] of restored) {
-		// A merge with a change made before the file was read still has to reach the file.
+		// A merge still has to reach the file.
 		if (merged.has(key)) pending.set(key, value);
 		else pending.delete(key);
 		if (value === null) removeLocal(key);
@@ -394,10 +363,6 @@ export function whenKeptRead(maxMs: number): Promise<void> {
 	});
 }
 
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 	return new Promise((resolve, reject) => {
 		const id = setTimeout(() => reject(new Error("timed out")), ms);
@@ -414,10 +379,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 	});
 }
 
-/**
- * Read the file until it gives an answer (it may be locked for a while). A read that doesn't
- * answer is asked again beside it (`READ_AGAIN_MS`, `MAX_READS`).
- */
+/** Read the file until it answers: it may be locked for a while. */
 async function readFile(): Promise<Saved> {
 	let unanswered = 0;
 	let found: (saved: Saved) => void = () => undefined;
@@ -437,12 +399,11 @@ async function readFile(): Promise<Saved> {
 		const read = unanswered < MAX_READS ? ask() : anyAnswer;
 		const outcome = await Promise.race([anyAnswer, read, sleep(READ_AGAIN_MS).then(() => undefined)]);
 		if (outcome === true) return answered;
-		// Not readable yet: try again in a while. No answer yet (undefined): ask again now.
+		// false: not readable yet. undefined: no answer yet, so ask again at once.
 		if (outcome === false) await Promise.race([sleep(wait), answered]);
 	}
 }
 
-/** Read the file, then put storage in step with it. */
 async function loadAndReconcile(): Promise<string[]> {
 	const changed = reconcile(await readFile());
 	ready = true;
@@ -452,11 +413,9 @@ async function loadAndReconcile(): Promise<string[]> {
 }
 
 /**
- * Desktop start-up, before anything reads storage: put back what the WebView lost (or copy over
- * what an older Statsify changed without the file). Resolves with the keys it changed in
- * localStorage, or with none if the file hasn't answered within `timeoutMs`: the app then starts
- * on what it has, nothing is saved until the file answers, and `onLateRestore` hears what was put
- * back then. Never throws.
+ * Before anything reads storage: put it in step with the file. Resolves with the keys changed in
+ * localStorage. If the file hasn't answered within `timeoutMs` it resolves with none, and
+ * `onLateRestore` hears of them later. Never throws.
  */
 export async function restoreKeptState(timeoutMs = LOAD_TIMEOUT_MS): Promise<string[]> {
 	if (!IS_DESKTOP) return [];
@@ -464,27 +423,25 @@ export async function restoreKeptState(timeoutMs = LOAD_TIMEOUT_MS): Promise<str
 		if (startedWithout && keys.length > 0) lateListener?.(keys);
 		return keys;
 	});
-	const timedOut = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
-	const keys = await Promise.race([loading, timedOut]);
+	const keys = await Promise.race([loading, sleep(timeoutMs)]);
 	if (keys) return keys;
 	startedWithout = true;
 	return [];
 }
 
-/** Hear about keys put back after start-up gave up waiting for the file. */
 export function onLateRestore(listener: (keys: string[]) => void): void {
 	lateListener = listener;
 }
 
 if (IS_DESKTOP && typeof window !== "undefined") {
-	// Hiding to the tray or closing: save now rather than in a few seconds.
+	// Hiding to the tray or closing: the app may be ended without another chance.
 	window.addEventListener("pagehide", () => void flushKept());
 	document.addEventListener("visibilitychange", () => {
 		if (document.visibilityState === "hidden") void flushKept();
 	});
 }
 
-/** Tests only: forget everything pending, and read the file again on the next restore. */
+/** Forgets everything pending; the next restore reads the file again. */
 export function resetKeptForTests(): void {
 	if (timer) clearTimeout(timer);
 	timer = null;

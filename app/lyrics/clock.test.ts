@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stepClock, type Clock } from "./clock";
 
-/** Run the clock frame by frame (60 fps) against a target that may differ from real time. */
+/** Runs the clock at 60 frames a second. */
 function run(start: Clock, frames: number, target: (now: number) => number, playing = true): Clock[] {
 	const out: Clock[] = [];
 	let c = start;
@@ -22,7 +22,7 @@ describe("stepClock", () => {
 	});
 
 	it("eases a small correction in without going backwards", () => {
-		// A poll says we're 300 ms behind what was shown.
+		// A poll 300 ms behind what is shown.
 		const frames = run(start, 120, (now) => 9_700 + now);
 		for (let i = 1; i < frames.length; i++) expect(frames[i].shown).toBeGreaterThan(frames[i - 1].shown);
 		const last = frames.at(-1)!;

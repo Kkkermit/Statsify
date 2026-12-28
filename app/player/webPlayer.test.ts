@@ -13,7 +13,7 @@ const { useConsent } = await import("../spotify/consent");
 const { usePlayer } = await import("./store");
 const { startWebPlayer, stopWebPlayer } = await import("./webPlayer");
 
-/** Stands in for Spotify's Web Playback SDK player: the test says when it is ready. */
+/** The SDK's player: the test says when it is ready. */
 class FakePlayer {
 	static made: FakePlayer[] = [];
 	private listeners = new Map<string, (payload: { device_id: string }) => void>();
@@ -49,7 +49,6 @@ describe("the in-app web player", () => {
 	});
 
 	it("asks to sign in again, and loads nothing, when the sign-in lacks the SDK's scopes", async () => {
-		// A sign-in from before the browser player needed the email scope.
 		signIn("streaming user-read-private user-modify-playback-state");
 		await startWebPlayer();
 		await flush();
