@@ -33,7 +33,8 @@ const CHIP = "flex h-9 max-w-full items-center gap-2 rounded-full border border-
 
 function SearchView() {
 	const [params, setParams] = useSearchParams();
-	const [q, setQ] = useState(params.get("q") ?? "");
+	const address = params.get("q") ?? "";
+	const [q, setQ] = useState(address);
 	const [includeLiked, setIncludeLiked] = useBackState("liked", false);
 	const term = useDebounced(q, 300).trim();
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -44,9 +45,12 @@ function SearchView() {
 		inputRef.current?.focus();
 	}, []);
 	useEffect(() => {
-		// A link followed while the last letters settle has the address already: writing here would undo it.
-		if (window.location.pathname === "/search") setParams(term ? { q: term } : {}, { replace: true });
-	}, [term, setParams]);
+		// Back, or a link followed while the last letters settle, may have changed the address already,
+		// before the page is drawn again: writing here would undo it.
+		const { pathname, search } = window.location;
+		const own = pathname === "/search" && (new URLSearchParams(search).get("q") ?? "") === address;
+		if (own && term !== address) setParams(term ? { q: term } : {}, { replace: true });
+	}, [term, address, setParams]);
 
 	const remote = useSearch(term);
 	const playlists = useMyPlaylists();
