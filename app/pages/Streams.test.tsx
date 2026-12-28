@@ -18,6 +18,8 @@ describe("Streams", () => {
 		// A button inside a link is two nested controls: one Tab stop, but two roles for screen readers.
 		expect(link.querySelector("button")).toBeNull();
 		expect(screen.queryByRole("button", { name: "Import your Spotify history" })).toBeNull();
+		// The browser has no tray to go on saving plays from.
+		expect(screen.getByText(/while Statsify is open\.$/)).toBeInTheDocument();
 	});
 
 	it("pages through every play, and starts over when the range changes", { timeout: 15_000 }, async () => {

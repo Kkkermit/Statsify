@@ -130,7 +130,7 @@ export default function Landing() {
 						</div>
 						{!signingIn ? <ClientIdInUse className="mt-5" /> : null}
 						<SignInProblem onRetry={connect} className="mt-6" />
-						<p className="mt-6 text-sm text-subtle">Free and open source · Works with any Spotify account · Playback control needs Premium</p>
+						<p className="mt-6 text-sm text-subtle">Free and open source · Works with any Spotify account{hasClientId ? "" : ", once someone with Premium sets it up"} · Playback control needs Premium</p>
 					</section>
 
 					<section aria-labelledby="features-heading" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
