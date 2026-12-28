@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seedDemo, trackErrors } from "./helpers";
+import { seedDemo, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Spotify refusing, failing or limiting requests, and the device offline. */
@@ -100,8 +100,7 @@ test("the demo's plays that couldn't be fetched say so and come with Try again, 
 test("the demo keeps working when the device goes offline", async ({ page }) => {
 	const errors = trackErrors(page);
 	await seedDemo(page);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	await warmUpPlaylistPage(page, "Late Night Drive");
 	await page.context().setOffline(true);
 	await page.getByRole("main").getByRole("link", { name: "Focus Flow", exact: true }).click();
@@ -120,8 +119,7 @@ test("a page that couldn't load while offline says so, and loads by itself when 
 	await page.route("https://api.spotify.com/**", (route) =>
 		offline ? route.abort("internetdisconnected") : route.fallback(),
 	);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	await warmUpPlaylistPage(page, "Playlist 1");
 	offline = true;
 	await page.context().setOffline(true);

@@ -56,39 +56,19 @@ export async function colourAt(page: Page, x: number, y: number): Promise<[numbe
 	);
 }
 
-interface PaintedAlpha {
-	/** The lowest alpha: where only the background is painted. */
-	min: number;
-	max: number;
-	/** The average colour where the alpha is lowest. */
-	colour: [number, number, number];
-}
-
-/** How opaque the page paints itself (255: solid), sampled every 16 px and at the window's corners. */
-export async function paintedAlpha(page: Page): Promise<PaintedAlpha> {
+/** How opaque the page paints itself where only the background is painted (0 clear, 255 solid). */
+export async function paintedAlpha(page: Page): Promise<number> {
 	const png = await page.screenshot({ omitBackground: true, animations: "disabled" });
 	return measurePixels(
 		page,
 		png,
 		() => {
 			const { data, width, height } = (window as unknown as { __px: Pixels }).__px;
-			const points: number[] = [];
-			for (let y = 1; y < height; y += 16) for (let x = 1; x < width; x += 16) points.push((y * width + x) * 4);
-			for (const [x, y] of [
-				[width - 2, 1],
-				[1, height - 2],
-				[width - 2, height - 2],
-			])
-				points.push((y * width + x) * 4);
-			const alphas = points.map((i) => data[i + 3]);
-			const min = Math.min(...alphas);
-			const bare = points.filter((i) => data[i + 3] === min);
-			const colour = [0, 1, 2].map((c) => Math.round(bare.reduce((t, i) => t + data[i + c], 0) / bare.length)) as [
-				number,
-				number,
-				number,
-			];
-			return { min, max: Math.max(...alphas), colour };
+			const alphaAt = (x: number, y: number) => data[(y * width + x) * 4 + 3];
+			// Every 16 px, and the window's corners.
+			const alphas = [alphaAt(width - 2, 1), alphaAt(1, height - 2), alphaAt(width - 2, height - 2)];
+			for (let y = 1; y < height; y += 16) for (let x = 1; x < width; x += 16) alphas.push(alphaAt(x, y));
+			return Math.min(...alphas);
 		},
 		null,
 	);
@@ -137,6 +117,31 @@ export async function contrastBehind(page: Page, text: Locator): Promise<number>
 			return ratios[Math.floor(ratios.length / 10)];
 		},
 		colour,
+	);
+}
+
+/** The WCAG contrast of two CSS colours, in any notation the browser reads. */
+export async function contrastOf(page: Page, a: string, b: string): Promise<number> {
+	return page.evaluate(
+		(colours) => {
+			const canvas = document.createElement("canvas");
+			canvas.width = canvas.height = 1;
+			const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+			const [hi, lo] = colours
+				.map((colour) => {
+					ctx.clearRect(0, 0, 1, 1);
+					ctx.fillStyle = colour;
+					ctx.fillRect(0, 0, 1, 1);
+					const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)).map((v) => {
+						const c = v / 255;
+						return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+					});
+					return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+				})
+				.sort((x, y) => y - x);
+			return (hi + 0.05) / (lo + 0.05);
+		},
+		[a, b],
 	);
 }
 

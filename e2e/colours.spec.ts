@@ -1,8 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { cssVar, noSeriousA11y, openPage, playerBar, seedColours, seedDemo, trackErrors } from "./helpers";
+import {
+	cssVar,
+	noSeriousA11y,
+	openPage,
+	playerBar,
+	seedColours,
+	seedDemo,
+	toastSaying,
+	trackErrors,
+	visit,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { empty } from "./respond";
+import { empty, flatCover } from "./respond";
 
 /** The accent (yours or the album's), the background tint and the chart colour. */
 
@@ -20,16 +30,6 @@ const reddish = (hex: string) => {
 /** A CSS variable as drawn: the theme's own value unless the app sets one. */
 const drawnVar = (page: Page, name: string) =>
 	page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
-
-/** A cover of one flat colour. The app reads covers through a canvas, which needs the CORS header. */
-function cover(fill: string) {
-	return {
-		status: 200,
-		contentType: "image/svg+xml",
-		headers: { "access-control-allow-origin": "*" },
-		body: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${fill}"/></svg>`,
-	};
-}
 
 test.describe("your own accent", () => {
 	test("presets and your own colour recolour the app, and stay after a restart", async ({ page }) => {
@@ -76,8 +76,7 @@ test.describe("album colours", () => {
 		const errors = trackErrors(page);
 		await seedDemo(page);
 		await seedColours(page, { accentFrom: "album" });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect.poll(() => cssVar(page, "--accent")).not.toBe(OWN_GREEN);
 		const first = await cssVar(page, "--accent");
 		expect(first).toMatch(/^#[0-9a-f]{6}$/);
@@ -111,8 +110,8 @@ test.describe("album colours", () => {
 		await mockSpotify(page, { settings: { accent: "blue" } });
 		await page.route("https://i.scdn.co/**", (route) => {
 			const url = route.request().url();
-			if (url.endsWith("/album13-64") || url.endsWith("/album39-64")) return route.fulfill(cover("#d02020"));
-			if (url.endsWith("/album26-64")) return route.fulfill(cover("#8a8a8a"));
+			if (url.endsWith("/album13-64") || url.endsWith("/album39-64")) return flatCover(route, "#d02020");
+			if (url.endsWith("/album26-64")) return flatCover(route, "#8a8a8a");
 			return route.fallback();
 		});
 		let nothing = false;
@@ -226,7 +225,7 @@ test.describe("background tint", () => {
 		await page.goto("/settings");
 		const tint = page.getByRole("radiogroup", { name: "Background tint" });
 		await tint.getByRole("radio", { name: "Your colour" }).click();
-		const toast = page.locator("[data-toast]").filter({ hasText: "Couldn't open the background tint" });
+		const toast = toastSaying(page, "Couldn't open the background tint");
 		await expect(toast).toBeVisible();
 		expect(await cssVar(page, "--bg")).toBe("");
 		await page.unroute(code);
@@ -237,8 +236,7 @@ test.describe("background tint", () => {
 	test("album colours and the tint are there on the first frame after a reload", async ({ page }) => {
 		await seedDemo(page);
 		await seedColours(page, { accentFrom: "album", tint: "album", tintStrength: 3 });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect.poll(() => cssVar(page, "--accent")).not.toBe(OWN_GREEN);
 		await expect.poll(() => cssVar(page, "--surface-1")).toMatch(/^#[0-9a-f]{6}$/);
 		const want = {
@@ -315,8 +313,7 @@ test.describe("desktop window", () => {
 		const desktop = await fakeDesktop(page);
 		await seedDemo(page, { transparency: true, transparencyLevel: 60, desktopEffect: "acrylic" });
 		await seedColours(page, { accentFrom: "album", tint: "album" });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect.poll(() => desktop.materials()).toEqual(["acrylic"]);
 		await expect.poll(() => cssVar(page, "--accent")).not.toBe(OWN_GREEN);
 		// See-through, the panels take the tint and the glass is the album backdrop's.

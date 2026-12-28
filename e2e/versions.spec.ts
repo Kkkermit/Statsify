@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { cssVar, keptLists, trackErrors } from "./helpers";
+import { cssVar, keptLists, toastSaying, trackErrors } from "./helpers";
 import { daysAgo, release } from "./mock-catalogue";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
@@ -497,7 +497,7 @@ test.describe("1.3.0 and 1.4.0 side by side", () => {
 		const pinned = page.getByRole("list", { name: "Pinned" });
 		await pinned.getByRole("button", { name: "Options for Playlist 1" }).click();
 		await page.getByRole("menuitem", { name: "Open Statsify here" }).click();
-		await expect(page.locator("[data-toast]").filter({ hasText: "Statsify will open on Playlist 1" })).toBeVisible();
+		await expect(toastSaying(page, "Statsify will open on Playlist 1")).toBeVisible();
 
 		// 1.3.0 ran and changed the theme: 1.4.0 opens on the playlist.
 		await awayFromTheApp(page);

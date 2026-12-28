@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop, openedUrls } from "./fake-desktop";
-import { noSeriousA11y, overviewHeading, trackErrors } from "./helpers";
+import { noSeriousA11y, overviewHeading, trackErrors, visit } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
 /** Abort requests to anywhere but this machine. Call before routing the ones a test expects. */
@@ -127,8 +127,7 @@ test.describe("sign-in", () => {
 test.describe("developer log", () => {
 	test("the system info people paste into bug reports names no one: not the account, not a device", async ({ page }) => {
 		await mockSpotify(page, { devices: [{ id: "d1", name: "Sam Example's MacBook Pro", type: "Computer", is_active: true }] });
-		await page.goto("/now-playing");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page, "/now-playing");
 		await expect(page.getByText("Sam Example's MacBook Pro").first()).toBeAttached();
 		await page.keyboard.press("Control+Shift+L");
 		const dialog = page.getByRole("dialog", { name: "Developer log" });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
-import { seedDemo, trackErrors } from "./helpers";
+import { seedDemo, trackErrors, visit } from "./helpers";
 
 /** The app waits 250 ms after the last window event before it asks for the material again. */
 const SETTLED_MS = 600;
@@ -30,8 +30,7 @@ async function stays(desktop: FakeDesktop, page: Page, expected: string[]) {
 async function open(page: Page, settings: Record<string, unknown>) {
 	const desktop = await fakeDesktop(page);
 	await seedDemo(page, { transparency: true, transparencyLevel: 60, ...settings });
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	return desktop;
 }
 

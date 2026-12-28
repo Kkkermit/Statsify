@@ -1,5 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { box, enterDemo, noSeriousA11y, overviewHeading, playerBar, seedDemo, trackErrors } from "./helpers";
+import {
+	box,
+	enterDemo,
+	fromCardMenu,
+	noSeriousA11y,
+	overviewHeading,
+	playerBar,
+	playlistCard,
+	seedDemo,
+	trackErrors,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
 
@@ -147,19 +157,12 @@ test("the playlist's sort order toggle names itself in its tip and says whether 
 });
 
 test.describe("folders and pins", () => {
-	const card = (page: Page, name: string) =>
-		page.locator(".card-interactive").filter({ has: page.getByRole("link", { name, exact: true }) });
-	async function fromCard(page: Page, name: string, item: string) {
-		await card(page, name).hover();
-		await card(page, name).getByRole("button", { name: `More for ${name}` }).click();
-		await page.getByRole("menuitem", { name: item }).click();
-	}
 	const pins = (page: Page) => page.getByRole("list", { name: "Pinned" }).locator(":scope > li");
 
 	test("drag a pin to a new place, or move it with Alt and the arrow keys", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/library");
-		for (const name of ["Late Night Drive", "Focus Flow", "Gym Rotation"]) await fromCard(page, name, "Pin to sidebar");
+		for (const name of ["Late Night Drive", "Focus Flow", "Gym Rotation"]) await fromCardMenu(page, name, "Pin to sidebar");
 		await expect(pins(page)).toHaveText(["Late Night Drive", "Focus Flow", "Gym Rotation"]);
 
 		// The page stays put: a drag is not a click.
@@ -205,7 +208,7 @@ test.describe("folders and pins", () => {
 		await seedDemo(page);
 		await page.goto("/library");
 		for (const name of ["Late Night Drive", "Focus Flow", "Gym Rotation"]) {
-			await fromCard(page, name, "Pin to sidebar");
+			await fromCardMenu(page, name, "Pin to sidebar");
 		}
 		await expect(page.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Gym Rotation" })).toBeInViewport();
 	});
@@ -214,19 +217,19 @@ test.describe("folders and pins", () => {
 		const errors = trackErrors(page);
 		await seedDemo(page);
 		await page.goto("/library");
-		await expect(card(page, "Late Night Drive")).toBeVisible();
+		await expect(playlistCard(page, "Late Night Drive")).toBeVisible();
 		const pinned = page.getByRole("list", { name: "Pinned" });
 		await expect(pinned).toHaveCount(0);
 
-		await fromCard(page, "Late Night Drive", "Pin to sidebar");
-		await fromCard(page, "Focus Flow", "Pin to sidebar");
+		await fromCardMenu(page, "Late Night Drive", "Pin to sidebar");
+		await fromCardMenu(page, "Focus Flow", "Pin to sidebar");
 		await expect(pinned.getByRole("link")).toHaveText(["Late Night Drive", "Focus Flow"]);
 
 		await page.getByRole("button", { name: "New folder" }).click();
 		await page.getByPlaceholder("Folder name").fill("Chill mixes");
 		await page.getByRole("button", { name: "Create" }).click();
 		for (const name of ["Gym Rotation", "Sunday Morning"]) {
-			await fromCard(page, name, "Add to folder…");
+			await fromCardMenu(page, name, "Add to folder…");
 			await page.getByRole("checkbox", { name: /Chill mixes/ }).click();
 			await expect(page.getByRole("checkbox", { name: /Chill mixes/ })).toHaveAttribute("aria-checked", "true");
 			await page.getByRole("dialog", { name: "Add to folder" }).getByRole("button", { name: "Close" }).click();
@@ -240,8 +243,8 @@ test.describe("folders and pins", () => {
 		await expect(pinned.getByRole("link")).toHaveText(["Late Night Drive", "Focus Flow", "Chill mixes", "Gym Rotation", "Sunday Morning"]);
 
 		await page.goto("/library");
-		await fromCard(page, "Throwback Archive", "Pin to sidebar");
-		await fromCard(page, "Rainy Day Indie", "Pin to sidebar");
+		await fromCardMenu(page, "Throwback Archive", "Pin to sidebar");
+		await fromCardMenu(page, "Rainy Day Indie", "Pin to sidebar");
 		await expect(page.getByText("The sidebar holds 4 pins")).toBeVisible();
 		await expect(pinned.getByRole("link", { name: "Rainy Day Indie" })).toHaveCount(0);
 		await noSeriousA11y(page, "library with folders and pins");
@@ -260,7 +263,7 @@ test.describe("folders and pins", () => {
 		await page.getByRole("button", { name: "Delete folder" }).click();
 		await expect(page).toHaveURL(/\/library$/);
 		await expect(page.getByRole("link", { name: /^Chill mixes/ })).toHaveCount(0);
-		await expect(card(page, "Gym Rotation")).toBeVisible();
+		await expect(playlistCard(page, "Gym Rotation")).toBeVisible();
 		expect(errors).toEqual([]);
 	});
 
@@ -303,5 +306,50 @@ test.describe("folders and pins", () => {
 		await page.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Evenings" }).focus();
 		await page.keyboard.press("Alt+ArrowDown");
 		await expect(pins.last()).toContainText("Evenings");
+	});
+
+	test("pins move up and down from their menu, without dragging (WCAG 2.5.7)", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/library");
+		for (const name of ["Late Night Drive", "Focus Flow", "Gym Rotation"]) {
+			await fromCardMenu(page, name, "Pin to sidebar");
+		}
+		const pinned = page.getByRole("list", { name: "Pinned" });
+		const pins = pinned.locator(":scope > li");
+		await expect(pins).toHaveText(["Late Night Drive", "Focus Flow", "Gym Rotation"]);
+
+		const options = pinned.getByRole("button", { name: "Options for Late Night Drive" });
+		await options.click();
+		await expect(page.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
+		await page.getByRole("menuitem", { name: "Move down" }).click();
+		await expect(pins).toHaveText(["Focus Flow", "Late Night Drive", "Gym Rotation"]);
+		await expect(options).toBeFocused();
+		await options.click();
+		await page.getByRole("menuitem", { name: "Move down" }).click();
+		await expect(pins).toHaveText(["Focus Flow", "Gym Rotation", "Late Night Drive"]);
+		await options.click();
+		await expect(page.getByRole("menuitem", { name: "Move down" })).toBeDisabled();
+		await page.getByRole("menuitem", { name: "Move up" }).click();
+		await expect(pins).toHaveText(["Focus Flow", "Late Night Drive", "Gym Rotation"]);
+
+		// Unpinning from the menu leaves focus on the pin that takes its place.
+		await options.click();
+		await page.getByRole("menuitem", { name: "Unpin" }).click();
+		await expect(pins).toHaveText(["Focus Flow", "Gym Rotation"]);
+		await expect(pinned.getByRole("link", { name: "Gym Rotation" })).toBeFocused();
+	});
+
+	test("a pinned folder is the current page only while it is open", async ({ page }) => {
+		await seedDemo(page);
+		await page.goto("/library");
+		await page.getByRole("button", { name: "New folder" }).click();
+		await page.getByPlaceholder("Folder name").fill("Chill mixes");
+		await page.getByRole("button", { name: "Create" }).click();
+		await page.getByRole("link", { name: /^Chill mixes/ }).click();
+		await page.getByRole("button", { name: "Pin to sidebar" }).click();
+		const pin = page.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Chill mixes" });
+		await expect(pin).toHaveAttribute("aria-current", "page");
+		await page.goto("/library?tab=liked");
+		await expect(pin).not.toHaveAttribute("aria-current", "page");
 	});
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { noSeriousA11y, openPage, playerBar, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Liking songs (Liked Songs) and adding them to playlists: demo mode and the signed-in fake. */
@@ -7,7 +7,7 @@ import { mockSpotify } from "./mock-spotify";
 const ALL_SCOPES = "user-library-read user-library-modify playlist-modify-private playlist-modify-public user-top-read";
 
 const heartIn = (scope: Page | Locator) => scope.getByRole("button", { name: "Like", exact: true });
-const playerHeart = (page: Page) => heartIn(page.getByRole("region", { name: "Player" }));
+const playerHeart = (page: Page) => heartIn(playerBar(page));
 
 /** Whether the heart is on, once Spotify has said. */
 async function pressed(heart: Locator): Promise<boolean> {
@@ -148,7 +148,7 @@ test.describe("adding to playlists (demo)", () => {
 		// Your playlists are known (the Library has loaded them), so the filter is there as it opens.
 		await page.goto("/library");
 		await expect(page.getByRole("link", { name: "Focus Flow", exact: true })).toBeVisible();
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Now playing" }).click();
+		await openPage(page, "Now playing");
 		await page.getByRole("button", { name: "Add to playlist" }).click();
 		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
 		await expect(dialog.getByRole("searchbox", { name: "Filter your playlists" })).toBeFocused();

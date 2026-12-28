@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { box, chunkOf, enterDemo, holdAnswers, openPage, seedDemo, trackErrors } from "./helpers";
+import { box, chunkOf, enterDemo, holdAnswers, openPage, seedDemo, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** What shows while a page's code or Spotify's answers are on their way. */
@@ -90,8 +90,7 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 		files.push(request.url());
 	});
 	await seedDemo(page);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	await expect
 		.poll(() => fetched, { timeout: 15_000 })
 		.toEqual(

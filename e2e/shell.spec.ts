@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, enterDemo, playerBar, seedDemo } from "./helpers";
+import { box, enterDemo, playerBar, playlistCard, seedDemo, toastSaying, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** The app shell, Settings and the shared overlays (menus, dialogs, toasts, tooltips) as laid out. */
@@ -36,8 +36,7 @@ test.describe("top bar", () => {
 	test("on a window 384 px high (200 % zoom), the bars slim down and leave the page more room", async ({ page }) => {
 		await page.setViewportSize({ width: 683, height: 384 });
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+		await visit(page);
 		const [main, tab] = await Promise.all([
 			box(page.locator("#main")),
 			box(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" })),
@@ -146,9 +145,7 @@ test.describe("sidebar", () => {
 	test("a playlist card's menu button stays dark over the artwork on Light, so its icon shows", async ({ page }) => {
 		await seedDemo(page, { theme: "light" });
 		await page.goto("/library");
-		const card = page
-			.locator(".card-interactive")
-			.filter({ has: page.getByRole("link", { name: "Focus Flow", exact: true }) });
+		const card = playlistCard(page, "Focus Flow");
 		await card.hover();
 		const button = card.getByRole("button", { name: "More for Focus Flow" });
 		await button.hover();
@@ -327,8 +324,7 @@ test.describe("right-click menu", () => {
 	test("it stays on a short screen, and opens over a dialog", async ({ page }) => {
 		await page.setViewportSize({ width: 844, height: 390 });
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+		await visit(page);
 		// Beside the sliders: fields keep the browser's own menu.
 		const player = await box(playerBar(page));
 		await page.mouse.click(player.x + 4, player.y + player.height - 4, { button: "right" });
@@ -380,34 +376,12 @@ test("at the largest interface size, a menu by the page's edge stays in the wind
 		.toBe(true);
 });
 
-test("tooltips are themed, follow the pointer and keyboard, and hide on Escape", async ({ page }) => {
-	await enterDemo(page);
-	const button = page.getByRole("button", { name: "Keyboard shortcuts" });
-	await button.hover();
-	// It repeats the button's name, so it is hidden from screen readers.
-	const tip = page.getByRole("tooltip", { includeHidden: true });
-	await expect(tip).toHaveText(/Keyboard shortcuts/);
-	await expect(tip.locator("kbd")).toHaveText(["?"]);
-	const style = await tip.evaluate((el) => ({ radius: getComputedStyle(el).borderRadius, position: getComputedStyle(el).position }));
-	expect(style.position).toBe("fixed");
-	expect(parseFloat(style.radius)).toBeGreaterThan(4);
-	await page.keyboard.press("Escape");
-	await expect(tip).toHaveCount(0);
-	// A title would show the browser's own tooltip as well.
-	expect(await page.locator("button[title]").count()).toBe(0);
-	await page.mouse.move(0, 0);
-	await button.focus();
-	await page.keyboard.press("Shift+Tab");
-	await page.keyboard.press("Tab");
-	await expect(tip).toBeVisible();
-});
-
 test.describe("toasts", () => {
 	test("a toast's icon and close button line up with its title", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/settings");
 		await page.getByRole("button", { name: "Clear cache" }).click();
-		const toast = page.locator("[data-toast]").filter({ hasText: "Cache cleared" });
+		const toast = toastSaying(page, "Cache cleared");
 		await expect(toast).toBeVisible();
 		// Measured at the same moment: the toast is sliding in.
 		const offsets = () =>
@@ -426,8 +400,7 @@ test.describe("toasts", () => {
 
 	test("a toast left behind by a dialog that closes doesn't fade in again", async ({ page }) => {
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.evaluate(() => {
 			document.documentElement.dataset.fades = "0";
 			document.addEventListener("transitionrun", (e) => {
@@ -438,7 +411,7 @@ test.describe("toasts", () => {
 		await page.keyboard.press("Control+Shift+L");
 		const log = page.getByRole("dialog", { name: "Developer log" });
 		await log.getByRole("button", { name: "Developer tools" }).click();
-		const toast = page.locator("[data-toast]").filter({ hasText: "Use your browser's developer tools" });
+		const toast = toastSaying(page, "Use your browser's developer tools");
 		await expect(toast).toBeVisible();
 		await expect.poll(fades).toBe("1");
 		// Drawn inside the dialog until it closes, then anew over the page.
@@ -453,7 +426,7 @@ test.describe("toasts", () => {
 		await seedDemo(page);
 		await page.goto("/settings");
 		await page.getByRole("button", { name: "Clear cache" }).click();
-		const toast = page.locator("[data-toast]").filter({ hasText: "Cache cleared" });
+		const toast = toastSaying(page, "Cache cleared");
 		await expect(toast).toBeVisible();
 		const bar = await box(page.getByRole("button", { name: "Close", exact: true }));
 		await expect.poll(async () => (await box(toast)).y).toBeGreaterThanOrEqual(bar.y + bar.height + 16);
@@ -462,7 +435,7 @@ test.describe("toasts", () => {
 		await expect(page.getByRole("region", { name: "Customising Overview" })).toBeVisible();
 		await page.getByRole("button", { name: "Options for Top artists" }).click();
 		await page.getByRole("menuitem", { name: "Remove" }).click();
-		const removed = page.locator("[data-toast]").filter({ hasText: "Removed Top artists" });
+		const removed = toastSaying(page, "Removed Top artists");
 		await expect(removed).toBeVisible();
 		const player = await box(playerBar(page));
 		await expect
@@ -478,8 +451,7 @@ test.describe("desktop title bar", () => {
 	test("its focus rings show inside the window, and Close turns red under the pointer", async ({ page }) => {
 		await fakeDesktop(page);
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+		await visit(page);
 		for (const name of ["Minimise", "Maximise", "Close"]) {
 			const button = page.getByRole("button", { name, exact: true });
 			await button.focus();

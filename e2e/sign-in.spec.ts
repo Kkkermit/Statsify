@@ -1,16 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop, openedUrls } from "./fake-desktop";
-import { box, noSeriousA11y, overviewHeading, trackErrors } from "./helpers";
+import { box, noSeriousA11y, overviewHeading, seedLayout, seedStorage, trackErrors } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 import { html, json } from "./respond";
 
-async function seedClientId(page: Page) {
-	await page.addInitScript((clientId) => {
-		if (sessionStorage.getItem("seeded")) return;
-		sessionStorage.setItem("seeded", "1");
-		localStorage.setItem("ss.settings", JSON.stringify({ state: { clientId, motion: "reduced" }, version: 2 }));
-	}, CLIENT_ID);
-}
+const seedClientId = (page: Page) =>
+	seedStorage(page, { "ss.settings": { state: { clientId: CLIENT_ID, motion: "reduced" }, version: 2 } });
 
 /** Runs in the page: a sign-in that waits for Spotify's answer with `state`. Saved once per tab. */
 function savePendingSignIn(state: string) {
@@ -23,6 +18,19 @@ function savePendingSignIn(state: string) {
 		createdAt: Date.now(),
 	};
 	localStorage.setItem("ss.auth.pending", JSON.stringify(pending));
+}
+
+/** Spotify exchanging any code for tokens. Returns what it was sent. */
+async function answerSignIn(page: Page) {
+	const tokenBodies: URLSearchParams[] = [];
+	await page.route("https://accounts.spotify.com/api/token", (route) => {
+		tokenBodies.push(new URLSearchParams(route.request().postData() ?? ""));
+		return json(route, { access_token: "A1", refresh_token: "R1", expires_in: 3600 });
+	});
+	await page.route("https://api.spotify.com/v1/**", (route) =>
+		json(route, { id: "me", display_name: "New User", items: [] }),
+	);
+	return tokenBodies;
 }
 
 test.describe("callback", () => {
@@ -40,14 +48,7 @@ test.describe("callback", () => {
 	});
 
 	test("a valid callback exchanges the code with PKCE and signs in", async ({ page, baseURL }) => {
-		const tokenBodies: URLSearchParams[] = [];
-		await page.route("https://accounts.spotify.com/api/token", (route) => {
-			tokenBodies.push(new URLSearchParams(route.request().postData() ?? ""));
-			return json(route, { access_token: "A1", refresh_token: "R1", expires_in: 3600 });
-		});
-		await page.route("https://api.spotify.com/v1/**", (route) =>
-			json(route, { id: "me", display_name: "New User", items: [] }),
-		);
+		const tokenBodies = await answerSignIn(page);
 		await seedClientId(page);
 		await page.addInitScript(savePendingSignIn, "good-state");
 		await page.goto("/callback?code=the-code&state=good-state");
@@ -57,6 +58,16 @@ test.describe("callback", () => {
 		// Opened again, the same address can't use the code twice.
 		await page.goto("/callback?code=the-code&state=good-state");
 		await expect(page.getByText(/invalid or has expired/i)).toBeVisible();
+	});
+
+	test("signing in on the web lands on the start page", async ({ page, baseURL }) => {
+		await answerSignIn(page);
+		await seedClientId(page);
+		await seedLayout(page, { start: { kind: "page", path: "/top/tracks" } });
+		await page.addInitScript(savePendingSignIn, "good-state");
+		await page.goto("/callback?code=the-code&state=good-state");
+		await expect(page).toHaveURL(`${baseURL}/top/tracks`);
+		await expect(page.getByRole("heading", { level: 1, name: "Your top tracks" })).toBeVisible();
 	});
 
 	test("Back to Spotify and here again after signing in says the sign-in still works, not that it failed", async ({

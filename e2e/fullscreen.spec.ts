@@ -1,8 +1,24 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fakeDesktop } from "./fake-desktop";
+import {
+	box,
+	fullScreenPlayer,
+	holdAnswers,
+	noSeriousA11y,
+	openFullScreenPlayer,
+	overviewHeading,
+	playerBar,
+	seedDemo,
+	settleAnimations,
+	toastSaying,
+	trackErrors,
+	visit,
+	wakePlayerControls,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { seedDemo, settleAnimations, trackErrors, wakePlayerControls, WCAG_TAGS } from "./helpers";
 import { contrastBehind } from "./pixels";
+
+/** The full-screen player, its views and code, and the album colours behind the app. */
 
 const waves = (page: Page) => page.getByRole("dialog").locator("[data-renderer]");
 const isFullscreen = (page: Page) => page.evaluate(() => Boolean(document.fullscreenElement));
@@ -51,8 +67,7 @@ test.describe("full-screen player", () => {
 	test("opens over the app in full screen, in the song's colours, and closes with Esc [all sizes]", async ({ page, isMobile }) => {
 		const errors = trackErrors(page);
 		await seedDemo(page);
-		await page.goto("/now-playing");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page, "/now-playing");
 		const open = page.locator("#main").getByRole("button", { name: "Full-screen player" });
 		await open.click();
 		const dialog = page.getByRole("dialog", { name: "Full-screen player" });
@@ -61,7 +76,6 @@ test.describe("full-screen player", () => {
 		if (!isMobile) await expect.poll(() => isFullscreen(page)).toBe(true);
 		await expect(waves(page)).toHaveAttribute("data-renderer", /webgl|css/);
 		await expect(waves(page)).toHaveAttribute("data-motion", "flow");
-		// The palette comes from the artwork, not the default greens.
 		await expect.poll(async () => (await waves(page).getAttribute("data-palette")) ?? "").not.toMatch(/^#1[0-9a-f]{5},/);
 
 		await page.keyboard.press("Escape");
@@ -73,17 +87,15 @@ test.describe("full-screen player", () => {
 
 	test("L and C switch between lyrics and cover; F opens and closes", async ({ page }) => {
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await page.locator("body").press("f");
-		await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
+		await visit(page);
+		await openFullScreenPlayer(page);
 		await page.keyboard.press("l");
 		const lyrics = page.getByRole("dialog", { name: "Full-screen lyrics" });
 		await expect(lyrics).toBeVisible();
 		// The demo opens on a word-synced song.
 		await expect(lyrics.getByText("Word-synced")).toBeVisible();
 		await expect(lyrics.locator('.lyric-line[data-status="active"], .lyric-gap[data-status="active"]')).toHaveCount(1);
-		// App shortcuts don't navigate behind the overlay.
+		// L opens the Lyrics page elsewhere.
 		await expect(page).toHaveURL(/\/$/);
 		await page.keyboard.press("c");
 		await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
@@ -91,21 +103,20 @@ test.describe("full-screen player", () => {
 		await expect(page.getByRole("dialog")).toBeHidden();
 	});
 
-	// axe checks each of its views in a11y.spec.ts ("overlays").
 	test("the keys go on working after a click on the seek bar, there and in the app", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/now-playing");
 		const clickSeekBar = async (scope: Locator) => {
-			const box = (await scope.getByRole("slider", { name: "Seek" }).boundingBox())!;
-			await page.mouse.click(box.x + box.width * 0.2, box.y + box.height / 2);
+			const bar = await box(scope.getByRole("slider", { name: "Seek" }));
+			await page.mouse.click(bar.x + bar.width * 0.2, bar.y + bar.height / 2);
 		};
-		const bar = page.getByRole("region", { name: "Player" });
-		// Focus stays on the bar, an <input>, which must not count as typing.
+		const bar = playerBar(page);
+		// Focus stays on the bar: an <input>, but not one to type in.
 		await clickSeekBar(bar);
 		await page.keyboard.press("Space");
 		await expect(bar.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 		await page.keyboard.press("f");
-		const player = page.getByRole("dialog", { name: /^Full-screen/ });
+		const player = fullScreenPlayer(page);
 		await expect(player).toHaveAttribute("data-view", "cover");
 		await clickSeekBar(player);
 		await page.keyboard.press("Space");
@@ -120,9 +131,8 @@ test.describe("full-screen player", () => {
 
 	test("keeps keyboard focus inside", async ({ page }) => {
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Full-screen player" }).click();
+		await visit(page);
+		await playerBar(page).getByRole("button", { name: "Full-screen player" }).click();
 		const dialog = page.getByRole("dialog", { name: "Full-screen player" });
 		await expect(dialog).toBeVisible();
 		for (let i = 0; i < 25; i++) {
@@ -133,8 +143,7 @@ test.describe("full-screen player", () => {
 
 	test("controls fade out after a few seconds and come back on movement", async ({ page }) => {
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.locator("body").press("f");
 		const dialog = page.getByRole("dialog", { name: "Full-screen player" });
 		await page.mouse.move(400, 300);
@@ -152,14 +161,12 @@ test.describe("full-screen player", () => {
 		await expect(page.locator("#main").getByText("Word-synced")).toBeVisible();
 		await page.locator("#main").getByRole("button", { name: "Full-screen lyrics" }).click();
 		await expect(page.getByRole("dialog", { name: "Full-screen lyrics" })).toBeVisible();
-		// On the page already, they're there from the first frame, without loading again.
 		expect(await lyricsViewsSeen(page)).toEqual(["lyrics"]);
 	});
 
 	test("stays still with reduced motion", async ({ page }) => {
 		await seedDemo(page, { motion: "reduced" });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.locator("body").press("f");
 		await expect(waves(page)).toHaveAttribute("data-motion", "still");
 	});
@@ -172,20 +179,18 @@ test.describe("full-screen player", () => {
 		const dialog = page.getByRole("dialog", { name: "Full-screen player" });
 		await expect(dialog.getByRole("status").filter({ hasText: "Checking your player" })).toBeVisible();
 		await expect(dialog.getByRole("heading", { name: "Nothing is playing" })).toHaveCount(0);
-		// Then the song, once the player answers.
 		await expect(dialog.getByRole("heading", { level: 2, name: "Track 1" })).toBeVisible({ timeout: 15_000 });
 	});
 
 	test("says so when nothing is playing", async ({ page }) => {
 		await mockSpotify(page, { empty: true, settings: { motion: "full" } });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.locator("body").press("f");
 		await expect(page.getByRole("dialog").getByRole("heading", { name: "Nothing is playing" })).toBeVisible();
 	});
 
 	test("says why a press did nothing, and stays while the controls fade [all sizes]", async ({ page }) => {
-		// The player bar's banner says it elsewhere; behind the full-screen player nobody sees it.
+		// The full-screen player covers the player bar, whose banner says it elsewhere.
 		await mockSpotify(page, { devices: [] });
 		await page.goto("/now-playing");
 		await page.locator("#main").getByRole("button", { name: "Full-screen player" }).click();
@@ -208,9 +213,8 @@ test.describe("full-screen player", () => {
 	test("shows the cover's colours from the start, never the stand-in greens gliding into them", async ({ page }) => {
 		await recordPalettes(page);
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		// The first time, the cover's colours are read as it opens; the second, they're known.
+		await visit(page);
+		// The second time, the cover's colours are known.
 		for (let i = 0; i < 2; i++) {
 			await page.locator("body").press("f");
 			await expect.poll(async () => (await waves(page).getAttribute("data-palette")) ?? "").not.toBe("");
@@ -226,18 +230,18 @@ test.describe("full-screen player", () => {
 	test("closes when the browser leaves full screen by itself, as it does on Esc without telling the page", async ({ page }) => {
 		await seedDemo(page);
 		await page.goto("/");
-		const player = page.getByRole("dialog", { name: /^Full-screen/ });
+		const player = fullScreenPlayer(page);
 		const open = async () => {
 			await page.keyboard.press("f");
 			await expect(player).toBeVisible();
 			await expect.poll(() => isFullscreen(page)).toBe(true);
 		};
-		await expect(page.getByRole("region", { name: "Player" }).getByRole("link", { name: "Open now playing" })).toBeVisible();
+		await expect(playerBar(page).getByRole("link", { name: "Open now playing" })).toBeVisible();
 		await open();
-		// What Chrome does with Esc there: the keydown never reaches the page (sent by the test, it would).
+		// Chrome leaves full screen on Esc without a keydown for the page; one sent by the test would arrive.
 		await page.evaluate(() => document.exitFullscreen());
 		await expect(player).toHaveCount(0);
-		// Showing the window's frame leaves full screen too, asked for here: the player stays.
+		// Leaving full screen for the window's frame keeps the player.
 		await open();
 		await wakePlayerControls(page);
 		await page.getByRole("button", { name: "Show the window frame" }).click();
@@ -251,23 +255,22 @@ test.describe("full-screen player", () => {
 		const code = /\/assets\/Immersive-[\w-]+\.js$/;
 		await page.route(code, (route) => route.abort());
 		await page.goto("/");
-		const player = page.getByRole("region", { name: "Player" });
+		const player = playerBar(page);
 		await expect(player.getByRole("link", { name: "Open now playing" })).toBeVisible();
 		await page.keyboard.press("f");
-		const toast = page.locator("[data-toast]").filter({ hasText: "Couldn't open the full-screen player" });
+		const toast = toastSaying(page, "Couldn't open the full-screen player");
 		await expect(toast).toBeVisible();
 		await expect(player).toBeVisible();
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText(/good (morning|afternoon|evening)|up late/i);
+		await expect(overviewHeading(page)).toBeVisible();
 		await expect.poll(() => isFullscreen(page)).toBe(false);
 		await page.unroute(code);
 		await toast.getByRole("button", { name: "Try again" }).click();
-		await expect(page.getByRole("dialog", { name: /^Full-screen/ })).toBeVisible();
+		await expect(fullScreenPlayer(page)).toBeVisible();
 	});
 
 	test("follows a track change while open", async ({ page }) => {
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.locator("body").press("f");
 		const art = page.getByRole("dialog").locator("img").first();
 		await expect.poll(async () => (await waves(page).getAttribute("data-palette")) ?? "").not.toBe("");
@@ -281,20 +284,88 @@ test.describe("full-screen player", () => {
 		expect(await art.getAttribute("src")).not.toBe(cover);
 		await expect.poll(() => waves(page).getAttribute("data-palette")).not.toBe(palette);
 	});
+
+	test("Both shows the cover and the lyrics side by side, with the app hidden behind [all sizes]", async ({ page }) => {
+		const errors = trackErrors(page);
+		await seedDemo(page, { transparency: true, transparencyLevel: 80 });
+		await visit(page);
+		await openFullScreenPlayer(page);
+		await page.keyboard.press("b");
+		const dialog = page.getByRole("dialog", { name: "Full-screen player and lyrics" });
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+		await expect(dialog.getByRole("region", { name: "Now playing" }).getByRole("img")).toBeVisible();
+		await expect(dialog.getByRole("region", { name: "Lyrics" }).locator('.lyric-line[data-status="active"], .lyric-gap[data-status="active"]')).toHaveCount(1);
+		const shell = page.locator("[data-shell]");
+		await expect(shell).toHaveAttribute("inert", "");
+		await expect(page.locator("#main")).toBeHidden();
+		await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+
+		// F opens the view chosen last.
+		await page.keyboard.press("Escape");
+		await expect(dialog).toBeHidden();
+		await expect(page.locator("#main")).toBeVisible();
+		await expect(shell).not.toHaveAttribute("inert");
+		await page.locator("body").press("f");
+		await expect(page.getByRole("dialog", { name: "Full-screen player and lyrics" })).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	test("Both keeps the whole cover on a laptop screen", async ({ page }) => {
+		await seedDemo(page);
+		await visit(page);
+		await openFullScreenPlayer(page);
+		await page.keyboard.press("b");
+		const section = page.getByRole("dialog", { name: "Full-screen player and lyrics" }).getByRole("region", { name: "Now playing" });
+		const cover = section.getByRole("img");
+		await expect(cover).toBeVisible();
+		await expect
+			.poll(async () => {
+				const [s, c] = await Promise.all([section.boundingBox(), cover.boundingBox()]);
+				return Boolean(s && c && c.y >= s.y - 1 && c.y + c.height <= s.y + s.height + 1);
+			})
+			.toBe(true);
+	});
+
+	test("starts below the title bar while the window has its frame", async ({ page }) => {
+		await fakeDesktop(page);
+		await seedDemo(page);
+		await visit(page);
+		await openFullScreenPlayer(page);
+		const dialog = page.getByRole("dialog", { name: "Full-screen player" });
+		// Opening it made the window full screen.
+		await expect(page.getByRole("button", { name: "Maximise" })).toHaveCount(0);
+		expect((await dialog.boundingBox())?.y).toBe(0);
+		await dialog.getByRole("button", { name: "Show the window frame" }).click();
+		await expect(page.getByRole("button", { name: "Maximise" })).toBeVisible();
+		await expect.poll(async () => (await dialog.boundingBox())?.y).toBe(36);
+	});
+
+	test("Light: the status line under the cover in the Both view keeps its contrast in the cover's shadow", async ({ page }) => {
+		await seedDemo(page, { theme: "light", motion: "reduced" });
+		await visit(page, "/now-playing");
+		await openFullScreenPlayer(page);
+		await page.keyboard.press("b");
+		const dialog = page.getByRole("dialog", { name: "Full-screen player and lyrics" });
+		await expect(waves(page)).toBeVisible();
+		await settleAnimations(page);
+		await page.waitForTimeout(400);
+		const status = dialog.getByText(/^(Paused|Now playing)$/);
+		expect(await contrastBehind(page, status)).toBeGreaterThanOrEqual(4.5);
+	});
 });
 
-test.describe("full-screen lyrics' code, fetched apart from the player's", () => {
+test.describe("the code of the lyrics views, fetched apart from the player's", () => {
 	const code = /\/assets\/LyricsPanel-[\w-]+\.js$/;
-	/** Beside the words, for the word-synced song the demo opens on. */
 	const lyrics = (page: Page) => page.getByRole("dialog").getByText("Word-synced");
-	const failed = (page: Page) => page.locator("[data-toast]").filter({ hasText: "Couldn't open the lyrics" });
+	const failed = (page: Page) => toastSaying(page, "Couldn't open the lyrics");
 
-	/** The demo, with this the view chosen last time. */
+	/** The demo, with the view chosen last time. */
 	async function openDemo(page: Page, view: string) {
 		await seedDemo(page);
 		await page.addInitScript((v) => localStorage.setItem("ss.fullscreenView", v), view);
 		await page.goto("/");
-		await expect(page.getByRole("region", { name: "Player" }).getByRole("link", { name: "Open now playing" })).toBeVisible();
+		await expect(playerBar(page).getByRole("link", { name: "Open now playing" })).toBeVisible();
 	}
 
 	for (const { view, name } of [
@@ -304,24 +375,17 @@ test.describe("full-screen lyrics' code, fetched apart from the player's", () =>
 		const dialog = (page: Page) => page.getByRole("dialog", { name, exact: true });
 
 		test(`${view}: on a slow connection it opens with the lyrics loading, never the cover or an empty space first`, async ({ page }) => {
-			let arrive = () => {};
-			const arrived = new Promise<void>((resolve) => (arrive = resolve));
-			await page.route(code, async (route) => {
-				await arrived;
-				await route.continue();
-			});
+			const arrive = await holdAnswers(page, code);
 			await recordLyricsViews(page);
 			await openDemo(page, view);
 			await page.keyboard.press("f");
 			await expect(dialog(page).getByRole("status", { name: "Loading lyrics" })).toBeVisible();
-			// The player works meanwhile.
 			await wakePlayerControls(page);
 			await dialog(page).getByRole("button", { name: "Play", exact: true }).click();
 			await expect(dialog(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 			arrive();
 			await expect(lyrics(page)).toBeVisible();
 			expect(await lyricsViewsSeen(page)).toEqual(["loading", "lyrics"]);
-			// Here from then on: the lyrics are there from the first frame.
 			await page.keyboard.press("Escape");
 			await expect(dialog(page)).toHaveCount(0);
 			await page.keyboard.press("f");
@@ -366,32 +430,11 @@ test.describe("full-screen lyrics' code, fetched apart from the player's", () =>
 	});
 });
 
-test("Light: the status line under the cover in the Both view keeps its contrast in the cover's shadow", async ({ page }) => {
-	await seedDemo(page, { theme: "light", motion: "reduced" });
-	await page.goto("/now-playing");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-	await page.locator("body").press("f");
-	await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
-	await page.keyboard.press("b");
-	const dialog = page.getByRole("dialog", { name: "Full-screen player and lyrics" });
-	await expect(waves(page)).toBeVisible();
-	await settleAnimations(page);
-	await page.waitForTimeout(400);
-	const status = dialog.getByText(/^(Paused|Now playing)$/);
-	expect(await contrastBehind(page, status)).toBeGreaterThanOrEqual(4.5);
-});
-
 test.describe("full-screen lyrics for a song without lyrics", () => {
 	const dialog = (page: Page) => page.getByRole("dialog");
 	const note = (page: Page) => dialog(page).getByRole("status");
-	// The scrolling lyrics (Both also labels its whole column "Lyrics").
+	// Both labels its whole column "Lyrics" too.
 	const lyricsShown = (page: Page) => dialog(page).getByRole("region", { name: "Lyrics" }).last();
-
-	/** F, once the player is open (it loads on demand), so the next key reaches it. */
-	async function openFullscreen(page: Page) {
-		await page.locator("body").press("f");
-		await expect(page.getByRole("dialog", { name: /^Full-screen/ })).toBeVisible();
-	}
 
 	/** Skip with the player's Next until `name` plays (the demo's queue is always the same). */
 	async function skipTo(page: Page, name: string) {
@@ -407,42 +450,36 @@ test.describe("full-screen lyrics for a song without lyrics", () => {
 	test("Lyrics and Both show the cover with a note instead, and the lyrics again for the next song that has them", async ({ page }) => {
 		const errors = trackErrors(page);
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await openFullscreen(page);
+		await visit(page);
+		await openFullScreenPlayer(page);
 		await page.keyboard.press("l");
 		await expect(page.getByRole("dialog", { name: "Full-screen lyrics" }).getByText("Word-synced")).toBeVisible();
 
-		// No lyrics: the big cover, the song and the controls, and a note saying why.
 		await skipTo(page, "Chasing Forever");
 		await expect(note(page)).toHaveText("Lyrics aren't available for this song.");
 		await expect(dialog(page).getByRole("img", { name: /cover$/ })).toBeVisible();
 		await expect(dialog(page).getByRole("button", { name: /^(Play|Pause)$/ })).toBeVisible();
 		await expect(lyricsShown(page)).toHaveCount(0);
 		await expect(page.getByRole("status", { name: "Loading lyrics" })).toHaveCount(0);
-		// The chosen view stays Lyrics, and the switcher still works.
 		const switcher = dialog(page).getByRole("radiogroup", { name: "Full-screen view" });
 		await expect(switcher.getByRole("radio", { name: "Lyrics" })).toHaveAttribute("aria-checked", "true");
-		await noSeriousA11yIn(page, "no lyrics, Lyrics view");
+		await noSeriousA11y(page, "no lyrics, Lyrics view", '[role="dialog"]');
 		await wakePlayerControls(page);
 		await switcher.getByRole("radio", { name: "Both" }).click();
 		await expect(page.getByRole("dialog", { name: "Full-screen player and lyrics" })).toBeVisible();
 		await expect(note(page)).toHaveText("Lyrics aren't available for this song.");
 		await expect(lyricsShown(page)).toHaveCount(0);
-		// The plain cover view has nothing to explain.
 		await page.keyboard.press("c");
 		await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
 		await expect(note(page)).toHaveCount(0);
 		await page.keyboard.press("l");
 		await expect(note(page)).toBeVisible();
 
-		// The next song has lyrics: they're back, in the view chosen.
 		await skipTo(page, "Burning Lights");
 		await expect(lyricsShown(page)).toBeVisible();
 		await expect(dialog(page).locator('.lyric-line[data-status="active"], .lyric-gap[data-status="active"]')).toHaveCount(1);
 		await expect(note(page)).toHaveCount(0);
 
-		// An instrumental says so.
 		await skipTo(page, "Seventeen");
 		await expect(note(page)).toHaveText("Instrumental: no lyrics in this one.");
 		await expect(lyricsShown(page)).toHaveCount(0);
@@ -453,9 +490,8 @@ test.describe("full-screen lyrics for a song without lyrics", () => {
 
 	test("says when lyrics are turned off, and turns them on from there", async ({ page }) => {
 		await seedDemo(page, { lyrics: false });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await openFullscreen(page);
+		await visit(page);
+		await openFullScreenPlayer(page);
 		await page.keyboard.press("b");
 		await expect(note(page)).toHaveText("Lyrics are turned off.");
 		await expect(dialog(page).getByRole("img", { name: /cover$/ })).toBeVisible();
@@ -467,9 +503,8 @@ test.describe("full-screen lyrics for a song without lyrics", () => {
 
 	test("says when the lyrics couldn't be looked up, and tries again", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "line", lyricsFailures: 1 });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await openFullscreen(page);
+		await visit(page);
+		await openFullScreenPlayer(page);
 		await page.keyboard.press("l");
 		await expect(note(page)).toContainText("Couldn't load the lyrics.");
 		await expect(lyricsShown(page)).toHaveCount(0);
@@ -480,22 +515,14 @@ test.describe("full-screen lyrics for a song without lyrics", () => {
 
 	test("offers to add missing lyrics on LRCLIB when signed in", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "missing" });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		await openFullscreen(page);
+		await visit(page);
+		await openFullScreenPlayer(page);
 		await page.keyboard.press("l");
 		await expect(note(page)).toHaveText("Lyrics aren't available for this song.");
 		await expect(dialog(page).getByRole("button", { name: "Add them on LRCLIB" })).toBeVisible();
-		await noSeriousA11yIn(page, "no lyrics, signed in");
+		await noSeriousA11y(page, "no lyrics, signed in", '[role="dialog"]');
 	});
 });
-
-/** No serious axe violations inside the full-screen player. */
-async function noSeriousA11yIn(page: Page, label: string) {
-	await settleAnimations(page);
-	const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG_TAGS).analyze();
-	expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${label}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
-}
 
 test.describe("when WebGL can't help", () => {
 	test("uses CSS colours if WebGL draws nothing (some drivers)", async ({ page }) => {
@@ -506,8 +533,7 @@ test.describe("when WebGL can't help", () => {
 			} as typeof WebGLRenderingContext.prototype.readPixels;
 		});
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.locator("body").press("f");
 		await expect(waves(page)).toHaveAttribute("data-renderer", "css");
 		await expect(waves(page).locator("div").first()).toBeVisible();
@@ -521,8 +547,7 @@ test.describe("when WebGL can't help", () => {
 			} as typeof HTMLCanvasElement.prototype.getContext;
 		});
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await page.locator("body").press("f");
 		await expect(waves(page)).toHaveAttribute("data-renderer", "css");
 	});
@@ -533,8 +558,7 @@ test.describe("album colour background", () => {
 
 	test("by default it appears only when the window is full screen", async ({ page }) => {
 		await seedDemo(page);
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect(backdrop(page)).toHaveCount(0);
 		await page.getByRole("button", { name: "Full screen", exact: true }).click();
 		await expect.poll(() => isFullscreen(page)).toBe(true);
@@ -548,8 +572,7 @@ test.describe("album colour background", () => {
 	test("set to Always, it starts in the cover's colours, not the stand-in greens", async ({ page }) => {
 		await recordPalettes(page);
 		await seedDemo(page, { albumBackground: "always" });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect.poll(async () => (await backdrop(page).locator("[data-renderer]").getAttribute("data-palette")) ?? "").not.toBe("");
 		const seen = await palettesSeen(page);
 		expect(new Set(seen).size, `palettes shown: ${seen.join(" | ")}`).toBe(1);
@@ -572,19 +595,15 @@ test.describe("album colour background", () => {
 
 	test("in transparent mode it tints at the chosen transparency and drifts slowly", async ({ page }) => {
 		await seedDemo(page, { transparency: true, transparencyLevel: 70, ambient: true });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect(backdrop(page)).toHaveCSS("opacity", "0.3");
-		// A soft tint in the cover's own colours over the theme's neutral canvas, never the stand-in greens.
 		await expect(backdrop(page)).toHaveAttribute("data-tint", "album");
 		const tint = backdrop(page).locator("[data-renderer]");
 		await expect(tint).toHaveAttribute("data-motion", "drift");
 		await expect.poll(async () => (await tint.getAttribute("data-palette")) ?? "").not.toMatch(/^#1[0-9a-f]{5},/);
-		// The page itself stays see-through so the desktop shows behind the colour.
 		await expect(page.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-		// The full-screen player sits on the same tinted glass, with no colours of its own on top.
-		await page.locator("body").press("f");
-		await expect(page.getByRole("dialog", { name: "Full-screen player" })).toBeVisible();
+		// The full-screen player is the same glass, with no colours of its own on top.
+		await openFullScreenPlayer(page);
 		await expect(page.getByRole("dialog").locator("[data-renderer]")).toHaveCount(0);
 		await expect(backdrop(page)).toHaveCSS("opacity", "0.3");
 		await expect(backdrop(page)).toHaveAttribute("data-tint", "album");
@@ -595,8 +614,7 @@ test.describe("album colour background", () => {
 
 	test("in transparent mode it stays neutral glass with nothing playing", async ({ page }) => {
 		await mockSpotify(page, { empty: true, settings: { transparency: true, transparencyLevel: 40, ambient: true } });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect(backdrop(page)).toHaveCSS("opacity", "0.6");
 		await expect(backdrop(page)).toHaveAttribute("data-tint", "none");
 		await expect(backdrop(page).locator("[data-renderer]")).toHaveCount(0);
@@ -605,8 +623,7 @@ test.describe("album colour background", () => {
 	test("in transparent mode a cover whose colours can't be read leaves the glass neutral", async ({ page }) => {
 		// The fake image host doesn't allow cross-origin reads, as a misbehaving CDN might not.
 		await mockSpotify(page, { settings: { transparency: true, transparencyLevel: 40, ambient: true } });
-		await page.goto("/now-playing");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page, "/now-playing");
 		await expect(page.locator("#main").getByRole("img", { name: /cover/ })).toBeVisible();
 		await page.waitForTimeout(500);
 		await expect(backdrop(page)).toHaveAttribute("data-tint", "none");
@@ -615,8 +632,7 @@ test.describe("album colour background", () => {
 
 	test("is never used with High contrast", async ({ page }) => {
 		await seedDemo(page, { theme: "contrast", albumBackground: "always" });
-		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page);
 		await expect(backdrop(page)).toHaveCount(0);
 	});
 });
