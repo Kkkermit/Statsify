@@ -27,6 +27,7 @@ export const WIDGET_TITLES = {
 	playlist: "Playlist",
 	"this-week": "This week",
 	"on-this-day": "On this day",
+	"never-played": "Saved, never played",
 	"top-genres": "Top genres",
 	"top-albums": "Top albums",
 	"quick-links": "Quick links",

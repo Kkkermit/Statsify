@@ -675,6 +675,7 @@ const EVERY_WIDGET = [
 	"pinned",
 	"this-week",
 	"on-this-day",
+	"never-played",
 	"top-genres",
 	"top-albums",
 	"quick-links",
@@ -762,7 +763,7 @@ test.describe("moving things", () => {
 		// Alt + ↓ moves it down the long page: focus stays on it, and it stays where it can be seen.
 		for (let i = 2; i <= 8; i++) {
 			await page.keyboard.press("Alt+ArrowDown");
-			await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe(`Moved Now playing to position ${i} of 13`);
+			await expect.poll(() => announced(page).then((s) => s.at(-1))).toBe(`Moved Now playing to position ${i} of ${EVERY_WIDGET.length}`);
 			await expect(options).toBeFocused();
 			await expect.poll(() => focusInSight(page)).toBe("in sight");
 		}
@@ -781,7 +782,7 @@ test.describe("moving things", () => {
 		}
 		await expect
 			.poll(() => announced(page).then((s) => s.slice(-2)))
-			.toEqual(["Moved Now playing to position 13 of 13", "Moved Now playing to position 1 of 13"]);
+			.toEqual([EVERY_WIDGET.length, 1].map((at) => `Moved Now playing to position ${at} of ${EVERY_WIDGET.length}`));
 
 		// In Settings, a row moved up takes its tooltip along, rather than leaving it over the button.
 		await page.goto("/settings");
