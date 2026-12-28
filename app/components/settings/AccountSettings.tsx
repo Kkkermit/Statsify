@@ -1,5 +1,6 @@
-import { ExternalLink, KeyRound, LogIn, LogOut, RotateCcw, Trash2 } from "lucide-react";
+import { ExternalLink, FolderDown, KeyRound, LogIn, LogOut, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { updateAccountData } from "../../accountData/storage";
 import { useHistory } from "../../history/store";
 import { clientIdIn, DESKTOP_REDIRECT_URI, envClientId, isValidClientId, REPO_URL, webRedirectUri } from "../../lib/env";
 import { toast } from "../../lib/notify";
@@ -12,7 +13,7 @@ import { useSettings } from "../../settings/store";
 import { clientId as activeClientId, signOut, useAuth } from "../../spotify/auth";
 import { queryClient, useMe } from "../../spotify/queries";
 import { useSignIn } from "../../spotify/useSignIn";
-import { Button } from "../ui/Button";
+import { Button, ButtonLink } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
 import { Notice } from "../ui/Feedback";
 import { SettingRow, SettingsGroup } from "./SettingsLayout";
@@ -129,8 +130,9 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 		try {
 			// The history is stored under the account id Spotify reports. Until it has (offline, say),
 			// there is nothing loaded to erase, and saying it was erased would be untrue.
-			if (!useHistory.getState().owner) throw new Error("Statsify hasn't loaded this account's history yet: Spotify hasn't said who you are. Check your connection and try again.");
-			await Promise.all([useHistory.getState().clear(), clearLyricsCache(), clearLibraryCache()]);
+			const { owner, clear } = useHistory.getState();
+			if (!owner) throw new Error("Statsify hasn't loaded this account's history yet: Spotify hasn't said who you are. Check your connection and try again.");
+			await Promise.all([clear(), updateAccountData(owner, () => null), clearLyricsCache(), clearLibraryCache()]);
 		} catch (err) {
 			// Nothing is signed out: the person asked for the data to go first, and it hasn't.
 			setFailed(err instanceof Error ? err.message : String(err));
@@ -146,7 +148,7 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			open={open}
 			onClose={close}
 			title="Sign out and erase local data?"
-			description="Removes this account's imported and tracked listening history from this device, then signs out. Your Spotify account is not affected."
+			description="Removes this account's imported and tracked listening history, and anything else kept from its export, from this device, then signs out. Your Spotify account is not affected."
 		>
 			{failed ? (
 				<p role="alert" className="text-sm text-danger">
@@ -207,6 +209,11 @@ export function AboutSettings() {
 	}, []);
 	return (
 		<SettingsGroup title="Data & about">
+			<SettingRow label="Your Spotify export" description="Import your data, and see or remove what's kept from it.">
+				<ButtonLink to="/import" variant="outline" size="sm" icon={<FolderDown aria-hidden className="size-4" />}>
+					Manage
+				</ButtonLink>
+			</SettingRow>
 			<SettingRow label="Clear cached Spotify data" description="Refetches stats and playlists. Your imported history is kept.">
 				<Button
 					variant="outline"
