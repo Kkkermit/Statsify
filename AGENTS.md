@@ -193,7 +193,8 @@ loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the det
 handling after navigation in `useRouteFocus.ts`, next to it, with where `<main>` is scrolled to: a link opens a
 page at its top, Back and Forward return to where that page was left (waiting up to 5 s for it to load, unless
 the user scrolls first). What a page shows (its period, list or tab) is in its address (`useAddressState`,
-`lib/addressState.ts`, which leaves out what the page starts with), so links can lead to it; how it's looked at
+`lib/addressState.ts`, which leaves out what the page starts with), so links can lead to it. A new address is
+drawn in the background, so its control takes `chosen` from the hook, which changes at once. How a page is looked at
 (a search, a sort) comes back with it through `useBackState` (`lib/backState.ts`), a `useState` kept in memory per
 history entry until the session changes. Pages are lazy-loaded: the page before stays on
 screen while the next one's code downloads, with a progress line under the top bar (`usePageLoading` in

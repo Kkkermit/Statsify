@@ -42,7 +42,7 @@ const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[]
 export default function Top() {
 	const { kind } = useParams();
 	const defaultRange = useSettings((s) => s.defaultRange);
-	const [range, setRange] = useAddressState<DefaultRange>("range", defaultRange, (v) => RANGE_OPTIONS.some((r) => r.value === v));
+	const [range, setRange, chosenRange] = useAddressState<DefaultRange>("range", defaultRange, (v) => RANGE_OPTIONS.some((r) => r.value === v));
 	const kindsRef = useRef<HTMLElement>(null);
 	useScrollMore(kindsRef, kind);
 	const current = KINDS.find((k) => k.id === kind);
@@ -59,7 +59,7 @@ export default function Top() {
 				actions={
 					// One line on a phone: the choices scroll sideways rather than push the button under them.
 					<div className="flex max-w-full min-w-0 items-center gap-2">
-						<Segmented label="Time range" value={range} onChange={setRange} options={RANGE_OPTIONS} />
+						<Segmented label="Time range" value={chosenRange} onChange={setRange} options={RANGE_OPTIONS} />
 						{/* All time's rankings and the genres have no rows or cards to arrange. */}
 						{allTime || kind === "genres" ? null : kind === "tracks" ? <SongViewOptions columns={["album", "duration"]} /> : <CardViewOptions page="top" />}
 					</div>
@@ -70,7 +70,7 @@ export default function Top() {
 						<NavLink
 							key={id}
 							// The range chosen goes along to the other charts.
-							to={{ pathname: `/top/${id}`, search: range === defaultRange ? "" : `?range=${range}` }}
+							to={{ pathname: `/top/${id}`, search: chosenRange === defaultRange ? "" : `?range=${chosenRange}` }}
 							className={({ isActive }) =>
 								cn(
 									"inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",

@@ -43,13 +43,19 @@ export function toDateInput(t: number): string {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** The first year a range can start in: before any play, after the years a date passes through as it's typed (0202). */
+const FIRST_YEAR = 2000;
+
+/** The earliest day `fromDateInput` takes. */
+export const firstDay = () => new Date(FIRST_YEAR, 0, 1).getTime();
+
 /** Local midnight at the start of a "YYYY-MM-DD" date, or null if it isn't a real date. */
 export function fromDateInput(value: string | null | undefined): number | null {
 	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
 	if (!m) return null;
 	const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
 	const date = new Date(y, mo, d);
-	if (date.getFullYear() !== y || date.getMonth() !== mo || date.getDate() !== d || y < 2000 || y > 2100) return null;
+	if (date.getFullYear() !== y || date.getMonth() !== mo || date.getDate() !== d || y < FIRST_YEAR || y > 2100) return null;
 	return date.getTime();
 }
 

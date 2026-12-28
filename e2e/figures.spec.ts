@@ -107,6 +107,20 @@ test("Streams adds up a period's plays, and says one minute, not one minutes", a
 	expect(errors).toEqual([]);
 });
 
+test("Streams steps back by a period so long that it would start before any date it can have", async ({ page }) => {
+	await open(page, "/streams?range=custom&from=2012-01-01&to=2025-01-10", [play("2010-06-01T10:00:00Z", 200_000, "First", "F", "V"), ...HISTORY]);
+	await page.getByRole("group", { name: "Custom date range" }).getByRole("button", { name: /^Previous/ }).click();
+	await expect(page).toHaveURL(/from=2000-01-01&to=2011-12-31$/);
+	await expect(page.getByRole("heading", { level: 2, name: "Jan 1, 2000 – Dec 31, 2011" })).toBeAttached();
+	await expect(page.getByRole("region", { name: "Every play" })).toContainText("1 play, newest first");
+});
+
+test("a day of 25 hours, as the clocks go back, is one day of Streams' average", async ({ page }) => {
+	const day = Array.from({ length: 10 }, (_, i) => play(`2024-10-27T1${i}:00:00Z`, 200_000, "Morning", "A", "X"));
+	await open(page, "/streams?range=custom&from=2024-10-27&to=2024-10-27", day);
+	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*10\s*10 a day on average/);
+});
+
 test("plays from other years say which year", async ({ page }) => {
 	await open(page, "/streams?range=all");
 	const times = page.getByRole("region", { name: "Every play" }).locator("time:visible");
