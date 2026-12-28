@@ -13,7 +13,7 @@ const { DatasetBuilder } = await import("./datasetBuilder");
 const storage = await import("./storage");
 const { deleteDataset, loadDataset, saveDataset } = storage;
 const { useHistory, mutate } = await import("./store");
-const { mergeRecentPlays, syncRecentPlays } = await import("./sync");
+const { mergeRecentPlays, syncRecentPlays, useSyncStatus } = await import("./sync");
 
 function recent(ts: number, name: string, dur = 180_000): RecentPlay {
 	return {
@@ -108,13 +108,48 @@ describe("overlapping loads, syncs, imports, deletes and sign-outs", () => {
 		await seed("del", 10);
 		await useHistory.getState().load("del");
 		const gate = deferred<RecentPlay[]>();
-		vi.mocked(ep.getRecentlyPlayed).mockReturnValue(gate.promise);
+		vi.mocked(ep.getRecentlyPlayed).mockReturnValueOnce(gate.promise);
 		const sync = syncRecentPlays("del");
 		await useHistory.getState().clear();
 		gate.resolve([recent(Date.now() - 60_000, "late")]);
-		await sync;
-		// The 10 deleted plays must not come back with it.
-		expect(useHistory.getState().dataset?.ts.length ?? 0).toBeLessThanOrEqual(1);
+		expect(await sync).toBe(0);
+		expect(useHistory.getState().dataset).toBeNull();
+		expect(await loadDataset("del")).toBeNull();
+		expect(useSyncStatus.getState()).toMatchObject({ syncing: false, error: null });
+		// The next one saves again.
+		vi.mocked(ep.getRecentlyPlayed).mockResolvedValueOnce([recent(Date.now() - 60_000, "next")]);
+		expect(await syncRecentPlays("del")).toBe(1);
+	});
+
+	it("a sync that has its plays while the history is being erased doesn't save them", async () => {
+		await seed("erasing", 10);
+		await useHistory.getState().load("erasing");
+		const deleted = deferred<void>();
+		vi.spyOn(storage, "deleteDataset").mockImplementationOnce(async (owner) => {
+			await deleted.promise;
+			await deleteDataset(owner);
+		});
+		const erasing = useHistory.getState().clear();
+		vi.mocked(ep.getRecentlyPlayed).mockResolvedValueOnce([recent(Date.now() - 60_000, "late")]);
+		const sync = syncRecentPlays("erasing");
+		await new Promise((r) => setTimeout(r, 20));
+		deleted.resolve();
+		await erasing;
+		expect(await sync).toBe(0);
+		expect(await loadDataset("erasing")).toBeNull();
+	});
+
+	it("history erased while it's still opening doesn't come back", async () => {
+		await seed("slow", 10);
+		const stored = (await loadDataset("slow"))!;
+		const read = deferred<typeof stored>();
+		vi.spyOn(storage, "loadDataset").mockReturnValueOnce(read.promise);
+		const opening = useHistory.getState().load("slow");
+		const erasing = useHistory.getState().clear();
+		await new Promise((r) => setTimeout(r, 20));
+		read.resolve(stored);
+		await Promise.all([opening, erasing]);
+		expect(useHistory.getState()).toMatchObject({ dataset: null, status: "ready" });
 	});
 
 	it("a history the browser couldn't read is never overwritten", async () => {
