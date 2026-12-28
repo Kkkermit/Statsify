@@ -91,6 +91,18 @@ describe("PlayerBar", () => {
 		expect(screen.getAllByText(/Nothing playing/)).toHaveLength(2);
 	});
 
+	it("says an ad is playing, not nothing, and shows no time for it", () => {
+		usePlayer.setState({ state: playing({ item: null, ad: true, progressMs: 12_000 }) });
+		renderBar();
+		expect(screen.getAllByText(/An ad is playing/)).toHaveLength(2);
+		expect(screen.queryByText(/Nothing playing|Pick /)).not.toBeInTheDocument();
+		expect(screen.getByRole("slider", { name: "Seek" })).toHaveAttribute("aria-valuetext", "0:00 of 0:00");
+		act(() => usePlayer.setState({ state: playing({ item: null, ad: true, isPlaying: false }) }));
+		expect(screen.getAllByText(/An ad is paused/)).toHaveLength(2);
+		act(() => usePlayer.setState({ state: playing({ item: null }) }));
+		expect(screen.getAllByText(/Playing something Spotify doesn't name/)).toHaveLength(2);
+	});
+
 	it("says why nothing can be controlled on a restricted device, and offers another", () => {
 		usePlayer.setState({ state: playing({ device: { ...device, name: "Hotel TV", isRestricted: true } }) });
 		renderBar();

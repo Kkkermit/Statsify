@@ -69,6 +69,7 @@ queue: do that in the Spotify app, and Statsify shows the change.
   song again, as in Spotify's own apps.
 - **Greyed-out controls** are ones Spotify won't allow right now: skipping during an ad, shuffle on a
   podcast, or anything on a device Spotify doesn't let other apps control (some speakers and TVs).
+- **During an ad** (without Premium) Statsify says so. Your song shows again a few seconds after it.
 - **Songs pick up where they stopped:** a song you skipped or that stopped when Spotify closed carries
   on from that point the next time it plays, with a **Start over** button. Turn it off with **Settings
   → Stats & playback → Resume songs where they stopped**.

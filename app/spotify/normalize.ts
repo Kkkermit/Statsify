@@ -210,6 +210,7 @@ export function playbackState(raw: Raw): PlaybackState | null {
 		shuffle: Boolean(raw.shuffle_state),
 		repeat,
 		item: track(raw.item),
+		...(raw.currently_playing_type === "ad" ? { ad: true } : {}),
 		context: raw.context?.uri ? { type: str(raw.context.type), uri: str(raw.context.uri) } : null,
 		...disallows(raw.actions?.disallows),
 		fetchedAt: Date.now(),
