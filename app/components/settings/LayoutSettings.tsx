@@ -91,6 +91,7 @@ export function LayoutSettings() {
 					onClick={() => startCustomise("overview", "/")}
 					variant="outline"
 					size="sm"
+					wrap
 					icon={<LayoutDashboard aria-hidden className="size-4" />}
 				>
 					Customise Overview

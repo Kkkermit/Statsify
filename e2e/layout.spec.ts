@@ -63,6 +63,17 @@ const pastGutters = (page: Page) =>
 			return [...new Set(out)];
 		});
 
+test("no page scrolls sideways on a 320 px phone at the largest interface size", async ({ page }) => {
+	test.setTimeout(90_000);
+	await page.setViewportSize({ width: 320, height: 568 });
+	await seedDemo(page, { uiScale: 1.5 });
+	for (const path of [...ROUTES.map(([route]) => route), "/updates", "/setup"]) {
+		await visit(page, path);
+		await settled(page);
+		expect(await sidewaysScroll(page), path).toBe(0);
+	}
+});
+
 test.describe("on a 320 px phone, nothing reaches past the page's gutters", () => {
 	test.use({ viewport: { width: 320, height: 720 } });
 
