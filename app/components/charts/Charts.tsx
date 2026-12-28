@@ -36,7 +36,15 @@ export function StatTile({
 				</p>
 				{icon ? <span aria-hidden className="text-accent-text [&_svg]:size-4">{icon}</span> : null}
 			</div>
-			<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{leads ? <LeadText lead={leads.lead}>{leads.value}</LeadText> : value}</p>
+			{leads ? (
+				<p className="text-3xl font-extrabold tracking-tight text-fg">
+					<LeadText lead={leads.lead} className="line-clamp-2 [overflow-wrap:anywhere]">
+						{leads.value}
+					</LeadText>
+				</p>
+			) : (
+				<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{value}</p>
+			)}
 			{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
 				<p className="truncate text-sm text-muted">{sub}</p>
 			) : null}

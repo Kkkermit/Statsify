@@ -332,6 +332,22 @@ test("an Arabic name too long for its row is cut at its end, still in line with 
 		.toEqual({ tooLong: true, startShows: true, align: "left" });
 });
 
+test("a tile that leads somewhere breaks a long name over its two lines", async ({ page }) => {
+	await mockSpotify(page, { hostile: true });
+	await page.goto("/");
+	const tile = page.locator(".card", { has: page.getByText(/^Top artist · /) });
+	await expect(tile.getByRole("button", { name: /Artist: your stats$/ })).toBeVisible();
+	await expect
+		.poll(() =>
+			tile.evaluate((card) => {
+				const range = document.createRange();
+				range.selectNodeContents(card.querySelector("button, a")!);
+				return range.getBoundingClientRect().right < card.getBoundingClientRect().right;
+			}),
+		)
+		.toBe(true);
+});
+
 test("a song with a long name keeps the full-screen player's controls on a laptop screen", async ({ page }) => {
 	await mockSpotify(page);
 	const name = "Symphony No. 9 in D Minor, Op. 125 “Choral”: IV. Presto – Allegro assai – Alla marcia – Andante maestoso – Allegro energico";
