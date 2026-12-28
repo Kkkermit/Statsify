@@ -1,5 +1,4 @@
 import { act, render, screen } from "@testing-library/react";
-import { LazyMotion, domMin } from "framer-motion";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePreview } from "../../player/preview";
 import { useAuth } from "../../spotify/auth";
@@ -26,11 +25,7 @@ describe("PreviewDock", () => {
 	it("ends the demo's 30-second preview, and its clock, at 0:00", () => {
 		vi.useFakeTimers();
 		useAuth.setState({ status: "demo" });
-		render(
-			<LazyMotion features={domMin}>
-				<PreviewDock />
-			</LazyMotion>,
-		);
+		render(<PreviewDock />);
 		act(() => usePreview.getState().open(track));
 		act(() => void vi.advanceTimersByTime(10_000));
 		expect(screen.getByText("0:20")).toBeInTheDocument();

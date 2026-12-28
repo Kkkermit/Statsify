@@ -62,7 +62,10 @@ describe("resuming", () => {
 		usePlayer.setState({ state: null, seek });
 		stop = watchPlayback();
 	});
-	afterEach(() => stop());
+	afterEach(() => {
+		stop();
+		vi.useRealTimers();
+	});
 
 	const now = Date.now();
 
@@ -115,6 +118,25 @@ describe("resuming", () => {
 		usePlayer.setState({ state: null });
 		expect(useResume.getState().last).toMatchObject({ uri: "spotify:track:a", contextUri: "spotify:playlist:pl", positionMs: 95_000 });
 		expect(useResume.getState().songs["spotify:track:a"].ms).toBe(95_000);
+	});
+
+	it("saves the position of a playing song as it moves, and a paused one once", () => {
+		vi.useFakeTimers({ now });
+		usePlayer.setState({ state: state(track("a"), 60_000, now) });
+		const saves = vi.fn();
+		const unsubscribe = useResume.subscribe(saves);
+		/** What Spotify answers `s` seconds from the start. */
+		const poll = (s: number, progressMs: number, isPlaying: boolean) => {
+			vi.setSystemTime(now + s * 1_000);
+			usePlayer.setState({ state: state(track("a"), progressMs, now + s * 1_000, isPlaying) });
+		};
+		poll(5, 65_000, true);
+		poll(10, 70_000, true);
+		expect(saves).toHaveBeenCalledTimes(2);
+		for (let s = 15; s < 120; s += 5) poll(s, 71_000, false);
+		expect(saves).toHaveBeenCalledTimes(3);
+		expect(useResume.getState().last?.positionMs).toBe(71_000);
+		unsubscribe();
 	});
 
 	it("ignores podcasts and drops bad saved data", () => {

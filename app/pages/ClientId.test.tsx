@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { domMin, LazyMotion, MotionConfig } from "framer-motion";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { maskClientId } from "../lib/env";
@@ -17,16 +16,12 @@ const RIGHT = "fedcba9876543210fedcba9876543210";
 function renderApp(route: string | { pathname: string; state: unknown } = "/") {
 	return render(
 		<QueryClientProvider client={new QueryClient()}>
-			<LazyMotion features={domMin} strict>
-				<MotionConfig reducedMotion="always">
-					<MemoryRouter initialEntries={[route]}>
-						<Routes>
-							<Route path="/" element={<Landing />} />
-							<Route path="/setup" element={<Setup />} />
-						</Routes>
-					</MemoryRouter>
-				</MotionConfig>
-			</LazyMotion>
+			<MemoryRouter initialEntries={[route]}>
+				<Routes>
+					<Route path="/" element={<Landing />} />
+					<Route path="/setup" element={<Setup />} />
+				</Routes>
+			</MemoryRouter>
 		</QueryClientProvider>,
 	);
 }

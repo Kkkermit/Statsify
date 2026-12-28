@@ -1,26 +1,21 @@
 import { Bug, CircleAlert, House, RotateCcw, WifiOff } from "lucide-react";
 import { Component, useEffect, type ErrorInfo, type MouseEvent, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { devlog, openDevlog } from "../lib/devlog";
 import { isChunkError } from "../lib/errors";
-import { isRouteErrorResponse, useRouteError } from "react-router";
 
-function describe(error: unknown): { title: string; detail: string; chunk: boolean; notFound: boolean } {
-	if (isRouteErrorResponse(error) && error.status === 404) {
-		return { title: "Page not found", detail: "The link may be broken, or the page may have moved.", chunk: false, notFound: true };
-	}
+function describe(error: unknown): { title: string; detail: string; chunk: boolean } {
 	if (isChunkError(error)) {
 		return {
 			title: "This page couldn't load",
 			detail: "Part of the app couldn't be downloaded. Check your connection, then reload. If the app was just updated, reloading fixes this.",
 			chunk: true,
-			notFound: false,
 		};
 	}
 	return {
 		title: "Something went wrong",
 		detail: "This screen hit an unexpected problem. Your data is safe. Reload to try again, or go back to the overview.",
 		chunk: false,
-		notFound: false,
 	};
 }
 
@@ -40,9 +35,9 @@ function openOverview(e: MouseEvent) {
 function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean }) {
 	const info = describe(error);
 	useEffect(() => {
-		if (!info.notFound) devlog.error("page", info.title, error);
-	}, [error, info.notFound, info.title]);
-	const message = error instanceof Error ? error.message : isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : String(error ?? "");
+		devlog.error("page", info.title, error);
+	}, [error, info.title]);
+	const message = error instanceof Error ? error.message : String(error ?? "");
 	return (
 		<div role="alert" className={fullScreen ? "grid min-h-dvh place-items-center bg-canvas px-6 text-fg" : "grid min-h-[60vh] place-items-center px-6"}>
 			<div className="flex max-w-md flex-col items-center gap-4 text-center">
@@ -54,29 +49,25 @@ function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean
 				</h1>
 				<p className="leading-relaxed text-muted">{info.detail}</p>
 				<div className="mt-2 flex flex-wrap justify-center gap-3">
-					{!info.notFound ? (
-						<button
-							type="button"
-							onClick={() => window.location.reload()}
-							className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink hover:bg-accent-hover"
-						>
-							<RotateCcw aria-hidden className="size-4" /> Reload
-						</button>
-					) : null}
+					<button
+						type="button"
+						onClick={() => window.location.reload()}
+						className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink hover:bg-accent-hover"
+					>
+						<RotateCcw aria-hidden className="size-4" /> Reload
+					</button>
 					<a href="/" onClick={openOverview} className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold hover:bg-surface-2">
 						<House aria-hidden className="size-4" /> Go to overview
 					</a>
-					{!info.notFound ? (
-						<button
-							type="button"
-							onClick={() => openDevlog("errors")}
-							className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
-						>
-							<Bug aria-hidden className="size-4" /> Developer log
-						</button>
-					) : null}
+					<button
+						type="button"
+						onClick={() => openDevlog("errors")}
+						className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+					>
+						<Bug aria-hidden className="size-4" /> Developer log
+					</button>
 				</div>
-				{message && !info.notFound ? (
+				{message ? (
 					<details className="mt-2 w-full text-left text-xs text-subtle">
 						<summary className="cursor-pointer">Technical details</summary>
 						<pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-surface-2 p-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{message}</pre>
@@ -87,22 +78,22 @@ function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean
 	);
 }
 
-/** Route-level error element: keeps the app shell, replaces just the broken page. */
-export function RouteError() {
-	return <ErrorView error={useRouteError()} />;
+interface BoundaryProps {
+	children: ReactNode;
+	fullScreen?: boolean;
+	/** The address on screen: a new one gets a fresh start. */
+	location?: unknown;
 }
 
-/** Full-screen variant for errors outside the app shell. */
-export function RootRouteError() {
-	return <ErrorView error={useRouteError()} fullScreen />;
-}
-
-/** Last-resort boundary around the whole app (errors outside the router). */
-export class AppErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
-	override state: { error: unknown } = { error: null };
+class ErrorBoundary extends Component<BoundaryProps, { error: unknown; location: unknown }> {
+	override state = { error: null, location: this.props.location };
 
 	static getDerivedStateFromError(error: unknown) {
 		return { error };
+	}
+
+	static getDerivedStateFromProps({ location }: BoundaryProps, state: { location: unknown }) {
+		return location === state.location ? null : { error: null, location };
 	}
 
 	override componentDidCatch(error: unknown, info: ErrorInfo) {
@@ -110,7 +101,21 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { error
 	}
 
 	override render() {
-		if (this.state.error) return <ErrorView error={this.state.error} fullScreen />;
+		if (this.state.error) return <ErrorView error={this.state.error} fullScreen={this.props.fullScreen} />;
 		return this.props.children;
 	}
+}
+
+/** Shows the error screen in place of routes that crash, until the user goes somewhere else. */
+export function RouteErrorBoundary({ children, fullScreen }: { children: ReactNode; fullScreen?: boolean }) {
+	return (
+		<ErrorBoundary location={useLocation()} fullScreen={fullScreen}>
+			{children}
+		</ErrorBoundary>
+	);
+}
+
+/** Last-resort boundary around the whole app (errors outside the router). */
+export function AppErrorBoundary({ children }: { children: ReactNode }) {
+	return <ErrorBoundary fullScreen>{children}</ErrorBoundary>;
 }

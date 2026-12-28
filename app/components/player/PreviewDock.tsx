@@ -1,4 +1,3 @@
-import { AnimatePresence, m } from "framer-motion";
 import { ExternalLink, Headphones, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNow } from "../../lib/hooks";
@@ -8,6 +7,7 @@ import { useAuth } from "../../spotify/auth";
 import { useSettings } from "../../settings/store";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
+import { Presence } from "../ui/Presence";
 
 /**
  * Floating 30-second preview. Uses the preview MP3 when available, otherwise Spotify's
@@ -55,14 +55,13 @@ export function PreviewDock() {
 	}, [track, close]);
 
 	return (
-		<AnimatePresence>
-			{track ? (
+		<Presence items={track ? [track] : []} keyOf={(t) => t.id}>
+			{(track, leaving) => (
 				// On its way out the dock is inert, and presses go through it: this box takes them meanwhile,
 				// or a double-click on Close would play the song in the list behind it.
 				// Under the phone's More sheet (z-40 and up), which it would cover. While it's here the page
 				// has room to scroll its last rows clear of it (`data-preview`, index.css).
 				<div
-					key={track.id}
 					data-preview
 					// A press the box itself takes leaves focus where closing the dock put it.
 					onMouseDown={(e) => {
@@ -70,13 +69,10 @@ export function PreviewDock() {
 					}}
 					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
 				>
-					<m.aside
+					<aside
 						aria-label={`Preview: ${track.name}`}
-						initial={{ opacity: 0, y: 24, scale: 0.97 }}
-						animate={{ opacity: 1, y: 0, scale: 1 }}
-						exit={{ opacity: 0, y: 16, scale: 0.97 }}
-						transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-						className="overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-pop"
+						className="overflow-hidden rounded-2xl border border-line-strong bg-surface-2 shadow-pop transition duration-220 ease-out-expo starting:translate-y-6 starting:scale-97 starting:opacity-0 leaving:translate-y-4 leaving:scale-97 leaving:opacity-0"
+						{...leaving}
 					>
 						<div className="flex items-center gap-3 p-3">
 							<Artwork images={track.album.images} size={48} className="size-12" />
@@ -123,9 +119,9 @@ export function PreviewDock() {
 								loading="lazy"
 							/>
 						)}
-					</m.aside>
+					</aside>
 				</div>
-			) : null}
-		</AnimatePresence>
+			)}
+		</Presence>
 	);
 }

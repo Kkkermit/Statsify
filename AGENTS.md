@@ -33,7 +33,7 @@ with no account and no network; the end-to-end tests use it.
 | Build         | Vite 8 (Rolldown), Tailwind CSS 4 through `@tailwindcss/vite` (no Tailwind config file) |
 | Server state  | TanStack Query 5                                                                        |
 | Client state  | Zustand 5 (some stores persisted to `localStorage`)                                     |
-| Lists, motion | TanStack Virtual; Framer Motion (`LazyMotion` + `domMin`) and CSS keyframes             |
+| Lists, motion | TanStack Virtual; CSS keyframes and transitions                                         |
 | Storage (web) | `localStorage` (small state), IndexedDB via `idb` (history, lyrics cache)               |
 | Imports       | `fflate` (zip) in a Web Worker                                                          |
 | Icons, font   | `lucide-react`, Figtree (bundled via `@fontsource-variable`, no network fonts)          |
@@ -172,8 +172,9 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 ### Boot and the app shell
 
 `main.tsx` installs the developer log first (so it sees everything), then renders `App` inside an
-error boundary. `App.tsx` sets up TanStack Query, Framer Motion (globally reduced when the user
-asks), the router, the tooltip layer, the right-click menu and the developer-log panel. Routes
+error boundary. `App.tsx` sets up TanStack Query, the router (`BrowserRouter`: nothing uses React
+Router's data router, which would add 18 KB to start-up), the tooltip layer, the right-click menu
+and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
 page). A **session boundary** clears the query cache, history, sync status and player, and closes
 the details sheet, a 30-second preview and the full-screen player, whenever the session changes
@@ -1137,12 +1138,12 @@ The code works around these; don't "fix" code that looks odd without checking th
   (`-m-1 p-1`, `scroll-px-1`), and `<main>` has `scroll-py-2`, so a ring at an edge is never cut.
 - Cards with a title use `p-5 sm:p-6`; a section's "See all" link takes `-ml-3`, so wrapped under
   its title its text starts where the title does (`e2e/layout.spec.ts` measures these rules).
-- Motion: Framer Motion through `LazyMotion` (use `m.` components) or CSS keyframes. To keep
-  start-up small only its animations are loaded (`domMin`): `whileHover`, `whileTap`,
-  `whileFocus`, `whileInView`, `drag` and `layout` do nothing, so use CSS for those (the landing
-  page's cards rise in on scroll with `animate-rise`, held until they're in view). What
-  `AnimatePresence` is taking away is `inert` and presses go through it: something round or behind
-  it has to take them (the toasts' stack, the preview's box, the More sheet's scrim). Everything
+- Motion is CSS: keyframes (`animate-rise` and the like; the landing page's cards rise in on
+  scroll, held until they're in view) and transitions. What also animates out goes in `Presence`
+  (`components/ui/Presence.tsx`: toasts, the More sheet, the preview), which keeps it until its
+  transitions end: `starting:` classes say where it comes in from, `leaving:` ones where it goes.
+  What is leaving is `inert` and presses go through it: something round or behind it has to take
+  them (the toasts' stack, the preview's box, the More sheet's scrim). Everything
   must respect reduced motion (system or the app setting, `data-motion="reduced"`) and
   performance mode (`data-perf`), which also removes blur, glow (`--accent-glow`) and decorative
   animation (the playing bars, the lyrics' breathing dots; `index.css`), keeping only spinners and
@@ -1637,7 +1638,7 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 232 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 269 KB in 25 files with its page and the full-screen player (1.3.0: 272.3 KB in 26); the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 26 files) or a playlist as the start page (29 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 272 KB (below 1.3.0's start-up in every case) or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 289 KB in 35 files |
+| Initial JS (gzip)                 | about 184 KB for the landing page in 8 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 220 KB in 24 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 25 files) or a playlist as the start page (28 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 240 KB in 33 files |
 | JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |

@@ -120,6 +120,8 @@ test.describe("lyrics", () => {
 		expect(sung.transition).not.toMatch(/\bcolor\b|\ball\b/);
 		expect(singing.s).toBe("1");
 		expect(singing.color).toBe(sung.color);
+		// Its lift moves with the fill, every frame: a transition would start over each time.
+		expect(singing.transition).not.toMatch(/\btransform\b|\ball\b/);
 	});
 
 	test("selecting a line in the Now Playing card plays from there", async ({ page }) => {

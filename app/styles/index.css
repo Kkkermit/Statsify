@@ -17,6 +17,9 @@
    shell's bars slim down there so the page between them keeps room to show something. */
 @custom-variant short (@media (max-height: 30rem));
 
+/* An element on its way out (components/ui/Presence.tsx): what it goes to. */
+@custom-variant leaving (&[inert]);
+
 /*
  * `tilt:` styles a cover while it leans toward the pointer (usePointerTilt in
  * components/media/tilt.ts sets data-tilt and the --tilt-* variables on the element under the
@@ -653,7 +656,9 @@
 		text-shadow: 0 0 0.6em var(--lyric-glow);
 		transform: translateY(-0.04em);
 	}
+	/* Its lift follows --p, new every frame: a transition would start over sixty times a second. */
 	.lyric-line[data-status="active"] .lyric-word[data-s="1"] {
+		transition: text-shadow 400ms ease;
 		background-image: linear-gradient(
 			90deg,
 			var(--lyric-sung) calc(var(--p, 0) * (100% + 0.6em) - 0.6em),
