@@ -26,7 +26,8 @@ away.
 - **Import each when it arrives:** you can import Account data now and the extended streaming history
   later. Plays in both are counted once and keep the extended history's details (album, device,
   skips), and importing the same file again adds nothing.
-- **Carry on meanwhile:** you can open other pages while a long history is read.
+- **Carry on meanwhile:** you can open other pages while a long history is read, or drop more files on
+  the page: they're read next.
 - **Import complete** lists, for each file, the new plays, podcast plays, plays you already had, and
   entries skipped because they had no song or episode (ads, for example).
 
