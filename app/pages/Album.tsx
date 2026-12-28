@@ -31,7 +31,7 @@ export default function Album() {
 
 	return (
 		<Page title={head?.name ?? "Album"}>
-			<header className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end">
+			<header className="mb-8 flex flex-col gap-6 sm:@md:flex-row sm:@md:items-end">
 				{head ? (
 					<TiltCover className="w-fit shrink-0 rounded-xl">
 						<Artwork images={head.images} size={224} priority className="size-44 shadow-pop sm:size-56" alt={`Cover of ${head.name}`} />
@@ -91,7 +91,7 @@ export default function Album() {
 				</Button>
 				{al ? (
 					<>
-						<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(al.uri)}>
+						<Button size="lg" variant="ghost" wrap icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(al.uri)}>
 							Open in Spotify
 						</Button>
 						<ItemMenu
