@@ -58,7 +58,7 @@ function PartRow({
 	);
 }
 
-/** Files that couldn't be read, with the reason, and the private ones that were left alone. */
+/** Files that couldn't be read, or only in part, with the reason, and the private ones that were left alone. */
 export function ExportNotes({ found, className }: { found: FoundData; className?: string }) {
 	const { unread, leftAlone: kinds } = found;
 	if (!unread.length && !kinds.length) return null;
@@ -66,7 +66,7 @@ export function ExportNotes({ found, className }: { found: FoundData; className?
 		<div className={className}>
 			{unread.length ? (
 				<Notice tone="warning" icon={<FileWarning />} className="mb-4">
-					<p>{pluralize(unread.length, "file")} couldn't be read:</p>
+					<p>{pluralize(unread.length, "file")} couldn't be read in full:</p>
 					<ul className="mt-1">
 						{unread.map((file, i) => (
 							<li key={i}>

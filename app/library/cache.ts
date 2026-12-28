@@ -11,6 +11,7 @@
  * Best-effort: without storage, lists load from Spotify.
  */
 import { openDB, type IDBPDatabase } from "idb";
+import { isStorageFull } from "../lib/storage";
 import type { AlbumRef, ArtistRef, Playlist, PlaylistItem, SpotifyImage, Track } from "../spotify/types";
 import { LIBRARY_DB as DB_NAME } from "./keptLists";
 
@@ -504,7 +505,7 @@ export function saveList<L extends ListId>(
 			await prune(d, [account, list]);
 		} catch (err) {
 			// Out of space, most likely: make room for next time rather than keep a stale copy.
-			if (isQuotaError(err)) await clearLibraryCacheNow().catch(() => undefined);
+			if (isStorageFull(err)) await clearLibraryCacheNow().catch(() => undefined);
 		}
 	});
 }
@@ -592,12 +593,6 @@ async function prune(d: IDBPDatabase, keep: Key): Promise<void> {
 		...drop.flatMap((key) => [write.objectStore(LISTS).delete(key), write.objectStore(INDEX).delete(key)]),
 		write.done,
 	]);
-}
-
-function isQuotaError(err: unknown): boolean {
-	return (
-		err instanceof DOMException && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED")
-	);
 }
 
 async function clearLibraryCacheNow(): Promise<void> {

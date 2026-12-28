@@ -17,3 +17,18 @@ it("never fetches the desktop database's code in the browser", async () => {
 	expect(await storageInfo()).toBeNull();
 	expect(fetched).not.toHaveBeenCalled();
 });
+
+it("says there is no room for more plays, and keeps those it had", async () => {
+	const { loadDataset, saveDataset } = await import("./storage");
+	const { emptyDataset } = await import("./dataset");
+	const kept = emptyDataset("full");
+	await saveDataset(kept);
+	const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+		throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+	});
+	await expect(saveDataset({ ...kept, updatedAt: kept.updatedAt + 1 }, kept)).rejects.toThrow(
+		/no room left to keep this/,
+	);
+	put.mockRestore();
+	expect((await loadDataset("full"))?.updatedAt).toBe(kept.updatedAt);
+});

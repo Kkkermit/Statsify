@@ -157,6 +157,34 @@ describe("import worker", () => {
 		}
 	});
 
+	it("says so in plain words when a file inside a zip is damaged", async () => {
+		const songs = Array.from({ length: 300 }, (_, i) =>
+			play(new Date(Date.UTC(2024, 0, 1, i)).toISOString(), `Song ${i}`),
+		);
+		const bytes = zipSync({ "Streaming_History_Audio_2024.json": strToU8(JSON.stringify(songs)) });
+		// In the middle of the compressed data: the zip itself still opens.
+		for (let i = 200; i < 260; i++) bytes[i] ^= 0xff;
+		const posted = await runImport([new File([bytes], "my_spotify_data.zip")]);
+		expect(posted.at(-1)).toEqual({
+			type: "error",
+			message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file.",
+		});
+	});
+
+	it("tells a history file with no plays from one it can't read", async () => {
+		const files = [
+			new File(["[]"], "StreamingHistory_podcast_0.json"),
+			new File(['[{"when":"2024-01-01","what":"A"}]'], "StreamingHistory_music_0.json"),
+			new File([JSON.stringify([play("2024-01-01T10:00:00Z", "A")])], "Streaming_History_Audio_2024.json"),
+		];
+		const done = (await runImport(files)).at(-1);
+		expect(done?.type === "done" && done.results.map((r) => [r.name, r.added, r.error])).toEqual([
+			["Streaming_History_Audio_2024.json", 1, undefined],
+			["StreamingHistory_podcast_0.json", 0, "No plays in it"],
+			["StreamingHistory_music_0.json", 0, "Not in a form Statsify can read"],
+		]);
+	});
+
 	it("says so when nothing in the selection is from an export", async () => {
 		for (const file of [
 			new File(["{}"], "YourLibrary.zip.txt"),
@@ -253,6 +281,7 @@ describe("an Account data export", () => {
 					...without("Follow.json", "Userdata.json"),
 					"YourLibrary.json": JSON.stringify(accountDataFiles()["YourLibrary.json"]).slice(0, 500),
 					"Marquee.json": [{ who: "The Example Band", how: "often" }],
+					"YourLibrary2.json": { tracks: [{ song: "A" }], artists: [{ name: "The Example Band" }] },
 					"SearchQueries.json": " ".repeat(30_001),
 					"Inferences.json": { inferences: [] },
 				}),
@@ -263,8 +292,16 @@ describe("an Account data export", () => {
 			{ name: "Marquee.json", error: "Not in a form Statsify can read" },
 			{ name: "SearchQueries.json", error: "File is too large to import" },
 			{ name: "YourLibrary.json", error: "Damaged or incomplete file" },
+			{ name: "YourLibrary2.json", error: "Some of it isn't in a form Statsify can read" },
 		]);
-		expect(Object.keys(done.found!.parts).sort()).toEqual(["playlists", "podcasts", "recaps", "requests", "taste"]);
+		expect(Object.keys(done.found!.parts).sort()).toEqual([
+			"library",
+			"playlists",
+			"podcasts",
+			"recaps",
+			"requests",
+			"taste",
+		]);
 	});
 
 	it("reads loose files, renamed ones by what is in them, and adds them to a zip's", async () => {

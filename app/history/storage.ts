@@ -8,6 +8,7 @@
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { IS_DESKTOP } from "../lib/env";
+import { storageError } from "../lib/storage";
 import { isValidDataset, sanitizePodcasts, type Dataset } from "./dataset";
 import type * as Sqlite from "./sqlite";
 import type { StorageInfo } from "./sqlite";
@@ -129,8 +130,11 @@ export async function saveDataset(next: Dataset, prev: Dataset | null = null): P
 	}
 	const tx = (await db()).transaction(STORE, "readwrite");
 	if (!unchangedSince(await tx.store.get(next.owner), prev)) throw new HistoryChangedError();
-	await tx.store.put(next);
-	await tx.done;
+	try {
+		await Promise.all([tx.store.put(next), tx.done]);
+	} catch (err) {
+		throw storageError(err);
+	}
 	tabs?.postMessage(next.owner);
 }
 

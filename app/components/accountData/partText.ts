@@ -101,7 +101,7 @@ const FIGURES: { [K in PartId]: (part: Parts[K]) => string[] } = {
 		...counts([[p.audiences.length, "artist"]]).map((artists) => `listener groups for ${artists}`),
 	],
 	profile: (p) => [
-		// A calendar day, kept as midnight UTC.
+		// The day as Spotify gave it: in the user's own time zone it could be the one before or after.
 		...(p.joinedAt ? [`joined ${formatDate(p.joinedAt, { dateStyle: "medium", timeZone: "UTC" })}`] : []),
 		...(p.followers === null ? [] : [pluralize(p.followers, "follower")]),
 		...(p.following === null ? [] : [`${formatNumber(p.following)} following`]),
