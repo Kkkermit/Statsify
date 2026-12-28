@@ -1,8 +1,8 @@
 import { Disc3, ExternalLink, Play } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useParams } from "react-router";
-import { artistAlbums } from "../analytics/entities";
-import { artistHistory } from "../analytics/history";
+import { artistAlbums, type EntityRef, type EntityRow } from "../analytics/entities";
+import { artistHistory, type ArtistHistory } from "../analytics/history";
 import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
 import { MostPlayedAlbums, MostPlayedSongs } from "../components/history/MostPlayed";
 import { openEntity } from "../components/history/sheetStore";
@@ -18,6 +18,7 @@ import { Button, ButtonLink } from "../components/ui/Button";
 import { Badge } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
 import { Page, Section } from "../components/ui/Layout";
+import type { Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
 import { formatCompact, formatDate, formatListening, formatNumber } from "../lib/format";
@@ -26,7 +27,7 @@ import { usePlayer } from "../player/store";
 import { useSections } from "../settings/pageOptions";
 import { useArtistSongs, useLikedHere } from "../spotify/artistSongs";
 import { useArtist, useArtistAlbums, useTopTracks } from "../spotify/queries";
-import { TIME_RANGES, type Track } from "../spotify/types";
+import { TIME_RANGES, type AlbumRef, type Artist as ArtistDetails, type Track } from "../spotify/types";
 import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { ItemMenu } from "../components/pageOptions/StartHere";
@@ -54,6 +55,95 @@ function LikedSongs({ artist, songs }: { artist: string; songs: Track[] }) {
 					{all ? "Show fewer" : `Show all ${formatNumber(songs.length)}`}
 				</Button>
 			) : null}
+		</Section>
+	);
+}
+
+/** The artist's highest place in your top tracks over each range; `unknown` says why there's none to tell yet. */
+function Ranking({ ranks }: { ranks: { label: string; rank: number | null; unknown: string | null }[] }) {
+	return (
+		<section aria-label="Your ranking" className="card mt-10 p-5 first:mt-0 sm:px-6 lg:mt-12">
+			{ranks.some((r) => r.rank || r.unknown) ? (
+				<>
+					<p className="text-sm font-medium text-muted">Their highest place in your top tracks</p>
+					<dl className="mt-3 grid grid-cols-3 gap-3 sm:gap-6">
+						{ranks.map((r) => (
+							<div key={r.label} className="flex min-w-0 flex-col-reverse justify-end">
+								<dt className="mt-1 text-xs text-muted sm:text-sm">{r.label}</dt>
+								{r.rank ? (
+									<dd className="text-3xl font-extrabold tracking-tight">#{r.rank}</dd>
+								) : (
+									<dd className="flex min-h-9 items-center text-sm font-semibold sm:text-base">{r.unknown ?? "Not ranked"}</dd>
+								)}
+							</div>
+						))}
+					</dl>
+				</>
+			) : (
+				<p className="text-sm text-muted">
+					<span className="font-semibold text-fg">Not ranked.</span> None of their songs are in your top 50 for the last 4 weeks, 6 months or year.
+				</p>
+			)}
+		</section>
+	);
+}
+
+function YourListening({
+	artist,
+	ds,
+	history,
+	played,
+	releases,
+}: {
+	artist: ArtistDetails;
+	ds: Dataset;
+	history: ArtistHistory;
+	played: { ref: EntityRef; albums: EntityRow[] };
+	releases: AlbumRef[] | undefined;
+}) {
+	const chart = history.series.length > 1;
+	const beside = history.tracks.length > 0 && (chart || played.albums.length > 0);
+	return (
+		<Section
+			id="history"
+			title={`You and ${artist.name}`}
+			description="From your listening history"
+			action={
+				<Button variant="outline" size="sm" onClick={() => openEntity({ ref: played.ref })}>
+					All your stats
+				</Button>
+			}
+		>
+			{/* By the section's own width: a sidebar on either side leaves it half a laptop's window. */}
+			<div className="@container/you">
+				<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
+					<StatTile label="Listening time" value={formatListening(history.ms)} />
+					<StatTile label="Plays" value={formatNumber(history.plays)} />
+					<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among your artists" />
+					<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
+				</div>
+				<div className={cn("mt-6 grid grid-cols-1 items-start gap-6", beside && "@4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr]")}>
+					{chart ? (
+						<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
+							<AreaChart label={`Monthly listening to ${artist.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
+						</ChartFrame>
+					) : null}
+					{history.tracks.length ? (
+						<MostPlayedSongs
+							artist={artist.name}
+							songs={history.tracks}
+							ds={ds}
+							releases={releases}
+							className={beside ? "@4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1" : undefined}
+						/>
+					) : null}
+					{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
+				</div>
+				{/* Last, so that nothing being read moves as it arrives. */}
+				<Suspense>
+					<ArtistNote name={artist.name} uri={artist.uri} />
+				</Suspense>
+			</div>
 		</Section>
 	);
 }
@@ -114,88 +204,14 @@ export default function Artist() {
 	};
 	if (artist.isError) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={retry} /></Page>;
 
-	const sections: SectionDef[] = [
-		{
-			id: "ranking",
-			title: "Your ranking",
-			content: (
-				<section aria-label="Your ranking" className="card mt-10 p-5 first:mt-0 sm:px-6 lg:mt-12">
-					{ranks.some((r) => r.rank || r.unknown) ? (
-						<>
-							<p className="text-sm font-medium text-muted">Their highest place in your top tracks</p>
-							<dl className="mt-3 grid grid-cols-3 gap-3 sm:gap-6">
-								{ranks.map((r) => (
-									<div key={r.label} className="flex min-w-0 flex-col-reverse justify-end">
-										<dt className="mt-1 text-xs text-muted sm:text-sm">{r.label}</dt>
-										{r.rank ? (
-											<dd className="text-3xl font-extrabold tracking-tight">#{r.rank}</dd>
-										) : (
-											<dd className="flex min-h-9 items-center text-sm font-semibold sm:text-base">{r.unknown ?? "Not ranked"}</dd>
-										)}
-									</div>
-								))}
-							</dl>
-						</>
-					) : (
-						<p className="text-sm text-muted">
-							<span className="font-semibold text-fg">Not ranked.</span> None of their songs are in your top 50 for the last 4 weeks, 6 months or year.
-						</p>
-					)}
-				</section>
-			),
-		},
-	];
-	if (history && played && dataset) {
-		const chart = history.series.length > 1;
-		const beside = history.tracks.length > 0 && (chart || played.albums.length > 0);
+	const sections: SectionDef[] = [{ id: "ranking", title: "Your ranking", content: <Ranking ranks={ranks} /> }];
+	if (a && dataset && history && played)
 		sections.push({
 			id: "history",
 			title: "Your listening",
-			content: (
-				<Section
-					id="history"
-					title={`You and ${a?.name}`}
-					description="From your listening history"
-					action={
-						<Button variant="outline" size="sm" onClick={() => openEntity({ ref: played.ref })}>
-							All your stats
-						</Button>
-					}
-				>
-					{/* By the section's own width: a sidebar on either side leaves it half a laptop's window. */}
-					<div className="@container/you">
-						<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
-							<StatTile label="Listening time" value={formatListening(history.ms)} />
-							<StatTile label="Plays" value={formatNumber(history.plays)} />
-							<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among your artists" />
-							<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
-						</div>
-						<div className={cn("mt-6 grid grid-cols-1 items-start gap-6", beside && "@4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr]")}>
-							{chart ? (
-								<ChartFrame title="Listening over time" table={{ columns: ["Month", "Minutes"], rows: history.series.map((p) => [formatDate(p.t, { month: "short", year: "numeric" }), Math.round(p.ms / 60000)]) }}>
-									<AreaChart label={`Monthly listening to ${a?.name}`} points={history.series.map((p) => ({ t: p.t, v: p.ms / 60000 }))} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={monthTick} formatValue={(v) => `${Math.round(v)} min`} height={200} />
-								</ChartFrame>
-							) : null}
-							{history.tracks.length ? (
-								<MostPlayedSongs
-									artist={a?.name ?? ""}
-									songs={history.tracks}
-									ds={dataset}
-									releases={releases}
-									className={beside ? "@4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1" : undefined}
-								/>
-							) : null}
-							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
-						</div>
-						{/* Last, so that nothing being read moves as it arrives. */}
-						<Suspense>
-							<ArtistNote name={a?.name ?? ""} uri={a?.uri ?? ""} />
-						</Suspense>
-					</div>
-				</Section>
-			),
+			content: <YourListening artist={a} ds={dataset} history={history} played={played} releases={releases} />,
 		});
-	} else if (phase === "unavailable") sections.push({ id: "history", title: "Your listening", content: <HistoryUnavailable className="mt-8 first:mt-0" /> });
+	else if (phase === "unavailable") sections.push({ id: "history", title: "Your listening", content: <HistoryUnavailable className="mt-8 first:mt-0" /> });
 	// Nothing says there's no history until it has opened and the artist's name is here to look for in it.
 	else if (phase === "loading" || (dataset?.ts.length && !a))
 		sections.push({
