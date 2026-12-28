@@ -285,6 +285,19 @@ test("a history dropped before Spotify says who you are is refused with a reason
 	await expect(page.getByText("Statsify can't tell yet which account to add this to")).toBeVisible();
 });
 
+test("an import that can't fetch its code offline says so, and works once back online", async ({ page, context }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	const files = page.locator('input[type="file"]');
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	await context.setOffline(true);
+	await files.setInputFiles(historyFile(3));
+	await expect(page.getByRole("alert").filter({ hasText: "couldn't be downloaded" })).toContainText("Check your connection, then try again.");
+	await context.setOffline(false);
+	await files.setInputFiles(historyFile(3));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+});
+
 test("podcasts and the import summary show what the history holds", async ({ page }) => {
 	await enterDemo(page, "/insights");
 	await settled(page);
