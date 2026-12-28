@@ -269,6 +269,7 @@ export async function fakeDesktop(page: Page, options: FakeDesktopOptions = {}):
 					case "app_info":
 						return { version: "1.0.0", os, arch: os === "macos" ? "aarch64" : "x86_64" };
 					case "set_tray_tooltip":
+					case "open_devtools":
 					case "oauth_cancel":
 					case "window_set_material":
 						return null;
