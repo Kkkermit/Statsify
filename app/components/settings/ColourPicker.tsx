@@ -5,7 +5,7 @@ import { type ACCENT_PRESETS, hexToRgb, hslToRgb, normalizeHex, rgbToHex, rgbToH
 
 export type ColourPreset = (typeof ACCENT_PRESETS)[number];
 
-const SWATCH = "grid size-10 place-items-center rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
+const SWATCH = "grid size-10 place-items-center rounded-full border-2 forced-color-adjust-none transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
 const RAINBOW = "conic-gradient(from 90deg, #ff6b6b, #fcd34d, #7ed957, #34d399, #4dabf7, #a78bfa, #f472b6, #ff6b6b)";
 
 /** The system's colour picker, a hue slider, and hex or RGB values. */
@@ -34,7 +34,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 
 	return (
 		<div role="group" aria-label={label} className="mt-4 grid gap-4 rounded-xl border border-line bg-[var(--card-2)] p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-			<label className="group relative grid size-16 cursor-pointer place-items-center rounded-2xl shadow-card ring-1 ring-line-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-text" style={{ background: value }} data-tip="Open the colour picker">
+			<label className="group relative grid size-16 cursor-pointer place-items-center rounded-2xl forced-color-adjust-none shadow-card ring-1 ring-line-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-text" style={{ background: value }} data-tip="Open the colour picker">
 				<Pipette aria-hidden className="size-5 opacity-0 drop-shadow transition-opacity group-hover:opacity-90" style={{ color: l > 0.6 ? "#0a0a0a" : "#ffffff" }} />
 				<input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Colour picker" className="absolute inset-0 size-full cursor-pointer opacity-0" />
 			</label>

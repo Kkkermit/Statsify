@@ -862,30 +862,61 @@ html:has(#main) {
 	transition-duration: 0s !important;
 }
 
+/*
+ * Windows contrast themes paint every background in the page's colour. Fills that say something (bars, what is
+ * chosen or on, progress) keep theirs, in the contrast theme's own colours, as do drawings (SVG).
+ */
 @media (forced-colors: active) {
+	:root {
+		--bg: Canvas !important;
+		--surface-1: Canvas !important;
+		--surface-2: Canvas !important;
+		--surface-3: Canvas !important;
+		--border: CanvasText !important;
+		--border-strong: CanvasText !important;
+		--text: CanvasText !important;
+		--text-muted: CanvasText !important;
+		--text-subtle: CanvasText !important;
+		--danger: CanvasText !important;
+		--warning: CanvasText !important;
+		--accent: Highlight !important;
+		--accent-hover: Highlight !important;
+		--accent-ink: HighlightText !important;
+		--accent-text: Highlight !important;
+		--chart-1: Highlight !important;
+		--chart-ink: HighlightText !important;
+		--chart-muted: color-mix(in srgb, CanvasText 40%, Canvas) !important;
+		--chart-grid: color-mix(in srgb, CanvasText 40%, Canvas) !important;
+		--track: color-mix(in srgb, CanvasText 40%, Canvas) !important;
+		--heat-1: color-mix(in srgb, Highlight 30%, Canvas) !important;
+		--heat-2: color-mix(in srgb, Highlight 45%, Canvas) !important;
+		--heat-3: color-mix(in srgb, Highlight 60%, Canvas) !important;
+		--heat-4: color-mix(in srgb, Highlight 80%, Canvas) !important;
+		--heat-5: Highlight !important;
+	}
+	.bg-accent,
+	.bg-accent-text,
+	.bg-fg,
+	.bg-chart,
+	.bg-chart-muted,
+	.bg-muted,
+	.range,
+	.hue-range,
+	.lyric-dot,
+	[role="switch"] {
+		forced-color-adjust: none;
+	}
+	a:not(.bg-accent, .bg-fg) {
+		color: LinkText;
+	}
 	.card,
 	.chrome {
 		border: 1px solid CanvasText;
 	}
-
-	/* A contrast theme paints a switch's knob and track the same colour, which hides whether it's on. */
-	[role="switch"] {
-		forced-color-adjust: none;
-		background-color: Canvas;
-		border-color: CanvasText;
-	}
-	[role="switch"][aria-checked="true"] {
-		background-color: Highlight;
-		border-color: Highlight;
-	}
-	[role="switch"] > span {
-		background-color: CanvasText;
-	}
-	[role="switch"][aria-checked="true"] > span {
-		background-color: HighlightText;
-	}
-	[role="switch"]:focus-visible {
-		outline-color: CanvasText;
+	/* The empty part of a bar has the page's colour. */
+	[role="meter"],
+	[role="progressbar"] {
+		outline: 1px solid CanvasText;
 	}
 }
 

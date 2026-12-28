@@ -29,6 +29,9 @@ performance**. What goes where is [your layout](#your-layout). Statsify remember
 **High contrast** keeps its own colours: no album accent and no background tint (Settings says so).
 Your accent and chart colour still apply, as bright as High contrast needs.
 
+With a **Windows contrast theme** on, Statsify uses that theme's colours everywhere, charts included,
+and leaves out the album colours, whatever you chose here.
+
 **Settings → Data & about → Reset appearance** goes back to Midnight with the green accent, and turns
 album colours, the tint and the chart colour off.
 
