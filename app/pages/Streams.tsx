@@ -295,7 +295,9 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const p = data.previous;
 	const delta = (a: number, b: number) =>
 		b > 0 && rangeId !== "custom" && rangeId !== "all" ? { value: (a - b) / b, label: "vs the period before" } : null;
-	const days = Math.max(1, (deferred.to - deferred.from) / 86_400_000);
+	const length = (deferred.to - deferred.from) / 86_400_000;
+	// A custom range is whole days, one of them maybe 23 or 25 hours long as the clocks change.
+	const days = Math.max(1, rangeId === "custom" ? Math.round(length) : length);
 	const columns: Column[] = data.series.map((pt, i) => ({
 		key: String(pt.t),
 		label: tickLabel[data.bucket](pt.t),

@@ -115,6 +115,12 @@ test("Streams steps back by a period so long that it would start before any date
 	await expect(page.getByRole("region", { name: "Every play" })).toContainText("1 play, newest first");
 });
 
+test("a day of 25 hours, as the clocks go back, is one day of Streams' average", async ({ page }) => {
+	const day = Array.from({ length: 10 }, (_, i) => play(`2024-10-27T1${i}:00:00Z`, 200_000, "Morning", "A", "X"));
+	await open(page, "/streams?range=custom&from=2024-10-27&to=2024-10-27", day);
+	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*10\s*10 a day on average/);
+});
+
 test("plays from other years say which year", async ({ page }) => {
 	await open(page, "/streams?range=all");
 	const times = page.getByRole("region", { name: "Every play" }).locator("time:visible");
