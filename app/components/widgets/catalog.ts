@@ -1,7 +1,9 @@
-/** What the gallery says about each widget, and the widths it takes: with customise mode's code, not the Overview's. */
-// Icons the app starts with, or ones nothing else uses. One that the Overview's widgets draw too
-// would become a file of its own that opening the Overview waits for, and one that another page
-// draws, a file of its own that customise mode waits for.
+/**
+ * What the gallery says about each widget, and the widths it takes: part of customise mode's code, not the Overview's.
+ *
+ * The icons are ones the app starts with or nothing else uses. One that the Overview's widgets or another page draws
+ * too would become a file of its own, to wait for as the Overview or customise mode opens.
+ */
 import {
 	Activity,
 	Album,
@@ -22,14 +24,13 @@ import {
 } from "lucide-react";
 import type { WidgetInstance, WidgetType } from "../../settings/layout";
 
-export type WidgetWidth = WidgetInstance["width"];
+type WidgetWidth = WidgetInstance["width"];
 
-export interface CatalogEntry {
+interface CatalogEntry {
 	description: string;
-	/** Where its data comes from, in a few words. */
 	source: string;
 	icon: LucideIcon;
-	/** The widths it can take, the one it's added with first. */
+	/** The one it's added with comes first. */
 	widths: readonly WidgetWidth[];
 }
 
@@ -47,7 +48,7 @@ export const CATALOG: Record<WidgetType, CatalogEntry> = {
 		description: "Listening time, plays, top artist and streak over the last 30 days.",
 		source: "Your listening history, or Spotify without one",
 		icon: Activity,
-		// Four tiles need the page's whole width.
+		// Four tiles need the whole width.
 		widths: ["full"],
 	},
 	"top-tracks": {

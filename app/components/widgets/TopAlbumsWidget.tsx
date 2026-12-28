@@ -9,7 +9,7 @@ import { AlbumRow } from "./AlbumRow";
 import { PERIOD } from "./period";
 import type { WidgetProps } from "./registry";
 
-/** Spotify has no top albums list: these are ranked from the top tracks, those with more and higher-ranked ones first. */
+/** Spotify has no list of top albums: these are ranked from the top tracks. */
 export function TopAlbumsWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term", rows = 6 } = options;
 	const tracks = useTopTracks(range);

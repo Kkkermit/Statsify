@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
 /** Up to three cards, as many side by side as fit, the last one filling its row. */
-export function Cards({ children }: { children: ReactNode[] }) {
+export function CardRow({ children }: { children: ReactNode[] }) {
 	const count = children.filter(Boolean).length;
 	if (!count) return null;
 	return (
