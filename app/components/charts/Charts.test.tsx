@@ -26,7 +26,7 @@ describe("<AreaChart />", () => {
 
 		Object.defineProperty(chart, "clientWidth", { configurable: true, value: 800 });
 		act(() => resized.forEach((cb) => cb()));
-		// 800px wide minus 44px of axis on the left and 12px of padding on the right.
+		// 800 px less 44 px of axis on the left and 12 px of padding on the right.
 		expect(gridRight()).toBe("788");
 		expect(gridRight()).not.toBe(before);
 	});
@@ -60,7 +60,7 @@ describe("<ColumnChart /> by keyboard", () => {
 		expect(status).toHaveTextContent("Wedday: 5 plays");
 		fireEvent.keyDown(chart, { key: "Home" });
 		expect(status).toHaveTextContent("Monday: 3 plays");
-		// An image's contents are hidden from screen readers: the announcement can't live there.
+		// Screen readers skip what's inside an image.
 		expect(status.closest('[role="img"]')).toBeNull();
 		fireEvent.blur(chart);
 		expect(status).toHaveTextContent("");
@@ -163,8 +163,7 @@ describe("<ColumnChart /> labels", () => {
 
 describe("<SplitBar />", () => {
 	it("gives parts percentages that add up to 100", () => {
-		// 7 of 8 is 87.5 % and 1 of 8 is 12.5 %: rounded alone, 88 % and 13 % (101 %). The small
-		// part keeps the 13 % it has on its own, as the skip rate beside it.
+		// 87.5 % and 12.5 % rounded alone are 88 and 13. The small part keeps its 13 %, which the skip rate shows too.
 		render(
 			<SplitBar
 				label="Completed vs skipped"
@@ -189,7 +188,7 @@ describe("<StatTile />", () => {
 		expect(screen.queryByText(/[▲▼]/)).toBeNull();
 		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.5, label: "vs the period before" }} />);
 		expect(screen.getByText("▼ 50%")).toBeInTheDocument();
-		// Half a percent counts as a change both ways.
+		// Half a percent counts as a change.
 		rerender(<StatTile label="Streams" value="12" delta={{ value: 0.005, label: "vs the period before" }} />);
 		expect(screen.getByText("▲ 1%")).toBeInTheDocument();
 		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.005, label: "vs the period before" }} />);
