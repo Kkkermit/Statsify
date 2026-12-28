@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedDemo, settled, trackErrors } from "./helpers";
+import { mockSpotify } from "./mock-spotify";
 
 /** Getting around: what a page shows is in its address, and names, dates and figures lead to their own page or stats. */
 
@@ -160,4 +161,46 @@ test("the search finds Statsify's pages, a setting and a folder, and leads to ea
 	await page.getByRole("searchbox", { name: "Search", exact: true }).fill("insi");
 	await places.getByRole("link", { name: "Insights" }).click();
 	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
+});
+
+test("an artist's name leads to them on an album's card, and from the full-screen player", async ({ page }) => {
+	await seedDemo(page);
+	await page.addInitScript(() =>
+		localStorage.setItem("ss.layout", JSON.stringify({ state: { overview: [{ id: "a", type: "top-albums", width: "full", options: {} }] }, version: 1 })),
+	);
+	const main = page.getByRole("main");
+	for (const [address, within] of [
+		["/top/albums", main],
+		["/library?tab=albums", main],
+		["/search?q=night", main],
+		["/", main.getByRole("region", { name: "Top albums" })],
+	] as const) {
+		await page.goto(address);
+		const cards = within.locator("li, .card-interactive").filter({ has: page.locator('a[href^="/album/"]') });
+		const artist = cards.first().locator('a[href^="/artist/"]').first();
+		const name = await artist.innerText();
+		await artist.click();
+		await expect(page.getByRole("heading", { level: 1, name }), address).toBeVisible();
+	}
+	await page.getByRole("button", { name: "Full-screen player" }).click();
+	const player = page.getByRole("dialog", { name: "Full-screen player" });
+	const album = player.getByRole("link").last();
+	const name = await album.innerText();
+	await album.click();
+	await expect(player).toBeHidden();
+	await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+});
+
+test("the Overview suggests importing once, and not again after Not now", async ({ page }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/");
+	const main = page.getByRole("main");
+	await expect(main.getByRole("link", { name: /import/i })).toHaveCount(1);
+	await main.getByRole("button", { name: "Not now" }).click();
+	await expect(main.getByRole("heading", { level: 1 })).toBeFocused();
+	await expect(main.getByRole("link", { name: /import/i })).toHaveCount(0);
+	await page.reload();
+	await expect(main.getByRole("region", { name: "Key stats" })).toBeVisible();
+	await expect(main.getByRole("region", { name: "Recently played" })).toBeVisible();
+	await expect(main.getByRole("link", { name: /import/i })).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 import { Disc3, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { isTypingTarget } from "../../lib/hooks";
+import { isTypingTarget, useClosesOnMove } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { useLyrics, useShowWords } from "../../lyrics/useLyrics";
 import { usePollingBoost } from "../../player/polling";
@@ -17,6 +17,7 @@ import { LyricsSkeleton } from "../lyrics/LyricsSkeleton";
 import { MAC_TITLE_BAR_HEIGHT } from "../layout/macTitleBar";
 import { Artwork } from "../media/Artwork";
 import { TiltCover } from "../media/TiltCover";
+import { AlbumLink, ArtistLinks } from "../media/TrackRow";
 import { DevicesOnDemand } from "../player/DevicesOnDemand";
 import { IssueBanner } from "../player/PlayerBar";
 import { ProgressBar, TransportControls, VolumeControl } from "../player/PlayerControls";
@@ -73,7 +74,6 @@ const LABELS: Record<ImmersiveView, string> = { cover: "Full-screen player", lyr
  * 4.5:1 there.
  */
 function TrackTitle({ track, playing, compact }: { track: Track; playing: boolean; compact?: boolean }) {
-	const artists = track.artists.map((a) => a.name).join(", ");
 	// Smaller for a name that takes many lines (a movement of a symphony): at full size it would push
 	// the controls under it off a laptop's screen.
 	const long = track.name.length > 60;
@@ -82,9 +82,9 @@ function TrackTitle({ track, playing, compact }: { track: Track; playing: boolea
 		<div className="min-w-0">
 			<p className="eyebrow">{playing ? "Now playing" : "Paused"}</p>
 			<h2 className={cn("font-extrabold tracking-tight text-balance [overflow-wrap:anywhere]", compact ? "mt-2 leading-[1.08]" : "mt-3 leading-[1.04]", sizes[long ? 1 : 0])}>{track.name}</h2>
-			<p className={cn("font-semibold text-muted [overflow-wrap:anywhere]", compact ? "mt-2 text-[clamp(1rem,1.4vw,1.35rem)]" : "mt-3 text-[clamp(1.1rem,1.9vw,1.75rem)]")}>{artists}</p>
+			<p className={cn("font-semibold text-muted [overflow-wrap:anywhere] [&>span]:whitespace-normal", compact ? "mt-2 text-[clamp(1rem,1.4vw,1.35rem)]" : "mt-3 text-[clamp(1.1rem,1.9vw,1.75rem)]")}><ArtistLinks track={track} /></p>
 			<p className="mt-1 text-subtle [overflow-wrap:anywhere]">
-				{track.album.name}
+				<AlbumLink track={track} />
 				{track.album.releaseYear ? ` · ${track.album.releaseYear}` : ""}
 			</p>
 		</div>
@@ -129,6 +129,9 @@ export default function Immersive() {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const idle = useIdle();
 	const [devicesOpen, setDevicesOpen] = useState(false);
+
+	// An artist's or the album's page would open unseen behind the player.
+	useClosesOnMove(true, () => void closeImmersive());
 
 	// Focus moves in on open and back where it was on close; Tab stays inside.
 	useEffect(() => {
@@ -316,7 +319,9 @@ export default function Immersive() {
 						<Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14" />
 						<div className="min-w-0 flex-[1_1_14rem]">
 							<h2 className="truncate text-lg font-extrabold">{track.name}</h2>
-							<p className="truncate text-sm text-muted">{track.artists.map((a) => a.name).join(", ")}</p>
+							<p className="truncate text-sm text-muted">
+								<ArtistLinks track={track} />
+							</p>
 						</div>
 						{lyricsTools}
 					</div>

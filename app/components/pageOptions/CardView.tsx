@@ -80,7 +80,7 @@ function MediaRow({
 				>
 					{title}
 				</Link>
-				{subtitle ? <div className="truncate text-sm text-muted">{subtitle}</div> : null}
+				{subtitle ? <div className="-my-0.5 truncate py-0.5 text-sm text-muted">{subtitle}</div> : null}
 				{badge ? <div className="mt-1">{badge}</div> : null}
 			</div>
 			{menu ? <div className="relative z-10 shrink-0">{menu}</div> : null}

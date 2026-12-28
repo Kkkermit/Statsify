@@ -75,6 +75,16 @@ export function ArtistLinks({ track }: { track: Track }) {
 	);
 }
 
+/** The song's album, leading to its page; a podcast's show and a local file's album have none. */
+export function AlbumLink({ track }: { track: Track }) {
+	if (track.kind !== "track" || !track.album.id) return track.album.name;
+	return (
+		<Link to={`/album/${track.album.id}`} className="hover:text-fg hover:underline focus-visible:underline">
+			{track.album.name}
+		</Link>
+	);
+}
+
 function Movement({ value }: { value: number | null | undefined }) {
 	if (value === undefined) return null;
 	if (value === null)

@@ -1,6 +1,7 @@
 import { Folder, Heart, Library, ListMusic, Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { ArtistNames } from "../components/media/ArtistNames";
 import { Artwork } from "../components/media/Artwork";
 import { CardGrid, MediaCard } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
@@ -204,7 +205,7 @@ function SearchView() {
 										<h3 className="mb-3 text-lg font-bold">Albums</h3>
 										<CardGrid dense>
 											{r.albums.map((a) => (
-												<MediaCard key={a.id} to={`/album/${a.id}`} images={a.images} title={a.name} subtitle={a.artists.map((x) => x.name).join(", ")} onPlay={() => void playContext(a.uri)} />
+												<MediaCard key={a.id} to={`/album/${a.id}`} images={a.images} title={a.name} subtitle={<ArtistNames artists={a.artists} />} onPlay={() => void playContext(a.uri)} />
 											))}
 										</CardGrid>
 									</div>

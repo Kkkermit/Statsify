@@ -3,6 +3,7 @@ import { useNow } from "../../lib/hooks";
 import { kindLabel, visibleReleases } from "../../releases/releases";
 import { refreshReleases, useReleases } from "../../releases/useReleases";
 import { useReleasesPrefs } from "../../settings/pageOptions";
+import { ArtistNames } from "../media/ArtistNames";
 import { ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import { AlbumRow } from "./AlbumRow";
@@ -41,7 +42,7 @@ export function NewReleasesWidget({ widget, options }: WidgetProps) {
 						key={r.id}
 						album={r}
 						facts={[
-							r.artists.map((a) => a.name).join(", "),
+							r.artists.length > 0 && <ArtistNames key="artists" artists={r.artists} />,
 							kindLabel(r.kind),
 							<time key="date" dateTime={r.date}>
 								{formatReleaseDate(r.date)}

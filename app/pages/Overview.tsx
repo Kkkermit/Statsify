@@ -1,11 +1,11 @@
 import { ExternalLink, RotateCcw, Sparkles, Upload } from "lucide-react";
-import { Fragment, lazy, Suspense } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { useLocation } from "react-router";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { loadCustomise, startCustomise, useCustomising } from "../components/customise/customiseStore";
 import { ImportPrompt } from "../components/history/ImportPrompt";
 import { Artwork } from "../components/media/Artwork";
-import { Button, ButtonLink } from "../components/ui/Button";
+import { Button } from "../components/ui/Button";
 import { EmptyState, Notice } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { Widget } from "../components/widgets/Widget";
@@ -16,8 +16,9 @@ import { SPOTIFY_DASHBOARD_URL } from "../lib/env";
 import { errorMessage } from "../lib/errors";
 import { greeting } from "../lib/format";
 import { useDailyNow, useNow } from "../lib/hooks";
-import { announce } from "../lib/notify";
+import { announce, toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
+import { readJSON, writeJSON } from "../lib/storage";
 import {
 	defaultOverview,
 	overviewRows,
@@ -27,6 +28,9 @@ import {
 } from "../settings/layout";
 import { SpotifyError } from "../spotify/client";
 import { queryClient, useMe } from "../spotify/queries";
+
+/** Set once someone has said "Not now" to importing: the Overview, opened every day, asks no more. */
+const DECLINED_KEY = "ss.import-declined";
 
 const OverviewEditor = lazy(() => loadCustomise().then((m) => ({ default: m.OverviewEditor })));
 
@@ -47,7 +51,8 @@ export default function Overview() {
 	const historyReady = useHistory((s) => s.status === "ready");
 	// A history that couldn't be opened is there all the same: no nudge to import one.
 	const unreadable = useHistory((s) => s.storageError !== null);
-	const suggestImport = historyReady && !unreadable && !hasImportedHistory(dataset);
+	const [declined, setDeclined] = useState(() => readJSON<unknown>(DECLINED_KEY, false) === true);
+	const suggestImport = historyReady && !unreadable && !declined && !hasImportedHistory(dataset);
 
 	const widgets = useOverviewWidgets();
 	const rows = overviewRows(widgets);
@@ -59,6 +64,13 @@ export default function Overview() {
 			icon={<Sparkles />}
 			buttonIcon={<Upload aria-hidden className="size-4" />}
 			className={promptOnTop ? undefined : "mt-4"}
+			onDecline={() => {
+				writeJSON(DECLINED_KEY, true);
+				setDeclined(true);
+				// The card goes with the button: focus goes to the page's heading rather than being lost.
+				document.querySelector<HTMLElement>("[data-page-heading]")?.focus({ preventScroll: true });
+				toast("You can still do it any time from Import history");
+			}}
 		>
 			<strong className="text-fg">Want lifetime minutes?</strong> Spotify's API only shares your last 50 plays. Import
 			your Spotify data export to unlock total listening time, streaks, skips, devices and year-by-year insights. The
@@ -137,16 +149,7 @@ export default function Overview() {
 						</span>
 					</span>
 				}
-				actions={
-					<>
-						{suggestImport ? (
-							<ButtonLink to="/import" variant="outline" size="sm" icon={<Upload aria-hidden className="size-4" />}>
-								Import full history
-							</ButtonLink>
-						) : null}
-						<CustomiseButton page="overview" />
-					</>
-				}
+				actions={<CustomiseButton page="overview" />}
 			/>
 
 			{refused ? (
