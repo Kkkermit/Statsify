@@ -212,15 +212,18 @@ export function TopListsSection({
 	);
 }
 
-function RecordCard({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub: string }) {
+/** `art`: a cover, in the icon's place. */
+function RecordCard({ icon, art, label, value, sub }: { icon: ReactNode; art?: ReactNode; label: string; value: string; sub: string }) {
 	return (
 		<div className="card card-interactive p-5">
-			<span
-				aria-hidden
-				className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text [&_svg]:size-5"
-			>
-				{icon}
-			</span>
+			{art ?? (
+				<span
+					aria-hidden
+					className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text [&_svg]:size-5"
+				>
+					{icon}
+				</span>
+			)}
 			<p className="mt-4 text-sm text-muted">{label}</p>
 			<p className="mt-1 truncate text-2xl font-extrabold tracking-tight">{value}</p>
 			<p className="mt-1 line-clamp-2 text-sm text-muted">{sub}</p>
@@ -228,7 +231,8 @@ function RecordCard({ icon, label, value, sub }: { icon: ReactNode; label: strin
 	);
 }
 
-export function RecordsSection({ records: r }: { records: H.Records }) {
+export function RecordsSection({ records: r, ds }: { records: H.Records; ds: Dataset }) {
+	const song = r.obsession && ds.tracks[r.obsession.track];
 	return (
 		<Section id="records" title="Records" description="Your personal bests in this period">
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @4xl:grid-cols-4">
@@ -246,6 +250,7 @@ export function RecordsSection({ records: r }: { records: H.Records }) {
 				/>
 				<RecordCard
 					icon={<Repeat />}
+					art={r.obsession && song ? <EntityArt row={{ ref: { kind: "track", track: r.obsession.track }, uri: song.u, image: song.i ?? null, name: song.n }} /> : undefined}
 					label="Biggest obsession"
 					value={r.obsession ? `${r.obsession.plays}× in a day` : "–"}
 					sub={r.obsession ? `${r.obsession.name} · ${r.obsession.artist}` : ""}

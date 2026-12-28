@@ -1,8 +1,23 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { DiscoverySection } from "./HistorySections";
+import { records } from "../../analytics/history";
+import { DatasetBuilder, emptyDataset } from "../../history/dataset";
+import { DiscoverySection, RecordsSection } from "./HistorySections";
 
 const month = (m: number) => new Date(2026, m, 1).getTime();
+
+describe("<RecordsSection />", () => {
+	it("shows the cover of the song played most in a day", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		const play = { ms: 200_000, artist: "Mara Vale", album: "Tides", uri: null, flags: 0, platform: null, country: null };
+		b.add({ ...play, ts: month(10), track: "Undertow" });
+		for (const i of [1, 2]) b.add({ ...play, ts: month(11) + i * 3_600_000, track: "Harbour", image: "https://i.scdn.co/image/tides" });
+		const ds = b.finish();
+		const { container } = render(<RecordsSection records={records(ds)} ds={ds} />);
+		expect(screen.getByText("Harbour · Mara Vale")).toBeInTheDocument();
+		expect(container.querySelector("img")).toHaveAttribute("src", "https://i.scdn.co/image/tides");
+	});
+});
 
 describe("<DiscoverySection />", () => {
 	it("says so when no month of the period brought a new artist, rather than charting zeros", () => {

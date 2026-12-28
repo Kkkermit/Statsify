@@ -528,7 +528,8 @@ export interface Records {
 	biggestDay: { date: number; ms: number } | null;
 	/** `plays` are its streams, like every "plays" in Insights; `ms` is all of its listening. */
 	longestSession: { start: number; end: number; ms: number; plays: number } | null;
-	obsession: { name: string; artist: string; date: number; plays: number } | null;
+	/** `track` is its index in the dataset. */
+	obsession: { track: number; name: string; artist: string; date: number; plays: number } | null;
 	sessions: number;
 	avgSessionMs: number;
 }
@@ -565,7 +566,7 @@ export function records(ds: Dataset, range: Range = {}): Records {
 	const closeDay = () => {
 		if (!biggest || dayTotal > biggest.ms) biggest = { date: dayStart(day), ms: dayTotal };
 		for (const t of touched) {
-			if (!obsession || dayStreams[t] > obsession.plays) obsession = { name: ds.tracks[t].n, artist: ds.artists[ds.tracks[t].a], date: dayStart(day), plays: dayStreams[t] };
+			if (!obsession || dayStreams[t] > obsession.plays) obsession = { track: t, name: ds.tracks[t].n, artist: ds.artists[ds.tracks[t].a], date: dayStart(day), plays: dayStreams[t] };
 			dayStreams[t] = 0;
 		}
 		touched.length = 0;

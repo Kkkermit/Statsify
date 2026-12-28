@@ -242,7 +242,7 @@ for (const zone of ZONES) {
 				});
 				expect(r.avgSessionMs).toBeCloseTo(709_999 / 3);
 				// Every song was streamed at most once a day: the first one found keeps the record.
-				expect(r.obsession).toEqual({ name: "Morning", artist: "A", date: at(2025, 1, 6), plays: 1 });
+				expect(r.obsession).toEqual({ track: 0, name: "Morning", artist: "A", date: at(2025, 1, 6), plays: 1 });
 			});
 
 			it("ranks songs and artists by time and by streams, ties in a fixed order", () => {
@@ -1080,7 +1080,7 @@ function reference(ds: Dataset) {
 			if (!biggest || d.ms > biggest.ms) biggest = { date: midnight(day), ms: d.ms };
 			for (const [t, n] of d.perTrack)
 				if (!obsession || n > obsession.plays)
-					obsession = { name: ds.tracks[t].n, artist: ds.artists[ds.tracks[t].a], date: midnight(day), plays: n };
+					obsession = { track: t, name: ds.tracks[t].n, artist: ds.artists[ds.tracks[t].a], date: midnight(day), plays: n };
 		}
 		const sessions: { start: number; end: number; ms: number; plays: number }[] = [];
 		for (const p of ps) {

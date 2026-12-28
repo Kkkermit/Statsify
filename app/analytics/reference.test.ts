@@ -160,7 +160,7 @@ describe("a hand-made week, worked out by hand", () => {
 		expect(r.avgSessionMs).toBeCloseTo(TOTAL / 7, 6);
 		// Saturday noon: Alpha started at 11:56:40, Beta ended at 12:05 (Monday morning's is 390,000).
 		expect(r.longestSession).toEqual({ start: at(8, 11, 56, 40), end: at(8, 12, 5), ms: 400_000, plays: 2 });
-		expect(r.obsession).toEqual({ name: "Alpha", artist: "Ann", date: midnight(3), plays: 2 });
+		expect(r.obsession).toEqual({ track: 0, name: "Alpha", artist: "Ann", date: midnight(3), plays: 2 });
 	});
 
 	it("ranks songs and artists by time and by streams", () => {
