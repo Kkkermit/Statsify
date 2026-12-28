@@ -80,7 +80,7 @@ export default function Import() {
 
 			{status === "demo" ? <Notice className="mb-6">You're in demo mode with generated sample history. Imports here are merged into the sample, so sign in to keep your own history separate.</Notice> : null}
 
-			<div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+			<div className="grid grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
 				<div className="space-y-6">
 					<div
 						onDragOver={(e) => {

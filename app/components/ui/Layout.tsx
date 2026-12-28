@@ -4,10 +4,17 @@ import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/hooks";
 
-/** Page wrapper: consistent gutters, max width and entrance animation. */
+/**
+ * Page wrapper: consistent gutters, max width and entrance animation. Its contents are a container, so
+ * grids follow the room the sidebars leave (`@2xl:`), not the window.
+ */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
 	useDocumentTitle(title);
-	return <div className="mx-auto w-full max-w-[96rem] animate-rise px-4 pt-6 pb-16 sm:px-6 lg:px-10 lg:pt-8">{children}</div>;
+	return (
+		<div className="mx-auto w-full max-w-[96rem] animate-rise px-4 pt-6 pb-16 sm:px-6 lg:px-10 lg:pt-8">
+			<div className="@container">{children}</div>
+		</div>
+	);
 }
 
 export function PageHeader({

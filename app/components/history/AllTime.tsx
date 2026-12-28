@@ -46,7 +46,7 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 			<p className="mb-4 text-sm text-muted">
 				Everything from your first listen on <span className="font-semibold text-fg">{formatDate(s.firstTs, { day: "numeric", month: "long", year: "numeric" })}</span> ({formatAgo(s.firstTs, now)}) to your latest, {formatAgo(s.lastTs, now)}.
 			</p>
-			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 				<StatTile label="Streams" icon={<Repeat />} value={formatNumber(s.streams)} sub={`${pluralize(s.plays, "play")} in all`} />
 				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} />
 				<StatTile label="Songs" icon={<Music2 />} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
