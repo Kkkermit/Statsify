@@ -148,7 +148,8 @@ export default function NowPlaying() {
 
 	return (
 		<Page title={`${track.name} · Now playing`}>
-			<div className={cn("grid grid-cols-1 gap-10", cards.length > 0 && "@2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]")}>
+			{/* A list of songs needs a wider column than lyrics, all that's here with the queue beside the page. */}
+			<div className={cn("grid grid-cols-1 gap-10", cards.length > 0 && (queueBeside ? "@2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : "@4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"))}>
 				<section aria-label="Now playing" className="flex flex-col items-center text-center">
 					{/* As big as the window's height allows the song's name and heart to show under it
 					    without scrolling (at full size, a 768 px laptop screen hides the name under the
