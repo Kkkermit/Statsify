@@ -8,7 +8,7 @@ import { fetchLyrics, LyricsError } from "./lrclib";
 import { buildLyrics } from "./timeline";
 import type { Lyrics, LyricsRecord } from "./types";
 
-/** Cache key: the Spotify track, or (for local files) what identifies the song. */
+/** Files on the user's device have no id. */
 function lyricsKey(track: Pick<Track, "id" | "name" | "artists" | "durationMs">): string {
 	return track.id ? `t:${track.id}` : `l:${track.artists[0]?.name ?? ""}|${track.name}|${Math.round(track.durationMs / 1000)}`;
 }
@@ -24,7 +24,7 @@ async function loadLyrics(track: Track, signal: AbortSignal): Promise<LyricsReco
 
 type LyricsStatus = "off" | "unsupported" | "loading" | "error" | "ready";
 
-/** Lyrics for a track, laid out on its timeline. Fetched once per track and cached. */
+/** Lyrics for a track, laid out on its timeline. */
 export function useLyrics(track: Track | null | undefined) {
 	const enabled = useSettings((s) => s.lyrics);
 	const demo = useAuth((s) => s.status === "demo");
@@ -49,16 +49,12 @@ export function useLyrics(track: Track | null | undefined) {
 
 export type LyricsState = ReturnType<typeof useLyrics>;
 
-/** Whether there are words to show, synced or not: not for missing or instrumental lyrics, lyrics turned off, podcasts, errors or while loading. */
+/** Whether there are words to lay out, synced or not. */
 export function hasWords(state: Pick<LyricsState, "status" | "lyrics">): boolean {
 	return state.status === "ready" && (state.lyrics?.kind === "synced" || state.lyrics?.kind === "plain");
 }
 
-/**
- * Whether a lyrics view should lay out the words (true) or show the cover instead (false). While a
- * song's lyrics are loading it keeps the answer it last gave (words, to begin with), so the view
- * doesn't swap to the cover and back, or the other way, every time the song changes.
- */
+/** `hasWords`, but while the next song's lyrics load it keeps its last answer, so the view doesn't jump. */
 export function useShowWords(state: Pick<LyricsState, "status" | "lyrics">): boolean {
 	const words = hasWords(state);
 	const loading = state.status === "loading";

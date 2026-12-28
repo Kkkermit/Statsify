@@ -1,16 +1,14 @@
 /**
  * The desktop app's saved copy of localStorage (`keptState.ts`) across versions and against bad
- * storage: the first start on what each release kept, switching to an older release and back,
- * keys a future version adds, storage that refuses writes or is turned off, and hostile values in
- * the WebView or in the copy. Each start loads the app's modules afresh, then restores, as
- * `main.tsx` does; the copy (the Rust side) lives in this file and outlasts every restart.
+ * storage. Each start loads the app's modules afresh, then restores, as `main.tsx` does; the copy
+ * (the Rust side) lives in this file and outlasts every restart.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Env from "./env";
 import type * as KeptState from "./keptState";
 import type * as WebStorage from "./webStorage";
 import type * as Platform from "./platform";
-import type { SHELF } from "./releases.testdata";
+import type { SHELF } from "./olderVersions.testdata";
 import {
 	CLIENT_ID,
 	COLORS,
@@ -23,12 +21,12 @@ import {
 	releaseTokens,
 	SETTINGS,
 	type Release,
-} from "./releases.testdata";
+} from "./olderVersions.testdata";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const MiB = 1024 * 1024;
 
-// The shell's `app_state.rs`, with its limits: a batch it refuses is refused whole.
+// The shell's `app_state.rs`, with its limits: a batch with one bad entry is refused whole.
 let file: { generation: number; entries: Record<string, string | null> } = { generation: 0, entries: {} };
 const saves: Record<string, string | null>[] = [];
 const refusals: string[] = [];
@@ -60,13 +58,10 @@ vi.mock("./platform", async (orig) => ({
 }));
 
 type App = Awaited<ReturnType<typeof startApp>>;
-/** The app started last, which a restart (or the end of a test) stops. */
+/** The app started last, stopped by a restart or the end of a test. */
 let running: { kept: typeof KeptState; webStorage: typeof WebStorage } | null = null;
 
-/**
- * Start the app: its modules load (every persisted store reads localStorage as it does), then the
- * copy is read and storage put in step with it, and the stores read again if anything came back.
- */
+/** Load the app's modules on what localStorage holds, then put it in step with the copy. */
 async function startApp() {
 	running?.kept.resetKeptForTests();
 	vi.resetModules();
@@ -85,7 +80,7 @@ async function startApp() {
 		import("../settings/playlistPrefs"),
 		import("../components/history/Rankings"),
 	]);
-	// As main.tsx's start() does before the first render: keep this in step with it.
+	// Keep in step with `start()` in main.tsx.
 	const restored = await kept.restoreKeptState();
 	if (restored.length > 0) {
 		if (auth.storedSessionContinues()) {
@@ -110,8 +105,6 @@ const keptOf = (values: Record<string, string>) =>
 	Object.fromEntries(Object.entries(values).filter(([k]) => KEPT_KEYS.includes(k)));
 const folders = (app: App, account = "user:me") =>
 	app.shelf.useShelfStore.getState().byAccount[account]?.folders.map((f) => f.name);
-/** What an older release does to localStorage while it runs (it knows nothing of the copy). */
-const olderRelease = (run: () => void) => run();
 
 function seed(values: Record<string, string>) {
 	for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
@@ -190,7 +183,6 @@ describe("switching to an older release and back", () => {
 	async function upgradedFrom(release: Release) {
 		seed(releaseStorage(release, NOW));
 		const app = await startApp();
-		// Spotify said who is signed in: this version notes it with the sign-in.
 		app.auth.rememberAccount("me", app.auth.currentSession());
 		await vi.advanceTimersByTimeAsync(0);
 		expect(file.entries["ss.auth"]).toContain('"account":"me"');
@@ -202,14 +194,12 @@ describe("switching to an older release and back", () => {
 		await startApp();
 		const mine = Object.keys(newStorage(NOW)).map((key) => [key, file.entries[key]]);
 		expect(Object.fromEntries(mine)).toEqual(newStorage(NOW));
-		// v1.3.0 keeps the same copy (any `ss.*` key it holds): its change went to the file, and the note with it.
-		olderRelease(() => {
-			const settings = json("ss.settings") as { state: Record<string, unknown> };
-			const value = JSON.stringify({ state: { ...settings.state, theme: "light" }, version: 2 });
-			localStorage.setItem("ss.settings", value);
-			file = { generation: file.generation + 1, entries: { ...file.entries, "ss.settings": value } };
-			localStorage.setItem("ss.kept", String(file.generation));
-		});
+		// v1.3.0 keeps the same copy, so its change goes to the file too, and the note with it.
+		const settings = json("ss.settings") as { state: Record<string, unknown> };
+		const value = JSON.stringify({ state: { ...settings.state, theme: "light" }, version: 2 });
+		localStorage.setItem("ss.settings", value);
+		file = { generation: file.generation + 1, entries: { ...file.entries, "ss.settings": value } };
+		localStorage.setItem("ss.kept", String(file.generation));
 		const app = await startApp();
 		expect(app.restored).toEqual([]);
 		expect(app.settings.useSettings.getState().theme).toBe("light");
@@ -223,19 +213,17 @@ describe("switching to an older release and back", () => {
 	for (const release of ["v1.0.0", "v1.2.2"] as const) {
 		it(`${release} refreshed the sign-in, changed the theme and made a folder: all kept`, async () => {
 			await upgradedFrom(release);
-			olderRelease(() => {
-				// Each release refreshes with the fields it knows: v1.0.0 drops login, clientId and the account.
-				const tokens = { ...releaseTokens(release, NOW), refreshToken: "refreshed-by-the-older-release" };
-				localStorage.setItem("ss.auth", JSON.stringify(tokens));
-				const settings = json("ss.settings") as { state: Record<string, unknown> };
-				localStorage.setItem(
-					"ss.settings",
-					JSON.stringify({ state: { ...settings.state, theme: "light" }, version: 2 }),
-				);
-				const shelf = json("ss.playlist-shelf") as { state: { byAccount: typeof SHELF } };
-				shelf.state.byAccount["user:me"].folders.push({ id: "f2", name: "Made in the older release", playlists: [] });
-				localStorage.setItem("ss.playlist-shelf", JSON.stringify(shelf));
-			});
+			// Each release refreshes with the fields it knows.
+			const tokens = { ...releaseTokens(release, NOW), refreshToken: "refreshed-by-the-older-release" };
+			localStorage.setItem("ss.auth", JSON.stringify(tokens));
+			const settings = json("ss.settings") as { state: Record<string, unknown> };
+			localStorage.setItem(
+				"ss.settings",
+				JSON.stringify({ state: { ...settings.state, theme: "light" }, version: 2 }),
+			);
+			const shelf = json("ss.playlist-shelf") as { state: { byAccount: typeof SHELF } };
+			shelf.state.byAccount["user:me"].folders.push({ id: "f2", name: "Made in the older release", playlists: [] });
+			localStorage.setItem("ss.playlist-shelf", JSON.stringify(shelf));
 
 			const app = await startApp();
 			expect(app.restored).toEqual([]);
@@ -253,7 +241,7 @@ describe("switching to an older release and back", () => {
 
 	it("the older release signed out: still signed out, with the settings", async () => {
 		await upgradedFrom("v1.2.2");
-		olderRelease(() => localStorage.removeItem("ss.auth"));
+		localStorage.removeItem("ss.auth");
 		const app = await startApp();
 		expect(app.auth.useAuth.getState()).toMatchObject({ status: "signed-out", error: null });
 		expect(file.entries["ss.auth"]).toBeNull();
@@ -262,19 +250,17 @@ describe("switching to an older release and back", () => {
 
 	it("the older release signed in as someone else: that sign-in, with no account noted from before", async () => {
 		await upgradedFrom("v1.1.0");
-		olderRelease(() => {
-			localStorage.setItem(
-				"ss.auth",
-				JSON.stringify({
-					accessToken: "a-other",
-					refreshToken: "r-other",
-					expiresAt: NOW + 3_600_000,
-					scope: "",
-					login: "x",
-					clientId: CLIENT_ID,
-				}),
-			);
-		});
+		localStorage.setItem(
+			"ss.auth",
+			JSON.stringify({
+				accessToken: "a-other",
+				refreshToken: "r-other",
+				expiresAt: NOW + 3_600_000,
+				scope: "",
+				login: "x",
+				clientId: CLIENT_ID,
+			}),
+		);
 		const app = await startApp();
 		expect(app.auth.useAuth.getState().tokens).toMatchObject({ refreshToken: "r-other" });
 		expect(app.auth.useAuth.getState().tokens?.account).toBeUndefined();
@@ -283,7 +269,7 @@ describe("switching to an older release and back", () => {
 
 	it("the older release entered the demo: the demo, and the sign-in kept for later", async () => {
 		await upgradedFrom("v1.2.2");
-		olderRelease(() => localStorage.setItem("ss.demo", "true"));
+		localStorage.setItem("ss.demo", "true");
 		const app = await startApp();
 		expect(app.auth.useAuth.getState().status).toBe("demo");
 		expect(file.entries["ss.demo"]).toBe("true");
@@ -294,7 +280,7 @@ describe("switching to an older release and back", () => {
 describe("versions that number a store differently", () => {
 	it("a newer copy beats an older WebView's value of a store saved under another version", async () => {
 		// A newer Statsify (shelf version 2) saved a folder, then the installer put this version back
-		// and the WebView lost that write: it holds the shelf from before, the copy holds the folder.
+		// and the WebView lost that write.
 		const shelf = (names: string[]) =>
 			JSON.stringify({
 				state: {
@@ -349,7 +335,6 @@ describe("keys this version doesn't know (a newer version's)", () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(file.entries["ss.settings"]).toContain('"theme":"oled"');
 		expect(refusals).toEqual([]);
-		// The WebView keeps what it holds.
 		expect(localStorage.getItem("ss.too-big")).toHaveLength(MiB + 1);
 	});
 });
@@ -372,12 +357,12 @@ describe("localStorage that refuses writes", () => {
 		let app = await startApp();
 		const full = quota((key) => key === "ss.auth");
 		app.storage.writeJSON("ss.auth", { ...releaseTokens("v1.2.2", NOW), refreshToken: "rotated" });
-		// Something small still fits, and its save notes the copy's generation if allowed to.
+		// Something small still fits, and its save may note the copy's generation.
 		app.storage.writeJSON("ss.fullscreenView", "cover");
 		await vi.advanceTimersByTimeAsync(0);
 		expect(file.entries["ss.auth"]).toContain("rotated");
 		expect(app.storage.readJSON<{ refreshToken?: string }>("ss.auth", {}).refreshToken).toBe("rotated");
-		// localStorage still has the spent token: it must not claim to be level with the copy.
+		// localStorage still has the spent token, so it mustn't claim to be level with the copy.
 		expect(json("ss.auth")?.refreshToken).toBe("refresh-v1.2.2");
 		expect(Number(marker())).toBeLessThan(file.generation);
 

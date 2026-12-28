@@ -1,9 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sleep } from "./lib/sleep";
 import { once, prefetchFirstPage, prefetchOnIntent, prefetchPage, pages, prefetchLinks, preloadLikelyPages, usePageLoading } from "./routes";
 
-// Which page modules were evaluated, in order. A module's code runs once per test file, so each
-// test below uses pages no other test loads.
+// Which page modules ran, in order. Each runs once per test file, so each test below uses pages no
+// other test loads.
 const { loaded, page } = vi.hoisted(() => {
 	const loaded: string[] = [];
 	const page = (name: string) => () => {
@@ -26,8 +27,7 @@ vi.mock("./pages/Setup", page("setup"));
 vi.mock("./pages/Settings", page("settings"));
 vi.mock("./pages/Callback", page("callback"));
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-/** Loading a module takes real time: wait until `names` have loaded. */
+/** Loading a module takes real time. */
 const loadedSoFar = (names: string[]) => vi.waitFor(() => expect(loaded).toEqual(names));
 
 beforeEach(() => {
@@ -112,7 +112,7 @@ describe("following links", () => {
 
 	it("counts keyboard focus, whatever the still pointer happens to be over", async () => {
 		document.querySelector<HTMLElement>("[href='/import']")!.focus();
-		// What a browser reports when the page changes under a pointer nobody moves.
+		// What a browser reports when the page changes under a still pointer.
 		over("[href='/album/one']", "mouse", "pointerover");
 		await loadedSoFar(["import"]);
 	});

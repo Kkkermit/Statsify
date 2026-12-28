@@ -24,19 +24,17 @@ describe("where Up next ends", () => {
 		expect(after("d", "abcdabcdab", { queued: "abcd" })).toBe("abcd");
 		expect(after("b", "abcdabcdcdabcdab", { queued: "abcdabcd" })).toBe("abcdabcdcd");
 		expect(after("a", "aaaaaa", { order: "a", queued: "a" })).toBe("a");
-		// One queued on a phone comes first: Statsify doesn't know of it, only of its own after it.
+		// One queued on a phone comes first, which Statsify doesn't know of.
 		expect(after("d", "zxabcdab", { queued: "x" })).toBe("zx");
 	});
 
 	it("leaves an answer that isn't the list again as it is", () => {
 		expect(after("b", "cd")).toBe("cd");
-		// Spotify's own suggestions after the last song, or songs queued elsewhere.
 		expect(after("b", "cdpqr")).toBe("cdpqr");
 		expect(after("d", "abcx")).toBe("abcx");
 		expect(after("b", "cdabcd", { order: "" })).toBe("cdabcd");
 		expect(after("o", "pqr")).toBe("pqr");
 		expect(after("d", "")).toBe("");
-		// Shorter than Spotify's answers get: all of it is to play.
 		expect(after("d", "abcd", { full: false })).toBe("abcd");
 	});
 });

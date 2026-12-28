@@ -2,10 +2,7 @@ import { useCallback } from "react";
 import { useNavigate } from "react-router";
 import { beginLogin, clientId } from "./auth";
 
-/**
- * One sign-in action for every "Connect / Use my Spotify" button: send people to the setup
- * guide if there's no Client ID yet, otherwise start sign-in and land on the overview.
- */
+/** Starts sign-in and lands on the Overview, or opens the set-up guide if there's no Client ID yet. */
 export function useSignIn(): () => void {
 	const navigate = useNavigate();
 	return useCallback(() => {
@@ -15,7 +12,7 @@ export function useSignIn(): () => void {
 		}
 		beginLogin()
 			.then(() => navigate("/", { replace: true }))
-			// Failures are shown from useAuth().error.
+			// The landing page shows failures from `useAuth().error`.
 			.catch(() => undefined);
 	}, [navigate]);
 }

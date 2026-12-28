@@ -1,26 +1,19 @@
 /**
- * The requests the New releases scan makes (`releases/scan.ts`), one page each, so the scan can
- * pace every request it sends: `before` runs right before each one goes out, the client's own
- * retries included. Apart from `endpoints.ts` because only the scan needs them, and it loads with
- * the New releases code, not at start-up. A 429 fails at once: the scan waits far longer than
- * Spotify asks.
+ * The requests of the New releases scan (`releases/scan.ts`), one page each: `before` runs right
+ * before each one goes out, retries included, so the scan can pace them. Apart from `endpoints.ts`,
+ * which loads at start-up.
  */
-import { spotify, SpotifyError } from "./client";
+import { isLimitRefused, spotify, SpotifyError } from "./client";
 import * as N from "./normalize";
+import { entries, type Raw } from "./normalize";
 import type { Artist, ArtistAlbum, Playlist, PlaylistItem, TimeRange } from "./types";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Spotify JSON; the normalisers check every field
-type Raw = any;
-
 export interface PacedOptions {
-	/** The session the scan belongs to: nothing goes out once it has ended. */
 	session: number;
 	signal?: AbortSignal;
 	/** Waits for the request's turn. */
 	before: () => Promise<void>;
 }
-
-const entries = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter((x) => x != null) : []);
 
 async function get<T = Raw>(
 	path: string,
@@ -37,10 +30,6 @@ async function get<T = Raw>(
 	});
 }
 
-const isLimitRefused = (err: unknown) =>
-	err instanceof SpotifyError && err.status === 400 && /limit/i.test(err.message);
-
-/** An album or single from an artist's list, with what the list says about it. */
 export function artistAlbum(raw: Raw): ArtistAlbum {
 	return {
 		...N.albumRef(raw),
@@ -52,24 +41,17 @@ export function artistAlbum(raw: Raw): ArtistAlbum {
 	};
 }
 
-/**
- * The page size Development Mode accepts here (`getArtistAlbums` in `endpoints.ts` explains):
- * learnt once, so only the first artist pays for a refused 10.
- */
+/** Halved once if Development Mode refuses it, for every artist after. */
 let latestLimit = 10;
 
 export interface ArtistLatest {
 	albums: ArtistAlbum[];
-	/** How many albums and singles the artist has, when Spotify says. */
 	total: number | null;
 }
 
 /**
- * An artist's newest albums and singles, unsorted: one page of both, and, when that page holds
- * no single and there are more, one page of singles. Spotify lists an artist's albums before
- * their singles, so someone with ten albums would otherwise never show a new single. Never more
- * pages: only the newest matter here. With as many as last time (`known`), there's no new single
- * to look for, which spares most of these second requests.
+ * An artist's newest albums and singles, unsorted. Spotify lists albums before singles, so when a
+ * page holds no single, a second one asks for those, unless the `total` is still what it was last time (`known`).
  */
 export async function getArtistLatest(
 	id: string,
@@ -98,12 +80,10 @@ export async function getArtistLatest(
 	return { albums: [...items, ...(await ask("single")).items], total };
 }
 
-/** Test helper: forget the page size learnt from Spotify. */
 export function resetLatestLimitForTests(): void {
 	latestLimit = 10;
 }
 
-/** One page (50) of the playlists in the user's library. */
 export async function getPlaylistsPage(
 	offset: number,
 	options: PacedOptions,
@@ -115,7 +95,7 @@ export async function getPlaylistsPage(
 	};
 }
 
-/** One page (50) of a playlist's songs, from the 2026 `/items` or, where that's missing, the legacy `/tracks`. */
+/** From the 2026 `/items` or, where that's missing, the legacy `/tracks`. */
 export async function getPlaylistItemsPage(
 	id: string,
 	offset: number,
@@ -138,7 +118,7 @@ export async function getPlaylistItemsPage(
 	};
 }
 
-/** One page (50) of the artists the user follows; `after` is the cursor of the next, if any. */
+/** `after` is the cursor of the next page, if there is one. */
 export async function getFollowedPage(
 	after: string | undefined,
 	options: PacedOptions,
@@ -150,7 +130,6 @@ export async function getFollowedPage(
 	return { items, after: items.length && page?.next && typeof next === "string" && next ? next : null };
 }
 
-/** The user's top 50 artists over a time range. */
 export async function getTopArtistsPaced(range: TimeRange, options: PacedOptions): Promise<Artist[]> {
 	const data = await get("/me/top/artists", { time_range: range, limit: 50 }, options);
 	return entries(data?.items).map(N.artist);

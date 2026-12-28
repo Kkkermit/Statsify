@@ -1,10 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useLocation, useNavigationType } from "react-router";
 
-/**
- * Re-render every `ms` while `active` and the page is visible: hidden or in the tray, nobody sees
- * the clock move, and it catches up on coming back.
- */
+/** The time, moving on every `ms` while `active` and the page is visible. */
 export function useNow(ms: number, active = true): number {
 	const [now, setNow] = useState(() => Date.now());
 	const running = usePageVisible() && active;
@@ -22,9 +19,8 @@ export function useNow(ms: number, active = true): number {
 }
 
 /**
- * The time, moving on only when the date changes (checked each minute): for figures too heavy to
- * work out every minute whose windows ("last 30 days") follow the date, on a page that can stay
- * open for days in the tray.
+ * The time, moving on only when the date changes: for figures too heavy to work out every minute
+ * whose periods ("last 30 days") follow the date, on a page that can stay open for days.
  */
 export function useDailyNow(): number {
 	const clock = useNow(60_000);
@@ -34,9 +30,9 @@ export function useDailyNow(): number {
 }
 
 /**
- * Closes a dialog once the app has moved to another address, by a link in it or Back (on a phone the
- * page would change unseen behind it). Not on the link's click: that would take the link away before
- * the router handled it, and the browser would load the whole app again.
+ * Closes a dialog once the app has moved to another address, by a link in it or Back. Not on the
+ * link's click: the link would be gone before the router handled it, and the browser would load
+ * the whole app again.
  */
 export function useClosesOnMove(open: boolean, close: () => void): void {
 	const { key } = useLocation();
@@ -50,8 +46,8 @@ export function useClosesOnMove(open: boolean, close: () => void): void {
 }
 
 /**
- * The history entry a page was opened at, by a link or Back and Forward, even one to the page it's
- * on. The page's own changes to its address (a tab, a search as it's typed) replace it and count for none.
+ * The history entry a page was opened at, by a link, Back or Forward. The page's own changes to
+ * its address (a tab, a search as it's typed) replace the entry and don't count.
  */
 export function useArrival(): string {
 	const { key } = useLocation();
@@ -73,8 +69,8 @@ export function useDebounced<T>(value: T, ms = 250): T {
 const SCROLL_KEYS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " "];
 
 /**
- * Give the keys that scroll to the page while nothing has focus: when the app has just opened, or
- * what had focus is gone. They scroll what has focus, or else the window, which never scrolls here.
+ * Gives the keys that scroll to the page while nothing has focus. By default they would scroll the
+ * window, which never scrolls here: `<main>` does.
  */
 export function useScrollKeys(): void {
 	useEffect(() => {
@@ -89,7 +85,7 @@ export function useScrollKeys(): void {
 	}, []);
 }
 
-/** Put focus on the heading of a page outside the app shell, reached from another page: screen readers read it out. */
+/** Puts focus on the heading of a page outside the app shell, when reached from another page. */
 export function useArrivalFocus(heading: RefObject<HTMLElement | null>): void {
 	const { key } = useLocation();
 	const arrive = useEffectEvent(() => {
@@ -127,7 +123,7 @@ export function useDocumentTitle(title: string | undefined): void {
 	}, [title]);
 }
 
-/** Runs a callback on an interval, always calling the latest version of it. */
+/** Runs a callback on an interval, always its latest version. */
 export function useInterval(callback: () => void, ms: number | null): void {
 	const saved = useRef(callback);
 	useEffect(() => {
@@ -141,12 +137,10 @@ export function useInterval(callback: () => void, ms: number | null): void {
 }
 
 /**
- * For a box that scrolls with its scrollbar hidden: sets `data-more` (sideways) or `data-more-y`
- * on it to "start", "end" or "both" while content is hidden on that side (styles/index.css fades
- * that edge). Sideways, it also scrolls the checked option (or current link) into view whenever
- * `key` changes, so a choice restored from the address is never off-screen, and brings what takes
- * keyboard focus into view: Chromium leaves a control tabbed to there mostly hidden when a sliver
- * of it shows. Pass anything that changes with the content as `key` to measure again.
+ * For a box that scrolls with its scrollbar hidden: sets `data-more` (sideways) or `data-more-y` to
+ * the sides that hide content, whose edges styles/index.css fades. Sideways, it also keeps in view
+ * the chosen option, each time `key` changes, and what takes keyboard focus: Chromium leaves a
+ * control mostly hidden when a sliver of it shows. `key` is anything that changes with the content.
  */
 export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, axis: "x" | "y" = "x"): void {
 	useEffect(() => {
@@ -166,11 +160,11 @@ export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, 
 			if (!el || box.scrollWidth <= box.clientWidth) return;
 			const b = box.getBoundingClientRect();
 			const r = el.getBoundingClientRect();
-			// Leave room for the faded edge, so the choice isn't half hidden under it.
+			// Room for the faded edge.
 			if (r.left < b.left) box.scrollLeft -= b.left - r.left + 24;
 			else if (r.right > b.right) box.scrollLeft += r.right - b.right + 24;
 		};
-		// Keyboard focus only: a press shouldn't slide the row out from under the pointer.
+		// Keyboard focus only: a press mustn't slide the row out from under the pointer.
 		const onFocus = (e: FocusEvent) => {
 			if (e.target instanceof Element && e.target.matches(":focus-visible")) reveal(e.target);
 		};
@@ -190,8 +184,8 @@ export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, 
 }
 
 /**
- * True for keyboard events that originate from a text field (so shortcuts stay out of the way).
- * A slider isn't one: a click on the seek bar leaves focus there, and Space after it is Pause.
+ * Whether a keyboard event comes from a text field, which shortcuts leave alone. A slider isn't
+ * one: a click on the seek bar leaves focus there, and Space after it is Pause.
  */
 export function isTypingTarget(target: EventTarget | null): boolean {
 	if (!(target instanceof HTMLElement) || (target instanceof HTMLInputElement && target.type === "range")) return false;

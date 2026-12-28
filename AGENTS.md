@@ -816,7 +816,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
     (`tint.test.ts` checks every theme, preset, 200 hues and each strength). A grey lends no hue
     (no tint); OLED's black stays black. See-through with the album backdrop, `--bg` stays
     untinted: the backdrop's own canvas is the glass, already tinted with the album.
-  - **Album colours** (`useAlbumColour` in `apply.ts`): the 64 px cover the backdrop reads, through
+  - **Album colours** (`useAlbumColour` in `applyColors.ts`): the 64 px cover the backdrop reads, through
     the same palette cache; `pickAlbumAccent` takes its most colourful colour (OKLCH C ≥ 0.05; a
     black-and-white cover gives none and your accent stays). They swap at once (no transitions),
     wait for 1.5 s of quiet after quick skips, stay through a pause, give way to yours 5 s after
@@ -829,7 +829,7 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   the page goes. `index.html`'s inline script applies them before first paint, together with the
   theme and the see-through level (`--bg-alpha` / `--surface-alpha`, from the settings with the
   same maths as `transparencyVars`), so there is no flash of the wrong colours or of a solid
-  window; `apply.ts` starts from the cached album colour until the player answers, and leaves the
+  window; `applyColors.ts` starts from the cached album colour until the player answers, and leaves the
   page as painted while the tint maths loads. The script allow-lists theme and accent ids, and
   takes from the cache only exact names: `--accent(-hover|-ink|-text|-glow|-soft)`,
   `--chart-(1|ink)`, `--heat-[1-5]`, and while `ss.colors` has a tint on (never on High contrast)
@@ -1104,7 +1104,7 @@ the app abruptly when it shuts down or the installer updates it (tao answers `WM
 already replaced: signed out at the next start) or all of its storage (no settings, no Client ID,
 no sign-in, while the history in SQLite was fine). So every write to a kept `ss.*` key
 (everything but `NOT_KEPT`: the artwork and colour caches and a sign-in in progress; the layout,
-the colours and New releases' last look are kept, `KEPT_KEYS` in `lib/releases.testdata.ts`)
+the colours and New releases' last look are kept, `KEPT_KEYS` in `lib/olderVersions.testdata.ts`)
 also goes to
 the shell at once (`ss.resume` at most every 30 s; everything when the window hides), removals as
 `null` (keys the shell would refuse, or values over 1 MB, stay in localStorage only), and Rust
@@ -1212,7 +1212,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   version, so going back to one would reset it (`lib/storeVersions.test.ts` pins them). Change
   shapes compatibly instead (the store's `merge` validates every field), and give every store
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
-  in `lib/releases.testdata.ts`. IndexedDB:
+  in `lib/olderVersions.testdata.ts`. IndexedDB:
   `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device),
   `ss.releases` (New releases), `ss.account-data` (what was kept of a data export).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
@@ -1447,7 +1447,7 @@ modules that need context are welcome.
     the customise bar at 200 % zoom; the New releases badge in the link's name everywhere; the
     releases check's notices announced; Windows contrast themes; the start page's heading.
   - `versions.spec.ts`: updating from v1.0.0 and v1.2.2 (their storage as recorded in
-    `app/lib/releases.testdata.ts`), and switching to an older release and back: nothing reset,
+    `app/lib/olderVersions.testdata.ts`), and switching to an older release and back: nothing reset,
     nobody signed out. 1.3.0 and 1.4.0 side by side (1.3.0 → 1.4.0 → 1.3.0 → 1.4.0, on the web and
     on the fake Windows and Linux desktops): the layout (the Overview, the sidebar and tabs, View
     options, the page Statsify opens on, for its account only), colours and New releases' choices

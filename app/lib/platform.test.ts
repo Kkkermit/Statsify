@@ -111,3 +111,15 @@ describe("developer log", () => {
 		expect(getDevlog()[0].data).toEqual({ args: { owner: "(your account)", first: true, insert: "2 plays" }, result: 2 });
 	});
 });
+
+describe("isSafeExternalUrl", () => {
+	it("only accepts https: and spotify: links", async () => {
+		const { isSafeExternalUrl } = await import("./platform");
+		expect(isSafeExternalUrl("https://open.spotify.com/track/abc")).toBe(true);
+		expect(isSafeExternalUrl("spotify:track:4uLU6hMCjMI75M1A2tKUQC")).toBe(true);
+		expect(isSafeExternalUrl("spotify:")).toBe(true);
+		for (const bad of ["javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "http://example.com", "spotify:track:a b", "  javascript:alert(1)", "vbscript:x"]) {
+			expect(isSafeExternalUrl(bad), bad).toBe(false);
+		}
+	});
+});

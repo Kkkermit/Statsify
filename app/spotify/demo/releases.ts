@@ -1,14 +1,10 @@
 /**
- * New releases for the demo: a dozen albums and singles by artists the demo listener follows (all
- * in its playlists), dated from today, so New releases always has something to show, plus the
- * cases it must leave out: one not out yet and a compilation. With its own seed, apart from the
- * catalogue (`data.ts`), which stays exactly as it was; loaded only once an artist's releases or
- * one of these albums is asked for.
+ * New releases for the demo, dated from today, by artists the demo listener follows, with two that New
+ * releases must leave out (one not out yet and a compilation). It has a seed of its own, so
+ * the catalogue (`data.ts`) stays the same, and loads only when one of these is asked for.
  */
-import { demoCatalog, mulberry32 } from "./data";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Spotify JSON shapes
-type Raw = any;
+import type { Raw } from "../normalize";
+import { demoCatalog, makeId, mulberry32, stripAlbum } from "./data";
 
 const TITLES = [
 	"Night Swim",
@@ -25,7 +21,7 @@ const TITLES = [
 	"Lamplight",
 ];
 
-/** Days before today for each release (negative: still to come), its kind, and whether only its month is known. */
+/** Days before today (negative: still to come), the kind, and whether only the month is known. */
 const PLAN: { days: number; kind: "album" | "single" | "compilation"; month?: true }[] = [
 	{ days: 1, kind: "single" },
 	{ days: 3, kind: "album" },
@@ -48,7 +44,6 @@ export interface DemoReleases {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Generated artwork: a gradient and a sun, in the catalogue's style. */
 function cover(rng: () => number): string {
 	const h1 = Math.floor(rng() * 360);
 	const h2 = (h1 + 60 + Math.floor(rng() * 120)) % 360;
@@ -56,16 +51,9 @@ function cover(rng: () => number): string {
 	return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-function makeId(rng: () => number): string {
-	const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-	let id = "";
-	for (let i = 0; i < 22; i++) id += chars[Math.floor(rng() * chars.length)];
-	return id;
-}
-
 let cached: { today: string; releases: DemoReleases } | null = null;
 
-/** The demo's new releases, dated from today (made again when the date changes). */
+/** Made again when the date changes. */
 export function demoReleases(now = Date.now()): DemoReleases {
 	const date = new Date(now);
 	const today = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -88,7 +76,7 @@ export function demoReleases(now = Date.now()): DemoReleases {
 			id,
 			type: "album",
 			album_type: plan.kind,
-			// A compilation of the artist's own songs comes back with their albums.
+			// Spotify lists a compilation of the artist's own songs with their albums.
 			album_group: plan.kind === "single" ? "single" : "album",
 			name,
 			uri: `spotify:album:${id}`,
@@ -127,17 +115,15 @@ export function demoReleases(now = Date.now()): DemoReleases {
 	return cached.releases;
 }
 
-/** Spotify lists an artist's releases by group in this order, each group newest first. */
+/** Spotify lists an artist's releases by group, in this order, each newest first. */
 const GROUPS = ["album", "single", "compilation", "appears_on"];
 
-const strip = ({ _trackIds: _ignored, ...album }: Raw) => album;
-
-/** `/artists/{id}/albums`: the artist's albums and singles, new releases among them, paged as Spotify does. */
+/** Answers `/artists/{id}/albums`, new releases included. */
 export function artistAlbums(url: URL, id: string): Raw {
 	const asked = (url.searchParams.get("include_groups") ?? GROUPS.join(",")).split(",");
 	const items = [
-		...demoCatalog().albums.map((a) => ({ ...strip(a), album_group: a.album_type })),
-		...demoReleases().albums.map(strip),
+		...demoCatalog().albums.map((a) => ({ ...stripAlbum(a), album_group: a.album_type })),
+		...demoReleases().albums.map(stripAlbum),
 	]
 		.filter((a) => a.artists[0].id === id && asked.includes(a.album_group))
 		.sort(

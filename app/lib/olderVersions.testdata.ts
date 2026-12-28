@@ -1,22 +1,15 @@
 /**
- * What each release of Statsify kept in the WebView's localStorage, written the way that release
- * wrote it, for the tests that start the current code on top of it (`storeVersions.test.ts`,
- * `keptState.versions.test.ts`). Read from the tags with `git show <tag>:<path>`.
+ * What each release kept in localStorage, as that release wrote it (read from the tags with
+ * `git show <tag>:<path>`), for the tests that start the current code on top of it.
  *
- * v1.0.0 to v1.3.0 all keep the same keys, and every persisted store has the same name and version
- * in all of them: settings 2 (with a `migrate`), shelf, lyrics offsets and playlist sorts 1, resume
- * and the ranking choices 0 (no version given). Up to v1.2.2 only settings has a `migrate` (a store
- * saved under another version is dropped); from v1.2.3 every store takes any version. The sign-in
- * changed twice: v1.0.0 wrote four fields, v1.1.0 added `login` and `clientId`, v1.2.3 the
- * `account` Spotify said it is. From v1.2.3 the desktop app also notes its saved copy's generation
- * (`ss.kept`, desktop only). IndexedDB: `spotify-stats` version 1 (store `datasets`, keyed by
- * `owner`) and `ss.lyrics` version 1 (store `lyrics`) in all of them, and from v1.3.0 the kept
- * playlists, `ss.library` version 1 (stores `lists` and `index`).
+ * v1.0.0 to v1.3.0 keep the same keys, and each persisted store the same name and version. Up to
+ * v1.2.2 only settings has a `migrate` (another store saved under another version is dropped);
+ * from v1.2.3 every store takes any version. The sign-in had four fields in v1.0.0, `login` and
+ * `clientId` from v1.1.0 and `account` from v1.2.3. The desktop app notes its saved copy's
+ * generation (`ss.kept`) from v1.2.3.
  *
- * 1.4.0 adds keys of its own, which no release before it reads or writes (`newStorage`): the
- * layout `ss.layout` and the colours `ss.colors` (persisted stores, version 1), when New releases
- * was last looked at (`ss.releases-seen`), and New releases' cache, IndexedDB `ss.releases`. It
- * adds nothing to the keys above: v1.3.0 rewrites `ss.settings` without the fields it doesn't know.
+ * 1.4.0 adds keys of its own (`newStorage`), which no earlier release reads or writes. It adds
+ * nothing to the older keys: v1.3.0 rewrites `ss.settings` without the fields it doesn't know.
  */
 import type { Settings } from "../settings/store";
 
@@ -26,7 +19,7 @@ export type Release = (typeof RELEASES)[number];
 export const CLIENT_ID = "0123456789abcdef0123456789abcdef";
 const OTHER_CLIENT_ID = "fedcba9876543210fedcba9876543210";
 
-/** Settings changed from the defaults: every field these releases have, as every one of them wrote them. */
+/** Every settings field these releases have, changed from the defaults. */
 export const SETTINGS: Omit<Settings, "queueView" | "queueOpen" | "checkForUpdates"> = {
 	theme: "forest",
 	accent: "custom",
@@ -54,7 +47,7 @@ export const SETTINGS: Omit<Settings, "queueView" | "queueOpen" | "checkForUpdat
 
 const SCOPE = "user-read-private user-top-read user-read-recently-played playlist-read-private";
 
-/** The sign-in as `release` stored it. The Client ID that issued it differs from the saved one. */
+/** The sign-in as `release` stored it. The Client ID that issued it isn't the one in the settings. */
 export function releaseTokens(release: Release, now: number): Record<string, unknown> {
 	const tokens = {
 		accessToken: `access-${release}`,
@@ -100,10 +93,10 @@ export const releaseSorts = (now: number) => ({ pl1: { sort: "title", desc: true
 
 export const RANKINGS = { kind: "artist", sort: "ms" };
 
-/** What a zustand persist store with `createJSONStorage` writes. */
+/** What Zustand's `persist` writes. */
 const persisted = (state: unknown, version: number) => JSON.stringify({ state, version });
 
-/** Everything `release` kept in localStorage for a signed-in user who changed everything once. */
+/** Everything `release` kept for a signed-in user who changed everything once. */
 export function releaseStorage(release: Release, now: number): Record<string, string> {
 	return {
 		"ss.settings": persisted(SETTINGS, 2),
@@ -115,13 +108,13 @@ export function releaseStorage(release: Release, now: number): Record<string, st
 		"ss.streams-rankings": persisted(RANKINGS, 0),
 		"ss.fullscreenView": "both",
 		"ss.sidebar-open-folders": JSON.stringify(["f1"]),
-		// Caches every release rebuilds by itself: not kept in the desktop copy.
+		// Caches rebuilt at start-up: not in the desktop copy.
 		"ss.accentVars": JSON.stringify({ theme: "forest", vars: { "--accent": "#ff8800" } }),
 		"ss.art": JSON.stringify({ v: 1, tracks: {}, artists: {}, names: {} }),
 	};
 }
 
-/** 1.4.0's layout, every part changed from the defaults (`settings/layout.ts`). */
+/** 1.4.0's layout, every part changed from the defaults. */
 export const LAYOUT = {
 	overview: [
 		{ id: "top-artists", type: "top-artists", width: "full", options: { range: "long_term" } },
@@ -157,7 +150,7 @@ export const LAYOUT = {
 	start: { kind: "playlist", id: "pl1", name: "Gym", account: "user:me" },
 };
 
-/** 1.4.0's colours, every one changed from the defaults (`settings/colors.ts`). */
+/** 1.4.0's colours, every one changed from the defaults. */
 export const COLORS = {
 	accentFrom: "album",
 	tint: "choice",
@@ -167,10 +160,10 @@ export const COLORS = {
 	chartColor: "#ff6b6b",
 };
 
-/** When each account last looked at New releases (`releases/seen.ts`). */
+/** When each account last looked at New releases. */
 export const releasesSeen = (now: number) => ({ "user:me": now - 86_400_000, demo: now - 2 * 86_400_000 });
 
-/** The keys 1.4.0 adds, as it writes them: an older release leaves them as they are. */
+/** The keys 1.4.0 adds, as it writes them. */
 export function newStorage(now: number): Record<string, string> {
 	return {
 		"ss.layout": persisted(LAYOUT, 1),
@@ -180,12 +173,9 @@ export function newStorage(now: number): Record<string, string> {
 }
 
 /**
- * The keys the desktop copy keeps, of those every release wrote, and of 1.4.0's own. The layout
- * and the colours are choices made once and expected to stay, like the settings; when New
- * releases was last looked at decides what is new, so losing it would count everything already
- * seen as new again. Not kept: the colours worked out for the first paint (`ss.accentVars`, worked
- * out again at start-up) and New releases' cache (IndexedDB, which the copy doesn't hold: checked
- * again).
+ * The keys the desktop copy keeps: choices expected to stay, and when New releases was last looked
+ * at, without which everything already seen would count as new again. Not the colours for the first
+ * paint (`ss.accentVars`), which start-up works out again.
  */
 export const KEPT_KEYS = [
 	"ss.settings",
@@ -202,12 +192,7 @@ export const KEPT_KEYS = [
 	"ss.releases-seen",
 ];
 
-/**
- * The persisted stores' versions in every release, which the current code must keep (see
- * storeVersions.test.ts): the six every release has, and 1.4.0's layout and colours, which take
- * whatever version saved them (an older release never wrote them, a newer one may number them
- * differently).
- */
+/** The persisted stores' versions in every release, which the current code must keep (`storeVersions.test.ts`). */
 export const STORE_VERSIONS: Record<string, number> = {
 	"ss.settings": 2,
 	"ss.playlist-shelf": 1,

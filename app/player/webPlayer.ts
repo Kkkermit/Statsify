@@ -1,8 +1,6 @@
 /**
- * Optional in-app playback via Spotify's Web Playback SDK (Premium only).
- * Loaded on demand so it costs nothing unless the user asks for it. The SDK needs Widevine
- * DRM: Chrome/Edge/Firefox have it, but desktop WebViews (WebView2/WebKitGTK) usually don't,
- * so the desktop app normally controls the Spotify app instead.
+ * Optional playback in the browser, through Spotify's Web Playback SDK (Premium only). It needs
+ * Widevine, which desktop WebViews lack, so the desktop app controls the Spotify app instead.
  */
 import { getAccessToken, useAuth, WEB_PLAYER_SCOPES } from "../spotify/auth";
 import { ensureScopes } from "../spotify/consent";
@@ -14,7 +12,7 @@ let sdkPromise: Promise<void> | null = null;
 let instance: Spotify.Player | null = null;
 
 interface StartAttempt {
-	/** Ends the wait for the SDK's "ready" event. */
+	/** Ends the wait for the SDK. */
 	abandon?: () => void;
 }
 let starting: StartAttempt | null = null;
@@ -36,8 +34,7 @@ function loadSdk(): Promise<void> {
 }
 
 export async function startWebPlayer(): Promise<void> {
-	// A sign-in from before Statsify asked for these gets "Sign in again", not the SDK's
-	// "authentication_error", which would only say the session was rejected.
+	// Otherwise the SDK's "authentication_error" would only say that the session was rejected.
 	if (!ensureScopes(WEB_PLAYER_SCOPES, "browser")) return;
 	const store = usePlayer.getState();
 	if (store.webPlayerStatus === "ready" && store.webDeviceId) {
@@ -47,7 +44,7 @@ export async function startWebPlayer(): Promise<void> {
 	stopWebPlayer();
 	const attempt: StartAttempt = {};
 	starting = attempt;
-	// A stop (sign-out) or a second start takes over; this one then leaves the player state alone.
+	// A stop (sign-out) or a second start took over, and has the say on the player's state.
 	const superseded = () => starting !== attempt;
 	usePlayer.setState({ webPlayerStatus: "starting", webPlayerError: null });
 	try {
@@ -57,7 +54,7 @@ export async function startWebPlayer(): Promise<void> {
 			attempt.abandon = () => reject(new Error("The web player was stopped."));
 			const player = new window.Spotify.Player({
 				name: "Statsify",
-				// After sign-out there is no token; the SDK just stays unauthenticated.
+				// Signed out, there's no token, and the SDK stays unauthenticated.
 				getOAuthToken: (cb) => void getAccessToken().then(cb, () => undefined),
 				volume: 0.7,
 			});
@@ -100,8 +97,7 @@ export function stopWebPlayer(): void {
 	usePlayer.setState({ webPlayerStatus: "off", webDeviceId: null });
 }
 
-// The session's player goes with the session. Followed here rather than in the app's session boundary,
-// which would bring this module into start-up: nothing plays in this window before it has loaded.
+// Here rather than in the app's session boundary, which would bring this module into start-up.
 useAuth.subscribe((state, previous) => {
 	if (state.status !== previous.status || state.session !== previous.session) stopWebPlayer();
 });

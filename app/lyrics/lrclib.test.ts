@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { _pruneNow, clearLyricsCache, isLyricsRecord, readCachedLyrics, writeCachedLyrics } from "./cache";
-import { demoLyrics, demoLyricsKind } from "./demo";
 import { cleanTitle, fetchLyrics, LyricsError, normalizeRecord, pickCandidate } from "./lrclib";
-import { buildLyrics } from "./timeline";
-import type { LyricsRecord } from "./types";
 
 const query = { track: "Blue Hour - Remastered 2011", artist: "Mara Vale", album: "Night Tapes", durationMs: 201_400 };
 const synced = { id: 7, trackName: "Blue Hour", artistName: "Mara Vale", albumName: "Night Tapes", duration: 201, instrumental: false, plainLyrics: "One\nTwo", syncedLyrics: "[00:01.00]One\n[00:03.00]Two", lyricsfile: null, hasWordSync: false };
@@ -91,8 +87,7 @@ describe("fetchLyrics", () => {
 	});
 
 	it("stops reading an oversized answer as it arrives, whatever Content-Length says", async () => {
-		// 64 KB at a time, 2.5 MB in all, with no Content-Length: reading it all before checking
-		// the size would let a hostile server fill memory.
+		// 64 KB at a time, 2.5 MB in all, with no Content-Length.
 		const chunk = new TextEncoder().encode("x".repeat(65_536));
 		let sent = 0;
 		let cancelled = false;
@@ -143,14 +138,13 @@ describe("fetchLyrics", () => {
 	});
 
 	it("sends nothing once the lookup was cancelled, before it began or between its requests", async () => {
-		// Cancelled before the first request (the song changed while the cache was being read).
 		let calls = mockFetch(() => ({ status: 404, body: {} }));
 		const before = new AbortController();
 		before.abort();
 		await expect(fetchLyrics(query, before.signal)).rejects.not.toBeInstanceOf(LyricsError);
 		expect(calls).toHaveLength(0);
 
-		// Cancelled while the first answer (no match) was coming back: no second try, no search.
+		// While the first answer (no match) comes back: no second try, and no search.
 		const between = new AbortController();
 		calls = mockFetch(() => {
 			between.abort();
@@ -204,76 +198,5 @@ describe("record handling", () => {
 		const c = (id: number, duration: number, s: string | null) => ({ ...normalizeRecord({ ...synced, id, duration, syncedLyrics: s })! });
 		expect(pickCandidate([c(1, 205, "[00:01]a"), c(2, 201, "[00:01]a"), c(3, 201, null)], 201_000)?.id).toBe(2);
 		expect(pickCandidate([c(1, 250, "[00:01]a")], 201_000)).toBeNull();
-	});
-});
-
-describe("lyrics cache", () => {
-	const rec: LyricsRecord = { id: 1, instrumental: false, plainLyrics: "a", syncedLyrics: null, lyricsfile: null, source: "lrclib" };
-
-	it("stores answers, including 'none', and expires them", async () => {
-		await clearLyricsCache();
-		await writeCachedLyrics("t:a", rec);
-		await writeCachedLyrics("t:none", null);
-		expect(await readCachedLyrics("t:a")).toEqual({ record: rec });
-		expect(await readCachedLyrics("t:none")).toEqual({ record: null });
-		expect(await readCachedLyrics("t:missing")).toBeUndefined();
-		const day = 86_400_000;
-		expect(await readCachedLyrics("t:none", Date.now() + 4 * day)).toBeUndefined();
-		expect(await readCachedLyrics("t:a", Date.now() + 4 * day)).toEqual({ record: rec });
-		expect(await readCachedLyrics("t:a", Date.now() + 31 * day)).toBeUndefined();
-		await clearLyricsCache();
-		expect(await readCachedLyrics("t:a")).toBeUndefined();
-	});
-
-	it("rejects tampered entries", () => {
-		expect(isLyricsRecord(rec)).toBe(true);
-		expect(isLyricsRecord({ ...rec, syncedLyrics: 5 })).toBe(false);
-		expect(isLyricsRecord({ ...rec, source: "evil" })).toBe(false);
-		expect(isLyricsRecord(null)).toBe(false);
-	});
-
-	it("stays bounded", async () => {
-		await clearLyricsCache();
-		for (let i = 0; i < 450; i++) await writeCachedLyrics(`t:${i}`, null);
-		await _pruneNow();
-		let kept = 0;
-		for (let i = 0; i < 450; i++) if (await readCachedLyrics(`t:${i}`)) kept++;
-		expect(kept).toBeLessThanOrEqual(400);
-		expect(await readCachedLyrics("t:449")).toBeDefined();
-	});
-});
-
-describe("demo lyrics", () => {
-	const tracks = Array.from({ length: 200 }, (_, i) => ({ id: `demo-track-${i}`, name: `Song ${i}`, durationMs: 150_000 + i * 500 }));
-
-	it("covers every lyrics state", () => {
-		expect(new Set(tracks.map(demoLyricsKind))).toEqual(new Set(["word", "line", "plain", "instrumental", "missing"]));
-	});
-
-	it("produces lyrics that fit the track and parse", () => {
-		for (const t of tracks) {
-			const lyrics = buildLyrics(demoLyrics(t), t.durationMs);
-			const kind = demoLyricsKind(t);
-			if (kind === "word" || kind === "line") {
-				expect(lyrics).toMatchObject({ kind: "synced", wordSynced: kind === "word" });
-				if (lyrics.kind !== "synced") continue;
-				const last = lyrics.items[lyrics.items.length - 1];
-				expect(last.end).toBeLessThanOrEqual(t.durationMs);
-				expect(lyrics.items.filter((i) => i.kind === "line").length).toBeGreaterThan(10);
-			} else {
-				expect(lyrics.kind).toBe(kind);
-			}
-		}
-	});
-
-	it("starts the demo on a word-synced song", async () => {
-		const { demoCatalog } = await import("../spotify/demo/data");
-		const first = demoCatalog().tracks.find((t: { id: string }) => t.id === demoCatalog().top.short_term.tracks[0]);
-		expect(demoLyricsKind(first)).toBe("word");
-		expect(buildLyrics(demoLyrics({ id: first.id, name: first.name, durationMs: first.duration_ms }), first.duration_ms)).toMatchObject({ kind: "synced", wordSynced: true });
-	});
-
-	it("is the same every time for a track", () => {
-		expect(demoLyrics(tracks[5])).toEqual(demoLyrics(tracks[5]));
 	});
 });

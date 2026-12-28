@@ -5,7 +5,7 @@ import type { StartPage } from "./layout";
 
 const TOKENS = { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "" };
 
-/** A page load: what storage holds, then the app's modules read it as they load (a fresh copy of each). */
+/** A page load: what storage holds, then a fresh copy of the modules that read it as they load. */
 async function load({
 	start,
 	demo = true,
@@ -48,7 +48,7 @@ describe("resolveStartPath", () => {
 			expect((await load({ start: item(kind, "abc123") })).resolveStartPath()).toBe(`/${kind}/abc123`);
 		const signedIn = await load({ start: item("album", "x1", "user:alice"), demo: false, account: "alice" });
 		expect(signedIn.resolveStartPath()).toBe("/album/x1");
-		// A deep link is where the person meant to go.
+		// A deep link opens what it says.
 		expect(signedIn.resolveStartPath("/playlist/other")).toBe("/playlist/other");
 	});
 
@@ -93,7 +93,7 @@ function Where() {
 	);
 }
 
-/** The app's routes, much simplified: the Overview's route, and anywhere else. */
+/** The Overview's route, and anywhere else. */
 function router(StartRoute: (props: { home: React.ReactNode }) => React.ReactNode, entries: string[]) {
 	return createMemoryRouter(
 		[

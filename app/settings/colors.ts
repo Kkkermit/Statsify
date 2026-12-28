@@ -1,31 +1,26 @@
 /**
- * Colour choices beyond the accent preset (`ss.colors`): where the accent comes from (your choice
- * or the playing song's cover), a tint in the background and panels (tint.ts), and a chart colour
- * of its own. The defaults change nothing. The accent preset and custom accent stay in
- * `ss.settings`, whose version this store leaves alone, so an older Statsify that doesn't know
- * these keeps them for a newer one.
+ * Colour choices beyond the accent preset (`ss.colors`): where the accent comes from, a background
+ * tint and a chart colour of its own. The accent itself stays in `ss.settings`, so an older
+ * Statsify that doesn't know this store leaves both as they are.
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
+import { asRecord, pick } from "../lib/validate";
 import { normalizeHex, rgbToHex, rgbToOklab } from "./accent";
 
-/** Where the accent comes from: the colour you chose, or the playing song's cover. */
-export type AccentFrom = "choice" | "album";
-/** The background tint: none, a colour you choose, or the playing song's cover. */
-export type TintFrom = "off" | "choice" | "album";
 export type TintStrength = 1 | 2 | 3;
-/** Charts and heatmaps: in the accent, or in a colour of their own. */
-export type ChartFrom = "accent" | "choice";
 
-export interface Colors {
-	accentFrom: AccentFrom;
-	tint: TintFrom;
-	/** #rrggbb: the tint's hue when `tint` is "choice". */
+interface Colors {
+	/** The colour chosen in the settings, or the playing song's cover. */
+	accentFrom: "choice" | "album";
+	tint: "off" | "choice" | "album";
+	/** #rrggbb, used when `tint` is "choice". */
 	tintColor: string;
 	tintStrength: TintStrength;
-	chartFrom: ChartFrom;
-	/** #rrggbb: charts and heatmaps when `chartFrom` is "choice". */
+	/** Charts and heatmaps in the accent, or in `chartColor`. */
+	chartFrom: "accent" | "choice";
+	/** #rrggbb */
 	chartColor: string;
 }
 
@@ -38,12 +33,9 @@ export const DEFAULT_COLORS: Colors = {
 	chartColor: "#4dabf7",
 };
 
-const pick = <T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T =>
-	(allowed as readonly unknown[]).includes(value) ? (value as T) : fallback;
-
-/** Storage can hold anything: keep each field only if it is one this version understands. */
+/** Storage can hold anything: every field is checked. */
 export function sanitizeColors(raw: unknown): Colors {
-	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+	const r = asRecord(raw) ?? {};
 	const d = DEFAULT_COLORS;
 	return {
 		accentFrom: pick(r.accentFrom, ["choice", "album"], d.accentFrom),
@@ -82,11 +74,7 @@ followOtherTabs(useColors);
 /** Below this OKLCH chroma a colour reads as grey: a black-and-white cover gives no accent. */
 const MIN_ALBUM_CHROMA = 0.05;
 
-/**
- * The accent a cover gives (#rrggbb): the most colourful of its palette colours (0..255), or null
- * when none is colourful enough (a black-and-white cover), so your own accent stays. Its lightness
- * doesn't matter: the accent engine moves it until it reads on the theme.
- */
+/** The accent a cover gives: the most colourful of its palette (channels 0..255), if colourful enough. */
 export function pickAlbumAccent(palette: readonly (readonly number[])[] | null | undefined): string | null {
 	let best: string | null = null;
 	let most = MIN_ALBUM_CHROMA;

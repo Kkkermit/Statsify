@@ -1,13 +1,10 @@
 /**
- * Deterministic, fictional demo catalogue in raw Spotify JSON shape. Every artist, album
- * and track here is invented and artwork is generated SVG, so the demo ships no
- * copyrighted content and needs no network.
+ * The demo's catalogue, in raw Spotify JSON and the same on every run. Every artist, album and track
+ * is invented and the artwork is generated SVG, so nothing here is copyrighted or needs a network.
  */
+import type { Raw } from "../normalize";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Spotify JSON shapes
-type Raw = any;
-
-/** The catalogue's "today", so dates in it never change between runs. */
+/** The catalogue's "today". */
 const DEMO_NOW = Date.UTC(2026, 10, 27, 18, 30);
 
 export function mulberry32(seed: number) {
@@ -49,14 +46,13 @@ const PLAYLIST_NAMES = [
 
 const pick = <T>(rng: () => number, arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)];
 
-function makeId(rng: () => number): string {
+export function makeId(rng: () => number): string {
 	const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 	let id = "";
 	for (let i = 0; i < 22; i++) id += chars[Math.floor(rng() * chars.length)];
 	return id;
 }
 
-/** Abstract generated cover art. */
 function coverArt(seed: number, shape: "square" | "portrait" = "square"): string {
 	const rng = mulberry32(seed * 7919 + 17);
 	const h1 = Math.floor(rng() * 360);
@@ -92,12 +88,12 @@ function coverArt(seed: number, shape: "square" | "portrait" = "square"): string
 
 const img = (url: string) => [{ url, width: 640, height: 640 }];
 
-export interface DemoCatalog {
+interface DemoCatalog {
 	user: Raw;
 	artists: Raw[];
 	albums: Raw[];
 	tracks: Raw[];
-	/** track id -> affinity used to rank tops and weight history. */
+	/** How much the listener likes each track (by id), which ranks the top lists and weighs the history. */
 	affinity: Map<string, number>;
 	playlists: { meta: Raw; trackIds: string[]; addedAt: string[] }[];
 	saved: { trackId: string; addedAt: string }[];
@@ -105,6 +101,9 @@ export interface DemoCatalog {
 	followed: string[];
 	top: Record<"short_term" | "medium_term" | "long_term", { tracks: string[]; artists: string[] }>;
 }
+
+/** An album without the field only the demo uses. */
+export const stripAlbum = ({ _trackIds: _ignored, ...album }: Raw) => album;
 
 let cached: DemoCatalog | null = null;
 
