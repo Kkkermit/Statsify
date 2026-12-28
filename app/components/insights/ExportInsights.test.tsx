@@ -168,8 +168,24 @@ describe("the Spotify data tab", () => {
 		expect(await screen.findByRole("region", { name: "Not played since August 2025" })).toHaveTextContent(
 			"2 of 3 songs",
 		);
-		expect(screen.getByText(/It only goes back to August 2025/)).toBeInTheDocument();
+		expect(screen.getByText(/You may have played some of these before\.$/)).toBeInTheDocument();
 		expect(screen.queryByText("Never played")).toBeNull();
+	});
+
+	it("measures the past year from where the imported history ends, and says so", async () => {
+		const plays: [number, number][] = [
+			[0, new Date(2023, 2, 10).getTime()],
+			[1, new Date(2024, 8, 10).getTime()],
+			[2, new Date(2025, 1, 10).getTime()],
+		];
+		show({ library: library(4) }, history("extended", plays));
+		const lapsed = await screen.findByRole("region", { name: "Not in the year to February 2025" });
+		// Song 1 was played in that year. What came of it since, the history can't say.
+		expect(within(lapsed).getAllByRole("listitem")).toHaveLength(1);
+		expect(lapsed).toHaveTextContent("Song 0");
+		expect(
+			screen.getByText(/ from March 2023 to February 2025\. You may have played some of these since\.$/),
+		).toBeInTheDocument();
 	});
 
 	it("puts Wrapped's minutes next to the history's for the year picked, and says why they differ", async () => {
@@ -182,11 +198,30 @@ describe("the Spotify data tab", () => {
 		]);
 		show({ recaps: { wrapped: [wrapped(2025, 180_000), wrapped(2024, 180_000)], months: [] } }, ds);
 		expect(
-			await screen.findByText("Your listening history has 7 minutes for 2025. Wrapped stops counting in the autumn."),
+			await screen.findByText("Your listening history has 7 minutes for 2025. Wrapped stops counting weeks before the year ends."),
 		).toBeInTheDocument();
 		await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("radio", { name: "2024" }));
 		expect(screen.getByRole("heading", { name: "Wrapped 2024" })).toBeInTheDocument();
 		expect(screen.getByText("Your listening history has 7 minutes for 2024: it starts in April.")).toBeInTheDocument();
+	});
+
+	it("says that the history was imported before the year was over, and links only to a day it knows", async () => {
+		const ds = history("extended", [
+			[1, new Date(2025, 0, 10).getTime()],
+			[1, new Date(2025, 5, 10).getTime()],
+		]);
+		const recap = (month: string) => ({
+			recaps: { wrapped: [{ ...wrapped(2025, 180_000), topDay: { day: `2025-${month}-02`, ms: null } }], months: [] },
+		});
+		const { unmount } = show(recap("03"), ds);
+		expect(
+			await screen.findByText("Your listening history has 7 minutes for 2025: it was imported up to June."),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: /Mar 2/ })).toHaveAttribute("href", expect.stringContaining("2025-03-02"));
+		unmount();
+		show(recap("08"), ds);
+		expect(await screen.findByText("Aug 2")).toBeInTheDocument();
+		expect(screen.queryByRole("link", { name: /Aug 2/ })).toBeNull();
 	});
 
 	it("names a top song that came as a link alone: from the history, or by asking Spotify", async () => {

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useAccountData } from "../../accountData/store";
 import type { AccountData, Parts } from "../../accountData/types";
@@ -76,6 +76,16 @@ describe("the Saved, never played widget", () => {
 		show(saved("Harbour"), "api");
 		expect(await screen.findByRole("heading", { name: "Your history is missing" })).toBeInTheDocument();
 		expect(screen.queryByText("Harbour")).toBeNull();
+	});
+
+	it("says how far the history it checked goes, and doesn't save a playlist as never played on a year of it", async () => {
+		show(saved("Harbour"));
+		// Its one play is from the August before.
+		expect(await screen.findByText(/checked against your history in August 2025$/)).toBeInTheDocument();
+		cleanup();
+		show(saved("Harbour"), "account");
+		expect(await screen.findByText(/^1 not played in August 2025/)).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /^Save/ })).toHaveAttribute("data-tip", expect.stringContaining("not played lately"));
 	});
 
 	it("says so when every saved song has been played", async () => {

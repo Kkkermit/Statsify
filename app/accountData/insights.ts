@@ -1,5 +1,6 @@
 /** What the kept parts of a Spotify export say, on their own and next to the listening history. */
-import { rangeIndices, songKey, type Dataset } from "../history/dataset";
+import { FLAG, rangeIndices, songKey, type Dataset } from "../history/dataset";
+import { formatDate } from "../lib/format";
 import { foldText } from "../lib/search";
 import type {
 	ExportedPlaylist,
@@ -17,14 +18,37 @@ type Kept = Partial<Parts>;
 /** What the history can answer for: every play since `from`, or only about a year of them (Account data holds no more). */
 export interface Coverage {
 	from: number;
+	/** When the imported plays end, if that's over a month ago: since then there are only the plays Statsify saw. */
+	to: number | null;
 	/** The whole history was imported, so a song that isn't in it was never played. */
 	full: boolean;
 }
 
+/** An export of the whole history can take this long to arrive: one that ends no earlier is up to date. */
+const RECENT = 31 * 86_400_000;
+
 /** Null without an imported history: the few plays Statsify saved itself say nothing about what was never played. */
-export function coverageOf(ds: Dataset | null): Coverage | null {
-	if (!ds?.ts.length || !ds.sources.some((s) => s.kind !== "api")) return null;
-	return { from: ds.ts[0], full: ds.sources.some((s) => s.kind === "extended" || s.kind === "demo") };
+export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
+	if (!ds?.sources.some((s) => s.kind !== "api")) return null;
+	const imported = (flags: number) => !(flags & FLAG.estimated);
+	const first = ds.flags.findIndex(imported);
+	if (first < 0) return null;
+	const to = ds.ts[ds.flags.findLastIndex(imported)];
+	return {
+		from: ds.ts[first],
+		to: now - to > RECENT ? to : null,
+		full: ds.sources.some((s) => s.kind === "extended" || s.kind === "demo"),
+	};
+}
+
+/** What a song that isn't in the history is said to be: "never" is only true of the whole of it. */
+export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
+
+/** The time the history can answer for, in words: "since March 2014", "from March 2014 to January 2026". */
+export function coveredPeriod({ from, to }: Coverage): string {
+	const [first, last] = [from, to].map((t) => t && formatDate(t, { month: "long", year: "numeric" }));
+	if (!last) return `since ${first}`;
+	return first === last ? `in ${first}` : `from ${first} to ${last}`;
 }
 
 /** A song from the library or a playlist that isn't being played. */
@@ -41,7 +65,7 @@ export interface ShelfSong {
 export interface NotPlayed {
 	/** Not in the history at all: in the most places first. */
 	never: ShelfSong[];
-	/** Played before, but not in the past year: the longest ago first. */
+	/** Played before, but not in the last year: the longest ago first. */
 	lapsed: ShelfSong[];
 	/** How many different songs are saved. */
 	saved: number;
@@ -61,10 +85,10 @@ function nameKey(name: string, artist: string): string {
 const nameOf = (s: SavedSong) => nameKey(s.name, s.artist);
 
 /**
- * Liked songs and playlist songs the history has never seen, or not in the past year.
+ * Liked songs and playlist songs the history has never seen, or not in the year before `until`.
  * Those hidden on Spotify are left out.
  */
-export function notPlayed(ds: Dataset, { library, playlists }: Kept, now: number): NotPlayed {
+export function notPlayed(ds: Dataset, { library, playlists }: Kept, until: number): NotPlayed {
 	const last = new Float64Array(ds.tracks.length);
 	for (let i = 0; i < ds.ts.length; i++) last[ds.track[i]] = ds.ts[i];
 	const byUri = new Map<string, number>();
@@ -109,7 +133,7 @@ export function notPlayed(ds: Dataset, { library, playlists }: Kept, now: number
 		for (const [row, lists] of listsPerSong(playlists.lists, songs)) row.lists = lists;
 	}
 
-	const yearAgo = new Date(now);
+	const yearAgo = new Date(until);
 	yearAgo.setFullYear(yearAgo.getFullYear() - 1);
 	const places = (s: ShelfSong) => s.lists + Number(s.liked);
 	return {

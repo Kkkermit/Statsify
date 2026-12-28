@@ -73,7 +73,7 @@ test("Wrapped: another year, with songs Spotify gave only links for named", asyn
 	await expect(wrapped).toContainText(new RegExp(`Your listening history has [\\d,]+ minutes for ${latest}`));
 	await wrapped.getByRole("radio", { name: before }).click();
 	await expect(page.getByRole("heading", { name: `Wrapped ${before}` })).toBeVisible();
-	await expect(wrapped).toContainText(`minutes for ${before}. Wrapped stops counting in the autumn.`);
+	await expect(wrapped).toContainText(`minutes for ${before}. Wrapped stops counting weeks before the year ends.`);
 	for (const name of ["Top songs", "Top artists"]) {
 		const list = wrapped.getByRole("list", { name: new RegExp(`^${name}`) });
 		await expect(list.getByRole("listitem")).toHaveCount(5);
@@ -160,8 +160,8 @@ test("what is kept on the Import page shows on the tab, and goes when it is remo
 	await offer.getByRole("button", { name: "Keep 2 parts" }).click();
 	await region(page, "Kept 2 parts of your export").getByRole("link", { name: "See it in Insights" }).click();
 	await expect(h2s(page)).toHaveText(["Wrapped 2024", "Sound Capsule", "Saved but not played", "Also in your export"]);
-	// Account data holds a year of plays: "never" would say too much.
-	await expect(region(page, "Not played since March 2024")).toContainText("38 of 40 songs");
+	// Account data holds a year of plays, and this one ended long ago: "never" would say too much.
+	await expect(region(page, "Not played in March 2024")).toContainText("38 of 40 songs");
 	await expect(page.getByRole("main")).not.toContainText("Never played");
 
 	await page.getByRole("link", { name: "See or remove what's kept" }).click();

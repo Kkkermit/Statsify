@@ -19,13 +19,13 @@ describe("the demo's export", () => {
 	it("goes with the demo's listening history", () => {
 		const { parts } = demoAccountData();
 		const ds = generateDemoDataset();
-		expect(coverageOf(ds)?.full).toBe(true);
+		expect(coverageOf(ds, Date.now())).toMatchObject({ to: null, full: true });
 		const { never, lapsed } = notPlayed(ds, parts, Date.now());
 		expect(never.length).toBeGreaterThan(20);
 		expect(lapsed.length).toBeGreaterThan(5);
 		const names = recapNames(ds, parts);
 		for (const { year, ms, topSongs, topArtists } of parts.recaps!.wrapped) {
-			// Wrapped stops counting in the autumn: never more than the year's listening.
+			// Wrapped stops counting before the year ends: never more than the year's listening.
 			expect(yearInHistory(ds, year)!.ms).toBeGreaterThan(ms!);
 			for (const entry of [...topSongs, ...topArtists]) expect(withName(entry, names).name).not.toBeNull();
 		}

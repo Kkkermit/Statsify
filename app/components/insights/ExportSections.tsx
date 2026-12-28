@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { withName, type GroupId, type ShelfSong } from "../../accountData/insights";
+import { coveredPeriod, unplayed, withName, type GroupId, type ShelfSong } from "../../accountData/insights";
 import type { CapsuleMonth, DatedText, RecapEntry, SavedSong, Wrapped } from "../../accountData/types";
 import { findEntity, findTrack } from "../../analytics/entities";
 import { useHistory } from "../../history/store";
@@ -276,13 +276,20 @@ function RecapLists({
 }
 
 /** Spotify's minutes for a year beside the history's, and why the two differ. */
-function wrappedAndHistory({ year, ms }: Wrapped, { years, now }: ExportInsightsData): string | null {
+function wrappedAndHistory({ year, ms }: Wrapped, { years, coverage, now }: ExportInsightsData): string | null {
 	const history = years.get(year);
 	if (!history || ms === null) return null;
 	const soFar = year === new Date(now).getFullYear() ? " so far" : "";
-	const words = `Your listening history has ${formatNumber(history.ms / 60_000)} minutes for ${year}${soFar}`;
-	if (history.from !== null) return `${words}: it starts in ${formatDate(history.from, { month: "long" })}.`;
-	return history.ms > ms ? `${words}. Wrapped stops counting in the autumn.` : `${words}.`;
+	const words = `Your listening history has ${pluralize(history.ms / 60_000, "minute")} for ${year}${soFar}`;
+	const monthOf = (t: number) => formatDate(t, { month: "long" });
+	const to = new Date(coverage?.to ?? now);
+	const partly = [
+		history.from === null ? null : `starts in ${monthOf(history.from)}`,
+		// Up to December, it has all that Wrapped counts.
+		coverage?.to && to.getFullYear() === year && to.getMonth() < 11 ? `was imported up to ${monthOf(coverage.to)}` : null,
+	].filter(Boolean);
+	if (partly.length) return `${words}: it ${partly.join(" and ")}.`;
+	return history.ms > ms ? `${words}. Wrapped stops counting weeks before the year ends.` : `${words}.`;
 }
 
 export function WrappedSection({ data }: { data: ExportInsightsData }) {
@@ -293,6 +300,7 @@ export function WrappedSection({ data }: { data: ExportInsightsData }) {
 	const { topDay } = recap;
 	const [, month, day] = topDay?.day.split("-").map(Number) ?? [];
 	const topTime = new Date(recap.year, month - 1, day).getTime();
+	const covered = data.coverage && topTime >= data.coverage.from && topTime <= (data.coverage.to ?? Infinity);
 	const tiles = [
 		recap.ms !== null && {
 			label: "Minutes",
@@ -312,7 +320,7 @@ export function WrappedSection({ data }: { data: ExportInsightsData }) {
 			icon: <CalendarHeart />,
 			value: formatDate(topTime, { day: "numeric", month: "short" }),
 			sub: topDay.ms !== null ? formatListening(topDay.ms) : undefined,
-			lead: data.coverage && topTime >= data.coverage.from ? dayLead(topTime) : null,
+			lead: covered ? dayLead(topTime) : null,
 		},
 	].filter((t) => t !== false && t !== null);
 	const compared = wrappedAndHistory(recap, data);
@@ -466,8 +474,6 @@ function ShelfCard({
 const songKeyOf = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}`;
 
 export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { data: ExportInsightsData }) {
-	const from = coverage ? monthName(coverage.from) : "";
-	const neverTitle = coverage?.full ? "Never played" : `Not played since ${from}`;
 	const never = useMemo(
 		() => (notPlayed?.never ?? []).map((s): SongRow => ({ key: songKeyOf(s.song), song: s.song, meta: places(s) })),
 		[notPlayed],
@@ -502,29 +508,28 @@ export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { dat
 				</ImportPrompt>
 			</Section>
 		);
+	const period = coveredPeriod(coverage);
+	const year = coverage.to === null ? "the past year" : `the year to ${monthName(coverage.to)}`;
+	const missing = [coverage.full ? null : "before", coverage.to === null ? null : "since"].filter(Boolean).join(" or ");
 	return (
 		<Section
 			id="not-played"
 			title="Saved but not played"
-			description={
-				coverage.full
-					? `${which}, compared with your listening history since ${from}`
-					: `${which}, compared with your listening history. It only goes back to ${from}, so you may have played some of these before.`
-			}
+			description={`${which}, compared with your listening history ${period}${missing ? `. You may have played some of these ${missing}.` : ""}`}
 		>
 			{never.length || lapsed.length ? (
 				<div className={cn("grid grid-cols-1 gap-6", never.length && lapsed.length ? "@2xl:grid-cols-2" : null)}>
 					{never.length ? (
 						<ShelfCard
-							title={neverTitle}
+							title={coverage.full ? "Never played" : `Not played ${period}`}
 							description={`${formatNumber(never.length)} of ${pluralize(notPlayed.saved, "song")}`}
-							playlist={coverage.full ? "Saved, never played" : "Saved, not played lately"}
+							playlist={`Saved, ${unplayed(coverage)}`}
 							rows={never}
 						/>
 					) : null}
 					{lapsed.length ? (
 						<ShelfCard
-							title="Not in the past year"
+							title={`Not in ${year}`}
 							description={`${pluralize(lapsed.length, "song")}, the longest ago first`}
 							playlist="Saved, not played in a year"
 							rows={lapsed}
@@ -532,7 +537,7 @@ export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { dat
 					) : null}
 				</div>
 			) : (
-				<p className="card p-5 text-sm text-muted">Every song you saved was played in the past year.</p>
+				<p className="card p-5 text-sm text-muted">Every song you saved was played in {year}.</p>
 			)}
 		</Section>
 	);
