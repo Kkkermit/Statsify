@@ -2,7 +2,7 @@
 //! Tauri's IPC layer with the shipped tauri.conf.json and capabilities: only the app's own pages
 //! may call them. A page from anywhere else (a site the WebView were ever sent to, Spotify's own,
 //! a local server) is refused before the command runs, so it can't start a sign-in listener,
-//! read or erase the listening history, start a program or change the window. Arguments of the
+//! read or erase the listening history or what was kept of an export, start a program or change the window. Arguments of the
 //! wrong shape are refused too, with an error rather than a crash.
 
 mod common;
@@ -11,7 +11,7 @@ use common::{invoke_request, open_main, APP_ORIGIN};
 use tauri::test::{get_ipc_response, mock_builder, noop_assets, MockRuntime};
 
 /// Each command with the exact arguments the UI sends (`app/lib/platform.ts`, `history/sqlite.ts`,
-/// `lib/keptState.ts`).
+/// `accountData/storage.ts`, `lib/keptState.ts`).
 fn commands() -> Vec<(&'static str, serde_json::Value)> {
     let owner = serde_json::json!({ "owner": "me" });
     vec![
@@ -41,8 +41,14 @@ fn commands() -> Vec<(&'static str, serde_json::Value)> {
                 "stage": { "id": "rewrite-1", "first": true, "insert": [] }
             }),
         ),
-        ("history_delete", owner),
+        ("history_delete", owner.clone()),
         ("history_info", serde_json::json!({})),
+        ("account_data_load", owner.clone()),
+        (
+            "account_data_save",
+            serde_json::json!({ "owner": "me", "json": "{}" }),
+        ),
+        ("account_data_delete", owner),
         ("state_load", serde_json::json!({})),
         (
             "state_save",
@@ -153,6 +159,13 @@ fn arguments_of_the_wrong_shape_are_refused() {
             "history_stage",
             serde_json::json!({ "owner": "me", "stage": { "id": 5, "first": true, "insert": [] } }),
         ),
+        ("account_data_load", serde_json::json!({})),
+        ("account_data_save", serde_json::json!({ "owner": "me" })),
+        (
+            "account_data_save",
+            serde_json::json!({ "owner": "me", "json": { "version": 1 } }),
+        ),
+        ("account_data_delete", serde_json::json!({ "owner": 5 })),
         (
             "window_set_material",
             serde_json::json!({ "material": "glass", "reassert": false }),

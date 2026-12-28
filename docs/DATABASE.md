@@ -44,6 +44,10 @@ automatically the first time an account loads.
   list on start-up, every 10 minutes and shortly after each song. Spotify only shares the last
   50 plays, so if the app is closed for a long listening session, the oldest of those plays can be
   missed; importing your export fills any gaps.
+- **Parts of your Account data export**, if you chose to keep any after an import: your library,
+  playlists, searches and the like, for the views that show them. They are kept apart from your
+  plays: erasing one leaves the other. Private files in the export (payments, addresses, messages...)
+  are never opened, so nothing from them is here.
 
 Plays are de-duplicated: the same play from two sources (or imported twice) is stored once, and
 a play recorded live is replaced by the more detailed exported one when you import. Songs are
@@ -112,6 +116,20 @@ Each play is `[ended at in unix minutes, ms played, index into shows]`, sorted b
 de-duplicated per show and minute, so importing the same export twice changes nothing.
 
 A **stream** is a play of 30 seconds or more, the same threshold Spotify uses.
+
+Once you keep part of an Account data export there is one more table:
+
+```sql
+CREATE TABLE account_data (
+    owner TEXT PRIMARY KEY NOT NULL,   -- Spotify user id
+    data  TEXT NOT NULL                -- JSON: what was kept of a data export
+);
+```
+
+`data` is `{ version, owner, parts, importedAt }`, with the parts as `app/accountData/types.ts`
+describes them; the app checks every field when it reads it. The table isn't part of the schema
+version, which stays 3: it is made the first time something is kept, and versions of Statsify that
+don't know it leave it alone.
 
 ## Example queries
 
@@ -205,6 +223,8 @@ account's JSON as stored.
   window can call the history commands; content from anywhere else is rejected.
 - **Erasing:** Settings → "Sign out and erase data" deletes the account's plays and any songs no
   longer used, then compacts the file and empties its write-ahead log, so nothing of the erased
-  history is left in either file.
+  history is left in either file. Forgetting what was kept of an export does the same, and
+  removing one part of it overwrites what that leaves free.
 - Code: `src-tauri/src/history.rs` (database), `app/history/sqlite.ts` (UI side),
-  `app/history/diff.ts` (what changed between saves).
+  `app/history/diff.ts` (what changed between saves); `src-tauri/src/account_data.rs` and
+  `app/accountData/storage.ts` for the export's parts.
