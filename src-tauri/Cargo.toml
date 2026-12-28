@@ -22,6 +22,11 @@ tauri-build = "2.8"
 tauri = { version = "2.13", features = ["tray-icon", "macos-private-api", "devtools"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+# Without its `zip` support: the releases' files are installed as they are (src/updates.rs).
+tauri-plugin-updater = { version = "2.14", default-features = false, features = [
+    "rustls-tls",
+    "system-proxy",
+] }
 tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
 # raw_value: the history load passes stored JSON on without parsing it (Tauri enables it too).
