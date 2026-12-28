@@ -7,7 +7,8 @@ How to use Statsify day to day. For installing it and the one-time Spotify setup
   [the queue](#up-next-and-the-queue), [if it doesn't start](#if-it-doesnt-start),
   [in a browser](#in-a-browser)
 - [Your listening history](#your-listening-history): [importing](#importing-your-spotify-data),
-  [the stats pages](#the-stats-pages), [backing up and deleting](#backing-up-exporting-and-deleting)
+  [the rest of your export](#the-rest-of-your-export), [the stats pages](#the-stats-pages),
+  [backing up and deleting](#backing-up-exporting-and-deleting)
 - [Your library](#your-library): [songs](#songs), [playlists](#playlists), [artists](#artists),
   [pins and folders](#pinned-playlists-and-folders), [new releases](#new-releases),
   [instant playlists](#instant-playlists)
@@ -132,13 +133,13 @@ it.
 ### Importing your Spotify data
 
 1. Open **Import history** and choose **Privacy settings** (Spotify's privacy page).
-2. Request **Extended streaming history**: every play since you joined, with skips, devices and
-   countries. It can take up to 30 days. **Account data** (the last year) arrives within about 5
-   days.
-3. Confirm the request in the email Spotify sends you.
-4. Spotify emails you a link when your data is ready. Download the `.zip`.
-5. Drop it on **Import history**, or use **Choose files**. The `StreamingHistory` and
-   `Streaming_History_Audio` `.json` files from inside it work too.
+2. Tick both and request them. **Account data** arrives within about 5 days: the last year of plays,
+   and [more you can keep](#the-rest-of-your-export). **Extended streaming history** can take 30 days:
+   every play since you joined, with skips, devices and countries.
+3. Confirm the request in the email Spotify sends you. It only starts once you have.
+4. Spotify emails you a link when each is ready. Download the `.zip` soon: the link expires.
+5. Drop it on **Import history** as it is, or use **Choose files**. The `.json` files from inside it
+   work too.
 
 The files are read on this device; nothing is uploaded. You can import Account data now and the
 extended streaming history when it arrives: plays in both are counted once and keep the extended
@@ -150,6 +151,41 @@ or episode (ads, for example).
 
 Importing waits until Spotify has said which account you're signed in to (the history is kept per
 account); the page says so while it checks, and offers **Try again** if Spotify can't be reached.
+
+### The rest of your export
+
+**Account data** holds more than plays. After an import, **Also in your export** lists what it found,
+and you tick what to keep. Nothing is kept unless you choose **Keep**, and Statsify works the same
+without it.
+
+| Part | What it adds |
+| --- | --- |
+| **Saved library** | Songs you saved but never played, and the songs and artists you've hidden |
+| **Playlists** | How your playlists overlap, and which you've left alone |
+| **Searches** | What you look for most and when, and past searches on the **Search** page |
+| **Wrapped & Sound Capsule** | Spotify's own yearly and monthly recaps |
+| **Taste profile** | How Spotify describes your taste, and whose listener it counts you as |
+| **Join date & followers** | How long you've been on Spotify, and how many follow you |
+| **Prompts & voice requests** | What you've asked Spotify for in words |
+| **Podcast ratings & comments** | What you rated and wrote |
+| **Ad interests** | What Spotify thinks you're into, used to choose your ads |
+
+- **Where it shows:** **Insights → Spotify data**, once you've kept something. Your searches are also
+  offered on the empty **Search** page, an artist's page says when Spotify counts you among their
+  listeners, and the Overview has a **Saved, never played** widget to add.
+- **Where it's kept:** on this device, for the account you're signed in to. It isn't sent anywhere.
+- **What's never opened:** files about your payments, address, family plan, contact details, messages,
+  customer service chats, precise location and Spotify for Artists. The import says which it left
+  alone. Of your profile it reads only the date you joined, and of the people you follow, block and
+  are followed by, only how many.
+- **Changing your mind:** **Import history → Kept from your export** removes any part, or all of them.
+  Your listening history stays. To add a part you left out, import the same file again.
+- **A newer export:** a new library, set of playlists or ad interests replaces the one you kept; the
+  rest adds to it. Statsify says so before you choose, in case the file is the older one.
+
+Spotify doesn't document these files and changes them now and then. If Statsify can't make sense of
+one, it says so and leaves it out: please [open an issue](https://github.com/Kkkermit/Statsify/issues/new/choose)
+with the file's name, never the file itself.
 
 ### Plays Statsify saves itself
 
@@ -186,6 +222,7 @@ A **stream** is a play of 30 seconds or more, as Spotify counts them. The "plays
   audiobooks per show (kept apart from your music stats).
 - **Insights → Taste profile:** what's on the rise, what you always come back to and what's fading
   out, from Spotify's top lists. It works without an import.
+- **Insights → Spotify data:** what you kept of [the rest of your export](#the-rest-of-your-export).
 - **Details:** select a song, artist or album in any ranking, or **Your listening stats** in a song's
   **⋯** menu, for its streams, time listened, rank, first and last listen, skips, streams over time
   and recent plays (and an artist's top songs and albums).
@@ -196,17 +233,17 @@ a few seconds to fill in.
 
 ### Backing up, exporting and deleting
 
-- **Back up:** in the desktop app, your history is one SQLite file you can copy;
-  [DATABASE.md](DATABASE.md#backups-and-moving-pcs) says where it is and how. In a browser it lives
-  in the browser's storage for the site, so keep your Spotify export to import again.
+- **Back up:** in the desktop app, your history (and what you kept of your export) is one SQLite file
+  you can copy; [DATABASE.md](DATABASE.md#backups-and-moving-pcs) says where it is and how. In a
+  browser it lives in the browser's storage for the site, so keep your Spotify export to import again.
 - **Export:** **Import history → Export as CSV** saves a spreadsheet with a row for every time you
   played a song: when, for how long, the album, device and country, and whether you skipped it.
   **Streams → Export CSV** saves the period on screen. Podcasts and audiobooks aren't included.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
-  device. **Settings → Account → Sign out and erase data** does the same and signs you out. It only
-  erases once the history has loaded; if Spotify can't be reached it says so and keeps you signed
-  in, so nothing is left behind that you think is gone. Neither changes anything in your Spotify
-  account.
+  device. **Settings → Account → Sign out and erase data** does the same, removes what you kept of your
+  export, and signs you out. It only erases once the history has loaded; if Spotify can't be reached
+  it says so and keeps you signed in, so nothing is left behind that you think is gone. Neither changes
+  anything in your Spotify account.
 
 ## Your library
 
@@ -228,8 +265,9 @@ artist**, **Go to album**, **Open in Spotify** and **Copy link**.
   it asks before adding it a second time.
 - **Previews** play without Premium. **Settings → Stats & playback → Preview volume** sets how loud
   they are.
-- **Search** looks through your top tracks, recent plays and playlists first (**Include liked songs**
-  adds those), then the whole Spotify catalogue.
+- **Search** looks through your top tracks, recent plays, playlists and folders first (**Include liked
+  songs** adds those), then the whole Spotify catalogue. It finds Statsify's own pages and settings too:
+  try "accent" or "heatmap".
 
 ### Playlists
 
@@ -560,6 +598,10 @@ The list in the app then says **Off** next to the ones that don't.
   ends), to read each value; the heatmap and calendar also take <kbd>↑</kbd> / <kbd>↓</kbd>, and
   <kbd>Enter</kbd> on a calendar day opens its plays on **Streams**. On a phone the calendar opens
   on its latest weeks; swipe it for earlier ones.
+- **Dates lead somewhere:** a record, your busiest day or a day in the calendar opens the plays of that
+  day on **Streams**, where **Previous** and **Next** step to the period before or after.
+- **Going back** returns to a list as you left it, with your search and sorting. A page's address says
+  what it shows (the tab, the period), so in a browser you can bookmark it or send it to yourself.
 - **Song lists:** select a song's number (or double-click its row) to play it; its **⋯** menu has
   the rest. On a phone-wide screen the lists leave out each song's length, so its title has room.
 - **Tooltips:** rest the pointer on a button (or reach it with <kbd>Tab</kbd>) to see what it
@@ -669,7 +711,8 @@ signed.
 | "Spotify had a problem" | Spotify's servers aren't answering properly. Statsify has already tried loading it again; wait a minute and choose **Try again**. A player button that got this message did nothing: press it again once Spotify is back. |
 | "You're offline" while you're connected | A Wi-Fi sign-in page (in a hotel or on a train, say) may be answering instead of Spotify. Sign in to the Wi-Fi in your browser, then try again. |
 | Stats or playlists look out of date | Statsify keeps Spotify's answers for a few minutes, and checks kept playlists with Spotify each time you open one. **Settings → Data & about → Clear cache** fetches everything again (your history is kept). |
-| "No streaming history files found" when importing | Choose the `.zip` from Spotify, or the `StreamingHistory` / `Streaming_History_Audio` `.json` files inside it. |
+| "Nothing from a Spotify export was found." when importing | Choose the `.zip` from Spotify, or the `.json` files inside it, with the names Spotify gave them. |
+| "Not in a form Statsify can read" next to a file | Spotify has changed how it writes that file. Everything else was imported. [Tell us](https://github.com/Kkkermit/Statsify/issues/new/choose) the file's name, but don't send the file. |
 | "Damaged or incomplete zip" in the import summary | The download didn't finish. Download the file from Spotify's email again. |
 | A song you had on repeat was counted once, or a song from a compilation twice, in a history imported before 1.4.0 | Import your extended streaming history again: that puts both right. |
 | "Your listening history couldn't be opened, so new plays aren't being saved." | Statsify stops saving rather than risk overwriting your history. Choose **Try again**. If the message says the file is from a newer version of Statsify, update Statsify. |
