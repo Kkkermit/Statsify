@@ -223,6 +223,27 @@ test("with nothing kept there is no tab, its address points to Import, and its c
 	expect(errors).toEqual([]);
 });
 
+test("when what was kept can't be read, the tab says so and the keyboard still reaches the others", async ({ page }) => {
+	await seedDemo(page);
+	await page.addInitScript(() => {
+		const open = indexedDB.open.bind(indexedDB);
+		indexedDB.open = (name, version) => {
+			if (name === "ss.account-data" && !("mended" in window)) throw new DOMException("No disk", "UnknownError");
+			return open(name, version);
+		};
+	});
+	await page.goto("/insights?tab=export");
+	const again = page.getByRole("main").getByRole("button", { name: "Try again" });
+	await expect(again).toBeVisible();
+	await expect(tab(page)).toBeChecked();
+	await h1(page).focus();
+	await page.keyboard.press("Tab");
+	await expect(tab(page)).toBeFocused();
+	await page.evaluate(() => Object.assign(window, { mended: true }));
+	await again.click();
+	await expect(h2s(page)).toHaveText(SECTIONS);
+});
+
 test("the empty Search page offers what was searched for most, without moving anything [all sizes]", async ({
 	page,
 }) => {
