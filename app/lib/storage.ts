@@ -38,6 +38,16 @@ export function removeKey(key: string): void {
 	appStorage.removeItem(key);
 }
 
+/** Whether the browser refused to store something for want of room. Firefox's error has a name of its own. */
+export const isStorageFull = (err: unknown): boolean =>
+	err instanceof DOMException && /quota/i.test(`${err.name} ${err.message}`);
+
+/** `err` as the user should read it: the browser's own words for a full storage say little. */
+export const storageError = (err: unknown): unknown =>
+	isStorageFull(err)
+		? new Error("Your browser has no room left to keep this. Free up some disk space, then try again.")
+		: err;
+
 /**
  * A persisted store's `migrate`: whatever was stored under another version is taken as it is, for
  * the store's `merge` (which checks every field) to keep what it can use. Without a `migrate`,
