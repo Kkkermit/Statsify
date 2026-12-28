@@ -1,6 +1,6 @@
 /**
  * Switching versions in the browser build (and what every build reads at start-up): the current
- * code started on what each release kept in localStorage (`releases.testdata.ts`) resets nothing,
+ * code started on what each release kept in localStorage (`olderVersions.testdata.ts`) resets nothing,
  * and a persisted store keeps its data whatever version wrote it, older or newer. That holds for
  * 1.4.0's own keys too, after an older release ran beside them: it leaves them as they are.
  */
@@ -21,7 +21,7 @@ import {
 	SETTINGS,
 	SHELF,
 	STORE_VERSIONS,
-} from "./releases.testdata";
+} from "./olderVersions.testdata";
 
 type StoreLike = {
 	getState(): Record<string, unknown>;
