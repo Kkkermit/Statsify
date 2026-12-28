@@ -88,12 +88,11 @@ release notes group changes by those labels; the maintainer may adjust them.
 - **CI:** typecheck, lint, unit tests, the build, the end-to-end tests at three screen sizes with
   axe accessibility checks (split across parallel jobs), and `cargo fmt`, `clippy` and
   `cargo test`. Changes only to docs skip the end-to-end tests, and changes outside `src-tauri/`
-  skip the Rust checks.
+  skip the Rust checks. A change to `site/`, `docs/`, the README or the dependencies also builds the
+  website, which the documentation is part of, and runs its tests.
 - **Desktop app** (when a pull request changes `src-tauri/`, dependencies or the build): the
   installers build on Windows, Linux and macOS, and can be downloaded from the run's page, handy
   for testing.
-- **Website** (when a pull request changes `site/`, the screenshots or the dependencies): builds the
-  website and runs its tests.
 - **CodeQL:** security scanning of the TypeScript, the Rust and the workflows.
 
 All of them must pass before merging. If an end-to-end test fails, that job's `e2e-failures-<n>`

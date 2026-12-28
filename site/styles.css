@@ -156,16 +156,14 @@ kbd {
 	overflow-wrap: anywhere;
 }
 
+/* Inline, so the comma after a key stays on its line. */
 kbd {
-	display: inline-block;
-	min-width: 1.5rem;
-	padding: 0 0.375rem;
+	padding: 0.0625rem 0.4375rem;
 	border: 1px solid var(--line-strong);
 	border-radius: 0.25rem;
 	background: var(--surface);
 	color: var(--text);
-	line-height: 1.5;
-	text-align: center;
+	white-space: nowrap;
 }
 
 ::selection {
@@ -1382,6 +1380,308 @@ html:not(.js) .panel-title {
 	margin-top: 0.5rem;
 }
 
+.qa-group:not([hidden]) ~ .search-pages {
+	margin-top: 3rem;
+}
+
+.search-pages ul {
+	margin: 0;
+	padding: 0;
+	border-top: 1px solid var(--line);
+	list-style: none;
+}
+
+.search-pages h3 {
+	padding-bottom: 0.75rem;
+}
+
+.search-pages li {
+	padding-block: 0.75rem;
+	border-bottom: 1px solid var(--line);
+	color: var(--text-3);
+}
+
+.search-pages a {
+	margin-right: 0.5rem;
+	color: var(--text);
+	font-weight: 500;
+}
+
+/* Documentation: a page per document in docs/, with the menu beside it or, on a phone, above it */
+
+.docs {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.5rem 4rem;
+	padding-block: 1.5rem clamp(3rem, 2rem + 3vw, 5rem);
+}
+
+.docs-menu {
+	border: 1px solid var(--line-strong);
+	border-radius: 0.625rem;
+	background: var(--surface);
+}
+
+.docs-menu summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 2.75rem;
+	padding: 0.5rem 1rem;
+	font-weight: 500;
+	cursor: pointer;
+	list-style: none;
+}
+
+.docs-menu summary::-webkit-details-marker {
+	display: none;
+}
+
+.docs-menu nav {
+	padding: 0 0.5rem 1rem;
+}
+
+.docs-menu ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.docs-group {
+	margin-top: 1.25rem;
+	padding-inline: 0.5rem;
+	color: var(--text-3);
+	font-size: 0.875rem;
+}
+
+.docs-menu a {
+	display: block;
+	padding: 0.375rem 0.5rem;
+	border-radius: 0.5rem;
+	color: var(--text-2);
+	font-size: 0.9375rem;
+	line-height: 1.375rem;
+	text-decoration: none;
+	transition: color 150ms var(--ease);
+}
+
+.docs-menu a:hover {
+	color: var(--text);
+}
+
+.docs-menu a[aria-current] {
+	background: var(--raised);
+	color: var(--text);
+}
+
+.docs-sections {
+	margin: 0.25rem 0 0.5rem 0.5rem !important;
+	border-left: 1px solid var(--line);
+}
+
+.docs-sections a {
+	padding: 0.25rem 0.5rem 0.25rem 1rem;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+}
+
+@media (min-width: 64rem) {
+	.docs {
+		grid-template-columns: 16rem minmax(0, 46rem);
+		padding-top: 3rem;
+	}
+
+	.docs-menu {
+		position: sticky;
+		top: calc(var(--header-h) + 1.5rem);
+		align-self: start;
+		max-height: calc(100dvh - var(--header-h) - 3rem);
+		overflow-y: auto;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		scrollbar-width: thin;
+	}
+
+	.docs-menu nav {
+		padding: 0 0.25rem 0 0;
+	}
+
+	/* Shown though it's closed, so the menu needs no script; where a browser can't, doc.ts opens it. */
+	@supports selector(::details-content) {
+		.docs-menu::details-content {
+			content-visibility: visible;
+			height: auto;
+		}
+
+		.docs-menu summary {
+			display: none;
+		}
+	}
+
+	html.js .docs-menu summary {
+		display: none;
+	}
+}
+
+/* What a document's own Markdown turns into */
+
+.prose {
+	color: var(--text-2);
+	overflow-wrap: break-word;
+}
+
+.prose > * {
+	margin-block: 1rem 0;
+}
+
+.prose h1,
+.prose h2,
+.prose h3 {
+	color: var(--text);
+}
+
+.prose h1 {
+	margin-top: 0;
+	font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
+	line-height: 1.1;
+}
+
+.prose h1 + p {
+	font-size: 1.0625rem;
+}
+
+.prose h2 {
+	margin-top: 3rem;
+	padding-top: 2rem;
+	border-top: 1px solid var(--line);
+	font-size: 1.5rem;
+	line-height: 2rem;
+}
+
+.prose h3 {
+	margin-top: 2rem;
+	font-size: 1.125rem;
+	line-height: 1.625rem;
+}
+
+.prose h2 + h3 {
+	margin-top: 1.25rem;
+}
+
+.anchor {
+	text-decoration: none;
+}
+
+/* The mark that says a heading is a link to itself, for a pointer or the keyboard. */
+.anchor::after {
+	content: "#" / "";
+	margin-left: 0.375em;
+	color: var(--text-3);
+	opacity: 0;
+	transition: opacity 150ms var(--ease);
+}
+
+.anchor:hover::after,
+.anchor:focus-visible::after {
+	opacity: 1;
+}
+
+.prose :is(ul, ol) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.5rem;
+	padding-left: 1.25rem;
+}
+
+.prose li > :is(ul, ol) {
+	margin-top: 0.5rem;
+}
+
+.prose li > p + p {
+	margin-top: 0.5rem;
+}
+
+.prose li::marker {
+	color: var(--text-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.prose figure {
+	margin-block: 1.5rem;
+}
+
+.prose table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9375rem;
+	line-height: 1.5rem;
+}
+
+.prose :is(th, td) {
+	padding: 0.625rem 1rem 0.625rem 0;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+
+.prose :is(th, td):last-child {
+	padding-right: 0;
+}
+
+.prose th {
+	color: var(--text-3);
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
+/* Previous and Next */
+
+.pager {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.75rem;
+	margin-top: 4rem;
+}
+
+@media (min-width: 36rem) {
+	.pager {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.pager-next {
+		grid-column: 2;
+		text-align: right;
+	}
+}
+
+.pager a {
+	display: grid;
+	padding: 0.875rem 1.25rem;
+	border: 1px solid var(--line-strong);
+	border-radius: 0.625rem;
+	background: var(--surface);
+	color: var(--text-3);
+	font-size: 0.875rem;
+	text-decoration: none;
+	box-shadow: var(--highlight);
+	transition: background-color 150ms var(--ease);
+}
+
+.pager a:hover {
+	background: var(--raised);
+}
+
+.pager strong {
+	font-size: 1rem;
+}
+
+.docs-source {
+	margin-top: 2rem;
+	color: var(--text-3);
+	font-size: 0.875rem;
+}
+
 /* Footer */
 
 .site-footer {
@@ -1488,7 +1788,9 @@ html:not(.js) .panel-title {
 	.site-header,
 	.copy,
 	.search,
-	.toc {
+	.toc,
+	.docs-menu,
+	.pager {
 		display: none !important;
 	}
 }

@@ -10,10 +10,10 @@ name: CI
 #
 # The end-to-end tests take most of the time, so the app is built once and the tests are split
 # across four jobs that run side by side. The branch rules require "Lint, test & build" and
-# "Desktop shell (Rust)" by name: "Lint, test & build" collects the build, the checks and every
-# end-to-end job, and fails if any of them failed. Changes that can't affect a part skip it (a
-# skipped job counts as passed): documentation skips the end-to-end tests, and anything outside
-# src-tauri/ skips the Rust checks.
+# "Desktop shell (Rust)" by name: "Lint, test & build" collects the build, the checks, the website
+# and every end-to-end job, and fails if any of them failed. Changes that can't affect a part skip
+# it (a skipped job counts as passed): documentation skips the end-to-end tests but not the
+# website, which is made from it, and anything outside src-tauri/ skips the Rust checks.
 on:
   push:
     branches: [main]
@@ -46,6 +46,7 @@ jobs:
       checks: ${{ steps.filter.outputs.checks }}
       e2e: ${{ steps.filter.outputs.e2e }}
       rust: ${{ steps.filter.outputs.rust }}
+      site: ${{ steps.filter.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,9 +59,9 @@ jobs:
           # What the change is compared with: the pull request's base, or main before the push.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          checks=true e2e=true rust=true
+          checks=true e2e=true rust=true site=true
           if [[ "$RUN" == build ]]; then
-            checks=false e2e=false rust=false
+            checks=false e2e=false rust=false site=false
           # Anything this can't work out (a run by hand or from another workflow, a new branch, a
           # base it can't fetch) runs everything.
           # --no-renames lists a moved file at both paths: a file moved out of src-tauri/ changes
@@ -70,15 +71,18 @@ jobs:
             files=$(git diff --name-only --no-renames "$BASE" "$GITHUB_SHA"); then
             echo "Changed files:"
             echo "$files"
-            # Markdown, docs/, the licence, the website (site/, tested by pages.yml) and the
-            # repository's settings in .github/ can't change what the end-to-end tests see; this
-            # workflow can. The checks job always runs: it type-checks, lints and unit-tests the
-            # website too, and one of its tests checks every file name, docs included.
+            # Markdown, docs/, the licence, the website (site/) and the repository's settings in
+            # .github/ can't change what the end-to-end tests see; this workflow can. The checks
+            # job always runs: it type-checks, lints and unit-tests the website too, and its tests
+            # check every file name and every link between the documents.
             code=$(grep -vE '\.md$|^docs/|^LICENSE$|^\.github/|^site/' <<< "$files" || true)
             if [[ -z "$code" ]] && ! grep -qx '.github/workflows/ci.yml' <<< "$files"; then e2e=false; fi
             grep -qE '^src-tauri/|^\.github/workflows/ci\.yml$' <<< "$files" || rust=false
+            # The website's pages are made from docs/. On main, pages.yml tests what it publishes.
+            grep -qE '^site/|^docs/|^README\.md$|^public/(favicon\.svg|logo\.svg|apple-touch-icon\.png)$|^package-lock\.json$|^\.github/workflows/ci\.yml$' <<< "$files" || site=false
+            if [[ "$EVENT" == push ]]; then site=false; fi
           fi
-          { echo "checks=$checks"; echo "e2e=$e2e"; echo "rust=$rust"; } | tee -a "$GITHUB_OUTPUT"
+          { echo "checks=$checks"; echo "e2e=$e2e"; echo "rust=$rust"; echo "site=$site"; } | tee -a "$GITHUB_OUTPUT"
 
   build:
     name: Build
@@ -173,9 +177,39 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  site:
+    name: Website
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright's browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Website tests (axe, layout from phone to 4K, downloads, changelog, documentation)
+        run: npm run site:test
+      # The tests use a fixture for the releases; this is the build that reads them from git.
+      - run: npm run site:build
+      - name: Upload screenshots of failed website tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-test-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   web:
     name: Lint, test & build
-    needs: [changes, build, checks, e2e]
+    needs: [changes, build, checks, e2e, site]
     # Always reports, cancelled runs included: a required check that is skipped counts as passed.
     if: always()
     runs-on: ubuntu-latest
@@ -187,10 +221,11 @@ jobs:
           BUILD: ${{ needs.build.result }}
           CHECKS: ${{ needs.checks.result }}
           E2E: ${{ needs.e2e.result }}
+          SITE: ${{ needs.site.result }}
         run: |
-          echo "What changed: $CHANGES. Build: $BUILD. Types, lint & unit tests: $CHECKS. End-to-end tests: $E2E."
+          echo "What changed: $CHANGES. Build: $BUILD. Types, lint & unit tests: $CHECKS. End-to-end tests: $E2E. Website: $SITE."
           [[ "$CHANGES" == success && "$BUILD" == success ]] || exit 1
-          for result in "$CHECKS" "$E2E"; do
+          for result in "$CHECKS" "$E2E" "$SITE"; do
             [[ "$result" == success || "$result" == skipped ]] || exit 1
           done
 

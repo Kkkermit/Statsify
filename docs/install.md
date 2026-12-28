@@ -7,23 +7,23 @@ Download the file for your system from the
 
 ## What you need
 
-| To... | You need |
-| --- | --- |
-| Look around | Nothing. Choose **Explore the demo**, which uses made-up data. |
-| See your own stats | A free Spotify **Client ID**, [made once in about two minutes](spotify-setup.md). Whoever makes it needs Premium. |
-| Control playback | Spotify Premium, and the Spotify app on the computer, phone or speaker that plays the music. Statsify is the remote. |
-| See your lifetime stats | Your [Spotify data export](importing.md). It's free. The last year takes about 5 days to arrive, the rest about 30. |
+| To...                   | You need                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Look around             | Nothing. Choose **Explore the demo**, which uses made-up data.                                                       |
+| See your own stats      | A free Spotify **Client ID**, [made once in about two minutes](spotify-setup.md). Whoever makes it needs Premium.    |
+| Control playback        | Spotify Premium, and the Spotify app on the computer, phone or speaker that plays the music. Statsify is the remote. |
+| See your lifetime stats | Your [Spotify data export](importing.md). It's free. The last year takes about 5 days to arrive, the rest about 30.  |
 
 If you don't have Premium, someone who does can make the Client ID and add your account to it. You
 then get everything except playback control: stats, library, lyrics and 30-second previews.
 
 ## Which file
 
-| System | File |
-| --- | --- |
-| **Windows** 10 and 11 | `Statsify_<version>_x64-setup.exe`: installs for you only, no admin needed (or the `.msi`, or the portable `.exe`) |
-| **macOS** (Apple silicon and Intel) | `Statsify_<version>_universal.dmg` |
-| **Linux** | `Statsify_<version>_amd64.deb` (Debian, Ubuntu, Mint...) or `Statsify_<version>_amd64.AppImage` (most distributions) |
+| System                              | File                                                                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Windows** 10 and 11               | `Statsify_<version>_x64-setup.exe`: installs for you only, no admin needed (or the `.msi`, or the portable `.exe`)   |
+| **macOS** (Apple silicon and Intel) | `Statsify_<version>_universal.dmg`                                                                                   |
+| **Linux**                           | `Statsify_<version>_amd64.deb` (Debian, Ubuntu, Mint...) or `Statsify_<version>_amd64.AppImage` (most distributions) |
 
 The installers aren't code-signed yet, so Windows and macOS can't verify who made them and ask you to
 confirm the first time. The steps below say what to choose.
@@ -40,7 +40,7 @@ includes. The installers add it on Windows 10 if it's missing.
 ## macOS
 
 1. Open the `.dmg` and drag Statsify to Applications.
-2. Open Statsify once. macOS says it can't check the app.
+2. Open Statsify once. macOS says it can't check the app: choose **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. On macOS 14
    and earlier, Control-click the app → **Open** also works.
 

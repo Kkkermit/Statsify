@@ -6,3 +6,10 @@ declare module "virtual:releases" {
 	const releases: Release[];
 	export default releases;
 }
+
+declare module "virtual:docs-search" {
+	import type { SearchEntry } from "./pages";
+
+	const entries: SearchEntry[];
+	export default entries;
+}
