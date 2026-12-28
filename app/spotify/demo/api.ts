@@ -252,8 +252,11 @@ function demoGet(url: URL, path: string, seg: string[]): unknown {
 	if (path === "/search") {
 		const q = (url.searchParams.get("q") ?? "").toLowerCase().trim();
 		const match = (s: string) => s.toLowerCase().includes(q);
+		// Spotify's `artist:"Name"` filter, as an artist's page asks for songs.
+		const by = /^artist:"([^"]*)"$/.exec(q)?.[1];
+		const hit = (t: Raw) => (by === undefined ? match(t.name) || t.artists.some((a: Raw) => match(a.name)) : t.artists.some((a: Raw) => a.name.toLowerCase().includes(by)));
 		return {
-			tracks: { items: cat.tracks.filter((t) => match(t.name) || t.artists.some((a: Raw) => match(a.name))).slice(0, 10) },
+			tracks: { items: cat.tracks.filter(hit).slice(0, 10) },
 			artists: { items: cat.artists.filter((a) => match(a.name) || a.genres.some(match)).slice(0, 10) },
 			albums: { items: cat.albums.filter((a) => match(a.name)).slice(0, 10).map(stripAlbum) },
 			playlists: { items: cat.playlists.filter((p) => match(p.meta.name)).map((p) => p.meta).slice(0, 10) },
