@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { currentSession, useAuth } from "../spotify/auth";
 import { useAccountId } from "../spotify/queries";
-import { loadAccountData, updateAccountData } from "./storage";
+import { loadAccountData, onAccountDataChangedElsewhere, updateAccountData } from "./storage";
 import type { AccountData, PartId, Parts } from "./types";
 import { mergePart, sanitizeAccountData } from "./parts";
 
@@ -27,16 +27,23 @@ useAuth.subscribe((state, before) => {
 	if (state.session !== before.session || state.status !== before.status) useAccountData.setState(IDLE);
 });
 
+/** What the demo starts with. */
+const sample = async () => (await import("./demo")).demoAccountData();
+
 /** Read what is kept for `owner`, unless it is already open. */
 export async function openAccountData(owner: string, again = false): Promise<void> {
 	const state = useAccountData.getState();
 	if (state.owner === owner && state.status !== "idle" && !again) return;
 	const session = currentSession();
-	const current = () => currentSession() === session && useAccountData.getState().owner === owner;
+	// Not once something was kept or removed meanwhile: that is newer than what this read.
+	const current = () => {
+		const now = useAccountData.getState();
+		return currentSession() === session && now.owner === owner && now.status === "loading";
+	};
 	useAccountData.setState({ owner, data: null, status: "loading", error: null });
 	try {
 		let data = sanitizeAccountData(await loadAccountData(owner), owner);
-		if (!data && owner === "demo") data = (await import("./demo")).demoAccountData();
+		if (!data && owner === "demo") data = await sample();
 		if (current()) useAccountData.setState({ data, status: "ready" });
 	} catch (err) {
 		if (current())
@@ -64,13 +71,28 @@ export function useKeptData(): { data: AccountData | null; loading: boolean; err
 	};
 }
 
+// Another tab kept or removed something: show what is kept now.
+onAccountDataChangedElsewhere((owner) => {
+	const session = currentSession();
+	const showing = () => useAccountData.getState().owner === owner && useAccountData.getState().status === "ready";
+	if (!showing()) return;
+	void loadAccountData(owner)
+		.then((stored) => {
+			if (currentSession() !== session || !showing()) return;
+			useAccountData.setState({ data: sanitizeAccountData(stored, owner), error: null });
+		})
+		// What is on screen stays; opening the page again says what's wrong.
+		.catch(() => undefined);
+});
+
 async function change(owner: string, next: (kept: AccountData) => AccountData): Promise<void> {
 	const session = currentSession();
+	// The demo starts from its sample, as the page showing it does.
+	const start = (owner === "demo" ? await sample() : null) ?? { version: 1, owner, parts: {}, importedAt: {} };
 	const data = await updateAccountData(owner, (stored) => {
-		// The demo starts from its sample, as the page showing it does.
-		const shown = useAccountData.getState();
-		const kept = sanitizeAccountData(stored, owner) ?? (owner === "demo" && shown.owner === owner ? shown.data : null);
-		return next(kept ?? { version: 1, owner, parts: {}, importedAt: {} });
+		const result = next(sanitizeAccountData(stored, owner) ?? start);
+		// Nothing left: nothing stays stored either. (The demo's sample would come back.)
+		return owner !== "demo" && Object.keys(result.parts).length === 0 ? null : result;
 	});
 	if (currentSession() === session) useAccountData.setState({ owner, data, status: "ready", error: null });
 }

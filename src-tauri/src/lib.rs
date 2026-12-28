@@ -4,10 +4,11 @@
 //! (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Rust owns everything the
 //! browser sandbox cannot do well: the OAuth loopback listener, the tray icon with playback
 //! shortcuts, single-instance handling, window state, the listening-history database (SQLite),
-//! starting the Spotify app hidden when there's nothing to play on, the Windows material
-//! behind the see-through window, and a copy of the UI's settings and sign-in that outlasts the
-//! WebView's own storage.
+//! which also holds what was kept of a data export, starting the Spotify app hidden when there's
+//! nothing to play on, the Windows material behind the see-through window, and a copy of the UI's
+//! settings and sign-in that outlasts the WebView's own storage.
 
+pub mod account_data;
 pub mod app_state;
 pub mod history;
 mod oauth;
@@ -69,6 +70,9 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
             history::history_stage,
             history::history_delete,
             history::history_info,
+            account_data::account_data_load,
+            account_data::account_data_save,
+            account_data::account_data_delete,
             app_state::state_load,
             app_state::state_save,
             spotify_app::spotify_launch_hidden,

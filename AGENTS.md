@@ -97,6 +97,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | (root)        | `main.tsx` (installs the developer log, mounts the app), `App.tsx` (router, providers, session boundary), `routes.ts` (the page loaders and prefetching), `vite-env.d.ts`                                                                                                                                                                                                                                                  |
 | `spotify/`    | Sign-in (PKCE helpers, token lifecycle), the Web API client, one function per endpoint, normalisers from raw JSON to domain types, TanStack Query hooks, domain types; `demo/` holds the mock API and fictional catalogue for demo mode                                                                                                                                                                                    |
 | `history/`    | The listening-history dataset (columnar typed arrays), export parsers and the import Web Worker, "recently played" sync, storage (IndexedDB on web, SQLite via Rust on desktop), save diffs, CSV export, the generated demo history                                                                                                                                                                                        |
+| `accountData/` | What else Spotify's "Account data" export holds, kept only if the user says so: the parts (`types.ts`), their checks, limits and merging (`parts.ts`), reading them from the files (`read.ts`, in the import worker), storage and the store, the demo's fictional export |
 | `analytics/`  | Pure functions over the dataset and top lists: totals, streaks, heatmaps, rankings, streams over a period, per-song/artist/album details, This week and On this day                                                                                                                                                                                                                                                        |
 | `player/`     | The playback store (Spotify Connect via the Web API), polling boost, starting Spotify hidden (desktop), resume-where-you-stopped, 30-second previews, the optional Web Playback SDK                                                                                                                                                                                                                                        |
 | `lyrics/`     | LRCLIB lookup, IndexedDB cache, LRC and Lyricsfile parsers, the word/line timeline, the animation-frame clock, demo lyrics                                                                                                                                                                                                                                                                                                 |
@@ -120,6 +121,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `src/lib.rs`                | `run()`: plugins (window state without decorations), tray and history-path set-up, the Dock's reopen on macOS; `with_commands` (every command and its state); `app_info`, `open_devtools` |
 | `src/oauth.rs`              | Loopback OAuth listener (`oauth_listen`, `oauth_cancel`)                                                                         |
 | `src/history.rs`            | Listening-history SQLite database (`history_load/stage/apply/delete/info`), schema and migrations, the binary load format              |
+| `src/account_data.rs`       | What was kept of a data export (`account_data_load/save/delete`): one JSON text per account, in the history database |
 | `src/app_state.rs`          | A copy of the UI's saved state (`state_load/save`): `app-state.json` in the local data folder, written atomically with a generation, restored when the WebView's storage lost it; a newer format is refused untouched |
 | `src/spotify_app.rs`        | Starting the Spotify app hidden (`spotify_launch_hidden`): a pure `plan()` per OS, process spawning, the "already running" check |
 | `src/tray.rs`               | Tray icon and menu (`set_tray_tooltip`); forwards playback actions to the UI as `tray-action` events                             |
@@ -131,13 +133,14 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `tauri.conf.json`           | Window, bundle targets, identifier (fixes the data folder; never change it), CSP                                                 |
 | `tauri.macos.conf.json`     | macOS: the same main window with the system's frame (traffic lights over the title bar); merged over `tauri.conf.json` on a Mac  |
 | `windows/installer-hooks.nsh` | NSIS hooks (`bundle > windows > nsis > installerHooks`): after installing, and after the finish page makes the desktop shortcut, tell Windows to redraw icons (an updated exe otherwise leaves a blank shortcut icon) |
-| `tests/`                    | Integration tests through Tauri's IPC layer with the mock runtime: history commands, the sign-in listener, the launcher, launch-plan edge cases, the window material's arguments, the saved state across restarts, every command refusing remote origins, the app killed mid-save (`process_kill.rs`); a history benchmark |
+| `tests/`                    | Integration tests through Tauri's IPC layer with the mock runtime: history commands, what was kept of an export, the sign-in listener, the launcher, launch-plan edge cases, the window material's arguments, the saved state across restarts, every command refusing remote origins, the app killed mid-save (`process_kill.rs`); a history benchmark |
 
 ### `e2e/`, `scripts/`, `docs/`
 
 - `e2e/*.spec.ts`: Playwright specs (see [Testing](#testing)). `fake-history.ts` is the fake
   desktop's history database, kept in the test (outside the page) and answered in the SSH1 load
-  format, so it survives reloads. `mock-spotify.ts` fakes the Web API,
+  format, so it survives reloads. `fake-export.ts` makes fictional Spotify data exports, private
+  files and all, for unit tests too. `mock-spotify.ts` fakes the Web API,
   the accounts service, LRCLIB and image hosts with scriptable scenarios (`refresh: "rotating"`
   refuses a spent refresh token, as Spotify does); `fake-desktop.ts` fakes
   the Tauri bridge (full screen and maximised included; the Windows app, a Mac with
@@ -355,12 +358,36 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   extended-history plays are the same only if they ended in the same second (and neither is a skip
   within a second of starting), two from Account data if the minute and the time played agree and one
   file doesn't list both. `duplicates.test.ts` checks the rules against random listening. One
-  unreadable file never stops the others. The import and what it did live in `history/importJob.ts`,
+  unreadable file never stops the others. The same pass reads what else Account data holds (below);
+  files with no plays leave the history as it is (`dataset: null`). The import and what it did live in `history/importJob.ts`,
   not in the page, so it goes on (and says how it ended) while other pages are open.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
   (`showRecentlyPlayed`).
+
+### What else an Account data export holds
+
+Optional, and apart from the history: an import *offers* the parts it found (`found` in the
+worker's answer and in `useImportJob`), and only what the user chooses is kept, on this device, per
+account (`accountData/store.ts`: `useKeptData()`, `keepParts`, `removeParts`). Nothing of it loads
+at start-up.
+
+- **Files** (`accountData/read.ts`): Spotify documents none, so a file goes by its name (suffixes,
+  copies and case aside), a loose one with another name by its shape where nothing else has it, and
+  a part by the keys it is known to have had. Taste profiles, prompts, voice input and podcast
+  interactivity, whose shapes nobody has written down, are searched for text under likely keys and
+  the time beside it. What doesn't fit is reported (`FoundData.unread`), never guessed at.
+- **Private files are never opened**, not even to look at (`privateKind`, by name, in doubt too):
+  payments, addresses and family plans, identity, messages, support, location, Spotify for Artists.
+  Of `Userdata.json` only the day the account was made is taken, of `Follow.json` only counts.
+- **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
+  and gives back the same when run again. `mergePart` puts a later import into what is kept.
+- **Storage** (`accountData/storage.ts`): IndexedDB (`ss.account-data`) in the browser and for the
+  demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
+  first save **without** raising `SCHEMA_VERSION`, since older versions refuse a file with a newer
+  one but ignore a table they don't know. Each change reads, changes and writes in one step.
+  Erasing the history and erasing this never touch each other.
 
 ### Analytics
 
@@ -950,6 +977,9 @@ else Windows.
 | `history_delete`        | Erase an account, drop unused songs, VACUUM, empty the log  | Async                                               |
 | `history_stage`         | One part of a whole history, into the connection's TEMP database | Async; lands only with `history_apply`'s `staged` |
 | `history_info`          | File path, size, play and song counts                       | Async                                               |
+| `account_data_load`     | What was kept of a data export, as saved (`null`: nothing)  | Async; same file and refusals as the history       |
+| `account_data_save`     | Replace it: one JSON object per account                     | Async; ≤ 64 MB; removed parts leave no trace in the file |
+| `account_data_delete`   | Forget it, VACUUM, empty the log                            | Async; the history stays                            |
 | `state_load`            | The saved copy of the UI's `ss.*` keys (`null`: removed)    | Async; a file it can't read is an error, never "empty" |
 | `state_save`            | Save changed keys (`null` removes), atomically             | Async; only valid `ss.*` keys, values ≤ 1 MB, file ≤ 4 MB |
 | `spotify_launch_hidden` | Start Spotify minimised; `"running"` if it already runs     | Async; `Err("not_installed")` or a readable message |
@@ -1106,7 +1136,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
   in `lib/releases.testdata.ts`. IndexedDB:
   `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device),
-  `ss.releases` (New releases).
+  `ss.releases` (New releases), `ss.account-data` (what was kept of a data export).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
 - File names must not differ only by case (checked by `scripts/filenames.test.ts`).
 - Use the product name **Statsify** in UI text. The repository is `Kkkermit/Statsify` (it was
@@ -1552,6 +1582,8 @@ modules that need context are welcome.
   remove unused ones), commands validate all input, the loopback listener's checks stay intact.
   `app-state.json` holds the sign-in's tokens like localStorage does: only the user can read it,
   and the developer log records which keys were saved or read, never their values.
+- **Data exports** hold far more than listening: a file whose name says it is private is never
+  opened, only what the user chose is kept, and the developer log gets its size, never its contents.
 - Fixtures, tests and screenshots use the demo or the fake API, never real listening history.
 - Report vulnerabilities privately ([SECURITY.md](SECURITY.md)).
 

@@ -24,9 +24,14 @@ export const CAPS = {
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 
+/** Trimmed, and cut to `max` between characters (half of an emoji is no text to store). */
 export function text(v: unknown, max: number = CAPS.short): string | null {
 	const s = typeof v === "string" ? v.trim() : "";
-	return s ? s.slice(0, max) : null;
+	if (s.length <= max) return s || null;
+	return s
+		.slice(0, max)
+		.replace(/[\uD800-\uDBFF]$/, "")
+		.trimEnd();
 }
 /** A count or a length of time: whole, never negative. */
 export function count(v: unknown): number | null {
@@ -36,7 +41,8 @@ export function count(v: unknown): number | null {
 }
 /** Epoch ms between Spotify's launch (2006) and 2100. */
 export function time(v: unknown): number | null {
-	return typeof v === "number" && v >= 1_136_073_600_000 && v < 4_102_444_800_000 ? Math.round(v) : null;
+	const at = typeof v === "number" ? Math.round(v) : 0;
+	return at >= 1_136_073_600_000 && at < 4_102_444_800_000 ? at : null;
 }
 const SPOTIFY_URI =
 	/^spotify:(track|album|artist|show|episode|playlist|audiobook|chapter|user):[A-Za-z0-9_.%-]{1,128}$/;
@@ -56,8 +62,16 @@ export function list<T>(v: unknown, make: (x: Obj) => T | null, max: number = CA
 	return out;
 }
 
-const strings = (v: unknown, max: number, longest: number = CAPS.short): string[] =>
-	(Array.isArray(v) ? v : []).flatMap((x) => text(x, longest) ?? []).slice(0, max);
+/** Different texts, `max` at most. */
+function strings(v: unknown, max: number): string[] {
+	const out = new Set<string>();
+	for (const x of Array.isArray(v) ? v : []) {
+		if (out.size >= max) break;
+		const s = text(x);
+		if (s) out.add(s);
+	}
+	return [...out];
+}
 
 function song(x: Obj): SavedSong | null {
 	const name = text(x.name);
@@ -77,6 +91,9 @@ const dated = (x: Obj, max: number = CAPS.short): DatedText | null => {
 	return t ? { text: t, at: time(x.at) } : null;
 };
 const newestFirst = <T extends { at: number | null }>(all: T[]) => all.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+/** As `list`, newest first: past `max`, the oldest go. */
+const latest = <T extends { at: number | null }>(v: unknown, make: (x: Obj) => T | null, max: number = CAPS.items) =>
+	newestFirst(list(v, make, Infinity)).slice(0, max);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -92,7 +109,12 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 		hiddenArtists: list(r.hiddenArtists, item),
 	}),
 	playlists: (r) => {
-		const songs = list(r.songs, song);
+		const songs: SavedSong[] = [];
+		// Where each song went: one that is left out must not move the playlists on to the next.
+		const places = (Array.isArray(r.songs) ? r.songs : []).map((x) => {
+			const s = songs.length < CAPS.items ? song(obj(x)) : null;
+			return s ? songs.push(s) - 1 : null;
+		});
 		let room = CAPS.playlistSongs;
 		const lists = list(
 			r.lists,
@@ -101,7 +123,7 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 				if (!name) return null;
 				const inside = (Array.isArray(p.songs) ? p.songs : [])
 					.slice(0, room)
-					.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < songs.length);
+					.flatMap((i) => (Number.isInteger(i) ? (places[i as number] ?? []) : []));
 				room -= inside.length;
 				return {
 					name,
@@ -116,16 +138,14 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 		return { songs, lists };
 	},
 	searches: (r) => ({
-		searches: newestFirst(
-			list(
-				r.searches,
-				(s) => {
-					const query = text(s.query);
-					const at = time(s.at);
-					return query && at ? { at, query, opened: strings(s.opened, 20).flatMap((u) => uri(u) ?? []) } : null;
-				},
-				CAPS.searches,
-			),
+		searches: latest(
+			r.searches,
+			(s) => {
+				const query = text(s.query);
+				const at = time(s.at);
+				return query && at ? { at, query, opened: strings(s.opened, 20).flatMap((u) => uri(u) ?? []) } : null;
+			},
+			CAPS.searches,
 		),
 	}),
 	profile: (r) => ({
@@ -175,7 +195,7 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 		).sort((a, b) => (a.month < b.month ? 1 : -1)),
 	}),
 	taste: (r) => ({
-		notes: newestFirst(list(r.notes, (n) => dated(n, CAPS.long), 500)),
+		notes: latest(r.notes, (n) => dated(n, CAPS.long), 500),
 		audiences: list(r.audiences, (a) => {
 			const artist = text(a.artist);
 			const group = text(a.group);
@@ -184,33 +204,27 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 	}),
 	interests: (r) => ({ interests: strings(r.interests, 5_000) }),
 	requests: (r) => ({
-		requests: newestFirst(
-			list(
-				r.requests,
-				(x) => {
-					const said = dated(x, CAPS.long);
-					return said && (x.kind === "prompt" || x.kind === "voice")
-						? { ...said, kind: x.kind as "prompt" | "voice" }
-						: null;
-				},
-				CAPS.searches,
-			),
+		requests: latest(
+			r.requests,
+			(x) => {
+				const said = dated(x, CAPS.long);
+				return said && (x.kind === "prompt" || x.kind === "voice")
+					? { ...said, kind: x.kind as "prompt" | "voice" }
+					: null;
+			},
+			CAPS.searches,
 		),
 	}),
 	podcasts: (r) => ({
-		ratings: newestFirst(
-			list(r.ratings, (x) => {
-				const show = text(x.show);
-				const stars = count(x.stars);
-				return show && stars && stars <= 5 ? { show, stars, at: time(x.at) } : null;
-			}),
-		),
-		comments: newestFirst(
-			list(r.comments, (x) => {
-				const said = dated(x, CAPS.long);
-				return said ? { ...said, show: text(x.show), episode: text(x.episode) } : null;
-			}),
-		),
+		ratings: latest(r.ratings, (x) => {
+			const show = text(x.show);
+			const stars = count(x.stars);
+			return show && stars && stars <= 5 ? { show, stars, at: time(x.at) } : null;
+		}),
+		comments: latest(r.comments, (x) => {
+			const said = dated(x, CAPS.long);
+			return said ? { ...said, show: text(x.show), episode: text(x.episode) } : null;
+		}),
 	}),
 };
 
@@ -272,16 +286,17 @@ export function sanitizeAccountData(raw: unknown, owner: string): AccountData | 
 	return { version: 1, owner, parts, importedAt };
 }
 
-/** `older` entries that `newer` doesn't have, after it. */
+/** `newer`, then what only `older` has. */
 function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
-	const seen = new Set(newer.map(key));
-	return [...newer, ...older.filter((x) => !seen.has(key(x)))];
+	const seen = new Set<string>();
+	return [...newer, ...older].filter((x) => seen.size < seen.add(key(x)).size);
 }
 
 /**
  * Put part `id` of a new export into `kept`. An export says how the library, playlists and
- * interests are now, so those replace the old ones; dated things (searches, recaps, requests,
- * comments) cover a period, so the earlier ones stay.
+ * interests are now, so those replace the old ones; dated things (searches, recaps, notes,
+ * requests, comments) cover a period, so the earlier ones stay. Exports may be imported in any
+ * order, and a part's files one by one: what this one doesn't have stays too.
  */
 export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts>): void {
 	const now = found[id];
@@ -300,9 +315,17 @@ export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts
 				wrapped: union(found.recaps!.wrapped, kept.recaps!.wrapped, (w) => String(w.year)),
 				months: union(found.recaps!.months, kept.recaps!.months, (m) => m.month),
 			};
+		if (id === "taste") {
+			const [n, b] = [found.taste!, kept.taste!];
+			merged = {
+				notes: union(n.notes, b.notes, (x) => `${x.at}|${x.text}`),
+				audiences: n.audiences.length ? n.audiences : b.audiences,
+			};
+		}
 		if (id === "podcasts")
 			merged = {
-				ratings: union(found.podcasts!.ratings, kept.podcasts!.ratings, (r) => r.show),
+				// A show's latest rating, whichever export it is in.
+				ratings: union(newestFirst([...found.podcasts!.ratings, ...kept.podcasts!.ratings]), [], (r) => r.show),
 				comments: union(found.podcasts!.comments, kept.podcasts!.comments, (c) => `${c.at}|${c.text}`),
 			};
 		if (id === "profile") {

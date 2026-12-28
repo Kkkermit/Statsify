@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { CAPS, mergePart, sanitizeAccountData, sanitizeParts, text } from "./parts";
+import { PART_IDS, type Parts } from "./types";
+
+const at = (year: number) => Date.UTC(year, 0, 1);
+const song = (name: string) => ({ name, artist: "Band", album: null, uri: null });
+
+describe("checking the parts", () => {
+	it("keeps a playlist's songs the right ones when a damaged song is left out", () => {
+		const { playlists } = sanitizeParts({
+			playlists: {
+				songs: [song("One"), { name: 5 }, song("Three")],
+				lists: [{ name: "Mix", songs: [2, 1, 0, 9, -1, 0.5, "0"], others: 0 }],
+			},
+		});
+		expect(playlists!.lists[0]!.songs.map((i) => playlists!.songs[i]!.name)).toEqual(["Three", "One"]);
+	});
+
+	it("caps every list, keeping the newest of what has a date", () => {
+		const searches = Array.from({ length: CAPS.searches + 10 }, (_, i) => ({ at: at(2020) + i, query: `q${i}` }));
+		const checked = sanitizeParts({
+			searches: { searches },
+			interests: { interests: Array.from({ length: 6_000 }, (_, i) => `i${i}`) },
+		});
+		expect(checked.searches!.searches).toHaveLength(CAPS.searches);
+		expect(checked.searches!.searches[0]!.query).toBe(`q${CAPS.searches + 9}`);
+		expect(checked.interests!.interests).toHaveLength(5_000);
+	});
+
+	it("cuts long text between characters", () => {
+		expect(text(`${"a".repeat(CAPS.short - 1)}😀`)).toBe("a".repeat(CAPS.short - 1));
+	});
+
+	it("drops anything that isn't a part, or a part with nothing in it, whatever storage holds", () => {
+		for (const raw of [null, 5, "x", [], { searches: null }, { searches: { searches: [null, 1, {}] } }]) {
+			expect(sanitizeParts(raw)).toEqual({});
+		}
+		const hostile = JSON.parse('{"__proto__":{"library":{}},"constructor":{},"payments":{"card":1}}') as unknown;
+		expect(sanitizeParts(hostile)).toEqual({});
+		expect(sanitizeAccountData({ version: 1, owner: "you", parts: {}, importedAt: {} }, "me")).toBeNull();
+		expect(sanitizeAccountData({ version: 2, owner: "me", parts: {}, importedAt: {} }, "me")).toBeNull();
+	});
+});
+
+describe("a second import", () => {
+	const merge = (before: Partial<Parts>, now: Partial<Parts>) => {
+		const kept = sanitizeParts(before);
+		const found = sanitizeParts(now);
+		for (const id of PART_IDS) mergePart(kept, id, found);
+		return kept;
+	};
+
+	it("adds what covers another period, once, in whichever order they come", () => {
+		const search = (year: number) => ({ at: at(year), query: `in ${year}`, opened: [] });
+		const wrapped = (year: number, ms: number) =>
+			sanitizeParts({ recaps: { wrapped: [{ year, ms }], months: [] } }).recaps!;
+		const older = {
+			searches: { searches: [search(2022), search(2021)] },
+			recaps: wrapped(2021, 1),
+		};
+		const newer = {
+			searches: { searches: [search(2023), search(2022)] },
+			recaps: wrapped(2022, 2),
+		};
+		for (const kept of [merge(older, newer), merge(newer, older)]) {
+			expect(kept.searches!.searches.map((s) => s.query)).toEqual(["in 2023", "in 2022", "in 2021"]);
+			expect(kept.recaps!.wrapped.map((w) => w.year)).toEqual([2022, 2021]);
+		}
+	});
+
+	it("replaces what says how things are now", () => {
+		const kept = merge({ interests: { interests: ["Old"] } }, { interests: { interests: ["New"] } });
+		expect(kept.interests!.interests).toEqual(["New"]);
+	});
+
+	it("keeps what the second one doesn't say", () => {
+		const audiences = [{ artist: "Band", group: "Super listeners" }];
+		const kept = merge(
+			{
+				taste: { notes: [{ text: "Mellow", at: at(2022) }], audiences },
+				profile: { joinedAt: at(2015), followers: 1, following: 2, blocked: null },
+				searches: { searches: [{ at: at(2022), query: "abba", opened: [] }] },
+			},
+			{
+				taste: { notes: [{ text: "Loud", at: at(2023) }], audiences: [] },
+				profile: { joinedAt: null, followers: 5, following: null, blocked: null },
+			},
+		);
+		expect(kept.taste).toEqual({
+			notes: [
+				{ text: "Loud", at: at(2023) },
+				{ text: "Mellow", at: at(2022) },
+			],
+			audiences,
+		});
+		expect(kept.profile).toEqual({ joinedAt: at(2015), followers: 5, following: 2, blocked: null });
+		expect(kept.searches!.searches).toHaveLength(1);
+	});
+
+	it("keeps a show's latest rating, also when the older export comes second", () => {
+		const rated = (stars: number, year: number) => ({
+			podcasts: { ratings: [{ show: "Talk", stars, at: at(year) }], comments: [] },
+		});
+		for (const kept of [merge(rated(2, 2021), rated(5, 2023)), merge(rated(5, 2023), rated(2, 2021))]) {
+			expect(kept.podcasts!.ratings).toEqual([{ show: "Talk", stars: 5, at: at(2023) }]);
+		}
+	});
+});

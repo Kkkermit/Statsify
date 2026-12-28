@@ -55,6 +55,10 @@ function summarizeArgs(cmd: string, args?: Record<string, unknown>): unknown {
 		const stage = args.stage as { first?: boolean; insert?: unknown[] } | undefined;
 		return { owner: "(your account)", first: stage?.first, insert: `${stage?.insert?.length ?? 0} plays` };
 	}
+	// What was kept of a data export: searches, notes, comments. Only how much of it is logged.
+	if (cmd === "account_data_save") {
+		return { owner: "(your account)", json: `[${typeof args.json === "string" ? args.json.length : 0} characters]` };
+	}
 	// The saved state holds the sign-in's tokens: only which keys changed is logged.
 	if (cmd === "state_save") {
 		const changes = args.changes && typeof args.changes === "object" ? Object.entries(args.changes) : [];
@@ -65,6 +69,7 @@ function summarizeArgs(cmd: string, args?: Record<string, unknown>): unknown {
 }
 
 function summarizeResult(cmd: string, result: unknown): unknown {
+	if (cmd === "account_data_load") return typeof result === "string" ? `[${result.length} characters]` : null;
 	if (cmd === "state_load" && result && typeof result === "object") {
 		const { generation, entries } = result as { generation?: unknown; entries?: unknown };
 		return { generation, keys: entries && typeof entries === "object" ? Object.keys(entries) : [] };

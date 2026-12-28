@@ -272,7 +272,7 @@ pub struct Info {
 
 /// Why a command failed: input or a state it refuses (a sentence for the UI), or the database.
 #[derive(Debug)]
-enum Failure {
+pub(crate) enum Failure {
     Refused(String),
     Db(rusqlite::Error),
 }
@@ -444,7 +444,7 @@ fn migrate(conn: &Connection) -> Result<(), Failure> {
     Ok(step()?)
 }
 
-fn check_owner(owner: &str) -> Result<(), String> {
+pub(crate) fn check_owner(owner: &str) -> Result<(), String> {
     if owner.is_empty() || owner.len() > MAX_OWNER || owner.chars().any(char::is_control) {
         return Err("Invalid account id.".into());
     }
@@ -1288,7 +1288,7 @@ impl HistoryDb {
     }
 
     /// Run `f` on a blocking worker thread with the open connection.
-    async fn run<T: Send + 'static>(
+    pub(crate) async fn run<T: Send + 'static>(
         &self,
         f: impl FnOnce(&mut Connection) -> Result<T, Failure> + Send + 'static,
     ) -> Result<T, String> {

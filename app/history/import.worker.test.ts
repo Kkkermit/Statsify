@@ -1,7 +1,19 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
+import {
+	accountDataFiles,
+	accountDataZip,
+	exportSong,
+	extendedHistoryZip,
+	fullExportZip,
+	PRIVATE_FILES,
+	SECRET,
+	zipExport,
+} from "../../e2e/fake-export";
+import { PART_IDS } from "../accountData/types";
 import { emptyDataset } from "./dataset";
 import type { ImportMessage } from "./import.worker";
+import * as parse from "./parse";
 
 /** Run the worker's message handler in this thread and return everything it posted. */
 async function runImport(files: File[]): Promise<ImportMessage[]> {
@@ -145,10 +157,192 @@ describe("import worker", () => {
 		}
 	});
 
-	it("says so when nothing in the selection is a streaming history", async () => {
-		const posted = await runImport([new File(["{}"], "YourLibrary.zip.txt")]);
-		expect(posted).toEqual([
-			{ type: "error", message: expect.stringMatching(/^No streaming history files found\. Choose the \.zip/) },
+	it("says so when nothing in the selection is from an export", async () => {
+		for (const file of [
+			new File(["{}"], "YourLibrary.zip.txt"),
+			new File([JSON.stringify({ tracks: [], albums: [] })], "YourLibrary.json"),
+			new File(["{}"], "notes.json"),
+		]) {
+			const posted = await runImport([file]);
+			expect(posted.at(-1)).toEqual({
+				type: "error",
+				message: expect.stringMatching(/^Nothing from a Spotify export was found\. Choose the \.zip/),
+			});
+		}
+	});
+});
+
+describe("an Account data export", () => {
+	const PLAYS = [
+		"StreamingHistory_music_0.json",
+		"StreamingHistory_podcast_0.json",
+		"StreamingHistory_audiobook_0.json",
+	];
+	const PRIVATE_KINDS = ["address", "creator", "identity", "location", "messages", "payments", "support"];
+	const without = (...names: string[]) =>
+		Object.fromEntries(Object.entries(accountDataFiles()).filter(([name]) => !names.includes(name)));
+	const zip = (bytes: Uint8Array<ArrayBuffer>, name = "my_spotify_data.zip") => new File([bytes], name);
+	async function importDone(files: File[]) {
+		const done = (await runImport(files)).at(-1);
+		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		return done;
+	}
+
+	it("gives its plays and every part in one pass, counting every file it reads", async () => {
+		const posted = await runImport([zip(fullExportZip())]);
+		const read = posted.filter((m) => m.type === "progress");
+		// Plays first, extended history before Account data; one message for each file read.
+		expect(read.map((m) => m.file).slice(0, 4)).toEqual(["Streaming_History_Audio_2023-2024_0.json", ...PLAYS]);
+		expect(read).toHaveLength(1 + Object.keys(accountDataFiles()).length - Object.keys(PRIVATE_FILES).length);
+		expect(new Set(read.map((m) => m.count))).toEqual(new Set([read.length]));
+		const done = posted.at(-1);
+		if (done?.type !== "done" || !done.dataset || !done.found) throw new Error("expected plays and parts");
+		expect(done.results.map((r) => [r.kind, r.added, r.podcasts, r.error])).toEqual([
+			["extended", 60, 0, undefined],
+			["account", 2, 0, undefined],
+			["account", 0, 1, undefined],
+			["account", 0, 1, undefined],
 		]);
+		expect(done.dataset.podcasts?.shows).toEqual([
+			{ n: "Harbour Stories", k: "podcast" },
+			{ n: "A Made-up Voyage", k: "audiobook" },
+		]);
+		expect(Object.keys(done.found.parts).sort()).toEqual([...PART_IDS].sort());
+		expect([...done.found.leftAlone].sort()).toEqual(PRIVATE_KINDS);
+		expect(done.found.unread).toEqual([]);
+	});
+
+	it("never opens a private file, in a zip or on its own", async () => {
+		const opened = vi.spyOn(parse, "readZipEntry");
+		const text = vi.spyOn(File.prototype, "text");
+		const loose = Object.entries(PRIVATE_FILES).map(([name, json]) => new File([JSON.stringify(json)], name));
+		const posted = await runImport([zip(accountDataZip()), ...loose]);
+		expect(opened).toHaveBeenCalled();
+		for (const [, name] of opened.mock.calls) expect(Object.keys(PRIVATE_FILES)).not.toContain(parse.baseName(name));
+		expect(text).not.toHaveBeenCalled();
+		const all = JSON.stringify(posted);
+		expect(all).not.toContain(SECRET);
+		for (const name of Object.keys(PRIVATE_FILES)) expect(all).not.toContain(name);
+
+		expect(await runImport(loose)).toEqual([
+			{
+				type: "error",
+				message: "Nothing was imported. What you chose holds personal details, which Statsify never opens.",
+			},
+		]);
+	});
+
+	it("with no plays is still an import, which leaves the history alone", async () => {
+		const done = await importDone([zip(zipExport(without(...PLAYS)))]);
+		expect(done.dataset).toBeNull();
+		expect(done.results).toEqual([]);
+		expect(Object.keys(done.found!.parts)).toHaveLength(PART_IDS.length);
+	});
+
+	it("with nothing but plays has no parts to offer", async () => {
+		const done = await importDone([zip(extendedHistoryZip())]);
+		expect(done.dataset?.ts.length).toBe(60);
+		expect(done.found).toBeNull();
+	});
+
+	it("reads the other files when some are damaged, unfamiliar or too large, and says which", async () => {
+		vi.spyOn(parse.LIMITS, "partBytes", "get").mockReturnValue(30_000);
+		const done = await importDone([
+			zip(
+				zipExport({
+					...without("Follow.json", "Userdata.json"),
+					"YourLibrary.json": JSON.stringify(accountDataFiles()["YourLibrary.json"]).slice(0, 500),
+					"Marquee.json": [{ who: "The Example Band", how: "often" }],
+					"SearchQueries.json": " ".repeat(30_001),
+					"Inferences.json": { inferences: [] },
+				}),
+			),
+		]);
+		expect(done.dataset?.ts.length).toBe(2);
+		expect(done.found!.unread.sort((a, b) => (a.name < b.name ? -1 : 1))).toEqual([
+			{ name: "Marquee.json", error: "Not in a form Statsify can read" },
+			{ name: "SearchQueries.json", error: "File is too large to import" },
+			{ name: "YourLibrary.json", error: "Damaged or incomplete file" },
+		]);
+		expect(Object.keys(done.found!.parts).sort()).toEqual(["playlists", "podcasts", "recaps", "requests", "taste"]);
+	});
+
+	it("reads loose files, renamed ones by what is in them, and adds them to a zip's", async () => {
+		const files = accountDataFiles();
+		const loose = (name: string, as = name) => new File([JSON.stringify(files[name])], as);
+		const done = await importDone([
+			loose("YourLibrary.json", "my songs.json"),
+			loose("StreamingHistory_music_0.json", "Playlist1.json"),
+			loose("Follow.json"),
+			loose("Prompts.json", "whatever.json"),
+			zip(zipExport({ "Wrapped2024.json": files["Wrapped2024.json"] })),
+		]);
+		expect(done.dataset?.ts.length).toBe(2);
+		expect(Object.keys(done.found!.parts).sort()).toEqual(["library", "profile", "recaps"]);
+		// Nobody knows a prompt file by its shape: named as one, or not read.
+		expect(done.results.map((r) => [r.name, r.kind])).toEqual([
+			["whatever.json", "unknown"],
+			["Playlist1.json", "account"],
+		]);
+	});
+
+	it("names a Wrapped's songs from the listening history when the library isn't there", async () => {
+		const wrapped = zip(zipExport({ "Wrapped2024.json": accountDataFiles()["Wrapped2024.json"] }));
+		const done = await importDone([wrapped, zip(extendedHistoryZip(), "extended.zip")]);
+		expect(done.found!.parts.recaps!.wrapped[0].topSongs[1]).toMatchObject({
+			name: exportSong(1).name,
+			artist: exportSong(1).artist,
+		});
+	});
+
+	it("says why when its only file is damaged", async () => {
+		const posted = await runImport([zip(zipExport({ "YourLibrary.json": '{"tracks":[' }))]);
+		expect(posted.at(-1)).toEqual({
+			type: "error",
+			message: "Nothing was imported. YourLibrary.json: Damaged or incomplete file.",
+		});
+	});
+
+	it("reads at most 200 of its files, after all the plays", async () => {
+		const follow = Object.fromEntries(Array.from({ length: 203 }, (_, i) => [`Follow${i}.json`, { followerCount: i }]));
+		const done = await importDone([zip(zipExport({ ...follow, ...without() }))]);
+		expect(done.dataset?.ts.length).toBe(2);
+		expect(done.found!.unread).toEqual([
+			{ name: expect.stringMatching(/^\d+ more files$/), error: "Not imported: one import reads up to 200 files" },
+		]);
+	});
+
+	it("refuses an entry that claims to be huge without making room for it", async () => {
+		const bytes = zipExport({
+			"SearchQueries.json": "x".repeat(400_000) + "\n".repeat(8_000_000),
+			...without("SearchQueries.json"),
+		});
+		const opened = vi.spyOn(parse, "readZipEntry");
+		vi.spyOn(parse.LIMITS, "partBytes", "get").mockReturnValue(1_000_000);
+		const done = await importDone([zip(bytes)]);
+		expect(opened.mock.calls.some(([, name]) => name.endsWith("SearchQueries.json"))).toBe(false);
+		expect(done.found!.unread).toEqual([{ name: "SearchQueries.json", error: "File is too large to import" }]);
+	});
+
+	it("reads 50,000 searches and 50,000 songs in a couple of seconds", async () => {
+		const n = 50_000;
+		const song = (i: number) => {
+			const { name, ...rest } = exportSong(i);
+			return { ...rest, track: name };
+		};
+		const bytes = zipExport({
+			"YourLibrary.json": { tracks: Array.from({ length: n }, (_, i) => song(i)) },
+			"SearchQueries.json": Array.from({ length: n }, (_, i) => ({
+				platform: "IPHONE",
+				searchTime: `${new Date(Date.UTC(2024, 0, 1) + i * 7_000).toISOString()}[UTC]`,
+				searchQuery: `song ${i}`,
+				searchInteractionURIs: [exportSong(i).uri],
+			})),
+		});
+		const started = performance.now();
+		const done = await importDone([zip(bytes)]);
+		expect(performance.now() - started).toBeLessThan(5_000);
+		expect(done.found!.parts.library!.songs).toHaveLength(n);
+		expect(done.found!.parts.searches!.searches).toHaveLength(n);
 	});
 });
