@@ -118,6 +118,9 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 	return run;
 }
 
+/** Resolves once every write asked for so far has been stored, or refused. */
+export const historySettled = (): Promise<void> => writes.then(() => undefined);
+
 /** Identifies the current session; pass to `mutate` from work that started earlier. */
 export function historySession(): number {
 	return epoch;
