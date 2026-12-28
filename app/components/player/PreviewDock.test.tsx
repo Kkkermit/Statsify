@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePreview } from "../../player/preview";
 import { useAuth } from "../../spotify/auth";
 import type { Track } from "../../spotify/types";
+import { useFullscreen } from "../../visuals/fullscreen";
 import { PreviewDock } from "./PreviewDock";
 
 const track = {
@@ -33,5 +34,13 @@ describe("PreviewDock", () => {
 		expect(usePreview.getState().track).toBeNull();
 		act(() => void vi.runOnlyPendingTimers());
 		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("stops the preview when the full-screen player covers it", () => {
+		render(<PreviewDock />);
+		act(() => usePreview.getState().open(track));
+		act(() => useFullscreen.setState({ view: "cover" }));
+		expect(usePreview.getState().track).toBeNull();
+		act(() => useFullscreen.setState({ view: null }));
 	});
 });
