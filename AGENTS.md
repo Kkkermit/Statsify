@@ -15,8 +15,8 @@ playback. It is one React app that ships two ways:
 
 - a **web app** (Vite build, any static host or `npm run dev`), and
 - a **desktop app** for Windows, macOS and Linux: the same UI inside a Tauri 2 shell (Rust), which
-  adds a tray icon, a loopback sign-in listener, a SQLite listening-history database and starting
-  the Spotify app hidden.
+  adds a tray icon, a loopback sign-in listener, a SQLite listening-history database, starting
+  the Spotify app hidden and updating itself.
 
 There is **no backend**. The app talks directly to the Spotify Web API with the user's own
 OAuth token (PKCE, no client secret) and to [LRCLIB](https://lrclib.net) for lyrics. Each user
@@ -39,7 +39,7 @@ with no account and no network; the end-to-end tests use it.
 | Icons, font   | `lucide-react`, Figtree (bundled via `@fontsource-variable`, no network fonts)          |
 | Charts        | Hand-built SVG and a WebGL shader (album-colour waves)                                  |
 | Desktop       | Tauri 2 (Rust 2021, MSRV 1.92), `rusqlite` (bundled SQLite)                             |
-| Tauri plugins | `opener`, `single-instance`, `window-state`                                             |
+| Tauri plugins | `opener`, `single-instance`, `window-state`, `updater`                                  |
 | Tests         | Vitest + Testing Library (jsdom), Playwright + `@axe-core/playwright`, `cargo test`     |
 | CI/CD         | GitHub Actions: CI, desktop installers, tagged releases, CodeQL, PR labels (see Testing) |
 
@@ -106,8 +106,9 @@ index.html           entry page; its inline script applies the saved theme befor
 | `library/`    | Your own playlist folders and sidebar pins (kept locally per account); liking songs (`liked.ts`) and adding them to playlists (`addToPlaylist.ts`) in your Spotify library                                                                                                                                                                                                                                                 |
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
+| `updates/`    | New versions of the desktop app: when to check, what is offered (`offer.ts`, the small part start-up holds), downloading and installing (`updates.ts`), checking the shell's answer (`release.ts`) |
 | `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
-| `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
+| `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Updates, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
 | `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `accountData/` (choosing what to keep of an export, and what was kept), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
 
@@ -124,6 +125,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `src/account_data.rs`       | What was kept of a data export (`account_data_load/save/delete`): one JSON text per account, in the history database |
 | `src/app_state.rs`          | A copy of the UI's saved state (`state_load/save`): `app-state.json` in the local data folder, written atomically with a generation, restored when the WebView's storage lost it; a newer format is refused untouched |
 | `src/spotify_app.rs`        | Starting the Spotify app hidden (`spotify_launch_hidden`): a pure `plan()` per OS, process spawning, the "already running" check |
+| `src/updates.rs`            | New versions (`update_check/download/cancel/install`), around Tauri's updater: how this copy can be updated, one download at a time, and only what the built-in key signed |
 | `src/tray.rs`               | Tray icon and menu (`set_tray_tooltip`); forwards playback actions to the UI as `tray-action` events                             |
 | `src/window_material.rs`    | Mica / Acrylic behind the window (`window_set_material`): a pure `plan()`, and on Windows the window subclass that keeps it drawn while inactive |
 | `assets/oauth-done.html`    | The page the browser shows after a successful sign-in                                                                            |
@@ -155,6 +157,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   Mac window entry is the base one plus exactly the Mac keys, and its capability is macOS-only.
   `scripts/set-version.mjs`: sets or checks the version in `package.json`, `package-lock.json`,
   `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm run version:set`).
+  `scripts/update-manifest.ts`: writes a release's `latest.json` and checks its signatures (see
+  [Updates](#updates)).
 - `site/`: the project's website, published by `pages.yml` at https://kkkermit.github.io/Statsify/.
   Plain TypeScript and CSS built by its own Vite config (`site/vite.config.ts`, with a `<meta>`
   CSP), no framework and no network calls. Its releases come from git while it builds: each
@@ -982,6 +986,33 @@ account's API answers. Right-click (or Ctrl + Shift + L) opens it; on desktop, F
 WebView inspector (`open_devtools`). The panel's code loads when it first opens, and it follows
 the log only while open (`DevlogLayer` keeps the shortcuts).
 
+### Updates
+
+The desktop app finds, downloads and installs its own new versions. Nothing is downloaded or
+installed until the user says so.
+
+- **What it trusts:** `latest.json`, from the latest full release on GitHub, says which version is out
+  and where its packages are. A package is installed only if the key in `tauri.conf.json`
+  (`plugins.updater.pubkey`) signed it, for the version announced (`requireSignedVersion`: an older
+  signed package can't pass for a new one). The commands take no arguments and Tauri's own updater
+  commands aren't granted, so the page can't choose an address, a key or a file.
+- **Which copies update themselves** (`method_for` in `updates.rs`): the Windows installers, the
+  AppImage and a Mac app in a folder it can be replaced in. The portable `.exe`, the `.deb` and builds
+  without a key lead to the release's page (`download`); a Mac app still on its disk image is told to
+  move first (`move`).
+- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then every six hours, unless
+  "Check for updates" is off or the demo is on; opening `/updates` checks too. A failed check is said on
+  that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
+  by the top bar's link until it's installed or skipped.
+- **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
+  the shell replaces the app and restarts it. Cancel counts at any moment before that, also before the
+  shell has started the download. `/updates` opens signed out too, since a new version may be what
+  fixes signing in.
+- **Publishing** (`release.yml`'s "Sign the updates"): signs each package and writes `latest.json` with
+  `scripts/update-manifest.ts`, which checks every signature as the app will and fails the release over
+  one it would refuse. Without a key the file only announces the version. docs/RELEASING.md has the
+  one-time set-up; the private key is a repository secret and never in the code.
+
 ### Desktop shell
 
 `lib/platform.ts` is the only bridge to Tauri. Its functions degrade gracefully in the browser,
@@ -1007,11 +1038,15 @@ else Windows.
 | `account_data_delete`   | Forget it, VACUUM, empty the log                            | Async; the history stays                            |
 | `state_load`            | The saved copy of the UI's `ss.*` keys (`null`: removed)    | Async; a file it can't read is an error, never "empty" |
 | `state_save`            | Save changed keys (`null` removes), atomically             | Async; only valid `ss.*` keys, values ≤ 1 MB, file ≤ 4 MB |
+| `update_check`          | The latest release, and how this copy gets it              | Async; asks GitHub                                  |
+| `update_download`       | Download it and check its signature                        | Async; `update-progress` events; one at a time; `Err("cancelled")` |
+| `update_cancel`         | Stop the download                                          |                                                     |
+| `update_install`        | Replace the app with what was downloaded and restart       | Async; refused if nothing was downloaded            |
 | `spotify_launch_hidden` | Start Spotify minimised; `"running"` if it already runs     | Async; `Err("not_installed")` or a readable message |
 | `window_set_material`   | Mica, Acrylic or none behind the window (or `reassert` it)  | Windows only, no-op elsewhere; runs on main thread  |
 
-Events from Rust: `oauth-callback` (`{ url }`) and `tray-action` (`play-pause`, `next`,
-`previous`). The tray menu also has Open and Quit; left click shows the window. A second launch
+Events from Rust: `oauth-callback` (`{ url }`), `tray-action` (`play-pause`, `next`, `previous`) and
+`update-progress` (`{ received, total }`, in bytes). The tray menu also has Open and Quit; left click shows the window. A second launch
 focuses the running app (single-instance plugin), and window size, position, maximised, visible
 and full-screen state are remembered (`window_state_flags()`: everything but decorations, which
 come from the config alone; Mac installs from before the native frame saved `decorated: false`).
@@ -1418,6 +1453,9 @@ modules that need context are welcome.
     `savedGeneration` in the test, outside the page, so they outlast a reload and a wiped storage;
     `restartAfter` changes storage from a page of the same origin that runs no app code, as a real
     restart would (a page still running writes back as it unloads).
+  - `updates.spec.ts`: new versions on the fake desktop (`release`, `endDownload`): offered once, the
+    download cancelled, refused or cut short, saving before installing, skipped versions, copies that
+    can't replace themselves, signed out, the check's timing, and none of it in the demo or on the web.
   - `lyrics.spec.ts`, `fullscreen.spec.ts`, `personalise.spec.ts`, `streams.spec.ts`,
     `devlog.spec.ts`, `uplift.spec.ts`: lyrics sync, full screen and album colours, accents and
     pins and the desktop window, streams and the database round trip, the developer log, and UI
@@ -1562,12 +1600,12 @@ modules that need context are welcome.
     there. Releasing is setting the version (`npm run version:set`) and merging it.
   - `release.yml`: called by `release-on-main.yml`, or on a pushed `v*.*.*` tag. It checks the
     version (`scripts/set-version.mjs --check`, and that a full release is on `main`), calls
-    `ci.yml` and `desktop.yml`, packages the files with `SHA256SUMS.txt` and publishes a GitHub
+    `ci.yml` and `desktop.yml`, packages the files with `SHA256SUMS.txt`, signs the updates and publishes a GitHub
     Release with generated notes, creating the tag on the commit when it doesn't exist. The
     "release tags" ruleset must not restrict creating `v*` tags for that (RELEASING.md,
     One-time set-up: a personal repository's ruleset can't list GitHub Actions as a bypass
     actor); otherwise the release is left as a draft for an admin to publish. Pull requests
-    that change it or the version script run a dry run, which calls `ci.yml` with `run: build`
+    that change it, the version script or the update script run a dry run (signed with a key of its own), which calls `ci.yml` with `run: build`
     (the pull request's own CI run has the checks).
   - `pages.yml` (**Website**): builds `site/` from the full git history and tags, runs its tests
     (`npm run site:test`: axe in both colour schemes, no sideways scroll from 320 px to 4K, the
@@ -1600,8 +1638,9 @@ modules that need context are welcome.
   and the shared "sign in again" prompt for older sign-ins; `e2e/security.spec.ts` checks the
   list.
 - **The user's data stays on their device.** No telemetry, analytics or crash reporting. Network
-  traffic goes only to Spotify (API, accounts, CDNs, embeds) and, for lyrics, LRCLIB with song
-  metadata only. Lyrics can be switched off. Don't add new hosts without updating both CSPs and
+  traffic goes only to Spotify (API, accounts, CDNs, embeds), for lyrics LRCLIB with song
+  metadata only, and in the desktop app GitHub, which the shell asks for the latest version (the page
+  can't reach it, so neither CSP names it). Lyrics can be switched off. Don't add new hosts without updating both CSPs and
   explaining why.
 - **Redaction:** anything that could carry a secret must pass through the developer log's
   sanitiser; new secret-bearing parameter or field names go into its lists (with a test in
