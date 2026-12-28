@@ -27,17 +27,15 @@ import { openImmersive } from "../visuals/fullscreen";
 import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 
-/** The cards beside the player, in their default order (ids are kept in saved layouts). */
+/** Beside the player, in their default order. Saved layouts keep the ids. */
 const CARDS = ["lyrics", "queue"];
 
-/** A few lines of lyrics, in time with the song, with a way into the full view. */
 function LyricsCard({ track }: { track: Track }) {
 	const lyrics = useLyrics(track);
 	if (lyrics.status === "unsupported") return null;
 	return (
 		<section aria-labelledby="lyrics-heading" className="card overflow-hidden p-5 sm:p-6">
-			{/* What kind of lyrics these are goes with the title, so on a phone the two links wrap
-			    together under them rather than one at a time. */}
+			{/* With the badge beside the title, the two links wrap together under them on a phone. */}
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-3">
 					<h2 id="lyrics-heading" className="flex items-center gap-2 text-xl font-bold">
@@ -87,7 +85,7 @@ export default function NowPlaying() {
 		);
 	}
 
-	// Spotify didn't say what's playing: "Nothing is playing" would be a guess too.
+	// Still a guess when Spotify didn't say.
 	if (!track && failure) {
 		return (
 			<Page title="Now playing">
@@ -126,7 +124,9 @@ export default function NowPlaying() {
 	}
 
 	const cards: SectionDef[] = [];
-	// Beside the page already, the same list doesn't show twice (the card keeps its place meanwhile).
+	// A podcast has no lyrics. The card keeps its place in the layout for the next song.
+	if (track.kind === "track" && track.name) cards.push({ id: "lyrics", title: "Lyrics", content: <LyricsCard key={track.id || track.uri} track={track} /> });
+	// The same list isn't shown twice: with the queue beside the page, the card keeps its place but stays away.
 	if (!queueBeside)
 		cards.push({
 			id: "queue",
@@ -145,25 +145,20 @@ export default function NowPlaying() {
 				</section>
 			),
 		});
-	// A podcast has no lyrics: its card isn't there (it keeps its place for the next song).
-	if (track.kind === "track" && track.name) cards.unshift({ id: "lyrics", title: "Lyrics", content: <LyricsCard key={track.id || track.uri} track={track} /> });
 
 	return (
 		<Page title={`${track.name} · Now playing`}>
-			{/* A list of songs needs a wider column than lyrics, all that's here with the queue beside the page. */}
+			{/* Songs need a wider column than lyrics, all that's left here with the queue beside the page. */}
 			<div className={cn("grid grid-cols-1 gap-10", cards.length > 0 && (queueBeside ? "@2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : "@4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"))}>
 				<section aria-label="Now playing" className="flex flex-col items-center text-center">
-					{/* As big as the window's height allows the song's name and heart to show under it
-					    without scrolling (at full size, a 768 px laptop screen hides the name under the
-					    player bar). */}
+					{/* Leaves room under it for the song's name and heart: at full size, a 768 px laptop screen hides them. */}
 					<div className="relative w-full max-w-[min(28rem,max(14rem,calc(100dvh-26rem)))]">
 						<div aria-hidden className="absolute -inset-x-4 -inset-y-10 -z-10 opacity-70 sm:-inset-10" style={{ background: "radial-gradient(closest-side, var(--accent-glow), transparent)" }} />
 						<TiltCover className="rounded-2xl">
 							<Artwork key={track.id} images={track.album.images} size={448} priority alt={`${track.album.name} cover`} className="aspect-square w-full animate-pop rounded-2xl shadow-pop" />
 						</TiltCover>
 					</div>
-					{/* Muted, not the eyebrow's subtle grey: the cover's shadow reaches this line, and on
-					    Light that takes subtle text under 4.5:1. */}
+					{/* Muted, not subtle: on Light the cover's shadow reaches this line and takes subtle text under 4.5:1. */}
 					<p className="eyebrow mt-8 flex items-center gap-2 text-muted">
 						{playing ? <Equalizer /> : null}
 						{playing ? "Playing" : "Paused"}
@@ -172,7 +167,7 @@ export default function NowPlaying() {
 					<h1 tabIndex={-1} data-page-heading className="mt-3 max-w-xl text-3xl font-extrabold tracking-tight text-balance outline-none sm:text-4xl">
 						{track.name}
 					</h1>
-					{/* Wraps (ArtistLinks keeps to one line elsewhere): every artist, however long the names. */}
+					{/* ArtistLinks keeps to one line elsewhere. Here every artist shows, however long the names. */}
 					<p className="mt-2 max-w-xl text-lg text-muted [overflow-wrap:anywhere] [&>span]:whitespace-normal">
 						<ArtistLinks track={track} />
 					</p>

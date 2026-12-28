@@ -19,7 +19,7 @@ describe("Streams", () => {
 		expect(screen.getByRole("heading", { name: "No listening history yet" })).toBeInTheDocument();
 		const link = screen.getByRole("link", { name: "Import your Spotify history" });
 		expect(link).toHaveAttribute("href", "/import");
-		// A button inside a link is two nested controls: one Tab stop, but two roles for screen readers.
+		// A button inside a link would be two nested controls, with two roles for screen readers.
 		expect(link.querySelector("button")).toBeNull();
 		expect(screen.queryByRole("button", { name: "Import your Spotify history" })).toBeNull();
 		// The browser has no tray to go on saving plays from.

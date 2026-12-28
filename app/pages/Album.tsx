@@ -51,8 +51,7 @@ export default function Album() {
 						)}
 					</h1>
 					{head ? (
-						// Laid out like the playlist header: each fact its own item, the dots between them
-						// spaced evenly, and the artists one item (a gap would open before each comma).
+						// Each fact is an item, the artists together one: a gap would open before each comma.
 						<p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
 							{[
 								head.artists.length
@@ -113,13 +112,13 @@ export default function Album() {
 				</EmptyState>
 			) : (
 				<TrackList
-					label={`Tracks on ${al?.name}`}
-					tracks={al?.tracks ?? []}
+					label={`Tracks on ${al.name}`}
+					tracks={al.tracks}
 					showAlbum={false}
 					density={songs.density}
 					showDuration={songs.duration}
-					numbering={(i) => al?.tracks[i]?.trackNumber ?? i + 1}
-					onPlay={(t) => al && void playContext(al.uri, { offsetUri: t.uri })}
+					numbering={(i) => al.tracks[i]?.trackNumber ?? i + 1}
+					onPlay={(t) => void playContext(al.uri, { offsetUri: t.uri })}
 				/>
 			)}
 		</Page>

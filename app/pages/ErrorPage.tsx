@@ -5,7 +5,7 @@ import { devlog, openDevlog } from "../lib/devlog";
 import { isChunkError } from "../lib/errors";
 import { useDocumentTitle } from "../lib/hooks";
 
-function describe(error: unknown): { title: string; detail: string; chunk: boolean } {
+function describeError(error: unknown): { title: string; detail: string; chunk: boolean } {
 	if (isChunkError(error)) {
 		return {
 			title: "This page couldn't load",
@@ -21,9 +21,8 @@ function describe(error: unknown): { title: string; detail: string; chunk: boole
 }
 
 /**
- * Load the app afresh on the Overview itself. A plain load of its address opens the start page when
- * one is set (startRoute.ts), which may be the page that failed: an address with a key of its own
- * isn't a page load's first, as after following the Overview link.
+ * Loads the app afresh on the Overview. A plain load of "/" opens the start page when one is set, which may be the page
+ * that failed; an address with a key of its own isn't taken for a page load's first (startRoute.ts).
  */
 function openOverview(e: MouseEvent) {
 	if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -32,9 +31,9 @@ function openOverview(e: MouseEvent) {
 	window.location.reload();
 }
 
-/** Friendly, self-contained error screen (no data fetching, so it can't fail itself). */
+/** Fetches nothing, so it can't fail itself. */
 function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean }) {
-	const info = describe(error);
+	const info = describeError(error);
 	useDocumentTitle(info.title);
 	useEffect(() => {
 		devlog.error("page", info.title, error);
@@ -83,7 +82,7 @@ function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean
 interface BoundaryProps {
 	children: ReactNode;
 	fullScreen?: boolean;
-	/** The address on screen: a new one gets a fresh start. */
+	/** The address on screen: a new one clears the error. */
 	location?: unknown;
 }
 
@@ -108,7 +107,7 @@ class ErrorBoundary extends Component<BoundaryProps, { error: unknown; location:
 	}
 }
 
-/** Shows the error screen in place of routes that crash, until the user goes somewhere else. */
+/** The error screen in place of a page that crashed, until the user goes somewhere else. */
 export function RouteErrorBoundary({ children, fullScreen }: { children: ReactNode; fullScreen?: boolean }) {
 	return (
 		<ErrorBoundary location={useLocation()} fullScreen={fullScreen}>
@@ -117,7 +116,7 @@ export function RouteErrorBoundary({ children, fullScreen }: { children: ReactNo
 	);
 }
 
-/** Last-resort boundary around the whole app (errors outside the router). */
+/** Around the whole app, for errors outside the router. */
 export function AppErrorBoundary({ children }: { children: ReactNode }) {
 	return <ErrorBoundary fullScreen>{children}</ErrorBoundary>;
 }

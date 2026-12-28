@@ -29,10 +29,7 @@ const STEPS = [
 	{ n: 3, title: "Explore", body: "Dig into your stats, find share-worthy insights and play your music." },
 ];
 
-/**
- * The list's items play `animate-rise` as they scroll into view: until then it is paused. (With
- * reduced motion it is over from the start, so they are simply there.)
- */
+/** The list's items play `animate-rise` as they scroll into view. With reduced motion it's over from the start. */
 function useRiseOnScroll() {
 	const listRef = useRef<HTMLUListElement>(null);
 	useLayoutEffect(() => {
@@ -66,7 +63,7 @@ export default function Landing() {
 	const featuresRef = useRiseOnScroll();
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	useArrivalFocus(headingRef);
-	// Cancelling removes the buttons that had focus: put it back on "Connect Spotify".
+	// Cancelling a sign-in takes the focused button with it.
 	useEffect(() => {
 		if (wasSigningIn.current && !signingIn && (document.activeElement === document.body || !document.activeElement)) connectRef.current?.focus();
 		wasSigningIn.current = signingIn;
@@ -77,8 +74,7 @@ export default function Landing() {
 		enterDemo();
 		navigate("/");
 	};
-	// Where each button leads, fetched while the pointer or focus is on it: the set-up guide (when
-	// there's no Client ID yet, Connect goes there) and the overview.
+	// Without a Client ID, Connect opens the set-up guide.
 	const hasClientId = Boolean(useSettings((s) => s.clientId.trim()) || envClientId());
 	const connectIntent = hasClientId ? {} : prefetchOnIntent("/setup");
 	const demoIntent = prefetchOnIntent("/");

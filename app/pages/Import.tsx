@@ -35,14 +35,14 @@ export default function Import() {
 	const me = useMe();
 	const account = useAccountId();
 	const owner = status === "demo" ? "demo" : account;
-	// Spotify may answer without saying who it is (an account not on the app's user list, its
-	// servers failing): the connection is fine then, and checking it wouldn't help.
+	// Spotify can answer without saying who this is (an account not on the app's user list, its servers failing): checking
+	// the connection wouldn't help then.
 	const refused = me.error instanceof SpotifyError && me.error.code !== "network" ? errorMessage(me.error) : null;
 	const [dragging, setDragging] = useState(false);
 	const job = useImportJob();
 	const busy = job.phase !== "idle" && job.owner === owner;
 	const { progress } = job;
-	// What an import into another account did is none of this one's business.
+	// Nothing about an import into another account.
 	const mine = job.owner === owner;
 	const results = mine && job.results?.length ? job.results : null;
 	const error = mine || job.owner === null ? job.error : null;
@@ -52,8 +52,7 @@ export default function Import() {
 	const kept = useKeptData();
 	const navigate = useNavigate();
 	useEffect(watchImport, []);
-	// How it ended is under the drop area, which fills a laptop's window: bring it into view, or a
-	// failed import looks like nothing happened.
+	// How it ended shows under the drop area, which fills a laptop's window: scroll to it, or nothing seems to happen.
 	const outcome = useRef<HTMLDivElement>(null);
 	const offer = useRef<HTMLElement>(null);
 	const chooseRef = useRef<HTMLButtonElement>(null);
@@ -62,7 +61,7 @@ export default function Import() {
 		const card = outcome.current ?? offer.current;
 		if (!ended || !card) return;
 		card.scrollIntoView({ block: "nearest" });
-		// "Choose files" makes way while an import runs, and leaves the keyboard nowhere.
+		// "Choose files" goes while an import runs, and focus with it.
 		if (document.activeElement === document.body) card.focus({ preventScroll: true });
 	}, [ended]);
 	const [confirmDelete, setConfirmDelete] = useState(false);
@@ -71,7 +70,7 @@ export default function Import() {
 	const run = (files: File[]) => {
 		if (!files.length) return;
 		if (owner) void startImport(files, owner, () => navigate("/import"));
-		// Dropped before Spotify said who is signed in (Choose files waits for it; a drop can't).
+		// A drop can't wait for Spotify to say who is signed in, as Choose files does.
 		else refuseImport("Statsify can't tell yet which account to add this to: Spotify hasn't said who you are. Check your connection, then try again.");
 	};
 
@@ -124,7 +123,7 @@ export default function Import() {
 								<div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-3">
 									<div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress ? ((progress.index + 1) / progress.count) * 100 : 5}%` }} />
 								</div>
-								{/* Once it's being saved there's nothing left to cancel; the space stays, so nothing jumps. */}
+								{/* Once it's being saved there's nothing left to cancel. The space stays, so nothing jumps. */}
 								<Button variant="ghost" size="sm" className={cn("mt-4", job.phase === "saving" && "invisible")} onClick={cancelImport}>
 									Cancel import
 								</Button>
@@ -134,7 +133,6 @@ export default function Import() {
 								<div>
 									<p className="text-lg font-bold">
 										<span className="pointer-coarse:hidden">Drop your Spotify data here</span>
-										{/* Nothing can be dropped from a touch screen. */}
 										<span className="hidden pointer-coarse:inline">Add your Spotify data</span>
 									</p>
 									<p className="mt-1 text-sm text-muted">The .zip from Spotify, just as it is, or the .json files inside it</p>
@@ -160,8 +158,7 @@ export default function Import() {
 								>
 									Don't have it yet? How to get it
 								</button>
-								{/* A history is kept per account: until Spotify says which one this is, say why the
-								    button waits instead of leaving it dimmed without a word. */}
+								{/* A history is kept per account: say why the button waits until Spotify says which one this is. */}
 								{owner ? null : me.isError && !me.isFetching ? (
 									<div id="import-waiting" role="alert" className="flex max-w-sm flex-col items-center gap-2 text-sm text-muted">
 										<p>
@@ -208,7 +205,6 @@ export default function Import() {
 
 					{results ? (
 						<section ref={outcome} aria-labelledby="import-complete" tabIndex={-1} className="card p-5 outline-none sm:p-6">
-							{/* What to do next is up here: years of history are many files, and a long table. */}
 							<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
 								<h2 id="import-complete" className="flex items-center gap-2 font-bold">
 									<CircleCheck aria-hidden className="size-5 text-accent-text" /> Import complete
@@ -217,7 +213,6 @@ export default function Import() {
 									See your insights
 								</ButtonLink>
 							</div>
-							{/* A long table can sit between this and the offer. */}
 							{offered ? (
 								<p className="mt-3 text-sm text-muted">
 									There's more in your export.{" "}
@@ -233,7 +228,7 @@ export default function Import() {
 									</button>
 								</p>
 							) : null}
-							{/* It scrolls sideways where it doesn't fit, so the arrow keys need to reach it. */}
+							{/* Focusable, for the arrow keys to scroll it sideways. */}
 							<div role="group" aria-label="Files" tabIndex={0} className="mt-4 overflow-x-auto rounded-lg">
 								<table className="w-full text-left text-sm">
 									<caption className="sr-only">What was imported from each file</caption>
@@ -251,7 +246,7 @@ export default function Import() {
 										{results.map((r, i) => (
 											// By position: two files can share a name (a zip and a file from inside it, or two exports).
 											<tr key={i} className="border-t border-line">
-												{/* On a phone the figures scroll sideways rather than squeeze the name to two letters a line. */}
+												{/* On a phone the table scrolls sideways rather than squeeze the name to two letters a line. */}
 												<td className="max-w-48 min-w-40 py-2 pr-4 font-medium break-all">{r.name}</td>
 												<td className="py-2 pr-4 text-muted">{r.error ?? kindLabel(r.kind)}</td>
 												<td className="py-2 pr-4 text-right tabular-nums">{formatNumber(r.added)}</td>
@@ -293,8 +288,7 @@ export default function Import() {
 									["Albums", formatNumber(contents.albums)],
 									["Podcasts & audiobooks", dataset.podcastMs ? formatListening(dataset.podcastMs) : "–"],
 								].map(([k, v]) => (
-									// Values sit at the bottom of each cell, so a row's figures line up when a label
-									// ("Podcasts & audiobooks") takes two lines.
+									// Figures sit at the bottom of their cells, to line up when a label takes two lines.
 									<div key={k} className="flex flex-col">
 										<dt className="text-xs text-muted">{k}</dt>
 										<dd className="mt-auto pt-1 font-bold">{v}</dd>
@@ -325,7 +319,7 @@ export default function Import() {
 							</ul>
 							<p className="mt-4 text-xs text-subtle">About {Math.max(1, Math.round(datasetBytes(dataset) / 1_048_576))} MB on disk.</p>
 							<div className="mt-5 flex flex-wrap gap-2">
-								{/* The file lists songs: with only podcasts so far, it would be empty. */}
+								{/* The CSV lists songs: with only podcasts so far, it would be empty. */}
 								{dataset.ts.length ? (
 									<Button variant="outline" size="sm" icon={<Download aria-hidden className="size-4" />} onClick={() => downloadCsv(`spotify-history-${toDateInput(Date.now())}.csv`, toCsv(dataset))}>
 										Export as CSV
@@ -408,7 +402,6 @@ export default function Import() {
 	);
 }
 
-/** What a history holds, so it's clear which insights it can power. */
 function historyContents(ds: Dataset): { songs: number; artists: number; albums: number; checks: { label: string; ok: boolean; note?: string }[] } {
 	const n = ds.ts.length;
 	let detailed = 0;
