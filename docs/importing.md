@@ -39,17 +39,17 @@ per account. The page says so while it checks, and offers **Try again** if Spoti
 and you tick what to keep. Nothing is kept unless you choose **Keep**, and Statsify works the same
 without it.
 
-| Part | What it adds |
-| --- | --- |
-| **Saved library** | Songs you saved but never played, and the songs and artists you've hidden |
-| **Playlists** | How your playlists overlap, and which you've left alone |
-| **Searches** | What you look for most and when, and past searches on the **Search** page |
-| **Wrapped & Sound Capsule** | Spotify's own yearly and monthly recaps |
-| **Taste profile** | How Spotify describes your taste, and whose listener it counts you as |
-| **Join date & followers** | How long you've been on Spotify, and how many follow you |
-| **Prompts & voice requests** | What you've asked Spotify for in words |
-| **Podcast ratings & comments** | What you rated and wrote |
-| **Ad interests** | What Spotify thinks you're into, used to choose your ads |
+| Part                           | What it adds                                                              |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| **Saved library**              | Songs you saved but never played, and the songs and artists you've hidden |
+| **Playlists**                  | How your playlists overlap, and which you've left alone                   |
+| **Searches**                   | What you look for most and when, and past searches on the **Search** page |
+| **Wrapped & Sound Capsule**    | Spotify's own yearly and monthly recaps                                   |
+| **Taste profile**              | How Spotify describes your taste, and whose listener it counts you as     |
+| **Join date & followers**      | How long you've been on Spotify, and how many follow you                  |
+| **Prompts & voice requests**   | What you've asked Spotify for in words                                    |
+| **Podcast ratings & comments** | What you rated and wrote                                                  |
+| **Ad interests**               | What Spotify thinks you're into, used to choose your ads                  |
 
 ### Where it shows
 

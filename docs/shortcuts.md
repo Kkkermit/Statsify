@@ -5,20 +5,20 @@
 Press <kbd>?</kbd> for this list in the app. It's also behind the keyboard button in the top bar and
 **Keyboard shortcuts** in the right-click menu. On a Mac, <kbd>Ctrl</kbd> is <kbd>⌘</kbd>.
 
-| Keys | What they do |
-| --- | --- |
-| <kbd>Space</kbd> | Play or pause |
-| <kbd>Shift</kbd> <kbd>→</kbd> / <kbd>←</kbd> | Next or previous song |
-| <kbd>S</kbd>, <kbd>R</kbd> | Shuffle, repeat |
-| <kbd>L</kbd> | Show or hide lyrics |
-| <kbd>Q</kbd> | Open the queue; again to hide it beside the page (<kbd>Esc</kbd> closes its window) |
-| <kbd>F</kbd> | Full-screen player (then <kbd>C</kbd> cover, <kbd>L</kbd> lyrics, <kbd>B</kbd> both) |
-| <kbd>F11</kbd> (Mac: <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>) | Full-screen window, in the desktop app |
-| <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> | Search |
+| Keys                                                                                                                 | What they do                                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| <kbd>Space</kbd>                                                                                                     | Play or pause                                                                            |
+| <kbd>Shift</kbd> <kbd>→</kbd> / <kbd>←</kbd>                                                                         | Next or previous song                                                                    |
+| <kbd>S</kbd>, <kbd>R</kbd>                                                                                           | Shuffle, repeat                                                                          |
+| <kbd>L</kbd>                                                                                                         | Show or hide lyrics                                                                      |
+| <kbd>Q</kbd>                                                                                                         | Open the queue; again to hide it beside the page (<kbd>Esc</kbd> closes its window)      |
+| <kbd>F</kbd>                                                                                                         | Full-screen player (then <kbd>C</kbd> cover, <kbd>L</kbd> lyrics, <kbd>B</kbd> both)     |
+| <kbd>F11</kbd> (Mac: <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>)                                                         | Full-screen window, in the desktop app                                                   |
+| <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd>                                                                         | Search                                                                                   |
 | <kbd>G</kbd> then <kbd>O</kbd>, <kbd>T</kbd>, <kbd>R</kbd>, <kbd>I</kbd>, <kbd>L</kbd>, <kbd>N</kbd> or <kbd>S</kbd> | Go to Overview, Top charts, Recently played, Insights, Library, New releases or Settings |
-| <kbd>[</kbd> | Collapse or expand the sidebar |
-| <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> | Bigger, smaller or normal interface, in the desktop app |
-| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd> | [Developer log](troubleshooting.md#the-developer-log) |
+| <kbd>[</kbd>                                                                                                         | Collapse or expand the sidebar                                                           |
+| <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd>                                                           | Bigger, smaller or normal interface, in the desktop app                                  |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd>                                                                        | [Developer log](troubleshooting.md#the-developer-log)                                    |
 
 ### Turning single keys off
 
