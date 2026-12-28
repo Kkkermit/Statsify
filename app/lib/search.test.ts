@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Track } from "../spotify/types";
-import { matchesText, matchesTrack } from "./search";
+import { compareNames, matchesText, matchesTrack } from "./search";
 
 const track = {
 	name: "Déjà Vu",
@@ -35,4 +35,17 @@ describe("filters", () => {
 		expect(matchesText("focus", "Morning", "Focus Flow")).toBe(true);
 		expect(matchesText("morning focus", "Morning", "Focus Flow")).toBe(false);
 	});
+});
+
+it("names sort with accents among their letters, and numbers by their size", () => {
+	expect(["Zebra", "mix 10", "Örtlich", "Mix 2", "élan", "Opus", "Ärger", "eager"].sort(compareNames)).toEqual([
+		"Ärger",
+		"eager",
+		"élan",
+		"Mix 2",
+		"mix 10",
+		"Opus",
+		"Örtlich",
+		"Zebra",
+	]);
 });
