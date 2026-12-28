@@ -7,10 +7,18 @@
 import { hasContent, partFile, partFileByShape, privateKind, type PartFile } from "../accountData/files";
 import { PartsReader } from "../accountData/reader";
 import type { FoundData, PrivateKind } from "../accountData/types";
-import type { Dataset } from "./dataset";
+import { clip, type Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
 import { LIMITS } from "./importLimits";
-import { baseName, detectKind, emptyResult, importSources, ingestRecords, isHistoryFile, type FileResult } from "./parse";
+import {
+	baseName,
+	detectKind,
+	emptyResult,
+	importSources,
+	ingestRecords,
+	isHistoryFile,
+	type FileResult,
+} from "./parse";
 import { readZipEntry, TooManyEntriesError, zipEntries, type ZipEntry } from "./zip";
 
 export interface ImportRequest {
@@ -52,6 +60,16 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 	const jobs: Job[] = [];
 	const refused: FileResult[] = [];
 	const leftAlone = new Set<PrivateKind>();
+	let entriesLeft = LIMITS.zipEntries;
+	// One zip in memory at a time: together they can be larger than it.
+	let open: { file: File; data: Uint8Array } | null = null;
+	const bytesOf = async (file: File) => {
+		if (open?.file !== file) {
+			open = null;
+			open = { file, data: new Uint8Array(await file.arrayBuffer()) };
+		}
+		return open.data;
+	};
 	const isPrivate = (path: string) => {
 		const kind = isHistoryFile(path) ? null : privateKind(path);
 		if (kind) leftAlone.add(kind);
@@ -64,10 +82,11 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 				refused.push(emptyResult(file.name, TOO_LARGE));
 				continue;
 			}
-			const data = new Uint8Array(await file.arrayBuffer());
+			const data = await bytesOf(file);
 			let entries: ZipEntry[];
 			try {
-				entries = zipEntries(data);
+				entries = zipEntries(data, entriesLeft);
+				entriesLeft -= entries.length;
 			} catch (err) {
 				// One unreadable zip never stops the other files.
 				refused.push(emptyResult(file.name, err instanceof TooManyEntriesError ? err.message : NOT_A_ZIP));
@@ -78,13 +97,14 @@ async function findJobs(files: File[]): Promise<{ jobs: Job[]; refused: FileResu
 				const part = isHistoryFile(entry.name) ? null : partFile(entry.name);
 				if (!part && !isHistoryFile(entry.name)) continue;
 				jobs.push({
-					name: baseName(entry.name),
+					name: clip(baseName(entry.name)),
 					size: entry.size,
 					part,
 					source: i + 1,
 					load: async () => {
+						const zip = await bytesOf(file);
 						try {
-							return decoder.decode(readZipEntry(data, entry.name));
+							return decoder.decode(readZipEntry(zip, entry.name));
 						} catch {
 							throw new Error(NOT_JSON);
 						}
@@ -131,6 +151,16 @@ function withinLimits(all: Job[]): { jobs: Job[]; refused: FileResult[]; unread:
 	return { jobs, refused, unread };
 }
 
+/** Whether parsing a file's text would take far more memory than the text does (see `LIMITS.values`). */
+function hasTooManyValues(text: string): boolean {
+	let seen = 0;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if ((c === "," || c === "{" || c === "[") && ++seen > LIMITS.values) return true;
+	}
+	return false;
+}
+
 /** The history's songs, to name what a Wrapped lists as links alone. */
 function* linkedSongs(ds: Dataset) {
 	for (const t of ds.tracks) if (t.u) yield { name: t.n, artist: ds.artists[t.a], uri: t.u };
@@ -149,7 +179,9 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 		for (const [index, job] of jobs.entries()) {
 			post({ type: "progress", file: job.name, index, count: jobs.length, plays: builder.added });
 			try {
-				const contents: unknown = JSON.parse(await job.load());
+				const text = await job.load();
+				if (hasTooManyValues(text)) throw new Error(TOO_LARGE);
+				const contents: unknown = JSON.parse(text);
 				// What is in it counts before its name: people rename files.
 				if (detectKind(contents) !== "unknown") results.push(ingestRecords(job.name, contents, builder));
 				else if (isHistoryFile(job.name))
