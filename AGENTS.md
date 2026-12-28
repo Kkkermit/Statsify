@@ -1635,7 +1635,7 @@ Linux; check again when you touch these paths):
 | Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
-| Network while idle                | one player poll every 5 s visible, 30 s hidden; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
+| Network while idle                | one player poll every 5 s visible, 30 s hidden; the queue every 30 s while it shows and music plays; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
 | Desktop release binary            | about 6 MB on Linux with Tauri 2.13 (LTO, `opt-level = "s"`, stripped)               |
 | Idle CPU                          | effectively zero once the UI settles: 50 to 70 ms of main-thread work in 30 quiet seconds on the default Overview (1.3.0 the same), 70 to 100 ms with every widget (an e2e test fails at 0.3 s, waves off); WebGL waves at most 24 fps, paused when hidden |
 

@@ -42,8 +42,10 @@
 
 **Your music**
 
-- **Player:** choose what plays, on any of your Spotify devices, with the queue, 30-second previews
-  and keyboard shortcuts. The desktop app starts Spotify hidden for you when it isn't running.
+- **Player:** choose what plays, on any of your Spotify devices, with 30-second previews and keyboard
+  shortcuts. The desktop app starts Spotify hidden for you when it isn't running.
+- **Queue:** see what's next beside the page or in a window, skip straight to a song, add whole
+  albums, and save it as a playlist.
 - **Lyrics** that follow the song word by word, and a full-screen player in the colours of its cover.
 - **Library:** your playlists, liked songs, albums and artists, with search, sorting and stats, and
   your own folders and pins.

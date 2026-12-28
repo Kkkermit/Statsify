@@ -52,11 +52,21 @@ To turn this off: **Settings → Stats & playback → Start Spotify in the backg
 
 ### Up next and the queue
 
-**Queue** in the player bar (on a tablet or computer) shows the song playing, where it's playing
-from, and what plays next: songs you added with **⋯ → Add to queue** first, then the rest of the
-playlist or album. Choose a song there to skip straight to it; the playlist carries on after it, as
-in Spotify. Each song skipped over this way counts as a skip on your Spotify device, as pressing Next
-would. On a phone, **Now playing** has the same Up next list.
+**Queue** in the player bar, or <kbd>Q</kbd>, shows what plays next: songs you added first, then the
+rest of the playlist or album. On a phone, open **Now playing** and choose **Queue**.
+
+- **Where it shows:** on the right, beside the page, where it stays open while you move around. The
+  button in its header moves it to a window instead, and back; so does *Settings → Stats & playback →
+  Queue*. A Statsify window under 1280 px wide has no room beside the page, so there it always opens
+  as a window.
+- **Add songs:** **⋯ → Add to queue** on any song, or on an album's page for the whole album.
+- **Skip ahead:** choose a song in the list. The playlist carries on after it, as in Spotify, even if
+  you queued something on another device meanwhile. Each song passed over counts as a skip on your
+  Spotify device, as pressing Next would, and songs you added before it leave the queue.
+- **Keep it:** **Save** makes a private playlist of the song playing and what's in the list.
+
+Spotify only tells apps the next 20 songs, and doesn't let them remove or reorder what's in the
+queue: do that in the Spotify app, and Statsify shows the change.
 
 ### Tips
 
@@ -515,6 +525,7 @@ Press <kbd>?</kbd> for this list in the app. It's also behind the keyboard butto
 | <kbd>Shift</kbd> <kbd>→</kbd> / <kbd>←</kbd> | Next or previous song |
 | <kbd>S</kbd>, <kbd>R</kbd> | Shuffle, repeat |
 | <kbd>L</kbd> | Show or hide lyrics |
+| <kbd>Q</kbd> | Show or hide the queue |
 | <kbd>F</kbd> | Full-screen player (then <kbd>C</kbd> cover, <kbd>L</kbd> lyrics, <kbd>B</kbd> both) |
 | <kbd>F11</kbd> (Mac: <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>) | Full-screen window, in the desktop app |
 | <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> | Search |
