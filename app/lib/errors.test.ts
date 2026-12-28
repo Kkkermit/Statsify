@@ -33,6 +33,13 @@ describe("errorMessage", () => {
 		expect(limited(7200)).toMatch(/about 2 hours/);
 	});
 
+	it("tells a used-up quota from asking too fast", () => {
+		const { title, detail } = errorMessage(new SpotifyError("Quota exceeded", 429, "rate_limited", 68167, "QUOTA_EXCEEDED"));
+		expect(title).toMatch(/limit for your app is used up/);
+		expect(detail).toMatch(/shared by all its apps/);
+		expect(detail).toMatch(/about 19 hours/);
+	});
+
 	it("tells an account missing from the app's user list how to add it", () => {
 		const { title, detail } = errorMessage(
 			new SpotifyError("User not registered in the Developer Dashboard", 403, "forbidden"),

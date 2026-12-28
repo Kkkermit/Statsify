@@ -27,6 +27,8 @@ export class SpotifyError extends Error {
 		public readonly code: SpotifyErrorCode,
 		/** For `rate_limited`: how long Spotify asked to wait, in seconds, when it said. */
 		public readonly retryAfter: number | null = null,
+		/** Spotify's own code for it (`QUOTA_EXCEEDED`...), when it gave one. */
+		public readonly reason: string | null = null,
 	) {
 		super(message);
 		this.name = "SpotifyError";
@@ -51,6 +53,9 @@ export interface RequestOptions {
 	/** For the same work: waits for a turn before each further try too, or a failing Spotify is asked faster than its pace. */
 	beforeRetry?: () => Promise<void>;
 }
+
+/** A 429's `reason` when the app has used up the requests Spotify allows it, rather than asked too fast. */
+export const QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
 
 /** Longest Retry-After worth waiting out; asked to wait longer, the request fails instead. */
 const MAX_RETRY_AFTER_S = 30;
@@ -117,6 +122,12 @@ function holdRequests(seconds: number, session: number) {
 	const until = Date.now() + seconds * 1000;
 	quiet = { until: quiet.session === session ? Math.max(quiet.until, until) : until, session };
 }
+
+/** After a long wait (up to a day, for a used-up quota), one request goes to see whether it's over this often. */
+const ASK_AGAIN_S = 300;
+
+/** The refusal behind a long wait: until it's time to ask again, every request gets it at once, and none goes out. */
+let refused: { error: SpotifyError; until: number; session: number } | null = null;
 
 /** Whether requests are held back now, as Spotify asked. */
 export const rateLimited = () => quiet.session === currentSession() && quiet.until > Date.now();
@@ -189,7 +200,7 @@ function errorFor(response: Response, body: unknown, retryAfter: number | null =
 	const text = typeof body === "string" && body.length <= 300 && !body.trimStart().startsWith("<") ? body : "";
 	const message = typeof error?.message === "string" ? error.message : text || response.statusText;
 	const reason = typeof error?.reason === "string" ? error.reason : undefined;
-	return new SpotifyError(message || `Spotify error ${response.status}`, response.status, classify(response.status, reason, message), retryAfter);
+	return new SpotifyError(message || `Spotify error ${response.status}`, response.status, classify(response.status, reason, message), retryAfter, reason ?? null);
 }
 
 /** Demo answers never touch the network, so they are logged here for the developer log. */
@@ -226,6 +237,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		attempt += 1;
 		if (attempt > 1) await options.beforeRetry?.();
 		await waitForQuiet(session, options.signal);
+		if (refused?.session === session && refused.until > Date.now()) throw refused.error;
 		// Before the token: a retry must not refresh the next session's.
 		stillCurrent();
 		const token = await bearer();
@@ -267,11 +279,14 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		}
 		if (response.status === 429) {
 			const seconds = retryAfterSeconds(response);
-			if (attempt < 4 && seconds <= MAX_RETRY_AFTER_S && options.retryRateLimit !== false) {
+			const error = errorFor(response, body, seconds);
+			const long = seconds > MAX_RETRY_AFTER_S || error.reason === QUOTA_EXCEEDED;
+			if (attempt < 4 && !long && options.retryRateLimit !== false) {
 				holdRequests(seconds, session);
 				continue;
 			}
-			throw errorFor(response, body, seconds);
+			if (long) refused = { error, until: Date.now() + Math.min(Math.max(seconds, MAX_RETRY_AFTER_S), ASK_AGAIN_S) * 1000, session };
+			throw error;
 		}
 		// Only reads are retried: a write may have been applied before the server failed.
 		if (response.status >= 500 && method === "GET" && attempt < 3) {
