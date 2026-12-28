@@ -39,6 +39,9 @@
   long, and when you first heard it.
 - **Insights:** streaks, the hours and days you listen, records, skips, forgotten favourites, and
   totals for every year.
+- **The rest of your export, if you like:** songs you saved and never played, playlists you've left
+  alone, what you search for, past Wrapped and how Spotify describes your taste. You choose what to
+  keep.
 
 **Your music**
 
@@ -73,7 +76,7 @@ The [user guide](docs/GUIDE.md) covers all of it.
 | Look around             | Nothing. Choose **Explore the demo**, which uses made-up data.                                                                           |
 | See your own stats      | A free Spotify **Client ID**, [made once in about two minutes](#one-time-spotify-setup-about-2-minutes). Whoever makes it needs Premium. |
 | Control playback        | Spotify Premium, and the Spotify app on the computer, phone or speaker that plays the music. Statsify is the remote.                     |
-| See your lifetime stats | Your [Spotify data export](#import-your-full-history-optional). It's free, and Spotify can take up to 30 days to send it.                |
+| See your lifetime stats | Your [Spotify data export](#import-your-full-history-optional). It's free. The last year takes about 5 days to arrive, the rest about 30. |
 
 If you don't have Premium, someone who does can make the Client ID and add your account to it. You
 then get everything except playback control: stats, library, lyrics and 30-second previews.
@@ -122,8 +125,8 @@ developer dashboard. Choose **Connect Spotify** and the app walks you through it
 3. Under **User Management**, add the email address of each Spotify account that will use Statsify
    (up to five).
 4. Copy the **Client ID** from your Spotify app's **Basic Information** page (or that page's whole
-   address), paste it into Statsify and choose **Save and sign in**. Your browser opens for you to approve access; then come back to
-   Statsify.
+   address), paste it into Statsify and choose **Save and sign in**. Your browser opens for you to
+   approve access; then come back to Statsify.
 
 The Client ID isn't a password, and there's no client secret to copy. You type your password on
 Spotify's own page only.
@@ -146,12 +149,19 @@ has rules for apps like this one (it calls them Development Mode apps):
 Spotify only shares your last 50 plays with apps, so your lifetime stats come from the data export
 that Spotify makes for you:
 
-1. On [spotify.com/account/privacy](https://www.spotify.com/account/privacy/), request
-   **Extended streaming history**: every play since you joined, within 30 days. **Account data** (the
-   last year) usually arrives within about 5 days, and you can import both.
-2. Confirm the request in the email Spotify sends you. Another email comes when your data is ready:
-   download the `.zip`.
-3. Drop it on Statsify's **Import history** page. It's read on your computer; nothing is uploaded.
+1. On [spotify.com/account/privacy](https://www.spotify.com/account/privacy/), tick both and request
+   them:
+   - **Account data**, within about 5 days: the last year of plays, your library, playlists,
+     searches, Wrapped and more.
+   - **Extended streaming history**, within about 30 days: every play since you joined.
+2. Confirm the request in the email Spotify sends you. Another email comes when each is ready:
+   download the `.zip` soon, as the link expires.
+3. Drop each `.zip` on Statsify's **Import history** page, just as it is. It's read on your computer;
+   nothing is uploaded.
+
+Your plays are added straight away. If the export holds more, Statsify lists it and asks what to
+keep; keep nothing and everything works as before. It never opens the files about your payments,
+address, contact details, messages, customer service chats or precise location.
 
 From then on, Statsify adds new plays itself while it's open or in the tray. See
 [Your listening history](docs/GUIDE.md#your-listening-history) in the guide.
@@ -161,17 +171,18 @@ From then on, Statsify adds new plays itself while it's open or in the tray. See
 - **No servers, no tracking, no analytics.** Statsify talks only to Spotify and, for lyrics, to
   [LRCLIB](https://lrclib.net), which gets the song's title, artist, album and length and nothing
   about you. You can turn lyrics off in **Settings → Lyrics**.
-- **It stays with you.** The desktop app keeps your history in one SQLite file that you can open,
-  query and back up ([where it is](docs/DATABASE.md#where-it-is)). Your settings and sign-in are on
-  your computer too. The web version keeps everything in your browser.
+- **It stays with you.** The desktop app keeps your history, and anything you kept from your export, in
+  one SQLite file that you can open, query and back up ([where it is](docs/DATABASE.md#where-it-is)).
+  Your settings and sign-in are on your computer too. The web version keeps everything in your browser.
 - **Permissions:** Statsify asks Spotify only for what its features use: seeing your profile, top
   items, recently played, library, playlists and followed artists; seeing and controlling playback;
   and making private playlists, adding songs to your own and collaborative playlists, and liking
-  songs. It never removes or reorders songs in a playlist, and never deletes one. The web version also asks for streaming and
-  your email address, which Spotify's in-browser player requires; Statsify never reads the address.
-- **Leaving:** **Settings → Account → Sign out and erase data** deletes your history from this device
-  and changes nothing in your Spotify account. To take away Statsify's access, remove it on
-  Spotify's [Manage apps](https://www.spotify.com/account/apps/) page.
+  songs. It never removes or reorders songs in a playlist, and never deletes one. The web version also
+  asks for streaming and your email address, which Spotify's in-browser player requires; Statsify
+  never reads the address.
+- **Leaving:** **Settings → Account → Sign out and erase data** deletes your history and what you kept
+  from your export from this device, and changes nothing in your Spotify account. To take away
+  Statsify's access, remove it on Spotify's [Manage apps](https://www.spotify.com/account/apps/) page.
 
 More in [SECURITY.md](SECURITY.md#how-statsify-protects-your-data).
 
