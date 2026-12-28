@@ -173,7 +173,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 
 `main.tsx` installs the developer log first (so it sees everything), then renders `App` inside an
 error boundary. `App.tsx` sets up TanStack Query, Framer Motion (globally reduced when the user
-asks), the router, the tooltip layer, the right-click menu and the developer-log panel. Routes
+asks), the router (`BrowserRouter`: nothing uses React Router's data router, which would add 18 KB
+to start-up), the tooltip layer, the right-click menu and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
 page). A **session boundary** clears the query cache, history, sync status and player, and closes
 the details sheet, a 30-second preview and the full-screen player, whenever the session changes

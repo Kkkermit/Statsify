@@ -1,13 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { domMin, LazyMotion, MotionConfig } from "framer-motion";
 import { lazy, useEffect, type ReactNode } from "react";
-import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
 import { useMacWindowClose } from "./components/layout/useMacWindowClose";
 import { ContextMenu } from "./components/devlog/ContextMenu";
 import { DevlogLayer } from "./components/devlog/DevlogLayer";
 import { TooltipLayer } from "./components/ui/Tooltips";
-import { RootRouteError, RouteError } from "./pages/ErrorPage";
+import { RouteErrorBoundary } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
 import { useHistory } from "./history/store";
 import { pages } from "./routes";
@@ -54,44 +54,51 @@ function RequireSession({ children }: { children: ReactNode }) {
 	return <>{children}</>;
 }
 
-const router = createBrowserRouter([
-	{ path: "/callback", element: <Callback />, errorElement: <RootRouteError /> },
-	{ path: "/setup", element: <Setup />, errorElement: <RootRouteError /> },
-	{
-		element: (
-			<RequireSession>
-				<AppShell />
-			</RequireSession>
-		),
-		errorElement: <RootRouteError />,
-		children: [
-			{
-				// A crash inside a page replaces only that page; navigation and the player stay usable.
-				errorElement: <RouteError />,
-				children: [
-					// The Overview, or on a page load's first address, the page Statsify opens on.
-					{ index: true, element: <StartRoute home={<Overview />} /> },
-					{ path: "top", element: <Navigate to="/top/tracks" replace /> },
-					{ path: "top/:kind", element: <Top /> },
-					{ path: "recent", element: <Recent /> },
-					{ path: "streams", element: <StreamsPage /> },
-					{ path: "insights", element: <Insights /> },
-					{ path: "library", element: <Library /> },
-					{ path: "releases", element: <ReleasesPage /> },
-					{ path: "playlist/:id", element: <PlaylistPage /> },
-					{ path: "artist/:id", element: <ArtistPage /> },
-					{ path: "album/:id", element: <AlbumPage /> },
-					{ path: "search", element: <SearchPage /> },
-					{ path: "now-playing", element: <NowPlaying /> },
-					{ path: "lyrics", element: <LyricsPage /> },
-					{ path: "import", element: <ImportPage /> },
-					{ path: "settings", element: <SettingsPage /> },
-					{ path: "*", element: <NotFound /> },
-				],
-			},
-		],
-	},
-]);
+const router = (
+	<BrowserRouter>
+		<RouteErrorBoundary fullScreen>
+			<Routes>
+				<Route path="/callback" element={<Callback />} />
+				<Route path="/setup" element={<Setup />} />
+				<Route
+					element={
+						<RequireSession>
+							<AppShell />
+						</RequireSession>
+					}
+				>
+					{/* A crash inside a page replaces only that page; navigation and the player stay usable. */}
+					<Route
+						element={
+							<RouteErrorBoundary>
+								<Outlet />
+							</RouteErrorBoundary>
+						}
+					>
+						{/* The Overview, or on a page load's first address, the page Statsify opens on. */}
+						<Route index element={<StartRoute home={<Overview />} />} />
+						<Route path="top" element={<Navigate to="/top/tracks" replace />} />
+						<Route path="top/:kind" element={<Top />} />
+						<Route path="recent" element={<Recent />} />
+						<Route path="streams" element={<StreamsPage />} />
+						<Route path="insights" element={<Insights />} />
+						<Route path="library" element={<Library />} />
+						<Route path="releases" element={<ReleasesPage />} />
+						<Route path="playlist/:id" element={<PlaylistPage />} />
+						<Route path="artist/:id" element={<ArtistPage />} />
+						<Route path="album/:id" element={<AlbumPage />} />
+						<Route path="search" element={<SearchPage />} />
+						<Route path="now-playing" element={<NowPlaying />} />
+						<Route path="lyrics" element={<LyricsPage />} />
+						<Route path="import" element={<ImportPage />} />
+						<Route path="settings" element={<SettingsPage />} />
+						<Route path="*" element={<NotFound />} />
+					</Route>
+				</Route>
+			</Routes>
+		</RouteErrorBoundary>
+	</BrowserRouter>
+);
 
 /**
  * Wipe per-account state whenever the session changes (sign in/out, demo on/off), including a
@@ -149,7 +156,7 @@ export default function App() {
 		<QueryClientProvider client={queryClient}>
 			<LazyMotion features={domMin} strict>
 				<MotionConfig reducedMotion={reduced ? "always" : "never"}>
-					<RouterProvider router={router} />
+					{router}
 					<TooltipLayer />
 					<ContextMenu />
 					<DevlogLayer />
