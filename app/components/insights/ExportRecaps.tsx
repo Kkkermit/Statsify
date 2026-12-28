@@ -13,7 +13,7 @@ import { dayLead } from "../history/playsLink";
 import { LinkArt } from "../history/SongRows";
 import { Segmented, Select } from "../ui/Controls";
 import { Section } from "../ui/Layout";
-import { Cards } from "./Cards";
+import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
 import { monthName, tileGrid, useOpen } from "./exportShared";
 
@@ -102,11 +102,11 @@ function RecapLists({
 	data: ExportInsightsData;
 }) {
 	return (
-		<Cards>
+		<CardRow>
 			{topSongs.length ? <RecapList title="Top songs" kind="song" entries={topSongs} data={data} /> : null}
 			{topArtists.length ? <RecapList title="Top artists" kind="artist" entries={topArtists} data={data} /> : null}
 			{genres}
-		</Cards>
+		</CardRow>
 	);
 }
 

@@ -15,7 +15,7 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Notice } from "../ui/Feedback";
 import { addableTypes, freshOptions, newWidgetId } from "./adding";
-import { ROW, ROW_BUTTON } from "./rows";
+import { ROW, ROW_BUTTON } from "./rowStyles";
 import { CATALOG } from "./catalog";
 import { PlaylistPicker } from "./PlaylistPicker";
 
@@ -54,7 +54,7 @@ function GalleryItem({
 	);
 }
 
-/** What can still go on the Overview. `onAdded` gets the new widget's id, for focus to move to it. */
+/** `onAdded` gets the new widget's id, for focus to move to it. */
 export function WidgetGallery({
 	open,
 	onClose,
@@ -71,7 +71,7 @@ export function WidgetGallery({
 			title="Add widget"
 			description="It goes at the end of the page; move it from its options menu."
 		>
-			{/* Mounted afresh on every opening, so it starts on the list. */}
+			{/* Mounted afresh each time, so it starts on the list. */}
 			{open ? <Gallery onClose={onClose} onAdded={onAdded} /> : null}
 		</Dialog>
 	);
@@ -81,8 +81,7 @@ function Gallery({ onClose, onAdded }: { onClose: () => void; onAdded: (id: stri
 	const widgets = useOverviewWidgets();
 	const [choosing, setChoosing] = useState(false);
 	const stepRef = useRef<HTMLDivElement>(null);
-	// The button pressed goes as the view changes: focus moves to what took its place (the
-	// playlists' heading, or Playlist again on the way back), not to the dialog as a whole.
+	// The button pressed goes as the view changes: focus moves to the playlists' heading, or to Playlist on the way back.
 	const changed = useRef(false);
 	useEffect(() => {
 		if (!changed.current) return;

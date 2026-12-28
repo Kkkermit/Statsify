@@ -6,7 +6,7 @@ import type { SpotifyImage } from "../../spotify/types";
 import { Artwork } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
 
-/** An album in a widget's list: the row opens it and Play plays it, unless Spotify gave no way to. `facts` left out leave no dot. */
+/** An album in a widget's list. A missing link or `facts` entry is left out. */
 export function AlbumRow({
 	album,
 	rank,

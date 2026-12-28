@@ -12,7 +12,7 @@ import { BarList, ColumnChart, StatTile } from "../charts/Charts";
 import { MoreRows } from "../history/MoreRows";
 import { Button } from "../ui/Button";
 import { Section } from "../ui/Layout";
-import { Cards } from "./Cards";
+import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
 import { monthName, searchFor, songKeyOf, tileGrid, useOpen } from "./exportShared";
 
@@ -272,7 +272,7 @@ export function MoreSection({ data: { parts } }: { data: ExportInsightsData }) {
 	];
 	return (
 		<Section id="more" title="Also in your export">
-			<Cards>
+			<CardRow>
 				{requests.length ? (
 					<ChartFrame title="What you asked for" description="Playlists and songs you asked Spotify for in words">
 						<MoreRows count={requests.length} first={5} what="requests">
@@ -347,7 +347,7 @@ export function MoreSection({ data: { parts } }: { data: ExportInsightsData }) {
 						</MoreRows>
 					</ChartFrame>
 				) : null}
-			</Cards>
+			</CardRow>
 		</Section>
 	);
 }

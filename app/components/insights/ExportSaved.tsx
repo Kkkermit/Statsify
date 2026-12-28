@@ -14,7 +14,7 @@ import { openEntity } from "../history/sheetStore";
 import { LinkArt, SongRows, type SongRow } from "../history/SongRows";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Section } from "../ui/Layout";
-import { Cards } from "./Cards";
+import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
 import { monthName, songKeyOf, useOpen } from "./exportShared";
 
@@ -132,7 +132,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 	if (!playlists) return null;
 	return (
 		<Section id="playlists" title="Your playlists" description="As they were in your export">
-			<Cards>
+			<CardRow>
 				{playlists.shared.length ? (
 					<ChartFrame title="Songs in the most playlists">
 						<BarList
@@ -177,7 +177,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 						/>
 					</ChartFrame>
 				) : null}
-			</Cards>
+			</CardRow>
 		</Section>
 	);
 }

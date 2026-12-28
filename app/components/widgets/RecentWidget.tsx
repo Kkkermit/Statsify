@@ -8,7 +8,6 @@ import { EmptyState, ErrorState } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import type { WidgetProps } from "./registry";
 
-/** The latest plays on any device, 6 or 10 of them. */
 export function RecentWidget({ widget, options }: WidgetProps) {
 	const { rows = 6 } = options;
 	const recent = useRecentlyPlayed();

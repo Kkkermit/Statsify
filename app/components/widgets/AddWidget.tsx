@@ -6,15 +6,15 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { PlaylistPicker } from "./PlaylistPicker";
 import { WidgetGallery } from "./WidgetGallery";
-import { useChoosing } from "./widgetMenu";
+import { useChoosingPlaylist } from "./widgetMenu";
 
 /** Choosing a Playlist widget's playlist, from its menu. */
 function PlaylistChooser() {
-	const id = useChoosing((s) => s.id);
+	const id = useChoosingPlaylist((s) => s.id);
 	const widget = useLayout((s) => s.overview.find((w) => w.id === id));
-	const close = () => useChoosing.setState({ id: null });
-	// Left by Back with the chooser open: it mustn't open by itself the next time the page is customised.
-	useEffect(() => () => useChoosing.setState({ id: null }), []);
+	const close = () => useChoosingPlaylist.setState({ id: null });
+	// Left by Back with the chooser open, it mustn't open by itself the next time the page is customised.
+	useEffect(() => () => useChoosingPlaylist.setState({ id: null }), []);
 	return (
 		<Dialog
 			open={Boolean(widget)}
@@ -36,7 +36,6 @@ function PlaylistChooser() {
 	);
 }
 
-/** The customise bar's Add widget, with its gallery, and the playlist chooser the widgets' menus open. */
 export function AddWidget({ onAdded }: { onAdded: (id: string) => void }) {
 	const [open, setOpen] = useState(false);
 	return (

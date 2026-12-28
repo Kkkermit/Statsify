@@ -80,7 +80,7 @@ describe("the Saved, never played widget", () => {
 
 	it("says how far the history it checked goes, and doesn't save a playlist as never played on a year of it", async () => {
 		show(saved("Harbour"));
-		// Its one play is from the August before.
+		// Its one play is from August 2025.
 		expect(await screen.findByText(/checked against your history in August 2025$/)).toBeInTheDocument();
 		cleanup();
 		show(saved("Harbour"), "account");

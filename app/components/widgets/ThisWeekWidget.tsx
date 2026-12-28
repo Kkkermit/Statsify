@@ -16,8 +16,7 @@ const versus = (a: number, b: number) => (b > 0 ? { value: (a - b) / b, label: "
 
 function Week() {
 	const dataset = useHistory((s) => s.dataset);
-	// Each minute (paused while hidden), for the comparison's "this time last week"; the newest play
-	// counts as soon as it's saved, even between ticks.
+	// The comparison is with this time last week. A play just saved can be newer than the clock's last tick.
 	const clock = useNow(60_000);
 	const last = dataset?.ts.length ? dataset.ts[dataset.ts.length - 1] : 0;
 	const week = useMemo(() => (dataset ? thisWeek(dataset, Math.max(clock, last)) : null), [dataset, clock, last]);
@@ -76,11 +75,10 @@ function Week() {
 	);
 }
 
-/** This week so far, from Monday, next to the same time last week: listening time, plays, top artist, and day by day. */
+/** Monday to now, next to the same time last week. */
 export function ThisWeekWidget({ widget }: WidgetProps) {
 	return (
 		<Section id={widget.id} title="This week" description="Monday to today, from your listening history">
-			{/* Three tiles in a row when the widget has room for them: full width, or half on a wide screen. */}
 			<div className="@container">
 				<HistoryGate
 					prompt="This week comes from your listening history. Import your Spotify data export, or keep Statsify running: it saves new plays as you listen."
