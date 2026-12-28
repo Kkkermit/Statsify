@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -47,6 +47,15 @@ describe("maskClientId", () => {
 
 	it("leaves short values alone (nothing to hide, and nothing to mistake)", () => {
 		expect(maskClientId("abc")).toBe("abc");
+	});
+});
+
+describe("the landing page", () => {
+	it("says on the landing page that setting up takes someone with Premium, until it's done", () => {
+		renderApp();
+		expect(screen.queryByText(/someone with Premium/)).toBeNull();
+		act(() => useSettings.setState({ clientId: "" }));
+		expect(screen.getByText(/once someone with Premium sets it up/)).toBeInTheDocument();
 	});
 });
 

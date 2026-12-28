@@ -47,6 +47,7 @@ import {
 	pluralize,
 } from "../lib/format";
 import { useInterval } from "../lib/hooks";
+import { IS_DESKTOP, IS_MAC } from "../lib/platform";
 
 const PAGE = 50;
 
@@ -376,7 +377,7 @@ export default function Streams() {
 			<PageHeader
 				eyebrow="Listening history"
 				title="Streams"
-				description="How much you've listened over any period. Every play is saved on this device: your imported Spotify history, plus new plays picked up while the app is open or in the tray."
+				description={`How much you've listened over any period. Every play is saved on this device: your imported Spotify history, plus new plays picked up while Statsify is open${IS_DESKTOP ? ` or in the ${IS_MAC ? "menu bar" : "tray"}` : ""}.`}
 			>
 				<SaveStatus />
 			</PageHeader>

@@ -5,6 +5,7 @@ import { openExternal } from "../../lib/platform";
 import { embedUrl, usePreview } from "../../player/preview";
 import { useAuth } from "../../spotify/auth";
 import { useSettings } from "../../settings/store";
+import { useFullscreen } from "../../visuals/fullscreen";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
 import { Presence } from "../ui/Presence";
@@ -31,6 +32,12 @@ export function PreviewDock() {
 	useEffect(() => {
 		if (audioRef.current) audioRef.current.volume = volume;
 	}, [volume, track]);
+
+	// The full-screen player covers the dock: the preview would play on with nothing to stop it by.
+	const covered = useFullscreen((s) => s.view !== null);
+	useEffect(() => {
+		if (covered) close();
+	}, [covered, close]);
 
 	// However it closes, focus inside it goes back to the page: left on nothing, Page Down and the
 	// arrow keys would scroll nothing. As the store changes, before the dock on its way out is inert.
