@@ -29,6 +29,12 @@ it("says there is no room for more plays, and keeps those it had", async () => {
 	await expect(saveDataset({ ...kept, updatedAt: kept.updatedAt + 1 }, kept)).rejects.toThrow(
 		/no room left to keep this/,
 	);
+	put.mockImplementation(() => {
+		throw new DOMException("The serialized keys and/or value are too large (size=9, max=8)", "UnknownError");
+	});
+	await expect(saveDataset({ ...kept, updatedAt: kept.updatedAt + 1 }, kept)).rejects.toThrow(
+		/more than a browser can keep/,
+	);
 	put.mockRestore();
 	expect((await loadDataset("full"))?.updatedAt).toBe(kept.updatedAt);
 });

@@ -85,8 +85,8 @@ function calendarDaysBetween(a: number, b: number): number {
 
 /** How long ago. A time ahead of the clock (a device whose clock runs slow) is "now". */
 export function formatRelative(date: Date | number, now = Date.now()): string {
-	const t = typeof date === "number" ? date : date.getTime();
-	if (!Number.isFinite(t)) return "";
+	const t = new Date(date).getTime();
+	if (Number.isNaN(t)) return "";
 	const diffSec = Math.min(0, Math.round((t - now) / 1000));
 	const abs = Math.abs(diffSec);
 	if (abs < 60) return rtf.format(diffSec, "second");
@@ -122,8 +122,8 @@ export const wallTime = (t: number): number => t - new Date(t).getTimezoneOffset
  * of periods, charts and date fields are: Thai or Persian dates would put 2567 or 1403 beside a period called 2024.
  */
 export function formatDate(date: Date | number, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
-	const t = typeof date === "number" ? date : date.getTime();
-	if (!Number.isFinite(t)) return "";
+	const t = new Date(date).getTime();
+	if (Number.isNaN(t)) return "";
 	if (opts.timeZoneName) return new Intl.DateTimeFormat(undefined, { calendar: "gregory", ...opts }).format(t);
 	// Building a formatter is slow next to using one, and calendars format hundreds of dates.
 	const key = JSON.stringify(opts);

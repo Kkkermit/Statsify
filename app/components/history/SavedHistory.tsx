@@ -79,7 +79,7 @@ export function SavedHistory({ dataset, keepsExport, onDeleted }: { dataset: Dat
 				open={confirmDelete}
 				onClose={() => setConfirmDelete(false)}
 				title="Delete your saved history?"
-				description={`This removes imported and tracked plays from this device. ${keepsExport ? "What you kept from your export stays, and your" : "Your"} Spotify account is not affected.${importing ? " The import still running is stopped too." : ""}`}
+				description={`This removes imported and tracked plays from this device.${keepsExport ? " What you kept from your export stays." : ""} Your Spotify account is not affected, and the last 50 plays it lists are saved again.${importing ? " The import still running is stopped too." : ""}`}
 			>
 				<DialogActions>
 					<Button variant="ghost" onClick={() => setConfirmDelete(false)}>

@@ -167,6 +167,7 @@ describe("times from outside", () => {
 
 	it("shows nothing for a time that isn't one, rather than throwing", () => {
 		expect(formatDate(Number.NaN)).toBe("");
+		expect(formatDate(1e308)).toBe("");
 		expect(formatDate(new Date("not a date"))).toBe("");
 		expect(formatRelative(Number.NaN, now)).toBe("");
 		expect(formatAgo(Number.NaN, now)).toBe("");
