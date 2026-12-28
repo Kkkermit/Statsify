@@ -23,13 +23,12 @@ type AllTimeKind = "tracks" | "artists" | "albums" | "genres";
 
 /** How many of your most-played artists are looked up for genres. */
 const GENRE_ARTISTS = 50;
-/** No bounds: every play. A constant, so the rankings' memos keep their cache. */
+/** A constant, so the rankings' memos keep their cache. */
 const ALL_TIME: H.Range = {};
 
-/** Genres across all your listening: your most-played artists' Spotify genres, by time. */
 function useAllTimeGenres(ds: Dataset) {
 	const artists = useMemo(() => sortEntities(entityRows(ds, "artist"), "ms").slice(0, GENRE_ARTISTS), [ds]);
-	// Your top artists from Spotify already carry genres: no lookups needed for those.
+	// Your top artists from Spotify come with their genres: no look-ups for those.
 	const top = useTopArtists("long_term");
 	const seed = useMemo(() => new Map((top.data ?? []).map((a) => [a.name.trim().toLowerCase(), a.genres])), [top.data]);
 	const lookups = useMemo(() => artists.map((a) => ({ name: a.name, uri: a.uri })), [artists]);
@@ -111,10 +110,7 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 	);
 }
 
-/**
- * "All time" on Top charts. Spotify's own charts stop at a year, so this adds up your whole
- * listening history (imported export plus plays saved by the app).
- */
+/** Spotify's own charts stop at a year: this adds up the whole listening history. */
 export function AllTime({ kind }: { kind: AllTimeKind }) {
 	const dataset = useHistory((s) => s.dataset);
 	const history = useHistoryPhase();

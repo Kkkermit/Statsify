@@ -35,7 +35,6 @@ interface RankPrefs {
 	set: (p: Partial<Pick<RankPrefs, "kind" | "sort">>) => void;
 }
 
-/** The last tab and sort picked, remembered between visits. */
 const useRankPrefs = create<RankPrefs>()(
 	persist((set) => ({ kind: "track", sort: "streams", set: (p) => set(p) }), {
 		name: "ss.streams-rankings",
@@ -60,7 +59,6 @@ function dateCell(t: number, now: number): string {
 		: formatDate(t, { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** What a playlist of the songs in this order is about. */
 const PLAYLIST_TITLE: Record<EntitySort, string> = {
 	streams: "Top songs",
 	ms: "Top songs",
@@ -73,10 +71,7 @@ const PLAYLIST_TITLE: Record<EntitySort, string> = {
 	name: "Songs A–Z",
 };
 
-/**
- * Every song, artist or album played in the period, ranked any way you like. Each row opens
- * its details: streams, minutes, first and last listen, and more.
- */
+/** Every song, artist or album played in the period, ranked. A row opens its details. */
 export function Rankings({
 	ds,
 	range,
@@ -89,7 +84,7 @@ export function Rankings({
 	range: Range;
 	rangeLabel: string;
 	now: number;
-	/** Show only this kind (no Songs/Artists/Albums switch). */
+	/** Hides the Songs/Artists/Albums switch. */
 	fixedKind?: EntityKind;
 	className?: string;
 }) {
@@ -100,13 +95,12 @@ export function Rankings({
 	const [query, setQuery] = useBackState("rank-query", "");
 	const filterRef = useRef<HTMLInputElement>(null);
 	const q = useDeferredValue(foldText(query.trim()));
-	// The period by its name: "Last week" starts a minute later every minute, and is the same list.
+	// By the period's name: "Last week" starts a minute later every minute, and is the same list.
 	const viewKey = `${kind}|${sort}|${rangeLabel}|${q}`;
 	const [more, setMore] = useBackState("rank-more", { key: viewKey, shown: FIRST_PAGE });
 	const shown = more.key === viewKey ? more.shown : FIRST_PAGE;
 
-	// First and last listened are across your whole history, so "First listened: newest" finds
-	// what you discovered in this period.
+	// Across the whole history, so "First listened: newest" finds what was discovered in this period.
 	const lifetime = useMemo(() => new Map(entityRows(ds, kind).map((r) => [r.key, r])), [ds, kind]);
 	const all = useMemo(() => {
 		const inRange = entityRows(ds, kind, range).map((r) => {
@@ -128,8 +122,7 @@ export function Rankings({
 	const top = Math.max(1, ...visible.map((r) => (byTime ? r.ms : r.streams)));
 
 	return (
-		// The table's columns need about 48rem: they follow the card's width (a container query), not
-		// the window's, which the sidebar and page padding eat into on tablets and small laptops.
+		// A container query: the table's columns need about 48rem, and the sidebar takes its share of the window.
 		<section aria-labelledby="rankings-heading" className={cn("@container card p-5 sm:p-6", className ?? "mt-6")}>
 			<div className="mb-4 flex flex-wrap items-start justify-between gap-3">
 				<div>
@@ -152,7 +145,7 @@ export function Rankings({
 					<input
 						ref={filterRef}
 						type="search"
-						// Its label holds "Clear filter" too, which its name shouldn't.
+						// Without it, the name would take in "Clear filter" from the same label.
 						aria-label={`Filter ${label.toLowerCase()}`}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
@@ -166,7 +159,7 @@ export function Rankings({
 							data-tip="Clear filter"
 							onClick={() => {
 								setQuery("");
-								// The button goes with the text: focus stays with the filter rather than being lost.
+								// The button goes with the text, and would take focus with it.
 								filterRef.current?.focus();
 							}}
 							className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
@@ -274,7 +267,7 @@ function RankRow({
 				? `${row.artist} · ${pluralize(row.songs, "song")}`
 				: row.artist;
 	const pct = Math.max(2, ((byTime ? row.ms : row.streams) / top) * 100);
-	// On small screens one figure shows: the one the list is sorted by.
+	// Small screens show one figure: the one the list is sorted by.
 	const mobile = byFirst
 		? `First ${dateCell(row.firstTs, now)}`
 		: byLast
@@ -284,9 +277,8 @@ function RankRow({
 				: pluralize(row.streams, "stream");
 	return (
 		<li>
-			{/* The button holds just the row's label and covers the whole row, so the row shows its
-			    keyboard focus. The figures stay outside it: WCAG 2.5.3 wants every word inside a control
-			    in its name, and the name says them in words instead ("6 streams", not "6"). */}
+			{/* The button covers the row, so the row shows its keyboard focus. The figures stay outside the button: its name
+			    must hold every word shown inside it (WCAG 2.5.3), and it says them in words ("6 streams", not "6"). */}
 			<div className="relative grid grid-cols-[2rem_2.75rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-surface-2 has-[[data-row-button]:focus-visible]:bg-surface-2 has-[[data-row-button]:focus-visible]:outline-2 has-[[data-row-button]:focus-visible]:-outline-offset-2 has-[[data-row-button]:focus-visible]:outline-accent-text @3xl:grid-cols-[2rem_2.75rem_minmax(0,1fr)_5.5rem_6.5rem_7.5rem_7.5rem]">
 				<span aria-hidden className="text-right text-xs text-subtle tabular-nums">
 					{rank}
@@ -300,7 +292,7 @@ function RankRow({
 						aria-label={`${row.name}${sub ? `, ${sub}` : ""}: ${pluralize(row.streams, "stream")}, ${formatListening(row.ms)}, first listened ${dateCell(row.firstTs, now)}, last listened ${dateCell(row.lastTs, now)}. Show details`}
 						className="block w-full min-w-0 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none"
 					>
-						{/* The space keeps the two lines apart in text read from the content (checkers join blocks). */}
+						{/* The space keeps the two lines apart in the button's text. */}
 						<span className="block truncate text-sm font-semibold text-fg">{row.name}</span>{" "}
 						<span className="block truncate text-xs text-muted">{sub}</span>
 					</button>
@@ -312,14 +304,14 @@ function RankRow({
 							/>
 						</span>
 					) : null}
-					{/* On the narrowest phones the figure goes under the name, which keeps the width. */}
+					{/* On the narrowest phones the figure goes under the name, which needs the width. */}
 					<span aria-hidden className="mt-1 hidden text-xs text-muted tabular-nums @max-2xs:block">
 						{mobile}
 					</span>
-					</span>
-					<span aria-hidden className="text-right text-xs text-muted tabular-nums @max-2xs:hidden @3xl:hidden">
+				</span>
+				<span aria-hidden className="text-right text-xs text-muted tabular-nums @max-2xs:hidden @3xl:hidden">
 					{mobile}
-					</span>
+				</span>
 				<span
 					aria-hidden
 					className={cn(

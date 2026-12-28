@@ -4,24 +4,22 @@ import type { Range } from "../../analytics/history";
 
 export interface SheetEntry {
 	ref: EntityRef;
-	/** The period it was opened from (its totals are shown alongside all-time ones). */
+	/** The period it was opened from: its totals show beside the all-time ones. */
 	range?: Range;
-	/** How that period reads, e.g. "Last month". */
+	/** "Last month". */
 	rangeLabel?: string;
 }
 
 interface SheetStore {
 	stack: SheetEntry[];
-	/** Whether the current entry was reached from inside the sheet (push or Back), not by opening it. */
+	/** Reached from inside the sheet, by `push` or Back. */
 	navigated: boolean;
 	open: (entry: SheetEntry) => void;
-	/** Open another item from inside the sheet; Back returns to the previous one. */
 	push: (entry: SheetEntry) => void;
 	back: () => void;
 	close: () => void;
 }
 
-/** The song / artist / album detail view, shown over any page. */
 export const useEntitySheet = create<SheetStore>()((set) => ({
 	stack: [],
 	navigated: false,
