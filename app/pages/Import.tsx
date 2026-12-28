@@ -334,7 +334,7 @@ function HowToGetIt() {
 					{ t: "Confirm the email from Spotify", b: <>Your request only starts once you have.</> },
 					{ t: "Download each .zip and add it here", b: <>Spotify emails a link when each is ready. The link expires, so download the file when the email arrives. Plays that are in both are only counted once.</> },
 				].map((s, i) => (
-					<li key={s.t} className="card flex gap-4 p-5">
+					<li key={s.t} className="card flex flex-col gap-4 p-5 @3xs:flex-row">
 						<span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-ink">{i + 1}</span>
 						<div className="min-w-0">
 							<h3 className="font-bold">{s.t}</h3>

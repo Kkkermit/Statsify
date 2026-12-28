@@ -104,7 +104,7 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 			</div>
 			<ul className="mt-2 divide-y divide-line">
 				{ids.map((id) => (
-					<li key={id} className="flex items-center justify-between gap-4 py-3">
+					<li key={id} className="flex flex-col justify-between gap-x-4 py-3 @3xs:flex-row @3xs:items-center">
 						<div className="min-w-0 text-sm">
 							<p className="text-base font-medium">{PART_TEXT[id].name}</p>
 							<p className="mt-0.5 flex flex-wrap gap-x-3 text-muted">
@@ -121,7 +121,7 @@ function KeptList({ data, onEmpty }: { data: AccountData; onEmpty: () => void })
 							}}
 							variant="ghost"
 							size="sm"
-							className="-mr-4 shrink-0"
+							className="-ml-4 shrink-0 self-start @3xs:-mr-4 @3xs:ml-0 @3xs:self-center"
 							aria-label={`Remove ${PART_TEXT[id].name}`}
 							// The row after it comes up under the pointer, and takes the focus: the rest of a double-click,
 							// or of a key held down, isn't for that one.
