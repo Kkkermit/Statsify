@@ -2,7 +2,8 @@ import { Award, BookOpen, CalendarDays, Clock3, Disc3, Flame, Headphones, Mic2, 
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import type { ReactNode } from "react";
 import { findEntity, type EntityRef, type EntityRow } from "../../analytics/entities";
-import * as H from "../../analytics/history";
+import { dayStart } from "../../analytics/calendar";
+import type * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
@@ -116,7 +117,7 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 							.filter((d) => d.ms > 0)
 							.reverse()
 							.map(({ ms, i }) => [
-								formatDate(H.dayStart(calendar.firstDay + i), { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+								formatDate(dayStart(calendar.firstDay + i), { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
 								Math.round(ms / 60000),
 								calendar.plays[i],
 							]),

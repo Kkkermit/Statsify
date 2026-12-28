@@ -7,7 +7,8 @@
  * stay separate.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../history/dataset";
-import { autoBucket, bucketOfDay, dayStart, localDay, nextBucket, STREAM_MS, type Bucket, type Range } from "./history";
+import { autoBucket, bucketOfDay, dayStart, localDay, nextBucket, type Bucket } from "./calendar";
+import { STREAM_MS, type Range } from "./history";
 
 export type EntityKind = "track" | "artist" | "album";
 

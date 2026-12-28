@@ -1,4 +1,4 @@
-import type { Bucket } from "../../analytics/history";
+import type { Bucket } from "../../analytics/calendar";
 import { formatDate } from "../../lib/format";
 
 const monthYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit" });
