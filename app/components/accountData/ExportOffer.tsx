@@ -32,7 +32,7 @@ function PartRow({
 						onChange={(e) => tickParts([id], e.target.checked)}
 						aria-labelledby={`${rowId}-name`}
 						aria-describedby={`${rowId}-holds ${rowId}-adds`}
-						className="peer size-5 cursor-pointer appearance-none rounded-md border-2 border-subtle checked:border-accent checked:bg-accent"
+						className="peer size-5 cursor-pointer appearance-none rounded-md border-2 border-subtle forced-color-adjust-none checked:border-accent checked:bg-accent"
 					/>
 					<Check
 						aria-hidden
