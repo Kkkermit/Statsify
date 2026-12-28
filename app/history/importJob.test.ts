@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FoundData } from "../accountData/types";
 import { useToasts } from "../lib/notify";
 import { DatasetBuilder, type Dataset } from "./dataset";
 import { startImport, useImportJob } from "./importJob";
@@ -49,6 +50,10 @@ class FakeWorker {
 			results: [{ ...emptyResult("a.json"), kind: "extended", added: plays }],
 			found: null,
 		});
+	}
+	/** As the worker answers when an export had no plays in it. */
+	finishWithoutPlays(found: FoundData): void {
+		this.tell({ type: "done", dataset: null, results: [], found });
 	}
 }
 
@@ -117,5 +122,32 @@ describe("an import", () => {
 		}
 		expect(toasts()).toEqual(["Import cancelled"]);
 		expect(await storage.loadDataset("me")).toBeNull();
+	});
+});
+
+describe("an export without plays", () => {
+	const found: FoundData = { parts: { interests: { interests: ["Coffee"] } }, leftAlone: ["payments"], unread: [] };
+
+	it("hands over what it held and leaves the history as it was, saving nothing", async () => {
+		const first = startImport(FILES, "me");
+		(await reading(1)).finish(3);
+		await first;
+		const before = useHistory.getState().dataset;
+		const save = vi.spyOn(storage, "saveDataset");
+		const second = startImport(FILES, "me");
+		(await reading(2)).finishWithoutPlays(found);
+		await second;
+		expect(save).not.toHaveBeenCalled();
+		expect(useHistory.getState().dataset).toBe(before);
+		expect(useImportJob.getState()).toMatchObject({ phase: "idle", found, error: null });
+	});
+
+	it("makes no empty history for an account that has none", async () => {
+		const importing = startImport(FILES, "someone new");
+		(await reading(1)).finishWithoutPlays(found);
+		await importing;
+		expect(useHistory.getState()).toMatchObject({ owner: "someone new", dataset: null });
+		expect(await storage.loadDataset("someone new")).toBeNull();
+		expect(useImportJob.getState().found).toEqual(found);
 	});
 });
