@@ -233,7 +233,8 @@ export default function Import() {
 									</button>
 								</p>
 							) : null}
-							<div className="mt-4 overflow-x-auto">
+							{/* It scrolls sideways where it doesn't fit, so the arrow keys need to reach it. */}
+							<div role="group" aria-label="Files" tabIndex={0} className="mt-4 overflow-x-auto rounded-lg">
 								<table className="w-full text-left text-sm">
 									<caption className="sr-only">What was imported from each file</caption>
 									<thead className="text-muted">
