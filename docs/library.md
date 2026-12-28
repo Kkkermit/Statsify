@@ -59,7 +59,8 @@ Spotify doesn't let other apps see the folders you make in the Spotify app, so S
 
 - **Folders:** **Library → Playlists → New folder**. Add playlists from a playlist's **⋯** menu →
   **Add to folder…**, or **Add to folder** on its page. Open a folder to see just its playlists, and
-  rename, delete (its playlists stay) or pin it.
+  rename, delete (its playlists stay) or pin it. A playlist marked **Not in your library** is one you
+  don't follow, or that's gone from Spotify: take it out with its **⋯** menu.
 - **Pins:** up to four playlists or folders in the sidebar, under **Pinned**: **⋯ → Pin to sidebar**
   on a playlist, **Pin** on its page, or **Pin to sidebar** in a folder. A pinned folder opens in the
   sidebar (the arrow) to show its playlists. Hover a pin and open its **⋯** menu to unpin it.
