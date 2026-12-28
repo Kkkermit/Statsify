@@ -2,6 +2,7 @@
  * What Statsify knows beyond Spotify's answers for the queue, which lag a moment behind, don't mark
  * the songs queued by hand, and can go round a short list again.
  */
+import { sleep } from "../lib/sleep";
 import { getQueue } from "../spotify/endpoints";
 import { queryClient, queueKey } from "../spotify/queries";
 import type { Queue, Track } from "../spotify/types";
@@ -75,8 +76,6 @@ export function songAdded(uri: string, nth: number): void {
 /** Whether an answer predates the song added a moment ago. */
 const lacksAdded = ({ upcoming }: Queue) =>
 	added !== null && Date.now() - added.at < ADDED_WITHIN_MS && upcoming.filter((t) => t.uri === added?.uri).length < added.times;
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Asks for the queue on show until it has the song added last, or `ended` says to stop. */
 export async function untilAdded(ended: () => boolean): Promise<void> {

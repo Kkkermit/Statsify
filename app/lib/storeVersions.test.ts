@@ -1,8 +1,7 @@
 /**
- * Switching versions in the browser build (and what every build reads at start-up): the current
- * code started on what each release kept in localStorage (`olderVersions.testdata.ts`) resets nothing,
- * and a persisted store keeps its data whatever version wrote it, older or newer. That holds for
- * 1.4.0's own keys too, after an older release ran beside them: it leaves them as they are.
+ * Switching versions: the current code started on what each release kept in localStorage
+ * (`olderVersions.testdata.ts`) resets nothing, and a persisted store keeps its data whatever
+ * version wrote it. An older release run beside 1.4.0's own keys leaves them as they are.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,7 +29,7 @@ type StoreLike = {
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 
-/** Start the current code afresh (every module loaded again) on what localStorage holds now. */
+/** Start the current code afresh on what localStorage holds now. */
 async function startApp() {
 	vi.resetModules();
 	const [auth, settings, storage, webStorage] = await Promise.all([
@@ -39,7 +38,7 @@ async function startApp() {
 		import("./storage"),
 		import("./webStorage"),
 	]);
-	// The other persisted stores, which register themselves as they load.
+	// The other persisted stores register themselves as they load.
 	const [, , , , , layout, colors, pageOptions, seen] = await Promise.all([
 		import("../library/shelf"),
 		import("../lyrics/offsets"),
@@ -48,7 +47,6 @@ async function startApp() {
 		import("../components/history/Rankings"),
 		import("../settings/layout"),
 		import("../settings/colors"),
-		// What reads the layout's other parts (checked as they're read), and New releases' last look.
 		import("../settings/pageOptions"),
 		import("../releases/seen"),
 	]);
@@ -73,7 +71,7 @@ async function startApp() {
 	};
 }
 
-/** The layout as the app reads it: every part checked, as the pages that show it check it. */
+/** The layout with every part checked, as the pages that show it do. */
 const readLayout = (app: Awaited<ReturnType<typeof startApp>>) =>
 	app.pageOptions.sanitizeLayout(app.layout.useLayout.getState());
 
@@ -99,8 +97,8 @@ describe("the persisted stores", () => {
 		const found = Object.fromEntries(
 			app.stores.map((s) => [s.persist.getOptions().name, s.persist.getOptions().version ?? 0]),
 		);
-		// v1.0.0 to v1.2.2 drop a store saved under another version (only settings has a migrate
-		// there), so changing one of these numbers resets that store for anyone who goes back.
+		// v1.0.0 to v1.2.2 drop a store saved under another version, so changing one of these numbers
+		// resets it for anyone who goes back.
 		expect(found).toEqual(STORE_VERSIONS);
 		for (const s of app.stores)
 			expect(typeof s.persist.getOptions().migrate, s.persist.getOptions().name).toBe("function");
@@ -128,7 +126,6 @@ describe("the persisted stores", () => {
 			check: (s) => expect({ songs: s.songs, last: s.last }).toEqual(releaseResume(NOW)),
 		},
 		"ss.streams-rankings": { stored: RANKINGS, check: (s) => expect({ kind: s.kind, sort: s.sort }).toEqual(RANKINGS) },
-		// Every part of the layout, as stored: the parts other than the Overview are checked where they're read.
 		"ss.layout": { stored: LAYOUT, check: (s) => expect(JSON.parse(JSON.stringify(s))).toEqual(LAYOUT) },
 		"ss.colors": { stored: COLORS, check: (s) => expect(s).toMatchObject(COLORS) },
 	};
@@ -168,7 +165,7 @@ describe("starting the current version on what each release kept", () => {
 			expect(auth.status).toBe("signed-in");
 			const tokens = releaseTokens(release, NOW);
 			expect(auth.tokens).toEqual({ ...tokens, ...(release === "v1.0.0" ? {} : { clientId: tokens.clientId }) });
-			// The saved ID is the one to sign in with; a sign-in that recorded its own refreshes with that.
+			// Signing in uses the saved ID; the current sign-in refreshes with the one it recorded.
 			expect(app.auth.clientId()).toBe(CLIENT_ID);
 			expect(app.settings.useSettings.getState()).toMatchObject(SETTINGS);
 			for (const [name, check] of [
@@ -190,14 +187,13 @@ describe("starting the current version on what each release kept", () => {
 				check(app.state(name));
 			}
 			expect(app.storage.readJSON("ss.sidebar-open-folders", [])).toEqual(["f1"]);
-			// Nothing was written back: the release that comes next (or the one before) reads it as it was.
+			// Nothing was written back: another release reads it as it was.
 			expect(snapshot()).toEqual(before);
 		});
 	}
 
 	for (const release of RELEASES) {
 		it(`${release} run after this version: this version's layout, colours and New releases' last look are as it left them`, async () => {
-			// The older release ran beside 1.4.0's keys: it neither reads nor writes them.
 			seed({ ...releaseStorage(release, NOW), ...newStorage(NOW) });
 			const before = snapshot();
 			const app = await startApp();
@@ -233,7 +229,7 @@ describe("starting the current version on what each release kept", () => {
 		seed({ "ss.auth": JSON.stringify({ ...releaseTokens("v1.2.2", NOW), account: "me" }) });
 		let app = await startApp();
 		expect(app.auth.useAuth.getState().tokens?.account).toBe("me");
-		// v1.1.0 to v1.2.2 refresh with the fields they know: the account goes, the sign-in stays.
+		// v1.1.0 to v1.2.2 refresh with the fields they know.
 		const { account: _account, ...older } = JSON.parse(localStorage.getItem("ss.auth") ?? "{}") as Record<
 			string,
 			unknown
@@ -278,7 +274,6 @@ describe("names from storage", () => {
 			expect(Object.keys(table)).toEqual(["ok"]);
 		}
 		expect(shelf.ok.labels.ok).toEqual({ name: "Kept", image: undefined });
-		// Nothing a "__proto__" holds is read as the layout's or the colours'.
 		const layout = readLayout(app);
 		expect(layout.start).toEqual({ kind: "page", path: "/" });
 		expect(layout.overview.map((w) => [w.type, app.layout.record(w.options)?.rows])).toEqual([["recent", undefined]]);
@@ -300,7 +295,6 @@ describe("storage that refuses writes or is turned off", () => {
 		expect(localStorage.getItem("ss.auth")).toBeNull();
 		expect(app.storage.readJSON("ss.auth", null)).toEqual({ refreshToken: "new" });
 		expect(app.webStorage.localBehind()).toBe(true);
-		// Written once there is room again: localStorage holds it, and nothing is held back.
 		vi.mocked(Storage.prototype.setItem).mockRestore();
 		app.storage.writeJSON("ss.auth", { refreshToken: "newer" });
 		expect(localStorage.getItem("ss.auth")).toBe('{"refreshToken":"newer"}');
@@ -338,9 +332,9 @@ describe("storage that refuses writes or is turned off", () => {
 			expect(app.settings.useSettings.getState()).toMatchObject({ theme: "oled", clientId: CLIENT_ID });
 			app.auth.enterDemo();
 			expect(app.storage.readJSON("ss.demo", false)).toBe(true);
-			expect(app.webStorage.localKeys()).toEqual(expect.arrayContaining(["ss.demo", "ss.settings"]));
+			expect(app.webStorage.getLocal("ss.settings")).not.toBeNull();
 			app.auth.signOut();
-			expect(app.webStorage.localKeys()).not.toContain("ss.demo");
+			expect(app.webStorage.getLocal("ss.demo")).toBeNull();
 			expect(app.storage.readJSON("ss.demo", false)).toBe(false);
 		} finally {
 			if (original) Object.defineProperty(window, "localStorage", original);

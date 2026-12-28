@@ -1,15 +1,11 @@
 /**
- * Developer log: everything the app does, for troubleshooting (right-click → Developer log).
- *
- * Captures errors, console output, network requests, desktop commands (Tauri IPC), navigation
- * and app events. Kept in memory only (cleared on reload), capped in size, and never sent
- * anywhere; Export saves it to a file the user chooses to share.
- *
- * Because exports get shared, secrets never enter the log: access/refresh tokens, authorisation
- * codes, OAuth state, PKCE verifiers and Authorization headers are masked in messages, URLs,
- * bodies and data alike, whether they arrive as fields or inside free text.
+ * The developer log: errors, console output, network requests, desktop commands, navigation and
+ * app events, for troubleshooting (right-click → Developer log). It lives in memory only, is
+ * capped in size and never sent anywhere; Export saves it to a file the user chooses to share.
  */
 import { create } from "zustand";
+import { readCapped } from "./readCapped";
+import { compactData, jsonLength, redactHead, redactUrl } from "./redact";
 
 export type LogKind = "error" | "warn" | "info" | "debug" | "api" | "ipc" | "event" | "nav";
 
@@ -33,30 +29,7 @@ export interface LogEntry {
 const MAX_ENTRIES = 1500;
 /** Rough cap on the log's size in memory (serialized characters). */
 const MAX_CHARS = 6_000_000;
-const MAX_DATA_CHARS = 8_000;
 const MAX_MESSAGE_CHARS = 2_000;
-/** Text past this point is never shown, so it isn't scanned for secrets either. */
-const MAX_SCAN_CHARS = 100_000;
-const MASK = "•••";
-
-interface Limits {
-	string: number;
-	items: number;
-	depth: number;
-}
-/** Tried in order until the data fits: big responses keep their shape, just with less in them. */
-const LEVELS: Limits[] = [
-	{ string: 600, items: 25, depth: 6 },
-	{ string: 200, items: 8, depth: 5 },
-	{ string: 80, items: 3, depth: 4 },
-];
-
-/**
- * Names of fields and parameters that hold secrets, snake_case or camelCase. `expectedState` is
- * the OAuth state handed to the desktop sign-in listener.
- */
-const SECRET_KEY =
-	/^(?:(?:access|refresh|id)_?token|token|code|(?:code_?)?verifier|client_?secret|authorization|password|(?:expected_?)?state|cookie|set-cookie)$/i;
 
 let nextId = 1;
 let entries: LogEntry[] = [];
@@ -70,7 +43,7 @@ function notify() {
 	version++;
 	if (notifyQueued) return;
 	notifyQueued = true;
-	// Batched: a burst of requests re-renders the open log once per frame, not per entry.
+	// Batched: a burst of requests re-renders the open log once per frame, not once per entry.
 	const run = () => {
 		notifyQueued = false;
 		listeners.forEach((l) => l());
@@ -79,115 +52,7 @@ function notify() {
 	else setTimeout(run, 16);
 }
 
-/**
- * Mask secrets inside free text: bearer tokens, `key=value` URL and form parameters, and
- * `"key": "value"` JSON fields. The patterns are linear, so crafted text can't stall them.
- */
-export function redactText(text: string): string {
-	return text
-		.replace(/\bBearer\s+[^\s"',;]+/gi, `Bearer ${MASK}`)
-		.replace(/(^|[?&#])([\w-]+)=[^&#\s"'<>]*/g, (match, sep: string, key: string) => (SECRET_KEY.test(key) ? `${sep}${key}=${MASK}` : match))
-		.replace(/"([\w-]+)"(\s*:\s*)"(?:[^"\\]|\\.)*"/g, (match, key: string, colon: string) => (SECRET_KEY.test(key) ? `"${key}"${colon}"${MASK}"` : match));
-}
-
-const redactHead = (text: string) => redactText(text.length > MAX_SCAN_CHARS ? text.slice(0, MAX_SCAN_CHARS) : text);
-
-/** Mask secrets in a URL (or in the whole text, if it doesn't parse) and keep it short. */
-export function redactUrl(url: string): string {
-	let out = url;
-	try {
-		const u = new URL(url, "http://local.invalid");
-		for (const key of new Set(u.searchParams.keys())) if (SECRET_KEY.test(key)) u.searchParams.set(key, MASK);
-		out = u.origin === "http://local.invalid" ? `${u.pathname}${u.search}` : u.toString();
-	} catch {
-		// Not a URL after all: it is masked as plain text below.
-	}
-	// Also covers fragments (#access_token=…) and turns the percent-encoded mask back into dots.
-	out = redactHead(out);
-	return out.length > 500 ? `${out.slice(0, 500)}…` : out;
-}
-
-/** A file path with the user's home folder, which carries their account name, shown as `~`. */
-export function withoutHome(path: string): string {
-	return path.replace(/^(?:\/home\/|\/Users\/|[a-z]:[\\/]Users[\\/])[^/\\]+/i, "~");
-}
-
-/** Null, undefined and booleans reveal nothing, and keep fields like `authorization: undefined` readable. */
-const isSecretField = (key: string, value: unknown) => SECRET_KEY.test(key) && value != null && typeof value !== "boolean";
-
-/**
- * A copy that is safe and small enough to keep: secrets masked, strings and lists shortened,
- * binary data summarised, depth limited. `ancestors` holds the objects being copied above this
- * one, so a real loop is cut while a value that merely appears twice is copied both times.
- */
-export function sanitize(value: unknown, depth = 0, ancestors = new WeakSet<object>(), limits: Limits = LEVELS[0]): unknown {
-	if (value == null || typeof value === "number" || typeof value === "boolean") return value;
-	if (typeof value === "string") {
-		const text = redactHead(value);
-		return text.length > limits.string ? `${text.slice(0, limits.string)}… (${value.length} chars)` : text;
-	}
-	if (typeof value === "bigint") return String(value);
-	if (typeof value === "function" || typeof value === "symbol") return undefined;
-	if (value instanceof Error) {
-		const stack = value.stack?.split("\n").slice(0, 12).join("\n");
-		return { name: value.name, message: redactHead(value.message), stack: stack === undefined ? undefined : redactHead(stack) };
-	}
-	if (value instanceof ArrayBuffer) return `[binary, ${value.byteLength} bytes]`;
-	if (ArrayBuffer.isView(value)) return `[${value.constructor.name}, ${value.byteLength} bytes]`;
-	if (typeof URLSearchParams !== "undefined" && value instanceof URLSearchParams) {
-		const o: Record<string, unknown> = {};
-		value.forEach((v, k) => (o[k] = SECRET_KEY.test(k) ? MASK : sanitize(v, depth + 1, ancestors, limits)));
-		return o;
-	}
-	if (typeof value !== "object") return String(value);
-	if (ancestors.has(value)) return "[circular]";
-	if (depth >= limits.depth) return Array.isArray(value) ? `[${value.length} items]` : "{…}";
-	ancestors.add(value);
-	let out: unknown;
-	if (Array.isArray(value)) {
-		const head = value.slice(0, limits.items).map((v) => sanitize(v, depth + 1, ancestors, limits));
-		out = value.length > limits.items ? [...head, `… ${value.length - limits.items} more`] : head;
-	} else {
-		const fields: Record<string, unknown> = {};
-		let n = 0;
-		for (const [k, v] of Object.entries(value)) {
-			if (n++ >= 60) {
-				fields["…"] = "more fields";
-				break;
-			}
-			fields[k] = isSecretField(k, v) ? MASK : sanitize(v, depth + 1, ancestors, limits);
-		}
-		out = fields;
-	}
-	ancestors.delete(value);
-	return out;
-}
-
-function jsonLength(v: unknown): number {
-	try {
-		return (JSON.stringify(v) ?? "").length;
-	} catch {
-		return Number.POSITIVE_INFINITY;
-	}
-}
-
-/** Sanitized data that fits MAX_DATA_CHARS: shrunk level by level, and as a last resort cut as text. */
-function compactData(data: unknown): unknown {
-	let out: unknown;
-	for (const limits of LEVELS) {
-		out = sanitize(data, 0, new WeakSet(), limits);
-		if (jsonLength(out) <= MAX_DATA_CHARS) return out;
-	}
-	let text: string;
-	try {
-		text = JSON.stringify(out) ?? "";
-	} catch {
-		text = String(out);
-	}
-	return `${text.slice(0, MAX_DATA_CHARS)}… (${text.length} chars, shortened)`;
-}
-
-/** Add an entry. Text and data are sanitized and size-capped here, so callers can pass anything. */
+/** Add an entry. Text and data are masked and shortened here, so callers can pass anything. */
 export function log(entry: Omit<LogEntry, "id" | "t">): void {
 	const message = redactHead(entry.message);
 	const e: LogEntry = {
@@ -267,48 +132,28 @@ function sourceOf(url: string): string {
 	}
 }
 
-/** Most of a response body the log copies. */
+/** The most of a response body the log copies. */
 const MAX_BODY_CHARS = 512_000;
-
-/**
- * The body as text, or null once it passes `max` characters. The log reads its own copy of every
- * response (a `clone()`), and reading a copy whole would undo the caller's own limit: LRCLIB's
- * answers are cut off at 2 MB as they arrive, but their copy would keep downloading without end.
- */
-async function readUpTo(response: Response, max: number): Promise<string | null> {
-	const reader = response.body?.getReader();
-	if (!reader) return response.text().then((text) => (text.length > max ? null : text));
-	const decoder = new TextDecoder();
-	let text = "";
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) return text + decoder.decode();
-		text += decoder.decode(value, { stream: true });
-		if (text.length > max) {
-			void reader.cancel().catch(() => undefined);
-			return null;
-		}
-	}
-}
 
 async function bodyPreview(response: Response): Promise<unknown> {
 	const type = response.headers.get("content-type") ?? "";
 	const length = Number(response.headers.get("content-length") ?? "0");
 	const skip = response.status === 204 || length > MAX_BODY_CHARS || !/json|text/.test(type);
 	if (skip) {
-		// Unread, the copy would hold on to everything the caller reads.
+		// Left unread, the copy would hold on to everything the caller reads.
 		void response.body?.cancel().catch(() => undefined);
 		if (response.status === 204 || length > MAX_BODY_CHARS) return length ? `[${length} bytes]` : undefined;
 		return type ? `[${type}]` : undefined;
 	}
-	const text = await readUpTo(response, MAX_BODY_CHARS);
+	// Capped as it arrives: reading the copy whole would undo the caller's own size limit.
+	const text = await readCapped(response, MAX_BODY_CHARS);
 	if (text === null) return `[more than ${MAX_BODY_CHARS.toLocaleString("en")} characters]`;
 	if (!text) return undefined;
 	if (/json/.test(type)) {
 		try {
 			return JSON.parse(text);
 		} catch {
-			// Not JSON after all: keep it as text.
+			// Not JSON after all: kept as text.
 		}
 	}
 	return text;
@@ -320,7 +165,7 @@ function requestBody(body: BodyInit | null | undefined): unknown {
 		try {
 			return JSON.parse(body);
 		} catch {
-			// Form-encoded (the sign-in token request): mask its secrets.
+			// Form-encoded, like the sign-in's token request: as fields, its secrets get masked.
 			if (/=/.test(body) && !/\s/.test(body)) return new URLSearchParams(body);
 			return body;
 		}
@@ -331,8 +176,8 @@ function requestBody(body: BodyInit | null | undefined): unknown {
 }
 
 /**
- * The desktop app talks to its Rust side over fetch to http://ipc.localhost/<command> (Windows)
- * or ipc://localhost/<command>. Those aren't network calls: returns the command name, or null.
+ * The command of a call to the Rust side, or null for a network request. Tauri sends them over
+ * fetch, to http://ipc.localhost/<command> on Windows and ipc://localhost/<command> elsewhere.
  */
 export function tauriIpcCommand(url: string): string | null {
 	try {
@@ -345,14 +190,11 @@ export function tauriIpcCommand(url: string): string | null {
 }
 
 /**
- * Desktop calls. The app's own commands are logged by platform.ts's invoke(), with their
- * arguments, so here they're passed straight through (once in the log, not twice). Calls the
- * Tauri library makes itself (window, webview and event plugins) are logged here, on the
- * Desktop tab, with the error message when the app refused them.
+ * Logs the calls the Tauri library makes itself (window, webview and event plugins). The app's own
+ * commands pass straight through: `invoke` in platform.ts logs them, with their arguments.
  */
 async function logIpcFetch(cmd: string, send: () => Promise<Response>, started: number): Promise<Response> {
 	if (!cmd.startsWith("plugin:")) return send();
-	// Listening for events is bookkeeping, not something that happens.
 	const quiet = cmd === "plugin:event|listen" || cmd === "plugin:event|unlisten";
 	try {
 		const response = await send();
@@ -372,14 +214,8 @@ async function logIpcFetch(cmd: string, send: () => Promise<Response>, started: 
 	}
 }
 
-let installed = false;
-
-/** Start capturing (once, at startup). */
-export function installDevlog(): void {
-	if (installed || typeof window === "undefined") return;
-	installed = true;
-
-	// Console output still prints; a copy is kept here.
+/** Console output still prints; a copy goes in the log. */
+function captureConsole(): void {
 	const levels = [
 		["error", "error"],
 		["warn", "warn"],
@@ -395,11 +231,13 @@ export function installDevlog(): void {
 				const { message, data } = describeArgs(args);
 				log({ kind, source: "console", message, data });
 			} catch {
-				/* never let logging break the app */
+				/* logging must never break the app */
 			}
 		};
 	}
+}
 
+function captureErrors(): void {
 	window.addEventListener("error", (e) => {
 		log({ kind: "error", source: "uncaught", message: e.message || "Uncaught error", data: { file: e.filename, line: e.lineno, column: e.colno, error: e.error } });
 	});
@@ -407,10 +245,10 @@ export function installDevlog(): void {
 		const reason = e.reason;
 		log({ kind: "error", source: "promise", message: `Unhandled rejection: ${reason instanceof Error ? reason.message : String(reason)}`, data: reason });
 	});
-	window.addEventListener("online", () => devlog.event("network", "Back online"));
-	window.addEventListener("offline", () => devlog.warn("network", "Went offline"));
+}
 
-	// Network: every fetch, each attempt (so retries and rate limits show), with timing.
+/** Every fetch attempt, so retries and rate limits show. */
+function captureFetch(): void {
 	const originalFetch = window.fetch.bind(window);
 	window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 		const started = performance.now();
@@ -464,6 +302,19 @@ export function installDevlog(): void {
 	};
 }
 
+let installed = false;
+
+/** Start capturing (once, at start-up). */
+export function installDevlog(): void {
+	if (installed || typeof window === "undefined") return;
+	installed = true;
+	captureConsole();
+	captureErrors();
+	captureFetch();
+	window.addEventListener("online", () => devlog.event("network", "Back online"));
+	window.addEventListener("offline", () => devlog.warn("network", "Went offline"));
+}
+
 export type DevlogTab = "all" | "errors" | "network" | "desktop" | "events" | "console" | "system";
 
 interface DevlogUI {
@@ -474,7 +325,6 @@ interface DevlogUI {
 	setTab: (tab: DevlogTab) => void;
 }
 
-/** Whether the Developer log is showing, and on which tab. */
 export const useDevlogUI = create<DevlogUI>()((set) => ({
 	open: false,
 	tab: "all",

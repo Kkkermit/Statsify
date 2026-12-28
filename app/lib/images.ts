@@ -1,9 +1,6 @@
 import type { SpotifyImage } from "../spotify/types";
 
-/**
- * Spotify returns 640/300/64px variants. Pick the smallest one that is still sharp at the
- * rendered size on this screen, so a 48px row thumbnail never downloads a 640px cover.
- */
+/** The smallest variant (Spotify gives 640, 300 and 64 px) still sharp at this size on this screen. */
 export function pickImage(images: SpotifyImage[] | undefined | null, displayPx: number): string | undefined {
 	if (!images || images.length === 0) return undefined;
 	const dpr = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio || 1, 3);

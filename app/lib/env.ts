@@ -1,6 +1,6 @@
 /**
- * Runtime configuration. Nothing here is secret: Spotify's PKCE flow has no client secret,
- * and the Client ID is supplied by each user (in-app setup or a local, git-ignored .env).
+ * Runtime configuration. Nothing here is secret: PKCE has no client secret, and each user brings
+ * their own Client ID.
  */
 
 export const DESKTOP_SIGN_IN_PORT = 43821;
@@ -14,28 +14,23 @@ export const REPO_URL = "https://github.com/Kkkermit/Statsify";
 export const IS_DESKTOP: boolean =
 	typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || Boolean(import.meta.env.TAURI_ENV_PLATFORM));
 
-export type DesktopOs = "windows" | "macos" | "linux";
+type DesktopOs = "windows" | "macos" | "linux";
 
 /**
- * The system a desktop build runs on, from the platform the Tauri CLI built it for
- * (`TAURI_ENV_PLATFORM`: "windows", "darwin", "linux"). Only the end-to-end tests' fake desktop
- * runs without one: there the user agent it gives says which (a Mac's, or Linux's WebKitGTK), and
- * anything else is Windows.
+ * The system a desktop build runs on, by the platform the Tauri CLI built it for ("darwin" is
+ * macOS). Only the end-to-end tests' fake desktop has none: its user agent then tells a Mac or
+ * Linux (WebKitGTK), and anything else is Windows.
  */
 export function desktopOs(platform: string | undefined, userAgent: string): DesktopOs {
 	if (platform === "darwin") return "macos";
 	if (platform === "windows") return "windows";
 	if (platform) return "linux";
-	// "Macintosh", not "Mac OS X": iPhones and iPads say "like Mac OS X" too. Android says Linux too.
+	// "Macintosh", as iPhones and iPads say "like Mac OS X" too.
 	if (/Macintosh/.test(userAgent)) return "macos";
 	return /\bLinux\b/.test(userAgent) && !/Android/.test(userAgent) ? "linux" : "windows";
 }
 
-/**
- * The macOS desktop app, which keeps the system's own window frame (traffic lights, rounded
- * corners, native full screen) where Windows and Linux draw their own. Decided once at start-up,
- * like IS_DESKTOP.
- */
+/** The macOS app, which keeps the system's window frame where Windows and Linux draw their own. */
 export const IS_MAC: boolean =
 	IS_DESKTOP && desktopOs(import.meta.env.TAURI_ENV_PLATFORM, typeof navigator === "undefined" ? "" : navigator.userAgent) === "macos";
 
@@ -49,33 +44,29 @@ export function isValidClientId(id: string): boolean {
 }
 
 /**
- * What was typed or pasted, or the Client ID in it when there's exactly one: people copy the
- * address of their app's dashboard page, or the ID with its quotes or label. Two such codes are
- * left alone, for one may be the client secret.
+ * The Client ID in what was typed or pasted (a dashboard address, the ID in quotes or with its
+ * label), else the text itself. Two such codes are left alone: one may be the client secret.
  */
 export function clientIdIn(text: string): string {
 	const ids = text.split(/[^a-z0-9]+/i).filter(isValidClientId);
 	return ids.length === 1 ? ids[0] : text;
 }
 
-/**
- * A Client ID shortened to its first and last four characters ("1a2b…9f0e"): enough to tell
- * which one is in use, or that a paste went wrong, without filling the screen.
- */
+/** "1a2b…9f0e": enough to tell which Client ID is in use, or that a paste went wrong. */
 export function maskClientId(id: string): string {
 	const trimmed = id.trim();
 	return trimmed.length > 12 ? `${trimmed.slice(0, 4)}…${trimmed.slice(-4)}` : trimmed;
 }
 
-/** Redirect URI for the browser build. Overridable for hosted deployments. */
+/** Redirect URI for the browser build, overridable for hosted deployments. */
 export function webRedirectUri(): string {
 	const override = import.meta.env.VITE_SPOTIFY_REDIRECT_URI;
 	if (override) return override;
 	return `${window.location.origin}/callback`;
 }
 
-/** Spotify rejects `localhost` redirect URIs; the loopback IP literal works. */
+/** Spotify refuses `localhost` redirect URIs. */
 export function isLocalhostOrigin(): boolean {
-	// The desktop app's own origin is tauri://localhost; it signs in via the loopback IP instead.
+	// The desktop app's own origin is tauri://localhost, but it signs in through the loopback IP.
 	return !IS_DESKTOP && typeof window !== "undefined" && window.location.hostname === "localhost";
 }

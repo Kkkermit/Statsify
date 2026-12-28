@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Env from "./env";
 import type * as Platform from "./platform";
 
-// The desktop code path, with the Rust side (src-tauri/src/app_state.rs) replaced by a file in
-// memory that behaves like it: every write that changes something counts up the generation.
+// The desktop code path. The Rust side (src-tauri/src/app_state.rs) is a file in memory that
+// behaves like it: every write that changes something counts up the generation.
 let file: { generation: number; entries: Record<string, string | null> } = { generation: 0, entries: {} };
 let failSaves = false;
 let loadAnswer: () => Promise<unknown> = () => Promise.resolve(structuredClone(file));
@@ -41,7 +41,6 @@ const { resetWebStorageForTests } = await import("./webStorage");
 
 const settled = () => vi.advanceTimersByTimeAsync(0);
 const marker = () => localStorage.getItem(MARKER_KEY);
-/** Start-up with the file as it is, and nothing changed since. */
 const start = async () => {
 	const restored = await restoreKeptState();
 	await settled();
@@ -82,7 +81,7 @@ describe("which keys are kept", () => {
 		]) {
 			expect(isKept(key), key).toBe(true);
 		}
-		// Nor anything the shell would refuse, which would fail every save after it.
+		// Nor anything the shell would refuse, which would fail the whole save.
 		for (const key of [
 			"ss.art",
 			"ss.accentVars",
@@ -190,7 +189,7 @@ describe("saving", () => {
 		writeJSON("ss.auth", { refreshToken: "r2" });
 		await settled();
 		expect(file.entries["ss.auth"]).toBe('{"refreshToken":"r2"}');
-		// The same after a failed save: the retry comes 5 s later, not hours.
+		// A failed save goes out again after 5 s, not at the next scheduled one.
 		failSaves = true;
 		writeJSON("ss.auth", { refreshToken: "r3" });
 		await settled();
@@ -278,8 +277,8 @@ describe("restoring on start-up", () => {
 	});
 
 	it("takes what an older version changed without the file, after switching back and forth", async () => {
-		// This version saved everything (generation 3), then an older Statsify ran: it refreshed the
-		// sign-in (Spotify refuses the old token now), changed the theme and left the demo.
+		// This version saved everything (generation 3). An older Statsify then refreshed the sign-in,
+		// changed the theme and left the demo.
 		file = {
 			generation: 3,
 			entries: { "ss.auth": '{"refreshToken":"r1"}', "ss.settings": '{"state":{"theme":"oled"}}', "ss.demo": "true" },
@@ -319,12 +318,11 @@ describe("restoring on start-up", () => {
 			if (key === "ss.settings") throw new DOMException("full", "QuotaExceededError");
 			setItem.call(this, key, value);
 		});
-		// Refused by localStorage, it is still what the app reads this session (webStorage.ts).
+		// Refused by localStorage, it is still what the app reads this session.
 		expect((await start()).sort()).toEqual(["ss.demo", "ss.settings"]);
 		spy.mockRestore();
 		expect(marker()).toBeNull();
 		resetWebStorageForTests();
-		// The next start finds the file still ahead, and puts the setting back then.
 		resetKeptForTests();
 		expect(await start()).toEqual(["ss.settings"]);
 		expect(file.entries["ss.settings"]).toBe('{"state":{"clientId":"abc"}}');
@@ -386,7 +384,7 @@ describe("a file that is slow or can't be read", () => {
 		const restored = restoreKeptState(3_000);
 		await vi.advanceTimersByTimeAsync(3_000);
 		expect(await restored).toEqual([]);
-		// The emptied WebView's defaults get written by the app meanwhile: not saved over the file.
+		// The app writes the emptied WebView's defaults meanwhile: not saved over the file.
 		writeJSON("ss.lyrics-offsets", { state: { offsets: {} }, version: 1 });
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(saves).toEqual([]);
@@ -395,14 +393,14 @@ describe("a file that is slow or can't be read", () => {
 		await settled();
 		expect(late).toHaveBeenCalledWith(expect.arrayContaining(["ss.settings", "ss.auth"]));
 		expect(localStorage.getItem("ss.auth")).toBe('{"refreshToken":"r2"}');
-		// What changed meanwhile is the newest of all: saved, not replaced.
+		// The change made meanwhile is the newest of all.
 		expect(saves).toEqual([{ "ss.lyrics-offsets": '{"state":{"offsets":{}},"version":1}' }]);
 		expect(file.entries["ss.settings"]).toBe('{"state":{"theme":"oled","clientId":"abc"}}');
 	});
 
 	it("when the file turns out to be ahead, it wins over what the app did meanwhile on stale storage", async () => {
-		// The WebView missed the latest sign-in; the app, running on it, was refused a refresh for
-		// the spent token and signed out, and settings got saved over the emptied screen.
+		// The app ran on a spent token, was refused a refresh and signed out, and settings were saved
+		// over the emptied screen.
 		localStorage.setItem("ss.auth", '{"refreshToken":"r1"}');
 		localStorage.setItem(MARKER_KEY, "4");
 		file = {
@@ -425,7 +423,6 @@ describe("a file that is slow or can't be read", () => {
 		expect(localStorage.getItem("ss.auth")).toBe('{"refreshToken":"r2"}');
 		expect(file.entries["ss.auth"]).toBe('{"refreshToken":"r2"}');
 		expect(file.entries["ss.settings"]).toBe('{"state":{"theme":"oled","clientId":"abc"}}');
-		// A key the file didn't have is the app's to keep.
 		expect(file.entries["ss.playlist-sort"]).toBe('{"state":{}}');
 	});
 

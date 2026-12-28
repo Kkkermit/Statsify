@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Env from "./env";
 import type * as Platform from "./platform";
 
-// The saved copy under faults (the shell's state_load / state_save slow, silent or ahead of the
-// WebView), with the Rust side (src-tauri/src/app_state.rs) replaced by a file in memory that
-// behaves like it: every write that changes something counts up the generation.
+// The saved copy when the shell is slow, silent or ahead of the WebView. The Rust side
+// (src-tauri/src/app_state.rs) is a file in memory that behaves like it: every write that changes
+// something counts up the generation.
 let file: { generation: number; entries: Record<string, string | null> } = { generation: 0, entries: {} };
 let loadAnswer: () => Promise<unknown> = () => Promise.resolve(structuredClone(file));
 let loads = 0;
@@ -34,10 +34,7 @@ const { useSettings } = await import("../settings/store");
 const settled = () => vi.advanceTimersByTimeAsync(0);
 const never = () => new Promise<never>(() => undefined);
 
-/**
- * Start-up with a file that answers only when told to: the app shows after 3 s without it, and
- * `answer()` hands it over.
- */
+/** Start-up on a file that answers only at `answer()`: the app shows after 3 s without it. */
 async function startWithSlowFile() {
 	let answer: (value: unknown) => void = () => undefined;
 	loadAnswer = () => new Promise((resolve) => (answer = resolve));
@@ -98,7 +95,7 @@ describe("a read the shell never answers", () => {
 
 describe("changes made while a file that is ahead of the WebView was slow to answer", () => {
 	it("a sign-out on what the file holds stands, though the WebView was behind it elsewhere", async () => {
-		// The WebView lost the latest theme, not the sign-in; the user signs out while waiting.
+		// The WebView lost the latest theme, not the sign-in; the user signs out meanwhile.
 		localStorage.setItem("ss.auth", '{"refreshToken":"r1"}');
 		localStorage.setItem("ss.settings", '{"state":{"theme":"midnight"},"version":2}');
 		localStorage.setItem(MARKER_KEY, "4");
@@ -139,7 +136,6 @@ describe("changes made while a file that is ahead of the WebView was slow to ans
 		expect(slow.late).toHaveBeenCalledWith(["ss.settings"]);
 		const expected = { ...kept, theme: "forest" };
 		expect(JSON.parse(localStorage.getItem("ss.settings") ?? "{}")).toEqual({ state: expected, version });
-		// Taking the restored session as a new one puts the restored values back: this one too.
 		putBackRestored();
 		await vi.advanceTimersByTimeAsync(1_000);
 		expect(JSON.parse(file.entries["ss.settings"] ?? "{}")).toEqual({ state: expected, version });
@@ -164,7 +160,7 @@ describe("changes made while a file that is ahead of the WebView was slow to ans
 	});
 
 	it("a change made on a value the WebView had lost still loses to the file", async () => {
-		// Running on a spent refresh token, the app was refused a refresh and signed out.
+		// Running on a spent refresh token, the app is refused a refresh and signs out.
 		localStorage.setItem("ss.auth", '{"refreshToken":"r1"}');
 		localStorage.setItem(MARKER_KEY, "4");
 		file = { generation: 5, entries: { "ss.auth": '{"refreshToken":"r2"}' } };

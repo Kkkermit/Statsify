@@ -4,6 +4,7 @@
  */
 import { devlog } from "../lib/devlog";
 import { IS_DESKTOP, launchSpotifyHidden } from "../lib/platform";
+import { sleep } from "../lib/sleep";
 import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
 import * as api from "../spotify/endpoints";
@@ -31,8 +32,6 @@ export function canAutostart(): boolean {
 export function isComputer(d: Device | undefined | null): d is UsableDevice {
 	return Boolean(d && d.id && !d.isRestricted && d.type.toLowerCase() === "computer");
 }
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** `promise`, or `fallback` if it hasn't settled after `ms`. */
 function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
