@@ -9,6 +9,7 @@
  * - `reset()` (session change) bumps an epoch and stops a running import.
  */
 import { create } from "zustand";
+import type { FoundData } from "../accountData/types";
 import { errorMessage, isChunkError } from "../lib/errors";
 import { emptyDataset, isValidDataset, type Dataset } from "./dataset";
 import { deleteDataset, HistoryChangedError, loadDataset, onHistoryChangedElsewhere, saveDataset } from "./storage";
@@ -190,7 +191,13 @@ export interface ImportProgress {
 	plays: number;
 }
 
-function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress) => void, signal: AbortSignal): Promise<{ dataset: Dataset; results: FileResult[] }> {
+interface WorkerAnswer {
+	dataset: Dataset | null;
+	results: FileResult[];
+	found: FoundData | null;
+}
+
+function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress) => void, signal: AbortSignal): Promise<WorkerAnswer> {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker(new URL("./import.worker.ts", import.meta.url), { type: "module" });
 		const finish = () => {
@@ -210,7 +217,7 @@ function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress)
 				reject(new Error(msg.message));
 			} else {
 				finish();
-				resolve({ dataset: msg.dataset, results: msg.results });
+				resolve({ dataset: msg.dataset, results: msg.results, found: msg.found });
 			}
 		};
 		worker.onerror = (event) => {
@@ -237,8 +244,9 @@ export async function importFiles(
 	owner: string,
 	onProgress: (p: ImportProgress) => void,
 	onSaving?: () => void,
-): Promise<{ dataset: Dataset; results: FileResult[] }> {
+): Promise<{ dataset: Dataset; results: FileResult[]; found: FoundData | null }> {
 	let results: FileResult[] = [];
+	let found: FoundData | null = null;
 	const job = new AbortController();
 	activeImport = job;
 	const saved = mutate(owner, async (base) => {
@@ -247,6 +255,7 @@ export async function importFiles(
 		activeImport = job;
 		const out = await runWorker(files, base, onProgress, job.signal);
 		results = out.results;
+		found = out.found;
 		if (activeImport === job) activeImport = null;
 		onSaving?.();
 		return out.dataset;
@@ -254,7 +263,7 @@ export async function importFiles(
 	// Stopped while it still waits its turn (the history opening, a sync being saved): say so now, not then.
 	const stopped = new Promise<never>((_, reject) => job.signal.addEventListener("abort", () => reject(job.signal.reason as Error)));
 	const dataset = await Promise.race([saved, stopped]);
-	return { dataset: dataset ?? emptyDataset(owner), results };
+	return { dataset: dataset ?? useHistory.getState().dataset ?? emptyDataset(owner), results, found };
 }
 
 /** Stop a running import (the dataset is left unchanged). */

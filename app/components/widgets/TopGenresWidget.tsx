@@ -18,7 +18,7 @@ export function TopGenresWidget({ widget, options }: WidgetProps) {
 			id={widget.id}
 			title="Top genres"
 			description={`From your top artists over ${PERIOD[range].span}`}
-			action={{ to: "/top/genres", label: "See all" }}
+			action={{ to: `/top/genres?range=${range}`, label: "See all" }}
 		>
 			<div className="card p-5">
 				{artists.isPending ? (

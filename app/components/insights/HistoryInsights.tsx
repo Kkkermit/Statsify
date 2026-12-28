@@ -1,10 +1,12 @@
 import { CalendarDays } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo } from "react";
 import type { EntityRef } from "../../analytics/entities";
 import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
 import { CustomisableSections, type SectionDef } from "../customise/CustomisableSections";
+import { useAddressState } from "../../lib/addressState";
+import { useBackState } from "../../lib/backState";
 import { useDailyNow } from "../../lib/hooks";
 import { openEntity } from "../history/sheetStore";
 import { Segmented } from "../ui/Controls";
@@ -40,8 +42,8 @@ function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; valu
 export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: (any: boolean) => void }) {
 	const now = useDailyNow();
 	const presets = useMemo(() => H.rangePresets(ds, now), [ds, now]);
-	const [presetId, setPresetId] = useState("all");
-	const [rankBy, setRankBy] = useState<H.RankBy>("ms");
+	const [presetId, setPresetId] = useAddressState<string>("period", "all", (v) => presets.some((p) => p.id === v));
+	const [rankBy, setRankBy] = useBackState<H.RankBy>("rank-by", "ms");
 	// Controls update instantly; the heavy figures follow in a deferred render.
 	const deferredPresetId = useDeferredValue(presetId);
 	const deferredRankBy = useDeferredValue(rankBy);

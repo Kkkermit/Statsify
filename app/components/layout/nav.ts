@@ -7,7 +7,6 @@ export interface NavItem {
 	to: string;
 	label: string;
 	icon: LucideIcon;
-	end?: boolean;
 	group: "Stats" | "Music" | "App";
 	/** Its keyboard shortcut (useShortcuts.ts), for its tooltip. */
 	keys?: string;
@@ -21,7 +20,7 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-	{ to: "/", label: "Overview", icon: House, end: true, group: "Stats", keys: "G O" },
+	{ to: "/", label: "Overview", icon: House, group: "Stats", keys: "G O" },
 	{ to: "/top", label: "Top charts", icon: Trophy, group: "Stats", keys: "G T" },
 	{ to: "/streams", label: "Streams", icon: Activity, group: "Stats" },
 	{ to: "/recent", label: "Recently played", icon: History, group: "Stats", keys: "G R", tab: "Recent" },

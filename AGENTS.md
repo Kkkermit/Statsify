@@ -105,7 +105,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | `library/`    | Your own playlist folders and sidebar pins (kept locally per account); liking songs (`liked.ts`) and adding them to playlists (`addToPlaylist.ts`) in your Spotify library                                                                                                                                                                                                                                                 |
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
 | `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
-| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), `cn`                                                                                                                                                                              |
+| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log, safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
 | `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
@@ -189,8 +189,10 @@ loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the det
 "Add to playlist" and "Sign in again" dialogs, the immersive player and the album backdrop. Keyboard shortcuts live in `useShortcuts.ts` and focus
 handling after navigation in `useRouteFocus.ts`, next to it, with where `<main>` is scrolled to: a link opens a
 page at its top, Back and Forward return to where that page was left (waiting up to 5 s for it to load, unless
-the user scrolls first). What a page was set to (its search, sort or range) comes back with it through
-`useBackState` (`lib/backState.ts`), a `useState` kept in memory per history entry until the session changes. Pages are lazy-loaded, and a crash inside a page shows a
+the user scrolls first). What a page shows (its period, list or tab) is in its address (`useAddressState`,
+`lib/addressState.ts`, which leaves out what the page starts with), so links can lead to it; how it's looked at
+(a search, a sort) comes back with it through `useBackState` (`lib/backState.ts`), a `useState` kept in memory per
+history entry until the session changes. Pages are lazy-loaded, and a crash inside a page shows a
 route-level error while navigation and the player keep working.
 
 **Prefetching** (`routes.ts`): every page's loader is wrapped so the route (`React.lazy`), hovers
@@ -824,7 +826,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   and the More sheet, comparing what's stored only with its own paths, and never leaves Settings out
   whatever is stored; a group with every page hidden goes. `NavItem.badge` is a component drawn
   inside the link (its words are part of the link's name), told whether the link shows only its
-  icon (`compact`).
+  icon (`compact`). Pages without a link of their own mark the section they're in (`useSection.ts`):
+  the Library for a playlist, Now playing for the lyrics, and for an album or artist the section it
+  was opened from (`aria-current="true"`, not `"page"`).
 - **Focus and announcements while customising**: entering customise mode moves focus to the bar's
   heading, and a page opened in customise mode keeps it there (`useRouteFocus` prefers the bar's
   heading to the page's `h1`); Done, Esc and Cancel give it back to Customise. A move (Alt + ↑ / ↓,
@@ -1364,6 +1368,8 @@ modules that need context are welcome.
     huge and deeply nested values), where only the variables Statsify sets reach `<html>`, reading
     writes nothing back, and what is written once there's something to save holds only what was
     checked.
+  - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
+    Back, and names, dates, genres and figures leading to their own page or stats.
   - `ux.spec.ts`: what people notice in use: choices and new pins kept in view, whole values
     rather than clipped ones, loading states that don't claim "nothing", the import nudge while
     only synced plays exist, and the import summary's wording.

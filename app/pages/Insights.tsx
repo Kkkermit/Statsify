@@ -12,6 +12,7 @@ import { hasImportedHistory, hasListening } from "../history/dataset";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { endCustomise, useCustomise } from "../components/customise/customiseStore";
 import { useHistory } from "../history/store";
+import { useAddressState } from "../lib/addressState";
 
 type Tab = "history" | "taste";
 
@@ -21,7 +22,7 @@ export default function Insights() {
 	const has = hasListening(dataset);
 	// Until the history has opened, nothing says there isn't one: no "import your history" yet.
 	const missing = history.phase === "ready" && !has;
-	const [tab, setTab] = useState<Tab>("history");
+	const [tab, setTab] = useAddressState<Tab>("view", "history", (v) => v === "taste");
 	const active: Tab = has ? tab : "taste";
 	// A period without songs has no sections to lay out (nor has a history of only podcasts).
 	const [hasSections, setHasSections] = useState(true);
