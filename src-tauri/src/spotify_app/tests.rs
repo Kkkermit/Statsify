@@ -1,16 +1,14 @@
-//! Edge cases for `spotify_app::plan`, the pure part of "start Spotify hidden": which program
-//! it picks for an environment and a set of existing files, and which paths it probes.
+//! Which program `plan` picks for an environment and a set of files, and the check for a running
+//! Spotify. Starting it is tested in `tests/spotify_launch_ipc.rs`.
 //!
-//! `plan` checks absolute paths by each target OS's own rules, but joins them with the host's
-//! separator (`Path::join`), so the Linux PATH cases only match on a Unix host; they are
-//! `#[cfg(unix)]`. The Windows and macOS cases build their expectations with the same `join`,
-//! so they hold on any host.
+//! `plan` joins paths with the host's separator, so the Linux PATH cases hold only on Unix.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
 
-use spotify_stats_lib::spotify_app::{plan, LaunchPlan};
+use super::*;
+#[cfg(target_os = "linux")]
+use crate::temp_dir::TempDir;
 
 fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
     let map: HashMap<String, String> = pairs
@@ -25,8 +23,8 @@ fn files<P: AsRef<Path>>(paths: &[P]) -> impl Fn(&Path) -> bool {
     move |p: &Path| set.contains(p)
 }
 
-/// Every path `plan` asks about, in order, with `present` deciding the answers.
-fn probes(os: &str, env: &dyn Fn(&str) -> Option<String>, present: &[&str]) -> Vec<PathBuf> {
+/// Every path `plan` asks about, in order, when the `present` ones exist.
+fn asked_about(os: &str, env: &dyn Fn(&str) -> Option<String>, present: &[&str]) -> Vec<PathBuf> {
     let asked = RefCell::new(Vec::new());
     let present = files(present);
     let _ = plan(os, env, &|p: &Path| {
@@ -75,7 +73,6 @@ fn windows_with_both_installs_prefers_the_installer() {
     let env = env_of(&[("APPDATA", r"C:\A"), ("LOCALAPPDATA", r"C:\L")]);
     let both = files(&[win_installer(r"C:\A"), win_store(r"C:\L")]);
     assert_eq!(plan("windows", &env, &both).unwrap().via, "installer");
-    // Even when every path "exists", the order holds.
     assert_eq!(plan("windows", &env, &|_| true).unwrap().via, "installer");
 }
 
@@ -83,7 +80,7 @@ fn windows_with_both_installs_prefers_the_installer() {
 fn windows_empty_or_blank_variables_are_ignored() {
     for blank in ["", " ", "\t", "  \n"] {
         let env = env_of(&[("APPDATA", blank), ("LOCALAPPDATA", r"C:\L")]);
-        // A blank APPDATA must not turn into the relative path "Spotify\Spotify.exe".
+        // Not the relative path "Spotify\Spotify.exe".
         let p = plan("windows", &env, &|_| true).unwrap();
         assert_eq!(
             (p.program, p.via),
@@ -98,38 +95,25 @@ fn windows_empty_or_blank_variables_are_ignored() {
 }
 
 #[test]
-fn windows_probes_the_installer_then_the_store_aliases_only() {
+fn windows_looks_for_the_installer_then_the_store_aliases() {
     let env = env_of(&[("APPDATA", r"C:\A"), ("LOCALAPPDATA", r"C:\L")]);
-    // The short Store alias, then the per-package one (it still works when the short alias
-    // is turned off in Settings).
     let package = PathBuf::from(r"C:\L")
         .join("Microsoft")
         .join("WindowsApps")
         .join("SpotifyAB.SpotifyMusic_zpdnekdrzrea0")
         .join("Spotify.exe");
     assert_eq!(
-        probes("windows", &env, &[]),
+        asked_about("windows", &env, &[]),
         vec![win_installer(r"C:\A"), win_store(r"C:\L"), package.clone()]
     );
+    assert_eq!(plan("windows", &env, &|_| false), None);
     let p = plan("windows", &env, &|q: &Path| q == package).unwrap();
     assert_eq!((p.program, p.via), (package, "store"));
-    // Found first time: the store alias isn't checked.
     let installer = win_installer(r"C:\A");
     assert_eq!(
-        probes("windows", &env, &[installer.to_str().unwrap()]),
+        asked_about("windows", &env, &[installer.to_str().unwrap()]),
         vec![installer.clone()]
     );
-}
-
-#[test]
-fn windows_env_values_only_change_which_file_is_checked() {
-    // Quotes and shell metacharacters are taken literally (no shell is involved), and the
-    // arguments never depend on the environment.
-    let weird = r#"C:\x" & calc & "\--remote-debugging-port=9222"#;
-    let env = env_of(&[("APPDATA", weird)]);
-    let p = plan("windows", &env, &|_| true).unwrap();
-    assert_eq!(p.program, win_installer(weird));
-    assert_eq!(p.args, vec!["--minimized"]);
 }
 
 #[test]
@@ -141,7 +125,6 @@ fn macos_finds_the_app_in_either_applications_folder() {
         "app",
     ));
     let home = env_of(&[("HOME", "/Users/me")]);
-    // Only ~/Applications.
     assert_eq!(
         open(plan(
             "macos",
@@ -150,7 +133,6 @@ fn macos_finds_the_app_in_either_applications_folder() {
         )),
         expected
     );
-    // Only /Applications, with or without HOME.
     for env in [
         env_of(&[("HOME", "/Users/me")]),
         env_of(&[]),
@@ -161,7 +143,6 @@ fn macos_finds_the_app_in_either_applications_folder() {
             expected
         );
     }
-    // ~/Applications can't be found without a HOME.
     for env in [
         env_of(&[]),
         env_of(&[("HOME", "")]),
@@ -179,34 +160,26 @@ fn macos_finds_the_app_in_either_applications_folder() {
 }
 
 #[test]
-fn macos_probes_system_then_user_applications() {
+fn macos_looks_in_the_system_applications_then_the_users() {
     let env = env_of(&[("HOME", "/Users/me")]);
     assert_eq!(
-        probes("macos", &env, &[]),
+        asked_about("macos", &env, &[]),
         vec![
             PathBuf::from("/Applications/Spotify.app"),
             PathBuf::from("/Users/me/Applications/Spotify.app")
         ]
     );
+    assert_eq!(plan("macos", &env, &|_| false), None);
     assert_eq!(
-        probes("macos", &env, &["/Applications/Spotify.app"]),
+        asked_about("macos", &env, &["/Applications/Spotify.app"]),
         vec![PathBuf::from("/Applications/Spotify.app")]
     );
-}
-
-#[test]
-fn macos_home_never_reaches_the_command_line() {
-    let env = env_of(&[("HOME", "/Users/me; rm -rf ~")]);
-    let p = plan("macos", &env, &|_| true).unwrap();
-    assert_eq!(p.program, PathBuf::from("/usr/bin/open"));
-    assert_eq!(p.args, vec!["-g", "-j", "-a", "Spotify"]);
 }
 
 #[cfg(unix)]
 #[test]
 fn linux_empty_and_relative_path_entries_are_never_used() {
-    // An empty entry means "the working folder" to a shell; plan never searches it, nor
-    // any other relative entry, even when a `spotify` is there.
+    // To a shell, an empty entry means the working folder.
     let decoys = [
         "spotify",
         "bin/spotify",
@@ -242,10 +215,10 @@ fn linux_empty_and_relative_path_entries_are_never_used() {
 
 #[cfg(unix)]
 #[test]
-fn linux_relative_entries_are_not_even_probed() {
+fn linux_looks_only_in_absolute_folders() {
     let env = env_of(&[("PATH", ":bin:/usr/bin"), ("HOME", "/home/me")]);
     assert_eq!(
-        probes("linux", &env, &[]),
+        asked_about("linux", &env, &[]),
         vec![
             PathBuf::from("/usr/bin/spotify"),
             PathBuf::from(SYSTEM_FLATPAK),
@@ -258,8 +231,7 @@ fn linux_relative_entries_are_not_even_probed() {
 #[cfg(unix)]
 #[test]
 fn linux_quoted_path_entries_are_literal() {
-    // A shell doesn't strip quotes from PATH entries either: `"/usr/bin"` is a relative
-    // folder whose name starts with a quote, so it is skipped.
+    // As for a shell, `"/usr/bin"` is a relative folder whose name starts with a quote.
     let env = env_of(&[("PATH", "\"/usr/bin\"")]);
     assert_eq!(
         plan(
@@ -269,7 +241,6 @@ fn linux_quoted_path_entries_are_literal() {
         ),
         None
     );
-    // A quote in the middle of an absolute entry is just part of the name.
     let env = env_of(&[("PATH", "/opt/my \"apps\"/bin")]);
     let p = plan("linux", &env, &files(&["/opt/my \"apps\"/bin/spotify"])).unwrap();
     assert_eq!(p.program, PathBuf::from("/opt/my \"apps\"/bin/spotify"));
@@ -277,8 +248,7 @@ fn linux_quoted_path_entries_are_literal() {
 
 #[cfg(unix)]
 #[test]
-fn linux_dot_dot_and_trailing_slashes_in_absolute_entries() {
-    // `..` in an absolute entry is fine (the kernel resolves it); the path is kept as given.
+fn linux_keeps_absolute_entries_as_given() {
     let env = env_of(&[("PATH", "/opt/spotify/../../usr/bin")]);
     let candidate = "/opt/spotify/../../usr/bin/spotify";
     let p = plan("linux", &env, &files(&[candidate])).unwrap();
@@ -291,7 +261,6 @@ fn linux_dot_dot_and_trailing_slashes_in_absolute_entries() {
 #[cfg(unix)]
 #[test]
 fn linux_first_path_match_wins_like_a_shell() {
-    // A user folder early on the PATH shadows /usr/bin, as it would in a terminal.
     let env = env_of(&[("PATH", "/home/me/.local/bin:/usr/bin")]);
     let p = plan(
         "linux",
@@ -324,7 +293,6 @@ fn linux_path_beats_flatpak_beats_snap() {
 
 #[test]
 fn linux_system_and_user_flatpak() {
-    // Without a PATH or HOME only the fixed paths are possible.
     assert_eq!(
         plan("linux", &env_of(&[]), &files(&[SYSTEM_FLATPAK]))
             .unwrap()
@@ -352,26 +320,6 @@ fn linux_system_and_user_flatpak() {
     );
 }
 
-/// `plan` takes whatever `exists` says: a folder named `spotify` on the PATH counts as
-/// installed if the check says so. That is why the command passes a check that only accepts
-/// executable files (see `spotify_launch_ipc.rs`), not `Path::exists`.
-#[cfg(unix)]
-#[test]
-fn linux_a_folder_named_spotify_counts_if_exists_says_so() {
-    let root = std::env::temp_dir().join(format!("statsify-plan-dir-{}", std::process::id()));
-    std::fs::create_dir_all(root.join("spotify")).unwrap();
-    let env = env_of(&[("PATH", root.to_str().unwrap())]);
-    let with_exists = plan("linux", &env, &|p: &Path| p.exists());
-    let with_is_file = plan("linux", &env, &|p: &Path| p.is_file());
-    std::fs::remove_dir_all(&root).ok();
-    assert_eq!(with_exists.map(|p| p.program), Some(root.join("spotify")));
-    // A file-and-executable check would skip it (the absolute Flatpak/Snap paths aside).
-    assert!(with_is_file.is_none_or(|p| p.via != "path"));
-}
-
-/// Like PATH entries, the folders taken from HOME (Linux user Flatpak) and APPDATA /
-/// LOCALAPPDATA (Windows) must be absolute: a relative value would point at a program in
-/// Statsify's working folder.
 #[test]
 fn base_folders_from_the_environment_must_be_absolute() {
     let home = env_of(&[("HOME", "me")]);
@@ -382,7 +330,7 @@ fn base_folders_from_the_environment_must_be_absolute() {
 }
 
 #[test]
-fn unknown_platforms_get_nothing_and_probe_nothing() {
+fn other_systems_get_no_plan() {
     let env = env_of(&[
         ("PATH", "/usr/bin"),
         ("HOME", "/home/me"),
@@ -392,13 +340,13 @@ fn unknown_platforms_get_nothing_and_probe_nothing() {
         "", "freebsd", "openbsd", "android", "ios", "Windows", "Linux", "darwin",
     ] {
         assert_eq!(plan(os, &env, &|_| true), None, "{os}");
-        assert!(probes(os, &env, &[]).is_empty(), "{os}");
+        assert!(asked_about(os, &env, &[]).is_empty(), "{os}");
     }
 }
 
 #[test]
 fn arguments_are_fixed_whatever_the_environment() {
-    // Absolute for each OS, so they are used as folders, and full of shell syntax and flags.
+    // Absolute, so they are used as folders, and full of shell syntax and flags.
     let unix = "/x; rm -rf / #`id` $(id) --remote-debugging-port=9222";
     let windows = r#"C:\x" & calc & " --remote-debugging-port=9222 %COMSPEC%"#;
     for os in ["windows", "macos", "linux"] {
@@ -410,11 +358,66 @@ fn arguments_are_fixed_whatever_the_environment() {
             ("LOCALAPPDATA", nasty),
         ]);
         let p = plan(os, &env, &|_| true).unwrap();
-        let allowed: &[&str] = if os == "macos" {
-            &["-g", "-j", "-a", "Spotify"]
-        } else {
-            &["--minimized"]
+        let (program, args) = match os {
+            "windows" => (win_installer(nasty), vec!["--minimized"]),
+            "macos" => (
+                PathBuf::from("/usr/bin/open"),
+                vec!["-g", "-j", "-a", "Spotify"],
+            ),
+            _ => (Path::new(nasty).join("spotify"), vec!["--minimized"]),
         };
-        assert_eq!(p.args, allowed, "{os}");
+        assert_eq!((p.program, p.args), (program, args), "{os}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_called_spotify_counts_as_running_but_a_script_does_not() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new("running");
+    // The program is this test binary, copied as `spotify` and running `sleep_helper`. A copy of a
+    // system tool wouldn't do: some coreutils pick their tool by the file name.
+    let fake = dir.join("spotify");
+    std::fs::copy(std::env::current_exe().unwrap(), &fake).unwrap();
+    assert!(
+        !spotify_running(),
+        "no real Spotify should be running during tests"
+    );
+    let mut child = Command::new(&fake)
+        .args([
+            "--exact",
+            "spotify_app::tests::sleep_helper",
+            "--test-threads=1",
+        ])
+        .env("SS_SLEEP_HELPER", "1")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let seen = (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(20));
+        spotify_running()
+    });
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(seen, "a program named spotify is seen");
+
+    let script = dir.join("script").join("spotify");
+    std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+    std::fs::write(&script, "#!/bin/sh\nsleep 5\n").unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut child = Command::new(&script).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let fooled = spotify_running();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(!fooled, "a script named spotify isn't");
+}
+
+/// Not a test: keeps the copy of this binary that the test above starts alive for a while.
+#[test]
+fn sleep_helper() {
+    if std::env::var_os("SS_SLEEP_HELPER").is_some() {
+        std::thread::sleep(Duration::from_secs(10));
     }
 }

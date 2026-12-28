@@ -1,60 +1,47 @@
-//! Loopback OAuth listener.
+//! The sign-in listener. Spotify takes only `https://` and loopback-IP redirect URIs, and the desktop
+//! WebView's own origin is neither, so the consent page opens in the user's browser and this listens
+//! on `127.0.0.1:<port>/callback` for the redirect.
 //!
-//! Spotify only accepts `https://` or loopback-IP (`http://127.0.0.1`) redirect URIs, and the
-//! desktop WebView's own origin is neither. So the app opens the Spotify consent page in the
-//! user's normal browser and listens on `127.0.0.1:<port>/callback` for the redirect.
-//!
-//! Hardening:
-//! - binds the loopback interface only, and times out after five minutes;
-//! - only `GET /callback` requests whose `Host` is the loopback address and whose `state`
-//!   matches the sign-in the UI started are accepted; anything else gets an error page and the
-//!   listener keeps waiting, so a stray or hostile request can't end a sign-in;
-//! - one request per connection, its line and headers capped at `MAX_HEAD` bytes and
-//!   `HEAD_TIMEOUT`, and no body is ever read: a slow, oversized or endless request costs one
-//!   short-lived thread, never memory sized to what it claims or a wait the callback is stuck
-//!   behind;
-//! - single-use: the listener closes after the first genuine callback;
-//! - starting a new sign-in while one is pending reuses the running listener with the new state,
-//!   and the new sign-in gets the full five minutes.
-//!
-//! The HTTP spoken here is only what a browser sends to a redirect URI: a request line and
-//! headers, answered with a small page and `Connection: close`. Waiting costs nothing: the
-//! threads sleep until a connection, the deadline or a cancel wakes them.
+//! - Only `GET /callback` with a loopback `Host` and the `state` of the sign-in in progress is
+//!   accepted. Anything else gets an error page and the wait goes on, so a stray or hostile request
+//!   can't end a sign-in.
+//! - Each connection has its own thread, sends one request of at most `MAX_HEAD` bytes within
+//!   `HEAD_TIMEOUT`, and its body is never read.
+//! - The listener closes after the genuine callback, or five minutes after the latest sign-in began:
+//!   one started while another is pending takes over the running listener.
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
+use crate::lock::lock;
+
 const DONE_PAGE: &str = include_str!("../assets/oauth-done.html");
 const BAD_REQUEST_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Statsify</title><p style=\"font-family:system-ui;padding:2rem\">This sign-in link doesn't match the sign-in in progress. Return to Statsify and try again.</p>";
 const LISTEN_TIMEOUT: Duration = Duration::from_secs(300);
-/// A stopped listener lets go of its port a moment after it is told to, so a sign-in started
-/// right after a cancel retries the bind for this long before reporting the port as taken.
+/// How long to try for a port in use: a cancelled listener lets go of its port a moment later.
 const BIND_RETRY: Duration = Duration::from_secs(1);
-/// Most bytes a request's line and headers may take. A browser's redirect, with Spotify's code
-/// and the state in the address, is well under 2 KB.
+/// Most bytes a request's line and headers may take. The genuine redirect is well under 2 KB.
 const MAX_HEAD: usize = 8 * 1024;
-/// How long a connection has to send them. Browsers send them at once; a connection a browser
-/// opens speculatively and never uses is closed after this.
+/// How long a connection has to send them. Browsers also open connections they never use.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long sending an answer, and waiting for the client to close afterwards, may take.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
-/// Connections answered at once; more are closed straight away. A browser uses a handful.
+/// Connections answered at once; more are closed straight away.
 const MAX_CONNECTIONS: usize = 64;
 
-/// The sign-in a listener waits for: its `state`, and when the wait ends. A new sign-in while one
-/// is pending replaces both, so the listener lasts as long as the sign-in the UI is waiting for.
+/// The sign-in a listener waits for. A new sign-in while one is pending replaces it.
 struct Target {
     state: String,
     deadline: Instant,
-    /// The callback arrived, or the wait was cancelled or timed out. Whoever sets this sends
-    /// the listener its `Event` before letting go of the lock.
+    /// The callback arrived, or the wait was cancelled or timed out. Whoever sets this sends the
+    /// listener its `Event` before letting go of the lock.
     finished: bool,
 }
 
@@ -67,15 +54,16 @@ impl Target {
         }
     }
 
-    /// Still waiting for its callback. Checked under the target's lock together with whatever
-    /// acts on the answer, so a retarget can't revive a listener that is stopping.
-    fn open(&self) -> bool {
+    /// Hold the lock until you have acted on the answer, or a listener that is stopping could be
+    /// given a new sign-in.
+    fn is_waiting(&self) -> bool {
         !self.finished && Instant::now() < self.deadline
     }
 }
 
 /// What ends a listener's wait, besides its deadline.
 enum Event {
+    /// The callback's URL.
     Callback(String),
     Cancel,
 }
@@ -89,12 +77,6 @@ struct Listener {
 #[derive(Default)]
 pub struct OAuthState {
     active: Mutex<Option<Listener>>,
-}
-
-/// What these locks guard is consistent at every step, so a panic elsewhere while one was held
-/// is no reason to stop signing in.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl OAuthState {
@@ -156,7 +138,6 @@ fn query_param(path: &str, name: &str) -> Option<String> {
     })
 }
 
-/// What the listener looks at in a request: its request line and its `Host` header.
 #[derive(Debug, PartialEq, Eq)]
 struct Request<'a> {
     method: &'a str,
@@ -165,8 +146,7 @@ struct Request<'a> {
     host: Option<&'a str>,
 }
 
-/// A request's line and headers (without the blank line that ends them), or None if they
-/// aren't HTTP/1.x.
+/// Parse a request's line and headers; None if they aren't HTTP/1.x.
 fn parse_head(head: &str) -> Option<Request<'_>> {
     let mut lines = head.split("\r\n");
     let mut parts = lines.next()?.split(' ');
@@ -191,10 +171,9 @@ fn parse_head(head: &str) -> Option<Request<'_>> {
     })
 }
 
-/// Is this request the genuine redirect for the sign-in in progress?
 fn is_expected_callback(request: &Request, port: u16, expected_state: &str) -> bool {
     let path = request.target.split('?').next().unwrap_or("");
-    // Block DNS-rebinding pages: the browser sends the page's own host name here.
+    // DNS rebinding: a page that points its own name at 127.0.0.1 sends that name here.
     let host_ok = request.host == Some(format!("127.0.0.1:{port}").as_str());
     request.method == "GET"
         && path == "/callback"
@@ -204,24 +183,21 @@ fn is_expected_callback(request: &Request, port: u16, expected_state: &str) -> b
         && query_param(request.target, "state").as_deref() == Some(expected_state)
 }
 
-/// Why a connection's request couldn't be read.
 #[derive(Debug, PartialEq, Eq)]
 enum HeadError {
-    /// Closed, failed or out of time before its headers ended: there is nothing to answer.
+    /// Closed, failed or out of time before the headers ended: there is nobody to answer.
     Gone,
     TooLarge,
     NotText,
 }
 
-/// Read a request's line and headers, up to the blank line that ends them. Whatever follows
-/// them, such as a body, is never read.
+/// Read a request's line and headers, up to the blank line that ends them.
 fn read_head(stream: &mut TcpStream) -> Result<String, HeadError> {
     const END: &[u8] = b"\r\n\r\n";
     let deadline = Instant::now() + HEAD_TIMEOUT;
     let mut head = Vec::with_capacity(1024);
     let mut chunk = [0; 1024];
     loop {
-        // Never more than MAX_HEAD bytes and the blank line, so a head found is small enough.
         let room = (MAX_HEAD + END.len() - head.len()).min(chunk.len());
         if room == 0 {
             return Err(HeadError::TooLarge);
@@ -244,7 +220,6 @@ fn read_head(stream: &mut TcpStream) -> Result<String, HeadError> {
     }
 }
 
-/// Send the answer and close the connection.
 fn respond(mut stream: TcpStream, status: u16, page: &str) {
     let reason = match status {
         200 => "OK",
@@ -252,7 +227,7 @@ fn respond(mut stream: TcpStream, status: u16, page: &str) {
         431 => "Request Header Fields Too Large",
         _ => "Bad Request",
     };
-    // no-store: the callback's address holds a sign-in code, which nothing should keep.
+    // no-store: the callback's address holds a sign-in code.
     let head = format!(
         "HTTP/1.1 {status} {reason}\r\nContent-Type: text/html; charset=utf-8\r\n\
          Content-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n\
@@ -267,8 +242,8 @@ fn respond(mut stream: TcpStream, status: u16, page: &str) {
     if sent.is_err() {
         return;
     }
-    // Closing a socket with unread input resets the connection, and the client may then lose
-    // the answer: read what is left (an unread body, say) until the client closes, for a while.
+    // Closing a socket with unread input resets the connection and can lose the answer, so read
+    // what is left until the client closes.
     let _ = stream.set_read_timeout(Some(CLOSE_TIMEOUT));
     let deadline = Instant::now() + CLOSE_TIMEOUT;
     let mut sink = [0; 1024];
@@ -285,7 +260,7 @@ fn handle(mut stream: TcpStream, port: u16, target: &Mutex<Target>, events: &Sen
             None => (400, BAD_REQUEST_PAGE),
             Some(request) => {
                 let mut target = lock(target);
-                if target.open() && is_expected_callback(&request, port, &target.state) {
+                if target.is_waiting() && is_expected_callback(&request, port, &target.state) {
                     target.finished = true;
                     let url = format!("http://127.0.0.1:{port}{}", request.target);
                     let _ = events.send(Event::Callback(url));
@@ -302,7 +277,7 @@ fn handle(mut stream: TcpStream, port: u16, target: &Mutex<Target>, events: &Sen
     respond(stream, status, page);
 }
 
-/// Counts a connection being answered while it lives.
+/// One of the MAX_CONNECTIONS being answered, until it is dropped.
 struct Slot(Arc<AtomicUsize>);
 
 impl Slot {
@@ -318,8 +293,7 @@ impl Drop for Slot {
     }
 }
 
-/// Accept connections until `stop` is set, answering each on a thread of its own so one slow
-/// client never holds up another.
+/// Accept connections until `stop` is set.
 fn accept(
     socket: TcpListener,
     port: u16,
@@ -333,16 +307,15 @@ fn accept(
             break;
         }
         let Ok(stream) = stream else {
-            // Out of file handles, say: wait a little rather than spin.
+            // Out of file handles, say: don't spin.
             thread::sleep(Duration::from_millis(50));
             continue;
         };
-        // Over the limit, the connection is dropped, which closes it.
         let Some(slot) = Slot::take(&busy) else {
             continue;
         };
         let (target, events) = (target.clone(), events.clone());
-        // If no thread can be started, the closure is dropped with the connection and its slot.
+        // If no thread can be started, the closure drops the connection and its slot.
         let _ = thread::Builder::new()
             .name("sign-in request".into())
             .spawn(move || {
@@ -376,14 +349,14 @@ fn wait(events: &Receiver<Event>, target: &Mutex<Target>) -> Option<String> {
         match event {
             Ok(Event::Callback(url)) => return Some(url),
             Ok(Event::Cancel) | Err(RecvTimeoutError::Disconnected) => return None,
-            // The deadline passed, unless a new sign-in moved it: look again.
+            // A new sign-in may have moved the deadline: look again.
             Err(RecvTimeoutError::Timeout) => {}
         }
     }
 }
 
-/// Answer requests until the genuine callback arrives (its URL is returned), the listener is
-/// cancelled, or the target's deadline passes. The port is free again when this returns.
+/// Answer requests until the genuine callback (whose URL is returned), a cancel or the deadline.
+/// The port is free again when this returns.
 fn serve(
     socket: TcpListener,
     port: u16,
@@ -402,13 +375,12 @@ fn serve(
         Ok(_) => wait(&receiver, target),
         Err(_) => None,
     };
-    // However the wait ended, this listener takes no more callbacks and can't be retargeted.
     lock(target).finished = true;
     let Ok(acceptor) = acceptor else {
         return None;
     };
     stop.store(true, Ordering::SeqCst);
-    // `accept` sleeps until a connection comes: make one, so it sees `stop` and closes the port.
+    // `accept` sleeps until a connection comes, so make one for it to see `stop`.
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     if TcpStream::connect_timeout(&address, CLOSE_TIMEOUT).is_ok() {
         let _ = acceptor.join();
@@ -431,12 +403,12 @@ fn bind(port: u16) -> Result<TcpListener, String> {
     }
 }
 
-/// Point the running listener, if any, at a new sign-in (see `Target`): its port, or None when no
-/// listener is still waiting.
+/// Give the running listener a new sign-in to wait for. Returns its port, or None when no listener is
+/// waiting.
 fn retarget(active: &Option<Listener>, expected_state: &str) -> Option<u16> {
     let listener = active.as_ref()?;
     let mut target = lock(&listener.target);
-    if !target.open() {
+    if !target.is_waiting() {
         return None;
     }
     *target = Target::new(expected_state.to_string());
@@ -445,11 +417,10 @@ fn retarget(active: &Option<Listener>, expected_state: &str) -> Option<u16> {
 
 fn listen<R: Runtime>(app: AppHandle<R>, port: u16, expected_state: String) -> Result<u16, String> {
     let state = app.state::<OAuthState>();
-    // Held until the new listener is registered, so two quick sign-ins can't both bind, and a
-    // cancel sent meanwhile stops the listener this starts.
+    // Held until the new listener is registered, so that two quick sign-ins can't both bind and a
+    // cancel sent meanwhile stops this one.
     let mut active = lock(&state.active);
 
-    // A listener is already running (the window reloaded during a sign-in, say): retarget it.
     if let Some(port) = retarget(&active, &expected_state) {
         return Ok(port);
     }
@@ -475,7 +446,7 @@ fn listen<R: Runtime>(app: AppHandle<R>, port: u16, expected_state: String) -> R
                 let _ = app_handle.emit("oauth-callback", CallbackPayload { url });
                 crate::show_main_window(&app_handle);
             }
-            // Taken only once the port is free: a new sign-in may hold it while it binds.
+            // Locked only once the port is free: a new sign-in may hold the lock while it binds.
             let state = app_handle.state::<OAuthState>();
             let mut active = lock(&state.active);
             if active
@@ -490,8 +461,8 @@ fn listen<R: Runtime>(app: AppHandle<R>, port: u16, expected_state: String) -> R
     Ok(port)
 }
 
-/// Start listening for the OAuth redirect for `expected_state`. Returns the port in use.
-/// Runs on a worker thread: binding may wait briefly for a just-cancelled listener.
+/// Start listening for the redirect with `expected_state`; returns the port. On a worker thread,
+/// because binding may wait for a listener that was just cancelled.
 #[tauri::command]
 pub async fn oauth_listen<R: Runtime>(
     app: AppHandle<R>,
@@ -503,8 +474,8 @@ pub async fn oauth_listen<R: Runtime>(
         .map_err(|e| format!("Sign-in listener failed: {e}"))?
 }
 
-/// Stop a pending listener (the user cancelled sign-in). On a worker thread, because it waits
-/// for a sign-in that is still binding its port.
+/// Stop a pending listener. On a worker thread, because it waits for a sign-in that is still binding
+/// its port.
 #[tauri::command]
 pub async fn oauth_cancel<R: Runtime>(app: AppHandle<R>) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -537,8 +508,7 @@ mod tests {
 
     #[test]
     fn percent_decoding_only_takes_hex_digits() {
-        // `u8::from_str_radix` would accept a sign ("+5" parses as 5) and decode this to 0x05;
-        // the `%` stays and the `+` is a space, as anywhere else in a query string.
+        // `u8::from_str_radix` would take the sign and decode this to 0x05.
         assert_eq!(percent_decode("%+5"), "% 5");
         assert_eq!(percent_decode("%-1x"), "%-1x");
         assert_eq!(percent_decode("%é"), "%é");
@@ -585,7 +555,6 @@ mod tests {
     }
 
     impl Running {
-        /// The listener as `listen` registers it.
         fn listener(&self) -> Listener {
             Listener {
                 port: self.port,
@@ -595,7 +564,7 @@ mod tests {
         }
     }
 
-    /// A listener on a free port, serving on its own thread like `listen` does.
+    /// A listener on a free port, serving on its own thread.
     fn start(expected_state: &str, timeout: Duration) -> Running {
         let socket = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = socket.local_addr().unwrap().port();
@@ -615,8 +584,7 @@ mod tests {
         }
     }
 
-    /// Send raw bytes and return the response's status code (None if the connection was
-    /// closed without one).
+    /// The status code raw bytes are answered with; None if the connection is just closed.
     fn answer(port: u16, request: &[u8]) -> Option<u16> {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
         stream
@@ -678,7 +646,6 @@ mod tests {
         .unwrap();
         let mut page = String::new();
         done.read_to_string(&mut page).unwrap();
-        // The messages don't echo the response: it's data from a socket, kept out of test logs.
         assert!(
             page.starts_with("HTTP/1.1 200 OK\r\n"),
             "the callback wasn't answered with 200 OK"
@@ -693,7 +660,6 @@ mod tests {
             url.as_deref(),
             Some(format!("http://127.0.0.1:{port}/callback?code=abc&state=s3cret").as_str())
         );
-        // Single-use: the port is closed once the callback has arrived.
         assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
     }
 
@@ -760,8 +726,6 @@ mod tests {
         assert!(running.handle.join().unwrap().is_some());
     }
 
-    /// A request that announces a body it never sends: the listener must neither wait for the
-    /// body nor reserve memory for it, and the genuine callback still gets through.
     #[test]
     fn a_request_announcing_a_huge_body_neither_crashes_nor_blocks_the_listener() {
         let running = start("s3cret", Duration::from_secs(30));
@@ -782,7 +746,6 @@ mod tests {
         drop(hostile);
     }
 
-    /// Connections that send nothing, or a byte at a time, don't hold up the callback.
     #[test]
     fn slow_connections_do_not_hold_up_the_callback() {
         let running = start("s3cret", Duration::from_secs(30));
@@ -800,8 +763,6 @@ mod tests {
         drop((idle, trickle));
     }
 
-    /// A request that arrives in pieces, the blank line that ends it split between two of
-    /// them, is read whole.
     #[test]
     fn a_request_sent_in_pieces_is_read_whole() {
         let running = start("s3cret", Duration::from_secs(30));
@@ -813,6 +774,7 @@ mod tests {
         let request = format!(
             "GET /callback?code=abc&state=s3cret HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
         );
+        // The blank line that ends it is split between two pieces.
         let (head, last) = request.split_at(request.len() - 3);
         for piece in [&head[..10], &head[10..], last] {
             stream.write_all(piece.as_bytes()).unwrap();
@@ -880,7 +842,6 @@ mod tests {
             started.elapsed()
         );
         assert!(lock(&state.active).is_none());
-        // Bound again straight away, without bind's retries.
         TcpListener::bind(("127.0.0.1", running.port)).expect("the port is free again");
         // Cancelling again, or with nothing running, does nothing.
         state.cancel_running();
@@ -900,7 +861,7 @@ mod tests {
         let running = start("first", Duration::from_millis(300));
         let active = Some(running.listener());
         assert_eq!(retarget(&active, "second"), Some(running.port));
-        // Past the first sign-in's deadline, the listener still waits, now for the second one.
+        // Past the first sign-in's deadline.
         std::thread::sleep(Duration::from_millis(600));
         assert!(
             !running.handle.is_finished(),
@@ -917,7 +878,6 @@ mod tests {
         );
         assert!(running.handle.join().unwrap().is_some());
 
-        // A cancelled listener isn't retargeted: a new one is started instead.
         let stopped = start("s3cret", Duration::from_secs(30));
         let state = OAuthState::default();
         *lock(&state.active) = Some(stopped.listener());
@@ -928,9 +888,8 @@ mod tests {
         stopped.handle.join().unwrap();
     }
 
-    /// A listener whose wait has ended is stopping, even while it is still registered (its
-    /// thread takes the registry's lock only after freeing the port): retargeting it would
-    /// leave the new sign-in waiting on a closed port.
+    /// A listener stays registered for a moment after its wait ends. Given a new sign-in then, it
+    /// would leave it waiting on a closed port.
     #[test]
     fn a_listener_that_stopped_waiting_is_never_retargeted() {
         let timed_out = start("first", Duration::from_millis(100));

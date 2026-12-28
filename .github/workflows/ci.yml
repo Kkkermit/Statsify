@@ -1,19 +1,11 @@
 name: CI
 
-# Every check a change must pass: types, lint, unit tests, the production build, end-to-end tests
-# (demo mode at three screen sizes, with axe accessibility checks) and the Rust checks. The
-# release workflow runs it too (workflow_call), so a tag is only released from a green commit.
+# Every check a change must pass. The release workflow runs it too, so only a green commit is
+# released. Pushes to branches don't run it: a pull request would run it twice for every commit.
 #
-# It runs on pull requests and on pushes to main. Pushes to other branches don't run it: a pull
-# request's branch would run it twice for every commit. Start it by hand (workflow_dispatch) for a
-# branch without a pull request.
-#
-# The end-to-end tests take most of the time, so the app is built once and the tests are split
-# across four jobs that run side by side. The branch rules require "Lint, test & build" and
-# "Desktop shell (Rust)" by name: "Lint, test & build" collects the build, the checks, the website
-# and every end-to-end job, and fails if any of them failed. Changes that can't affect a part skip
-# it (a skipped job counts as passed): documentation skips the end-to-end tests but not the
-# website, which is made from it, and anything outside src-tauri/ skips the Rust checks.
+# The branch rules require "Lint, test & build" and "Desktop shell (Rust)" by name. A change that
+# can't affect a part skips it with a job-level `if`, which counts as passed; a workflow skipped with
+# `on: paths` would leave the required check waiting for ever.
 on:
   push:
     branches: [main]
@@ -23,8 +15,7 @@ on:
     inputs:
       run:
         description: >-
-          "all" runs every check; "build" only builds the web app (the release workflow's dry runs:
-          their pull request runs every check already).
+          "all" runs every check; "build" only builds the web app.
         type: string
         default: all
 
@@ -32,8 +23,8 @@ permissions:
   contents: read
 
 concurrency:
-  # github.workflow is the caller's name when the release workflow runs this, so its run and the
-  # push run on the same branch don't cancel each other.
+  # github.workflow is the caller's name in a called run, so that one and a push run of the same
+  # branch don't cancel each other.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -56,25 +47,22 @@ jobs:
           # Empty unless another workflow calls this one.
           RUN: ${{ inputs.run }}
           EVENT: ${{ github.event_name }}
-          # What the change is compared with: the pull request's base, or main before the push.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           checks=true e2e=true rust=true site=true
           if [[ "$RUN" == build ]]; then
             checks=false e2e=false rust=false site=false
-          # Anything this can't work out (a run by hand or from another workflow, a new branch, a
-          # base it can't fetch) runs everything.
-          # --no-renames lists a moved file at both paths: a file moved out of src-tauri/ changes
-          # the Rust build as much as one deleted there.
+          # When the change can't be worked out (started by hand, a base that can't be fetched),
+          # everything runs. --no-renames lists a moved file at both paths, so one moved out of
+          # src-tauri/ counts as a change there.
           elif [[ -z "$RUN" && "$EVENT" =~ ^(push|pull_request)$ && "$BASE" =~ ^[0-9a-f]{40}$ && ! "$BASE" =~ ^0+$ ]] &&
             git fetch --quiet --no-tags --depth=1 origin "$BASE" &&
             files=$(git diff --name-only --no-renames "$BASE" "$GITHUB_SHA"); then
             echo "Changed files:"
             echo "$files"
-            # Markdown, docs/, the licence, the website (site/) and the repository's settings in
-            # .github/ can't change what the end-to-end tests see; this workflow can. The checks
-            # job always runs: it type-checks, lints and unit-tests the website too, and its tests
-            # check every file name and every link between the documents.
+            # None of these can change what the end-to-end tests see, except this workflow. The
+            # checks job runs for them all the same: it covers the website, every file's name and
+            # every link between the documents.
             code=$(grep -vE '\.md$|^docs/|^LICENSE$|^\.github/|^site/' <<< "$files" || true)
             if [[ -z "$code" ]] && ! grep -qx '.github/workflows/ci.yml' <<< "$files"; then e2e=false; fi
             grep -qE '^src-tauri/|^\.github/workflows/ci\.yml$' <<< "$files" || rust=false
@@ -97,8 +85,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # npm run build checks the types first. The checks job does that, side by side with this one,
-      # so the end-to-end jobs get the build sooner.
+      # Not `npm run build`, which checks the types first: the checks job does that meanwhile.
       - run: npx vite build
       - name: Upload the web build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -134,7 +121,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      # Every shard runs to the end, so one run reports every failing test.
       fail-fast: false
       matrix:
         # Add a number to split the tests further.
@@ -148,8 +134,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Headless tests run in Chromium's headless shell, so the full browser isn't downloaded.
-      # Caching the download saves no time: restoring it takes about as long as fetching it.
+      # Not cached: restoring the browser takes about as long as downloading it.
       - name: Install Playwright's browser
         run: npx playwright install --with-deps --only-shell chromium
       - name: Download the web build
@@ -161,10 +146,8 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
-          # Serve the downloaded build instead of building again.
           E2E_PREBUILT: "1"
-        # e2e/shard.ts deals the tests out between the jobs in turn, so they take about as long
-        # as each other (Playwright's --shard gives one job all the slowest specs).
+        # Not Playwright's own --shard, which gives one job all the slowest specs.
         run: |
           node e2e/shard.ts "$SHARD" "$SHARDS" "$RUNNER_TEMP/tests.txt"
           npx playwright test --test-list "$RUNNER_TEMP/tests.txt"
@@ -210,7 +193,7 @@ jobs:
   web:
     name: Lint, test & build
     needs: [changes, build, checks, e2e, site]
-    # Always reports, cancelled runs included: a required check that is skipped counts as passed.
+    # A required check that is skipped counts as passed, so this one always reports.
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
