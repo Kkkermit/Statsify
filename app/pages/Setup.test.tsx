@@ -63,6 +63,11 @@ describe("<Setup />", () => {
 		expect(useSettings.getState().clientId).toBe("");
 	});
 
+	it("sends people who opened localhost, which Spotify refuses, to the same port on 127.0.0.1", () => {
+		renderSetup();
+		expect(screen.getByText(/doesn't accept/)).toHaveTextContent("Open this app at http://127.0.0.1:3000 instead.");
+	});
+
 	it("takes the ID out of the pasted address of the app's dashboard page", async () => {
 		const user = userEvent.setup();
 		renderSetup();

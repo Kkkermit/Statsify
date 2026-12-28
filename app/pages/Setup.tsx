@@ -117,7 +117,7 @@ export default function Setup() {
 					<CopyField value={redirectUri} label="Redirect URI" />
 					{isLocalhostOrigin() ? (
 						<Notice tone="warning" className="mt-3">
-							Spotify doesn't accept “localhost”. Open this app at http://127.0.0.1:5173 instead.
+							Spotify doesn't accept “localhost”. Open this app at {window.location.origin.replace("localhost", "127.0.0.1")} instead.
 						</Notice>
 					) : null}
 				</>
