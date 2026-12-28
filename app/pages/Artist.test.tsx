@@ -2,10 +2,13 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../components/testUtils";
+import { DatasetBuilder, emptyDataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { setSections } from "../settings/pageOptions";
 import { currentSession, enterDemo, signOut, useAuth } from "../spotify/auth";
+import { SpotifyError } from "../spotify/client";
 import { demoCatalog } from "../spotify/demo/data";
+import * as api from "../spotify/endpoints";
 import Artist from "./Artist";
 
 const artist = demoCatalog().artists[0] as { id: string; name: string };
@@ -42,6 +45,19 @@ describe("your listening on an artist's page", () => {
 		await loaded();
 		expect(screen.getByRole("alert")).toHaveTextContent("The database is locked.");
 		expect(screen.queryByRole("link", { name: "Import history" })).toBeNull();
+	});
+});
+
+describe("your most played songs on an artist's page", () => {
+	it("have their covers looked up one by one when the artist's albums won't load", async () => {
+		vi.spyOn(api, "getArtistAlbums").mockRejectedValue(new SpotifyError("Forbidden", 403, "forbidden"));
+		const lookUp = vi.spyOn(api, "getTrack");
+		const plays = new DatasetBuilder(emptyDataset("demo"));
+		plays.add({ ts: Date.UTC(2024, 0, 10), ms: 200_000, track: "Harbour", artist: artist.name, album: "Tides", uri: `spotify:track:${"a".repeat(22)}`, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: plays.finish() });
+		open();
+		await loaded();
+		await waitFor(() => expect(lookUp).toHaveBeenCalled());
 	});
 });
 

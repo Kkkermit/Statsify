@@ -311,7 +311,7 @@ test("an artist's most played songs and albums show their covers, open and play 
 	const errors = trackErrors(page);
 	await enterDemo(page, "/top/artists");
 	await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
-	const songs = page.getByRole("list", { name: "Most played tracks" });
+	const songs = page.getByRole("list", { name: "Your most played songs" });
 	const albums = page.getByRole("list", { name: "Most played albums" });
 	for (const list of [songs, albums]) {
 		await list.scrollIntoViewIfNeeded();
@@ -352,7 +352,7 @@ test("an artist's chart is as tall as the chart, whatever is beside or below it"
 	// Narrower (or with something docked beside the page), one under the other, songs in two columns.
 	await page.setViewportSize({ width: 1100, height: 768 });
 	await expect.poll(async () => (await card("Your most played songs")).x).toBe((await card("Listening over time")).x);
-	const rows = you.getByRole("list", { name: "Most played tracks" }).getByRole("listitem");
+	const rows = you.getByRole("list", { name: "Your most played songs" }).getByRole("listitem");
 	expect((await box(rows.last())).x).toBeGreaterThan((await box(rows.first())).x);
 });
 

@@ -68,6 +68,8 @@ export function useScrollKeys(): void {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (!SCROLL_KEYS.includes(e.key) || e.defaultPrevented || (document.activeElement ?? document.body) !== document.body) return;
+			// Not to the page behind the phone's More sheet.
+			if (document.querySelector('[aria-modal="true"]')) return;
 			document.getElementById("main")?.focus({ preventScroll: true });
 		};
 		window.addEventListener("keydown", onKey);

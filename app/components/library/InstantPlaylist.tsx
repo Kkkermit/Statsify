@@ -18,7 +18,11 @@ import { songLinks } from "./songLinks";
  */
 const useSaves = create<Record<string, "saving" | "saved" | undefined>>(() => ({}));
 
-/** Save songs (as links, at most 100) as a private playlist in your Spotify account, called `playlistName`. `title` names the list to screen readers; `short` says only Save, where there's little room. */
+/**
+ * Save songs (as links, at most 100) as a private playlist in your Spotify account, called
+ * `playlistName`. `title` names the list to screen readers; `short` says only Save, where there's
+ * little room.
+ */
 export function SaveToSpotify({ title, playlistName, description, tracks, short = false }: { title: string; playlistName: string; description: string; tracks: string[]; short?: boolean }) {
 	const navigate = useNavigate();
 	const key = `${currentSession()}\n${playlistName}\n${tracks.join(" ")}`;

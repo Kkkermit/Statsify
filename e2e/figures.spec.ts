@@ -356,7 +356,7 @@ test.describe("the demo", () => {
 		await enterDemo(page, "/top/artists");
 		await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
 		const you = page.getByRole("region", { name: "You and The Static Atlas" });
-		const most = you.getByRole("list", { name: "Most played tracks" }).getByRole("listitem");
+		const most = you.getByRole("list", { name: "Your most played songs" }).getByRole("listitem");
 		await expect(most.first()).toContainText(/\d plays?$/);
 		const plays = (await most.allInnerTexts()).map((t) => Number(/([\d,]+) plays?$/.exec(t)?.[1].replace(/,/g, "")));
 		expect(plays.length).toBeGreaterThan(1);

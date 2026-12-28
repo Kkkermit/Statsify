@@ -608,11 +608,13 @@ export function years(ds: Dataset): YearRow[] {
 }
 
 export interface ArtistHistory {
+	/** Index into `Dataset.artists`. */
+	artist: number;
 	ms: number;
 	plays: number;
 	firstTs: number | null;
 	lastTs: number | null;
-	/** The songs streamed at all, most first (then by time): at most fifty, as an instant playlist holds. */
+	/** The songs streamed at all, most first (then by time): at most fifty. */
 	tracks: RankedTrack[];
 	series: SeriesPoint[];
 	rank: number | null;
@@ -644,6 +646,7 @@ export function artistHistory(ds: Dataset, artistName: string): ArtistHistory | 
 	const series: SeriesPoint[] = [];
 	if (months.length) for (let t = months[0]; t <= months[months.length - 1]; t = nextBucket(t, "month")) series.push(monthly.get(t) ?? { t, ms: 0, plays: 0 });
 	return {
+		artist: artistIdx,
 		ms,
 		plays,
 		firstTs: rows.length ? Math.min(...rows.map((r) => r.firstTs)) : null,
