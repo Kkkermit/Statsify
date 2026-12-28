@@ -41,6 +41,8 @@ describe("settings", () => {
 			previewVolume: 0.2,
 			defaultRange: "all_time",
 			sidebarCollapsed: true,
+			queueView: "window",
+			queueOpen: true,
 		} as const;
 		useSettings.setState({
 			...kept,

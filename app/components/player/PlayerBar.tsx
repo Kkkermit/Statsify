@@ -3,7 +3,7 @@ import { SPOTIFY_DOWNLOAD_URL } from "../../lib/env";
 import { IS_MAC, openExternal } from "../../lib/platform";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { openQueue } from "../../player/queueView";
+import { QUEUE_BUTTON, toggleQueue, useQueueBeside, useQueueDocks } from "../../player/queueView";
 import { shownProgress, usePlayer } from "../../player/store";
 import { useProgressTick } from "../../player/useProgressTick";
 import { Artwork, Equalizer } from "../media/Artwork";
@@ -33,7 +33,8 @@ function Banner({ role, icon, onDismiss, children }: { role: "status" | "alert";
 	);
 }
 
-function IssueBanner({ onDevices }: { onDevices: () => void }) {
+/** Why nothing plays, or nothing can be controlled, and what to do about it. */
+export function IssueBanner({ onDevices }: { onDevices: () => void }) {
 	const issue = usePlayer((s) => s.issue);
 	const launching = usePlayer((s) => s.launching);
 	const clear = usePlayer((s) => s.clearIssue);
@@ -123,6 +124,25 @@ function MiniProgress() {
 	);
 }
 
+/** Shows and hides the queue beside the page, or opens it in a window (Settings, or a window with no room for it). */
+function QueueButton({ shortcut }: { shortcut: string | undefined }) {
+	const docks = useQueueDocks();
+	const shown = useQueueBeside();
+	return (
+		<IconButton
+			id={QUEUE_BUTTON}
+			label="Queue"
+			size="sm"
+			active={shown}
+			onClick={toggleQueue}
+			aria-keyshortcuts={shortcut}
+			{...(docks ? { "aria-pressed": shown, "data-tip-state": shown ? "on" : "off" } : { "aria-haspopup": "dialog" as const })}
+		>
+			<ListMusic aria-hidden className="size-4" />
+		</IconButton>
+	);
+}
+
 /** Persistent player at the bottom of the window (compact "mini player" on phones). */
 export function PlayerBar() {
 	// Not the whole snapshot, which is new on every poll: the store keeps these as they were.
@@ -194,9 +214,7 @@ export function PlayerBar() {
 					<IconButton label="Lyrics" size="sm" aria-pressed={lyrics.on} active={lyrics.on} onClick={lyrics.toggle} data-tip-state={lyrics.on ? "on" : "off"} aria-keyshortcuts={keys("L")}>
 						<MicVocal aria-hidden className="size-4" />
 					</IconButton>
-					<IconButton label="Queue" size="sm" aria-haspopup="dialog" onClick={openQueue}>
-						<ListMusic aria-hidden className="size-4" />
-					</IconButton>
+					<QueueButton shortcut={keys("Q")} />
 					<IconButton
 						label={device ? `Playing on ${device.name}. Change device` : "Connect to a device"}
 						size="sm"

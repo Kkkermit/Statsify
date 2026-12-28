@@ -1,4 +1,4 @@
-import { Disc3, ExternalLink, Play } from "lucide-react";
+import { Disc3, ExternalLink, ListPlus, Play } from "lucide-react";
 import { Fragment } from "react";
 import { Link, useParams } from "react-router";
 import { Artwork } from "../components/media/Artwork";
@@ -20,6 +20,7 @@ export default function Album() {
 	const { id } = useParams();
 	const album = useAlbum(id);
 	const playContext = usePlayer((s) => s.playContext);
+	const addToQueue = usePlayer((s) => s.addToQueue);
 	const songs = useSongListOptions();
 	const al = album.data;
 	useStartGone("album", id, album.error);
@@ -90,7 +91,10 @@ export default function Album() {
 						<Button size="lg" variant="ghost" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(al.uri)}>
 							Open in Spotify
 						</Button>
-						<ItemMenu item={{ kind: "album", id: al.id, name: al.name }} />
+						<ItemMenu
+							item={{ kind: "album", id: al.id, name: al.name }}
+							actions={[{ label: "Add to queue", icon: <ListPlus />, onSelect: () => void addToQueue(al.tracks, al.name), disabled: !al.tracks.length }]}
+						/>
 						<div className="ml-auto">
 							<SongViewOptions columns={["duration"]} />
 						</div>

@@ -302,7 +302,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 
 			<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
 				<h2 className="sr-only">{title}</h2>
-				<section aria-label="Totals" className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+				<section aria-label="Totals" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 					<StatTile
 						label="Streams"
 						icon={<Activity />}

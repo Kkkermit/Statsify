@@ -25,7 +25,7 @@ export default function Settings() {
 	return (
 		<Page title="Settings">
 			<PageHeader eyebrow="Preferences" title="Settings" description="Changes apply instantly and are saved on this device." />
-			<div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 @5xl:grid-cols-2">
 				<SettingsGroup title="Appearance" description="Themes, colours and transparency, your way.">
 					<ThemePicker />
 					<AccentPicker />
@@ -149,6 +149,18 @@ export default function Settings() {
 					<SettingsGroup title="Stats & playback">
 						<SettingRow label="Default time range" description="Used when opening Top charts.">
 							<Segmented size="sm" label="Default time range" value={s.defaultRange} onChange={(v) => s.set("defaultRange", v)} options={RANGE_OPTIONS} />
+						</SettingRow>
+						<SettingRow label="Queue" description="What the Queue button in the player bar opens. A narrow window always uses a window over the page.">
+							<Segmented
+								size="sm"
+								label="Queue"
+								value={s.queueView}
+								onChange={(v) => s.set("queueView", v)}
+								options={[
+									{ value: "side", label: "Right sidebar" },
+									{ value: "window", label: "Window" },
+								]}
+							/>
 						</SettingRow>
 						<SliderSetting label="Preview volume" value={`${Math.round(s.previewVolume * 100)}%`}>
 							<Slider label="Preview volume" value={Math.round(s.previewVolume * 100)} showThumb valueText={`${Math.round(s.previewVolume * 100)}%`} onChange={(v) => s.set("previewVolume", v / 100)} />

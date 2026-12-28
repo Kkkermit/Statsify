@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
 import { enterDemo, signOut } from "../../spotify/auth";
@@ -46,6 +46,34 @@ describe("<UpNext />", () => {
 
 		act(() => usePlayer.setState({ state: playing }));
 		expect(await screen.findByRole("table", { name: "Up next" })).toBeInTheDocument();
+	});
+
+	it("stays on show as songs change, however far Spotify's queue lags: what follows the song is in it", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		usePlayer.setState({ state: playing });
+		renderWithProviders(<UpNext />);
+		const list = await screen.findByRole("table", { name: "Up next" });
+		const { upcoming } = await vi.mocked(getQueue).mock.results[0].value;
+		vi.mocked(getQueue).mockReturnValue(new Promise(() => {}));
+		// Two songs on, from two quick presses of Next.
+		act(() => usePlayer.setState({ state: { ...playing, item: upcoming[1] } }));
+		expect(screen.getByRole("table", { name: "Up next" })).toBe(list);
+		expect(screen.getAllByRole("row")[0]).toHaveTextContent(upcoming[2].name);
+		expect(screen.getAllByRole("row")).toHaveLength(upcoming.length - 2);
+	});
+
+	it("an open menu stays with its song when the list moves on", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		usePlayer.setState({ state: playing });
+		renderWithProviders(<UpNext />);
+		await screen.findByRole("table", { name: "Up next" });
+		const { upcoming } = await vi.mocked(getQueue).mock.results[0].value;
+		const addToQueue = vi.fn(async () => {});
+		usePlayer.setState({ addToQueue });
+		fireEvent.click(screen.getByRole("button", { name: `More options for ${upcoming[3].name}` }));
+		act(() => usePlayer.setState({ state: { ...playing, item: upcoming[0] } }));
+		fireEvent.click(within(screen.getByRole("menu", { name: `More options for ${upcoming[3].name}` })).getByRole("menuitem", { name: "Add to queue" }));
+		expect(addToQueue).toHaveBeenCalledWith(upcoming[3]);
 	});
 
 	it("asks for a queue that failed again when the song changes, not every second", async () => {

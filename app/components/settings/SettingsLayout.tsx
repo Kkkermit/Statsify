@@ -10,15 +10,15 @@ export function SettingsGroup({ id, title, description, children }: { id?: strin
 			</h2>
 			{description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
 			{/* Every row is 16 px from its dividers; the first and last sit flush with the card's padding. */}
-			<div className="mt-5 divide-y divide-line [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">{children}</div>
+			<div className="@container mt-5 divide-y divide-line [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">{children}</div>
 		</section>
 	);
 }
 
-/** A setting's name and explanation on the left, its control on the right (stacked on phones). */
+/** A setting's name and explanation on the left, its control on the right (stacked where the card is narrow). */
 export function SettingRow({ label, description, children }: { label: string; description?: ReactNode; children: ReactNode }) {
 	return (
-		<div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+		<div className="flex flex-col gap-3 py-4 @md:flex-row @md:items-center @md:justify-between @md:gap-8">
 			<div className="min-w-0">
 				<p className="font-medium">{label}</p>
 				{description ? <p className="mt-0.5 text-sm text-muted">{description}</p> : null}

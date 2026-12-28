@@ -742,6 +742,7 @@ describe("normalisers (Spotify 2026 shapes)", () => {
 		const q = N.queue({ currently_playing: rawTrack, queue: [second, null, rawTrack] });
 		expect(q.upcoming.map((t) => t.uri)).toEqual(["spotify:track:t2"]);
 		expect(q.currentUri).toBe("spotify:track:t1");
+		expect(N.queue({ queue: Array.from({ length: 20 }, () => rawTrack) }).full).toBe(true);
 		expect(N.queue({ queue: "nonsense" })).toEqual({ upcoming: [], currentUri: null });
 	});
 
