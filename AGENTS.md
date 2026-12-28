@@ -127,6 +127,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `src/spotify_app.rs`        | Starting the Spotify app hidden (`spotify_launch_hidden`): a pure `plan()` per OS, process spawning, the "already running" check |
 | `src/updates.rs`            | New versions (`update_check/download/cancel/install`), around Tauri's updater: how this copy can be updated, one download at a time, and only what the built-in key signed |
 | `src/lock.rs`               | `lock()`: takes a mutex whether or not it is poisoned |
+| `src/whole_file.rs`         | `replace()`: a new file written beside the old one, flushed, then renamed over it (the saved state, the AppImage) |
 | `src/tray.rs`               | Tray icon and menu (`set_tray_tooltip`); forwards playback actions to the UI as `tray-action` events                             |
 | `src/window_material.rs`    | Mica / Acrylic behind the window (`window_set_material`): a pure `plan()`, and on Windows the window subclass that keeps it drawn while inactive |
 | `assets/oauth-done.html`    | The page the browser shows after a successful sign-in                                                                            |
@@ -1022,12 +1023,14 @@ installed until the user says so.
   AppImage and a Mac app in a folder it can be replaced in. The portable `.exe`, the `.deb` and builds
   without a key lead to the release's page (`download`); a Mac app still on its disk image is told to
   move first (`move`).
-- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then every six hours, unless
-  "Check for updates" is off or the demo is on; opening `/updates` checks too. A failed check is said on
-  that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
+- **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then six hours after each
+  answer, or ten minutes after a check that got none, unless "Check for updates" is off or the demo is on;
+  opening `/updates` checks too. A failed check is said on that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
   by the top bar's link until it's installed or skipped.
 - **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
-  the shell replaces the app and restarts it. Cancel counts at any moment before that, also before the
+  the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
+  replaces the AppImage itself (`replace_appimage`), since Tauri's updater moves the old one away before
+  it writes the new one. Cancel counts at any moment before that, also before the
   shell has started the download. `/updates` opens signed out too, since a new version may be what
   fixes signing in.
 - **Publishing** (`release.yml`'s "Sign the updates"): signs each package and writes `latest.json` with

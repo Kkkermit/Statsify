@@ -82,12 +82,9 @@ function offer(): void {
 	useUpdateOffer.setState({ version: release?.newer && release.version !== skipped ? release.version : null });
 }
 
-let lastTry = 0;
-
 /** Ask what the latest release is, unless an answer or an update is already on its way. */
 export async function checkForUpdate(): Promise<void> {
 	if (useUpdates.getState().busy) return;
-	lastTry = Date.now();
 	useUpdates.setState({ busy: "checking", error: null });
 	try {
 		const release = parseRelease(await invokeDesktop("update_check"));
@@ -155,7 +152,9 @@ export function skipUpdate(skip: boolean): void {
 async function checkIfDue(open: () => void): Promise<void> {
 	// The demo is the app without a network.
 	if (!useSettings.getState().checkForUpdates || useAuth.getState().status === "demo") return;
-	if (lastTry && Date.now() - lastTry < CHECK_EVERY_MS) return;
+	// One that failed counts for nothing: a computer that has just started or woken may not be online yet.
+	const { checkedAt } = useUpdates.getState();
+	if (checkedAt && Date.now() - checkedAt < CHECK_EVERY_MS) return;
 	await checkForUpdate();
 	// Nobody asked, so a check that failed is nobody's business: the next one may not.
 	if (!onUpdatesPage()) useUpdates.setState({ error: null });

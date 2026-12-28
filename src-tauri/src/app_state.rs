@@ -13,15 +13,13 @@
 //! different was changed by an older Statsify that doesn't keep the file.
 
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::lock::lock;
+use crate::whole_file;
 
 pub const FILE_NAME: &str = "app-state.json";
 const VERSION: u32 = 1;
@@ -112,52 +110,6 @@ fn parse_current(bytes: &[u8]) -> Option<Saved> {
     })
 }
 
-/// Write a new file, flush it to disk and rename it over `path`, which is therefore always whole.
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("json.tmp");
-    {
-        let mut options = OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        // It holds the Spotify sign-in. On Windows, AppData is private to the user already.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(&tmp)?;
-        let written = file.write_all(bytes).and_then(|()| file.sync_all());
-        if let Err(err) = written {
-            // On a full disk, a half-written copy would take more of the room that is left.
-            drop(file);
-            let _ = std::fs::remove_file(&tmp);
-            return Err(err);
-        }
-    }
-    // Windows refuses to replace a file while another program (an antivirus, a backup) reads it.
-    let mut attempt = 0;
-    loop {
-        match std::fs::rename(&tmp, path) {
-            Ok(()) => break,
-            Err(_) if attempt < 4 => {
-                attempt += 1;
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
-                return Err(e);
-            }
-        }
-    }
-    // The rename is on disk only once the folder is (NTFS journals it).
-    #[cfg(unix)]
-    if let Some(dir) = path.parent() {
-        if let Ok(dir) = std::fs::File::open(dir) {
-            let _ = dir.sync_all();
-        }
-    }
-    Ok(())
-}
-
 #[derive(Default)]
 struct Inner {
     path: Option<PathBuf>,
@@ -225,7 +177,9 @@ impl AppState {
             std::fs::create_dir_all(dir)
                 .map_err(|e| format!("Couldn't create the settings folder: {e}"))?;
         }
-        write_atomic(&path, &bytes).map_err(|e| format!("Couldn't save the settings: {e}"))?;
+        // It holds the Spotify sign-in: only the user may read it.
+        whole_file::replace(&path, &bytes, 0o600)
+            .map_err(|e| format!("Couldn't save the settings: {e}"))?;
         inner.saved = Some(Saved {
             generation,
             entries: next,
@@ -284,6 +238,8 @@ pub async fn state_save(
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use crate::temp_dir::TempDir;
 
