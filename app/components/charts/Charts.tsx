@@ -94,9 +94,10 @@ export function BarList({ items, max, label, ranked = true }: { items: BarItem[]
 						{ranked ? <span className="w-5 shrink-0 text-right text-xs text-subtle tabular-nums">{idx + 1}</span> : null}
 						{item.leading}
 						<span className="min-w-0 flex-1">
-							<span className="flex items-baseline justify-between gap-3">
-								<span className="truncate text-sm font-semibold text-fg">{item.label}</span>
-								<span className="shrink-0 text-sm text-muted tabular-nums">{item.display}</span>
+							{/* The figure moves below the name when both don't fit, rather than squeezing it out. */}
+							<span className="flex flex-wrap items-baseline gap-x-3">
+								<span className="min-w-0 flex-1 basis-20 truncate text-sm font-semibold text-fg">{item.label}</span>
+								<span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{item.display}</span>
 							</span>
 							{item.sublabel ? <span className="block truncate text-xs text-muted">{item.sublabel}</span> : null}
 							{pct === null ? null : (

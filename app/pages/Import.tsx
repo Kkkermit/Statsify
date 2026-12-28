@@ -295,7 +295,7 @@ function HowToGetIt() {
 					{
 						t: "Open Spotify's privacy page",
 						b: (
-							<Button variant="outline" size="sm" className="mt-3" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SPOTIFY_DATA_REQUEST_URL)}>
+							<Button variant="outline" size="sm" wrap className="mt-3" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SPOTIFY_DATA_REQUEST_URL)}>
 								Privacy settings
 							</Button>
 						),
