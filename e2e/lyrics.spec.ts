@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSpotify } from "./mock-spotify";
-import { box, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { box, holdAnswers, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
 import { contrastBehind } from "./pixels";
 
 /**
@@ -295,17 +295,8 @@ test.describe("lyrics", () => {
 
 	test("the header is as tall while the song and its lyrics are on their way, so nothing under it moves [all sizes]", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "line" });
-		const hold = async (url: string) => {
-			let answer = () => {};
-			const answered = new Promise<void>((resolve) => (answer = resolve));
-			await page.route(url, async (route) => {
-				await answered;
-				await route.fallback();
-			});
-			return answer;
-		};
-		const playerAnswers = await hold("https://api.spotify.com/v1/me/player?**");
-		const lyricsAnswer = await hold("https://lrclib.net/**");
+		const playerAnswers = await holdAnswers(page, "https://api.spotify.com/v1/me/player?**");
+		const lyricsAnswer = await holdAnswers(page, "https://lrclib.net/**");
 		await page.goto("/lyrics");
 		const header = page.locator("#main header");
 		const height = async () => (await box(header)).height;

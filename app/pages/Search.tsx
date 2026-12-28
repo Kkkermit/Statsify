@@ -95,7 +95,8 @@ function SearchView() {
 						placeholder="What do you want to find?"
 						className="min-w-0 flex-1 bg-transparent text-lg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
 					/>
-					{remote.isFetching ? <Spinner label="Searching" /> : null}
+					{/* Until the first results come, their rows below are what's loading. */}
+					{remote.isFetching && !remote.isPending ? <Spinner label="Searching" /> : null}
 					{q ? (
 						<button
 							type="button"

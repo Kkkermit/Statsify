@@ -44,6 +44,17 @@ export function trackErrors(page: Page): string[] {
 	return errors;
 }
 
+/** Keep every answer to requests for `url` waiting until the function it returns is called. */
+export async function holdAnswers(page: Page, url: string | RegExp): Promise<() => void> {
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(url, async (route) => {
+		await answered;
+		await route.fallback();
+	});
+	return answer;
+}
+
 /** Let entrance animations finish, so contrast is measured at full opacity. */
 export async function settleAnimations(page: Page): Promise<void> {
 	await page.waitForFunction(() =>

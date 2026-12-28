@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, seedDemo, trackErrors } from "./helpers";
+import { box, holdAnswers, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -715,12 +715,7 @@ test("search opened while the next page is still downloading keeps the focus", a
 
 test("a click on a page whose code is slow to arrive shows it's coming, over the page before it", async ({ page }) => {
 	await seedDemo(page);
-	let arrive = () => {};
-	const arrived = new Promise<void>((resolve) => (arrive = resolve));
-	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
-		await arrived;
-		await route.fallback();
-	});
+	const arrive = await holdAnswers(page, /\/assets\/Settings-[\w-]+\.js$/);
 	await page.goto("/import");
 	const before = page.getByRole("heading", { level: 1, name: "Import your listening history" });
 	await expect(before).toBeVisible();
@@ -830,12 +825,7 @@ test("an album opened from its card shows its name and cover at once, and Spotif
 	expect(asked()).toBe(0);
 
 	// Its songs take their time.
-	let answer = () => {};
-	const answered = new Promise<void>((resolve) => (answer = resolve));
-	await page.route("https://api.spotify.com/v1/albums/**", async (route) => {
-		await answered;
-		await route.fallback();
-	});
+	const answer = await holdAnswers(page, "https://api.spotify.com/v1/albums/**");
 	const rested = page.waitForRequest("https://api.spotify.com/v1/albums/**");
 	await card.hover();
 	await rested;
