@@ -44,7 +44,7 @@ function ShiftCard({
 			<CardHeading icon={icon}>{title}</CardHeading>
 			<p className="mt-1 text-sm text-muted">{description}</p>
 			{tracks.length ? (
-				// The rows' own padding lines them up with the card's title.
+				// Lines the rows up with the card's title.
 				<div className="-mx-2 mt-3">
 					<TrackList
 						label={title}
@@ -62,10 +62,10 @@ function ShiftCard({
 	);
 }
 
-/** Three cards of songs: side by side only where each has as much room for its titles as on a phone. */
+/** Side by side only where each card has as much room for its titles as on a phone. */
 const SONG_CARDS = "grid grid-cols-1 gap-6 @4xl:grid-cols-3";
 
-/** The Taste profile tab of Insights, from Spotify's own top lists (no history needed). */
+/** Insights' Taste profile tab, from Spotify's own top lists: it needs no history. */
 export function TasteInsights() {
 	const short = useTopTracks("short_term");
 	const medium = useTopTracks("medium_term");

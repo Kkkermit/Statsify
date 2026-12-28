@@ -24,7 +24,7 @@ import {
 	YearsSection,
 } from "./HistorySections";
 
-/** The sections after the summary, in their default order (ids are kept in saved layouts). */
+/** The sections after the summary, in their default order. Saved layouts keep the ids. */
 const HISTORY_SECTIONS = ["charts", "top-lists", "records", "habits", "discovery", "least-played", "years", "podcasts"];
 
 function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; value: string; onChange: (id: string) => void }) {
@@ -35,16 +35,13 @@ function RangeRow({ presets, value, onChange }: { presets: H.RangePreset[]; valu
 	);
 }
 
-/**
- * The Listening history tab of Insights: everything from your saved plays, for a chosen period.
- * `onSections` says whether the period has any songs, and so sections (which Customise lays out).
- */
+/** Insights' Listening history tab. `onSections`: whether the period has any songs, and so sections to customise. */
 export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: (any: boolean) => void }) {
 	const now = useDailyNow();
 	const presets = useMemo(() => H.rangePresets(ds, now), [ds, now]);
 	const [presetId, setPresetId, chosenPreset] = useAddressState<string>("period", "all", (v) => presets.some((p) => p.id === v));
 	const [rankBy, setRankBy] = useBackState<H.RankBy>("rank-by", "ms");
-	// Controls update instantly; the heavy figures follow, drawn in the background.
+	// The controls change at once; the figures follow.
 	const deferredRankBy = useDeferredValue(rankBy);
 	const stale = presetId !== chosenPreset || deferredRankBy !== rankBy;
 	const preset = presets.find((p) => p.id === presetId) ?? presets[0];
@@ -59,7 +56,6 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 			<>
 				<RangeRow presets={presets} value={chosenPreset} onChange={setPresetId} />
 				{data.podcasts ? (
-					// No songs, but podcasts or audiobooks: those are worth showing on their own.
 					<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
 						<p className="mb-2 text-sm text-muted">No songs played in this period, only podcasts and audiobooks.</p>
 						<PodcastsSection podcasts={data.podcasts} periodLabel={preset.label} />
@@ -93,7 +89,6 @@ export function HistoryInsights({ ds, onSections }: { ds: Dataset; onSections?: 
 		<>
 			<RangeRow presets={presets} value={chosenPreset} onChange={setPresetId} />
 			<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
-				{/* The summary stays first: it says what the rest is about. */}
 				<SummarySection s={data.summary} />
 				<CustomisableSections page="insights" defaults={HISTORY_SECTIONS} sections={sections} />
 			</div>
