@@ -69,6 +69,9 @@ test("a new version is offered once, then downloaded, installed and started [all
 	);
 	await expect(page.getByText("10 of 40 MB")).toBeVisible();
 	await noSeriousA11y(page, "an update downloading");
+	// From a server that doesn't say how long the file is.
+	await desktop.emit("update-progress", { received: 20_000_000, total: null });
+	await expect(page.getByText("20 MB so far")).toBeVisible();
 	expect(await asked("update_install")).toBe(0);
 	await desktop.endDownload();
 	await expect(page.getByRole("heading", { name: "Installing Statsify 1.7.0" })).toBeFocused();
