@@ -739,12 +739,12 @@ export function TasteSection({ data: { parts, audiences } }: { data: ExportInsig
 /** Things written, by Spotify or to it, each with where and when. */
 function Texts({ items, label }: { items: (DatedText & { meta: string | null })[]; label?: string }) {
 	return (
-		<ul aria-label={label} className="grid gap-4">
+		<ul aria-label={label} className="grid grid-cols-1 gap-4">
 			{items.map((t, i) => (
 				<li key={i}>
 					<p className="max-w-3xl text-sm leading-relaxed break-words text-fg">{t.text}</p>
 					{t.meta || t.at !== null ? (
-						<p className="mt-0.5 text-xs text-muted">
+						<p className="mt-0.5 text-xs break-words text-muted">
 							{[t.meta, t.at === null ? null : formatDate(t.at)].filter(Boolean).join(" · ")}
 						</p>
 					) : null}
@@ -801,11 +801,11 @@ export function MoreSection({ data: { parts } }: { data: ExportInsightsData }) {
 				) : null}
 				{ratings.length || comments.length ? (
 					<ChartFrame title="Podcasts" description="What you rated and wrote">
-						<div className="grid gap-5">
+						<div className="grid grid-cols-1 gap-5">
 							{ratings.length ? (
 								<MoreRows count={ratings.length} first={5} what="ratings">
 									{(shown) => (
-										<ul aria-label="Podcast ratings" className="grid gap-3">
+										<ul aria-label="Podcast ratings" className="grid grid-cols-1 gap-3">
 											{ratings.slice(0, shown).map((r, i) => (
 												<li key={i} className="flex items-center justify-between gap-3">
 													<span className="min-w-0">

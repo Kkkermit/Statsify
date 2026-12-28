@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountDataZip } from "./fake-export";
+import { accountDataFiles, accountDataZip, zipExport } from "./fake-export";
 import { noSeriousA11y, seedDemo, settleAnimations, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
@@ -171,6 +171,37 @@ test("what is kept on the Import page shows on the tab, and goes when it is remo
 	await expect(page.getByText(/^Nothing from a Spotify export is kept here yet/)).toBeVisible();
 	await expect(tab(page)).toHaveCount(0);
 	expect(errors).toEqual([]);
+});
+
+test("names and words too long for a line stay inside their cards [all sizes]", async ({ page }) => {
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	const endless = "W".repeat(300);
+	const files = JSON.parse(
+		JSON.stringify(accountDataFiles()).replace(
+			/Paper Lantern|The Example Band|Morning coffee|Harbour Stories|Super Listeners|indie folk|play something calm|More about the lighthouse!|Warm guitars|Concert goers/g,
+			endless,
+		),
+	);
+	await page
+		.locator('input[type="file"]')
+		.setInputFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from(zipExport(files)) });
+	await region(page, "Also in your export").getByRole("button", { name: "Keep all 9 parts" }).click();
+	await expect(region(page, "Kept 9 parts of your export")).toBeVisible();
+	await page.goto("/insights?tab=export");
+	await expect(h2s(page)).toHaveText(SECTIONS);
+	await settled(page);
+	expect(await page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+	// A card in a row can run over the next one without the page scrolling.
+	const past = await page.locator("main .card").evaluateAll((cards) =>
+		cards.flatMap((card) => {
+			const right = card.getBoundingClientRect().right;
+			const over = [...card.querySelectorAll("*")].find((el) => el.getBoundingClientRect().right > right + 1);
+			return over ? [`${card.getAttribute("aria-label")}: ${over.outerHTML.slice(0, 80)}`] : [];
+		}),
+	);
+	expect(past).toEqual([]);
 });
 
 test("with nothing kept there is no tab, its address points to Import, and its code stays away", async ({ page }) => {
