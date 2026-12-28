@@ -5,9 +5,11 @@ import { StatTile, StatTileSkeleton } from "../components/charts/Charts";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { ButtonLink } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
-import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
+import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
+import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
 import { openEntity } from "../components/history/sheetStore";
+import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { FLAG } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { useAddressState } from "../lib/addressState";
@@ -35,6 +37,7 @@ function groupByDay(plays: RecentPlay[], today: number): { label: string; plays:
 export default function Recent() {
 	const recent = useRecentlyPlayed();
 	const dataset = useHistory((s) => s.dataset);
+	const history = useHistoryPhase();
 	const playTracks = usePlayer((s) => s.playTracks);
 	const [view, setView] = useAddressState<"spotify" | "log">("view", "spotify", (v) => v === "log");
 	const stats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
@@ -137,6 +140,14 @@ export default function Recent() {
 						</div>
 					</>
 				)
+			) : history.phase === "loading" ? (
+				<div className="card p-2">
+					<SkeletonRows rows={10} />
+				</div>
+			) : history.phase === "error" ? (
+				<ErrorState error={history.error} onRetry={history.retry} />
+			) : history.phase === "unavailable" ? (
+				<HistoryUnavailable />
 			) : !log.length ? (
 				<EmptyState
 					icon={<Upload />}

@@ -422,18 +422,18 @@ calendar runs to today, and Overview and Insights move their periods on when the
 `null` and the UI explains why). Heavy views compute in deferred renders and mark themselves
 `aria-busy` meanwhile.
 
-The pages that show the history (Streams, All time, Insights, Import) ask `useHistoryPhase()`
-(`components/history/`) whether it is open yet: it is kept per account, so it opens once Spotify
-has said who is signed in, or at once with the account this sign-in had last time
-(`useAccountId()` in `spotify/queries.ts`: `/me` answered in the current session is saved with the
-tokens as `account`), so a PC that starts before its network does still opens its history and
-folders. When neither is known and that request fails, they show the error with a retry rather
-than loading for ever. Until it has opened nothing claims there is no history (no "import your
-history" yet). While it loads they show `HistorySkeleton`: the stat tiles and first chart they
-open with, saying after 8 s that opening is taking longer than usual. When the database can't be
-opened (locked, damaged, from a newer version) the phase is `unavailable` and they show
-`HistoryUnavailable` (why, and Try again), never the import nudge; a save the database refused
-says so ("Couldn't save new plays: …"), not that Spotify couldn't be reached.
+The pages that show the history (Streams, All time, Insights, Import, Recently played's saved log)
+ask `useHistoryPhase()` (`components/history/`) whether it is open yet: it is kept per account, so
+it opens once Spotify has said who is signed in, or at once with the account this sign-in had last
+time (`useAccountId()` in `spotify/queries.ts`: `/me` answered in the current session is saved with
+the tokens as `account`), so a PC that starts before its network does still opens its history and
+folders. When neither is known and that request fails, they show the error with a retry rather than
+loading for ever. Until it has opened nothing claims there is no history (no "import your history"
+yet). While it loads they show `HistorySkeleton` (the saved log, rows): the stat tiles and first
+chart they open with, saying after 8 s that opening is taking longer than usual. When the database
+can't be opened (locked, damaged, from a newer version) the phase is `unavailable` and they show
+`HistoryUnavailable` (why, and Try again), never the import nudge; a save the database refused says
+so ("Couldn't save new plays: …"), not that Spotify couldn't be reached.
 
 **Names, dates and figures lead somewhere**, the same way in every list. A row from the history opens
 the details sheet (`openEntity`), and so does a song's title in a list of Spotify's (`openTrackStats`),
