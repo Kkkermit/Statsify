@@ -26,14 +26,14 @@ export function materialFor({ material, transparency, performance }: MaterialSet
 export interface MaterialWindow {
 	/** With `reassert`, only makes sure the material already set is still drawn. */
 	setMaterial(effect: DesktopEffect, reassert: boolean): Promise<void>;
-	readState(): Promise<{ minimized: boolean }>;
+	isMinimized(): Promise<boolean>;
 	listen(handlers: MaterialWindowEvents): Promise<() => void>;
 }
 
 export interface MaterialWindowEvents {
 	focus(focused: boolean): void;
-	/** Maximising, full screen, minimising and restoring are resizes too. */
-	changed(kind: "move" | "resize" | "scale"): void;
+	/** Moved, resized (maximising, full screen, minimising and restoring are resizes too) or changed scale. */
+	changed(): void;
 }
 
 /** A move or resize sends events every frame: act once they have stopped for this long. */
@@ -92,7 +92,7 @@ export function createMaterialController(win: MaterialWindow): MaterialControlle
 	const settle = async () => {
 		timer = undefined;
 		try {
-			minimized = (await win.readState()).minimized;
+			minimized = await win.isMinimized();
 		} catch {
 			/* keep the last known state */
 		}

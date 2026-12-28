@@ -191,18 +191,14 @@ export function desktopMaterialWindow(): MaterialWindow {
 		async setMaterial(effect, reassert) {
 			await invoke("window_set_material", { material: effect, reassert });
 		},
-		async readState() {
-			const win = await current();
-			const [fullscreen, maximized, minimized] = await Promise.all([win.isFullscreen(), win.isMaximized(), win.isMinimized()]);
-			return { fullscreen: Boolean(fullscreen), maximized: Boolean(maximized), minimized: Boolean(minimized) };
-		},
+		isMinimized: async () => (await current()).isMinimized(),
 		async listen(on) {
 			const win = await current();
 			const offs = await Promise.all([
 				win.onFocusChanged(({ payload }) => on.focus(payload)),
-				win.onResized(() => on.changed("resize")),
-				win.onMoved(() => on.changed("move")),
-				win.onScaleChanged(() => on.changed("scale")),
+				win.onResized(() => on.changed()),
+				win.onMoved(() => on.changed()),
+				win.onScaleChanged(() => on.changed()),
 			]);
 			return () => {
 				for (const off of offs) void off();

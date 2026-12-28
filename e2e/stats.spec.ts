@@ -414,7 +414,7 @@ test("the Delete history dialog fits a 320 px phone, even at the largest interfa
 		expect(b.x + b.width, name).toBeLessThanOrEqual(d.x + d.width);
 	}
 	expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-	expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 });
 
 test.describe("signed in", () => {
