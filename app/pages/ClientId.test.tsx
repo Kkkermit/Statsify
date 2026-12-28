@@ -110,6 +110,16 @@ describe("changing the Client ID while signed out", () => {
 		expect(useSettings.getState().clientId).toBe("");
 	});
 
+	it("takes the ID out of the pasted address of the app's dashboard page", async () => {
+		const user = userEvent.setup();
+		renderApp("/setup");
+		const field = screen.getByLabelText("Client ID");
+		await user.clear(field);
+		await user.click(field);
+		await user.paste(`https://developer.spotify.com/dashboard/${RIGHT}`);
+		expect(field).toHaveValue(RIGHT);
+	});
+
 	it("a failed sign-in offers to check the Client ID, with the redirect URI to compare", async () => {
 		const user = userEvent.setup();
 		useAuth.setState({ error: "Sign-in timed out. Please try again.", signInFailed: true });
