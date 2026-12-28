@@ -201,7 +201,7 @@ their own, and the app asks for it on first run.
 The Release workflow does a **dry run**, building and packaging everything without releasing,
 when a pull request changes it, the version script or `scripts/update-manifest.ts`. It signs the updates
 with a key it makes for that run, so nothing can be installed from it. You can also start one from **Actions → Release → Run workflow** on any branch. The run's `release`
-artifact holds exactly the files a release would have. Started from a tag instead of a branch,
+and `update-manifest` artifacts hold the files a release would have. Started from a tag instead of a branch,
 it releases that tag. Release on main only runs on `main`; all it does itself is read the version
 and look for its tag.
 

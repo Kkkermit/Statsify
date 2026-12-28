@@ -54,6 +54,9 @@ describe("checkSignature", () => {
 		],
 		["no signature", { signature: "" }, "isn't a signature"],
 		["no key", { publicKey: "" }, "isn't a signature"],
+		// The app reads neither, though Node does.
+		["a key pasted with its line break", { publicKey: `${TAURI.publicKey}\n` }, "the app's public key isn't base64"],
+		["a signature with a space in it", { signature: TAURI.signature.replace("K", "K ") }, "isn't a signature"],
 	])("refuses %s", (_, change, reason) => expect(() => check(change)).toThrow(reason));
 });
 
