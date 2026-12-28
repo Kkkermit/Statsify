@@ -43,6 +43,9 @@ export function packagesFor(version: string): Record<string, string> {
 /** What Node needs in front of a bare Ed25519 key (RFC 8410). */
 const ED25519_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
+/** As strict as the app, which refuses the line breaks, spaces and missing padding that Node skips over. */
+const isBase64 = (text: string) => Buffer.from(text, "base64").toString("base64") === text;
+
 /** The lines of a minisign file, which Tauri's keys and signatures hold as base64. */
 const minisignLines = (base64: string) => Buffer.from(base64, "base64").toString("utf8").split("\n");
 
@@ -51,10 +54,12 @@ const minisignLines = (base64: string) => Buffer.from(base64, "base64").toString
  * for this version (which stops an older signed package from passing for the new one). Throws why not.
  */
 export function checkSignature(file: Buffer, signature: string, publicKey: string, version: string): void {
+	if (!isBase64(publicKey)) throw new Error("can't be checked: the app's public key isn't base64 on one line");
 	const key = Buffer.from(minisignLines(publicKey)[1] ?? "", "base64");
 	const [, signed = "", trustedLine = "", global = ""] = minisignLines(signature);
 	const bytes = Buffer.from(signed, "base64");
-	if (key.length !== 42 || bytes.length !== 74 || !trustedLine.startsWith("trusted comment: ")) {
+	const complete = key.length === 42 && bytes.length === 74 && trustedLine.startsWith("trusted comment: ");
+	if (!complete || !isBase64(signature)) {
 		throw new Error("isn't a signature");
 	}
 	if (!key.subarray(2, 10).equals(bytes.subarray(2, 10))) throw new Error("is signed by another key than the app's");
