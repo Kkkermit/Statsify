@@ -1,8 +1,7 @@
-/** Reading an export's zip an entry at a time, safe against ones made to exhaust memory or time. */
+/** Reads an export's zip one entry at a time, whatever a crafted one claims to hold. */
 import { unzipSync } from "fflate";
 import { LIMITS } from "./importLimits";
 
-/** A zip claiming more entries than LIMITS.zipEntries. */
 export class TooManyEntriesError extends Error {
 	constructor() {
 		super("Too many files inside to be a Spotify export");
@@ -10,7 +9,7 @@ export class TooManyEntriesError extends Error {
 	}
 }
 
-/** Counts a zip's directory entries as they are read, and stops the read past the limit. */
+/** Called for each entry read, stops the read past the limit. */
 function entryCounter(): () => void {
 	let seen = 0;
 	return () => {
@@ -22,10 +21,9 @@ const u16 = (d: Uint8Array, at: number) => d[at] | (d[at + 1] << 8);
 const u32 = (d: Uint8Array, at: number) => (d[at] | (d[at + 1] << 8) | (d[at + 2] << 16) | (d[at + 3] << 24)) >>> 0;
 
 /**
- * How many entries a zip's end record says it holds, read the way fflate's `unzipSync` reads it
- * (the ZIP64 record's count when there is one), or 0 if there's no end record to read. The
- * entry counter only sees entries fflate reaches, and fflate may give up earlier on one that
- * claims billions (it checks each entry against the file's size first): this says why.
+ * How many entries a zip's end record claims, read as fflate reads it (the ZIP64 record's count when
+ * there is one), or 0 without an end record. `entryCounter` alone isn't enough: on a zip that claims
+ * billions, fflate can give up for its own reasons before reaching the limit.
  */
 function claimedEntries(data: Uint8Array): number {
 	// The end record is at most 65,535 bytes of comment from the end.
@@ -41,21 +39,17 @@ function claimedEntries(data: Uint8Array): number {
 	return 0;
 }
 
-/** Refuse a zip whose directory claims more entries than LIMITS.zipEntries, before reading any. */
 function refuseTooMany(data: Uint8Array): void {
 	if (claimedEntries(data) > LIMITS.zipEntries) throw new TooManyEntriesError();
 }
 
 export interface ZipEntry {
 	name: string;
-	/** Uncompressed size claimed by the zip header (checked before anything is allocated). */
+	/** Uncompressed, as the zip claims. */
 	size: number;
 }
 
-/**
- * List a zip's entries (unique names only) without decompressing them. Throws
- * TooManyEntriesError for a zip with more than LIMITS.zipEntries.
- */
+/** A zip's entries, one of each name, without decompressing any. */
 export function zipEntries(data: Uint8Array): ZipEntry[] {
 	refuseTooMany(data);
 	const entries = new Map<string, ZipEntry>();
@@ -70,7 +64,7 @@ export function zipEntries(data: Uint8Array): ZipEntry[] {
 	return [...entries.values()];
 }
 
-/** Decompress a single entry (keeps peak memory to one file at a time). Refuses oversized entries. */
+/** Decompresses one entry, unless it's too large. */
 export function readZipEntry(data: Uint8Array, name: string): Uint8Array | undefined {
 	refuseTooMany(data);
 	let seen = false;

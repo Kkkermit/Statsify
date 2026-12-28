@@ -374,9 +374,9 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   Account data and video history, from JSON or zip, parsed in a Web Worker one zip entry at a time
   with size caps (zip-bomb safe) and count caps (a zip's directory can claim billions of entries;
   `importLimits.ts`), type-checked field by field, de-duplicated against existing plays
-  (`datasetBuilder.ts`; an
-  exported play replaces the recorded one, and an extended-history play the same play from Account
-  data, whichever was imported first; one import reads extended files first). A song is found by
+  (`datasetBuilder.ts`: an exported play replaces the recorded one, and an extended-history play the
+  same play from Account data, whichever was imported first; one import reads extended files first).
+  A song is found by
   name and artist, and by its Spotify link too: an export gives a compilation's songs the album's
   artist, the Web API their own. A song played again is never taken for a duplicate: two
   extended-history plays are the same only if they ended in the same second (and neither is a skip
