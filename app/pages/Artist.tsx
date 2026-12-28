@@ -3,10 +3,12 @@ import { useMemo } from "react";
 import { useParams } from "react-router";
 import { findEntity } from "../analytics/entities";
 import { artistHistory } from "../analytics/history";
+import { HistoryUnavailable } from "../components/history/HistoryUnavailable";
 import { openEntity } from "../components/history/sheetStore";
+import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { monthTick } from "../components/charts/bucketLabels";
 import { ChartFrame } from "../components/charts/ChartFrame";
-import { AreaChart, BarList, StatTile } from "../components/charts/Charts";
+import { AreaChart, BarList, StatTile, StatTileSkeleton } from "../components/charts/Charts";
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
@@ -37,6 +39,7 @@ export default function Artist() {
 	const medium = useTopTracks("medium_term");
 	const long = useTopTracks("long_term");
 	const dataset = useHistory((s) => s.dataset);
+	const { phase } = useHistoryPhase();
 	const playContext = usePlayer((s) => s.playContext);
 	const playTracks = usePlayer((s) => s.playTracks);
 	const a = artist.data;
@@ -132,7 +135,24 @@ export default function Artist() {
 				</Section>
 			),
 		});
-	else if (dataset === null)
+	else if (phase === "unavailable") sections.push({ id: "history", title: "Your listening", content: <HistoryUnavailable className="mt-8 first:mt-0" /> });
+	// Until the history has opened, and the artist's name has come to look for in it, nothing says there is none.
+	else if (phase === "loading" || (dataset?.ts.length && !a))
+		sections.push({
+			id: "history",
+			title: "Your listening",
+			content: (
+				<div role="status" aria-label="Loading your history with this artist" className="mt-10 first:mt-0 lg:mt-12">
+					<Skeleton className="mb-4 h-7 w-64 max-w-full" />
+					<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+						{Array.from({ length: 4 }, (_, i) => (
+							<StatTileSkeleton key={i} />
+						))}
+					</div>
+				</div>
+			),
+		});
+	else if (phase === "ready" && dataset === null)
 		sections.push({
 			id: "history",
 			title: "Your listening",
