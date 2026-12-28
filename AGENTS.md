@@ -1329,7 +1329,9 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   opens, and opening focuses Close). Esc is taken by the dialog itself (`cancel`), which calls
   `onClose`: the browser would close it at once but report it a moment later, and a key pressed in
   between would find it still open in the app. It ignores the second click of the double-click that
-  opened it. A dialog about something on the page makes way when the app moves to another address
+  opened it. When the first click takes away what it pressed (a menu's item, a dialog's Close, a link
+  to another page), `lib/strayClicks.ts` drops the second, on the whole page: it would press what
+  came up under the pointer. A dialog about something on the page makes way when the app moves to another address
   (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a dialog leave the keys
   to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes when focus goes
   elsewhere, and `useRouteFocus` leaves focus in one that's open.
