@@ -20,8 +20,8 @@ You don't need to open Spotify's window. In the desktop app:
 3. When Spotify comes online (usually 3–10 seconds), playback moves to it and your music starts.
    If a song stopped partway last time, it carries on from there.
 
-You can also start it without playing: **Devices** in the player bar (its icon is the device in use,
-or a screen and a speaker when there's none) → **Start Spotify in the background**.
+You can also start it without playing: the devices button in the player bar (its icon is the device
+in use, or a screen and a speaker when there's none) → **Start Spotify in the background**.
 
 Statsify only starts Spotify when there's nothing to play on this PC, and only for things that mean
 "play something": Play, Next, Previous, or playing a song, album or playlist. Pause, volume, seeking
@@ -76,10 +76,9 @@ Notes:
 
 - Spotify's window may flash briefly the first time on some setups (for example right after a
   Spotify update). Statsify never brings it to the front on purpose.
-- The Microsoft Store version of Spotify is started through its Windows app alias. If your PC has
-  that alias turned off (*Settings → Apps → Advanced app settings → App execution aliases*), Statsify
-  can't find it and says it isn't installed; turn the Spotify alias on, or install Spotify from
-  spotify.com.
+- The Microsoft Store version of Spotify is started through its Windows app alias. If Statsify says
+  Spotify isn't installed though you have the Store version, turn its alias on in Windows (*Settings
+  → Apps → Advanced app settings → App execution aliases*), or install Spotify from spotify.com.
 - On macOS Statsify uses `open -g -j` (starts Spotify hidden in the background); on Linux it starts
   `spotify` from your PATH, the Flatpak or the Snap.
 
@@ -107,16 +106,15 @@ it.
 2. Request **Extended streaming history**: every play since you joined, with skips, devices and
    countries. It can take up to 30 days. **Account data** (the last year) arrives within about 5
    days.
-3. Spotify emails you a link when your data is ready. Download the `.zip`.
-4. Drop it on **Import history**, or use **Choose files**. The `StreamingHistory` and
+3. Confirm the request in the email Spotify sends you.
+4. Spotify emails you a link when your data is ready. Download the `.zip`.
+5. Drop it on **Import history**, or use **Choose files**. The `StreamingHistory` and
    `Streaming_History_Audio` `.json` files from inside it work too.
 
 The files are read on this device; nothing is uploaded. You can import Account data now and the
 extended streaming history when it arrives: plays in both are counted once and keep the extended
-history's details (album, device, skips), and importing the same file again adds nothing. (Before
-1.4.0, a short song on repeat, or one you skipped and started again, was sometimes counted once,
-and a song from a compilation sometimes twice. Import your extended streaming history again to put
-both right.)
+history's details (album, device, skips), and importing the same file again adds nothing.
+
 You can open other pages while a long history is read. **Import complete** lists, for each file,
 the new plays, podcast plays, plays you already had, and entries skipped because they had no song
 or episode (ads, for example).
@@ -168,8 +166,9 @@ seconds to fill in.
 - **Back up:** in the desktop app, your history is one SQLite file you can copy;
   [DATABASE.md](DATABASE.md#backups-and-moving-pcs) says where it is and how. In a browser it lives
   in the browser's storage for the site, so keep your Spotify export to import again.
-- **Export:** **Import history → Export as CSV** saves every song you played as a spreadsheet;
-  **Streams → Export CSV** saves the period on screen.
+- **Export:** **Import history → Export as CSV** saves a spreadsheet with a row for every time you
+  played a song: when, for how long, the album, device and country, and whether you skipped it.
+  **Streams → Export CSV** saves the period on screen. Podcasts and audiobooks aren't included.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
   device. **Settings → Account → Sign out and erase data** does the same and signs you out. It only
   erases once the history has loaded; if Spotify can't be reached it says so and keeps you signed
@@ -182,9 +181,9 @@ seconds to fill in.
 
 - **Like a song:** the heart next to the song in the player bar (on wider screens), on the
   Overview's now-playing card and on **Now playing** saves the playing song to your Liked Songs;
-  it's filled while the song is in them, and pressing it again removes it. For any other song, open its **⋯** menu and
-  choose **Save to Liked Songs** (or **Remove from Liked Songs**). **Library → Liked songs**
-  follows straight away.
+  it's filled while the song is in them, and pressing it again removes it. For any other song, open
+  its **⋯** menu and choose **Save to Liked Songs** (or **Remove from Liked Songs**). **Library →
+  Liked songs** follows straight away.
 - **Add to a playlist:** **Add to playlist** next to the heart on **Now playing**, or **⋯ → Add to
   playlist…** on any song. Pick one of your playlists (yours and collaborative ones: Spotify
   doesn't let anyone add to other people's), type to filter a long list (the cursor starts in the
@@ -262,9 +261,9 @@ creates private playlists.
 ## Lyrics
 
 Press <kbd>L</kbd> (or the microphone button in the player bar) to open the playing song's lyrics,
-and again to go back. They're also on the **Now playing** page and in the full-screen player. Synced lyrics light up word by word as they're sung (using real word timing when the song
-has it; otherwise words are spread across each line) and scroll by themselves. Click a line to jump
-there. On the Lyrics page, scrolling by hand or moving to a line with <kbd>Tab</kbd> stops the
+and again to go back. They're also on the **Now playing** page and in the full-screen player.
+Synced lyrics light up word by word as they're sung (using real word timing when the song has it;
+otherwise words are spread across each line) and scroll by themselves. Click a line to jump there. On the Lyrics page, scrolling by hand or moving to a line with <kbd>Tab</kbd> stops the
 scrolling, so the line you're on stays put; **Back to current line** picks it up again.
 
 - **Timing:** if a song's lyrics run early or late, nudge them with **−** / **+** next to the
@@ -398,16 +397,18 @@ phone's).
   - **Width:** **Full width** or **Half width** (Key stats always takes the whole width). Two
     half-width widgets next to each other share a row on a wide screen; on a phone, a tablet or a
     large interface size they sit one under the other.
-  - **Rows:** **6 rows** or **10 rows**, for Top tracks, Recently played, Top albums and Playlist.
+  - **Rows:** **6 rows** or **10 rows**, for Top tracks, Recently played, New releases, Top albums
+    and Playlist.
   - **Range:** **Last 4 weeks**, **Last 6 months** or **Last year**, for Top tracks, Top artists,
     Top genres and Top albums. A widget's name says its period when it isn't 4 weeks ("Top tracks
     · 6 months").
   - **Choose another playlist…** for a Playlist widget.
   - **Remove** takes a widget off the page (the message that says so has **Undo**).
-  - **Add widget** in the bar at the top lists the widgets the page doesn't have yet (and those it
-    can have more than once), each with what it shows and where its data comes from. A widget goes
-    at the end of the page, and its **⋯** button takes focus, ready to move it. A second Top tracks
-    (or Top artists, genres, albums) starts on a period the page doesn't show yet.
+  - **Add widget** in the bar at the top lists the widgets the page doesn't have yet, each with what
+    it shows and where its data comes from. Top tracks, Top artists, Top albums and Playlist can be
+    there more than once; a second chart starts on a period the page doesn't show yet. A widget goes
+    at the end of the page, and its **⋯** button takes focus, ready to move it. The Overview holds
+    up to 16 widgets.
 
   The widgets:
 
@@ -447,8 +448,9 @@ phone's).
   sections are laid out once for every artist.
 - **View options** (the sliders button):
   - On song lists (a playlist, an album, **Liked songs**, **Top tracks**, **Recently played**):
-    **Comfortable** or **Compact** rows, and which columns show: **Album**, **Date added** (on
-    playlists and Liked songs) and **Length**. Every song list follows the same choice.
+    **Comfortable** or **Compact** rows, and which columns show: **Album** (not on an album's own
+    page), **Date added** (on playlists and Liked songs) and **Length**. Every song list follows the
+    same choice.
   - On pages of cards (the Library's playlists, albums and artists, **Top artists** and **Top
     albums**, **New releases**): **Grid** or **List**, **Small** or **Large**. The Library, Top
     charts and New releases each keep their own.
@@ -560,6 +562,7 @@ deleted in one changes in all of them.
 | Stats or playlists look out of date | Statsify keeps Spotify's answers for a few minutes, and checks kept playlists with Spotify each time you open one. **Settings → Data & about → Clear cache** fetches everything again (your history is kept). |
 | "No streaming history files found" when importing | Choose the `.zip` from Spotify, or the `StreamingHistory` / `Streaming_History_Audio` `.json` files inside it. |
 | "Damaged or incomplete zip" in the import summary | The download didn't finish. Download the file from Spotify's email again. |
+| A song you had on repeat was counted once, or a song from a compilation twice, in a history imported before 1.4.0 | Import your extended streaming history again: that puts both right. |
 | "Your listening history couldn't be opened, so new plays aren't being saved." | Statsify stops saving rather than risk overwriting your history. Choose **Try again**. If the message says the file is from a newer version of Statsify, update Statsify. |
 | Play does nothing, or Spotify doesn't start | See [If it doesn't start](#if-it-doesnt-start). |
 | No lyrics | See [Lyrics](#lyrics). |
