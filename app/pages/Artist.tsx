@@ -26,7 +26,7 @@ import { usePlayer } from "../player/store";
 import { useSections } from "../settings/pageOptions";
 import { useArtistSongs, useLikedHere } from "../spotify/artistSongs";
 import { useArtist, useArtistAlbums, useTopTracks } from "../spotify/queries";
-import { TIME_RANGES, type AlbumRef, type Track } from "../spotify/types";
+import { TIME_RANGES, type Track } from "../spotify/types";
 import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { ItemMenu } from "../components/pageOptions/StartHere";
@@ -34,8 +34,6 @@ import { useStartGone } from "../components/pageOptions/useStartGone";
 
 /** Every section an artist's page knows, in their default order (ids are kept in saved layouts). */
 const SECTIONS = ["ranking", "history", "in-top", "liked", "songs", "albums"];
-
-const NO_RELEASES: AlbumRef[] = [];
 
 /** With fewer songs of your own to show, Spotify's search is asked for some. */
 const ENOUGH_SONGS = 5;
@@ -98,7 +96,6 @@ export default function Artist() {
 		const ref = dataset && a ? findEntity(dataset, "artist", a.name) : null;
 		return ref?.kind === "artist" && dataset ? { ref, albums: artistAlbums(dataset, ref.artist, 4).filter((al) => al.streams > 0) } : null;
 	}, [dataset, a]);
-	const releases = albums.isPending ? undefined : (albums.data ?? NO_RELEASES);
 
 	const liked = useLikedHere(id);
 	const { hidden } = useSections("artist", SECTIONS);
@@ -181,11 +178,11 @@ export default function Artist() {
 									artist={a?.name ?? ""}
 									songs={history.tracks}
 									ds={dataset}
-									releases={releases}
+									releases={albums.data}
 									className={beside ? "@4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1" : undefined}
 								/>
 							) : null}
-							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
+							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={albums.data} /> : null}
 						</div>
 					</div>
 				</Section>
