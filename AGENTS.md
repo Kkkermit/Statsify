@@ -426,31 +426,33 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
   seek is taken back. Moving playback to another device keeps it playing or paused, as Spotify's
   own device picker does.
-- **Up next and the queue** (`components/player/UpNext.tsx`, `QueueContents.tsx`): `UpNext` lists
-  Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first, then the rest of
-  the playlist or album, 20 at most), asked for again when the song, the list it's from, shuffle or
-  repeat changes, when a song starts over, and every 30 s while music plays (songs queued on another
-  device). The API marks no song as queued by hand and can't remove or move one. A song just added
-  can be missing from the next answers: `addToQueue` looks again until it's there. With repeat off,
-  Spotify can fill a short answer by going round the list again: `endWithList` (`player/upNext.ts`)
-  ends Up next at the last song where the list's order is known. Playing a
-  song from it (`playFromQueue`) skips to it, as Spotify's own queue does, so the songs after it
-  and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
-  one at a time, shows the song at once and drops polls until the skips are done. A list shown for
-  over 1 s is asked for again first and the skips counted on that, so a tap never plays another song
-  than the one named; one that has left the queue says so. Paused music starts. Meanwhile
-  another choice from Up next is ignored; Next, Previous, a seek, adding to the queue and shuffling
-  wait for the jump; playing another list stops the skips still to go (`readyForList`). A queue
-  Spotify answered for another song (`Queue.currentUri`, or the song this one was relinked from,
-  `currentLinkedFrom`) shows without its first song if that is the one playing now, else as loading,
-  and is asked for again once a second, while the window
-  shows, until it catches up; after five answers (`CATCH_UP_TRIES`) its list shows as it is. A
-  tap anywhere on an Up next row, its title included, plays it (`tapToPlay`; its links, buttons and
-  open menu keep their own jobs), and a row's Play button ignores the second click of a double-click. `PlayingFrom`
-  names the context (a playlist of the user's, Liked Songs, the
-  album or artist) without asking Spotify. "Add to queue" in an album's ⋯ menu adds its songs one by
-  one, and Up next can be saved as a private playlist. The demo shuffles a list once when shuffle is turned on, so its
-  queue shows what Next plays.
+- **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
+  `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,
+  then the rest of the playlist or album, 20 at most). The store asks for it again (`queueChanged`)
+  when a look at the player shows another song, list, shuffle or repeat, or the song starting over;
+  it's also asked for every 30 s while it shows and music plays (songs queued on another device),
+  and never while the window is hidden. The API marks no song as queued by hand and can't remove or
+  move one. `player/queue.ts` holds what Statsify knows beyond Spotify's answers:
+  - A song just added can be missing from the next ones: `untilAdded` looks again until it's there.
+  - Just after a song change the answer still follows the song before: Up next shows what comes
+    after the new song in it (`placeOf`) and asks again once a second until it's in step; after
+    five answers (`CATCH_UP_TRIES`) the list shows as it is.
+  - With repeat off, Spotify can fill a short answer by going round the list again: `endWithList`
+    ends Up next at the last song where the list's order is known. An album's is looked up once
+    when the answer goes round it (`goesRound`).
+- **Playing from the queue** (`playFromQueue`): the Web API has no "skip to", so it sends one Next
+  per song before the one chosen, one at a time, shows that song at once and drops polls until the
+  skips are done; what comes after it plays on. `skipsTo` counts them on a list Spotify gave within
+  the last second, or asks for a new one, and allows for one that is a song behind; a song that has
+  left the queue says so. Paused music starts. Meanwhile another choice from Up next is ignored;
+  Next, Previous, a seek, adding to the queue and shuffling wait for the jump; playing another list
+  stops the skips still to go (`readyForList`).
+- **Up next's rows**: a tap anywhere on one, its title included, plays it (`tapToPlay`; its links,
+  buttons and open menu keep their own jobs), and its Play button ignores the second click of a
+  double-click. `PlayingFrom` names the context (a playlist of the user's, Liked Songs, the album or
+  artist) without asking Spotify. "Add to queue" in an album's ⋯ menu adds its songs one by one (50
+  at most: each is a request), and Up next can be saved as a private playlist. The demo shuffles a
+  list once when shuffle is turned on, so its queue shows what Next plays.
 - **Where the queue shows** (`player/queueView.ts`): docked on the right (`QueuePanel.tsx`, an
   `<aside>` beside the page in `AppShell`), the default, or in a window over it (`QueueDialog.tsx`,
   with the player's controls, which the panel leaves to the bar under it). `queueView` in the

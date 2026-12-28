@@ -155,7 +155,9 @@ export interface Queue {
 	/** The song that one was relinked from, if it was. */
 	currentLinkedFrom?: string;
 	/** Whether Spotify's answer was as long as they get (20 songs, or close). */
-	full?: boolean;
+	full: boolean;
+	/** Whether something that can't be read comes after `upcoming`. */
+	unread?: boolean;
 }
 
 export interface SearchResults {

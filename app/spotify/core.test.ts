@@ -743,7 +743,7 @@ describe("normalisers (Spotify 2026 shapes)", () => {
 		expect(q.upcoming.map((t) => t.uri)).toEqual(["spotify:track:t2"]);
 		expect(q.currentUri).toBe("spotify:track:t1");
 		expect(N.queue({ queue: Array.from({ length: 20 }, () => rawTrack) }).full).toBe(true);
-		expect(N.queue({ queue: "nonsense" })).toEqual({ upcoming: [], currentUri: null });
+		expect(N.queue({ queue: "nonsense" })).toEqual({ upcoming: [], currentUri: null, full: false });
 	});
 
 	it("keeps the song a relinked one plays in place of, so the player and the queue can be matched", () => {
@@ -751,7 +751,7 @@ describe("normalisers (Spotify 2026 shapes)", () => {
 		expect(N.track(relinked)?.linkedFromUri).toBe("spotify:track:t1");
 		expect(N.track(rawTrack)).not.toHaveProperty("linkedFromUri");
 		expect(N.track({ ...rawTrack, linked_from: { uri: 7 } })).not.toHaveProperty("linkedFromUri");
-		expect(N.queue({ currently_playing: relinked, queue: [] })).toEqual({ upcoming: [], currentUri: "spotify:track:t9", currentLinkedFrom: "spotify:track:t1" });
+		expect(N.queue({ currently_playing: relinked, queue: [] })).toEqual({ upcoming: [], currentUri: "spotify:track:t9", full: false, currentLinkedFrom: "spotify:track:t1" });
 	});
 
 	it("tolerates removed fields (popularity, followers, product)", () => {

@@ -219,16 +219,20 @@ export function playbackState(raw: Raw): PlaybackState | null {
 const FULL_QUEUE = 18;
 
 export function queue(raw: Raw): Queue {
-	const upcoming: Track[] = [];
+	const entries: Raw[] = Array.isArray(raw?.queue) ? raw.queue : [];
+	const tracks = entries.map((entry) => track(entry));
 	// A song's place counts the skips to it: past an entry that can't be read, every place would
 	// be one off, so the list stops there.
-	for (const entry of Array.isArray(raw?.queue) ? raw.queue : []) {
-		const t = track(entry);
-		if (!t) break;
-		upcoming.push(t);
-	}
+	const end = tracks.indexOf(null);
+	const upcoming = (end < 0 ? tracks : tracks.slice(0, end)) as Track[];
 	const current = track(raw?.currently_playing);
-	return { upcoming, currentUri: current?.uri || null, ...(upcoming.length >= FULL_QUEUE ? { full: true } : {}), ...(current?.linkedFromUri ? { currentLinkedFrom: current.linkedFromUri } : {}) };
+	return {
+		upcoming,
+		currentUri: current?.uri || null,
+		full: upcoming.length >= FULL_QUEUE,
+		...(end < 0 ? {} : { unread: true }),
+		...(current?.linkedFromUri ? { currentLinkedFrom: current.linkedFromUri } : {}),
+	};
 }
 
 const ENTITY_MAP: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#x27;": "'", "&#39;": "'", "&lt;": "<", "&gt;": ">", "&#x2F;": "/" };

@@ -17,7 +17,7 @@ vi.mock("../spotify/endpoints", async (original) => ({
 	setRepeat: vi.fn(async () => {}),
 	setVolume: vi.fn(async () => {}),
 	addToQueue: vi.fn(async () => {}),
-	getQueue: vi.fn(async () => ({ upcoming: [], currentUri: null })),
+	getQueue: vi.fn(async () => ({ upcoming: [], currentUri: null, full: false })),
 }));
 
 vi.mock("../lib/platform", async (original) => ({
@@ -29,8 +29,9 @@ const api = await import("../spotify/endpoints");
 const { SpotifyError } = await import("../spotify/client");
 const { AuthError, useAuth } = await import("../spotify/auth");
 const { useToasts, useAnnouncer } = await import("../lib/notify");
-const { queryClient } = await import("../spotify/queries");
-const { liveProgress, queuedHere, shownProgress, usePlayer } = await import("./store");
+const { queryClient, queueKey } = await import("../spotify/queries");
+const { liveProgress, shownProgress, usePlayer } = await import("./store");
+const { queuedHere } = await import("./queue");
 
 const track = { id: "abc", uri: "spotify:track:abc", name: "Abc", durationMs: 200_000 } as unknown as Track;
 const snapshot = (progressMs: number, over: Partial<PlaybackState> = {}): PlaybackState => ({ device: null, isPlaying: true, progressMs, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now(), ...over });
@@ -597,9 +598,8 @@ describe("controls Spotify refuses", () => {
 describe("playing from the queue", () => {
 	const song = (n: number) => ({ ...track, id: `q${n}`, uri: `spotify:track:q${n}`, name: `Queued ${n}` }) as Track;
 	const upcoming = [song(1), song(2), song(3), song(4)];
-	const queueKey = ["user", "queue"];
 	const playing = () => usePlayer.getState().state?.item?.uri;
-	const queued = () => queryClient.getQueryData<{ upcoming: Track[] }>(queueKey)?.upcoming.map((t) => t.name);
+	const queued = () => queryClient.getQueryData<{ upcoming: Track[] }>(queueKey())?.upcoming.map((t) => t.name);
 	/** Skips that wait for the test to let each one through, as Spotify answers one at a time. */
 	const heldSkips = (n: number) => {
 		const answers = Array.from({ length: n }, () => later());
@@ -611,7 +611,7 @@ describe("playing from the queue", () => {
 		// Answers queued by other tests' skips must not reach these.
 		vi.mocked(api.next).mockReset().mockResolvedValue(undefined);
 		usePlayer.setState({ state: snapshot(30_000, { context: { type: "playlist", uri: "spotify:playlist:p" } }) });
-		queryClient.setQueryData(queueKey, { upcoming });
+		queryClient.setQueryData(queueKey(), { upcoming, currentUri: track.uri, full: false });
 	});
 	afterEach(() => queryClient.clear());
 
@@ -638,7 +638,7 @@ describe("playing from the queue", () => {
 
 	it("keeps what follows the song when Spotify's answer for the queue was already on its way", async () => {
 		const answer = later<{ upcoming: Track[] }>();
-		const asked = queryClient.fetchQuery({ queryKey: queueKey, queryFn: () => answer.promise, staleTime: 0 });
+		const asked = queryClient.fetchQuery({ queryKey: queueKey(), queryFn: () => answer.promise, staleTime: 0 });
 		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
 		// Asked before the skips: the songs passed over are still to come there.
 		answer.resolve({ upcoming });
@@ -767,47 +767,73 @@ describe("playing from the queue", () => {
 	});
 
 	describe("from a list shown for a while", () => {
-		const shownFor = (ms: number) => queryClient.setQueryData(queueKey, { upcoming, currentUri: track.uri }, { updatedAt: Date.now() - ms });
+		const shownFor = (ms: number) => queryClient.setQueryData(queueKey(), { upcoming, currentUri: track.uri, full: false }, { updatedAt: Date.now() - ms });
 
 		it("counts its skips on the queue as it is now: a song has ended since, or one was added on a phone", async () => {
 			shownFor(10_000);
-			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: upcoming.slice(1), currentUri: upcoming[0].uri });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: upcoming.slice(1), currentUri: upcoming[0].uri, full: false });
 			await usePlayer.getState().playFromQueue(upcoming[2], 2);
 			expect(api.next).toHaveBeenCalledTimes(2);
 
 			vi.mocked(api.next).mockClear();
 			usePlayer.setState({ state: snapshot(30_000) });
 			shownFor(10_000);
-			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(9), ...upcoming], currentUri: track.uri });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(9), ...upcoming], currentUri: track.uri, full: false });
 			await usePlayer.getState().playFromQueue(upcoming[2], 2);
 			expect(api.next).toHaveBeenCalledTimes(4);
 		});
 
 		it("plays the nearest of two of the same song, and skips nothing for one that plays by now", async () => {
 			shownFor(10_000);
-			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(3), song(1), song(3), song(4)], currentUri: track.uri });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(3), song(1), song(3), song(4)], currentUri: track.uri, full: false });
 			await usePlayer.getState().playFromQueue(upcoming[2], 2);
 			expect(api.next).toHaveBeenCalledTimes(3);
 
 			vi.mocked(api.next).mockClear();
 			usePlayer.setState({ state: snapshot(30_000) });
 			shownFor(10_000);
-			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: upcoming.slice(1), currentUri: upcoming[0].uri });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: upcoming.slice(1), currentUri: upcoming[0].uri, full: false });
 			await usePlayer.getState().playFromQueue(upcoming[0], 0);
 			expect(api.next).not.toHaveBeenCalled();
 			expect(playing()).toBe(upcoming[0].uri);
 		});
 
+		it("counts from the song on show while Spotify's queue still follows the one before it", async () => {
+			usePlayer.setState({ state: snapshot(1_000, { item: upcoming[0] }) });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming, currentUri: track.uri, full: false });
+			await usePlayer.getState().playFromQueue(upcoming[2], 1);
+			expect(api.next).toHaveBeenCalledTimes(2);
+		});
+
+		it("counts from the song Spotify names once the one on show has ended, on a list of two that repeats", async () => {
+			usePlayer.setState({ state: snapshot(track.durationMs) });
+			shownFor(10_000);
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [track, song(1), track], currentUri: song(1).uri, full: false });
+			await usePlayer.getState().playFromQueue(song(1), 0);
+			expect(api.next).not.toHaveBeenCalled();
+			expect(playing()).toBe(song(1).uri);
+		});
+
+		it("looks at the player first just after Next: the song on show is the one skipped from", async () => {
+			usePlayer.setState({ loaded: true });
+			await usePlayer.getState().next();
+			vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(500, { item: upcoming[0] }));
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming, currentUri: track.uri, full: false });
+			// Pressed on the list from before the skip, whose third row it is.
+			await usePlayer.getState().playFromQueue(upcoming[2], 2);
+			expect(api.next).toHaveBeenCalledTimes(1 + 2);
+		});
+
 		it("skips to another copy of the song that plays already", async () => {
 			shownFor(10_000);
-			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(1), track], currentUri: track.uri });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(1), track], currentUri: track.uri, full: false });
 			await usePlayer.getState().playFromQueue(track, 1);
 			expect(api.next).toHaveBeenCalledTimes(2);
 		});
 
 		it("says so when the song has left the queue, and plays nothing else", async () => {
 			shownFor(10_000);
-			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(7), song(8)], currentUri: track.uri });
+			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(7), song(8)], currentUri: track.uri, full: false });
 			vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
 			await usePlayer.getState().playFromQueue(upcoming[2], 2);
 			expect(api.next).not.toHaveBeenCalled();
@@ -847,6 +873,14 @@ describe("playing from the queue", () => {
 		expect(playing()).toBe(track.uri);
 	});
 
+	it("shows the song it left again when Previous goes back to it", async () => {
+		await usePlayer.getState().playFromQueue(upcoming[0], 0);
+		await usePlayer.getState().previous();
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(0));
+		await usePlayer.getState().refresh();
+		expect(playing()).toBe(track.uri);
+	});
+
 	it("keeps the list it shows when repeat is pressed on the way", async () => {
 		const skips = heldSkips(1);
 		const jump = usePlayer.getState().playFromQueue(upcoming[0], 0);
@@ -867,14 +901,49 @@ describe("playing from the queue", () => {
 
 	it("a tap right after a song was added waits for Spotify's queue to have it, and lands on the song tapped", async () => {
 		vi.useFakeTimers();
-		queryClient.setQueryData(queueKey, { upcoming, currentUri: track.uri });
-		vi.mocked(api.getQueue).mockResolvedValue({ upcoming: [song(9), ...upcoming], currentUri: track.uri });
-		vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming, currentUri: track.uri });
+		queryClient.setQueryData(queueKey(), { upcoming, currentUri: track.uri, full: false });
+		vi.mocked(api.getQueue).mockResolvedValue({ upcoming: [song(9), ...upcoming], currentUri: track.uri, full: false });
+		vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming, currentUri: track.uri, full: false });
 		await usePlayer.getState().addToQueue(song(9));
 		const jump = usePlayer.getState().playFromQueue(upcoming[1], 1);
 		await vi.advanceTimersByTimeAsync(3_000);
 		await jump;
 		expect(api.next).toHaveBeenCalledTimes(3);
+	});
+
+	it("doesn't wait for a song added before when it has played, or can't be told apart in Spotify's 20", async () => {
+		vi.useFakeTimers();
+		const tapSecond = async (list: Track[]) => {
+			vi.mocked(api.next).mockClear();
+			usePlayer.setState({ state: snapshot(30_000) });
+			queryClient.setQueryData(queueKey(), { upcoming: list, currentUri: track.uri, full: list.length === 20 }, { updatedAt: Date.now() - 10_000 });
+			vi.mocked(api.getQueue).mockResolvedValue({ upcoming: list, currentUri: track.uri, full: list.length === 20 });
+			void usePlayer.getState().playFromQueue(list[1], 1);
+			await vi.advanceTimersByTimeAsync(100);
+			expect(api.next).toHaveBeenCalledTimes(2);
+		};
+		// It was tapped, and plays.
+		await usePlayer.getState().addToQueue(song(9));
+		queryClient.setQueryData(queueKey(), { upcoming: [song(9), ...upcoming], currentUri: track.uri, full: false });
+		await usePlayer.getState().playFromQueue(song(9), 0);
+		await tapSecond(upcoming);
+		// Last of the 20 on show, and pushed out by the copy just added.
+		const full = Array.from({ length: 20 }, (_, i) => song(i + 1));
+		queryClient.setQueryData(queueKey(), { upcoming: full, currentUri: track.uri, full: true });
+		await usePlayer.getState().addToQueue(song(20));
+		await tapSecond([song(20), ...full.slice(0, 19)]);
+		// The last song of a long album is past them all.
+		await usePlayer.getState().addToQueue(Array.from({ length: 25 }, (_, i) => song(i + 1)), "The Album");
+		await tapSecond(full);
+	});
+
+	it("looks for a song added until Spotify's queue has it, once for each look however many were added", async () => {
+		vi.useFakeTimers();
+		const looks = vi.spyOn(queryClient, "invalidateQueries");
+		for (const n of [5, 6, 7]) await usePlayer.getState().addToQueue(song(n));
+		await vi.advanceTimersByTimeAsync(10_000);
+		// Each asks at once; only the last goes on asking.
+		expect(looks).toHaveBeenCalledTimes(3 + 3);
 	});
 
 	it("keeps which songs were queued here until they play", async () => {
@@ -898,14 +967,15 @@ describe("playing from the queue", () => {
 		await adding;
 	});
 
-	it("doesn't add an album again while it's still being added, and says it's under way when it takes long", async () => {
+	it("says so when an album is added while another still is, and that it's under way when it takes long", async () => {
 		vi.useFakeTimers();
 		const first = later();
 		vi.mocked(api.addToQueue).mockReturnValueOnce(first.promise as never);
 		const added = usePlayer.getState().addToQueue([song(5), song(6)], "The Album");
-		await usePlayer.getState().addToQueue([song(5), song(6)], "The Album");
+		await usePlayer.getState().addToQueue([song(7), song(8)], "Another");
+		expect(toasts()).toEqual(["Still adding songs to the queue"]);
 		await vi.advanceTimersByTimeAsync(2_000);
-		expect(toasts()).toEqual(["Adding “The Album” to the queue"]);
+		expect(toasts()).toContain("Adding “The Album” to the queue");
 		first.resolve();
 		await added;
 		expect(api.addToQueue).toHaveBeenCalledTimes(2);
@@ -917,6 +987,26 @@ describe("playing from the queue", () => {
 		await usePlayer.getState().addToQueue([song(5), song(6), song(7)], "The Album");
 		expect(api.addToQueue).toHaveBeenCalledTimes(2);
 		expect(toasts()).toContain("Added 1 of 3 songs from “The Album” to the queue");
+	});
+
+	it("adds the first 50 songs of a very long album, and says so", async () => {
+		await usePlayer.getState().addToQueue(Array.from({ length: 60 }, (_, i) => song(i)), "The Box Set");
+		expect(api.addToQueue).toHaveBeenCalledTimes(50);
+		expect(toasts()).toEqual(["Added the first 50 songs from “The Box Set” to the queue"]);
+	});
+
+	it("adds no more of an album, and says nothing, once the session has changed", async () => {
+		vi.useFakeTimers();
+		const first = later();
+		vi.mocked(api.addToQueue).mockReturnValueOnce(first.promise as never);
+		const adding = usePlayer.getState().addToQueue([song(5), song(6)], "The Album");
+		await vi.advanceTimersByTimeAsync(100);
+		useAuth.setState({ session: useAuth.getState().session + 1 });
+		await vi.advanceTimersByTimeAsync(2_000);
+		first.resolve();
+		await adding;
+		expect(api.addToQueue).toHaveBeenCalledTimes(1);
+		expect(toasts()).toEqual([]);
 	});
 
 	it("a Pause pressed while an album is added goes out between two of its songs", async () => {
@@ -936,6 +1026,16 @@ describe("playing from the queue", () => {
 		await usePlayer.getState().refresh();
 		expect(looks).not.toHaveBeenCalled();
 		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(snapshot(1_000));
+		await usePlayer.getState().refresh();
+		expect(looks).toHaveBeenCalledTimes(1);
+	});
+
+	it("looks at the queue again when Next lands on the same song: another copy of it", async () => {
+		usePlayer.setState({ state: snapshot(4_000) });
+		await usePlayer.getState().next();
+		const looks = vi.spyOn(queryClient, "invalidateQueries");
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(500));
+		await usePlayer.getState().refresh();
 		await usePlayer.getState().refresh();
 		expect(looks).toHaveBeenCalledTimes(1);
 	});
