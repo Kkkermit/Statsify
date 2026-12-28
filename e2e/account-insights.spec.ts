@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
+import { noSeriousA11y, seedDemo, settleAnimations, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
- * What was kept from a Spotify export, where it shows: Insights' Spotify data tab (at every size in
- * app.spec.ts). Without anything kept, no tab, and none of its code. The demo has every part.
+ * What was kept from a Spotify export, where it shows: Insights' Spotify data tab and the searches on
+ * the Search page (the Overview's widget is in widgets.spec.ts, the tab at every size in
+ * app.spec.ts). Without anything kept, none of it shows. The demo has every part.
  */
 
 const SECTIONS = [
@@ -153,8 +154,43 @@ test("with nothing kept there is no tab, its address points to Import, and its c
 	await expect(h2s(page).first()).toBeVisible();
 	await expect(tab(page)).toHaveCount(0);
 
+	await page.goto("/search");
+	await expect(page.getByRole("heading", { name: "Start typing to search" })).toBeVisible();
 	await page.waitForLoadState("networkidle");
+	await expect(page.getByText("You search for most")).toHaveCount(0);
 	expect(code).toContain("Insights");
 	expect(code).not.toContain("ExportInsights");
 	expect(errors).toEqual([]);
+});
+
+test("the empty Search page offers what was searched for most, without moving anything [all sizes]", async ({
+	page,
+}) => {
+	await seedDemo(page);
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(/\/assets\/PastSearches-/, async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto("/search");
+	const empty = page.getByRole("heading", { name: "Start typing to search" });
+	await expect(empty).toBeVisible();
+	await settleAnimations(page);
+	const before = await empty.boundingBox();
+	answer();
+	const chips = region(page, "You search for most").getByRole("button");
+	await expect(chips).toHaveCount(6);
+	expect(await empty.boundingBox()).toEqual(before);
+	await noSeriousA11y(page, "Search with past searches");
+
+	const term = (await chips.first().textContent())!;
+	await chips.first().click();
+	const box = page.getByRole("searchbox");
+	await expect(box).toHaveValue(term);
+	await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+	await expect(chips).toHaveCount(0);
+	// On a touch screen focus in the box would bring up the keyboard, over the results.
+	const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+	await expect(touch ? h1(page) : box).toBeFocused();
 });
