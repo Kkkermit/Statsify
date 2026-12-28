@@ -8,8 +8,9 @@ export function formatNumber(n: number): string {
 
 const averageFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
-/** "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
+/** "< 0.1", "0.4", "3.5", "12": a tenth matters below 10, where rounding hides it ("0 a day"). */
 export function formatAverage(n: number): string {
+	if (n > 0 && n < 0.05) return `< ${averageFmt.format(0.1)}`;
 	return Math.abs(n) < 10 ? averageFmt.format(n) : formatNumber(n);
 }
 
