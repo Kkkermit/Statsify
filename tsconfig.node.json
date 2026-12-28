@@ -26,6 +26,7 @@
 		"scripts/update-manifest.ts",
 		"scripts/update-manifest.test.ts",
 		"scripts/links.test.ts",
+		"scripts/xdg-open.test.ts",
 		"site/vite.config.ts",
 		"site/playwright.config.ts",
 		"site/e2e"

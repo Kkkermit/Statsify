@@ -136,6 +136,7 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
 | `icons/`                    | App icons: the round logo for Windows and Linux; `icon.icns`, a full square made from `macos.svg`, for macOS (docs/DEVELOPMENT.md) |
 | `tauri.conf.json`           | Window, bundle targets, identifier (fixes the data folder; never change it), CSP                                                 |
 | `tauri.macos.conf.json`     | macOS: the same main window with the system's frame (traffic lights over the title bar); merged over `tauri.conf.json` on a Mac  |
+| `linux/xdg-open`            | Opens links from the AppImage (`bundle > linux > appimage > files`): the system's `xdg-open`, without the environment the AppImage sets for itself |
 | `windows/installer-hooks.nsh` | NSIS hooks (`bundle > windows > nsis > installerHooks`): after installing, and after the finish page makes the desktop shortcut, tell Windows to redraw icons (an updated exe otherwise leaves a blank shortcut icon) |
 | `tests/`                    | Integration tests through Tauri's IPC layer with the mock runtime: history commands, what was kept of an export, the sign-in listener, the launcher, the window material's arguments, the saved state across restarts, the app killed mid-save (`process_kill.rs`), and what holds for every command (`every_command_ipc.rs`: remote origins and bad arguments refused, answers off the main thread); a history benchmark. `common/` has the mock app under the shipped config, calls and temp folders |
 
@@ -157,7 +158,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too.
 - `scripts/setupTests.ts`: Vitest set-up (jest-dom matchers, fake IndexedDB, jsdom polyfills for
   `matchMedia`, observers, `<dialog>`, scrolling). `scripts/filenames.test.ts`: fails if two paths
-  differ only by case (they would clash on Windows and macOS). `scripts/tauri-config.test.ts`: the
+  differ only by case (they would clash on Windows and macOS). `scripts/xdg-open.test.ts` runs the
+  AppImage's `xdg-open`. `scripts/tauri-config.test.ts`: the update key is one the app can read, the
   Mac window entry is the base one plus exactly the Mac keys, and its capability is macOS-only.
   `scripts/links.test.ts`: every link and anchor between the Markdown files leads somewhere, and so
   do the links to them from the app, the website, the issue templates and the workflows.
@@ -1025,8 +1027,9 @@ installed until the user says so.
   move first (`move`).
 - **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then six hours after each
   answer, or ten minutes after a check that got none, unless "Check for updates" is off or the demo is on;
-  opening `/updates` checks too. A failed check is said on that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
-  by the top bar's link until it's installed or skipped.
+  opening `/updates` checks too, while no newer version is known. A failed check is said on that page
+  only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and by the top
+  bar's link until it's installed or skipped.
 - **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
   the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
   replaces the AppImage itself (`replace_appimage`), since Tauri's updater moves the old one away before

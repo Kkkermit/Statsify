@@ -1,0 +1,37 @@
+#!/bin/sh
+# In the AppImage, Statsify's links open through this rather than the system's xdg-open, to which it
+# passes them on. The AppImage points the PATH, LD_LIBRARY_PATH and many more at the programs and
+# libraries in it, and a browser that loads those instead of its own may not start.
+set -f
+appdir=$APPDIR
+
+without_appimage() {
+	kept=
+	IFS=:
+	for entry in $1; do
+		case $entry in
+		"" | "$appdir" | "$appdir"/*) ;;
+		*) kept=${kept:+$kept:}$entry ;;
+		esac
+	done
+	unset IFS
+}
+
+if [ -n "$appdir" ]; then
+	for name in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+		eval "value=\${$name-}"
+		case $value in
+		*"$appdir"*)
+			without_appimage "$value"
+			if [ -n "$kept" ]; then export "$name=$kept"; else unset "$name"; fi
+			;;
+		esac
+	done
+fi
+# Statsify runs in the AppImage's folder, which can't be let go of while a browser is in it too.
+cd "${HOME:-/}" 2> /dev/null || cd /
+unset APPIMAGE ARGV0 OWD GTK_THEME OLDPWD
+
+# Never itself again. 3 is xdg-open's own answer when a program it needs is missing.
+[ "$(command -v xdg-open)" -ef "$0" ] && exit 3
+exec xdg-open "$@"
