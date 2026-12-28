@@ -3,7 +3,7 @@ import { ReleasesBadge } from "../releases/ReleasesBadge";
 import type { ReactNode } from "react";
 import { MOD_KEY } from "../ui/shortcutKeys";
 
-export interface NavItem {
+interface NavItem {
 	to: string;
 	label: string;
 	icon: LucideIcon;

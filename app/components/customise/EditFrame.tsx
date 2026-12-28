@@ -6,7 +6,7 @@ import type { MenuItem } from "../ui/Menu";
 import { moveMenuItems } from "./moveMenu";
 import type { useReorder } from "./useReorder";
 
-export interface EditFrameProps {
+interface EditFrameProps {
 	/** Its key in the list (`useReorder`). */
 	itemKey: string;
 	/** On its header, and in its menu's name ("Options for Top tracks"). */
