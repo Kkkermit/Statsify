@@ -203,12 +203,11 @@ route-level error while navigation and the player keep working.
 **Prefetching** (`routes.ts`): every page's loader is wrapped so the route (`React.lazy`), hovers
 and the idle preload share one load per page (loaded code is never fetched again; a failed load is
 tried again next time). `prefetchLinks` (one listener, in `App.tsx`) covers every link in the app: 60 ms
-of a mouse or pen resting on it, or keyboard focus, starts loading its page's code, and 200 ms, except
-with Save-Data or on 2G, asks Spotify for the album or artist it opens (`prefetchDetails` in
-`spotify/queries.ts`: one request, never for a playlist's songs). Touch prefetches nothing: a finger may
-be there to scroll. Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
+of a mouse or pen resting on it, or keyboard focus, starts loading its page's code. Touch prefetches
+nothing (a finger may be there to scroll), and no link asks Spotify for data ahead of a click: most
+links rested on aren't followed, and requests are few (a used-up quota stops the app for hours). Buttons that open a page spread `prefetchOnIntent(to)`. Two seconds
 after the page on screen has its code and the window has loaded, the next idle moment fetches
-`LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights) side by side, never with
+`LIKELY_NEXT` (Top, Library, Search, Now playing, Streams, Insights, playlists, artists, albums) side by side, never with
 Save-Data or on 2G. Nothing of this runs before the first paint, except the code of the page the
 app opens on, which `prefetchFirstPage` (`main.tsx`) asks for as the app starts rather than once
 the first render reaches it (the start page's, when the Overview's address opens one: see Layout and
@@ -1713,7 +1712,7 @@ Linux; check again when you touch these paths):
 | JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
-| Full Insights on 300k plays       | about 0.3 s, in a deferred render so controls stay responsive                        |
+| Full Insights on 300k plays       | about 0.3 s, a section at a time in a deferred render so controls stay responsive    |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
 | Network while idle                | one player poll every 5 s visible, 30 s hidden; the queue every 30 s while it shows and music plays; history sync every 10 min; New releases at most one request a second while visible, 600 a day |

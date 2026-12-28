@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSpotify } from "./mock-spotify";
-import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { box, holdAnswers, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
 import { contrastBehind } from "./pixels";
 
 /**
@@ -291,6 +291,23 @@ test.describe("lyrics", () => {
 		await expect(turnOn).toBeInViewport({ ratio: 1 });
 		await turnOn.click();
 		await expect(activeLine(page)).toHaveText("Sing it from the top");
+	});
+
+	test("the header is as tall while the song and its lyrics are on their way, so nothing under it moves [all sizes]", async ({ page }) => {
+		await mockSpotify(page, { lyrics: "line" });
+		const playerAnswers = await holdAnswers(page, "https://api.spotify.com/v1/me/player?**");
+		const lyricsAnswer = await holdAnswers(page, "https://lrclib.net/**");
+		await page.goto("/lyrics");
+		const header = page.locator("#main header");
+		const height = async () => (await box(header)).height;
+		await expect(header.getByRole("heading", { level: 1, name: "Lyrics" })).toBeVisible();
+		const loading = await height();
+		playerAnswers();
+		await expect(header.getByRole("heading", { level: 1, name: "Track 1" })).toBeVisible();
+		const song = await height();
+		lyricsAnswer();
+		await expect(header.getByRole("group", { name: "Lyrics timing" })).toBeVisible();
+		expect([loading, song]).toEqual([await height(), await height()]);
 	});
 
 	test("a short window (a phone on its side, 200 % zoom) keeps the header to one slim row", async ({ page }) => {

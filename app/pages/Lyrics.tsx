@@ -3,8 +3,9 @@ import { LyricsBadge, LyricsPanel, LyricsTiming } from "../components/lyrics/Lyr
 import { LyricsSkeleton } from "../components/lyrics/LyricsSkeleton";
 import { Artwork } from "../components/media/Artwork";
 import { ArtistLinks } from "../components/media/TrackRow";
-import { Button } from "../components/ui/Button";
-import { EmptyState } from "../components/ui/Feedback";
+import { Button, IconButton } from "../components/ui/Button";
+import { EmptyState, Skeleton } from "../components/ui/Feedback";
+import { cn } from "../lib/cn";
 import { useDocumentTitle } from "../lib/hooks";
 import { pickImage } from "../lib/images";
 import { useLyrics } from "../lyrics/useLyrics";
@@ -54,7 +55,7 @@ export default function Lyrics() {
 		// artwork background reaches the player; the lyrics scroll inside it, under a fixed header.
 		// In a short window, with the header slimmed to one row, it fits the space it's given rather
 		// than making the main area scroll too.
-		<div className="relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0">
+		<div className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0">
 			{art && !perf && !seeThrough ? (
 				<img src={art} alt="" aria-hidden data-testid="lyrics-backdrop" className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 object-cover opacity-45 blur-[90px] saturate-150" />
 			) : null}
@@ -65,8 +66,13 @@ export default function Lyrics() {
 			{/* One slim row in a short window (a phone on its side, 200 % zoom), where two or three rows
 			    of header would leave the lyrics a line or two. */}
 			<header className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-3 sm:px-6 lg:px-10 short:flex-nowrap short:pt-2 short:pb-2">
-				{track ? <Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14 short:!size-10" /> : null}
-				<div className="min-w-0 flex-[1_1_14rem]">
+				{track ? (
+					<Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14 short:!size-10" />
+				) : loaded ? null : (
+					<Skeleton className="size-12 shrink-0 rounded-lg sm:size-14 short:!size-10" />
+				)}
+				{/* As tall while the player is asked as with a song, so the lyrics under it start in place. */}
+				<div className={cn("min-w-0 flex-[1_1_10rem]", !loaded && "min-h-16 short:min-h-0")}>
 					{/* Over the song's name; with nothing playing the heading itself says "Lyrics". */}
 					{/* Muted, not the eyebrow's subtle grey: it sits on the blurred cover, which a bright
 					    one lightens until subtle text falls under 4.5:1. */}
@@ -80,16 +86,25 @@ export default function Lyrics() {
 						</p>
 					) : null}
 				</div>
-				<div className="flex flex-wrap items-center gap-2 short:flex-nowrap">
-					{/* What kind of lyrics these are can go when a short window is narrow too. */}
-					<LyricsBadge state={lyrics} className="max-md:short:hidden" />
-					{synced ? <LyricsTiming /> : null}
-					{track ? (
-						<Button variant="outline" size="sm" icon={<Maximize2 aria-hidden className="size-4" />} onClick={() => void openImmersive("lyrics")}>
-							Full-screen lyrics
-						</Button>
-					) : null}
-				</div>
+				{/* A row of its own where the song's name leaves no room beside it, there from the start:
+				    the badge and the timing come with the lyrics, and would push them down a row otherwise. */}
+				{track || !loaded ? (
+					<div className="flex flex-wrap items-center gap-2 @max-4xl:min-h-10 @max-4xl:w-full short:!w-auto short:flex-nowrap">
+						{track ? (
+							<IconButton label="Full-screen lyrics" className="border border-line-strong @4xl:hidden" onClick={() => void openImmersive("lyrics")}>
+								<Maximize2 aria-hidden className="size-4" />
+							</IconButton>
+						) : null}
+						{/* What kind of lyrics these are can go when a short window is narrow too. */}
+						<LyricsBadge state={lyrics} className="max-md:short:hidden" />
+						{synced ? <LyricsTiming /> : null}
+						{track ? (
+							<Button variant="outline" size="sm" className="@max-4xl:hidden" icon={<Maximize2 aria-hidden className="size-4" />} onClick={() => void openImmersive("lyrics")}>
+								Full-screen lyrics
+							</Button>
+						) : null}
+					</div>
+				) : null}
 			</header>
 
 			{/* Lyrics scroll inside themselves; a message taller than a short phone's space (lyrics

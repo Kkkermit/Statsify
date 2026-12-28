@@ -301,19 +301,6 @@ export function useFollowedArtists() {
 	return useQuery({ queryKey: [scope, "followed"], queryFn: api.getFollowedArtists, enabled });
 }
 
-/**
- * Ask ahead of a click for what the album or artist page at `path` is about: one request, not asked
- * again for five minutes. Not for playlists, whose songs can take dozens of requests out of the few
- * Spotify allows an app each minute.
- */
-export function prefetchDetails(path: string): void {
-	const [, kind, id] = /^\/(album|artist)\/(\w+)$/.exec(path) ?? [];
-	const scope = sessionScope();
-	if (scope === "anon") return;
-	if (kind === "album") void queryClient.prefetchQuery({ queryKey: [scope, "album", id], queryFn: () => api.getAlbum(id) });
-	else if (kind === "artist") void queryClient.prefetchQuery({ queryKey: [scope, "artist", id], queryFn: () => api.getArtist(id) });
-}
-
 /** The answers already here for every query whose key starts with `name` ("top-artists": each period's). */
 const cached = <T>(client: QueryClient, scope: Scope, name: string): T[] =>
 	client.getQueriesData<T>({ queryKey: [scope, name] }).flatMap(([, data]) => (data === undefined ? [] : [data]));

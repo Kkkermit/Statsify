@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, seedDemo, trackErrors } from "./helpers";
+import { box, holdAnswers, seedDemo, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -715,12 +715,7 @@ test("search opened while the next page is still downloading keeps the focus", a
 
 test("a click on a page whose code is slow to arrive shows it's coming, over the page before it", async ({ page }) => {
 	await seedDemo(page);
-	let arrive = () => {};
-	const arrived = new Promise<void>((resolve) => (arrive = resolve));
-	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
-		await arrived;
-		await route.fallback();
-	});
+	const arrive = await holdAnswers(page, /\/assets\/Settings-[\w-]+\.js$/);
 	await page.goto("/import");
 	const before = page.getByRole("heading", { level: 1, name: "Import your listening history" });
 	await expect(before).toBeVisible();
@@ -796,7 +791,7 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	// Idle after start-up: the pages people usually open next.
-	await expect.poll(() => fetched, { timeout: 15_000 }).toEqual(expect.arrayContaining(["Top", "Library", "Search", "NowPlaying", "Streams", "Insights"]));
+	await expect.poll(() => fetched, { timeout: 15_000 }).toEqual(expect.arrayContaining(["Top", "Library", "Search", "NowPlaying", "Streams", "Insights", "Playlist", "Artist", "Album"]));
 	expect(fetched).not.toContain("Recent");
 
 	const nav = page.getByRole("navigation", { name: "Main" });
@@ -817,30 +812,21 @@ test("page code arrives ahead of the click: likely pages while idle, others on h
 	expect(errors).toEqual([]);
 });
 
-test("an album opened from its card shows its name and cover at once, and Spotify is asked once, as the pointer rests on it", async ({ page }) => {
+test("an album opened from its card shows its name and cover at once, and resting on the card asks Spotify nothing", async ({ page }) => {
 	const log = await mockSpotify(page);
 	const asked = () => log.requests.filter((r) => /^\/albums\//.test(r.path)).length;
 	await page.goto("/artist/artist0");
 	const card = page.getByRole("region", { name: "Albums and singles" }).getByRole("link").first();
 	const name = await card.innerText();
-	// Passing over it on the way somewhere else asks nothing.
 	await card.hover();
-	await page.getByRole("heading", { level: 1 }).hover();
-	await page.waitForTimeout(300);
+	await page.waitForTimeout(500);
 	expect(asked()).toBe(0);
 
 	// Its songs take their time.
-	let answer = () => {};
-	const answered = new Promise<void>((resolve) => (answer = resolve));
-	await page.route("https://api.spotify.com/v1/albums/**", async (route) => {
-		await answered;
-		await route.fallback();
-	});
-	const rested = page.waitForRequest("https://api.spotify.com/v1/albums/**");
-	await card.hover();
-	await rested;
+	const answer = await holdAnswers(page, "https://api.spotify.com/v1/albums/**");
 	await card.click();
 	await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+	await expect(page.getByRole("img", { name: `Cover of ${name}` })).toBeVisible();
 	const songs = page.getByRole("table", { name: `Tracks on ${name}` });
 	await expect(songs).toHaveCount(0);
 	answer();
