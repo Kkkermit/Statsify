@@ -174,8 +174,8 @@ and look for its tag.
 ## Code signing and updates (not set up yet)
 
 The installers aren't signed, so Windows SmartScreen and macOS Gatekeeper ask people to confirm
-the first launch (the README explains how). Signing needs certificates kept as repository
-**secrets** and passed to the desktop build step in `desktop.yml`:
+the first launch ([Install Statsify](install.md) explains how). Signing needs certificates kept as
+repository **secrets** and passed to the desktop build step in `desktop.yml`:
 
 - **Windows:** an Authenticode certificate or Azure Trusted Signing, configured under
   `bundle.windows` in `tauri.conf.json` ([Tauri's guide](https://v2.tauri.app/distribute/sign/windows/)).
@@ -183,4 +183,4 @@ the first launch (the README explains how). Signing needs certificates kept as r
   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and
   `APPLE_TEAM_ID` from the environment ([Tauri's guide](https://v2.tauri.app/distribute/sign/macos/)).
 - **Auto-updates** would use Tauri's updater plugin, which needs signed update files and a
-  manifest published with each release. It's on the roadmap.
+  manifest published with each release. It's on the [roadmap](roadmap.md).

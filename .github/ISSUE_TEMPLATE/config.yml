@@ -4,8 +4,8 @@ contact_links:
     url: https://github.com/Kkkermit/Statsify/security/advisories/new
     about: Please report security problems privately, not in a public issue.
   - name: Help with the Spotify developer app setup
-    url: https://github.com/Kkkermit/Statsify#one-time-spotify-setup-about-2-minutes
+    url: https://github.com/Kkkermit/Statsify/blob/main/docs/spotify-setup.md
     about: Client ID, redirect URIs and user management, step by step.
-  - name: Troubleshooting and FAQ
-    url: https://github.com/Kkkermit/Statsify/blob/main/docs/GUIDE.md#troubleshooting
+  - name: Troubleshooting
+    url: https://github.com/Kkkermit/Statsify/blob/main/docs/troubleshooting.md
     about: What Statsify's messages mean (sign-in, playback, lyrics, importing) and what to do.
