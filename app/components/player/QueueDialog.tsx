@@ -1,69 +1,46 @@
+import { PanelRight } from "lucide-react";
+import { useState } from "react";
 import { useClosesOnMove } from "../../lib/hooks";
-import { closeQueue, useQueueView } from "../../player/queueView";
-import { usePlayer } from "../../player/store";
-import { TrackList } from "../media/TrackList";
+import { closeQueueWindow, moveQueue, useQueueFits, useQueueWindow } from "../../player/queueView";
+import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
-import { ErrorState, Spinner } from "../ui/Feedback";
+import { DevicesOnDemand } from "./DevicesOnDemand";
+import { IssueBanner } from "./PlayerBar";
 import { TransportControls } from "./PlayerControls";
-import { IN_PADDING, PlayingFrom, UpNext } from "./UpNext";
+import { QueueContents } from "./QueueContents";
 
-/**
- * The queue, from the player bar: the song playing, where it's from, and what plays next, with
- * the controls to move through it (the player bar is behind the dialog meanwhile).
- */
+/** The queue in a window over the page, with the controls to move through it: the player bar is behind it. */
 export function QueueDialog() {
-	const open = useQueueView((s) => s.open);
-	// The song and where it's from, not the whole state: that's a new object on every poll.
-	const item = usePlayer((s) => s.state?.item ?? null);
-	const context = usePlayer((s) => s.state?.context ?? null);
-	const loaded = usePlayer((s) => s.loaded);
-	const failure = usePlayer((s) => s.error);
-	const refresh = usePlayer((s) => s.refresh);
-	const togglePlay = usePlayer((s) => s.togglePlay);
-	useClosesOnMove(open, closeQueue);
+	const open = useQueueWindow((s) => s.open);
+	const fits = useQueueFits();
+	const [devicesOpen, setDevicesOpen] = useState(false);
+	useClosesOnMove(open, closeQueueWindow);
 
 	return (
 		<Dialog
 			open={open}
-			onClose={closeQueue}
+			onClose={closeQueueWindow}
 			title="Queue"
 			// `!`: Dialog sets its own width, and cn() doesn't merge Tailwind classes.
 			className="!w-[min(36rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
 		>
-			{item ? (
-				<div className="space-y-6">
-					<section aria-labelledby="queue-now">
-						<div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-							<h3 id="queue-now" className="eyebrow">
-								Now playing
-							</h3>
-							<PlayingFrom context={context} item={item} />
-						</div>
-						<div className={IN_PADDING}>
-							<TrackList label="Now playing" tracks={[item]} showAlbum={false} onPlay={() => void togglePlay()} />
-						</div>
-						<div className="mt-3">
-							<TransportControls shortcuts={false} />
-						</div>
-					</section>
-					<section aria-labelledby="queue-next">
-						<h3 id="queue-next" className="eyebrow mb-2">
-							Up next
-						</h3>
-						<UpNext />
-					</section>
-				</div>
-			) : !loaded ? (
-				// The first poll hasn't answered yet: "Nothing is playing" would be a guess.
-				<div className="grid h-40 place-items-center">
-					<Spinner label="Checking your player" />
-				</div>
-			) : failure ? (
-				// Spotify didn't say what's playing: "Nothing is playing" would be a guess too.
-				<ErrorState error={failure} onRetry={() => void refresh()} />
-			) : (
-				<p className="text-sm text-muted">Nothing is playing. Play something, and what comes next shows here.</p>
-			)}
+			{/* The player bar's, behind the window, says why a song chosen here doesn't play. */}
+			<div className="-mt-2 mb-4 empty:hidden">
+				<IssueBanner onDevices={() => setDevicesOpen(true)} />
+			</div>
+			{fits ? (
+				<Button variant="outline" size="sm" className="mb-5" icon={<PanelRight aria-hidden className="size-4" />} onClick={() => moveQueue("side")}>
+					Show beside the page
+				</Button>
+			) : null}
+			<QueueContents
+				controls={
+					<div className="mt-3">
+						<TransportControls shortcuts={false} />
+					</div>
+				}
+			/>
+			<DevicesOnDemand open={devicesOpen} onOpen={() => setDevicesOpen(true)} onClose={() => setDevicesOpen(false)} />
 		</Dialog>
 	);
 }

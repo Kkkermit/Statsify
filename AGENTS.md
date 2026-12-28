@@ -415,7 +415,7 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   songs chosen and so on still waiting, only the last goes out; Next and Previous go out together, and
   volume and repeat wait for nothing but themselves. A new command needs its kind there (`pressed`),
   and a retry on another device takes one turn with the move there. A failed look at the player is
-  kept (`error`), so Now Playing and the Queue panel show it with Try again, and the Overview's card
+  kept (`error`), so Now Playing and the queue show it with Try again, and the Overview's card
   and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
   keeps focus.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
@@ -425,24 +425,39 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
   seek is taken back. Moving playback to another device keeps it playing or paused, as Spotify's
   own device picker does.
-- **Up next and the queue** (`components/player/UpNext.tsx`, `QueueDialog.tsx`): `UpNext` lists
+- **Up next and the queue** (`components/player/UpNext.tsx`, `QueueContents.tsx`): `UpNext` lists
   Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first, then the rest of
-  the playlist or album, 20 at most), refetched when the song changes and after Shuffle or Repeat. Playing a
+  the playlist or album, 20 at most), asked for again when the song, the list it's from, shuffle or
+  repeat changes, when a song starts over, and every 30 s while music plays (songs queued on another
+  device). The API marks no song as queued by hand and can't remove or move one. A song just added
+  can be missing from the next answers: `addToQueue` looks again until it's there. With repeat off,
+  Spotify can fill a short answer by going round the list again: `endWithList` (`player/upNext.ts`)
+  ends Up next at the last song where the list's order is known. Playing a
   song from it (`playFromQueue`) skips to it, as Spotify's own queue does, so the songs after it
   and the playlist play on: the Web API has no "skip to", so it sends one Next per song before it,
-  one at a time, shows the song at once and drops polls until the skips are done. Meanwhile
+  one at a time, shows the song at once and drops polls until the skips are done. A list shown for
+  over 1 s is asked for again first and the skips counted on that, so a tap never plays another song
+  than the one named; one that has left the queue says so. Paused music starts. Meanwhile
   another choice from Up next is ignored; Next, Previous, a seek, adding to the queue and shuffling
   wait for the jump; playing another list stops the skips still to go (`readyForList`). A queue
   Spotify answered for another song (`Queue.currentUri`, or the song this one was relinked from,
-  `currentLinkedFrom`) shows as loading and is asked for again once a second, while the window
+  `currentLinkedFrom`) shows without its first song if that is the one playing now, else as loading,
+  and is asked for again once a second, while the window
   shows, until it catches up; after five answers (`CATCH_UP_TRIES`) its list shows as it is. A
   tap anywhere on an Up next row, its title included, plays it (`tapToPlay`; its links, buttons and
   open menu keep their own jobs), and a row's Play button ignores the second click of a double-click. `PlayingFrom`
   names the context (a playlist of the user's, Liked Songs, the
-  album or artist) without asking Spotify. The player bar's Queue button (tablet and up) opens the
-  Queue panel (song playing, controls, Up next; loaded on first open, `dialogs.queue`); phones
-  use Now Playing's Up next card. The demo shuffles a list once when shuffle is turned on, so its
+  album or artist) without asking Spotify. "Add to queue" in an album's ⋯ menu adds its songs one by
+  one, and Up next can be saved as a private playlist. The demo shuffles a list once when shuffle is turned on, so its
   queue shows what Next plays.
+- **Where the queue shows** (`player/queueView.ts`): docked on the right (`QueuePanel.tsx`, an
+  `<aside>` beside the page in `AppShell`), the default, or in a window over it (`QueueDialog.tsx`,
+  with the player's controls, which the panel leaves to the bar under it). `queueView` in the
+  settings is the choice, `queueOpen` whether the panel is open; each header has a button to the
+  other. A window under 80 rem wide has no room for the panel and always uses the dialog, as phones
+  do from Now Playing's Queue button. The player bar's Queue button and `Q` go through `toggleQueue`.
+  Both load on first open. The panel's place is there before its code, `--queue-w` keeps toasts and
+  the preview clear of it, and Now Playing leaves out its Up next card beside it.
 - `player/autostart.ts` (desktop): when a "play something" action finds no device, start Spotify
   hidden (`spotify_launch_hidden`), poll devices every second for up to 25 s (each request raced
   against the deadline), then move playback there. Presses during the wait share it; Spotify isn't
@@ -1100,7 +1115,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   `<main>`, which is the scroll container); the e2e tests check this. Use container-friendly
   layouts and the `xs`/`3xl` breakpoints when needed. A component whose layout depends on its own
   room rather than the window's (the sidebar and page padding take a different share at each size)
-  uses a container query: `@container` on it, `@3xl:`-style variants inside (the rankings' columns,
+  uses a container query: `@container` on it (a page's contents are one already, `Page`), `@3xl:`-style variants inside (the rankings' columns,
   song rows). A grid that gains columns at a breakpoint
   starts from `grid-cols-1`: an implicit column grows to fit unwrappable content (a long name, a
   row of buttons) and pushes the page sideways on phones. Short windows count too: the `short:`
@@ -1257,7 +1272,7 @@ modules that need context are welcome.
     labels, the red button hiding (in full screen, once out of it) or closing the window by "Keep
     running in the menu bar", no window materials; customise mode's bar clear of the traffic
     lights, Option + ↑ / ↓ and its keys written ⌥. How the real frame looks needs a Mac.
-  - `queue.spec.ts`: Up next and the Queue panel against a fake queue: playing a song from it skips
+  - `queue.spec.ts`: Up next and the queue, in its window and beside the page, against a fake queue: playing a song from it skips
     to it and the playlist plays on, songs added play next, a double-click jumps once, song menus
     and previews from the panel, focus kept in it, keyboard and axe, links closing the panel,
     session changes, nothing playing, a queue that won't load, a skip that fails partway, Now

@@ -61,6 +61,10 @@ export interface Scenario {
 	 * refuses it, with 403 "Restriction violated").
 	 */
 	allowsPreviousAtStart?: boolean;
+	/** With repeat off, the queue's answer is filled to 20 songs by going round the list again: songs that never play. */
+	padsQueue?: boolean;
+	/** How many answers for the queue still lack the song added last. */
+	queueLag?: number;
 	/** The device playing at first is one Spotify lets no app control (`is_restricted`): it refuses every command. */
 	restricted?: boolean;
 	/** What's playing is a podcast episode, which Spotify won't shuffle or repeat. */
@@ -396,6 +400,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		/** Songs added with "Add to queue": they play before the rest of the list, in order. */
 		queue: [] as string[],
 	};
+	let queueLag = s.queueLag ?? 0;
 	const position = () => (s.clocked && player.playing ? player.progress + (Date.now() - player.at) : player.progress);
 	const setPosition = (ms: number) => {
 		player.progress = ms;
@@ -592,7 +597,12 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 				const byUri = (uri: string) => cat.tracks.find((t) => t.uri === uri);
 				const current = player.uris.length ? byUri(player.uris[player.index]) : null;
 				// What Spotify plays next: the songs added to the queue, then the rest of the list.
-				const next = [...player.queue, ...player.uris.slice(player.index + 1)].slice(0, 20).map(byUri);
+				const rest = [...player.queue, ...player.uris.slice(player.index + 1)];
+				// Repeat off, it fills a short answer by going round the list again.
+				while (s.padsQueue && player.repeat === "off" && player.uris.length && rest.length < 20) rest.push(...player.uris);
+				const next = rest.slice(0, 20).map(byUri);
+				// A song just added is missing from the first answers after it.
+				if (queueLag > 0 && player.queue.length && queueLag--) next.splice(player.queue.length - 1, 1);
 				return json(route, { currently_playing: current ?? null, queue: next.filter(Boolean) });
 			}
 			return json(route, { error: { status: 404, message: "Service not found" } }, 404);

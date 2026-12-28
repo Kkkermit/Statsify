@@ -26,8 +26,8 @@ export type Release = (typeof RELEASES)[number];
 export const CLIENT_ID = "0123456789abcdef0123456789abcdef";
 const OTHER_CLIENT_ID = "fedcba9876543210fedcba9876543210";
 
-/** Settings changed from the defaults: every field, as every release wrote them. */
-export const SETTINGS: Settings = {
+/** Settings changed from the defaults: every field these releases have, as every one of them wrote them. */
+export const SETTINGS: Omit<Settings, "queueView" | "queueOpen"> = {
 	theme: "forest",
 	accent: "custom",
 	accentColor: "#ff8800",

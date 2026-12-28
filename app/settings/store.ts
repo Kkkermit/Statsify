@@ -38,6 +38,10 @@ export interface Settings {
 	/** User-supplied Spotify Client ID (public identifier, not a secret). */
 	clientId: string;
 	sidebarCollapsed: boolean;
+	/** Where the Queue button shows the queue: beside the page when there's room, or in a window (player/queueView.ts). */
+	queueView: "side" | "window";
+	/** Whether the queue beside the page is open. */
+	queueOpen: boolean;
 	/** Look up lyrics on LRCLIB for the playing track. */
 	lyrics: boolean;
 	/** Nudge lyric timing: positive shows lyrics earlier, negative later (ms). */
@@ -83,6 +87,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	previewVolume: 0.6,
 	clientId: "",
 	sidebarCollapsed: false,
+	queueView: "side",
+	queueOpen: false,
 	lyrics: true,
 	lyricsOffsetMs: 0,
 	uiScale: 1,
@@ -122,6 +128,8 @@ export function sanitizeSettings(raw: unknown): Settings {
 		previewVolume: num(r.previewVolume, 0, 1, d.previewVolume),
 		clientId: typeof r.clientId === "string" && r.clientId.length <= 64 ? r.clientId.trim() : d.clientId,
 		sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
+		queueView: pick(r.queueView, ["side", "window"], d.queueView),
+		queueOpen: bool(r.queueOpen, d.queueOpen),
 		lyrics: bool(r.lyrics, d.lyrics),
 		lyricsOffsetMs: Math.round(num(r.lyricsOffsetMs, -LYRICS_OFFSET_LIMIT_MS, LYRICS_OFFSET_LIMIT_MS, d.lyricsOffsetMs) / 100) * 100,
 		uiScale: clampScale(num(r.uiScale, UI_SCALE.min, UI_SCALE.max, d.uiScale)),

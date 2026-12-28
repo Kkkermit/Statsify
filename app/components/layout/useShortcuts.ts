@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate, type NavigateFunction } from "react-router";
 import { isTypingTarget } from "../../lib/hooks";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
+import { toggleQueue } from "../../player/queueView";
 import { usePlayer } from "../../player/store";
 import { useSettings } from "../../settings/store";
 import { closeImmersive, openImmersive, setWindowFullscreen, toggleWindowFullscreen, useFullscreen } from "../../visuals/fullscreen";
@@ -90,7 +91,10 @@ export function useShortcuts(openShortcuts: () => void): void {
 				if (useFullscreen.getState().view) void closeImmersive();
 				else void openImmersive();
 			} else if (key.toLowerCase() === "l" && !e.shiftKey) toggleLyrics(navigate, window.location.pathname);
-			else if (key === "[") {
+			else if (key.toLowerCase() === "q" && !e.shiftKey) {
+				// Under the full-screen player it would open unseen.
+				if (!useFullscreen.getState().view) toggleQueue();
+			} else if (key === "[") {
 				const s = useSettings.getState();
 				s.set("sidebarCollapsed", !s.sidebarCollapsed);
 			} else if (key.toLowerCase() === "s" && !e.shiftKey) void p.toggleShuffle();

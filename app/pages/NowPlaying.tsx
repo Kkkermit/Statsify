@@ -16,6 +16,7 @@ import { useKeyShortcuts } from "../components/ui/tips";
 import { useLyrics } from "../lyrics/useLyrics";
 import { openExternal } from "../lib/platform";
 import { usePreview } from "../player/preview";
+import { openQueueWindow, useQueueBeside } from "../player/queueView";
 import { usePlayer } from "../player/store";
 import { useTopTracks } from "../spotify/queries";
 import type { Track } from "../spotify/types";
@@ -69,6 +70,7 @@ export default function NowPlaying() {
 	const [devicesOpen, setDevicesOpen] = useState(false);
 	const navigate = useNavigate();
 	const keys = useKeyShortcuts();
+	const queueBeside = useQueueBeside();
 	const topTracks = top.data;
 
 	if (!track && !loaded) {
@@ -120,8 +122,10 @@ export default function NowPlaying() {
 		);
 	}
 
-	const cards: SectionDef[] = [
-		{
+	const cards: SectionDef[] = [];
+	// Beside the page already, the same list doesn't show twice (the card keeps its place meanwhile).
+	if (!queueBeside)
+		cards.push({
 			id: "queue",
 			title: "Up next",
 			content: (
@@ -137,14 +141,13 @@ export default function NowPlaying() {
 					</div>
 				</section>
 			),
-		},
-	];
+		});
 	// A podcast has no lyrics: its card isn't there (it keeps its place for the next song).
 	if (track.kind === "track" && track.name) cards.unshift({ id: "lyrics", title: "Lyrics", content: <LyricsCard key={track.id || track.uri} track={track} /> });
 
 	return (
 		<Page title={`${track.name} · Now playing`}>
-			<div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+			<div className="grid grid-cols-1 gap-10 @2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
 				<section aria-label="Now playing" className="flex flex-col items-center text-center">
 					{/* As big as the window's height allows the song's name and heart to show under it
 					    without scrolling (at full size, a 768 px laptop screen hides the name under the
@@ -196,6 +199,10 @@ export default function NowPlaying() {
 							</Button>
 							<Button variant="ghost" size="sm" icon={<MicVocal aria-hidden className="size-4" />} onClick={() => navigate("/lyrics")}>
 								Lyrics
+							</Button>
+							{/* A phone's player bar has no room for it, and Up next is a long scroll down. */}
+							<Button variant="ghost" size="sm" className="md:hidden" icon={<ListMusic aria-hidden className="size-4" />} onClick={openQueueWindow}>
+								Queue
 							</Button>
 							{/* Spotify has no preview of a local file. */}
 							{track.isLocal ? null : (

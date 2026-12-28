@@ -66,8 +66,8 @@ export function Toasts() {
 			// A toast on its way out is inert, and presses go through it: the stack takes them meanwhile,
 			// or a double-click on Dismiss would press the top bar's button behind it.
 			className={cn(
-				"pointer-events-none fixed right-4 left-4 z-[80] flex flex-col items-center gap-2 has-[>[inert]]:pointer-events-auto sm:left-auto sm:items-end",
-				dialog ? "bottom-4" : "top-4",
+				"pointer-events-none fixed left-4 z-[80] flex flex-col items-center gap-2 has-[>[inert]]:pointer-events-auto sm:left-auto sm:items-end",
+				dialog ? "right-4 bottom-4" : "top-4 right-[calc(var(--queue-w)+1rem)]",
 			)}
 		>
 			<AnimatePresence initial={false}>

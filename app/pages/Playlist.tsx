@@ -332,7 +332,7 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 
 	return (
 		<div className="grid grid-cols-1 gap-6">
-			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 				<StatTile label="Total length" value={formatListening(stats.totalDurationMs)} />
 				<StatTile label="Average track" value={formatDuration(stats.avgDurationMs)} />
 				<StatTile label="Artists" icon={<Users />} value={formatNumber(stats.uniqueArtists)} sub={`${formatPercent(stats.diversity)} variety`} />

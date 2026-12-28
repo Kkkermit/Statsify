@@ -21,7 +21,7 @@ type OpenEntity = (ref: EntityRef) => void;
 export function SummarySection({ s }: { s: H.Summary }) {
 	return (
 		<>
-			<section aria-label="Summary" className="grid grid-cols-1 gap-4 xs:grid-cols-2 lg:grid-cols-4">
+			<section aria-label="Summary" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 				<StatTile
 					className="xs:col-span-2"
 					label="Total listening time"
@@ -170,7 +170,7 @@ export function TopListsSection({
 				/>
 			}
 		>
-			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2 @6xl:grid-cols-3">
 				<ChartFrame
 					title="Top artists"
 					table={{
@@ -195,7 +195,7 @@ export function TopListsSection({
 				<ChartFrame
 					title="Top albums"
 					// Two columns leave it alone on its row: there it takes the whole row, not half.
-					className="lg:col-span-2 2xl:col-span-1"
+					className="lg:col-span-2 @6xl:col-span-1"
 					table={{
 						columns: ["Album", "Minutes", "Plays"],
 						rows: data.albums.map((a) => [`${a.name} (${a.artist})`, Math.round(a.ms / 60000), a.streams]),
@@ -231,7 +231,7 @@ function RecordCard({ icon, label, value, sub }: { icon: ReactNode; label: strin
 export function RecordsSection({ records: r }: { records: H.Records }) {
 	return (
 		<Section id="records" title="Records" description="Your personal bests in this period">
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @4xl:grid-cols-4">
 				<RecordCard
 					icon={<Award />}
 					label="Biggest day"

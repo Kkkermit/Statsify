@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { formatDate, formatListening, pluralize } from "../../lib/format";
 import { usePageVisible } from "../../lib/hooks";
-import { jumpingThroughQueue, UP_NEXT_LENGTH, usePlayer } from "../../player/store";
-import { useMyPlaylists, useQueue } from "../../spotify/queries";
+import { jumpingThroughQueue, lastPlayedUris, queuedHere, UP_NEXT_LENGTH, usePlayer } from "../../player/store";
+import { endWithList } from "../../player/upNext";
+import { cachedOrder, useMyPlaylists, useQueue } from "../../spotify/queries";
 import type { PlaybackState, Track } from "../../spotify/types";
+import { SaveToSpotify } from "../library/InstantPlaylist";
+import { songLinks } from "../library/songLinks";
 import { TrackList, TrackListSkeleton } from "../media/TrackList";
 
 /** Answers for another song (a second apart) before Up next shows Spotify's list as it is. */
@@ -23,16 +27,21 @@ export function UpNext() {
 	const uri = usePlayer((s) => s.state?.item?.uri ?? null);
 	const linkedFrom = usePlayer((s) => s.state?.item?.linkedFromUri ?? null);
 	const playFromQueue = usePlayer((s) => s.playFromQueue);
-	const queue = useQueue(Boolean(uri));
+	const from = usePlayer((s) => s.state?.context?.uri ?? null);
+	const shuffle = usePlayer((s) => Boolean(s.state?.shuffle));
+	const repeat = usePlayer((s) => s.state?.repeat ?? "off");
+	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
+	const queue = useQueue(Boolean(uri), playing);
 	const refetch = queue.refetch;
 	const box = useRef<HTMLDivElement>(null);
 	// Nothing is asked while the window is hidden (in the tray all day): once when it shows again.
 	const visible = usePageVisible();
-	// Spotify's queue moves on with every song. A jump shows its song before the skips reach it, and
+	// Spotify's queue moves on with every song, and changes with the list playing, shuffle and
+	// repeat, which may be set on another device. A jump shows its song before the skips reach it, and
 	// asks again when they have.
 	useEffect(() => {
 		if (uri && visible && !jumpingThroughQueue()) void refetch();
-	}, [uri, visible, refetch]);
+	}, [uri, from, shuffle, repeat, visible, refetch]);
 
 	// A queue that follows another song (an answer from before the song changed) would count its
 	// skips from the wrong one: until Spotify answers for this song, it's still loading.
@@ -49,9 +58,17 @@ export function UpNext() {
 	// says so with a Try again: a refusal (a rate limit, even) would be asked again every second.
 	const [asked, setAsked] = useState({ uri, times: 0 });
 	const tries = asked.uri === uri ? asked.times : 0;
-	const current = follows || (data !== undefined && tries >= CATCH_UP_TRIES);
-	const upcoming = (current && data?.upcoming.slice(0, UP_NEXT_LENGTH)) || [];
-	const behind = Boolean(data) && !current && !queue.isFetching && !queue.isError;
+	const settled = follows || (data !== undefined && tries >= CATCH_UP_TRIES);
+	// An answer from before this song started has it among those to come: what's after it still is. The
+	// list, with the scroll, focus and any menu open in it, then stays as songs change.
+	const place = follows ? -1 : (data?.upcoming.findIndex((t) => names.has(t.uri)) ?? -1);
+	const current = settled || place >= 0;
+	const order = repeat === "off" && !shuffle ? (from ? cachedOrder(from) : lastPlayedUris()) : [];
+	const upcoming =
+		current && data
+			? endWithList(data.upcoming, { current: data.currentUri ?? uri ?? "", order, queued: queuedHere(), full: Boolean(data.full) }).slice(place + 1, place + 1 + UP_NEXT_LENGTH)
+			: [];
+	const behind = Boolean(data) && !settled && !queue.isFetching && !queue.isError;
 	useEffect(() => {
 		if (!behind || !visible || jumpingThroughQueue()) return;
 		const id = window.setTimeout(() => {
@@ -108,10 +125,22 @@ export function UpNext() {
 						Try again
 					</button>
 				</p>
+			) : repeat === "track" && upcoming.length && upcoming.every((t) => t.uri === uri) ? (
+				<p className="text-sm text-muted">This song plays again until you turn repeat off.</p>
 			) : upcoming.length ? (
-				<div className={IN_PADDING}>
-					<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} tapToPlay onPlay={play} />
-				</div>
+				<>
+					<div className="mb-2 flex items-center justify-between gap-3">
+						<p className="text-sm text-muted">
+							{/* Spotify tells of no more than these. */}
+							{upcoming.length === UP_NEXT_LENGTH ? "Next " : null}
+							{pluralize(upcoming.length, "song")}, {formatListening(upcoming.reduce((ms, t) => ms + t.durationMs, 0))}
+						</p>
+						<SaveToSpotify short title="Up next" playlistName={`Queue, ${formatDate(new Date())}`} description="Saved from the queue with Statsify." tracks={songLinks([uri, ...upcoming.map((t) => t.uri)])} />
+					</div>
+					<div className={IN_PADDING}>
+						<TrackList label="Up next" tracks={upcoming} showAlbum={false} markPlaying={false} tapToPlay onPlay={play} />
+					</div>
+				</>
 			) : (
 				<p className="text-sm text-muted">Nothing queued. Add songs from any song's ⋯ menu.</p>
 			)}
