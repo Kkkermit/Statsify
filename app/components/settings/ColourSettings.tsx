@@ -8,10 +8,10 @@ import { Segmented } from "../ui/Controls";
 import { ColourPicker, type ColourPreset } from "./ColourPicker";
 import { SettingRow } from "./SettingsLayout";
 
-/** Mono is no hue at all: as a tint it would change nothing. */
+/** Mono has no hue: as a tint it would change nothing. */
 const TINT_PRESETS = ACCENT_PRESETS.filter((p) => p.id !== "white");
 
-/** The tint's or the charts' own colour. It's kept as a colour, not a preset: one that matches a preset shows as that preset. */
+/** Stored as a colour, not a preset's id: one that matches a preset shows as that preset. */
 function OwnColour({
 	value,
 	onChange,
@@ -25,7 +25,7 @@ function OwnColour({
 	onChange: (hex: string) => void;
 	presets: readonly ColourPreset[];
 }) {
-	// Kept while its fields are open: turning the hue may pass through a preset's colour on the way.
+	// Stays custom while its fields are open: turning the hue may pass through a preset's colour.
 	const [custom, setCustom] = useState(() => !presets.some((p) => p.color === value));
 	const preset = custom ? undefined : presets.find((p) => p.color === value);
 	return (
@@ -44,11 +44,7 @@ function OwnColour({
 	);
 }
 
-/**
- * Where the colours come from (settings/colors.ts): the accent from your choice or the playing
- * song's cover, a tint in the background and panels, and a chart colour of its own. Rows of the
- * Appearance group, under the accent picker.
- */
+/** Rows of the Appearance group, under the accent picker. */
 export function ColourSettings() {
 	const c = useColors();
 	const themeId = useSettings((s) => s.theme);

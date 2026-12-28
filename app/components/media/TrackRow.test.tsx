@@ -6,7 +6,7 @@ import { enterDemo, signOut } from "../../spotify/auth";
 import { getMyPlaylists, getPlaylistItems } from "../../spotify/endpoints";
 import type { Track } from "../../spotify/types";
 import { renderWithProviders } from "../testUtils";
-import { ScrollContext } from "./scroll";
+import { ScrollContext } from "./scrollContext";
 import { TrackList } from "./TrackList";
 import type { Density } from "./TrackRow";
 
@@ -50,7 +50,7 @@ describe("a song row's columns", () => {
 		expect(none).not.toContain(track.album.name);
 		expect(none).not.toContain("12 Mar 2024");
 		expect(none.at(-1)).not.toContain(length);
-		// Number, song, and the ⋯ menu still there.
+		// The number, the song and the ⋯ menu.
 		expect(none).toHaveLength(3);
 	});
 });
@@ -71,7 +71,7 @@ describe("a local file, which Spotify only plays from its own list", () => {
 	});
 });
 
-/** Like the app: the list in the main scroll pane, whose density the page can change. */
+/** A list in the main scroll pane, whose density the page can change. */
 function Pane({ tracks }: { tracks: Track[] }) {
 	const ref = useRef<HTMLElement>(null);
 	const [density, setDensity] = useState<Density>("compact");
@@ -91,10 +91,9 @@ describe("row heights", () => {
 	it("places a long list's rows 48 px apart when compact and 64 px when comfortable, as the rows are drawn", async () => {
 		const tracks = await demoTracks(81);
 		renderWithProviders(<Pane tracks={tracks} />);
-		// A window's worth of pane, which jsdom doesn't lay out, before the virtualiser measures it.
+		// jsdom doesn't lay out the pane: give it a window's height before the virtualiser measures it.
 		Object.defineProperty(screen.getByRole("main"), "clientHeight", { value: 768 });
 		const list = screen.getByRole("table", { name: "Songs" });
-		// The virtualiser's code arrives with the first long list.
 		const body = await waitFor(() => {
 			const el = list.querySelector<HTMLElement>("[role=rowgroup] > div[style]");
 			expect(el).not.toBeNull();

@@ -2,7 +2,7 @@ import { useClosesOnMove } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { dialogs } from "../../routes";
 
-/** The device picker, its code fetched when it first opens or the app is idle. `onOpen` is for "Try again". */
+/** `onOpen` is for "Try again", when the picker's code can't be fetched. */
 export function DevicesOnDemand({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
 	useClosesOnMove(open, onClose);
 	const code = useOnDemand(dialogs.devices, open, () => {

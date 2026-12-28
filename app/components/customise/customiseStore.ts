@@ -1,7 +1,4 @@
-/**
- * Customise mode, as start-up holds it: whether a page is being laid out. The rest (the bar, the
- * frames, the editors) is one chunk, fetched as a Customise button is hovered or focused.
- */
+/** The part of customise mode that start-up holds; the rest is one chunk (customiseMode.ts). */
 import { create } from "zustand";
 import { couldNotOpen } from "../../lib/onDemand";
 import { once } from "../../routes";
@@ -14,7 +11,7 @@ interface CustomiseState {
 	page: CustomisePage | null;
 	/** Where it began: going anywhere else ends it. */
 	path: string;
-	/** Puts the page's layout back as it was when it began, for Cancel. */
+	/** For Cancel. */
 	putBack: (() => void) | null;
 }
 
@@ -22,15 +19,13 @@ export const useCustomise = create<CustomiseState>()(() => ({ page: null, path: 
 
 export const useCustomising = (page: CustomisePage): boolean => useCustomise((s) => s.page === page);
 
-export const loadCustomise = once(() => import("./editor"));
+/** Fetched as a Customise button is hovered or focused. */
+export const loadCustomise = once(() => import("./customiseMode"));
 
-/**
- * Lay out `page` (at `path`) once customise mode's code is here. Someone who has gone to another
- * page by then finds it as it was when they come back.
- */
+/** Begins once customise mode's code is here, unless the user has gone to another page by then. */
 export function startCustomise(page: CustomisePage, path: string): void {
 	const from = window.location.pathname;
-	// The moves' code too: an Alt + ↑ / ↓ pressed before it arrived, then Esc, would go unmade.
+	// Fetched too: an Alt + ↑ / ↓ pressed before it arrived, then Esc, would go unmade.
 	void loadReorder().catch(() => undefined);
 	loadCustomise().then(
 		(m) => {
@@ -42,5 +37,5 @@ export function startCustomise(page: CustomisePage, path: string): void {
 	);
 }
 
-/** Leave customise mode, keeping the changes (Cancel, which puts them back, is the bar's). */
+/** Keeps the changes. */
 export const endCustomise = (): void => useCustomise.setState({ page: null, putBack: null });

@@ -1,4 +1,4 @@
-/** What was saved on Spotify, on Insights' Spotify data tab: the songs that aren't being played, and the playlists. */
+/** What was saved on Spotify: the songs that aren't being played, and the playlists. */
 import { History, Upload } from "lucide-react";
 import { useMemo } from "react";
 import { coveredPeriod, unplayed, type ShelfSong } from "../../accountData/insights";
@@ -14,14 +14,13 @@ import { openEntity } from "../history/sheetStore";
 import { LinkArt, SongRows, type SongRow } from "../history/SongRows";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Section } from "../ui/Layout";
-import { Cards } from "./Cards";
+import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
 import { monthName, songKeyOf, useOpen } from "./exportShared";
 
 const places = ({ liked, lists }: ShelfSong) =>
 	[liked ? "Liked" : null, lists ? pluralize(lists, "playlist") : null].filter(Boolean).join(", ");
 
-/** A list of saved songs, to play or save as a playlist. */
 function ShelfCard({
 	title,
 	description,
@@ -120,7 +119,7 @@ const inPlaylist = ({ songs, others }: ExportedPlaylist) => pluralize(songs.leng
 
 export function PlaylistsSection({ data: { playlists, now } }: { data: ExportInsightsData }) {
 	const open = useOpen();
-	// The export has no links to playlists: one is found by its name, if no other shares it.
+	// The export has no links to playlists: one is found by its name, unless two share it.
 	const mine = useMyPlaylists().data;
 	const pages = useMemo(() => {
 		const byName = new Map<string, string | null>();
@@ -133,7 +132,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 	if (!playlists) return null;
 	return (
 		<Section id="playlists" title="Your playlists" description="As they were in your export">
-			<Cards>
+			<CardRow>
 				{playlists.shared.length ? (
 					<ChartFrame title="Songs in the most playlists">
 						<BarList
@@ -178,7 +177,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 						/>
 					</ChartFrame>
 				) : null}
-			</Cards>
+			</CardRow>
 		</Section>
 	);
 }

@@ -10,7 +10,6 @@ import { Menu, type MenuItem } from "../ui/Menu";
 
 type PlaylistLike = Pick<Playlist, "id" | "name" | "images">;
 
-/** A small form for a folder's name, used to create and to rename. */
 function FolderNameForm({ initial, submitLabel, onSubmit }: { initial?: string; submitLabel: string; onSubmit: (name: string) => void }) {
 	const [name, setName] = useState(initial ?? "");
 	const submit = (e: FormEvent) => {
@@ -22,8 +21,7 @@ function FolderNameForm({ initial, submitLabel, onSubmit }: { initial?: string; 
 			<label className="min-w-0 flex-1">
 				<span className="sr-only">Folder name</span>
 				<input
-					// Focused as its dialog opens (data-autofocus), or as it appears in one already open
-					// (autoFocus: "New folder" in Add to folder).
+					// autoFocus as it appears in an open dialog, data-autofocus as a dialog opens on it.
 					autoFocus
 					data-autofocus
 					value={name}
@@ -40,7 +38,7 @@ function FolderNameForm({ initial, submitLabel, onSubmit }: { initial?: string; 
 	);
 }
 
-/** Create a folder, or rename one. */
+/** Creates a folder, or renames the one given. */
 export function FolderNameDialog({ open, onClose, folder }: { open: boolean; onClose: () => void; folder?: Folder }) {
 	const shelf = useShelf();
 	return (
@@ -66,7 +64,6 @@ export function FolderNameDialog({ open, onClose, folder }: { open: boolean; onC
 	);
 }
 
-/** Tick the folders a playlist belongs in, or make a new one for it. */
 export function AddToFolderDialog({ playlist, open, onClose }: { playlist: PlaylistLike | null; open: boolean; onClose: () => void }) {
 	const shelf = useShelf();
 	const [creating, setCreating] = useState(false);
@@ -125,7 +122,6 @@ export function AddToFolderDialog({ playlist, open, onClose }: { playlist: Playl
 	);
 }
 
-/** The ⋯ menu on a playlist card: pin, folders, and (inside a folder) remove from it. */
 export function PlaylistCardMenu({
 	playlist,
 	folder,
@@ -135,7 +131,7 @@ export function PlaylistCardMenu({
 	playlist: PlaylistLike;
 	folder?: Folder;
 	onAddToFolder: () => void;
-	/** In a list's row (View options' List) rather than over the artwork: the menu's own look. */
+	/** In a list's row rather than over the artwork. */
 	inRow?: boolean;
 }) {
 	const shelf = useShelf();
@@ -146,8 +142,7 @@ export function PlaylistCardMenu({
 		{ label: "Add to folder…", icon: <FolderPlus />, onSelect: onAddToFolder },
 		...(folder ? [{ label: `Remove from ${folder.name}`, icon: <FolderIcon />, onSelect: () => shelf.setInFolder(folder.id, playlist, false) }] : []),
 	];
-	// Its whole look (plain): over the artwork it stays dark in every theme, where the menu's own grey
-	// hover would turn the white icon invisible on Light (cn() doesn't merge, so it can't be overridden).
+	// Over the artwork it's dark in every theme: the menu's own hover would hide the white icon on Light.
 	return (
 		<Menu
 			plain={!inRow}

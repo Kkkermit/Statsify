@@ -8,7 +8,7 @@ import { EmptyState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import type { WidgetProps } from "./registry";
 
-/** The playlists and folders pinned in the sidebar (kept on this device, so no request), a click away on the Overview too. */
+/** The sidebar's pins, which are kept on this device: no request. */
 export function PinnedWidget({ widget }: WidgetProps) {
 	const shelf = useShelf();
 	const pins = shelf.pins.flatMap((pin) => {
@@ -40,7 +40,7 @@ export function PinnedWidget({ widget }: WidgetProps) {
 	});
 	return (
 		<Section id={widget.id} title="Pinned" description="Your pinned playlists and folders">
-			{/* The shelf belongs to an account: known once Spotify has said who is signed in. */}
+			{/* The shelf belongs to an account, known once Spotify has said who is signed in. */}
 			{!shelf.account ? (
 				<div className="card p-2">
 					<SkeletonRows rows={2} />

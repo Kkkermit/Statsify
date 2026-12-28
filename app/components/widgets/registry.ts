@@ -1,7 +1,3 @@
-/**
- * How each widget is drawn. What the gallery says about it and the widths it takes are in
- * `catalog.ts`, with customise mode's code; its name and the options it takes, in settings/layout.ts.
- */
 import type { ComponentType } from "react";
 import type { WidgetInstance, WidgetOptions, WidgetType } from "../../settings/layout";
 import type { EXTRA_WIDGETS } from "./extraWidgets";
@@ -14,13 +10,13 @@ import { TopTracksWidget } from "./TopTracksWidget";
 
 export interface WidgetProps {
 	widget: WidgetInstance;
-	/** Its options, checked (`widgetOptions`); one missing means the widget's default (4 weeks, 6 rows). */
+	/** Checked. One missing means the widget's default: 4 weeks, 6 rows. */
 	options: WidgetOptions;
-	/** Today, moving on at midnight: for figures whose window follows the date ("last 30 days"). */
+	/** Today, moving on at midnight. */
 	day: number;
 }
 
-/** The six of the default Overview; the others are in extraWidgets.ts. */
+/** Those of the default Overview, which come with the page. */
 export const DEFAULT_WIDGETS: Partial<Record<WidgetType, ComponentType<WidgetProps>>> = {
 	"now-playing": NowPlayingWidget,
 	"key-stats": KeyStatsWidget,
@@ -34,10 +30,7 @@ type Extras = { EXTRA_WIDGETS: typeof EXTRA_WIDGETS };
 let extras: Promise<Extras> | null = null;
 let failed = false;
 
-/**
- * The widgets that aren't on the default Overview. A failed fetch stays failed until a widget's Try
- * again: widgets read it with `use()`, which would otherwise fetch again on every render.
- */
+/** Stays failed until `retryExtraWidgets`: widgets read it with `use()`, which would fetch it again on every render. */
 export function loadExtraWidgets(): Promise<Extras> {
 	if (!extras) {
 		failed = false;

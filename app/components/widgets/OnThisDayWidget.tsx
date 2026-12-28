@@ -12,7 +12,7 @@ import { Section } from "../ui/Layout";
 import { HistoryGate } from "./HistoryGate";
 import type { WidgetProps } from "./registry";
 
-/** Earlier years' plays on today's date: at most five, newest first, each with its song (its cover fetched only for these rows). */
+/** Each year's plays on today's date, with the song listened to longest. */
 function Years({ day }: { day: number }) {
 	const dataset = useHistory((s) => s.dataset);
 	const years = useMemo(() => (dataset ? onThisDay(dataset, day) : []), [dataset, day]);
@@ -49,7 +49,7 @@ function Years({ day }: { day: number }) {
 						className="group/day shrink-0 rounded-xl p-2 text-right text-sm focus-visible:-outline-offset-2"
 					>
 						<span className="block font-semibold text-fg tabular-nums group-hover/day:underline">{y.year}</span>
-						{/* On two lines on a phone, to leave the song's name room. */}
+						{/* On two lines on a phone, which leaves the song's name room. */}
 						<span className="flex flex-col text-muted @sm:block">
 							<span>{formatListening(y.ms)}</span>
 							<span className="@max-sm:hidden"> · </span>
@@ -62,7 +62,6 @@ function Years({ day }: { day: number }) {
 	);
 }
 
-/** What you played on today's date in earlier years: the song you listened to longest each year. */
 export function OnThisDayWidget({ widget, day }: WidgetProps) {
 	return (
 		<Section

@@ -40,16 +40,16 @@ const isTab = (v: string | null): v is Tab => TABS.some((t) => t.value === v);
 
 export default function Library() {
 	const [params, setParams] = useSearchParams();
-	// Here rather than in the list, whose search starts afresh in each folder: the order carries over.
+	// Kept here, since the list starts afresh in each folder: the order carries over, its search doesn't.
 	const [sort, setSort] = useBackState<Sort>("sort", "recent");
 	const [owner, setOwner] = useBackState<Owner>("owner", "all");
-	// An unknown ?tab= (an old or hand-typed link) falls back to playlists, so one tab is always selected.
+	// An old or hand-typed ?tab= falls back to playlists, so that one tab is always selected.
 	const requested = params.get("tab");
 	const tab: Tab = isTab(requested) ? requested : "playlists";
 	const setTab = (t: Tab) => setParams(t === "playlists" ? {} : { tab: t }, { replace: true });
 
-	// Deleting a folder takes the button pressed with it, and the app shell moves no focus as a page
-	// changes its own address. A tab pressed here keeps focus.
+	// Deleting a folder takes the focused button with it, and the app shell moves no focus when a page changes its own
+	// address. A tab pressed here keeps focus.
 	const folder = params.get("folder");
 	const shown = useRef(folder);
 	useEffect(() => {
@@ -75,16 +75,13 @@ export default function Library() {
 					</div>
 				}
 			/>
-			{/* Keyed by folder: a search in the library must not hide what's in the folder opened from it. */}
+			{/* Keyed by folder: a search in the library mustn't hide what's in a folder opened from it. */}
 			{tab === "playlists" ? <Playlists key={folder} sort={sort} onSort={setSort} owner={owner} onOwner={setOwner} /> : tab === "liked" ? <Liked /> : tab === "albums" ? <Albums /> : <Artists />}
 		</Page>
 	);
 }
 
-/**
- * Your folders, as a row of tiles above the playlists. Each counts its playlists still in your
- * library (as the folder itself shows), not ones since deleted or unfollowed in Spotify.
- */
+/** Each tile counts the playlists still in your library, as the folder itself does, not those since deleted in Spotify. */
 function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: Playlist[]; onNew: () => void }) {
 	const shelf = useShelf();
 	const ids = useMemo(() => new Set(library.map((p) => p.id)), [library]);
@@ -118,7 +115,6 @@ function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: 
 	);
 }
 
-/** Inside a folder: its name, and pin, rename and delete. */
 function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; count: number; onRename: () => void; onDelete: () => void }) {
 	const shelf = useShelf();
 	const togglePin = usePinToggle();
@@ -134,7 +130,7 @@ function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; c
 					<span className="truncate">{folder.name}</span>
 				</h2>
 				<p className="mt-0.5 text-sm text-muted">
-					{count} {count === 1 ? "playlist" : "playlists"}
+					{pluralize(count, "playlist")}
 				</p>
 			</div>
 			<div className="flex flex-wrap gap-2">
@@ -161,7 +157,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 	const folder = shelf.folders.find((f) => f.id === params.get("folder"));
 	const [q, setQ] = useBackState("q", "");
 	const [addTo, setAddTo] = useState<Playlist | null>(null);
-	/** Apart from its playlist: a dialog has to close, not vanish, to give focus back to the menu it came from. */
+	/** Apart from `addTo`: the dialog has to close, not vanish, to give focus back to the menu it came from. */
 	const [adding, setAdding] = useState(false);
 	const [naming, setNaming] = useState<"new" | "rename" | null>(null);
 	const [deleting, setDeleting] = useState(false);
@@ -169,7 +165,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 	const { rememberLabels } = shelf;
 	const cards = useCardOptions("library");
 
-	// Keep pinned and foldered playlists' names and pictures fresh for the sidebar.
+	// The sidebar shows pinned and foldered playlists by the names and pictures kept here.
 	useEffect(() => {
 		if (data) rememberLabels(data);
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- rememberLabels is rebuilt each render; the account is what matters
@@ -282,7 +278,7 @@ function Liked() {
 	const playTracks = usePlayer((s) => s.playTracks);
 	const [q, setQ] = useBackState("liked-q", "");
 	const query = useDebounced(q, 150).trim();
-	// Every song once loaded; until then, those that have arrived.
+	// Until every song has loaded, those that have arrived.
 	const saved = data?.items ?? progress.rows;
 	const tracks = useMemo(() => saved.map((s) => s.track), [saved]);
 	const filtered = useMemo(() => tracks.filter((t) => matchesTrack(t, query)), [tracks, query]);
@@ -301,14 +297,14 @@ function Liked() {
 		) : (
 			<EmptyState icon={<Heart />} title="No liked songs">Tap the heart on a song, here or in Spotify, to save it.</EmptyState>
 		);
-	// Spotify's count: past the most Statsify loads, the list holds the newest of them.
+	// Spotify's count: past the most Statsify loads, the list holds only the newest.
 	const total = data?.total ?? null;
 
 	return (
 		<>
 			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
 			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				{/* While only some songs have arrived, the search covers those, and Play and Shuffle (the whole list) wait. */}
+				{/* Until every song has arrived, the search covers those that have, and Play and Shuffle wait. */}
 				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={data ? `Search ${pluralize(tracks.length, "liked song")}` : "Search liked songs"} />
 				<div className="flex gap-2">
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} disabled={!data} onClick={() => void playTracks(filtered)}>

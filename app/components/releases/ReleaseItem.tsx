@@ -5,7 +5,6 @@ import { ArtistNames } from "../media/ArtistNames";
 import { CardItem } from "../pageOptions/CardView";
 import { Badge } from "../ui/Controls";
 
-/** A new release in a `CardView`: it opens the album, Play plays it, and an artist's name opens the artist. */
 export function ReleaseItem({ release, isNew, priority }: { release: Release; isNew: boolean; priority: boolean }) {
 	const playContext = usePlayer((s) => s.playContext);
 	return (

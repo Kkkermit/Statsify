@@ -4,7 +4,7 @@ import type * as Platform from "../../lib/platform";
 import { useFullscreen } from "../../visuals/fullscreen";
 import { TitleBar } from "./TitleBar";
 
-/** The desktop app on a Mac, or (mac: false) on Windows and Linux. */
+/** `mac: false`: Windows and Linux. */
 const build = vi.hoisted(() => ({ mac: true }));
 vi.mock("../../lib/platform", async (importOriginal) => ({
 	...(await importOriginal<typeof Platform>()),
@@ -32,7 +32,7 @@ describe("TitleBar on a Mac", () => {
 		expect(screen.queryAllByRole("button")).toEqual([]);
 		expect(screen.getByText("Statsify")).toBeVisible();
 		expect(bar()).toHaveAttribute("data-tauri-drag-region", "deep");
-		// No Maximise button to label, so the window isn't asked whether it is maximised.
+		// It has no Maximise button to label.
 		expect(getCurrentWindow).not.toHaveBeenCalled();
 	});
 
@@ -50,7 +50,7 @@ describe("TitleBar on Windows and Linux", () => {
 		render(<TitleBar />);
 		for (const name of ["Minimise", "Maximise", "Close"])
 			expect(screen.getByRole("button", { name })).toBeInTheDocument();
-		// Only the bar and its title drag, not the buttons in it (React writes a bare attribute as "true").
+		// React writes a bare attribute as "true": the bar drags, its buttons don't.
 		expect(bar()).toHaveAttribute("data-tauri-drag-region", "true");
 		await vi.waitFor(() => expect(getCurrentWindow).toHaveBeenCalled());
 	});

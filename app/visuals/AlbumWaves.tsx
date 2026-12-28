@@ -1,17 +1,13 @@
 /**
- * Flowing, glossy waves in the colours of the playing song.
- *
- * A WebGL fragment shader draws a domain-warped wave field, lit like a glossy surface. It
- * renders at a fraction of screen resolution and is scaled up (the image is soft anyway), at
- * most 24 frames a second, and pauses when the window is hidden, so it costs very little GPU.
- * Colours glide to the next song's palette instead of jumping. Without WebGL it falls back to
- * CSS gradients.
+ * Flowing, glossy waves in the playing song's colours, drawn by a WebGL shader (CSS gradients without
+ * WebGL). A fraction of the screen's resolution, at most 24 frames a second and nothing while hidden
+ * keep them cheap.
  */
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
 import { toHex, type RGB } from "./palette";
 
-/** "flow": full motion. "drift": slow and sparse (transparent mode). "still": one frame. */
+/** "drift" is slow and sparse, for see-through windows; "still" draws one frame. */
 export type WaveMotion = "flow" | "drift" | "still";
 
 const VERT = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -47,11 +43,9 @@ float fbm(vec2 p) {
 	}
 	return v;
 }
-// Slowly drifting noise that bends the waves.
 vec2 warp(vec2 p, float t) {
 	return vec2(fbm(p + vec2(0.0, t * 0.6)), fbm(p + vec2(5.2, -t * 0.5)));
 }
-// Rolling bands of liquid colour: sine waves bent by the warp.
 float surface(vec2 p, vec2 q, float t) {
 	float waves = sin(p.x * 1.7 + q.y * 3.2 + t * 1.1) * 0.5 + sin(p.y * 2.1 - q.x * 2.7 - t * 0.9) * 0.5;
 	return fbm(p * 1.25 + q * 1.9 + t * 0.12) * 0.78 + waves * 0.2 + 0.08;
@@ -81,12 +75,9 @@ void main() {
 
 const SPEED: Record<WaveMotion, number> = { flow: 0.09, drift: 0.025, still: 0 };
 const FRAME_MS: Record<WaveMotion, number> = { flow: 1000 / 24, drift: 1000 / 12, still: Infinity };
-/**
- * A frame due within this long is drawn now: woken by a timer, the next animation frame can fall
- * just short of the due time, and waking again a few milliseconds later would cost more than it saves.
- */
+/** Woken by a timer, a frame can land just short of its due time: one due within this long is drawn now. */
 const WAKE_EARLY_MS = 4;
-/** Render at 1/SCALE of the element's size, never more than this many pixels wide. */
+/** Drawn at 1/SCALE of the element's size, and at most this many pixels wide: the image is soft anyway. */
 const SCALE = 6;
 const MAX_WIDTH = 360;
 
@@ -104,10 +95,8 @@ function releaseContext(gl: WebGLRenderingContext): void {
 }
 
 function createRenderer(canvas: HTMLCanvasElement) {
-	// With an alpha channel, though every pixel it draws is opaque: a canvas without one tells the
-	// compositor it hides everything under it, so the theme's canvas beneath isn't drawn, and any
-	// frame the waves aren't there for (partly covered by the full-screen player, a context being
-	// rebuilt) is a hole straight through a see-through window to the desktop.
+	// With alpha, though every pixel is opaque: the compositor skips what's under a canvas without it, so a
+	// frame the waves aren't there for would be a hole through a see-through window to the desktop.
 	const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: true, powerPreference: "low-power", preserveDrawingBuffer: false });
 	if (!gl) return null;
 	const vs = compileShader(gl, gl.VERTEX_SHADER, VERT);
@@ -136,7 +125,6 @@ function createRenderer(canvas: HTMLCanvasElement) {
 
 let webglSupport: boolean | null = null;
 
-/** Whether this browser can draw the waves with WebGL (checked once). */
 function supportsWebGL(): boolean {
 	if (webglSupport === null) {
 		try {
@@ -150,7 +138,6 @@ function supportsWebGL(): boolean {
 	return webglSupport;
 }
 
-/** Pure CSS stand-in when WebGL isn't available: soft colour fields that drift. */
 function CssWaves({ colors, motion }: { colors: RGB[]; motion: WaveMotion }) {
 	const [a, b, c, d] = colors.map(toHex);
 	return (
@@ -168,7 +155,7 @@ function CssWaves({ colors, motion }: { colors: RGB[]; motion: WaveMotion }) {
 export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; motion: WaveMotion; gloss?: number }) {
 	const hostRef = useRef<HTMLDivElement>(null);
 	const [renderer, setRenderer] = useState<"webgl" | "css">(() => (supportsWebGL() ? "webgl" : "css"));
-	// Latest props for the animation loop, without restarting it.
+	// Read by the animation loop, which a change mustn't restart.
 	const target = useRef({ colors, motion, gloss });
 	useEffect(() => {
 		target.current = { colors, motion, gloss };
@@ -185,7 +172,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 		host.appendChild(canvas);
 		const ctx = createRenderer(canvas);
 		if (!ctx) {
-			// WebGL is there but the shader didn't build: use the CSS version from now on.
+			// WebGL is there, but the shader didn't build.
 			canvas.remove();
 			webglSupport = false;
 			void Promise.resolve().then(() => setRenderer("css"));
@@ -198,7 +185,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 		let lastDraw = 0;
 		let raf = 0;
 		let timer = 0;
-		let blending = 0;
+		let redraw = false;
 		let stopped = false;
 		let verified = false;
 
@@ -218,8 +205,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 			gl.uniform1f(ctx.gloss, target.current.gloss);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		};
-		// Sleep until the next frame is due rather than wake every display refresh (60 to 144 times
-		// a second) only to skip it: the waves draw at most 24 times a second, all day long.
+		// Sleeps until the next frame is due: waking on every display refresh, all day long, isn't free.
 		const schedule = (wait: number) => {
 			if (wait <= WAKE_EARLY_MS) raf = requestAnimationFrame(frame);
 			else
@@ -246,15 +232,14 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 			});
 			time += (dt / 1000) * SPEED[m];
 			const interval = Math.min(FRAME_MS[m], moving ? 1000 / 30 : Infinity);
-			if (now - lastDraw >= interval - WAKE_EARLY_MS || blending > 0) {
+			if (now - lastDraw >= interval - WAKE_EARLY_MS || redraw) {
 				lastDraw = now;
 				resize();
 				draw();
-				blending = Math.max(0, blending - 1);
+				redraw = false;
 				if (!verified) {
 					verified = true;
-					// Some drivers hand out a WebGL context that draws nothing. Check one pixel
-					// after the first frame; if colour was expected and none arrived, use CSS.
+					// Some drivers hand out a context that draws nothing: look at one pixel where colour was expected.
 					const px = new Uint8Array(4);
 					gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
 					const expected = Math.max(...shown.flat()) * 255;
@@ -271,7 +256,7 @@ export function AlbumWaves({ colors, motion, gloss = 0.18 }: { colors: RGB[]; mo
 		const start = () => {
 			if (!raf && !timer && !stopped) {
 				last = performance.now();
-				blending = 1;
+				redraw = true;
 				raf = requestAnimationFrame(frame);
 			}
 		};

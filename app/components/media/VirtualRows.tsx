@@ -1,10 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { Track } from "../../spotify/types";
-import { ScrollContext } from "./scroll";
+import { ScrollContext } from "./scrollContext";
 import { TrackRow, type Density, type TrackRowProps } from "./TrackRow";
 
-/** A song row's height in px, as TrackRow draws it (`h-16`, or `h-12` when compact). */
+/** As TrackRow draws it: `h-16`, or `h-12` when compact. */
 const rowHeight = (density: Density = "comfortable"): number => (density === "compact" ? 48 : 64);
 
 export interface VirtualRowsProps {
@@ -13,10 +13,7 @@ export interface VirtualRowsProps {
 	density?: Density;
 }
 
-/**
- * The rows of a long song list near the screen, measured against the main scroll pane, so a
- * 10,000-song playlist keeps about 20 rows in the page.
- */
+/** The rows near the screen, measured against the main scroll pane. */
 export default function VirtualRows({ tracks, row, density }: VirtualRowsProps) {
 	const height = rowHeight(density);
 	const scrollRef = useContext(ScrollContext);
@@ -34,8 +31,7 @@ export default function VirtualRows({ tracks, row, density }: VirtualRowsProps) 
 		measure();
 		const ro = new ResizeObserver(measure);
 		ro.observe(scroller);
-		// The page too: anything above the list growing or shrinking (a stats panel, a header
-		// image) moves where the list starts, and the virtualiser must know.
+		// The page too: whatever above the list grows or shrinks moves where the list starts.
 		if (scroller.firstElementChild) ro.observe(scroller.firstElementChild);
 		return () => ro.disconnect();
 	}, [scrollRef]);
@@ -48,7 +44,7 @@ export default function VirtualRows({ tracks, row, density }: VirtualRowsProps) 
 		overscan: 8,
 		scrollMargin: margin,
 	});
-	// Sizes are only estimated (rows are never measured): a new density places every row again.
+	// Rows are never measured, so a new density places them all again.
 	const placed = useRef(height);
 	useLayoutEffect(() => {
 		if (placed.current === height) return;

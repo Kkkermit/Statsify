@@ -10,10 +10,7 @@ import { Artwork, Equalizer } from "../media/Artwork";
 import { IconButton } from "../ui/Button";
 import { Presence } from "../ui/Presence";
 
-/**
- * Floating 30-second preview. Uses the preview MP3 when available, otherwise Spotify's
- * official embed player. Demo mode simulates a preview without audio.
- */
+/** The preview MP3 when Spotify gives one, otherwise its embed player. The demo's preview is silent. */
 export function PreviewDock() {
 	const track = usePreview((s) => s.track);
 	const close = usePreview((s) => s.close);
@@ -24,7 +21,7 @@ export function PreviewDock() {
 	const now = useNow(1000, Boolean(track && demo));
 	const remaining = Math.max(0, Math.min(30, 30 - Math.floor((now - startedAt) / 1000)));
 
-	// The demo's silent preview ends like a real one (the audio's onEnded), and its clock with it.
+	// The demo's preview ends as a real one does (the audio's onEnded).
 	useEffect(() => {
 		if (demo && track && remaining === 0) close();
 	}, [demo, track, remaining, close]);
@@ -33,14 +30,14 @@ export function PreviewDock() {
 		if (audioRef.current) audioRef.current.volume = volume;
 	}, [volume, track]);
 
-	// The full-screen player covers the dock: the preview would play on with nothing to stop it by.
+	// The full-screen player covers the dock: the preview would play on with nothing to stop it.
 	const covered = useFullscreen((s) => s.view !== null);
 	useEffect(() => {
 		if (covered) close();
 	}, [covered, close]);
 
-	// However it closes, focus inside it goes back to the page: left on nothing, Page Down and the
-	// arrow keys would scroll nothing. As the store changes, before the dock on its way out is inert.
+	// Focus inside it goes back to the page, or the keys that scroll would scroll nothing. As the store changes:
+	// a moment later the dock is inert.
 	useEffect(
 		() =>
 			usePreview.subscribe((s) => {
@@ -49,11 +46,11 @@ export function PreviewDock() {
 		[],
 	);
 
-	// Before it's painted: Esc pressed as the dock appears would otherwise do nothing.
+	// Before it's painted, or an Esc pressed as the dock appears would do nothing.
 	useLayoutEffect(() => {
 		if (!track) return;
 		const onKey = (e: KeyboardEvent) => {
-			// Esc is for what opened over it first: a menu, a dialog, the phone's More sheet.
+			// Esc is for a menu, dialog or More sheet opened over it first.
 			if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('dialog[open], [role="dialog"], [role="menu"]')) return;
 			close();
 		};
@@ -64,10 +61,9 @@ export function PreviewDock() {
 	return (
 		<Presence items={track ? [track] : []} keyOf={(t) => t.id}>
 			{(track, leaving) => (
-				// On its way out the dock is inert, and presses go through it: this box takes them meanwhile,
-				// or a double-click on Close would play the song in the list behind it.
-				// Under the phone's More sheet (z-40 and up), which it would cover. While it's here the page
-				// has room to scroll its last rows clear of it (`data-preview`, index.css).
+				// On its way out the dock lets presses through, so this box takes them: the second click of a
+				// double-click on Close would play the song behind it. Under the phone's More sheet (z-40 and up).
+				// `data-preview` gives the page room to scroll its last rows clear of it (index.css).
 				<div
 					data-preview
 					// A press the box itself takes leaves focus where closing the dock put it.

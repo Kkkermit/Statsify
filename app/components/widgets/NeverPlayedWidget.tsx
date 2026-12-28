@@ -94,7 +94,7 @@ function Songs({ day }: { day: number }) {
 	);
 }
 
-/** Songs from the library and playlists kept from a Spotify export that the history has never seen. */
+/** Songs kept from a Spotify export that the listening history has never seen. */
 export function NeverPlayedWidget({ widget, day }: WidgetProps) {
 	const kept = useKeptData().data?.parts;
 	return (

@@ -1,21 +1,21 @@
 import { Bug, ClipboardCopy, Download, Pause, Play, Search, SquareTerminal, Trash2, X } from "lucide-react";
-import { copyText } from "../../lib/clipboard";
 import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { downloadText } from "../../history/csv";
 import { storageInfo } from "../../history/storage";
 import { useHistory } from "../../history/store";
+import { copyText } from "../../lib/clipboard";
 import { cn } from "../../lib/cn";
 import { clearDevlog, devlogVersion, getDevlog, subscribeDevlog, useDevlogUI, type DevlogTab, type LogEntry, type LogKind } from "../../lib/devlog";
 import { redactUrl, withoutHome } from "../../lib/redact";
 import { formatNumber, pluralize } from "../../lib/format";
 import { appInfo, IS_DESKTOP } from "../../lib/platform";
-import { openDevTools } from "./devtools";
 import { usePlayer } from "../../player/store";
 import { useSettings } from "../../settings/store";
 import { useAuth } from "../../spotify/auth";
 import { Button } from "../ui/Button";
-import { Dialog } from "../ui/Dialog";
 import { Segmented } from "../ui/Controls";
+import { Dialog } from "../ui/Dialog";
+import { openDevTools } from "./devtools";
 
 const TABS: { value: DevlogTab; label: string; kinds: LogKind[] | null }[] = [
 	{ value: "all", label: "All", kinds: null },
@@ -95,10 +95,7 @@ function Row({ entry }: { entry: LogEntry }) {
 	);
 }
 
-/**
- * Facts about this install and session, for bug reports, which get pasted in public: nothing
- * secret (a failed sign-in leaves its code and state in the address) and no account names.
- */
+/** For bug reports, which get pasted in public: nothing secret, and no account names. */
 function useSystemInfo() {
 	const [info, setInfo] = useState<Record<string, string>>({});
 	const auth = useAuth((s) => s.status);
@@ -135,7 +132,7 @@ function useSystemInfo() {
 	const live: Record<string, string> = {
 		Session: auth,
 		"Listening history": dataset ? `${historyStatus} · ${pluralize(dataset.ts.length, "play")} · ${dataset.sources.map((s) => s.kind).join(", ") || "no sources"}${dataset.podcasts ? ` · ${pluralize(dataset.podcasts.plays.length, "podcast play")}` : ""}` : historyStatus,
-		// The device's kind, not its name: devices are named after their owners ("Sam's iPhone").
+		// The device's kind, not its name, which often holds its owner's ("Sam's iPhone").
 		Player: playerState ? `${playerState.isPlaying ? "playing" : "paused"} · ${playerState.item?.name ?? "nothing"} · ${playerState.device ? `on a ${playerState.device.type.toLowerCase()}` : "no device"}` : loaded ? "nothing playing" : "not loaded",
 		"Player problem": issue ?? "none",
 		"Starting Spotify": String(launching),
@@ -168,20 +165,14 @@ function SystemTab() {
 	);
 }
 
-/** A subscription to nothing, for the panel while it's closed. */
 const notFollowing = () => () => undefined;
 
-/**
- * Developer log: errors, console, network calls, desktop calls and app events as they happen.
- * Opened from the right-click menu, error toasts, or Ctrl + Shift + L (DevlogLayer).
- */
 export function DevlogPanel() {
 	const { open, tab, hide, setTab } = useDevlogUI();
 	const [query, setQuery] = useState("");
 	const [paused, setPaused] = useState<readonly LogEntry[] | null>(null);
 	const [limit, setLimit] = useState(PAGE);
-	// Every request the app makes adds an entry: closed, the panel shouldn't sift the whole log
-	// again for each one.
+	// Closed, the panel doesn't sift the log again for every request the app makes.
 	const version = useSyncExternalStore(open ? subscribeDevlog : notFollowing, devlogVersion, devlogVersion);
 	const live = getDevlog();
 	const all = paused ?? live;
@@ -204,7 +195,7 @@ export function DevlogPanel() {
 			else if (e.kind === "ipc") desktop++;
 		}
 		return { errors, network, desktop };
-		// As above: `version` marks the in-place changes to `all`.
+		// As above.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [all, version]);
 

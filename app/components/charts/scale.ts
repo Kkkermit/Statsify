@@ -1,7 +1,6 @@
-/** Clean, round tick values (0 / 50 / 100 ...). */
-export function niceTicks(max: number, count = 4): number[] {
+export function niceTicks(max: number): number[] {
 	if (max <= 0) return [0];
-	const rough = max / count;
+	const rough = max / 4;
 	const mag = Math.pow(10, Math.floor(Math.log10(rough)));
 	const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= rough) ?? 10 * mag;
 	const ticks: number[] = [];
@@ -10,16 +9,14 @@ export function niceTicks(max: number, count = 4): number[] {
 	return ticks;
 }
 
-/** Columns sit 2px apart. */
 export const COLUMN_GAP = 2;
-/** Rough width of one character of the 11px axis labels, and the space kept between two labels. */
+/** Roughly one character of the 11 px axis labels. */
 export const LABEL_CHAR_PX = 6.6;
 const LABEL_SPACE_PX = 10;
 
 /**
- * Which columns get an axis label: every `labelEvery`th one, and fewer when the chart is too
- * narrow for those to fit on one line each (a phone, a sheet). Stays a multiple of `labelEvery`,
- * so hours keep landing on 12 AM, 3 AM, 6 AM...
+ * Every how many columns get a label: `labelEvery`, or a multiple of it where the chart is too narrow for those
+ * labels to fit on one line (so hours keep landing on 12 AM, 3 AM, 6 AM...).
  */
 export function labelStep(labels: string[], width: number, labelEvery = 1): number {
 	const every = Math.max(1, Math.round(labelEvery));

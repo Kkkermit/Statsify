@@ -1,17 +1,17 @@
-/** The working half of `useReorder`, apart from it because most sessions never reorder anything: start-up does without. */
+/** The working half of `useReorder`, fetched when needed: most sessions never reorder anything. */
 import { announce } from "../../lib/notify";
 import { TIP_FOLLOW } from "../ui/tips";
 import type { Press, Reorder } from "./useReorder";
 
-/** How far the pointer must move before a press becomes a drag (a click otherwise). */
+/** A press that moves less than this is a click. */
 const THRESHOLD_PX = 6;
-/** Closer than this to the top or bottom of the box that scrolls, a drag scrolls it. */
+/** Closer than this to an edge of the box that scrolls, a drag scrolls it. */
 const EDGE_PX = 40;
-/** How far back the pointer must come before a drag undoes the move it just made. */
+/** How far the pointer must come back before a drag undoes its last move. */
 const BACK_PX = 12;
 
 let dragging = 0;
-/** Whether an item is being dragged right now: Esc then cancels the drag, and nothing else. */
+/** While true, Esc cancels the drag and nothing else. */
 export const reorderActive = (): boolean => dragging > 0;
 
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
@@ -23,10 +23,10 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 }
 
 const items = (list: HTMLElement | null) => Array.from(list?.children ?? []) as HTMLElement[];
-/** An item by its key, matched by value: a key from storage could hold quotes that break a selector. */
+/** Matched by value: a key from storage could hold quotes that break a selector. */
 const itemFor = (list: HTMLElement | null, key: string) => items(list).find((el) => el.dataset.reorderKey === key);
 
-/** The box that scrolls the list. */
+/** The nearest box around the list that scrolls. */
 function scroller(el: Element | null): HTMLElement | null {
 	for (let node = el?.parentElement; node; node = node.parentElement)
 		if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
@@ -34,10 +34,8 @@ function scroller(el: Element | null): HTMLElement | null {
 }
 
 /**
- * Where the dragged item belongs: after every other item that comes before the pointer. In a
- * column, an item comes before it when its middle is above it. In a grid (rows of one or two),
- * when its row is above the pointer's, or it's in the pointer's row and its middle is to the left;
- * a row of one item counts as in a column.
+ * After every other item that comes before the pointer: one whose middle is above it, or, for two items sharing
+ * a row in a grid, one in a row above or to the left in the same row.
  */
 export function targetIndex(
 	rects: Pick<DOMRect, "top" | "bottom" | "left" | "width" | "height">[],
@@ -55,18 +53,14 @@ export function targetIndex(
 	return to;
 }
 
-/** Put the item at `index` and note it at once, so a second move before the page draws the first starts from there. */
+/** Notes the move at once, so that a second one before the page draws the first starts from there. */
 function place(r: Reorder, key: string, from: number, index: number) {
 	const now = r.latest.current;
 	now.move(key, index);
 	r.latest.current = { ...now, keys: moveItem(now.keys, from, index) };
 }
 
-/**
- * Move an item to `to` (a position, or one place up or down), say where it went, and give focus
- * back to `focused` if it was in the item (moving an element in the page can drop focus), or else
- * to the item's menu button.
- */
+/** `focused` keeps focus if it was in the item (moving an element can drop it); otherwise the item's menu button takes it. */
 export function moveTo(r: Reorder, key: string, to: number | "up" | "down", focused: Element | null): void {
 	const { keys, nameOf } = r.latest.current;
 	const from = keys.indexOf(key);
@@ -81,20 +75,16 @@ export function moveTo(r: Reorder, key: string, to: number | "up" | "down", focu
 			: itemFor(r.listRef.current, key)?.querySelector<HTMLElement>('[aria-haspopup="menu"]');
 		if (!control) return;
 		control.focus({ preventScroll: true });
-		// A control that kept focus as its item moved isn't scrolled to (it was focused already), so
-		// one moved down past the window's edge would be out of sight. "nearest" goes by the list's
-		// scroll padding, which keeps it clear of the sticky customise bar (WCAG 2.4.11). Its tooltip
-		// moves with it.
+		// Focusing what already has focus doesn't scroll to it. "nearest" goes by the list's scroll padding,
+		// which keeps it clear of the sticky customise bar (WCAG 2.4.11).
 		control.scrollIntoView({ block: "nearest" });
 		window.dispatchEvent(new Event(TIP_FOLLOW));
 	});
 }
 
 /**
- * Follow a press on an item (mouse or pen) until it's let go: a drag once it has moved 6 px. A
- * press let go before this code arrived (no button held any more) was a click. Presses on a button
- * or field, outside the item's handle, or on an item inside another (a playlist in a pinned
- * folder) are left alone.
+ * Follows a press until it's let go: a drag once it has moved THRESHOLD_PX. Presses on a button or field,
+ * outside the handle, or on an item inside another (a playlist in a pinned folder) are left alone.
  */
 export function press(r: Reorder, { target, x, y }: Press): void {
 	const { handle, axis } = r.latest.current;
@@ -113,7 +103,7 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 	let active = false;
 	let box: HTMLElement | null = null;
 	let frame = 0;
-	/** Which way the item last went (1: later, -1: earlier), and the furthest the pointer has been that way since. */
+	/** Which way the item last went (1: later, -1: earlier), and the furthest the pointer has been that way. */
 	let way = 0;
 	let far = { x, y };
 
@@ -127,9 +117,8 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 			point.y,
 			axis === "grid",
 		);
-		// Half-width items pair up anew with every move, and in some spots the new rows put the pointer
-		// where the item had just left: it would jump to and fro as long as the pointer stayed there. So
-		// it only goes back once the pointer does (in the page: scrolling counts).
+		// Half-width items pair up anew with every move, which can put the pointer where the item had just been,
+		// and it would jump to and fro. It only goes back once the pointer does (scrolling counts).
 		const at = { x: point.x, y: point.y + (box?.scrollTop ?? 0) };
 		const furthest = way < 0 ? Math.min : Math.max;
 		far = { x: furthest(far.x, at.x), y: furthest(far.y, at.y) };
@@ -140,7 +129,7 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 		far = at;
 		place(r, key, from, to);
 	};
-	// Held near the top or bottom of the box that scrolls, the list scrolls, and the item follows.
+	// Keeps scrolling while the pointer rests near an edge.
 	const edgeScroll = () => {
 		frame = 0;
 		const rect = box?.getBoundingClientRect();
@@ -166,13 +155,12 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 		if (!was) return;
 		const { keys, nameOf } = r.latest.current;
 		if (cancelled) {
-			// Back where it started, as if it had never moved.
+			// Back where it started.
 			const at = keys.indexOf(key);
 			if (startIndex >= 0 && at >= 0 && at !== startIndex) place(r, key, at, startIndex);
 			announce(`Move cancelled. ${nameOf(key)} is back at position ${startIndex + 1}`);
 			return;
 		}
-		// The press that ends a drag also clicks what's under it; that click must not open a link.
 		r.swallowClick.current = true;
 		window.setTimeout(() => (r.swallowClick.current = false), 0);
 		const at = keys.indexOf(key);
@@ -184,15 +172,15 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 		"pointermove",
 		(e) => {
 			point = { x: e.clientX, y: e.clientY };
+			// Let go before this code arrived, or outside the window.
 			if (!(e.buttons & 1)) return finish(true);
 			if (!active) {
 				if (Math.hypot(e.clientX - x, e.clientY - y) < THRESHOLD_PX) return;
 				active = true;
 				dragging++;
 				box = scroller(r.listRef.current);
-				// Chromium's scroll anchoring keeps what's on screen still as items change places above it. In
-				// a drag it would scroll the page back by the height of each neighbour passed: the item would
-				// never come nearer the pointer, so one nudge up sent it past every widget to the page's top.
+				// Chromium's scroll anchoring would scroll back by the height of each neighbour passed, and the
+				// item would never come nearer the pointer.
 				if (box) box.style.overflowAnchor = "none";
 				r.setDragging(key);
 				document.body.style.cursor = "grabbing";
@@ -204,8 +192,7 @@ export function press(r: Reorder, { target, x, y }: Press): void {
 	);
 	window.addEventListener("pointerup", () => finish(false), options);
 	window.addEventListener("pointercancel", () => finish(true), options);
-	// Capture phase, the key's default prevented: Esc that cancels a drag mustn't also leave full
-	// screen or customise mode (both check defaultPrevented).
+	// In the capture phase with the default prevented: this Esc mustn't also leave full screen or customise mode.
 	window.addEventListener(
 		"keydown",
 		(e) => {

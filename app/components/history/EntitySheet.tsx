@@ -54,15 +54,13 @@ function Stat({
 				</span>
 				{label}
 			</p>
-			{/* Both wrap rather than truncate: a date cut to "Dec 24, 20…" loses its year on phones,
-			    and "Played on 2…" its number. */}
+			{/* Both wrap: cut short, "Dec 24, 2025" would lose its year on a phone. */}
 			<p className="mt-1 text-base font-extrabold tracking-tight break-words text-fg tabular-nums xs:text-lg">{value}</p>
 			{sub ? <p className="text-xs break-words text-muted">{sub}</p> : null}
 		</div>
 	);
 }
 
-/** A date that leads to everything played that day. */
 function DayLink({ t, weekday }: { t: number; weekday?: "short" }) {
 	return (
 		<Link
@@ -86,7 +84,7 @@ function Header({
 	row: EntityRow;
 	titleId: string;
 	canGoBack: boolean;
-	/** Arrived here from inside the sheet: the control that led here is gone, so focus starts at the title. */
+	/** Opened from inside the sheet: the control that led here is gone, so focus starts at the title. */
 	takeFocus: boolean;
 }) {
 	const back = useEntitySheet((s) => s.back);
@@ -176,7 +174,7 @@ function Header({
 							{ref.kind === "artist" ? "Artist page" : "Album page"}
 						</Link>
 					) : null}
-					{/* The Account data export names songs without their links: searching is the way to them. */}
+					{/* The Account data export names songs without their links. */}
 					{row.uri ? null : (
 						<Link to={`/search?q=${encodeURIComponent(ref.kind === "artist" ? row.name : `${row.name} ${row.artist}`)}`} className={pill}>
 							<Search aria-hidden className="size-4" /> Find on Spotify
@@ -357,7 +355,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 						Recent plays
 					</h3>
 					<ol className="divide-y divide-line rounded-xl border border-line">
-						{/* By position too: Account data tells time to the minute, so two plays can share one. */}
+						{/* Account data tells time to the minute, so two plays can share one. */}
 						{detail.recent.map((p, i) => (
 							<li key={`${p.ts}-${i}`} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
 								<time dateTime={new Date(p.ts).toISOString()} className="text-fg">
@@ -376,7 +374,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 											<SkipForward aria-hidden className="size-3" /> Skipped
 										</span>
 									) : null}
-									{/* Minutes and seconds, as in the play log: a skip after 12 s isn't "0 min". */}
+									{/* Seconds too: a skip after 12 s isn't "0 min". */}
 									{formatDuration(p.ms)}
 								</span>
 							</li>
@@ -392,7 +390,6 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 	);
 }
 
-/** Song, artist or album details from your listening history. Mounted once in the app shell. */
 export function EntitySheet() {
 	const stack = useEntitySheet((s) => s.stack);
 	const navigated = useEntitySheet((s) => s.navigated);

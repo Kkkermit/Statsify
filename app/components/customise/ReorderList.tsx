@@ -2,11 +2,11 @@ import { GripVertical } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Menu } from "../ui/Menu";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { moveMenuItems } from "./moveMenu";
 import { useReorder } from "./useReorder";
 
-export interface ReorderItem {
+interface ReorderItem {
 	key: string;
 	label: string;
 	icon?: ReactNode;
@@ -14,7 +14,6 @@ export interface ReorderItem {
 	extra?: ReactNode;
 }
 
-/** A list to put in order, by dragging a row, from its menu, or with Alt + ↑ / ↓ on any of its controls (`useReorder`). */
 export function ReorderList({
 	label,
 	items,

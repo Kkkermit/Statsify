@@ -5,7 +5,6 @@ import { useColors } from "../../settings/colors";
 import { useSettings } from "../../settings/store";
 import { ColourPicker } from "./ColourPicker";
 
-/** The accent colour, saying so when the theme shows it lighter or darker than chosen. */
 export function AccentPicker() {
 	const accent = useSettings((s) => s.accent);
 	const custom = useSettings((s) => s.accentColor);

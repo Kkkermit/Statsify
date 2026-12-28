@@ -7,7 +7,7 @@ import { DevlogLayer } from "./DevlogLayer";
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
-// The panel's code loads inside the test, which can take a while on a busy machine.
+// The panel's code loads in the test, which can take a while on a busy machine.
 it("opens with Ctrl + Shift + L, and stops following the log once closed", { timeout: 15_000 }, async () => {
 	const user = userEvent.setup();
 	let commits = 0;
@@ -22,7 +22,7 @@ it("opens with Ctrl + Shift + L, and stops following the log once closed", { tim
 	await user.keyboard("{Control>}{Shift>}L{/Shift}{/Control}");
 	await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-	// Every request the app makes is an entry: a closed panel mustn't sift the log for each one.
+	// Every request the app makes adds an entry: a closed panel mustn't sift the log for each one.
 	const closedAt = commits;
 	for (let i = 0; i < 5; i++) {
 		devlog.event("test", `entry ${i}`);

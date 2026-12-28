@@ -26,7 +26,7 @@ const DAY = Date.UTC(2026, 2, 3, 12);
 const sample = demoAccountData().parts;
 const pick = (...ids: PartId[]): FoundData["parts"] => Object.fromEntries(ids.map((id) => [id, sample[id]]));
 
-/** Keep `ids` for the demo account before the page opens, as if from an export on 3 March 2026. */
+/** Kept for the demo account before the page opens, as if from an export on 3 March 2026. */
 const keep = (...ids: PartId[]) =>
 	updateAccountData("demo", (): AccountData => ({
 		version: 1,
@@ -35,7 +35,7 @@ const keep = (...ids: PartId[]) =>
 		importedAt: Object.fromEntries(ids.map((id) => [id, DAY])),
 	}));
 
-/** The Import page after an import that found `ids` (and imported plays, unless `plays` is false). */
+/** The page after an import that found `ids` (and imported plays, unless `plays` is false). */
 async function openAfterImport(found: Partial<FoundData>, plays = true) {
 	const user = userEvent.setup();
 	renderWithProviders(<Import />, { route: "/import" });

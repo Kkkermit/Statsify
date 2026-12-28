@@ -9,10 +9,7 @@ import { Section } from "../ui/Layout";
 import { AlbumRow } from "./AlbumRow";
 import type { WidgetProps } from "./registry";
 
-/**
- * The newest releases from the user's artists: the latest few of the period and kinds chosen on the
- * New releases page. Showing it checks for new ones once a day, as the page does.
- */
+/** The newest releases of the period and kinds chosen on the New releases page. While on show it checks once a day. */
 export function NewReleasesWidget({ widget, options }: WidgetProps) {
 	const { rows = 6 } = options;
 	const view = useReleases();

@@ -8,7 +8,7 @@ import { HOME, setStart } from "../settings/start";
 import { enterDemo, signOut } from "../spotify/auth";
 import Settings from "./Settings";
 
-/** Which build the page thinks it's in: the browser, or the desktop app (on a Mac or not) with or without window materials. */
+/** The build the page thinks it's in. */
 const build = vi.hoisted(() => ({ desktop: false, mac: false, materials: false }));
 vi.mock("../lib/platform", async (importOriginal) => {
 	const actual = await importOriginal<typeof Platform>();
@@ -51,7 +51,7 @@ describe("Settings", () => {
 		const indexed = settingsIndex().map((s) => s.name);
 		const names = text("h2, p, label");
 		expect(indexed.filter((name) => !names.includes(name))).toEqual([]);
-		// The other way round: a new setting has to be findable. These two go by their group's name.
+		// The other way round, a new setting has to be findable. These two go by their group's name.
 		const rows = text("p.font-medium, label.font-medium").filter((name) => !["Demo mode", "Statsify"].includes(name));
 		expect(rows.filter((name) => !indexed.includes(name))).toEqual([]);
 		expect(new Set(indexed.map(settingHash)).size).toBe(indexed.length);

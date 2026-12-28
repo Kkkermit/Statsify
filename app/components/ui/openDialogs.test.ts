@@ -26,7 +26,7 @@ describe("topDialog", () => {
 		const above = dialog();
 		const closeBelow = dialogOpened(below);
 		const closeAbove = dialogOpened(above);
-		// Esc: the browser closes it at once, the close event (and closeAbove) comes a moment later.
+		// On Esc the browser closes it at once; the close event comes a moment later.
 		above.close();
 		expect(topDialog()).toBe(below);
 		below.close();

@@ -11,19 +11,16 @@ import { Artwork, Equalizer, ExplicitBadge } from "./Artwork";
 import { openTrackStats } from "../history/openTrack";
 import { useTrackMenuItems } from "./useTrackMenuItems";
 
-/** View options' Comfortable or Compact rows: 64 or 48 px high (`rowHeight` in VirtualRows places them by it). */
+/** 64 or 48 px rows, which VirtualRows places by the same heights. */
 export type Density = "comfortable" | "compact";
 
-/** Whether a click landed on one of a row's own controls (a link, a button, its menu). */
+/** One of a row's own controls (a link, a button, its menu). */
 const onControl = (target: EventTarget) => (target as Element).closest("button, a, input, [role='menuitem']") !== null;
 
-/**
- * Whether a click landed on the row itself. Its open menu is drawn elsewhere (a portal), and a click
- * there, between its items, still reaches the row through React.
- */
+/** An open menu is drawn elsewhere (a portal), but React still tells the row of clicks in it. */
 const inRow = (e: MouseEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node);
 
-/** The line clipping a truncated artist link, if any. */
+/** The line that cuts off a long list of artists, if any. */
 function clippingLine(el: Element): HTMLElement | null {
 	for (let node = el.parentElement, i = 0; node && i < 4; node = node.parentElement, i++) {
 		if (getComputedStyle(node).overflowX !== "visible") return node;
@@ -35,17 +32,16 @@ export function ArtistLinks({ track }: { track: Track }) {
 	return (
 		<span
 			className="truncate"
-			// A second or third artist can sit past the "…" of a truncated line. Tabbing to it slides
-			// the line along so the focused link (and its focus ring) is on screen, then back.
+			// A focused link past the "…" of a cut-off line slides into view, and back when focus leaves.
 			onFocus={(e) => {
 				const line = clippingLine(e.target);
 				if (!line || line.scrollWidth <= line.clientWidth) return;
 				const link = e.target.getBoundingClientRect();
 				const box = line.getBoundingClientRect();
 				if (link.right <= box.right) return;
-				// The "…" stays where layout put it, over the text, unless clipping takes its place.
+				// The "…" would stay where layout put it, over the text.
 				line.style.textOverflow = "clip";
-				// The whole link when it fits; a name wider than the line (a 320 px phone) shows its start.
+				// A name wider than the line shows its start.
 				line.scrollLeft += link.width <= box.width - 4 ? link.right - box.right + 4 : link.left - box.left;
 			}}
 			onBlur={(e) => {
@@ -75,7 +71,7 @@ export function ArtistLinks({ track }: { track: Track }) {
 	);
 }
 
-/** The song's album, leading to its page; a podcast's show and a local file's album have none. */
+/** A podcast's show and a local file's album have no page. */
 export function AlbumLink({ track }: { track: Track }) {
 	if (track.kind !== "track" || !track.album.id) return track.album.name;
 	return (
@@ -115,21 +111,19 @@ export interface TrackRowProps {
 	popularity?: boolean;
 	rowIndex?: number;
 	markPlaying?: boolean;
-	/** A tap or click anywhere on the row plays it (Up next), not only its Play button. */
+	/** A tap or click anywhere on the row plays it. */
 	tapToPlay?: boolean;
 	density?: Density;
-	/** The Length column (beside the ⋯ menu, from a phone's width up). */
 	showDuration?: boolean;
 }
 
-/** One track in a list. The number becomes a play button on hover/focus. */
 export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true, tapToPlay = false, density, showDuration = true }: TrackRowProps) {
 	const compact = density === "compact";
 	const current = usePlayer((s) => markPlaying && s.state?.item?.uri === track.uri && Boolean(track.uri));
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const togglePlay = usePlayer((s) => s.togglePlay);
-	// An open menu stays with its song: rows are kept by place, and a list that moves on (the queue,
-	// recent plays) puts another one here.
+	// An open menu keeps its song: rows are kept by position, and in a list that moves on (the queue, recent plays)
+	// another one arrives here.
 	const [menuTrack, setMenuTrack] = useState<Track | null>(null);
 	const menuItems = useTrackMenuItems(menuTrack ?? track, menuTrack !== null);
 	const hasHistory = useHistory((s) => Boolean(s.dataset?.ts.length));
@@ -140,19 +134,17 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 		<div
 			role="row"
 			aria-rowindex={rowIndex}
-			// A double-click on the Play button is one press, which its first click made: a second
-			// would play the song again, or in Up next, the song after it.
+			// On the Play button its first click made the press; another would play the song again, or in Up next the
+			// song after it.
 			onDoubleClick={(e) => {
 				if (!inRow(e) || playButton.current?.contains(e.target as Node)) return;
-				// A row that plays on a tap has played on the first click, unless it landed on a link
-				// or button (an artist, its menu), which a double-click still plays from.
+				// The first click has played it, unless it landed on a link or button.
 				if (tapToPlay && !onControl(e.target)) return;
-				// Spotify starts no local file for an app (nor does its Play button), only skips to one.
+				// Spotify starts no local file for an app, only skips to one.
 				if (track.isLocal && !tapToPlay) return;
 				onPlay(track);
 			}}
-			// Its links, buttons and menu keep their own jobs; a second click of a double-click is
-			// the same press.
+			// A second click of a double-click is the same press.
 			onClick={
 				tapToPlay
 					? (e) => {
@@ -162,7 +154,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			}
 			className={cn(
 				"group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
-				// Compact keeps the two lines and their 24 px target spacing (WCAG 2.5.8): the artwork and the room around them shrink.
+				// Compact keeps both lines and their 24 px target spacing (WCAG 2.5.8).
 				compact ? "h-12" : "h-16",
 				tapToPlay && "cursor-pointer",
 				showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
@@ -171,7 +163,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 			)}
 		>
 			<div role="cell" className="relative grid h-10 place-items-center">
-				{/* One colour or the other, never both: cn() doesn't merge classes, and text-muted would win. */}
+				{/* One colour or the other: cn() doesn't merge classes, and text-muted would win. */}
 				<span className={cn("flex flex-col items-center text-sm tabular-nums group-hover:opacity-0 group-focus-within:opacity-0", current ? "text-accent-text" : "text-muted")}>
 					{isCurrentPlaying ? <Equalizer /> : position}
 					<Movement value={movement} />
@@ -197,8 +189,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				<Artwork images={track.album.images} size={44} className={compact ? "size-9" : "size-11"} />
 				<div className="min-w-0">
 					<p className={cn("flex items-center gap-2 truncate font-semibold", current ? "text-accent-text" : "text-fg")}>
-						{/* A row that plays on a tap plays on its title too, most of what a phone shows to tap: the
-						    stats are in its ⋯ menu. */}
+						{/* In a row that plays on a tap the title plays too; the stats are in its ⋯ menu. */}
 						{hasHistory && track.kind === "track" && !tapToPlay ? (
 							<button
 								type="button"
@@ -212,7 +203,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 							<span className="truncate">{track.name}</span>
 						)}
 					</p>
-					{/* The gap gives the title and the artist links the 24 px target spacing of WCAG 2.5.8. */}
+					{/* The gap gives the title and artist links the 24 px target spacing of WCAG 2.5.8. */}
 					<p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted">
 						{track.explicit ? <ExplicitBadge /> : null}
 						<ArtistLinks track={track} />
@@ -238,8 +229,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				</div>
 			) : null}
 
-			{/* Positioned, so it stacks above artist names cut off by the narrow column next to it:
-			    the ⋯ button keeps its whole target. */}
+			{/* Above artist names cut off by the narrow column beside it, so the ⋯ button keeps its whole target. */}
 			<div role="cell" className="relative flex items-center justify-end gap-1">
 				{popularity && track.popularity != null ? (
 					<span className="mr-2 hidden w-16 @xl:block" data-tip={`Popularity ${track.popularity}/100`}>
@@ -249,8 +239,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 						</span>
 					</span>
 				) : null}
-				{/* Not in a phone-wide list: the title needs the room more (with the length beside it, a
-				    320 px screen cuts the title to six letters). */}
+				{/* Not on a phone, where the title needs the room. */}
 				{showDuration ? <span className="hidden w-12 text-right text-sm text-muted tabular-nums @sm:block">{formatDuration(track.durationMs)}</span> : null}
 				<Menu label={`More options for ${(menuTrack ?? track).name}`} items={menuItems} onOpenChange={(open) => setMenuTrack((was) => (open ? (was ?? track) : null))} />
 			</div>

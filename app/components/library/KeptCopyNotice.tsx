@@ -3,7 +3,7 @@ import { errorMessage } from "../../lib/errors";
 import { Button } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
 
-/** Over a list kept on this device (`library/cache.ts`) when Spotify couldn't say whether it changed. */
+/** Shown over a list kept on this device when Spotify couldn't say whether it changed. */
 export function KeptCopyNotice({ error, onRetry }: { error: unknown; onRetry: () => void }) {
 	const { title } = errorMessage(error);
 	return (

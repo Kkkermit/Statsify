@@ -7,7 +7,7 @@ import { useSettings } from "../../settings/store";
 import { useFullscreen } from "../../visuals/fullscreen";
 import { useShortcuts } from "./useShortcuts";
 
-/** The browser (the default), or the desktop app on Windows and Linux, or on a Mac. */
+/** The browser unless a test says otherwise. */
 const build = vi.hoisted(() => ({ desktop: false, mac: false }));
 vi.mock("../../lib/platform", async (importOriginal) => ({
 	...(await importOriginal<typeof Platform>()),
@@ -75,7 +75,7 @@ describe("Space", () => {
 	it("is left to the control in focus when Space presses or toggles it", () => {
 		for (const control of [screen.getByText("Technical details"), screen.getByRole("switch"), screen.getByRole("button", { name: "Pin" })]) {
 			const event = fireEvent.keyDown(control, { key: " " });
-			// Not taken over: the browser's own action (opening the details, pressing the button) goes ahead.
+			// The browser's own action goes ahead.
 			expect(event).toBe(true);
 		}
 		expect(togglePlay).not.toHaveBeenCalled();

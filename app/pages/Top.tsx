@@ -69,7 +69,6 @@ export default function Top() {
 					{KINDS.map(({ id, label, icon: Icon }) => (
 						<NavLink
 							key={id}
-							// The range chosen goes along to the other charts.
 							to={{ pathname: `/top/${id}`, search: chosenRange === defaultRange ? "" : `?range=${chosenRange}` }}
 							className={({ isActive }) =>
 								cn(
@@ -121,7 +120,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 		);
 	}
 	if (tracks.isError) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
-	const list = tracks.data ?? [];
+	const list = tracks.data;
 	if (!list.length) return <EmptyState icon={<Music2 />} title="Not enough listening yet">Spotify needs a little more listening history in this time range. Try a longer range.</EmptyState>;
 
 	return (
@@ -158,11 +157,11 @@ function TopArtists({ range }: { range: TimeRange }) {
 	const artists = useTopArtists(range);
 	const playContext = usePlayer((s) => s.playContext);
 	const cards = useCardOptions("top");
-	// Reached from a genre, wherever one is named.
+	// Set by the links on a genre, wherever one is named.
 	const [genre, setGenre] = useAddressState<string>("genre", "", () => true);
 	if (artists.isPending) return <CardViewSkeleton options={cards} round />;
 	if (artists.isError) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
-	const list = artists.data ?? [];
+	const list = artists.data;
 	if (!list.length) return <EmptyState icon={<Mic2 />} title="No top artists yet">Listen a bit more and check back, or pick a longer time range.</EmptyState>;
 	const shown = genre ? list.filter((a) => a.genres.includes(genre)) : list;
 	return (
@@ -177,7 +176,7 @@ function TopArtists({ range }: { range: TimeRange }) {
 						size="sm"
 						onClick={() => {
 							setGenre("");
-							// The button goes with the genre: focus goes to the page's heading rather than being lost.
+							// The focused button goes with the genre.
 							document.querySelector<HTMLElement>("[data-page-heading]")?.focus();
 						}}
 					>
@@ -227,7 +226,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 						subtitle={<AlbumFacts artists={a.artists} year={a.releaseYear} />}
 						rank={i + 1}
 						priority={i < 6}
-						badge={<span className="text-xs text-subtle">{a.tracks === 1 ? "1 top track" : `${a.tracks} top tracks`}</span>}
+						badge={<span className="text-xs text-subtle">{pluralize(a.tracks, "top track")}</span>}
 						onPlay={a.uri ? () => void playContext(a.uri) : undefined}
 					/>
 				))}
@@ -253,8 +252,8 @@ function TopGenres({ range }: { range: TimeRange }) {
 	}
 	if (artists.isError) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
 	if (tracks.isError) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
-	// Nothing in either list: one explanation, not a page of zeros ("0 artists in 0 tracks").
-	if (!artists.data?.length && !tracks.data?.length) {
+	// One explanation rather than a page of zeros.
+	if (!artists.data.length && !tracks.data.length) {
 		return (
 			<EmptyState icon={<Tags />} title="Not enough listening yet">
 				Genres and eras come from your top artists and tracks, which Spotify builds from a few days of listening. Try a
@@ -307,4 +306,3 @@ function TopGenres({ range }: { range: TimeRange }) {
 		</div>
 	);
 }
-

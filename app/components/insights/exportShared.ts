@@ -1,4 +1,4 @@
-/** What the sections of Insights' Spotify data tab share. */
+/** Shared by the sections of Insights' Spotify data tab. */
 import { useNavigate } from "react-router";
 import type { SavedSong } from "../../accountData/types";
 import { findEntity, findTrack } from "../../analytics/entities";
@@ -8,7 +8,7 @@ import { formatDate } from "../../lib/format";
 import { artistIdIn } from "../../media/art";
 import { openEntity } from "../history/sheetStore";
 
-/** Up to four stat tiles, with no gap in a row. */
+/** The classes of a grid of up to four stat tiles, with no gap in a row. */
 export const tileGrid = (count: number) =>
 	cn(
 		"grid grid-cols-1 gap-4",
@@ -22,7 +22,7 @@ export const searchFor = (...words: (string | null)[]) =>
 export const monthName = (t: number) => formatDate(t, { month: "long", year: "numeric" });
 export const songKeyOf = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}`;
 
-/** Opens a song or an artist: their stats if they've been played, else the artist's page, or a search for them. */
+/** Opens the stats of a song or an artist, or if they were never played the artist's page or a search. */
 export function useOpen() {
 	const navigate = useNavigate();
 	const history = () => useHistory.getState().dataset;

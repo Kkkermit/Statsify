@@ -589,10 +589,10 @@ Timing = the default for all songs (`lyricsOffsetMs` in settings) + the song's o
 
 `visuals/palette.ts` draws the artwork into a tiny canvas, bins the pixels and picks prominent
 distinct colours, toned for readable text (dark behind light text, pale behind dark).
-`useArtworkPalette` is null while the artwork gives no colours (nothing playing, a first cover still
+`useArtworkPaletteState` gives none while the artwork gives no colours (nothing playing, a first cover still
 being read, one that can't be read) and keeps the previous cover's colours while the next loads; a
 cover read before is known on the first render, and a failed read is tried again by the next view
-that asks. `usePalette` / `useAlbumColors` put the logo greens in that gap, for the views where
+that asks. `useAlbumColors` puts the logo greens in that gap, for the views where
 colour is the point (full-screen player, opaque waves), except while a first cover is still being
 read or the player hasn't answered yet (`waiting`): those views show no waves until the colours are
 known and then fade them in, so the greens never glide into the cover's colours. `AlbumWaves.tsx`
@@ -772,10 +772,10 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   paint (layout effects), the desktop window material (through `useWindowMaterial`, below), and
   the WebView zoom for interface size (Ctrl + / − / 0).
 - **Window material** (Windows only; `visuals/windowMaterial.ts`, `src-tauri/src/window_material.rs`):
-  Clear, Acrylic or Mica behind the see-through window. `decideMaterial` is a pure function of
-  the settings (material, see-through, performance mode) and the window's state: the material
-  whenever the window is see-through and performance mode is off, and a solid page in full
-  screen. Focus, maximising and minimising never change it, and there is no plain-blur stand-in:
+  Clear, Acrylic or Mica behind the see-through window. `materialFor` is a pure function of
+  the settings: the chosen material whenever the window is see-through and performance mode is
+  off. Focus, maximising, minimising and full screen (a solid page, `useSeeThrough`) never
+  change it, and there is no plain-blur stand-in:
   Windows draws Mica and Acrylic flat and dark while a window's frame is inactive, so the shell's
   window subclass passes `WM_NCACTIVATE(FALSE)` on to tao and then has the frame drawn active
   again; the blur-behind accent lagged and flickered while windows moved on Windows 11 22H2+, and
@@ -958,9 +958,9 @@ page, the widget, or two minutes after start-up (`releases/later.ts`, the only p
   and its part of the layout when the mode began (Cancel puts it back). Changes are saved as they're
   made. `CustomiseButton` sits in the page header (`aria-pressed` while customising); Settings ›
   Layout's "Customise Overview" starts the mode and opens the Overview. Everything else is one chunk,
-  `loadCustomise` (`editor.ts`), fetched on the button's hover or focus; `startCustomise` waits for
+  `loadCustomise` (`customiseMode.ts`), fetched on the button's hover or focus; `startCustomise` waits for
   it, so the bar and the editors are always here when the mode begins, and says so if it can't be
-  fetched. The page's editor (`editors.tsx`) draws `CustomiseBar` first, sticky over the items: a
+  fetched. The page's editor (`PageEditors.tsx`) draws `CustomiseBar` first, sticky over the items: a
   region, "Customising Overview", with Add widget (the Overview), Reset to default, Cancel and Done.
   Entering moves focus to its heading and says what to do; `<main>`'s `scroll-padding-top` follows
   the bar (2.4.11), and `data-customising` on `<html>` moves toasts above the player, clear of its
@@ -1085,7 +1085,7 @@ F11 is Show Desktop on a Mac); the window's resize brings the app's full-screen 
 (`useWindowFullscreenSync`, in `App` so the landing and set-up pages follow it too), and
 `WINDOW_FULLSCREEN_KEYS` is what the app advertises. Esc doesn't leave full screen there (it
 still closes the full-screen player, menus and dialogs). The Ctrl shortcuts take ⌘ too, and the
-Mac build advertises ⌘ (`MOD_KEY` in `ui/tips.ts`, the shortcuts list, Settings, the right-click
+Mac build advertises ⌘ (`MOD_KEY` in `ui/shortcutKeys.ts`, the shortcuts list, Settings, the right-click
 menu, which also drops the keys WKWebView doesn't have). The red button and ⌘W ask the UI
 (`useMacWindowClose` in `App`, through `onWindowCloseRequested`): with "Keep running in the menu
 bar" the window hides, otherwise the API closes it (`destroy`) and the app quits. A full-screen

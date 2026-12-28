@@ -19,16 +19,16 @@ import { usePlayer } from "../player/store";
 import { useMyPlaylists, useRecentlyPlayed, useSavedTracks, useSearch, useTopTracks } from "../spotify/queries";
 import type { Playlist, Track } from "../spotify/types";
 
-// An extra: without it (its code couldn't be fetched) the page is still whole.
+// Optional: the page is whole without it if its code can't be fetched.
 const PastSearches = lazy(() => import("../components/search/PastSearches").catch(() => ({ default: () => null })));
 
 export default function Search() {
-	// Another search over this one's results (the Search link, a song's "Find on Spotify", Back) starts
-	// from its own address, where these results would put theirs back.
+	// Another search over this one's results (the Search link, "Find on Spotify", Back) starts from its own address, where
+	// these results would put theirs back.
 	return <SearchView key={useArrival()} />;
 }
 
-/** Its sides go with what it starts with, an icon or a cover. */
+/** The padding at its sides depends on what it starts with, an icon or a cover. */
 const CHIP = "flex h-9 max-w-full items-center gap-2 rounded-full border border-line-strong text-sm font-semibold transition-colors hover:border-fg hover:bg-surface-2";
 
 function SearchView() {
@@ -45,8 +45,8 @@ function SearchView() {
 		inputRef.current?.focus();
 	}, []);
 	useEffect(() => {
-		// Back, or a link followed while the last letters settle, may have changed the address already,
-		// before the page is drawn again: writing here would undo it.
+		// Back, or a link followed while the last letters settle, may have changed the address already: writing here would
+		// undo it.
 		const { pathname, search } = window.location;
 		const own = pathname === "/search" && (new URLSearchParams(search).get("q") ?? "") === address;
 		if (own && term !== address) setParams(term ? { q: term } : {}, { replace: true });
@@ -54,19 +54,19 @@ function SearchView() {
 
 	const remote = useSearch(term);
 	const playlists = useMyPlaylists();
-	const s1 = useTopTracks("short_term");
-	const s2 = useTopTracks("medium_term");
-	const s3 = useTopTracks("long_term");
+	const short = useTopTracks("short_term");
+	const medium = useTopTracks("medium_term");
+	const long = useTopTracks("long_term");
 	const recent = useRecentlyPlayed();
 	const liked = useSavedTracks(includeLiked);
-	const sources = [s1, s2, s3, recent, playlists, liked];
+	const sources = [short, medium, long, recent, playlists, liked];
 	const unread = sources.find((query) => query.isError);
 
 	const local = useMemo(() => {
 		if (term.length < 2) return { tracks: [] as Track[], playlists: [] as Playlist[] };
 		const seen = new Set<string>();
 		const pool: Track[] = [];
-		for (const t of [...(s1.data ?? []), ...(s2.data ?? []), ...(s3.data ?? []), ...(recent.data ?? []).map((r) => r.track), ...(liked.data?.items ?? []).map((s) => s.track)]) {
+		for (const t of [...(short.data ?? []), ...(medium.data ?? []), ...(long.data ?? []), ...(recent.data ?? []).map((r) => r.track), ...(liked.data?.items ?? []).map((s) => s.track)]) {
 			if (!seen.has(t.id)) {
 				seen.add(t.id);
 				pool.push(t);
@@ -76,7 +76,7 @@ function SearchView() {
 			tracks: pool.filter((t) => matchesTrack(t, term)).slice(0, 30),
 			playlists: (playlists.data ?? []).filter((p) => matchesText(term, p.name, p.description)),
 		};
-	}, [term, s1.data, s2.data, s3.data, recent.data, liked.data, playlists.data]);
+	}, [term, short.data, medium.data, long.data, recent.data, liked.data, playlists.data]);
 
 	const { folders } = useShelf();
 	const places = findPlaces(term);
@@ -92,14 +92,14 @@ function SearchView() {
 						ref={inputRef}
 						id="search-page-input"
 						type="search"
-						// Its label would read "Search Clear search", and "Searching" while it does: it holds those too.
+						// Named here because its label holds the spinner and the button too: "Search Clear search".
 						aria-label="Search"
 						value={q}
 						onChange={(e) => setQ(e.target.value)}
 						placeholder="What do you want to find?"
 						className="min-w-0 flex-1 bg-transparent text-lg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
 					/>
-					{/* Until the first results come, their rows below are what's loading. */}
+					{/* Until the first results come, the rows below say they're loading. */}
 					{remote.isFetching && !remote.isPending ? <Spinner label="Searching" /> : null}
 					{q ? (
 						<button
@@ -108,8 +108,8 @@ function SearchView() {
 							data-tip="Clear search"
 							onClick={() => {
 								setQ("");
-								// The button goes with the text: without this, focus falls to the page, and the next
-								// search typed there would be read as shortcuts (L opens the lyrics, S shuffles).
+								// The button goes with the text. With focus on the page instead, the next search typed would be read as
+								// shortcuts.
 								inputRef.current?.focus();
 							}}
 							className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
@@ -129,7 +129,7 @@ function SearchView() {
 						<PastSearches
 							onPick={(query) => {
 								setQ(query);
-								// The chip goes as its results come. On a touch screen the box would bring the keyboard up over them.
+								// The chip goes as its results come. On a touch screen, focus in the box would bring the keyboard up over them.
 								const touch = window.matchMedia("(pointer: coarse)").matches;
 								(touch ? document.querySelector<HTMLElement>("[data-page-heading]") : inputRef.current)?.focus();
 							}}
@@ -176,8 +176,7 @@ function SearchView() {
 									</li>
 								))}
 								{local.playlists.slice(0, 12).map((p) => (
-									// A name too long for the row (one long word, even) is cut with an ellipsis
-									// rather than pushing the page sideways.
+									// A name too long for the row is cut rather than pushing the page sideways.
 									<li key={p.id} className="max-w-full min-w-0">
 										<Link to={`/playlist/${p.id}`} className={cn(CHIP, "pr-4 pl-1")}>
 											<Artwork images={p.images} size={28} className="size-7 rounded-full" />
@@ -189,8 +188,8 @@ function SearchView() {
 						) : null}
 						{local.tracks.length ? (
 							<TrackList label="Matching tracks in your library" tracks={local.tracks} onPlay={(t) => void playTracks(local.tracks, t)} />
-						) : [s1, s2, s3, recent, playlists].some((query) => query.isPending) ? (
-							// Not "nothing matches" before your library has even arrived.
+						) : [short, medium, long, recent, playlists].some((query) => query.isPending) ? (
+							// Not "nothing matches" before your library has arrived.
 							<TrackListSkeleton rows={3} />
 						) : unread ? (
 							// Nor when part of it couldn't be read.

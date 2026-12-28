@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { usePlayer } from "../../player/store";
 import { TrackList } from "../media/TrackList";
 import { ErrorState, Spinner } from "../ui/Feedback";
-import { IN_PADDING, PlayingFrom, UpNext } from "./UpNext";
+import { PlayingFrom } from "./PlayingFrom";
+import { IN_PADDING, UpNext } from "./UpNext";
 
-/** The queue, in its window or side panel: the song playing, where it's from, and what plays next. */
 export function QueueContents({ controls }: { controls?: ReactNode }) {
-	// The song and where it's from, not the whole state: that's a new object on every poll.
+	// Not the whole state, which is a new object on every poll.
 	const item = usePlayer((s) => s.state?.item ?? null);
 	const context = usePlayer((s) => s.state?.context ?? null);
 	const loaded = usePlayer((s) => s.loaded);
@@ -37,14 +37,14 @@ export function QueueContents({ controls }: { controls?: ReactNode }) {
 				</section>
 			</div>
 		);
-	// The first poll hasn't answered yet: "Nothing is playing" would be a guess.
+	// Until the first poll answers, "Nothing is playing" would be a guess.
 	if (!loaded)
 		return (
 			<div className="grid h-40 place-items-center">
 				<Spinner label="Checking your player" />
 			</div>
 		);
-	// Spotify didn't say what's playing: "Nothing is playing" would be a guess too.
+	// Spotify didn't say what's playing.
 	if (failure) return <ErrorState error={failure} onRetry={() => void refresh()} />;
 	return <p className="text-sm text-muted">Nothing is playing. Play something, and what comes next shows here.</p>;
 }

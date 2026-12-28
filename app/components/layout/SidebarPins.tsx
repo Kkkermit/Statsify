@@ -11,7 +11,7 @@ import { setLayout, useLayout } from "../../settings/layout";
 import { useReorder } from "../customise/useReorder";
 import { Artwork } from "../media/Artwork";
 import { Menu } from "../ui/Menu";
-import { ALT_KEY_NAME } from "../ui/tips";
+import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { sideLinkTone } from "./nav";
 
 const ROW = "group/pin relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150";
@@ -27,9 +27,8 @@ function readOpen(): string[] {
 }
 
 /**
- * A sidebar row's name: read out always, shown only in the expanded sidebar, and cut short with an
- * ellipsis there. An inner box does the cutting: `truncate` next to `lg:not-sr-only` loses to it
- * (it restores normal wrapping), and a long name would then wrap out of its row.
+ * Always read out, shown only in the expanded sidebar. The inner box cuts long names: `lg:not-sr-only` restores
+ * normal wrapping, which wins over `truncate` beside it.
  */
 export function SideLabel({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
 	return (
@@ -49,23 +48,17 @@ function Thumb({ label, className }: { label?: PlaylistLabel; className?: string
 	);
 }
 
-/** Where a pin sits in the list, and how to move or unpin it. */
 interface PinActions {
 	index: number;
 	count: number;
 	onMove: (by: -1 | 1) => void;
 	onUnpin: () => void;
-	/** Whether Statsify opens on this pin, and a way to make it (or stop it) do so. */
+	/** Whether Statsify opens on this pin. */
 	start: boolean;
 	onStart: () => void;
 }
 
-/**
- * A pin's ⋯ menu: Move up, Move down, Open Statsify here and Unpin. Reordering by dragging needs a
- * way that takes single clicks or taps too (WCAG 2.5.7), and touch has no drag here at all. Shown
- * on hover or keyboard focus in the expanded sidebar, and always on touch screens, which have no
- * hover.
- */
+/** Always shown on touch, which has no hover and no dragging: the menu does the moving there (WCAG 2.5.7). */
 function PinMenu({ name, actions, collapsed }: { name: string; actions: PinActions; collapsed: boolean }) {
 	return (
 		<Menu
@@ -92,7 +85,7 @@ function PlaylistLink({ id, label, collapsed, nested, reorderable }: { id: strin
 		<NavLink
 			to={`/playlist/${id}`}
 			data-tip={collapsed ? name : undefined}
-			// Alt + arrow chips next to a playlist's name would read like a way to open it.
+			// Alt + arrow chips beside a playlist's name would read like a way to open it.
 			data-tip-keys=""
 			data-tip-side="right"
 			aria-describedby={reorderable ? "pin-reorder-hint" : undefined}
@@ -178,7 +171,7 @@ function FolderRow({
 
 const pinKey = (pin: PinRef) => `${pin.kind}:${pin.id}`;
 
-/** The sidebar's Pinned section: up to four playlists or folders (folders open to show theirs). */
+/** Up to four playlists or folders; a folder opens to show its playlists. */
 export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 	const shelf = useShelf();
 	const [openFolders, setOpenFolders] = useState<string[]>(readOpen);
@@ -187,15 +180,14 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 	const keys = shelf.pins.map(pinKey);
 	const pinOf = (key: string) => shelf.pins[keys.indexOf(key)];
 	const reorder = useReorder({ listRef, keys, move: (key, index) => shelf.movePinTo(pinOf(key), index), nameOf: (key) => nameOf(pinOf(key)) });
-	// Read as stored: only compared with this account's pins (start.ts checks it where it's used).
+	// Unchecked: it's only compared with this account's pins (start.ts checks it where it's used).
 	const start = asRecord(useLayout((s) => s.start));
 	const reduced = useReducedMotion();
-	// Pins sit below the main links, out of sight on shorter windows (1366 × 768 included) since the
-	// sidebar's scrollbar is hidden: bring a new pin into view so pinning visibly does something.
+	// Pins sit below the main links, often out of sight: a new one is brought into view.
 	const pinCount = shelf.pins.length;
 	const seen = useRef({ account: shelf.account, count: pinCount });
 	useEffect(() => {
-		// Only a pin added just now: not the account's pins appearing once it's known at start-up.
+		// Not the account's own pins appearing as the app starts.
 		const added = shelf.account === seen.current.account && pinCount > seen.current.count;
 		seen.current = { account: shelf.account, count: pinCount };
 		const item = added ? listRef.current?.lastElementChild : null;
@@ -219,20 +211,18 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 		const name = nameOf(pin);
 		shelf.togglePin(pin);
 		announce(`Unpinned ${name}`);
-		// The pin (and the menu that unpinned it) is gone: focus the pin that took its place, or
-		// the last sidebar link once no pins are left, rather than dropping it on the page.
+		// The pin and the menu that unpinned it are gone: focus takes the next pin, or the last link.
 		requestAnimationFrame(() => {
 			const rest = Array.from(listRef.current?.querySelectorAll<HTMLElement>(":scope > li > a, :scope > li > div > a") ?? []);
 			(rest[Math.min(index, rest.length - 1)] ?? Array.from(nav?.querySelectorAll<HTMLElement>("ul a") ?? []).at(-1))?.focus();
 		});
 	};
 	const startsHere = (pin: PinRef) => start?.kind === pin.kind && start.id === pin.id && start.account === account;
-	/** Open Statsify on this pin from now on, or on the Overview again if it already does. */
+	/** On this pin from now on, or on the Overview again. */
 	const toggleStart = (pin: PinRef) => {
 		const name = nameOf(pin);
 		const on = !startsHere(pin);
-		// The start page takes the ids Statsify makes and Spotify's: a pin kept from an older version or
-		// an edited file can hold another, which would be dropped as it's read back, toast or not.
+		// A pin from an older version or an edited file can hold an id the start page wouldn't keep.
 		if (on && !/^[A-Za-z0-9]{1,64}$/.test(pin.id)) {
 			toast(`Statsify can't open on ${name}`, { tone: "error" });
 			return;
@@ -290,7 +280,7 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 	);
 }
 
-/** Phones have no sidebar: the pins sit at the top of the More sheet instead. */
+/** At the top of the More sheet: phones have no sidebar. */
 export function MobilePins({ onNavigate }: { onNavigate: () => void }) {
 	const shelf = useShelf();
 	if (!shelf.account || !shelf.pins.length) return null;

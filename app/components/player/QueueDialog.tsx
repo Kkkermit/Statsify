@@ -5,11 +5,11 @@ import { closeQueueWindow, moveQueue, useQueueFits, useQueueWindow } from "../..
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { DevicesOnDemand } from "./DevicesOnDemand";
-import { IssueBanner } from "./PlayerBar";
+import { IssueBanner } from "./IssueBanner";
 import { TransportControls } from "./PlayerControls";
 import { QueueContents } from "./QueueContents";
 
-/** The queue in a window over the page, with the controls to move through it: the player bar is behind it. */
+/** Has controls of its own, as the player bar is behind it. */
 export function QueueDialog() {
 	const open = useQueueWindow((s) => s.open);
 	const fits = useQueueFits();
@@ -21,10 +21,10 @@ export function QueueDialog() {
 			open={open}
 			onClose={closeQueueWindow}
 			title="Queue"
-			// `!`: Dialog sets its own width, and cn() doesn't merge Tailwind classes.
+			// "!": Dialog sets a width of its own, and cn() doesn't merge classes.
 			className="!w-[min(36rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
 		>
-			{/* The player bar's, behind the window, says why a song chosen here doesn't play. */}
+			{/* Why a song chosen here doesn't play: the player bar's banner is behind the window. */}
 			<div className="-mt-2 mb-4 empty:hidden">
 				<IssueBanner onDevices={() => setDevicesOpen(true)} />
 			</div>

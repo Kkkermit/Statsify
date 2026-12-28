@@ -4,18 +4,12 @@ import { cn } from "../../lib/cn";
 import { IconButton } from "./Button";
 import { dialogOpened } from "./openDialogs";
 
-/**
- * A dialog's buttons, at its end, the main action last. They wrap onto another line rather than
- * run out of a narrow dialog (two buttons don't fit side by side on a 320 px phone). 24 px below
- * the dialog's content, or below its title and description when there is nothing else.
- */
+/** A dialog's buttons, the main action last. They sit closer to a title alone than to other content. */
 export function DialogActions({ children }: { children: ReactNode }) {
 	return <div className="mt-6 flex flex-wrap justify-end gap-2 [*:first-child+&]:mt-2">{children}</div>;
 }
 
-/**
- * Native <dialog>: focus trapping, Esc to close and inert background come from the browser.
- */
+/** A native <dialog>: focus trapping and the inert page behind it come from the browser. */
 export function Dialog({
 	open,
 	onClose,
@@ -31,13 +25,13 @@ export function Dialog({
 	description?: string;
 	children: ReactNode;
 	className?: string;
-	/** Replaces the plain title row (it must still contain an element with `id={titleId}` via the render prop). */
+	/** Replaces the title row; something in it must have `id={titleId}`. */
 	header?: (titleId: string) => ReactNode;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
-	/** The last press began on the backdrop (outside the box), not inside it. */
+	// The last press began on the backdrop.
 	const pressedBackdrop = useRef(false);
-	/** Whether it has been clicked since it opened. */
+	// Clicked since it opened.
 	const clicked = useRef(false);
 	const titleId = useId();
 	useEffect(() => {
@@ -46,33 +40,29 @@ export function Dialog({
 		if (open && !el.open) {
 			clicked.current = false;
 			el.showModal();
-			// Opening focuses the dialog's first control, its Close button. React's autoFocus can't
-			// help: it runs before the dialog opens, while nothing in it can take focus. A control
-			// marked data-autofocus (a name field) takes focus instead.
+			// React's autoFocus runs before the dialog opens, when nothing in it can take focus, and opening
+			// focuses Close: a field that should have focus is marked instead.
 			el.querySelector<HTMLElement>("[data-autofocus]")?.focus();
 		}
 		if (!open && el.open) el.close();
 	}, [open]);
-	// Listed as open (openDialogs.ts) until it closes or unmounts.
 	useEffect(() => (open && ref.current ? dialogOpened(ref.current) : undefined), [open]);
 
 	return (
 		<dialog
 			ref={ref}
-			// The browser reports a close a moment later. If the dialog was opened again in the
-			// meantime (quick close and reopen), that late report must not close it again.
+			// The browser reports a close a moment later: it mustn't close a dialog opened again meanwhile.
 			onClose={() => {
 				if (!ref.current?.open) onClose();
 			}}
-			// Esc: the browser would close the dialog at once but report it a moment later, and a key
-			// pressed in between (Enter on the control that opened it) would find it still open in the
-			// app and open nothing. The app closes it instead, so its state follows the press.
+			// Left to the browser, Esc closes the dialog at once but tells the app a moment later, and Enter pressed
+			// in between, on the control that opened it, would find it still open and do nothing.
 			onCancel={(e) => {
 				e.preventDefault();
 				onClose();
 			}}
-			// A double-click on what opened it (a song's title, in a list people double-click to play)
-			// ends in here: that second click must not close it, nor press what came up under the pointer.
+			// The second click of the double-click that opened it must neither close it nor press what came up
+			// under the pointer.
 			onClickCapture={(e) => {
 				if (e.detail > 1 && !clicked.current) {
 					e.preventDefault();
@@ -83,9 +73,8 @@ export function Dialog({
 			onPointerDown={(e) => {
 				pressedBackdrop.current = e.target === ref.current;
 			}}
-			// A click on the backdrop closes, but only when the press began there too: selecting
-			// text in a field by dragging past the box's edge ends with a click on the dialog itself,
-			// and must not throw away what was typed.
+			// Only when the press began on the backdrop too: selecting text by dragging past the box's edge also
+			// ends in a click here, and mustn't throw away what was typed.
 			onClick={(e) => {
 				const outside = e.target === ref.current && pressedBackdrop.current;
 				pressedBackdrop.current = false;
@@ -98,7 +87,7 @@ export function Dialog({
 			)}
 		>
 			{open ? (
-				// Its header is the first child: DialogActions sits closer to it than to body content.
+				// DialogActions counts on the title row being the first child.
 				<div className="p-6">
 					<div className="mb-4 flex items-start justify-between gap-4">
 						{header ? (
@@ -111,7 +100,6 @@ export function Dialog({
 								{description ? <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{description}</p> : null}
 							</div>
 						)}
-						{/* Never squeezed by a long title or description: it stays a round 32 px target. */}
 						<IconButton label="Close" size="sm" onClick={onClose} aria-keyshortcuts="Escape" className="shrink-0">
 							<X aria-hidden className="size-4" />
 						</IconButton>

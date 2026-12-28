@@ -1,37 +1,32 @@
 /**
- * Covers that lean toward the pointer: as a mouse or pen moves over one, it turns a few degrees
- * to face the pointer, slides a few pixels toward it and catches a soft sheen where it points,
- * then eases back when the pointer leaves.
- *
- * The pointer position is turned into CSS variables on the element under the pointer, at most once
- * per animation frame and without a React render; the `tilt:` variant in styles/index.css applies
- * them (see TiltCover.tsx), and only where motion is welcome. Nothing captures the pointer, so
- * clicks, drags and focus behave as if the effect weren't there.
+ * Covers that turn to face the pointer, slide a little toward it and catch a sheen, then ease back when it
+ * leaves. The pointer becomes CSS variables, at most once a frame and without a React render, which the `tilt:`
+ * variant in styles/index.css applies where motion is welcome. Nothing captures the pointer, so clicks and
+ * drags work as ever.
  */
 import { useEffect, type RefObject } from "react";
 
-export interface TiltLimits {
-	/** Largest turn on each axis, in degrees (at the cover's edge). */
+interface TiltLimits {
+	/** Largest turn on each axis, in degrees. */
 	tilt: number;
-	/** Largest slide toward the pointer, in px (smaller covers slide less, see tiltToward). */
+	/** Largest slide toward the pointer, in px; smaller covers slide less. */
 	shift: number;
 }
 
-/** Main covers lean further; covers in a grid only a little, so a row of them stays calm. */
+/** `gentle`: for grids, so that a row of covers stays calm. */
 export const TILT_LIMITS = {
 	full: { tilt: 7, shift: 6 },
 	gentle: { tilt: 4, shift: 3 },
 } satisfies Record<string, TiltLimits>;
 
-export interface TiltPose {
-	/** rotateX in degrees: positive turns the top edge away (the pointer is above the middle). */
+interface TiltPose {
+	/** Degrees; positive turns the top edge away. */
 	rx: number;
-	/** rotateY in degrees: positive turns the right edge away (the pointer is right of the middle). */
+	/** Degrees; positive turns the right edge away. */
 	ry: number;
-	/** Slide toward the pointer, in px. */
 	tx: number;
 	ty: number;
-	/** Where the sheen sits, in % of the cover's width and height. */
+	/** Where the sheen sits, in % of the cover's size. */
 	gx: number;
 	gy: number;
 }
@@ -39,14 +34,12 @@ export interface TiltPose {
 export const REST: TiltPose = { rx: 0, ry: 0, tx: 0, ty: 0, gx: 50, gy: 50 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-// `|| 0` turns -0 into 0, so a centred pointer reads as rest.
+// `|| 0` turns -0 into 0.
 const round = (v: number, digits = 2) => Number(v.toFixed(digits)) || 0;
 
 /**
- * The pose that faces a pointer at (x, y) over `box` (viewport coordinates, as getBoundingClientRect
- * gives them): the side under the pointer turns away from the viewer, so the cover looks toward
- * it, and the cover slides toward it, by at most 3 % of its size. Outside the box it holds the
- * pose at the edge.
+ * The pose for a pointer at (x, y) in the viewport: the side under it turns away from the viewer, and the cover
+ * slides toward it by at most 3 % of its size. Outside the box it holds the pose at the edge.
  */
 export function tiltToward(
 	x: number,
@@ -69,19 +62,12 @@ export function tiltToward(
 	};
 }
 
-/**
- * Perspective for a cover of this size: proportional to it, so a big cover and a thumbnail turn
- * the same way rather than the big one bulging toward the viewer.
- */
+/** Perspective in proportion to the cover, so that a big one doesn't bulge toward the viewer. */
 export function tiltDepth(box: Pick<DOMRect, "width" | "height">): number {
 	return Math.round(Math.max(600, 4 * Math.max(box.width, box.height)));
 }
 
-/**
- * Whether a cover may lean now: a mouse or pen (not a finger) on a device that can hover, no
- * reduced motion (the system's or the app's), not performance mode. Read at event time, so a
- * changed setting applies at once.
- */
+/** Read at event time, so a changed setting applies at once. */
 export function tiltAllowed(pointerType: string): boolean {
 	if (pointerType === "touch") return false;
 	const root = document.documentElement.dataset;
@@ -89,15 +75,12 @@ export function tiltAllowed(pointerType: string): boolean {
 	return window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches;
 }
 
-/** How quickly the cover follows the pointer, and how slowly it settles once the pointer leaves. */
 const FOLLOW_MS = 120;
 const SETTLE_MS = 600;
 
 /**
- * Makes the cover inside `ref`'s element lean toward the pointer while it moves over that element.
- * The pointer is measured against `boxRef`'s element (by default the same one), which must not be
- * the part that moves, so the cover can't slide out from under the pointer and flicker at its edges.
- * A card listens on the whole card (its link covers the artwork) and measures the artwork's box.
+ * Leans the cover inside `ref`'s element while a pointer moves over that element. `boxRef` is what the pointer
+ * is measured against: never the part that moves, or the cover would slide from under the pointer and flicker.
  */
 export function usePointerTilt(
 	ref: RefObject<HTMLElement | null>,
@@ -129,11 +112,11 @@ export function usePointerTilt(
 			pointer = null;
 			cancelAnimationFrame(frame);
 			frame = 0;
-			// Back to rest; the sheen fades where it was rather than sliding to the middle.
+			// The sheen fades where it was rather than sliding to the middle.
 			write(REST, false);
 			el.style.setProperty("--tilt-glow", "0");
 			el.style.setProperty("--tilt-ms", `${SETTLE_MS}ms`);
-			// Once settled the transform goes away altogether, so a resting cover costs nothing.
+			// Once settled the transform goes, so a resting cover costs nothing.
 			settle = window.setTimeout(() => delete el.dataset.tilt, SETTLE_MS + 50);
 		};
 		const move = (e: PointerEvent) => {

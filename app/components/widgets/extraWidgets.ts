@@ -1,4 +1,4 @@
-/** The widgets that aren't on the default Overview, in one chunk: `loadExtraWidgets` fetches it the first time a page holds one. */
+/** The widgets that aren't on the default Overview, in a chunk of their own (`loadExtraWidgets`). */
 import type { ComponentType } from "react";
 import type { WidgetType } from "../../settings/layout";
 import { NeverPlayedWidget } from "./NeverPlayedWidget";

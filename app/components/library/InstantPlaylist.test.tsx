@@ -28,7 +28,6 @@ it("saves a list once: pressed again it says so, and makes a second only when as
 	const { unmount } = renderWithProviders(list("Top songs"));
 	await user.click(save());
 	await waitFor(() => expect(lastToast()?.title).toBe("Saved “Top songs” to your Spotify"));
-	// Another visit to the page remembers it too.
 	unmount();
 	renderWithProviders(list("Top songs"));
 	await user.click(await screen.findByRole("button", { name: /^Save to Spotify/ }));

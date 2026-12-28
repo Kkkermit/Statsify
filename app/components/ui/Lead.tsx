@@ -5,14 +5,11 @@ import { Link } from "react-router";
 export interface Lead {
 	to?: string;
 	onSelect?: () => void;
-	/** What's there, said after the words pressed: "2 h 10 min: what you played that day". */
+	/** What's there, said after the words pressed ("2 h 10 min: what you played that day"). */
 	hint: string;
 }
 
-/**
- * The words of a card that leads somewhere; pressing anywhere on the card presses them. The card
- * is `relative`, and shows a `LeadMark` so that it can be told from one that only shows a figure.
- */
+/** The words of a `relative` card that leads somewhere: pressing anywhere on the card presses them. */
 export function LeadText({ lead: { to, onSelect, hint }, children }: { lead: Lead; children: string }) {
 	const props = {
 		"aria-label": `${children}: ${hint}`,
