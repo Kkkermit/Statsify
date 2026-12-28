@@ -412,6 +412,15 @@ test.describe("signed in", () => {
 		await expect(page.getByText("So far these are only the plays Statsify saved.")).toBeVisible({ timeout: 20_000 });
 	});
 
+	test("a saved log opened by its address isn't called empty before it has opened", async ({ page }) => {
+		await mockSpotify(page, { latency: 2500 });
+		await page.goto("/recent?view=log");
+		await expect(page.getByRole("heading", { level: 1, name: "Recently played" })).toBeVisible();
+		await expect(page.getByRole("main").getByRole("status", { name: "Loading" })).toBeVisible();
+		await expect(page.getByText("Your saved log is empty")).toHaveCount(0);
+		await expect(page.getByRole("table", { name: "Most recent 300 plays" })).toBeVisible({ timeout: 20_000 });
+	});
+
 	test("offline, the history pages say so with a retry instead of loading for ever", async ({ page }) => {
 		await mockSpotify(page, { offline: true });
 		await page.goto("/streams");
