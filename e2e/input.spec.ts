@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { box, fullScreenPlayer, openPage, playerBar, seedDemo, trackErrors, visit } from "./helpers";
+import { expect, test, type Locator } from "@playwright/test";
+import { box, fullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Focus, keys and clicks at awkward moments: held, doubled, or pressed as something opens or closes. */
@@ -70,6 +70,48 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	// The second press lands on the sheet that slides up, or on its scrim.
 	await page.getByRole("button", { name: "More", exact: true }).dblclick();
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+});
+
+test("a double-click that closes a menu or a dialog presses nothing on the page behind it [all sizes]", async ({ page, hasTouch }) => {
+	await seedDemo(page);
+	await page.goto("/library");
+	/** The page's links and buttons pressed since the last look, but for the ones that open the menu and the dialog. */
+	const pressedBehind = () =>
+		page.evaluate(() => {
+			const w = window as { pressed?: string[] };
+			if (!w.pressed) {
+				w.pressed = [];
+				document.addEventListener("click", (e) => {
+					const control = (e.target as Element).closest("#main :is(a, button)");
+					if (control) w.pressed!.push((control.getAttribute("aria-label") ?? control.textContent ?? "").trim());
+				});
+			}
+			return w.pressed.splice(0).filter((name) => !/^(New folder|More for )/.test(name));
+		});
+	const twice = async (control: Locator) => {
+		await control.click({ trial: true });
+		if (!hasTouch) return control.dblclick();
+		const { x, y, width, height } = await box(control);
+		for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+	};
+	const newFolder = page.getByRole("button", { name: "New folder" });
+	const dialog = page.getByRole("dialog");
+	await expect(playlistCard(page, "Focus Flow")).toBeVisible();
+	expect(await pressedBehind()).toEqual([]);
+
+	await newFolder.click();
+	await twice(dialog.getByRole("button", { name: "Close" }));
+	await expect(dialog).toHaveCount(0);
+	await expect(newFolder).toBeFocused();
+	expect(await pressedBehind()).toEqual([]);
+
+	for (const name of ["Focus Flow", "Gym Rotation"]) {
+		await playlistCard(page, name).getByRole("button", { name: /^More for / }).click();
+		await twice(page.getByRole("menuitem", { name: "Pin to sidebar" }));
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		expect(await pressedBehind()).toEqual([]);
+	}
+	await expect(page).toHaveURL(/\/library$/);
 });
 
 test("the keys that scroll work before anything has focus, in the app and on the pages outside it", async ({ page }) => {
