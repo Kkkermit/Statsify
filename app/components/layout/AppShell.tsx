@@ -23,7 +23,7 @@ import { CustomiseEndsElsewhere } from "../customise/CustomiseButton";
 import { loadReorder } from "../customise/useReorder";
 import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
 import { useEntitySheet } from "../history/sheetStore";
-import { ScrollContext } from "../media/scroll";
+import { ScrollContext } from "../media/scrollContext";
 import { PlayerBar } from "../player/PlayerBar";
 import { MobileNav } from "./MobileNav";
 import { LiveAnnouncer, Toasts } from "./Toasts";

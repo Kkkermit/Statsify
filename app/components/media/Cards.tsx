@@ -8,10 +8,6 @@ import { Artwork } from "./Artwork";
 import { TILT_LIMITS, usePointerTilt } from "./tilt";
 import { TiltSurface } from "./TiltCover";
 
-/**
- * Square (or round, for artists) media card with a hover play button. The whole card is a
- * link; the play button is a separate control so keyboard users can reach both.
- */
 export function MediaCard({
 	to,
 	images,
@@ -33,14 +29,14 @@ export function MediaCard({
 	onPlay?: () => void;
 	badge?: ReactNode;
 	priority?: boolean;
-	/** A menu button (top right of the artwork), shown on hover and keyboard focus. */
+	/** Over the artwork's top right corner, on hover and keyboard focus. */
 	menu?: ReactNode;
 }) {
 	const cardRef = useRef<HTMLDivElement>(null);
 	const coverRef = useRef<HTMLDivElement>(null);
 	usePointerTilt(cardRef, TILT_LIMITS.gentle, coverRef);
 	return (
-		// The title link covers the whole card, so the card shows its keyboard focus.
+		// The title's link covers the card, so the card shows its focus.
 		<div ref={cardRef} className="group card-interactive relative rounded-2xl p-3 hover:bg-surface-2 has-[[data-card-link]:focus-visible]:bg-surface-2 has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-accent-text">
 			<div ref={coverRef} className="@container relative">
 				<TiltSurface className={round ? "rounded-full" : "rounded-xl"}>
@@ -52,7 +48,7 @@ export function MediaCard({
 					</span>
 				) : null}
 				{menu ? <div className="absolute top-1 right-1 z-10 opacity-0 @min-[8rem]:top-2 @min-[8rem]:right-2 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">{menu}</div> : null}
-				{/* Always shown on touch, which has no hover: unseen, it would still take a tap meant for the card. */}
+				{/* Always shown on touch: unseen, it would still take a tap meant for the card. */}
 				{onPlay ? (
 					<button
 						type="button"
@@ -72,7 +68,7 @@ export function MediaCard({
 				<Link to={to} data-card-link className="block truncate font-semibold text-fg after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">
 					{title}
 				</Link>
-				{/* Its padding is room for links 24 px high (ArtistNames), which it would cut off. */}
+				{/* Padded for links 24 px high (ArtistNames), which it would cut off. */}
 				{subtitle ? <div className="-mb-0.5 truncate py-0.5 text-sm text-muted">{subtitle}</div> : null}
 				{badge ? <div className="mt-2">{badge}</div> : null}
 			</div>
@@ -80,7 +76,7 @@ export function MediaCard({
 	);
 }
 
-/** `small`: as `dense`, and on a phone three cards across, where the others show two. */
+/** `small`: as `dense`, with three cards across a phone rather than two. */
 export function CardGrid({ children, dense, small }: { children: ReactNode; dense?: boolean; small?: boolean }) {
 	return (
 		<div
@@ -94,10 +90,7 @@ export function CardGrid({ children, dense, small }: { children: ReactNode; dens
 	);
 }
 
-/**
- * Cards on their way, in the same grid as the cards (columns, gaps, padding, title and subtitle
- * lines), so nothing jumps when they arrive.
- */
+/** The cards' own grid, padding and lines, so nothing jumps when they arrive. */
 export function CardGridSkeleton({ count = 12, round, small }: { count?: number; round?: boolean; small?: boolean }) {
 	return (
 		<div role="status" aria-label="Loading">
@@ -116,7 +109,7 @@ export function CardGridSkeleton({ count = 12, round, small }: { count?: number;
 	);
 }
 
-/** How many columns a CSS grid has right now (auto-fill counts empty ones too), or null when it isn't a grid. */
+/** The columns a CSS grid has now (auto-fill counts empty ones too), or null when it isn't a grid. */
 function useGridColumns(ref: RefObject<HTMLElement | null>): number | null {
 	const [columns, setColumns] = useState<number | null>(null);
 	useLayoutEffect(() => {
@@ -135,19 +128,14 @@ function useGridColumns(ref: RefObject<HTMLElement | null>): number | null {
 	return columns;
 }
 
-/**
- * A row of cards: scrolls sideways on small screens, and on wide ones shows exactly one full
- * row, as many cards as fit the width, so the row never ends in a gap.
- */
+/** A row of cards: it scrolls sideways on small screens, and on wide ones shows as many as fit, with no gap. */
 export function Shelf({ children, label }: { children: ReactNode; label: string }) {
 	const ref = useRef<HTMLDivElement>(null);
 	const columns = useGridColumns(ref);
 	const items = Children.toArray(children);
 	return (
-		// Scroll padding as wide as the gutter: snapping lines the first card up with the page's
-		// edge. Without it the row would snap 16 px on loading, putting the first card against the
-		// screen's edge, and that scroll would close any open menu. The padding above leaves room
-		// for a card's focus ring, which scrolling sideways would otherwise clip.
+		// Without scroll padding as wide as the gutter the row would snap 16 px as it loads, putting the first card
+		// against the screen's edge, and that scroll closes any open menu. The padding above is for focus rings.
 		<div
 			ref={ref}
 			role="list"

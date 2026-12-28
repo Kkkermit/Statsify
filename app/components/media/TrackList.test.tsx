@@ -5,7 +5,7 @@ import { enterDemo, signOut } from "../../spotify/auth";
 import { getMyPlaylists, getPlaylistItems } from "../../spotify/endpoints";
 import type { Track } from "../../spotify/types";
 import { renderWithProviders } from "../testUtils";
-import { ScrollContext } from "./scroll";
+import { ScrollContext } from "./scrollContext";
 import { TrackList } from "./TrackList";
 
 beforeEach(() => enterDemo());
@@ -14,7 +14,7 @@ afterEach(() => {
 	signOut();
 });
 
-/** Like the app: the scroll pane is there before any page with a list opens in it. */
+/** As in the app, the scroll pane is there before a page with a list opens in it. */
 function Pane({ tracks }: { tracks: Track[] }) {
 	const ref = useRef<HTMLElement>(null);
 	const [open, setOpen] = useState(false);
@@ -51,7 +51,6 @@ describe("<TrackList />", () => {
 		renderWithProviders(<Pane tracks={tracks} />);
 		fireEvent.click(screen.getByRole("button", { name: "Open page" }));
 		expect(screen.getByRole("table", { name: "Tracks" })).toHaveAttribute("aria-rowcount", String(tracks.length));
-		// The virtualiser's code arrives with the first long list.
 		await waitFor(() => expect(observed).toContain(screen.getByTestId("page")));
 	});
 
@@ -62,7 +61,7 @@ describe("<TrackList />", () => {
 			const onPlay = vi.fn();
 			const { unmount } = renderWithProviders(<TrackList label="Songs" tracks={tracks} onPlay={onPlay} tapToPlay={tapToPlay} />);
 			fireEvent.click(screen.getByRole("button", { name: `More options for ${tracks[1].name}` }));
-			// The menu's edge, around its items: in the page, the row's handlers still hear it.
+			// The menu's edge, around its items: React still tells the row.
 			fireEvent.click(screen.getByRole("menu"));
 			fireEvent.doubleClick(screen.getByRole("menu"));
 			expect(onPlay).not.toHaveBeenCalled();

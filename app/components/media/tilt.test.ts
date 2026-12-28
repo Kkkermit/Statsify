@@ -10,11 +10,11 @@ describe("tiltToward", () => {
 	});
 
 	it("turns the side under the pointer away and slides toward it", () => {
-		// Right edge, halfway down: turns on the Y axis only, right side away, slides right.
+		// Right edge, halfway down: on the Y axis only.
 		expect(tiltToward(300, 300, box, full)).toEqual({ rx: 0, ry: 7, tx: 6, ty: 0, gx: 100, gy: 50 });
-		// Top edge: the top turns away and the cover slides up.
+		// Top edge.
 		expect(tiltToward(200, 200, box, full)).toEqual({ rx: 7, ry: 0, tx: 0, ty: -6, gx: 50, gy: 0 });
-		// Bottom left corner: both axes at once.
+		// Bottom left corner.
 		expect(tiltToward(100, 400, box, full)).toEqual({ rx: -7, ry: -7, tx: -6, ty: 6, gx: 0, gy: 100 });
 	});
 

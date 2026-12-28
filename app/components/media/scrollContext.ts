@@ -1,4 +1,4 @@
 import { createContext, type RefObject } from "react";
 
-/** The app's main scroll container (the content pane scrolls, not the window). */
+/** `<main>`: the window itself never scrolls. */
 export const ScrollContext = createContext<RefObject<HTMLElement | null> | null>(null);
