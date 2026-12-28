@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
-import { historyFile, overviewHeading, seedDemo } from "./helpers";
+import { fromCardMenu, fullScreenPlayer, historyFile, overviewHeading, seedDemo, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { json, webApiError } from "./respond";
 
@@ -36,8 +36,7 @@ test("a folder made in one survives a pin made in the other", async ({ context }
 	const [a, b] = await twoTabs(context);
 	for (const tab of [a, b]) {
 		await seedDemo(tab);
-		await tab.goto("/library");
-		await expect(tab.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(tab, "/library");
 	}
 	await a.getByRole("main").getByRole("button", { name: "New folder" }).click();
 	await a.getByRole("dialog", { name: "New folder" }).getByRole("textbox").fill("Made in tab A");
@@ -45,10 +44,7 @@ test("a folder made in one survives a pin made in the other", async ({ context }
 	await expect(a.getByRole("main").getByRole("link", { name: /Made in tab A/ })).toBeVisible();
 	await expect(b.getByRole("main").getByRole("link", { name: /Made in tab A/ })).toBeVisible();
 
-	const card = b.locator(".card-interactive").filter({ has: b.getByRole("link", { name: "Focus Flow", exact: true }) });
-	await card.hover();
-	await card.getByRole("button", { name: "More for Focus Flow" }).click();
-	await b.getByRole("menuitem", { name: "Pin to sidebar" }).click();
+	await fromCardMenu(b, "Focus Flow", "Pin to sidebar");
 	await expect(a.getByRole("list", { name: "Pinned" }).getByRole("link", { name: "Focus Flow" })).toBeVisible();
 	for (const tab of [a, b]) {
 		await tab.reload();
@@ -206,7 +202,7 @@ test("a preview and the full-screen player left open don't outlast a sign-out in
 	const preview = page.getByRole("complementary", { name: /^Preview: Track/ });
 	await expect(preview).toBeVisible();
 	await page.keyboard.press("f");
-	await expect(page.getByRole("dialog", { name: /^Full-screen/ })).toBeVisible();
+	await expect(fullScreenPlayer(page)).toBeVisible();
 	const other = await context.newPage();
 	await other.goto("/setup");
 	await other.evaluate(() => localStorage.removeItem("ss.auth"));

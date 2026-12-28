@@ -1,54 +1,50 @@
 import { expect, test, type Page } from "@playwright/test";
+import { enterDemo, settled, sidewaysScroll, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { settled, trackErrors } from "./helpers";
 
-const tile = (page: Page, label: string) => page.getByRole("region", { name: "Totals" }).locator("div.card").filter({ hasText: label }).locator("p.text-3xl");
+/** The figure on one of the Totals tiles. */
+const figure = (page: Page, label: string) =>
+	page.getByRole("region", { name: "Totals" }).locator("div.card").filter({ hasText: label }).locator("p.text-3xl");
 
 test.describe("streams (demo history)", () => {
-	test.beforeEach(async ({ page }) => {
-		await page.addInitScript(() => localStorage.setItem("ss.demo", "true"));
-	});
-
 	test("every range shows totals and a chart with the right buckets [all sizes]", async ({ page }) => {
 		const errors = trackErrors(page);
-		await page.goto("/streams");
+		await enterDemo(page, "/streams");
 		await expect(page.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
 		const range = page.getByRole("radiogroup", { name: "Time range" });
 		await expect(range.getByRole("radio", { name: "1 week" })).toHaveAttribute("aria-checked", "true");
 
-		const counts: Record<string, number> = {};
-		for (const [label, rows, title] of [
-			["24 hours", [24, 25], "Last 24 hours"],
-			["1 week", [8, 8], "Last week"],
-			["1 month", [29, 32], "Last month"],
-			["6 months", [26, 28], "Last 6 months"],
-			["1 year", [13, 13], "Last year"],
+		const chart = page.getByRole("region", { name: /^Streams · / });
+		const counts: number[] = [];
+		for (const [label, id, title, fewest, most] of [
+			["24 hours", "24h", "Last 24 hours", 24, 25],
+			["1 week", "1w", "Last week", 8, 8],
+			["1 month", "1m", "Last month", 29, 32],
+			["6 months", "6m", "Last 6 months", 26, 28],
+			["1 year", "1y", "Last year", 13, 13],
 		] as const) {
 			await range.getByRole("radio", { name: label }).click();
-			await expect(page).toHaveURL(new RegExp(`range=${{ "24 hours": "24h", "1 week": "1w", "1 month": "1m", "6 months": "6m", "1 year": "1y" }[label]}`));
+			await expect(page).toHaveURL(new RegExp(`range=${id}`));
 			await expect(page.getByRole("region", { name: `Streams · ${title}` })).toBeVisible();
 			await settled(page);
-			counts[label] = Number((await tile(page, "Streams").textContent())!.replace(/\D/g, ""));
+			counts.push(Number((await figure(page, "Streams").textContent())!.replace(/\D/g, "")));
 			// The table view lists one row per bucket.
-			await page.getByRole("region", { name: /^Streams · / }).getByRole("button", { name: "Table" }).click();
-			const n = await page.getByRole("region", { name: /^Streams · / }).locator("tbody tr").count();
-			expect(n, label).toBeGreaterThanOrEqual(rows[0]);
-			expect(n, label).toBeLessThanOrEqual(rows[1]);
-			await page.getByRole("region", { name: /^Streams · / }).getByRole("button", { name: "Table", pressed: true }).click();
+			await chart.getByRole("button", { name: "Table" }).click();
+			const buckets = await chart.locator("tbody tr").count();
+			expect(buckets, label).toBeGreaterThanOrEqual(fewest);
+			expect(buckets, label).toBeLessThanOrEqual(most);
+			await chart.getByRole("button", { name: "Table", pressed: true }).click();
 		}
-		// Longer windows never hold fewer streams.
-		expect(counts["24 hours"]).toBeLessThanOrEqual(counts["1 week"]);
-		expect(counts["1 week"]).toBeLessThanOrEqual(counts["1 month"]);
-		expect(counts["1 month"]).toBeLessThanOrEqual(counts["6 months"]);
-		expect(counts["6 months"]).toBeLessThanOrEqual(counts["1 year"]);
-		expect(counts["1 year"]).toBeGreaterThan(100);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+		// A longer period never holds fewer streams.
+		expect(counts).toEqual([...counts].sort((a, b) => a - b));
+		expect(counts.at(-1)).toBeGreaterThan(100);
+		expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 		expect(errors).toEqual([]);
 	});
 
 	test("a custom date range, the play log and CSV export", async ({ page }) => {
-		await page.goto("/streams?range=custom&from=2020-01-01&to=2020-01-01");
-		// Long before the demo's history: an empty period, explained.
+		await enterDemo(page, "/streams?range=custom&from=2020-01-01&to=2020-01-01");
+		// Long before the demo's history.
 		await expect(page.getByRole("heading", { name: "No streams in this period" })).toBeVisible();
 
 		const today = new Date();
@@ -57,9 +53,12 @@ test.describe("streams (demo history)", () => {
 		await page.getByLabel("From").fill(iso(from));
 		await page.getByLabel("to", { exact: true }).fill(iso(today));
 		await expect(page).toHaveURL(new RegExp(`from=${iso(from)}&to=${iso(today)}`));
-		// Wait for the page to show the new range itself (the address changes first).
+		// The address changes before the page shows the new range.
 		const title = await page.evaluate(
-			([a, b]) => `Streams · ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(a))} – ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(b))}`,
+			(days) => {
+				const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+				return `Streams · ${days.map((d) => date.format(new Date(d))).join(" – ")}`;
+			},
 			[from.getTime(), today.getTime()],
 		);
 		await expect(page.getByRole("region", { name: title })).toBeVisible();
@@ -81,10 +80,10 @@ test.describe("streams (demo history)", () => {
 	});
 
 	test("a custom range typed from the keyboard is the one typed", async ({ page }) => {
-		await page.goto("/streams?range=custom&from=2025-12-05&to=2025-12-24");
+		await enterDemo(page, "/streams?range=custom&from=2025-12-05&to=2025-12-24");
 		const from = page.getByLabel("From");
 		const to = page.getByLabel("to", { exact: true });
-		// Month, day, year, as the field asks for them here: each date typed passes through others.
+		// Month, day, year, as the field asks for them here. Each date typed passes through others.
 		await from.focus();
 		await page.keyboard.type("03152025", { delay: 30 });
 		await expect(from).toHaveValue("2025-03-15");
@@ -102,7 +101,7 @@ test.describe("streams (demo history)", () => {
 
 	test("bad dates in the address fall back to a sensible range", async ({ page }) => {
 		const errors = trackErrors(page);
-		await page.goto("/streams?range=nonsense&from=2025-02-30&to=x");
+		await enterDemo(page, "/streams?range=nonsense&from=2025-02-30&to=x");
 		await expect(page.getByRole("radio", { name: "1 week" })).toHaveAttribute("aria-checked", "true");
 		await page.goto("/streams?range=custom&from=2025-02-30");
 		await expect(page.getByRole("region", { name: "Totals" })).toBeVisible();
@@ -116,15 +115,15 @@ test.describe("streams (signed in)", () => {
 		const log = await mockSpotify(page);
 		await page.goto("/streams?range=24h");
 		// The fake account's 50 most recent plays are all within the last three hours.
-		await expect(tile(page, "Streams")).toHaveText("50");
+		await expect(figure(page, "Streams")).toHaveText("50");
 		await expect(page.getByText(/New plays saved/)).toBeVisible();
 		expect(log.requests.some((r) => r.path.startsWith("/me/player/recently-played"))).toBe(true);
 
 		await page.reload();
-		await expect(tile(page, "Streams")).toHaveText("50");
+		await expect(figure(page, "Streams")).toHaveText("50");
 		await page.getByRole("button", { name: "Save new plays now" }).click();
 		await expect(page.getByText("You're up to date")).toBeVisible();
-		await expect(tile(page, "Streams")).toHaveText("50");
+		await expect(figure(page, "Streams")).toHaveText("50");
 
 		const recent = page.getByRole("region", { name: "Every play" }).getByRole("listitem").first();
 		await expect(recent).toContainText("Track 1");
@@ -135,7 +134,6 @@ test.describe("streams (signed in)", () => {
 		await mockSpotify(page, { empty: true });
 		await page.goto("/streams");
 		await expect(page.getByRole("heading", { name: "No listening history yet" })).toBeVisible();
-		// A link (it goes to the Import page), not a button inside a link.
 		await page.getByRole("link", { name: "Import your Spotify history" }).click();
 		await expect(page).toHaveURL(/\/import$/);
 	});

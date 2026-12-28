@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { box, enterDemo, keptLists, noSeriousA11y, openPage, playerBar, seedDemo, sidewaysScroll, trackErrors } from "./helpers";
+import {
+	box,
+	enterDemo,
+	fullScreenPlayer,
+	keptLists,
+	noSeriousA11y,
+	openPage,
+	playerBar,
+	playlistCard,
+	seedDemo,
+	sidewaysScroll,
+	trackErrors,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { json, webApiError } from "./respond";
 
@@ -268,7 +280,7 @@ test("on small cards the play button and the menu keep apart, and leave the cove
 	await page.getByRole("button", { name: "View options" }).click();
 	await page.getByRole("menuitemradio", { name: "Small" }).click();
 	await page.keyboard.press("Escape");
-	const card = page.locator(".card-interactive").filter({ has: page.getByRole("link", { name: "Focus Flow", exact: true }) });
+	const card = playlistCard(page, "Focus Flow");
 	const [cover, menu, play] = await Promise.all([
 		box(card.locator("img").first()),
 		box(card.getByRole("button", { name: "More for Focus Flow" })),
@@ -314,7 +326,7 @@ test("a song with a long name keeps the full-screen player's controls on a lapto
 	await page.goto("/now-playing");
 	await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 	await page.keyboard.press("f");
-	const player = page.getByRole("dialog", { name: /^Full-screen/ });
+	const player = fullScreenPlayer(page);
 	for (const view of ["cover", "both"]) {
 		await page.keyboard.press(view[0]);
 		await expect(player).toHaveAttribute("data-view", view);

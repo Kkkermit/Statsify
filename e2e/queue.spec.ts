@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { enterDemo, noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { enterDemo, noSeriousA11y, openPage, playerBar, seedDemo, toastSaying, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 
 /**
@@ -27,13 +27,13 @@ async function playPlaylist(page: Page): Promise<string[]> {
 	const order = await titles(page, "Tracks in Playlist 1");
 	await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
 	await expect(
-		page.getByRole("region", { name: "Player" }).getByText(order[0], { exact: true }).filter({ visible: true }),
+		playerBar(page).getByText(order[0], { exact: true }).filter({ visible: true }),
 	).toBeVisible();
 	return order;
 }
 
 async function openQueue(page: Page) {
-	await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+	await playerBar(page).getByRole("button", { name: "Queue" }).click();
 	const dialog = page.getByRole("dialog", { name: "Queue" });
 	await expect(dialog.getByRole("table", { name: "Up next" })).toBeVisible();
 	return dialog;
@@ -65,7 +65,7 @@ test.describe("the Queue window", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t[0])).toBe(order[4]);
 		await expect(dialog.getByText("Playing from")).toContainText("Playlist 1");
 		await expect(
-			page.getByRole("region", { name: "Player" }).getByText(order[3], { exact: true }).filter({ visible: true }),
+			playerBar(page).getByText(order[3], { exact: true }).filter({ visible: true }),
 		).toBeVisible();
 		expect(errors).toEqual([]);
 	});
@@ -179,7 +179,7 @@ test.describe("the Queue window", () => {
 		await page.waitForTimeout(2_000);
 		expect(skips(log)).toBe(sent);
 		await expect(
-			page.getByRole("region", { name: "Player" }).getByText(order[0], { exact: true }).filter({ visible: true }),
+			playerBar(page).getByText(order[0], { exact: true }).filter({ visible: true }),
 		).toBeVisible();
 	});
 
@@ -192,7 +192,7 @@ test.describe("the Queue window", () => {
 		const log = await mockSpotify(page, { clocked: true });
 		const order = await playPlaylist(page);
 		expect(order[3]).toBe("Track 40");
-		const player = page.getByRole("region", { name: "Player" });
+		const player = playerBar(page);
 		await expect(player.getByRole("button", { name: "Pause", exact: true }).filter({ visible: true })).toBeVisible();
 		await page.route(
 			(url) => url.hostname === "api.spotify.com" && url.pathname === "/v1/me/player/next",
@@ -220,7 +220,7 @@ test.describe("the Queue window", () => {
 	test("works by keyboard, says what it is, and gives focus back when it closes", async ({ page }) => {
 		const log = await mockSpotify(page);
 		const order = await playPlaylist(page);
-		const button = page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" });
+		const button = playerBar(page).getByRole("button", { name: "Queue" });
 		await button.focus();
 		await page.keyboard.press("Enter");
 		const dialog = page.getByRole("dialog", { name: "Queue" });
@@ -257,7 +257,7 @@ test.describe("the Queue window", () => {
 		expect(log.requests.filter((r) => r.method !== "GET" && /shuffle|next/.test(r.path))).toEqual([]);
 		// The player bar's, behind it, still say theirs.
 		await page.keyboard.press("Escape");
-		const bar = page.getByRole("region", { name: "Player" });
+		const bar = playerBar(page);
 		await expect(bar.getByRole("button", { name: "Next", exact: true })).toHaveAttribute(
 			"aria-keyshortcuts",
 			"Shift+ArrowRight",
@@ -274,7 +274,7 @@ test.describe("the Queue window", () => {
 			.getByRole("button", { name: `Play ${before[15]}` })
 			.focus();
 		// Right after Next, the jump first waits to hear what plays.
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Next", includeHidden: true }).dispatchEvent("click");
+		await playerBar(page).getByRole("button", { name: "Next", includeHidden: true }).dispatchEvent("click");
 		await page.keyboard.press("Enter");
 		await expect(dialog.getByRole("table", { name: "Now playing" })).toContainText(before[15]);
 		// Its row is gone (four songs follow it): the next song's takes focus, not the page.
@@ -337,7 +337,7 @@ test.describe("the Queue window", () => {
 		let loads = 0;
 		page.on("load", () => loads++);
 		// To the page already open, by keyboard: focus goes back to the Queue button.
-		const button = page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" });
+		const button = playerBar(page).getByRole("button", { name: "Queue" });
 		await button.focus();
 		await page.keyboard.press("Enter");
 		const dialog = page.getByRole("dialog", { name: "Queue" });
@@ -370,7 +370,7 @@ test.describe("the Queue window", () => {
 			},
 		);
 		await page.goto("/");
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+		await playerBar(page).getByRole("button", { name: "Queue" }).click();
 		const dialog = page.getByRole("dialog", { name: "Queue" });
 		await expect(dialog.getByRole("status").filter({ hasText: "Checking your player" })).toBeVisible();
 		await expect(dialog).not.toContainText("Nothing is playing");
@@ -381,7 +381,7 @@ test.describe("the Queue window", () => {
 	test("with nothing playing, it says so", async ({ page }) => {
 		await mockSpotify(page, { empty: true });
 		await page.goto("/");
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+		await playerBar(page).getByRole("button", { name: "Queue" }).click();
 		await expect(page.getByRole("dialog", { name: "Queue" })).toContainText("Nothing is playing");
 	});
 
@@ -403,7 +403,7 @@ test.describe("the Queue window", () => {
 			},
 		);
 		await playPlaylist(page);
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+		await playerBar(page).getByRole("button", { name: "Queue" }).click();
 		const dialog = page.getByRole("dialog", { name: "Queue" });
 		// The playlist shows a moment after its song, and Up next asks again for it.
 		await expect(dialog.getByText("Playing from")).toContainText("Playlist 1");
@@ -452,7 +452,7 @@ test.describe("the Queue window with its neighbours", () => {
 		const row = dialog.getByRole("table", { name: "Up next" }).getByRole("row").nth(1);
 		await row.getByRole("button", { name: /^More options for/ }).click();
 		await page.getByRole("menuitem", { name: "Add to queue" }).click();
-		const toast = page.locator("[data-toast]").filter({ hasText: "to the queue" });
+		const toast = toastSaying(page, "to the queue");
 		await expect(toast).toBeVisible();
 		const [t, close] = [
 			(await toast.boundingBox())!,
@@ -483,7 +483,7 @@ test.describe("the Queue window with its neighbours", () => {
 					: route.fallback(),
 		);
 		await page.goto("/");
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue" }).click();
+		await playerBar(page).getByRole("button", { name: "Queue" }).click();
 		const dialog = page.getByRole("dialog", { name: "Queue" });
 		await expect(dialog.getByRole("alert")).toContainText("Spotify had a problem");
 		await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -517,7 +517,7 @@ test.describe("Up next on Now playing", () => {
 		// The plays Spotify shares are saved as the app runs: from then on, names in lists are buttons.
 		await expect(page.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("button", { name: order[2], exact: true })).toBeVisible();
 		// Within the app, so the history stays loaded.
-		await page.getByRole("region", { name: "Player" }).getByRole("link").filter({ visible: true }).first().click();
+		await playerBar(page).getByRole("link").filter({ visible: true }).first().click();
 		const upNext = page.getByRole("region", { name: "Up next" }).getByRole("table", { name: "Up next" });
 		await upNext.getByText(order[2], { exact: true }).click();
 		await expect(page.getByRole("heading", { level: 1, name: order[2] })).toBeVisible();
@@ -566,7 +566,7 @@ test.describe("the demo's Queue window", () => {
 		await other.goto("/");
 		await other.evaluate(() => localStorage.removeItem("ss.demo"));
 		await page.getByRole("button", { name: "Try the demo" }).click();
-		await expect(page.getByRole("region", { name: "Player" })).toBeVisible();
+		await expect(playerBar(page)).toBeVisible();
 		await expect(page.getByRole("dialog", { name: "Queue" })).toBeHidden();
 	});
 
@@ -644,7 +644,7 @@ test.describe("the demo's Queue window", () => {
 test.describe("the queue beside the page", () => {
 	const panel = (page: Page) => page.getByRole("complementary", { name: "Queue", exact: true });
 	const button = (page: Page) =>
-		page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Queue", exact: true });
+		playerBar(page).getByRole("button", { name: "Queue", exact: true });
 	/** What another device does to the same player, which Statsify only hears of by asking. */
 	const elsewhere = (page: Page, path: string) =>
 		page.evaluate(
@@ -675,7 +675,7 @@ test.describe("the queue beside the page", () => {
 
 		// A link in it opens the page beside it.
 		await panel(page).getByRole("link", { name: "Playlist 1" }).click();
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+		await openPage(page, "Library");
 		await expect(page.getByRole("heading", { level: 1 })).toContainText("Library");
 		await expect(panel(page)).toBeVisible();
 		await page.reload();
@@ -745,7 +745,7 @@ test.describe("the queue beside the page", () => {
 		const more = panel(page).getByRole("table", { name: "Up next" }).getByRole("button", { name: /^More options/ });
 		await more.nth(1).click();
 		await page.getByRole("menuitem", { name: "Add to queue" }).click();
-		const toast = page.locator("[data-toast]").filter({ hasText: "to the queue" });
+		const toast = toastSaying(page, "to the queue");
 		await expect(toast).toBeVisible();
 		await more.nth(2).click();
 		await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
@@ -776,12 +776,12 @@ test.describe("the queue beside the page", () => {
 		await page.goto("/");
 		await button(page).click();
 		const next = (await titles(page, "Up next"))[0] ?? "";
-		await expect(page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+		await expect(playerBar(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
 		await playRow(page, "Up next", 0);
 		await expect.poll(() => log.playBodies.length).toBe(1);
 		expect(listPlays(log)).toBe(0);
 		await expect(panel(page).getByRole("table", { name: "Now playing" })).toContainText(next);
-		await expect(page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+		await expect(playerBar(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 	});
 
 	test("a song added shows once Spotify's queue has it, and the list doesn't blink as songs change", async ({ page }) => {
@@ -800,7 +800,7 @@ test.describe("the queue beside the page", () => {
 				await route.fallback();
 			},
 		);
-		await page.getByRole("region", { name: "Player" }).getByRole("button", { name: "Next", exact: true }).click();
+		await playerBar(page).getByRole("button", { name: "Next", exact: true }).click();
 		await expect(panel(page).getByRole("table", { name: "Now playing" })).toContainText(order[5]);
 		expect(await titles(page, "Up next").then((t) => t.slice(0, 2))).toEqual(order.slice(1, 3));
 	});
@@ -835,7 +835,7 @@ test.describe("the queue beside the page", () => {
 
 	test("a whole album goes in from its menu, in order", async ({ page }) => {
 		await enterDemo(page, "/");
-		await page.getByRole("region", { name: "Player" }).locator('a[href^="/album/"]').filter({ visible: true }).first().click();
+		await playerBar(page).locator('a[href^="/album/"]').filter({ visible: true }).first().click();
 		const songs = page.getByRole("main").getByRole("table", { name: /^Tracks on / });
 		await expect(songs.getByRole("row").first()).toBeVisible();
 		const album = await songs.getByRole("row").evaluateAll((rows) => rows.map((r) => r.querySelector("p")?.textContent?.trim() ?? ""));
@@ -850,7 +850,7 @@ test.describe("the queue beside the page", () => {
 		await seedDemo(page, { queueOpen: true });
 		await page.goto("/import");
 		await expect(panel(page).getByRole("table", { name: "Up next" })).toBeVisible();
-		const player = page.getByRole("region", { name: "Player" });
+		const player = playerBar(page);
 		const before = (await player.boundingBox())!.y;
 		await page.getByRole("button", { name: "Don't have it yet? How to get it" }).click();
 		await expect(page.getByRole("heading", { name: "How to get your data" })).toBeInViewport();
@@ -884,7 +884,7 @@ test.describe("the queue beside the page", () => {
 test("[all sizes] Now playing leads to the queue", async ({ page }, info) => {
 	await enterDemo(page, "/now-playing");
 	const phone = info.project.name === "phone";
-	const from = phone ? page.getByRole("main") : page.getByRole("region", { name: "Player" });
+	const from = phone ? page.getByRole("main") : playerBar(page);
 	await from.getByRole("button", { name: "Queue", exact: true }).click();
 	const queue = info.project.name === "desktop" ? page.getByRole("complementary", { name: "Queue", exact: true }) : page.getByRole("dialog", { name: "Queue" });
 	await expect(queue.getByRole("table", { name: "Up next" })).toBeVisible();

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { noSeriousA11y, seedDemo, settled, trackErrors } from "./helpers";
+import { noSeriousA11y, openPage, playerBar, seedDemo, settled, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
-/** Getting around: what a page shows is in its address, and names, dates and figures lead to their own page or stats. */
+/** Getting around: addresses, Back and Forward, the search, and what names, dates and figures lead to. */
 
 test("a page's address keeps the period and the list it shows, and Back returns to them", async ({ page }) => {
 	const errors = trackErrors(page);
@@ -22,9 +22,8 @@ test("a page's address keeps the period and the list it shows, and Back returns 
 	await expect(page).toHaveURL(/\/insights\?period=90d&tab=taste$/);
 	await page.reload();
 	await expect(page.getByRole("radio", { name: "Taste profile" })).toBeChecked();
-	// Its own link starts it afresh.
-	const nav = page.getByRole("navigation", { name: "Main" });
-	await nav.getByRole("link", { name: "Insights" }).click();
+	// The sidebar's link starts the page afresh.
+	await openPage(page, "Insights");
 	await expect(period.getByRole("radio", { name: "All time" })).toBeChecked();
 
 	await page.goto("/recent");
@@ -44,7 +43,6 @@ test("Top charts opens on the period it was linked with, and keeps it from chart
 	await page.getByRole("navigation", { name: "Chart type" }).getByRole("link", { name: "Albums" }).click();
 	await expect(page).toHaveURL(/\/top\/albums\?range=long_term$/);
 	await expect(checked).toHaveAccessibleName("Last year");
-	// "See all" shows the list the widget starts.
 	await page.goto("/");
 	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/top/tracks?range=short_term");
 });
@@ -55,7 +53,7 @@ test("records, streaks and years on Insights lead to the days, the song and the 
 	const records = page.getByRole("region", { name: "Records" });
 	const day = records.getByRole("link", { name: /: what you played that day$/ }).first();
 	const minutes = (await day.innerText()).trim();
-	// Pressed anywhere: the whole card leads there, not only its words.
+	// Not on the link's own words: the whole card leads there.
 	await records.getByText("Biggest day").click({ force: true });
 	await expect(page).toHaveURL(/\/streams\?range=custom&from=(\d{4}-\d\d-\d\d)&to=\1$/);
 	await expect(page.getByRole("region", { name: "Totals" })).toContainText(`Time listened${minutes}`);
@@ -86,7 +84,7 @@ test("the details of an artist or a song play it, queue it, and lead to the days
 	const sheet = page.getByRole("dialog");
 	const artist = await sheet.getByRole("heading", { level: 2 }).innerText();
 	await sheet.getByRole("button", { name: "Play", exact: true }).click();
-	await expect(page.getByLabel("Player", { exact: true })).toContainText(artist);
+	await expect(playerBar(page)).toContainText(artist);
 
 	await sheet.getByRole("list", { name: "Top songs" }).getByRole("button").first().click();
 	const song = await sheet.getByRole("heading", { level: 2 }).innerText();
@@ -99,7 +97,7 @@ test("the details of an artist or a song play it, queue it, and lead to the days
 	const heading = page.getByRole("heading", { level: 1, name: "Streams" });
 	await expect(heading).toBeFocused();
 
-	// From one day to another, the page is the same one: focus starts at its top again all the same.
+	// From one day to another, the page stays the same.
 	await page.getByRole("region", { name: "Every play" }).getByRole("listitem").getByRole("button", { name: song }).first().click();
 	const day = page.url();
 	await sheet.getByRole("region", { name: "All-time stats" }).getByRole("link").last().click();
@@ -129,7 +127,7 @@ test("a genre leads to the top artists who play it, and a taste profile's songs 
 	const song = (await play.getAttribute("aria-label"))!.replace(/^Play /, "");
 	await row.hover();
 	await play.click();
-	await expect(page.getByLabel("Player", { exact: true }).getByRole("link", { name: song, exact: true })).toBeVisible();
+	await expect(playerBar(page).getByRole("link", { name: song, exact: true })).toBeVisible();
 	await expect(row.getByRole("link").first()).toHaveAttribute("href", /^\/artist\//);
 });
 
@@ -194,14 +192,14 @@ test("the search finds Statsify's pages, a setting and a folder, and leads to ea
 
 test("a link followed while a search is still settling isn't undone by it", async ({ page }) => {
 	await seedDemo(page);
-	// The page's code still on its way when the search settles.
+	// The page's code is still on its way when the search settles.
 	await page.route("**/assets/Library-*.js", async (route) => {
-		await new Promise((resolve) => setTimeout(resolve, 1_000));
+		await page.waitForTimeout(1_000);
 		await route.continue();
 	});
 	await page.goto("/search");
 	await page.getByRole("searchbox", { name: "Search", exact: true }).fill("night");
-	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+	await openPage(page, "Library");
 	await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 	await expect(page).toHaveURL(/\/library$/);
 });
@@ -212,7 +210,7 @@ test("Back and Forward go from search to search", async ({ page }) => {
 	const field = page.getByRole("searchbox", { name: "Search", exact: true });
 	await field.fill("night");
 	await expect(page).toHaveTitle(/^Search: night/);
-	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" }).click();
+	await openPage(page, "Search");
 	await expect(field).toHaveValue("");
 	await field.fill("paper");
 	await expect(page).toHaveTitle(/^Search: paper/);
@@ -279,7 +277,7 @@ test("on a phone, View options sits beside the page's choices", async ({ page })
 		await page.goto(address);
 		const button = page.getByRole("button", { name: "View options" });
 		await expect(button).toBeInViewport({ ratio: 1 });
-		// Both at once: the page may still be rising into place.
+		// Measured at the same moment: the page may still be rising into place.
 		const apart = await page.getByRole("radiogroup", { name: choices }).evaluate(
 			(group, other) => {
 				const [a, b] = [group.getBoundingClientRect(), other!.getBoundingClientRect()];
@@ -289,4 +287,40 @@ test("on a phone, View options sits beside the page's choices", async ({ page })
 		);
 		expect(apart, address).toBeLessThan(2);
 	}
+});
+
+test("going back to a long playlist finds it where it was left, still searched", async ({ page }) => {
+	await mockSpotify(page, { playlistSizes: [400] });
+	await page.goto("/playlist/playlist0");
+	const main = page.getByRole("main");
+	const songs = main.getByRole("status").filter({ hasText: "track" });
+	await expect(songs).toHaveText("400 tracks");
+	await main.getByRole("searchbox", { name: "Search this playlist" }).fill("artist 1");
+	await expect(songs).toHaveText(/^\d+ of 400 tracks match/);
+	const matching = await songs.innerText();
+	await page.mouse.move(700, 500);
+	await page.mouse.wheel(0, 3000);
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(3000);
+	const row = main.getByRole("row").nth(12);
+	const song = (await row.getByText(/^Track \d+$/).innerText()).trim();
+	await expect(row).toBeInViewport();
+
+	await row.getByRole("link", { name: /^Artist/ }).click();
+	await expect(page.getByRole("heading", { level: 1, name: /^Artist \d+$/ })).toBeVisible();
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(0);
+	await page.goBack();
+	await expect(songs).toHaveText(matching);
+	await expect(main.getByText(song, { exact: true })).toBeInViewport();
+	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(3000);
+});
+
+test("Top charts keeps its time range on the way back from an artist", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/top/artists");
+	const year = page.getByRole("radiogroup", { name: "Time range" }).getByRole("radio", { name: "Last year" });
+	await year.click();
+	await page.getByRole("main").locator("[data-card-link]").nth(3).click();
+	await expect(page.getByText("Artist", { exact: true }).first()).toBeVisible();
+	await page.goBack();
+	await expect(year).toHaveAttribute("aria-checked", "true");
 });

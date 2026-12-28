@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { box, playerBar, seedDemo, trackErrors } from "./helpers";
+import { box, fullScreenPlayer, openPage, playerBar, seedDemo, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Focus, keys and clicks at awkward moments: held, doubled, or pressed as something opens or closes. */
@@ -30,7 +30,7 @@ test("Back closes a dialog over the page, rather than changing the page unseen b
 	const player = playerBar(page);
 	const dialogs = page.getByRole("dialog");
 	const overStreams = async (open: () => Promise<void>) => {
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Streams", exact: true }).click();
+		await openPage(page, "Streams");
 		await expect(heading("Streams")).toBeFocused();
 		await open();
 		await expect(dialogs).toBeVisible();
@@ -74,8 +74,7 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 
 test("the keys that scroll work before anything has focus, in the app and on the pages outside it", async ({ page }) => {
 	const scrolled = () => page.evaluate(() => Math.max(...[...document.querySelectorAll("main, :has(> main)")].map((el) => el.scrollTop)));
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	await page.keyboard.press("PageDown");
 	await expect.poll(scrolled).toBeGreaterThan(200);
 	await page.getByRole("button", { name: "Connect Spotify" }).click();
@@ -160,10 +159,9 @@ test("closing a toast over the full-screen player leaves the keyboard in the pla
 test("pressing F quickly never leaves the window full screen with the player closed", async ({ page }) => {
 	const errors = trackErrors(page);
 	await seedDemo(page);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	const windowFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
-	const player = page.getByRole("dialog", { name: /^Full-screen/ });
+	const player = fullScreenPlayer(page);
 	// Open and close before the window has finished going full screen.
 	await page.locator("body").press("f");
 	await page.keyboard.press("f");
@@ -187,8 +185,7 @@ test("pressing F quickly never leaves the window full screen with the player clo
 test("holding a shortcut key acts once, not on every repeat", async ({ page }) => {
 	const errors = trackErrors(page);
 	await seedDemo(page);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	const bar = playerBar(page);
 	const shuffle = bar.getByRole("button", { name: "Shuffle" });
 	await expect(shuffle).toHaveAttribute("aria-pressed", "false");
@@ -208,7 +205,7 @@ test("holding a shortcut key acts once, not on every repeat", async ({ page }) =
 
 	for (let i = 0; i < 4; i++) await page.keyboard.down("f");
 	await page.keyboard.up("f");
-	const player = page.getByRole("dialog", { name: /^Full-screen/ });
+	const player = fullScreenPlayer(page);
 	await expect(player).toBeVisible();
 	await page.waitForTimeout(500);
 	await expect(player).toBeVisible();
@@ -262,8 +259,7 @@ test("search opened while the next page is still downloading keeps the focus", a
 		await page.waitForTimeout(1_500);
 		await route.fallback();
 	});
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page);
 	await page.locator("body").press("g");
 	await page.locator("body").press("t");
 	await page.locator("body").press("/");
@@ -286,7 +282,7 @@ test("clearing the search leaves the cursor in it, so the next one is typed ther
 	await expect(page).toHaveURL(/\/search\?q=lost\+signals$/);
 
 	// The Search link over results starts a new search too.
-	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search", exact: true }).click();
+	await openPage(page, "Search");
 	await expect(field).toHaveValue("");
 	await expect(field).toBeFocused();
 	await expect(page).toHaveURL(/\/search$/);

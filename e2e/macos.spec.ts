@@ -1,14 +1,25 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop } from "./fake-desktop";
-import { noSeriousA11y, seedDemo, trackErrors } from "./helpers";
+import { fakeDesktop, type FakeDesktop } from "./fake-desktop";
+import {
+	box,
+	customiseBar,
+	noSeriousA11y,
+	openFullScreenPlayer,
+	paintCanvas,
+	playerBar,
+	seedDemo,
+	seedStorage,
+	sidewaysScroll,
+	startCustomising,
+	trackErrors,
+	visit,
+	widgetNames,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
- * The macOS desktop app, through the fake desktop playing a Mac (`os: "macos"`): the window keeps
- * the system's frame (src-tauri/tauri.macos.conf.json), so the title bar has no buttons of its own
- * and leaves its top-left corner to the traffic lights; full screen is the system's (the green
- * button, ⌃⌘F from the app menu); the red button follows "Keep running in the menu bar". How the
- * real frame looks (corners, shadow, where the lights sit) needs a Mac.
+ * The macOS app, whose window keeps the system's frame (src-tauri/tauri.macos.conf.json). How that frame
+ * looks needs a Mac.
  */
 
 /** Where macOS draws the traffic lights, with room around them: 12 px in, three 14 px buttons 6 px apart. */
@@ -17,12 +28,11 @@ const LIGHTS = { width: 80, height: 36 };
 async function openMac(page: Page, settings: Record<string, unknown> = {}, path = "/") {
 	const desktop = await fakeDesktop(page, { os: "macos" });
 	await seedDemo(page, settings);
-	await page.goto(path);
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await visit(page, path);
 	return desktop;
 }
 
-/** The window's own title bar (the only drag region that takes its whole subtree). */
+/** The title bar: the only drag region that takes its whole subtree. */
 const macBar = (page: Page) => page.locator('[data-tauri-drag-region="deep"]');
 
 /** Whatever could take a click or focus under the traffic lights, from the top of the stack down. */
@@ -41,14 +51,12 @@ const controlsUnderLights = (page: Page) =>
 		return [...found];
 	}, LIGHTS);
 
-type Desktop = Awaited<ReturnType<typeof fakeDesktop>>;
-
 /** Window commands the page sent, in order. */
-const windowCalls = async (desktop: Desktop, names: string[]) =>
+const windowCalls = async (desktop: FakeDesktop, names: string[]) =>
 	(await desktop.calls()).map((c) => c.cmd).filter((cmd) => names.some((n) => cmd === `plugin:window|${n}`));
 
 /** macOS takes the window in or out of full screen itself (the green button, ⌃⌘F), then reports its new size. */
-async function nativeFullscreen(desktop: Desktop, on: boolean) {
+async function nativeFullscreen(desktop: FakeDesktop, on: boolean) {
 	await desktop.setWindow({ fullscreen: on });
 	await desktop.emit("tauri://resize", { width: 1366, height: 768 });
 }
@@ -56,13 +64,8 @@ async function nativeFullscreen(desktop: Desktop, on: boolean) {
 /** Signed out, with these settings: the landing page. */
 async function openSignedOut(page: Page, settings: Record<string, unknown>) {
 	const desktop = await fakeDesktop(page, { os: "macos" });
-	await page.addInitScript((s) => {
-		if (sessionStorage.getItem("seeded")) return;
-		sessionStorage.setItem("seeded", "1");
-		localStorage.setItem("ss.settings", JSON.stringify({ state: { motion: "reduced", ...s }, version: 2 }));
-	}, settings);
-	await page.goto("/");
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	await seedStorage(page, { "ss.settings": { state: { motion: "reduced", ...settings }, version: 2 } });
+	await visit(page);
 	return desktop;
 }
 
@@ -78,18 +81,14 @@ test.describe("macOS window", () => {
 			await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
 		}
 		expect(await controlsUnderLights(page)).toEqual([]);
-		// The bar, 36 px like the other systems' (the full-screen player starts below it), with the
-		// title in its middle like a native one.
-		const box = (await bar.boundingBox())!;
-		expect(box).toMatchObject({ x: 0, y: 0, height: 36 });
-		const title = (await bar.getByText("Statsify", { exact: true }).boundingBox())!;
-		expect(Math.abs(title.x + title.width / 2 - box.width / 2)).toBeLessThanOrEqual(2);
-		// Window materials are Windows': none are asked for, see-through or not (Windows asks at once).
+		const edges = await box(bar);
+		expect(edges).toMatchObject({ x: 0, y: 0, height: 36 });
+		const title = await box(bar.getByText("Statsify", { exact: true }));
+		expect(Math.abs(title.x + title.width / 2 - edges.width / 2)).toBeLessThanOrEqual(2);
+		// Window materials are for Windows, which asks at once.
 		await page.waitForTimeout(300);
 		expect(await desktop.materials()).toEqual([]);
-		// See-through, the browser paints its own canvas colour behind the page, where axe would
-		// assume white: give the page that colour (as a11y.spec.ts does).
-		await page.addStyleTag({ content: "html { background-color: Canvas !important; }" });
+		await paintCanvas(page);
 		await noSeriousA11y(page, "macOS title bar");
 		expect(await desktop.unknown()).toEqual([]);
 		expect(errors).toEqual([]);
@@ -102,25 +101,23 @@ test.describe("macOS window", () => {
 		await expect(bar).toBeVisible();
 		expect((await bar.boundingBox())?.height).toBe(36);
 		const title = bar.getByText("Statsify", { exact: true });
-		expect((await title.boundingBox())!.x).toBeGreaterThanOrEqual(LIGHTS.width);
-		// The whole word, not cut short.
+		expect((await box(title)).x).toBeGreaterThanOrEqual(LIGHTS.width);
 		expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		expect(await controlsUnderLights(page)).toEqual([]);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(380);
+		expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 	});
 
 	test("the lights' bar keeps its size on screen at any interface size, and ⌘ changes the size", async ({ page }) => {
 		const desktop = await openMac(page);
 		const bar = macBar(page);
 		await expect(bar).toBeVisible();
-		// ⌘− five times: 75 %. The WebView then draws a CSS pixel at 0.75 pt (the fake draws it at 1),
-		// so the bar is 48 px and its sides 107 px: 36 pt and 80 pt on screen, around lights that
-		// don't zoom.
+		// Five times down is 75 %, where the WebView draws a CSS pixel at 0.75 pt. The lights don't zoom, so the
+		// bar grows to stay 36 pt high with 80 pt clear.
 		await page.locator("body").click({ position: { x: 600, y: 300 } });
 		for (let i = 0; i < 5; i++) await page.keyboard.press("Meta+Minus");
 		await expect.poll(async () => (await bar.boundingBox())?.height).toBeCloseTo(36 / 0.75, 1);
 		const title = bar.getByText("Statsify", { exact: true });
-		expect((await title.boundingBox())!.x).toBeGreaterThanOrEqual(LIGHTS.width / 0.75 - 1);
+		expect((await box(title)).x).toBeGreaterThanOrEqual(LIGHTS.width / 0.75 - 1);
 		expect(await bar.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeCloseTo(80 / 0.75, 1);
 		const zooms = async () =>
 			(await desktop.calls())
@@ -128,7 +125,6 @@ test.describe("macOS window", () => {
 				.map((c) => (c.args as { value: number }).value);
 		await expect.poll(async () => (await zooms()).at(-1)).toBeCloseTo(0.75);
 
-		// The full-screen player starts right below it.
 		await page.locator("body").press("f");
 		await expect
 			.poll(() => desktop.calls().then((c) => c.some((x) => x.cmd === "plugin:window|set_fullscreen")))
@@ -143,7 +139,6 @@ test.describe("macOS window", () => {
 			.toBeCloseTo(36 / 0.75, 1);
 		await page.keyboard.press("Escape");
 
-		// ⌘0: back to 100 %.
 		await page.keyboard.press("Meta+0");
 		await expect.poll(async () => (await bar.boundingBox())?.height).toBe(36);
 		expect((await zooms()).at(-1)).toBe(1);
@@ -156,7 +151,7 @@ test.describe("macOS window", () => {
 		const fullScreen = page.getByRole("button", { name: "Full screen", exact: true });
 		await expect(fullScreen).toHaveAttribute("aria-keyshortcuts", "Control+Meta+F");
 
-		// The page lets ⌃⌘F through untouched, so the app menu's Toggle Full Screen gets it.
+		// The page leaves ⌃⌘F to the app menu.
 		await page.evaluate(() => {
 			const w = window as unknown as { fullscreenKey?: boolean };
 			window.addEventListener("keydown", (e) => {
@@ -167,19 +162,16 @@ test.describe("macOS window", () => {
 		expect(await page.evaluate(() => (window as unknown as { fullscreenKey?: boolean }).fullscreenKey)).toBe(false);
 		expect(await windowCalls(desktop, ["set_fullscreen"])).toEqual([]);
 
-		// macOS fills the screen (here, the fake) and the window reports its new size.
 		await nativeFullscreen(desktop, true);
 		await expect(macBar(page)).toHaveCount(0);
 		await expect(fullScreen).toHaveAttribute("aria-pressed", "true");
-		// Esc is for what's on screen, as in other Mac apps: the window stays full screen, while the
-		// full-screen player still closes with it.
+		// Esc closes the full-screen player but leaves the window full screen.
 		await page.locator("body").press("Escape");
 		await page.waitForTimeout(300);
 		expect(await windowCalls(desktop, ["set_fullscreen"])).toEqual([]);
 		await expect(macBar(page)).toHaveCount(0);
-		await page.locator("body").press("f");
+		await openFullScreenPlayer(page);
 		const player = page.getByRole("dialog", { name: "Full-screen player" });
-		await expect(player).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(player).toHaveCount(0);
 		expect(await windowCalls(desktop, ["set_fullscreen"])).toEqual([]);
@@ -188,7 +180,6 @@ test.describe("macOS window", () => {
 		await expect(macBar(page)).toBeVisible();
 		await expect(fullScreen).toHaveAttribute("aria-pressed", "false");
 
-		// The shortcuts list says the same.
 		await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
 		const row = page
 			.getByRole("dialog", { name: "Keyboard shortcuts" })
@@ -218,7 +209,7 @@ test.describe("macOS window", () => {
 		await page.keyboard.press("Escape");
 		await expect(dialog).toBeHidden();
 
-		// The right-click menu: ⌘ in place of Ctrl, and no keys the Mac's WebView doesn't have.
+		// The Mac's WebView has no keys for Back and Forward.
 		await page.mouse.click(700, 400, { button: "right" });
 		const menu = page.getByRole("menu");
 		await expect(menu.getByRole("menuitem", { name: /Developer log/ })).toContainText("⇧⌘L");
@@ -242,7 +233,6 @@ test.describe("macOS window", () => {
 		await expect(macBar(page)).toHaveCount(0);
 		await expect(html).toHaveAttribute("data-transparent", "false");
 
-		// On to set-up while full screen, and out of full screen there.
 		await page.getByRole("button", { name: "Connect Spotify" }).click();
 		await expect(page).toHaveURL(/\/setup$/);
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -255,15 +245,14 @@ test.describe("macOS window", () => {
 	test("the red button hides the window while the app keeps running in the menu bar, and closes it otherwise", async ({
 		page,
 	}) => {
-		// Signed out too: the landing page answers it.
+		// Signed out, the landing page answers it.
 		const desktop = await openSignedOut(page, { closeToTray: true });
 		const closes = () => windowCalls(desktop, ["set_fullscreen", "hide", "destroy", "close"]);
 		await expect.poll(() => desktop.emit("tauri://close-requested", null)).toBeGreaterThan(0);
 		await expect.poll(closes).toEqual(["plugin:window|hide"]);
 
-		// Full screen: one press leaves it and hides the window once it is out (the resize at the end
-		// of the way out, then a quiet moment), not while macOS is still animating; pressing again
-		// meanwhile changes nothing.
+		// From full screen the window hides only once it is out (the resize at the end, then a quiet moment),
+		// and another press meanwhile changes nothing.
 		await nativeFullscreen(desktop, true);
 		await expect(macBar(page)).toHaveCount(0);
 		await desktop.emit("tauri://close-requested", null);
@@ -275,7 +264,6 @@ test.describe("macOS window", () => {
 		await expect.poll(closes).toEqual(["plugin:window|hide", "plugin:window|set_fullscreen", "plugin:window|hide"]);
 		await expect(macBar(page)).toBeVisible();
 
-		// Settings calls it the menu bar here; with it off, the window closes (and the app quits).
 		await page.getByRole("button", { name: "Try the demo" }).click();
 		await page.goto("/settings");
 		const keep = page.getByRole("switch", { name: "Keep running in the menu bar" });
@@ -284,7 +272,7 @@ test.describe("macOS window", () => {
 		await expect(page.getByRole("switch", { name: "Keep running in the tray" })).toHaveCount(0);
 		await keep.click();
 		await expect(keep).not.toBeChecked();
-		// (The page was loaded afresh, and its record of commands with it.)
+		// The record of commands started afresh with the page.
 		await expect.poll(() => desktop.emit("tauri://close-requested", null)).toBeGreaterThan(0);
 		await expect.poll(() => windowCalls(desktop, ["hide", "destroy", "close"])).toEqual(["plugin:window|destroy"]);
 		expect(await desktop.unknown()).toEqual([]);
@@ -297,28 +285,20 @@ test.describe("customise mode on a Mac", () => {
 	}) => {
 		const errors = trackErrors(page);
 		const desktop = await openMac(page, { transparency: true, transparencyLevel: 60 });
-		await page.getByRole("button", { name: "Customise", exact: true }).first().click();
-		const bar = page.getByRole("region", { name: "Customising Overview" });
-		await expect(bar).toBeVisible();
-		const below = async () => (await bar.boundingBox())!.y;
+		await startCustomising(page);
+		const bar = customiseBar(page);
+		const below = async () => (await box(bar)).y;
 		expect(await below()).toBeGreaterThanOrEqual(36);
 		expect(await controlsUnderLights(page)).toEqual([]);
-		// Scrolled, the bar sticks to the top of the page, still below the window's own.
 		await page.getByRole("main").evaluate((main) => main.scrollTo({ top: 600 }));
 		await expect.poll(below).toBeGreaterThanOrEqual(36);
 		expect(await controlsUnderLights(page)).toEqual([]);
 
-		// Option is the Mac's Alt: Option + ↑ moves a widget, and its keys are written as a Mac's are.
-		const frames = () =>
-			page
-				.getByRole("list", { name: "Overview widgets" })
-				.locator(":scope > li [data-drag-handle] > span")
-				.allTextContents();
 		const options = page.getByRole("button", { name: "Options for Top artists" });
 		await options.focus();
 		await page.keyboard.press("Alt+ArrowUp");
 		await expect
-			.poll(frames)
+			.poll(() => widgetNames(page))
 			.toEqual(["Now playing", "Key stats", "Top tracks", "Top artists", "Recently played", "Listening clock"]);
 		await expect(options).toBeFocused();
 		await options.hover();
@@ -327,7 +307,6 @@ test.describe("customise mode on a Mac", () => {
 		await expect(bar).not.toContainText("Alt");
 		await expect(page.getByRole("main")).not.toContainText("Alt with");
 		await expect(page.getByRole("main")).toContainText("Option");
-		// Esc is Done, and leaves the window as it was: on a Mac it never leaves full screen.
 		await page.keyboard.press("Escape");
 		await expect(bar).toHaveCount(0);
 		expect(await windowCalls(desktop, ["set_fullscreen"])).toEqual([]);
@@ -338,9 +317,13 @@ test.describe("customise mode on a Mac", () => {
 
 test("starting Spotify hidden talks about a Mac: no tray, no PC", async ({ page }) => {
 	await mockSpotify(page, { devices: [] });
-	const desktop = await fakeDesktop(page, { os: "macos", launch: "not_installed", faults: { spotify_launch_hidden: { delayMs: 1_500, times: 1 } } });
+	const desktop = await fakeDesktop(page, {
+		os: "macos",
+		launch: "not_installed",
+		faults: { spotify_launch_hidden: { delayMs: 1_500, times: 1 } },
+	});
 	await page.goto("/");
-	const player = page.getByRole("region", { name: "Player" });
+	const player = playerBar(page);
 	await player.getByRole("button", { name: "Play", exact: true }).click();
 	await expect(player.getByRole("status")).toHaveText("Starting Spotify in the background… Its window stays hidden.");
 	await expect(player.getByRole("alert")).toContainText("Spotify isn't installed on this Mac, so there's nothing to play on.");

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockSpotify, type Scenario } from "./mock-spotify";
 import { allDevices, fakeConnect, PHONE, THIS_PC, type ConnectOptions, type FakeConnect } from "./fake-connect";
 import { fakeDesktop, type FakeDesktop, type LaunchBehaviour } from "./fake-desktop";
-import { noSeriousA11y, trackErrors } from "./helpers";
+import { noSeriousA11y, openPage, playerBar, trackErrors } from "./helpers";
+import { mockSpotify, type Scenario } from "./mock-spotify";
 
 /**
  * "Start Spotify hidden automatically" in the desktop app, end to end: the web build runs with
@@ -40,12 +40,11 @@ async function setup(page: Page, o: SetupOptions = {}): Promise<Ctx> {
 	return { errors, desktop: desktop!, connect };
 }
 
-const player = (page: Page) => page.getByRole("region", { name: "Player" });
-const playButton = (page: Page) => player(page).getByRole("button", { name: "Play", exact: true });
-const pauseButton = (page: Page) => player(page).getByRole("button", { name: "Pause", exact: true });
-const launchingStatus = (page: Page) => player(page).getByRole("status").filter({ hasText: "Starting Spotify in the background" });
-const banner = (page: Page) => player(page).getByRole("alert");
-const devicesButton = (page: Page) => player(page).getByRole("button", { name: /^(Devices|Connect to a device|Playing on .+\. Change device)$/ });
+const playButton = (page: Page) => playerBar(page).getByRole("button", { name: "Play", exact: true });
+const pauseButton = (page: Page) => playerBar(page).getByRole("button", { name: "Pause", exact: true });
+const launchingStatus = (page: Page) => playerBar(page).getByRole("status").filter({ hasText: "Starting Spotify in the background" });
+const banner = (page: Page) => playerBar(page).getByRole("alert");
+const devicesButton = (page: Page) => playerBar(page).getByRole("button", { name: /^(Devices|Connect to a device|Playing on .+\. Change device)$/ });
 const devicesDialog = (page: Page) => page.getByRole("dialog", { name: "Connect to a device" });
 const startButton = (page: Page) => devicesDialog(page).getByRole("button", { name: "Start Spotify in the background" });
 
@@ -86,7 +85,7 @@ test.describe("Play with nothing to play on", () => {
 		const polls = ctx.connect.requests.filter((r) => r.path === "/me/player/devices" && r.at >= launchedAt && r.at <= transferAt).length;
 		expect(polls).toBeGreaterThanOrEqual(3);
 		expect(polls).toBeLessThanOrEqual(6);
-		await expect(player(page).getByText("Track 1", { exact: true }).filter({ visible: true })).toBeVisible();
+		await expect(playerBar(page).getByText("Track 1", { exact: true }).filter({ visible: true })).toBeVisible();
 
 		// Nothing else starts Spotify again afterwards, and pausing works on the new device.
 		await pauseButton(page).click();
@@ -130,7 +129,7 @@ test.describe("Play with nothing to play on", () => {
 		expect(play.params.device_id).toBe(THIS_PC.id);
 		expect((play.body as { offset: { uri: string } }).offset.uri).toBe("spotify:track:track1");
 		expect((play.body as { uris: string[] }).uris).toContain("spotify:track:track1");
-		await expect(player(page).getByText("Track 2", { exact: true }).filter({ visible: true })).toBeVisible();
+		await expect(playerBar(page).getByText("Track 2", { exact: true }).filter({ visible: true })).toBeVisible();
 		await expectClean(ctx);
 	});
 
@@ -196,7 +195,7 @@ test.describe("Play with nothing to play on", () => {
 		await playButton(page).click();
 		await expect(launchingStatus(page)).toBeVisible();
 		await page.getByRole("button", { name: "Sign out" }).first().click();
-		await expect(player(page)).toHaveCount(0);
+		await expect(playerBar(page)).toHaveCount(0);
 		await page.waitForTimeout(4_000);
 		expect(ctx.connect.transfers()).toEqual([]);
 		expect(ctx.connect.plays().filter((p) => p.status !== 404)).toEqual([]);
@@ -450,7 +449,7 @@ test.describe("setting", () => {
 		await expect(toggle).toHaveAttribute("aria-checked", "false");
 		expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ss.settings") ?? "{}").state?.startSpotifyHidden)).toBe(false);
 
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview", exact: true }).click();
+		await openPage(page, "Overview");
 		await playButton(page).click();
 		const alert = banner(page);
 		await expect(alert).toContainText("No active Spotify device.");
@@ -467,7 +466,7 @@ test.describe("setting", () => {
 		await page.goto("/settings");
 		await expect(toggle).toHaveAttribute("aria-checked", "false");
 		await toggle.click();
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview", exact: true }).click();
+		await openPage(page, "Overview");
 		await playButton(page).click();
 		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
 		expect(ctx.desktop.launches.length).toBe(1);

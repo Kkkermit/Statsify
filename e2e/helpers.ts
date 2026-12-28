@@ -8,25 +8,108 @@ export async function enterDemo(page: Page, path = "/"): Promise<void> {
 }
 
 /**
- * Demo mode with full motion and these settings, seeded once per test, so that choices made in the
+ * What localStorage holds as the app first starts. Written once per test, so that changes made in the
  * app survive reloads. Call before page.goto().
  */
-export async function seedDemo(page: Page, settings: Record<string, unknown> = {}): Promise<void> {
-	await page.addInitScript((s) => {
-		if (sessionStorage.getItem("seeded")) return;
-		sessionStorage.setItem("seeded", "1");
-		localStorage.setItem("ss.demo", "true");
-		localStorage.setItem("ss.settings", JSON.stringify({ state: { motion: "full", ...s }, version: 2 }));
-	}, settings);
+export async function seedStorage(page: Page, items: Record<string, unknown>): Promise<void> {
+	await page.addInitScript((values) => {
+		const seeded = `seeded ${Object.keys(values).join()}`;
+		if (sessionStorage.getItem(seeded)) return;
+		sessionStorage.setItem(seeded, "1");
+		for (const [key, value] of Object.entries(values)) localStorage.setItem(key, JSON.stringify(value));
+	}, items);
 }
 
-/** The colours (`ss.colors`) to start with, seeded once per test. Call before page.goto(). */
-export async function seedColours(page: Page, colours: Record<string, unknown>): Promise<void> {
-	await page.addInitScript((c) => {
-		if (sessionStorage.getItem("colours-seeded")) return;
-		sessionStorage.setItem("colours-seeded", "1");
-		localStorage.setItem("ss.colors", JSON.stringify({ state: c, version: 1 }));
-	}, colours);
+/** Demo mode with full motion and these settings. */
+export const seedDemo = (page: Page, settings: Record<string, unknown> = {}): Promise<void> =>
+	seedStorage(page, {
+		"ss.demo": true,
+		"ss.settings": { state: { motion: "full", ...settings }, version: 2 },
+	});
+
+export const seedColours = (page: Page, colours: Record<string, unknown>): Promise<void> =>
+	seedStorage(page, { "ss.colors": { state: colours, version: 1 } });
+
+/** Tints at their strongest, with the album's accent: yours on the canvas itself, or the album's on its glass. */
+export const STRONG_TINTS = [
+	{
+		label: "a pink tint and the album's accent",
+		colours: { tint: "choice", tintColor: "#e64980", tintStrength: 3, accentFrom: "album" },
+		ambient: false,
+	},
+	{
+		label: "the album's tint and accent",
+		colours: { tint: "album", tintStrength: 3, accentFrom: "album" },
+		ambient: true,
+	},
+];
+
+export const seedLayout = (page: Page, layout: Record<string, unknown>): Promise<void> =>
+	seedStorage(page, { "ss.layout": { state: layout, version: 1 } });
+
+export interface Widget {
+	id: string;
+	type: string;
+	width: "full" | "half";
+	options: Record<string, unknown>;
+}
+
+/** A widget as the layout holds it. A default widget's id is its type. */
+export const widget = (type: string, width: Widget["width"] = "full"): Widget => ({
+	id: type,
+	type,
+	width,
+	options: {},
+});
+
+/** Every widget type, paired where they can be half as wide. */
+export const EVERY_WIDGET: Widget[] = [
+	widget("now-playing"),
+	widget("key-stats"),
+	widget("top-tracks", "half"),
+	widget("recent", "half"),
+	widget("top-artists"),
+	widget("listening-clock"),
+	widget("new-releases", "half"),
+	widget("pinned", "half"),
+	widget("this-week", "half"),
+	widget("on-this-day", "half"),
+	widget("never-played", "half"),
+	widget("top-genres", "half"),
+	widget("top-albums", "half"),
+	widget("quick-links"),
+];
+
+/** The last of `EVERY_WIDGET` on the Overview. */
+export const lastWidget = (page: Page): Locator => page.getByRole("region", { name: "Quick links", exact: true });
+
+/** Every page's address (some with a tab or list open), and its heading. */
+export const ROUTES: [path: string, heading: RegExp][] = [
+	["/", /good (morning|afternoon|evening)|up late/i],
+	["/top/tracks", /your top tracks/i],
+	["/top/artists", /your top artists/i],
+	["/top/albums", /your top albums/i],
+	["/top/genres", /your top genres/i],
+	["/streams", /^streams$/i],
+	["/streams?range=custom", /^streams$/i],
+	["/recent", /recently played/i],
+	["/insights", /insights/i],
+	["/insights?tab=export", /insights/i],
+	["/library", /library/i],
+	["/library?tab=liked", /library/i],
+	["/releases", /new releases/i],
+	["/search?q=the", /search/i],
+	["/now-playing", /.+/],
+	["/lyrics", /.+/],
+	["/import", /import your listening history/i],
+	["/settings", /settings/i],
+	["/nope", /page not found/i],
+];
+
+/** Open a page by its address, and wait for it to be drawn. */
+export async function visit(page: Page, path = "/"): Promise<void> {
+	await page.goto(path);
+	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
 /** The Overview's heading, whatever the time of day. */
@@ -39,6 +122,29 @@ export const playerBar = (page: Page): Locator => page.getByRole("region", { nam
 /** Open a page from the sidebar (the tabs on a phone). */
 export const openPage = (page: Page, name: string): Promise<void> =>
 	page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+
+export const toastSaying = (page: Page, text: string | RegExp): Locator =>
+	page.locator("[data-toast]").filter({ hasText: text });
+
+export const playlistCard = (page: Page, name: string): Locator =>
+	page.locator(".card-interactive").filter({ has: page.getByRole("link", { name, exact: true }) });
+
+/** Pick from the menu on a playlist's card. */
+export async function fromCardMenu(page: Page, name: string, item: string): Promise<void> {
+	const card = playlistCard(page, name);
+	await card.hover();
+	await card.getByRole("button", { name: `More for ${name}` }).click();
+	await page.getByRole("menuitem", { name: item }).click();
+}
+
+/** The full-screen player, whichever view it shows. */
+export const fullScreenPlayer = (page: Page): Locator => page.getByRole("dialog", { name: /^Full-screen/ });
+
+/** Press F, and wait for the full-screen player. */
+export async function openFullScreenPlayer(page: Page): Promise<void> {
+	await page.locator("body").press("f");
+	await expect(fullScreenPlayer(page)).toBeVisible();
+}
 
 /** How far the page scrolls sideways (px). It never should. */
 export const sidewaysScroll = (page: Page): Promise<number> =>
@@ -60,12 +166,12 @@ export const jsonFile = (name: string, contents: unknown) => ({
 	buffer: Buffer.from(typeof contents === "string" ? contents : JSON.stringify(contents)),
 });
 
-/** An Extended streaming history file of `n` plays, one an hour from New Year's Day 2024. */
-export const historyFile = (n: number) =>
+/** An Extended streaming history file of `n` plays, one an hour from New Year's Day. */
+export const historyFile = (n: number, year = 2024) =>
 	jsonFile(
-		"Streaming_History_Audio_2024.json",
+		`Streaming_History_Audio_${year}.json`,
 		Array.from({ length: n }, (_, i) => ({
-			ts: new Date(Date.UTC(2024, 0, 1) + i * 3_600_000).toISOString(),
+			ts: new Date(Date.UTC(year, 0, 1) + i * 3_600_000).toISOString(),
 			ms_played: 200_000,
 			master_metadata_track_name: `Song ${i % 7}`,
 			master_metadata_album_artist_name: "Band",
@@ -146,14 +252,43 @@ export async function box(locator: Locator) {
 }
 
 /** Customise mode's bar, on whichever page is being laid out. */
-export const customiseBar = (page: Page) => page.getByRole("region", { name: /^Customising / });
+export const customiseBar = (page: Page): Locator => page.getByRole("region", { name: /^Customising / });
 
-/** Start customise mode on the Overview, which is on screen. */
-export async function customiseOverview(page: Page): Promise<void> {
+/** Start customise mode on the page on screen. */
+export async function startCustomising(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Customise", exact: true }).first().click();
-	await expect(customiseBar(page)).toBeVisible();
-	await expect(page.getByRole("list", { name: "Overview widgets" })).toBeVisible();
+	await expect(customiseBar(page).getByRole("heading")).toBeFocused();
 }
+
+/** The widgets in customise mode, by the names on their headers, in reading order. */
+export const widgetNames = (page: Page): Promise<string[]> =>
+	page
+		.getByRole("list", { name: "Overview widgets" })
+		.locator(":scope > li [data-drag-handle] > span")
+		.allTextContents();
+
+/** Record what live regions tell screen readers: read it with `announced`. Call before page.goto(). */
+export async function recordAnnouncements(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const said: string[] = [];
+		(window as unknown as { said: string[] }).said = said;
+		const last = new WeakMap<Element, string>();
+		new MutationObserver(() => {
+			const regions = document.querySelectorAll(
+				'[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]',
+			);
+			for (const region of regions) {
+				const text = region.textContent?.trim() ?? "";
+				if (text && text !== last.get(region)) said.push(text);
+				last.set(region, text);
+			}
+		}).observe(document, { subtree: true, childList: true, characterData: true });
+	});
+}
+
+/** What `recordAnnouncements` recorded since the page loaded. */
+export const announced = (page: Page): Promise<string[]> =>
+	page.evaluate(() => (window as unknown as { said: string[] }).said);
 
 /** The lists kept on this device, as "account:list". Doesn't create the database. */
 export async function keptLists(page: Page): Promise<string[]> {
@@ -179,13 +314,24 @@ export async function keptLists(page: Page): Promise<string[]> {
 	});
 }
 
-export const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+export const THEMES = ["midnight", "oled", "forest", "light", "contrast"] as const;
 
-/** Fails on serious or critical WCAG 2.2 A/AA violations (axe), Spotify's embedded player aside. */
-export async function noSeriousA11y(page: Page, label: string): Promise<void> {
+/**
+ * Give the page the colour the browser paints behind a see-through one. axe doesn't see that colour
+ * and assumes white.
+ */
+export const paintCanvas = (page: Page) =>
+	page.addStyleTag({ content: "html { background-color: Canvas !important; }" });
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** Fails on serious or critical WCAG 2.2 A/AA violations (axe), in the page or only in `within`. */
+export async function noSeriousA11y(page: Page, label: string, within?: string): Promise<void> {
 	await settleAnimations(page);
-	const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe").analyze();
-	const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+	const axe = new AxeBuilder({ page }).withTags(WCAG_TAGS).exclude("iframe");
+	if (within) axe.include(within);
+	const { violations } = await axe.analyze();
+	const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 	expect(
 		serious.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes[0]?.target.join(" ")} – ${v.help}`),
 	).toEqual([]);

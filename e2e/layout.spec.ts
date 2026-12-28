@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { box, seedDemo } from "./helpers";
+import { box, ROUTES, seedDemo, sidewaysScroll, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /**
@@ -77,8 +77,7 @@ test.describe("on a 320 px phone, nothing reaches past the page's gutters", () =
 	for (const path of DEMO)
 		test(`demo ${path}`, async ({ page }) => {
 			await seedDemo(page, { motion: "reduced" });
-			await page.goto(path);
-			await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+			await visit(page, path);
 			await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 			await expect.poll(() => pastGutters(page)).toEqual([]);
 		});
@@ -352,3 +351,20 @@ test.describe("focus rings are whole, wherever a control sits", () => {
 		expect(await tabThrough(page, 10)).toEqual([]);
 	});
 });
+
+for (const [name, width, height] of [
+	["a 320 px phone or 400 % zoom", 320, 640],
+	["4K", 3840, 2160],
+] as const) {
+	test(`${name}: every page fits without horizontal scrolling`, async ({ page }) => {
+		const errors = trackErrors(page);
+		await page.setViewportSize({ width, height });
+		await seedDemo(page);
+		for (const [path] of ROUTES) {
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			expect(await sidewaysScroll(page), path).toBeLessThanOrEqual(1);
+		}
+		expect(errors).toEqual([]);
+	});
+}
