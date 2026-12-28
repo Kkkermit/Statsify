@@ -116,7 +116,8 @@ function renderer(targets: Targets, headings: Heading[]): RendererObject {
 			return "tokens" in token && token.tokens ? this.parser.parseInline(token.tokens) : escapeHtml(token.text);
 		},
 		heading({ tokens, depth }) {
-			if (tokens.some((t) => t.type === "link")) throw new Error("A heading can't hold a link: it is a link to itself.");
+			if (tokens.some((t) => t.type === "link"))
+				throw new Error("A heading can't hold a link: it is a link to itself.");
 			const inner = this.parser.parseInline(tokens);
 			const heading = headings[next++];
 			if (depth === 1) return `<h1 id="${escapeHtml(heading.id)}">${inner}</h1>\n`;

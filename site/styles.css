@@ -1382,7 +1382,7 @@ html:not(.js) .panel-title {
 	margin-top: 0.5rem;
 }
 
-.search-pages {
+.qa-group:not([hidden]) ~ .search-pages {
 	margin-top: 3rem;
 }
 
