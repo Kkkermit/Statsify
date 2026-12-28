@@ -83,7 +83,7 @@ export function useShortcuts(): void {
 			} else if (key.toLowerCase() === "f" && !e.shiftKey) {
 				if (useFullscreen.getState().view) void closeImmersive();
 				else void openImmersive();
-			} else if (key.toLowerCase() === "l" && !e.shiftKey) toggleLyrics(navigate, window.location.pathname);
+			} else if (key.toLowerCase() === "l" && !e.shiftKey) toggleLyrics(navigate);
 			else if (key.toLowerCase() === "q" && !e.shiftKey) {
 				// It would open unseen under the full-screen player.
 				if (!useFullscreen.getState().view) toggleQueue();
