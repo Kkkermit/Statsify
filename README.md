@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/overview.webp" alt="Overview: now playing, 30-day listening time, plays, top artist, streak, top tracks and recent plays" width="900" />
+  <img src="docs/screenshots/overview.webp" alt="Overview: the song that's playing, listening time, plays, top artist and streak for the last 30 days, with the queue beside the page" width="900" />
 </p>
 
 ## What it does
@@ -66,7 +66,7 @@ The [user guide](docs/GUIDE.md) covers all of it.
 
 <p align="center">
   <img src="docs/screenshots/insights.webp" alt="Insights: lifetime listening time, plays, streaks, skip rate and listening-over-time chart" width="440" />
-  <img src="docs/screenshots/playlist.webp" alt="Playlist page with search, sort and track list" width="440" />
+  <img src="docs/screenshots/full-screen.webp" alt="Full-screen player: the cover beside the lyrics, the line being sung lit up" width="440" />
 </p>
 
 ## What you need
