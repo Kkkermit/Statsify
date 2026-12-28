@@ -13,7 +13,6 @@ describe("when New releases was last looked at", () => {
 		expect(seenAt("user:u24")).toBe(1_024);
 		expect(seenAt("user:u5")).toBeUndefined();
 		expect(Object.keys(stored() ?? {})).toHaveLength(20);
-		// One that looks again is the most recent, and isn't dropped next.
 		markSeen("user:u6", 6_000);
 		markSeen("user:new", 7_000);
 		expect(seenAt("user:u6")).toBe(6_000);

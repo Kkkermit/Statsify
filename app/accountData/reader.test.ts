@@ -278,7 +278,6 @@ describe("other shapes", () => {
 		expect(hasContent({ list: [{ version: 3 }] })).toBe(true);
 	});
 
-	/** Whether the reader recognised `json`, and what it read of it. */
 	const readAs = (file: PartFile, json: unknown, name = "x.json") => {
 		const reader = new PartsReader();
 		return [reader.read(file, name, json), reader.finish()] as const;
@@ -415,7 +414,6 @@ describe("whatever a file holds", () => {
 				`{${Array.from({ length: size }, () => `${JSON.stringify(pick(allKeys))}:${JSON.stringify(make(depth - 1))}`).join()}}`,
 			);
 		};
-		/** `v` with some of it swapped for something else. */
 		const bend = (v: unknown): unknown => {
 			if (rng() < 0.08) return make(2);
 			if (Array.isArray(v)) return v.map(bend);

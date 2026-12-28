@@ -107,7 +107,6 @@ for (const zone of ZONES) {
 				});
 				expect(s.avgMsPerActiveDay).toBeCloseTo(709_999 / 3);
 				expect(s.longestStreak).toEqual({ days: 2, start: at(2025, 1, 6), end: at(2025, 1, 7) });
-				// Six plays carry a device; one of them was skipped.
 				expect(s.skipRate).toBeCloseTo(1 / 6);
 				expect(H.summary(week(), {}, at(2025, 1, 11, 9)).currentStreak).toBe(0);
 				expect(H.summary(week(), {}, at(2025, 1, 9, 23, 59)).currentStreak).toBe(1);
@@ -217,7 +216,6 @@ for (const zone of ZONES) {
 				const mixed = datasetOf([
 					{ ts: at(2025, 2, 1, 10), ms: 5_000, track: "S", artist: "A", platform: "ios", flags: FLAG.skipped },
 					{ ts: at(2025, 2, 1, 11), ms: 180_000, track: "S", artist: "A", platform: "ios" },
-					// Account data and recorded plays know nothing about skips.
 					{ ts: at(2025, 2, 1, 12), ms: 180_000, track: "S", artist: "A" },
 					{ ts: at(2025, 2, 1, 13), ms: 180_000, track: "S", artist: "A", flags: FLAG.estimated, platform: "ios" },
 				]);
@@ -308,7 +306,6 @@ for (const zone of ZONES) {
 				const tue = resolveWindow("custom", now, { from: at(2025, 1, 7), to: at(2025, 1, 7) });
 				expect(tue).toEqual({ from: at(2025, 1, 7), to: at(2025, 1, 8) });
 				expect(windowTotals(ds, tue)).toMatchObject({ plays: 1, streams: 1, ms: 120_000 });
-				// The end before the start.
 				expect(resolveWindow("custom", now, { from: at(2025, 1, 9), to: at(2025, 1, 6) })).toEqual({
 					from: at(2025, 1, 6),
 					to: at(2025, 1, 10),

@@ -63,10 +63,8 @@ interface Fake {
 	top?: string[];
 	playlists?: Playlist[];
 	items?: Record<string, PlaylistItem[]>;
-	/** How each artist's check goes (default: no releases). */
 	latest?: (id: string) => ArtistAlbum[] | Error;
 	total?: number;
-	/** How long each request takes. */
 	latency?: number;
 }
 
@@ -285,7 +283,6 @@ describe("the scan's pace", () => {
 				.slice(before)
 				.map((c) => c.what),
 		).toEqual(["latest b", "latest c", "latest d", "latest a"]);
-		// Quicker again after a day without a refusal.
 		expect(statusOf(kept)).toMatchObject({ breaks: 0, slowdown: 4 });
 	});
 

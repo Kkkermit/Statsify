@@ -11,7 +11,6 @@ describe("parseTime", () => {
 		["2023-07-12T06:47:51.274-0330", at],
 		["2023-07-12T10:17:51", at - 274],
 		["2023-07-12 10:17", Date.UTC(2023, 6, 12, 10, 17)],
-		// A day is that day wherever it is shown.
 		["2023-07-12", Date.UTC(2023, 6, 12, 12)],
 		[at, at],
 		[String(at), at],

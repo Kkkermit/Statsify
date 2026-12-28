@@ -15,7 +15,6 @@ const FOUND: Partial<Parts> = {
 };
 const kept = async (owner = "me") =>
 	Object.keys(((await storage.loadAccountData(owner)) as { parts: object } | undefined)?.parts ?? {});
-/** Close the store as signing out does. */
 const signOut = () => useAuth.setState((s) => ({ session: s.session + 1 }));
 
 beforeEach(async () => {
@@ -115,7 +114,6 @@ describe("what is kept of an export", () => {
 	});
 
 	it("in the demo adds to the sample, and what is removed stays removed", async () => {
-		// Nothing has shown the sample yet.
 		await keepParts("demo", { interests: { interests: ["Coffee"] } }, ["interests"]);
 		expect((await kept("demo")).sort()).toEqual([...PART_IDS].sort());
 		await removeParts("demo", PART_IDS);

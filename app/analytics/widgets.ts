@@ -17,12 +17,10 @@ interface WidgetTrack {
 interface Totals {
 	ms: number;
 	streams: number;
-	/** Listened to longest. */
 	topTrack: WidgetTrack | null;
 	topArtist: { name: string; ms: number } | null;
 }
 
-/** Of the plays in [from, to). */
 function totals(ds: Dataset, from: number, to: number): Totals {
 	const [s, e] = rangeIndices(ds, from, to);
 	let ms = 0;
@@ -73,7 +71,6 @@ interface WeekSummary extends Totals {
 	days: (number | null)[];
 }
 
-/** This week so far, from Monday. */
 export function thisWeek(ds: Dataset, now = Date.now()): WeekSummary {
 	const today = localDay(now);
 	const monday = today - weekdayOf(today);
@@ -97,11 +94,9 @@ export function thisWeek(ds: Dataset, now = Date.now()): WeekSummary {
 
 interface PastDay {
 	year: number;
-	/** Local midnight of that day. */
 	date: number;
 	ms: number;
 	streams: number;
-	/** The song listened to longest. */
 	top: WidgetTrack;
 }
 

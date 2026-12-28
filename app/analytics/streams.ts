@@ -31,7 +31,6 @@ function monthsBefore(t: number, months: number): number {
 	return target.getTime();
 }
 
-/** "YYYY-MM-DD" in local time, for date inputs. */
 export function toDateInput(t: number): string {
 	const d = new Date(t);
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -40,7 +39,6 @@ export function toDateInput(t: number): string {
 /** Before any play, and after the years a date passes through as it's typed (0202). */
 const FIRST_YEAR = 2000;
 
-/** The earliest day a range can start on. */
 export const firstDay = () => new Date(FIRST_YEAR, 0, 1).getTime();
 
 /** Local midnight at the start of a "YYYY-MM-DD" date, or null if it isn't a real date. */
@@ -172,7 +170,6 @@ interface PlayEntry {
 	estimated: boolean;
 }
 
-/** The newest `limit` plays in the window, newest first, and how many it holds in all. */
 export function playsInWindow(ds: Dataset, w: Window, limit: number): { items: PlayEntry[]; total: number } {
 	const [s, e] = rangeIndices(ds, w.from, w.to);
 	const items: PlayEntry[] = [];

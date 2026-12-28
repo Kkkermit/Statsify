@@ -1,7 +1,7 @@
 /**
- * Files whose shape nobody has written down (taste profiles, prompts, voice input, podcasts): their
- * texts are found under the names their keys are likely to have, with the time beside them. Better
- * none than the wrong ones: Spotify's answer, or a device's name, isn't what the user said.
+ * Finds the user's words in files whose shape nobody has written down (taste profiles, prompts, voice
+ * input, podcasts), by the names their keys are likely to have. Better none than the wrong ones, such as
+ * Spotify's answers.
  */
 import { isObj, letters, num, parseTime, str } from "./fields";
 import { CAPS, text, type Obj } from "./parts";
@@ -84,7 +84,6 @@ const keysAt = (place: Place, keys: string[]) => (place === "detail" ? keys.filt
 
 const TIME_KEYS = ["timestamp", "createdat", "creationtime", "creationdate", "created", "time", "date", "datetime"];
 
-/** Every record of a file has the same keys, so their names are worked out once. */
 const keyNames = new Map<string, string>();
 function keyName(k: string): string {
 	let name = keyNames.get(k);
@@ -123,8 +122,8 @@ function readable(v: unknown): string | null {
 }
 
 /**
- * The texts in `root` under one of `keys` (likeliest first), each with the time nearest to it:
- * one per record with `onePerRecord` (a request), else all of them (a summary and its notes).
+ * The texts under one of `keys` (likeliest first), with the time nearest to each. `onePerRecord`: a
+ * request is one text, where a summary has notes too.
  */
 export function findTexts(root: unknown, keys: string[], onePerRecord: boolean): DatedText[] {
 	const found: DatedText[] = [];
@@ -222,10 +221,7 @@ export function readPodcasts(root: unknown): PodcastsPart {
 	return out;
 }
 
-/**
- * An ad segment in words: "1P_Custom_Coffee_Drinkers_UK_21Aug2023" is "Coffee Drinkers UK". Null for
- * an id nobody can read.
- */
+/** "Coffee Drinkers UK" for "1P_Custom_Coffee_Drinkers_UK_21Aug2023", or null for an id nobody can read. */
 export function interestName(raw: unknown): string | null {
 	let s = text(raw);
 	if (!s) return null;

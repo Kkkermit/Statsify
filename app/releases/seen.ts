@@ -1,7 +1,4 @@
-/**
- * When each account last looked at New releases: what was found after that is new to them. Nothing
- * is checked in the background for an account without an entry.
- */
+/** When each account last looked at New releases: what was found since is new to them. */
 import { readJSON, writeJSON } from "../lib/storage";
 
 const KEY = "ss.releases-seen";
@@ -22,7 +19,7 @@ export const seenAt = (account: string): number | undefined => readAll().get(acc
 
 export function markSeen(account: string, at = Date.now()): void {
 	const all = readAll();
-	// The most recent goes last, and is the last to be dropped.
+	// The most recent goes last: `slice` drops from the start.
 	all.delete(account);
 	all.set(account, at);
 	writeJSON(KEY, Object.fromEntries([...all].slice(-MAX_ACCOUNTS)));

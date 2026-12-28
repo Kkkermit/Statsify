@@ -105,10 +105,7 @@ export class Sources {
 			.slice(0, MAX_PLAYLISTS);
 	}
 
-	/**
-	 * Read the playlists that are new, changed or due again, and forget those that left the user's
-	 * library. Whether the artists may have changed.
-	 */
+	/** Reads the playlists that are new, changed or due again. Returns whether the artists may have changed. */
 	async readPlaylists(): Promise<boolean> {
 		const { api, db, env } = this.ctx;
 		const wanted = this.toRead();

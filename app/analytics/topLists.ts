@@ -104,7 +104,6 @@ export function trackStats(tracks: Track[]): TrackStats {
 	};
 }
 
-/** The most songs in each of popularityExtremes' lists. */
 const EXTREMES = 5;
 
 /**

@@ -42,7 +42,6 @@ export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
 	};
 }
 
-/** What to call a song that isn't in the history. */
 export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
 
 /** "since March 2014", "from March 2014 to January 2026". */
@@ -56,7 +55,6 @@ export function coveredPeriod({ from, to }: Coverage): string {
 export interface ShelfSong {
 	song: SavedSong;
 	liked: boolean;
-	/** How many of the playlists have it. */
 	lists: number;
 	/** Index into `Dataset.tracks`; null, like `lastTs`, when it was never played. */
 	track: number | null;
@@ -68,7 +66,6 @@ interface NotPlayed {
 	never: ShelfSong[];
 	/** Not played in the last year, the longest ago first. */
 	lapsed: ShelfSong[];
-	/** How many different songs are saved. */
 	saved: number;
 }
 
@@ -315,7 +312,6 @@ export function audienceGroups({ audiences }: TastePart): AudienceGroup[] {
 	return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }
 
-/** Which group of an artist's listeners Spotify has the user in, and how often they searched for the artist. */
 export function artistNotes(
 	{ taste, searches }: Kept,
 	artist: { name: string; uri: string },

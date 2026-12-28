@@ -113,7 +113,7 @@ export function summary(ds: Dataset, range: Range = {}, now = Date.now()): Summa
 				uniqueAlbums++;
 			}
 		}
-		// Plays are time-sorted, so local days arrive in order: collect each once.
+		// Plays are sorted by time, so the local days come in order.
 		const day = cols.day[i];
 		if (days.length === 0 || days[days.length - 1] !== day) days.push(day);
 		if (f & FLAG.estimated) estimated++;
@@ -278,7 +278,6 @@ function heatmap(ds: Dataset, range: Range = {}): number[][] {
 export interface HeatmapDetail {
 	/** 7 x 24 listening ms, row 0 = Monday. */
 	ms: number[][];
-	/** 7 x 24 streams. */
 	plays: number[][];
 	/** How many of each weekday the range covers. */
 	weekdayCount: number[];
@@ -305,7 +304,6 @@ export interface CalendarDays {
 	/** Local day number of index 0. */
 	firstDay: number;
 	ms: Float64Array;
-	/** Streams per day. */
 	plays: Uint32Array;
 }
 
@@ -340,7 +338,6 @@ export function weekdays(ds: Dataset, range: Range = {}): number[] {
 export interface Share {
 	name: string;
 	ms: number;
-	/** Streams. */
 	plays: number;
 }
 
@@ -369,7 +366,6 @@ export function countries(ds: Dataset, range: Range = {}): Share[] {
 	return shareBy(ds, range, ds.country, ds.countries);
 }
 
-/** Tracks streamed exactly once in the range, latest first. */
 export function leastPlayed(ds: Dataset, range: Range = {}, limit = 30): RankedTrack[] {
 	return trackTotals(ds, range)
 		.filter((t) => t.plays === 1)
@@ -628,7 +624,6 @@ export interface PodcastSummary {
 	audiobookMs: number;
 }
 
-/** Podcast and audiobook listening in the range, or null without any. */
 export function podcastSummary(ds: Dataset, range: Range = {}): PodcastSummary | null {
 	const log = ds.podcasts;
 	if (!log?.plays.length) return null;

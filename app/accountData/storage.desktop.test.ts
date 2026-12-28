@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Env from "../lib/env";
 
-// Run the desktop code path, with the Rust side replaced by a fake that keeps the text.
 vi.mock("../lib/env", async (orig) => ({ ...(await orig<typeof Env>()), IS_DESKTOP: true }));
 const stored = new Map<string, string>();
 const calls: string[] = [];

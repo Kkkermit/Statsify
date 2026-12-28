@@ -13,7 +13,6 @@ export function localDay(t: number): number {
 	return Math.floor((t - new Date(t).getTimezoneOffset() * 60_000) / DAY);
 }
 
-/** Local midnight (epoch ms) of a local day number. */
 export function dayStart(day: number): number {
 	const d = new Date(day * DAY);
 	return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
@@ -27,7 +26,6 @@ export function bucketOfDay(day: number, bucket: Bucket): number {
 	return new Date(d.getFullYear(), bucket === "month" ? d.getMonth() : 0, 1).getTime();
 }
 
-/** Start of the bucket containing `t`. */
 export function bucketStart(t: number, bucket: Bucket | "hour"): number {
 	if (bucket !== "hour") return bucketOfDay(localDay(t), bucket);
 	// Stepped back on the instant: a local clock time is ambiguous in the hour the clocks go back.
@@ -35,7 +33,6 @@ export function bucketStart(t: number, bucket: Bucket | "hour"): number {
 	return t - ((d.getMinutes() * 60 + d.getSeconds()) * 1000 + d.getMilliseconds());
 }
 
-/** Start of the bucket after the one starting at `t`. */
 export function nextBucket(t: number, bucket: Bucket | "hour"): number {
 	if (bucket === "hour") return t + HOUR;
 	const d = new Date(t);

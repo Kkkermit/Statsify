@@ -70,7 +70,6 @@ export function demoAccountData(): AccountData {
 		};
 	});
 
-	// Each playlist's songs once, as the import keeps them.
 	const index = new Map<string, number>();
 	const lists = cat.playlists.slice(0, 13).map((p, i) => ({
 		name: p.meta.name,

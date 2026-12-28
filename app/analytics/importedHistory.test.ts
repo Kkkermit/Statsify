@@ -7,7 +7,6 @@ import { ingestRecords } from "../history/parse";
 import * as H from "./history";
 
 describe("figures from an imported export", () => {
-	// The plays below are written in UTC and the expected days and streaks follow from that.
 	beforeAll(() => {
 		vi.stubEnv("TZ", "UTC");
 	});
@@ -67,7 +66,6 @@ describe("figures from an imported export", () => {
 	it("finds devices, countries, one-play tracks and skips", () => {
 		expect(H.platforms(ds).map((p) => p.name)).toEqual(["Windows", "Android"]);
 		expect(H.countries(ds).map((c) => c.name).sort()).toEqual(["ES", "GB"]);
-		// Beta's only play was a 10 s skip: never streamed, so not "played once".
 		expect(H.leastPlayed(ds).map((t) => t.name).sort()).toEqual(["Delta"]);
 		expect(H.mostSkipped(ds, {}, 1)[0]).toMatchObject({ name: "Beta", rate: 1 });
 	});

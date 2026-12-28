@@ -11,7 +11,6 @@ interface AccountDataStore {
 	owner: string | null;
 	data: AccountData | null;
 	status: "idle" | "loading" | "ready";
-	/** Why the kept parts couldn't be read. */
 	error: string | null;
 }
 
@@ -19,7 +18,6 @@ const IDLE: AccountDataStore = { owner: null, data: null, status: "idle", error:
 
 export const useAccountData = create<AccountDataStore>(() => IDLE);
 
-// One account's data never shows for the next.
 useAuth.subscribe((state, before) => {
 	if (state.session !== before.session || state.status !== before.status) useAccountData.setState(IDLE);
 });
@@ -47,7 +45,6 @@ export async function openAccountData(owner: string, again = false): Promise<voi
 	}
 }
 
-/** What is kept for the signed-in account, read when first asked for. */
 export function useKeptData(): { data: AccountData | null; loading: boolean; error: string | null; retry: () => void } {
 	const demo = useAuth((s) => s.status === "demo");
 	const account = useAccountId();
