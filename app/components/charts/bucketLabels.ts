@@ -1,7 +1,7 @@
 import type { Bucket } from "../../analytics/calendar";
 import { formatDate, wallTime } from "../../lib/format";
 
-const monthYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit", timeZone: "UTC" });
+const monthYear = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit", calendar: "gregory", timeZone: "UTC" });
 
 /**
  * A month on an axis that spans years: "Oct ’23". Plain "Oct 23" is how day axes label the 23rd of October, so the
