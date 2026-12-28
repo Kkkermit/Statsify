@@ -130,6 +130,8 @@ export async function installUpdate(): Promise<void> {
 		orCancelled();
 		useUpdates.setState({ busy: "installing" });
 		await Promise.all([atMost(SAVING_MS.history, historySettled()), atMost(SAVING_MS.settings, flushKept())]);
+		const { useImportJob } = await import("../history/importJob");
+		if (useImportJob.getState().phase !== "idle") throw "Your export is still being imported. Update once that's done.";
 		// The app closes once this has worked, so what it returns no longer matters.
 		await invokeDesktop("update_install");
 	} catch (err) {
