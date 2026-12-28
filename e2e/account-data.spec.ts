@@ -1,33 +1,33 @@
-/** What else a Spotify export holds: offered on the Import page, kept part by part, and taken back. */
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { accountDataFiles, accountDataZip, SECRET, zipExport } from "./fake-export";
-import { enterDemo, noSeriousA11y, trackErrors } from "./helpers";
+import {
+	enterDemo,
+	holdAnswers,
+	noSeriousA11y,
+	openPage,
+	sidewaysScroll,
+	storeSignIn,
+	trackErrors,
+	zipFile,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+
+/** What else a Spotify export holds: offered on the Import page, kept part by part, and taken back. */
 
 const main = (page: Page) => page.getByRole("main");
 const card = (page: Page, name: string | RegExp) => main(page).getByRole("region", { name });
 const offer = (page: Page) => card(page, "Also in your export");
 const kept = (page: Page) => card(page, "Kept from your export");
 const parts = (page: Page) => kept(page).getByRole("button", { name: /^Remove (?!all)/ });
-const go = (page: Page, name: string) =>
-	page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
 
-const zip = (bytes: Uint8Array<ArrayBuffer>) => ({
-	name: "my_spotify_data.zip",
-	mimeType: "application/zip",
-	buffer: Buffer.from(bytes),
-});
 async function importZip(page: Page, bytes = accountDataZip()): Promise<void> {
 	await expect(main(page).getByRole("button", { name: "Choose files" })).toBeEnabled();
-	await page.locator('input[type="file"]').setInputFiles(zip(bytes));
+	await page.locator('input[type="file"]').setInputFiles(zipFile(bytes));
 }
 /** The export's files without its plays. */
 const withoutPlays = () =>
 	Object.fromEntries(Object.entries(accountDataFiles()).filter(([name]) => !name.startsWith("StreamingHistory")));
-
-const noSidewaysScroll = async (page: Page) =>
-	expect(await main(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
 test("choose what to keep from an export: a subset, after a reload, removed, brought back and imported again", async ({
 	page,
@@ -68,7 +68,6 @@ test("choose what to keep from an export: a subset, after a reload, removed, bro
 	await kept(page).getByRole("button", { name: "Remove Taste profile" }).click();
 	await expect(parts(page)).toHaveCount(6);
 
-	// The same export again: it says what it would replace, and what was left out can still be chosen.
 	await importZip(page);
 	await expect(offer(page)).toContainText(
 		"Keeping Saved library or Playlists replaces what you kept before. If this export is the older one, untick them.",
@@ -80,7 +79,6 @@ test("choose what to keep from an export: a subset, after a reload, removed, bro
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
 	await expect(parts(page)).toHaveCount(9);
 
-	// The history and what was kept go one without the other.
 	await main(page).getByRole("button", { name: "Delete history" }).click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toContainText("What you kept from your export stays");
@@ -116,17 +114,12 @@ test("the demo keeps an export's parts with its sample", async ({ page }) => {
 
 test("an offer waits on every page until it's answered, and a toast leads back to it", async ({ page }) => {
 	await mockSpotify(page, { empty: true });
-	let arrive = () => undefined as void;
-	const held = new Promise<void>((resolve) => (arrive = resolve));
-	await page.route("**/import.worker-*.js", async (route) => {
-		await held;
-		return route.continue();
-	});
+	const arrive = await holdAnswers(page, "**/import.worker-*.js");
 	await page.goto("/import");
 	await importZip(page);
 	await expect(page.getByRole("status").filter({ hasText: "Reading your export…" })).toBeVisible();
-	await go(page, "Overview");
-	// Only once the Import page has gone: while it shows, the toast has no need of "Choose".
+	await openPage(page, "Overview");
+	// The toast has "Choose" only once the Import page has gone.
 	await expect(page.getByRole("heading", { level: 1, name: /Test/ })).toBeVisible();
 	arrive();
 	await expect(page.getByText("Imported 2 plays", { exact: true })).toBeVisible();
@@ -134,10 +127,9 @@ test("an offer waits on every page until it's answered, and a toast leads back t
 	await expect(page).toHaveURL(/\/import$/);
 	await offer(page).getByRole("checkbox", { name: "Searches" }).uncheck();
 
-	await go(page, "Overview");
+	await openPage(page, "Overview");
 	await expect(page.getByRole("heading", { level: 1, name: /Test/ })).toBeVisible();
-	await go(page, "Import history");
-	// Its results were seen; the question is still open, as it was left.
+	await openPage(page, "Import history");
 	const waiting = card(page, "In your export");
 	await expect(waiting.getByRole("checkbox", { name: "Searches" })).not.toBeChecked();
 	await expect(card(page, "Import complete")).toHaveCount(0);
@@ -155,7 +147,6 @@ test("a full disk is said beside the button, and the choices are still there for
 	await importZip(page, zipExport(withoutPlays()));
 	const found = card(page, "In your export");
 	await expect(found).toBeInViewport();
-	// Nothing about plays: there were none.
 	await expect(page.getByText("Found Saved library, Playlists and 7 more")).toBeVisible();
 	await expect(main(page).getByRole("table")).toHaveCount(0);
 	await found.getByRole("checkbox", { name: "Searches" }).uncheck();
@@ -180,7 +171,7 @@ test("another account sees none of it, and erasing data on sign-out takes it too
 	await importZip(page);
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
 	await expect(parts(page)).toHaveCount(9);
-	// Another import still waiting for an answer when the account signs out.
+	// Still waiting for an answer when the account signs out.
 	await importZip(page);
 	await expect(offer(page)).toBeVisible();
 	const signOutAndInAs = async (id: string) => {
@@ -188,10 +179,7 @@ test("another account sees none of it, and erasing data on sign-out takes it too
 		await page.getByRole("menuitem", { name: "Sign out" }).click();
 		await expect(page.getByRole("button", { name: "Explore the demo" })).toBeVisible();
 		spotify.switchAccount(id);
-		await page.evaluate((login) => {
-			const tokens = { accessToken: login, refreshToken: login, expiresAt: Date.now() + 3_600_000, scope: "", login };
-			localStorage.setItem("ss.auth", JSON.stringify(tokens));
-		}, id);
+		await storeSignIn(page, id);
 		await page.goto("/import");
 		await expect(main(page).getByRole("button", { name: "Choose files" })).toBeEnabled();
 	};
@@ -201,10 +189,10 @@ test("another account sees none of it, and erasing data on sign-out takes it too
 
 	await signOutAndInAs("me");
 	await expect(parts(page)).toHaveCount(9);
-	await go(page, "Settings");
+	await openPage(page, "Settings");
 	await main(page).getByRole("link", { name: "Manage" }).click();
 	await expect(parts(page)).toHaveCount(9);
-	await go(page, "Settings");
+	await openPage(page, "Settings");
 	await main(page).getByRole("button", { name: "Sign out and erase data" }).click();
 	await page.getByRole("dialog").getByRole("button", { name: "Erase and sign out" }).click();
 	await expect(page.getByRole("button", { name: "Explore the demo" })).toBeVisible();
@@ -229,7 +217,7 @@ test("the whole of it with the keyboard alone", async ({ page }) => {
 	const chooser = page.waitForEvent("filechooser");
 	await choose.focus();
 	await page.keyboard.press("Enter");
-	await (await chooser).setFiles(zip(accountDataZip()));
+	await (await chooser).setFiles(zipFile(accountDataZip()));
 	await expect(card(page, "Import complete")).toBeFocused();
 	await page.keyboard.press("Tab");
 	await expect(page.getByRole("link", { name: "See your insights" })).toBeFocused();
@@ -257,11 +245,11 @@ test("choosing and what was kept read well at every size [all sizes]", async ({ 
 	const files: Record<string, unknown> = { ...accountDataFiles(), "Playlist2.json": '{"playlists": [' };
 	await importZip(page, zipExport(files));
 	await expect(offer(page)).toContainText("Playlist2.json: Damaged or incomplete file");
-	await noSidewaysScroll(page);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 	await noSeriousA11y(page, "offer");
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
 	await expect(parts(page)).toHaveCount(9);
-	await noSidewaysScroll(page);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 	await noSeriousA11y(page, "kept");
 	expect(errors).toEqual([]);
 });
@@ -272,10 +260,10 @@ test("choosing and what was kept fit a 320 px phone", async ({ page }) => {
 	await page.goto("/import");
 	await importZip(page);
 	await expect(offer(page)).toBeVisible();
-	await noSidewaysScroll(page);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 	await offer(page).getByRole("button", { name: "Keep all 9 parts" }).click();
 	await expect(parts(page)).toHaveCount(9);
-	await noSidewaysScroll(page);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
 	await kept(page).getByRole("button", { name: "Remove all" }).click();
 	const dialog = page.getByRole("dialog");
 	expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

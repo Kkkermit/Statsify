@@ -1,17 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import type { PlayRow } from "./fake-history";
-import { box, enterDemo, seedDemo, settled, trackErrors } from "./helpers";
+import { box, enterDemo, historyFile, noSeriousA11y, openPage, seedDemo, settled, sidewaysScroll, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { webApiError } from "./respond";
 
-/**
- * The stats and history pages (Overview, Top charts, Streams, Insights, Import) and their charts
- * at the sizes and in the states where their layout used to give way: tablets and phones, slow
- * and failing requests, empty accounts.
- */
+/** The stats and history pages: charts, rankings and the details sheet, at every size and while loading or failing. */
 
-/** Every element matched by `selector` inside `root` shows its whole text. */
-const whole = (root: Locator, selector: string) =>
+/** The elements inside `root` matching `selector` whose text is cut short. */
+const cutShort = (root: Locator, selector: string) =>
 	root.evaluate(
 		(el, sel) =>
 			Array.from(el.querySelectorAll<HTMLElement>(sel))
@@ -21,7 +18,7 @@ const whole = (root: Locator, selector: string) =>
 		selector,
 	);
 
-/** Text leaves inside `root` matching `pattern`: how many lines each takes, and whether two overlap. */
+/** The labels inside `root` whose text matches `pattern`: how many, which wrap and which overlap. */
 const labelLayout = (root: Locator, pattern: string) =>
 	root.evaluate((el, source) => {
 		const re = new RegExp(source);
@@ -57,12 +54,76 @@ async function openStreams(page: Page, range = "1m") {
 	await settled(page);
 }
 
+test("rankings sort every way, remember the choice, and open details [all sizes]", async ({ page }) => {
+	const errors = trackErrors(page);
+	await enterDemo(page, "/streams?range=1y");
+	await settled(page);
+	const rankings = page.getByRole("region", { name: /Your songs/ });
+	await expect(rankings).toBeVisible();
+	await page.getByRole("radio", { name: "Artists" }).click();
+	await page.getByLabel("Sort by").selectOption("streams-asc");
+	await settled(page);
+	const list = page.getByRole("list", { name: /Your artists, fewest streams/ });
+	const counts = await list.getByRole("button").evaluateAll((els) => els.map((e) => Number(/: ([\d,]+) streams?/.exec(e.getAttribute("aria-label") ?? "")?.[1].replace(/,/g, "") ?? NaN)));
+	expect(counts.length).toBeGreaterThan(3);
+	expect(counts).toEqual([...counts].sort((a, b) => a - b));
+
+	await page.getByPlaceholder("Filter artists").fill("zzzz-nothing");
+	await expect(page.getByText(/No artists match/)).toBeVisible();
+	await page.getByRole("button", { name: "Clear filter" }).click();
+
+	await page.reload();
+	await settled(page);
+	await expect(page.getByLabel("Sort by")).toHaveValue("streams-asc");
+	await expect(page.getByRole("radio", { name: "Artists" })).toHaveAttribute("aria-checked", "true");
+
+	await page.getByLabel("Sort by").selectOption("streams");
+	await settled(page);
+	await page.getByRole("list", { name: /Your artists, most streams/ }).getByRole("button").first().click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByText("Artist", { exact: true })).toBeVisible();
+	for (const label of ["Streams", "Time listened", "Rank by streams", "First listened", "Last listened"]) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
+	await expect(dialog.getByText(/^Last year:/).first()).toBeVisible();
+	// Into one of the artist's songs, and back.
+	await dialog.getByRole("list", { name: "Top songs" }).getByRole("button").first().click();
+	await expect(dialog.getByText("Song", { exact: true })).toBeVisible();
+	await expect(dialog.getByRole("heading", { name: "Recent plays" })).toBeVisible();
+	await noSeriousA11y(page, "song details");
+	await dialog.getByRole("button", { name: "Back" }).click();
+	await expect(dialog.getByText("Artist", { exact: true })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(dialog).toBeHidden();
+	expect(errors).toEqual([]);
+});
+
+test("a range restored from the address is selected where you can see it [all sizes]", async ({ page }) => {
+	await enterDemo(page, "/streams?range=custom&from=2026-03-01&to=2026-03-31");
+	const group = page.getByRole("radiogroup", { name: "Time range" });
+	const custom = group.getByRole("radio", { name: "Custom" });
+	await expect(custom).toHaveAttribute("aria-checked", "true");
+	await expect
+		.poll(async () => {
+			const [g, c] = await Promise.all([group.boundingBox(), custom.boundingBox()]);
+			return Boolean(g && c && c.x >= g.x - 1 && c.x + c.width <= g.x + g.width + 1);
+		})
+		.toBe(true);
+});
+
+test("the detail sheet shows whole dates, years included [all sizes]", async ({ page }) => {
+	await enterDemo(page, "/streams?range=1m");
+	await page.getByRole("region", { name: /your songs/i }).getByRole("button").filter({ hasText: /\w/ }).first().click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByText("First listened", { exact: true })).toBeVisible();
+	const stats = dialog.getByRole("region", { name: "All-time stats" });
+	await expect(stats).toContainText(/First listened\s*\w{3} \d{1,2}, 20\d\d/);
+	expect(await cutShort(stats, "p")).toEqual([]);
+});
+
 test("song, artist and album names keep their room in the rankings [all sizes]", async ({ page }) => {
-	// Tablets used to get every column at once, which left a song's name about 50 px.
 	await openStreams(page);
 	const rankings = page.getByRole("region", { name: "Your songs" });
 	await expect(rankings.getByRole("listitem").first()).toBeVisible();
-	expect(await whole(rankings, "li:nth-child(-n+5) [data-row-button] > span:first-child")).toEqual([]);
+	expect(await cutShort(rankings, "li:nth-child(-n+5) [data-row-button] > span:first-child")).toEqual([]);
 	const width = await rankings
 		.locator("li [data-row-button]")
 		.first()
@@ -75,19 +136,19 @@ test("a 320 px phone keeps room for each play's song name, and every figure in t
 	await openStreams(page);
 	const plays = page.getByRole("region", { name: "Every play" });
 	await expect(plays.getByRole("button").first()).toBeVisible();
-	expect(await whole(plays, "li:nth-child(-n+6) button p:first-child")).toEqual([]);
-	// The time a play ended moves under its name rather than disappearing.
+	expect(await cutShort(plays, "li:nth-child(-n+6) button p:first-child")).toEqual([]);
+	// The time a play ended is under its name.
 	await expect(plays.getByRole("listitem").first().locator("time:visible")).toHaveText(/ago|\d/);
 
-	// The rankings put the figure under the name there, rather than beside it.
+	// The rankings put the figure under the name.
 	const rankings = page.getByRole("region", { name: "Your songs" });
-	expect(await whole(rankings, "li:nth-child(-n+5) [data-row-button] > span:first-child")).toEqual([]);
+	expect(await cutShort(rankings, "li:nth-child(-n+5) [data-row-button] > span:first-child")).toEqual([]);
 	await expect(rankings.getByRole("listitem").first()).toContainText(/\d+ streams?/);
 
 	await rankings.locator("[data-row-button]").first().click();
 	const stats = page.getByRole("dialog").getByRole("region", { name: "All-time stats" });
 	await expect(stats).toContainText("Skipped");
-	expect(await whole(stats, "p")).toEqual([]);
+	expect(await cutShort(stats, "p")).toEqual([]);
 });
 
 test("chart axes keep each label on one line, apart from the next, on a phone", async ({ page }) => {
@@ -99,7 +160,7 @@ test("chart axes keep each label on one line, apart from the next, on a phone", 
 	expect(days.wrapped).toEqual([]);
 	expect(days.overlaps).toEqual([]);
 
-	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" }).click();
+	await openPage(page, "Overview");
 	const clock = page.getByRole("region", { name: "Listening clock" });
 	const hours = await labelLayout(clock, "^\\d{1,2} (AM|PM)$");
 	expect(hours.count).toBeGreaterThan(1);
@@ -135,11 +196,54 @@ test("Insights on a phone: the calendar opens on the latest weeks, hours and dat
 	expect(ranges.wrapped).toEqual([]);
 
 	const forgotten = page.getByRole("region", { name: "Forgotten favourites" });
-	expect(await whole(forgotten, "li:nth-child(-n+5) button > span:nth-child(2) > span:first-child")).toEqual([]);
+	expect(await cutShort(forgotten, "li:nth-child(-n+5) button > span:nth-child(2) > span:first-child")).toEqual([]);
+});
+
+test("the heatmap marks empty hours and can be read by keyboard; the calendar opens a day", async ({ page }) => {
+	const errors = trackErrors(page);
+	await enterDemo(page, "/insights");
+	const heat = page.getByRole("region", { name: /Listening by day of the week and hour/ });
+	await heat.scrollIntoViewIfNeeded();
+	await expect(page.getByText("Busiest hour:")).toBeVisible();
+	await heat.focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(page.locator("p[aria-live]").filter({ hasText: /day, \d/ }).first()).toBeVisible();
+
+	const calendar = page.getByRole("region", { name: /Listening calendar\. Use the arrow keys/ });
+	await calendar.scrollIntoViewIfNeeded();
+	await expect(page.getByText(/of \d[\d,]* days with listening/)).toBeVisible();
+	await calendar.focus();
+	await page.keyboard.press("Enter");
+	await expect(page).toHaveURL(/\/streams\?range=custom&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/);
+	const url = new URL(page.url());
+	expect(url.searchParams.get("from")).toBe(url.searchParams.get("to"));
+	await noSeriousA11y(page, "streams for one day");
+	expect(errors).toEqual([]);
+});
+
+test("Insights top lists show pictures and open details", async ({ page }) => {
+	await enterDemo(page, "/insights");
+	await settled(page);
+	const artists = page.getByRole("list", { name: "Top artists" });
+	await artists.scrollIntoViewIfNeeded();
+	await expect(artists.locator("img").first()).toBeVisible();
+	await expect(page.getByRole("list", { name: "Top albums" }).locator("img").first()).toBeVisible();
+	await artists.getByRole("button").first().click();
+	await expect(page.getByRole("dialog").getByText("Artist", { exact: true })).toBeVisible();
+});
+
+test("the long-tail charts say what they list", async ({ page }) => {
+	await seedDemo(page);
+	await page.goto("/insights");
+	await settled(page);
+	const once = page.getByRole("region", { name: "Played just once" });
+	await expect(once).toContainText("Songs you played once in this period");
+	await expect(once).not.toContainText(/\b1 artists\b/);
+	await expect(page.getByRole("region", { name: "Most skipped" })).toContainText(/\d+% of \d+ plays?/);
 });
 
 test("the listening heatmap keeps each day's total on one line", async ({ page }) => {
-	// 46 Mondays with an hour each, and one with eleven minutes: the longest a total gets before it's in days.
+	// 46 Mondays with an hour each and one with eleven minutes: the longest total not given in days.
 	const monday = Date.UTC(2024, 0, 1, 12);
 	const plays = Array.from(
 		{ length: 47 },
@@ -166,7 +270,6 @@ async function openCalendar(page: Page) {
 			],
 		},
 	});
-	// Its settings ask for reduced motion: the picked day grows at once.
 	await mockSpotify(page, { empty: true });
 	await page.goto("/insights");
 	await settled(page);
@@ -193,8 +296,8 @@ test("a day of the calendar opens on the first click where the calendar scrolls 
 test("pointing at a chart, or tapping it, says what is there, and a tap's answer stays [all sizes]", async ({ page, hasTouch }) => {
 	const point = async (chart: Locator, x: number, y: number) => {
 		await chart.scrollIntoViewIfNeeded();
-		const box = (await chart.boundingBox())!;
-		const at = [box.x + box.width * x, box.y + box.height * y] as const;
+		const b = await box(chart);
+		const at = [b.x + b.width * x, b.y + b.height * y] as const;
 		await (hasTouch ? page.touchscreen.tap(...at) : page.mouse.move(...at));
 	};
 	await enterDemo(page, "/insights");
@@ -241,7 +344,6 @@ test("a taste profile's songs keep their names readable, whatever the sidebars l
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/insights?tab=taste");
 		const song = page.getByRole("table", { name: "On the rise" }).getByRole("row").first().getByRole("cell").nth(1);
-		// The cover, then room for a good part of the title, as on a 320 px phone.
 		expect((await box(song)).width, `${width} px`).toBeGreaterThan(120);
 	}
 });
@@ -250,11 +352,11 @@ test("Import lines up the saved history's figures, row by row", async ({ page })
 	await enterDemo(page, "/import");
 	const figures = page.getByRole("definition");
 	await expect(figures).toHaveCount(8);
-	const tops = await figures.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
+	const bottoms = await figures.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
 	const lefts = await figures.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
-	// Figures that share a row share a baseline, however many lines their label takes.
-	for (let i = 1; i < tops.length; i++)
-		if (lefts[i] > lefts[i - 1]) expect(Math.abs(tops[i] - tops[i - 1]), `figure ${i + 1}`).toBeLessThanOrEqual(1);
+	// Figures in the same row share a baseline.
+	for (let i = 1; i < bottoms.length; i++)
+		if (lefts[i] > lefts[i - 1]) expect(Math.abs(bottoms[i] - bottoms[i - 1]), `figure ${i + 1}`).toBeLessThanOrEqual(1);
 });
 
 test("the now-playing card's controls line up with its text [all sizes]", async ({ page }) => {
@@ -264,29 +366,26 @@ test("the now-playing card's controls line up with its text [all sizes]", async 
 	const shuffle = main.getByRole("button", { name: "Shuffle" }).first();
 	const repeat = main.getByRole("button", { name: /^Repeat/ }).first();
 	await expect(shuffle).toBeVisible();
-	const [t, s, r] = await Promise.all([title.boundingBox(), shuffle.boundingBox(), repeat.boundingBox()]);
-	if (!t || !s || !r) throw new Error("no boxes");
+	const [t, s, r] = await Promise.all([box(title), box(shuffle), box(repeat)]);
 	const card = await title.evaluate((el) => getComputedStyle(el.parentElement!).justifyContent);
 	if (card === "center") {
 		// Under the cover (a phone), centred with the title.
 		expect(Math.abs((s.x + r.x + r.width) / 2 - (t.x + t.width / 2))).toBeLessThan(40);
 	} else {
-		// Beside the cover, starting where the text does (the button's own padding aside).
+		// Beside the cover, starting where the text does, but for the button's own padding.
 		expect(Math.abs(s.x - t.x)).toBeLessThan(16);
 	}
 });
 
 test("Overview's two song lists sit side by side only when both have room", async ({ page }) => {
-	const boxes = async () => {
-		const tracks = await page.getByRole("region", { name: "Top tracks this month" }).boundingBox();
-		const recent = await page.getByRole("region", { name: "Recently played" }).boundingBox();
-		if (!tracks || !recent) throw new Error("no boxes");
-		return { tracks, recent };
-	};
+	const boxes = async () => ({
+		tracks: await box(page.getByRole("region", { name: "Top tracks this month" })),
+		recent: await box(page.getByRole("region", { name: "Recently played" })),
+	});
 	await seedDemo(page, { uiScale: 1.5 });
 	await page.goto("/");
 	await expect(page.getByRole("table", { name: "Recently played" })).toBeVisible();
-	// The largest interface size scales the page, not the window: one list under the other.
+	// At the largest interface size, one list is under the other.
 	let { tracks, recent } = await boxes();
 	expect(recent.y).toBeGreaterThanOrEqual(tracks.y + tracks.height - 1);
 
@@ -308,10 +407,11 @@ test("the Delete history dialog fits a 320 px phone, even at the largest interfa
 	await page.getByRole("button", { name: "Delete history" }).click();
 	const dialog = page.getByRole("dialog", { name: "Delete your saved history?" });
 	await expect(dialog).toBeVisible();
-	const d = await dialog.boundingBox();
+	const d = await box(dialog);
 	for (const name of ["Cancel", "Delete"]) {
-		const b = await dialog.getByRole("button", { name, exact: true }).boundingBox();
-		expect(b && d && b.x >= d.x && b.x + b.width <= d.x + d.width, name).toBe(true);
+		const b = await box(dialog.getByRole("button", { name, exact: true }));
+		expect(b.x, name).toBeGreaterThanOrEqual(d.x);
+		expect(b.x + b.width, name).toBeLessThanOrEqual(d.x + d.width);
 	}
 	expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -325,12 +425,12 @@ test.describe("signed in", () => {
 		const clock = page.getByRole("region", { name: "Listening clock" });
 		await expect(clock.getByRole("status", { name: "Loading" })).toBeVisible();
 		await expect(clock).not.toContainText("No listening data yet");
-		// Loading cards take the shelf's shape: one row, as tall as the cards that replace it.
+		// The loading cards make one row, as tall as the cards that replace it.
 		const artists = page.getByRole("region", { name: "Top artists this month" });
-		const loading = await artists.getByRole("status", { name: "Loading" }).boundingBox();
+		const loading = await box(artists.getByRole("status", { name: "Loading" }));
 		await expect(artists.getByRole("list", { name: "Top artists this month" })).toBeVisible({ timeout: 15_000 });
-		const loaded = await artists.getByRole("list", { name: "Top artists this month" }).boundingBox();
-		expect(Math.abs((loading?.height ?? 0) - (loaded?.height ?? 0))).toBeLessThan(40);
+		const loaded = await box(artists.getByRole("list", { name: "Top artists this month" }));
+		expect(Math.abs(loading.height - loaded.height)).toBeLessThan(40);
 		expect(errors).toEqual([]);
 	});
 
@@ -370,18 +470,17 @@ test.describe("signed in", () => {
 			await page.goto(path);
 			const loading = page.locator("#main").getByRole("status", { name: "Loading songs" });
 			await expect(loading).toBeVisible();
-			const before = await loading.boundingBox();
+			const before = await box(loading);
 			const songs = page.getByRole("table", { name: table }).first();
 			await expect(songs).toBeVisible({ timeout: 15_000 });
-			const after = await songs.boundingBox();
-			expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0)), path).toBeLessThan(8);
+			const after = await box(songs);
+			expect(Math.abs(after.y - before.y), path).toBeLessThan(8);
 		}
 	});
 
 	test("with reduced motion, a page is where it stays from its first frame", async ({ page }) => {
-		// mockSpotify asks for reduced motion. Read as the heading is added, before a frame is drawn:
-		// an entrance cut to 1 ms still showed its first keyframe until the next frame (the page
-		// transparent and 12 px low), where a busy start let the placeholders above be measured.
+		// The fake's settings ask for reduced motion. Read as the heading is added, before a frame is
+		// drawn: an entrance cut to 1 ms still shows its first keyframe for one frame.
 		await mockSpotify(page);
 		await page.addInitScript(() => {
 			new MutationObserver((_, observer) => {
@@ -399,14 +498,14 @@ test.describe("signed in", () => {
 			() => (window as unknown as { firstFrame: { top: number; seen: boolean } }).firstFrame,
 		);
 		expect(first.seen).toBe(true);
-		expect(Math.abs(first.top - ((await heading.boundingBox())?.y ?? 0))).toBeLessThan(1);
+		expect(Math.abs(first.top - (await box(heading)).y)).toBeLessThan(1);
 	});
 
 	test("Insights doesn't ask for an import before it knows there's no history", async ({ page }) => {
 		await mockSpotify(page, { latency: 2500 });
 		await page.goto("/insights");
 		await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeVisible();
-		// Spotify hasn't said who is signed in yet, so the history (kept per account) can't open.
+		// The history is kept per account, and Spotify hasn't said who is signed in yet.
 		await expect(page.getByRole("status", { name: "Loading your history" })).toBeVisible();
 		await expect(page.getByText("Unlock the full picture")).toHaveCount(0);
 		await expect(page.getByText("So far these are only the plays Statsify saved.")).toBeVisible({ timeout: 20_000 });
@@ -431,7 +530,7 @@ test.describe("signed in", () => {
 		await expect(alert).toBeVisible({ timeout: 30_000 });
 		await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
 
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Import history" }).click();
+		await openPage(page, "Import history");
 		await expect(page.getByRole("button", { name: "Choose files" })).toBeDisabled();
 		await expect(page.getByText("can't reach Spotify to check which account you're signed in to")).toBeVisible({
 			timeout: 30_000,
@@ -442,9 +541,7 @@ test.describe("signed in", () => {
 		await mockSpotify(page);
 		let listed = false;
 		await page.route("https://api.spotify.com/v1/**", (route) =>
-			listed
-				? route.fallback()
-				: route.fulfill({ status: 403, headers: { "access-control-allow-origin": "*" }, json: { error: { status: 403, message: "User not registered in the Developer Dashboard" } } }),
+			listed ? route.fallback() : webApiError(route, 403, "User not registered in the Developer Dashboard"),
 		);
 		await page.goto("/");
 		const why = page.getByRole("main").getByRole("alert").first();
@@ -461,7 +558,7 @@ test.describe("signed in", () => {
 	test("Import history says an account isn't on the app's user list, rather than blaming the connection", async ({ page }) => {
 		await mockSpotify(page);
 		await page.route("https://api.spotify.com/v1/**", (route) =>
-			route.fulfill({ status: 403, headers: { "access-control-allow-origin": "*" }, json: { error: { status: 403, message: "User not registered in the Developer Dashboard" } } }),
+			webApiError(route, 403, "User not registered in the Developer Dashboard"),
 		);
 		await page.goto("/import");
 		await expect(page.getByRole("button", { name: "Choose files" })).toBeDisabled();
@@ -470,7 +567,7 @@ test.describe("signed in", () => {
 		await expect(why).not.toContainText("can't reach Spotify");
 	});
 
-	test("Top genres: an empty account gets one explanation, not zeros; a failed list, an error", async ({ page }) => {
+	test("Top genres gives an empty account one explanation, not zeros", async ({ page }) => {
 		await mockSpotify(page, { empty: true });
 		await page.goto("/top/genres");
 		const main = page.locator("#main");
@@ -486,7 +583,7 @@ test.describe("signed in", () => {
 			.getByRole("region", { name: "Top tracks this month" })
 			.getByRole("heading", { name: "Not enough listening yet" });
 		await expect(note).toBeVisible();
-		// The page-wide empty state's 56 px of padding, halved where it sits inside a section.
+		// An empty state with a page to itself has 56 px.
 		expect(await note.evaluate((el) => getComputedStyle(el.parentElement!).paddingTop)).toBe("32px");
 	});
 
@@ -505,28 +602,49 @@ test("the saved log gives each song its room on a 320 px phone", async ({ page }
 	await page.getByRole("radio", { name: /^Saved log/ }).click();
 	const table = page.getByRole("table", { name: "Most recent 300 plays in your saved log" });
 	await expect(table.getByRole("row").nth(1)).toBeVisible();
-	expect(await whole(table, "tbody tr:nth-child(-n+6) td:first-child button")).toEqual([]);
-	// When it was played, whole too, though the When column has no room here.
+	expect(await cutShort(table, "tbody tr:nth-child(-n+6) td:first-child button")).toEqual([]);
+	// The When column has no room here, so the time is under the song.
 	await expect(table.getByRole("row").nth(1).getByText(/, \d+:\d\d [AP]M$/).filter({ visible: true })).toHaveCount(1);
-	expect(await whole(table, "tbody tr:nth-last-child(-n+6) td:first-child p:last-child")).toEqual([]);
+	expect(await cutShort(table, "tbody tr:nth-last-child(-n+6) td:first-child p:last-child")).toEqual([]);
 });
 
 test("the import summary keeps a file's name readable on a 320 px phone", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 568 });
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");
-	await page.locator('input[type="file"]').setInputFiles({
-		name: "Streaming_History_Audio_2024-2026_0.json",
-		mimeType: "application/json",
-		buffer: Buffer.from(
-			JSON.stringify([
-				{ ts: "2024-03-01T12:00:00Z", ms_played: 180_000, master_metadata_track_name: "Song", master_metadata_album_artist_name: "Band" },
-			]),
-		),
-	});
+	await page
+		.locator('input[type="file"]')
+		.setInputFiles({ ...historyFile(1), name: "Streaming_History_Audio_2024-2026_0.json" });
 	const file = page.getByRole("cell", { name: "Streaming_History_Audio_2024-2026_0.json" });
 	await expect(file).toBeVisible();
 	// Two or three lines, not twenty of two letters.
-	expect((await file.boundingBox())!.height).toBeLessThan(100);
-	expect(await page.evaluate(() => document.querySelector("main")!.scrollWidth - document.querySelector("main")!.clientWidth)).toBeLessThanOrEqual(1);
+	expect((await box(file)).height).toBeLessThan(100);
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
+});
+
+test("All time on Top charts adds up the whole history, and songs open their stats", async ({ page }) => {
+	await enterDemo(page, "/top/tracks");
+	await page.getByRole("radio", { name: /All time/ }).click();
+	await expect(page.getByText(/Everything from your first listen on/)).toBeVisible();
+	const summary = page.getByRole("region", { name: "All-time summary" });
+	for (const label of [
+		"Streams",
+		"Time listened",
+		"Songs",
+		"Days listened",
+		"First listen",
+		"Latest listen",
+		"Longest streak",
+		"Top genre",
+	])
+		await expect(summary.getByText(label, { exact: true })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Your songs" })).toBeVisible();
+	await page.getByRole("link", { name: "Genres & eras" }).click();
+	await expect(page.getByRole("list", { name: "Top genres all time" }).getByRole("listitem").first()).toBeVisible({ timeout: 15_000 });
+	await noSeriousA11y(page, "all time genres");
+
+	await page.goto("/recent");
+	await page.getByRole("table").first().getByRole("button", { name: /^(?!Play|Pause|More)/ }).first().click();
+	await expect(page.getByRole("dialog").getByText("Song", { exact: true })).toBeVisible();
+	await expect(page.getByRole("dialog").getByText("First listened", { exact: true })).toBeVisible();
 });

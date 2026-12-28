@@ -1,13 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop } from "./fake-desktop";
+import { fakeDesktop, restartAfter } from "./fake-desktop";
+import { box, holdAnswers, keptLists, openPage, signOut, songOf, storeSignIn, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
-import { keptLists, trackErrors } from "./helpers";
+import { apiPath, webApiError } from "./respond";
 
-/**
- * Playlists, Liked Songs and the playlist list kept on this device (IndexedDB): opening at once
- * after a restart, checking with Spotify whether they changed, and what happens when that goes
- * wrong.
- */
+/** Playlists, Liked Songs and the playlist list kept on this device (IndexedDB), and checked with Spotify. */
 
 /** The song count kept for a list ("playlist:playlist1", "liked"), or null when none is kept. */
 async function keptTotal(page: Page, list: string): Promise<number | null> {
@@ -28,19 +25,13 @@ async function keptTotal(page: Page, list: string): Promise<number | null> {
 	}, list);
 }
 
-/** Requests to this API path wait until released, as on a slow connection. */
-async function hold(page: Page, pathname: string): Promise<() => void> {
-	let release!: () => void;
-	const released = new Promise<void>((r) => (release = r));
-	await page.route(
-		(url) => url.hostname === "api.spotify.com" && url.pathname === `/v1${pathname}`,
-		async (route) => {
-			await released;
-			await route.fallback();
-		},
-	);
-	return release;
-}
+/** Every page of these lists but the first. */
+const laterPages =
+	(...paths: string[]) =>
+	(url: URL) =>
+		url.searchParams.has("offset") && paths.some((path) => apiPath(path)(url));
+
+const API = "https://api.spotify.com/**";
 
 const songRequests = (log: MockLog, id: string, from: number) =>
 	log.requests.slice(from).filter((r) => r.path.startsWith(`/playlists/${id}/items`)).length;
@@ -58,9 +49,8 @@ test.describe("kept playlists", () => {
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
 
 		const from = log.requests.length;
-		const release = await hold(page, "/playlists/playlist1");
+		const release = await holdAnswers(page, apiPath("/playlists/playlist1"));
 		await page.reload();
-		// The songs and the header, while Spotify hasn't said anything yet.
 		await expect(page.getByRole("heading", { level: 1, name: "Playlist 2" })).toBeVisible();
 		await expect(page.getByRole("status").filter({ hasText: /^60 tracks$/ })).toBeVisible();
 		await expect(page.getByRole("row").first()).toContainText("Track");
@@ -98,29 +88,26 @@ test.describe("kept playlists", () => {
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
 		const table = page.getByRole("table", { name: "Tracks in Playlist 2" });
 		const firstBefore = (await table.getByRole("row").first().textContent()) ?? "";
-		// 60 items, of which 6 unavailable: 54 rows, local files among them, unplayable.
+		// 60 items, 6 of them unavailable. Local files are listed but can't play.
 		await expect(page.getByRole("status").filter({ hasText: /^54 tracks$/ })).toBeVisible();
 		await expect(table.getByRole("button", { name: "Play Local song 9" })).toBeDisabled();
-		// The header has Spotify's count, and says why the list is shorter.
 		await expect(page.getByRole("main").getByText(/60 tracks·6 unavailable·/)).toBeVisible();
 
-		// Songs removed and the rest reversed, in Spotify's app.
 		log.editPlaylist("playlist1", (ids) => {
 			ids.splice(0, 10);
 			ids.reverse();
 		});
-		const release = await hold(page, "/playlists/playlist1/items");
+		const release = await holdAnswers(page, apiPath("/playlists/playlist1/items"));
 		await page.reload();
 		await expect(table.getByRole("row").first()).toHaveText(firstBefore);
 		await expect(page.getByRole("status").filter({ hasText: /^54 tracks$/ })).toBeVisible();
 		release();
 		await expect(page.getByRole("status").filter({ hasText: /^45 tracks$/ })).toBeVisible();
 		await expect(table.getByRole("row").first()).not.toHaveText(firstBefore);
-		// Kept again as it is now: a restart shows the new order straight away.
 		const firstAfter = (await table.getByRole("row").first().textContent()) ?? "";
 		// Spotify's count, which includes the items that aren't songs.
 		await expect.poll(() => keptTotal(page, "playlist:playlist1")).toBe(50);
-		const holdAgain = await hold(page, "/playlists/playlist1");
+		const holdAgain = await holdAnswers(page, apiPath("/playlists/playlist1"));
 		await page.reload();
 		await expect(table.getByRole("row").first()).toHaveText(firstAfter);
 		await expect(table.getByRole("button", { name: /^Play Local song/ }).first()).toBeDisabled();
@@ -143,23 +130,21 @@ test.describe("kept playlists", () => {
 	}) => {
 		await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
-		await page.route("https://api.spotify.com/**", (route) => route.abort("internetdisconnected"));
+		await page.route(API, (route) => route.abort("internetdisconnected"));
 		await page.reload();
 		await expect(page.getByRole("heading", { level: 1, name: "Playlist 2" })).toBeVisible();
 		await expect(page.getByRole("row").first()).toBeVisible();
 		const note = page.getByRole("status").filter({ hasText: "Showing the copy saved on this device" });
 		await expect(note).toContainText("You're offline", { timeout: 20_000 });
-		// Try again at the note's far edge, not straight after its words.
-		const noteBox = await note.boundingBox();
-		const retryBox = await note.getByRole("button", { name: "Try again" }).boundingBox();
-		expect(noteBox!.x + noteBox!.width - (retryBox!.x + retryBox!.width)).toBeLessThan(24);
+		// At the note's far edge, not straight after its words.
+		const [noteBox, retryBox] = [await box(note), await box(note.getByRole("button", { name: "Try again" }))];
+		expect(noteBox.x + noteBox.width - (retryBox.x + retryBox.width)).toBeLessThan(24);
 
-		// Back online: Try again checks it, and the note goes.
-		await page.unroute("https://api.spotify.com/**");
+		await page.unroute(API);
 		await note.getByRole("button", { name: "Try again" }).click();
 		await expect(note).toHaveCount(0);
 
-		await page.route("https://api.spotify.com/**", (route) => route.abort("internetdisconnected"));
+		await page.route(API, (route) => route.abort("internetdisconnected"));
 		await page.goto("/playlist/playlist2");
 		await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible({ timeout: 20_000 });
 	});
@@ -167,27 +152,19 @@ test.describe("kept playlists", () => {
 	test("Play and Shuffle wait for the whole list, not the songs that have arrived", async ({ page }) => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page, { playlistSizes: [300], likedCount: 300 });
-		let release!: () => void;
-		const released = new Promise<void>((r) => (release = r));
-		await page.route(
-			(url) => /^\/v1\/(me\/tracks|playlists\/playlist0\/items)$/.test(url.pathname) && url.searchParams.has("offset"),
-			async (route) => {
-				await released;
-				await route.fallback();
-			},
-		);
+		const release = await holdAnswers(page, laterPages("/me/tracks", "/playlists/playlist0/items"));
 		await page.goto("/library?tab=liked");
 		const main = page.locator("#main");
 		await expect(main.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toBeVisible();
 		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
 		await expect(main.getByRole("button", { name: "Shuffle", exact: true })).toBeDisabled();
-		// What the search covers so far isn't all of them.
+		// The search doesn't cover all of them yet.
 		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute(
 			"placeholder",
 			"Search liked songs",
 		);
 
-		// A playlist in its own order plays itself; sorted, Play would play the songs on screen.
+		// Spotify plays a playlist in its own order; sorted, Play sends the songs on screen.
 		await page.goto("/playlist/playlist0");
 		await expect(main.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("row").first()).toBeVisible();
 		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
@@ -227,7 +204,7 @@ test.describe("kept playlists", () => {
 		await expect(table.getByRole("row").first()).toContainText("Track 1");
 		await expect(page.getByRole("status").filter({ hasText: /^Loading tracks · [\d,]+ of 2,000$/ })).toBeVisible();
 		await expect(page.getByRole("status").filter({ hasText: /^2,000 tracks$/ })).toBeVisible({ timeout: 30_000 });
-		// Each page once, a few at a time, plus the two Spotify refused.
+		// 40 pages, and the two Spotify refused.
 		expect(songRequests(log, "playlist0", 0)).toBe(42);
 		await page.locator("#main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(table.getByRole("row").last().getByRole("cell").first()).toHaveText("2000");
@@ -238,25 +215,16 @@ test.describe("kept playlists", () => {
 	test("a song in focus while a long playlist arrives keeps it as the rest come in", async ({ page }) => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { playlistSizes: [2_000, 140] });
-		// A long list seen before, as most sessions will have: its code is loaded.
+		// Loads the code of long lists.
 		await page.goto("/playlist/playlist1");
 		await expect(page.getByRole("status").filter({ hasText: /^140 tracks$/ })).toBeVisible();
-		let release!: () => void;
-		const released = new Promise<void>((r) => (release = r));
-		await page.route(
-			(url) => url.pathname === "/v1/playlists/playlist0/items" && url.searchParams.has("offset"),
-			async (route) => {
-				await released;
-				await route.fallback();
-			},
-		);
-		await page.getByRole("link", { name: "Library" }).first().click();
+		const release = await holdAnswers(page, laterPages("/playlists/playlist0/items"));
+		await openPage(page, "Library");
 		await page.getByRole("link", { name: "Playlist 1", exact: true }).click();
 		const play = page
 			.getByRole("table", { name: "Tracks in Playlist 1" })
 			.getByRole("button", { name: "Play Track 27", exact: true });
 		await expect(play).toBeVisible();
-		// Arriving puts focus on the page's heading (120 ms on); from there, to the song.
 		await expect(page.getByRole("heading", { level: 1, name: "Playlist 1" })).toBeFocused();
 		await play.focus();
 		release();
@@ -271,31 +239,14 @@ test.describe("kept playlists", () => {
 		await page.goto("/library");
 		await expect.poll(() => keptLists(page)).toContain("me:playlists");
 
-		// Someone else signs in on this device; their Spotify can't see the first one's playlist.
 		log.switchAccount("someone-else");
-		await page.evaluate(() =>
-			localStorage.setItem(
-				"ss.auth",
-				JSON.stringify({
-					accessToken: "access-9",
-					refreshToken: "refresh-9",
-					expiresAt: Date.now() + 3_600_000,
-					scope: "",
-					login: "second",
-				}),
-			),
-		);
+		await storeSignIn(page, "someone-else");
 		await page.route(
 			(url) => url.pathname.startsWith("/v1/playlists/playlist1"),
-			(route) =>
-				route.fulfill({
-					status: 404,
-					contentType: "application/json",
-					body: JSON.stringify({ error: { status: 404, message: "Not found" } }),
-				}),
+			(route) => webApiError(route, 404, "Not found"),
 		);
-		const releaseMe = await hold(page, "/me");
-		const releaseDetails = await hold(page, "/playlists/playlist1");
+		const releaseMe = await holdAnswers(page, apiPath("/me"));
+		const releaseDetails = await holdAnswers(page, apiPath("/playlists/playlist1"));
 		await page.goto("/playlist/playlist1");
 		await expect(page.getByRole("status").filter({ hasText: "Loading tracks" })).toBeVisible();
 		await page.waitForTimeout(500);
@@ -309,8 +260,7 @@ test.describe("kept playlists", () => {
 		await page.goto("/library");
 		await expect.poll(() => keptLists(page)).toEqual(["someone-else:playlists"]);
 		await page.goto("/settings");
-		// The Settings page's button: the sidebar has one too, there before the page arrives.
-		await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+		await signOut(page);
 		await expect.poll(() => keptLists(page)).toEqual([]);
 	});
 
@@ -323,7 +273,7 @@ test.describe("kept playlists", () => {
 		await other.addInitScript(() => sessionStorage.setItem("mock-seeded", "1"));
 		await mockSpotify(other);
 		await other.goto("/settings");
-		await other.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+		await signOut(other);
 		await expect(page.getByText("Your session ended in another Statsify tab.")).toBeVisible();
 		await page.waitForTimeout(3_000);
 		expect(await keptLists(page)).toEqual([]);
@@ -346,7 +296,7 @@ test.describe("kept playlists", () => {
 		const log = await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist2", "playlist:playlist2");
 		const second = await context.newPage();
-		// The same sign-in as the first tab, not a fresh one.
+		// The first tab's sign-in, not the mock's fresh one.
 		await second.addInitScript(() => sessionStorage.setItem("mock-seeded", "1"));
 		const secondLog = await mockSpotify(second);
 		await second.goto("/playlist/playlist2");
@@ -360,7 +310,6 @@ test.describe("kept playlists", () => {
 		const errors = trackErrors(page);
 		await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
-		// Damage both records of the kept copy.
 		await page.evaluate(
 			() =>
 				new Promise<void>((resolve) => {
@@ -385,7 +334,6 @@ test.describe("kept playlists", () => {
 		await expect(page.getByRole("status").filter({ hasText: /^60 tracks$/ })).toBeVisible();
 		await expect.poll(() => keptLists(page)).toContain("me:playlist:playlist1");
 
-		// Storage full: every write fails, and nothing shows it.
 		await page.addInitScript(() => {
 			IDBObjectStore.prototype.put = () => {
 				throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
@@ -409,14 +357,13 @@ test.describe("kept playlists", () => {
 		await expect(page.getByRole("status").filter({ hasText: /^120 songs$/ })).toBeVisible();
 		await expect.poll(() => keptLists(page)).toContain("me:liked");
 
-		// From a song's menu on another page: into playlist 4, and Liked Songs.
 		await page.goto("/playlist/playlist0");
 		const menu = page
 			.getByRole("table", { name: "Tracks in Playlist 1" })
 			.getByRole("row")
 			.nth(12)
 			.getByRole("button", { name: /^More options for/ });
-		const title = ((await menu.getAttribute("aria-label")) ?? "").replace("More options for ", "");
+		const title = await songOf(menu);
 		await menu.click();
 		await page.getByRole("menuitem", { name: "Add to playlist…" }).click();
 		const dialog = page.getByRole("dialog", { name: "Add to playlist" });
@@ -433,7 +380,7 @@ test.describe("kept playlists", () => {
 		await expect.poll(() => keptTotal(page, "playlist:playlist3")).toBe(9);
 
 		const from = log.requests.length;
-		const releaseSongs = await hold(page, "/playlists/playlist3/items");
+		const releaseSongs = await holdAnswers(page, apiPath("/playlists/playlist3/items"));
 		await page.goto("/playlist/playlist3");
 		await expect(page.getByRole("status").filter({ hasText: /^9 tracks$/ })).toBeVisible();
 		await expect(page.getByRole("table").getByRole("row").last()).toContainText(title);
@@ -449,23 +396,14 @@ test.describe("kept playlists", () => {
 	test("a song unliked while Liked Songs downloads the first time is gone once it has", async ({ page }) => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page, { scope: "user-library-modify user-library-read", likedCount: 300 });
-		// The songs after the first 50 are asked for, or answered, only after the change.
-		let release!: () => void;
-		const released = new Promise<void>((r) => (release = r));
-		await page.route(
-			(url) => url.pathname === "/v1/me/tracks" && url.searchParams.has("offset"),
-			async (route) => {
-				await released;
-				await route.fallback();
-			},
-		);
+		const release = await holdAnswers(page, laterPages("/me/tracks"));
 		await page.goto("/library?tab=liked");
 		const table = page.getByRole("table", { name: "Liked songs" });
 		const menu = table
 			.getByRole("row")
 			.nth(1)
 			.getByRole("button", { name: /^More options for/ });
-		const title = ((await menu.getAttribute("aria-label")) ?? "").replace("More options for ", "");
+		const title = await songOf(menu);
 		await menu.click();
 		await page.getByRole("menuitem", { name: "Remove from Liked Songs" }).click();
 		await expect.poll(() => log.library.length).toBe(1);
@@ -492,7 +430,6 @@ test.describe("kept playlists", () => {
 			.click();
 		const waiting = page.getByRole("status").filter({ hasText: "Finish signing in" });
 		await waiting.getByRole("button", { name: "Cancel" }).click();
-		// Still signed in as the same account, with the same sign-in: its playlist opens from what was kept.
 		await expect(waiting).toBeHidden();
 		await expect(page.getByRole("link", { name: "Library" }).first()).toBeVisible();
 		await page.waitForTimeout(500);
@@ -504,17 +441,10 @@ test.describe("kept playlists", () => {
 		await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
 		await expect.poll(() => Boolean(desktop.savedState.get("ss.auth"))).toBe(true);
-		// Windows ended the app and the WebView lost its storage. At the next start the shell's copy
-		// answers late (a slow disk at boot): the app is on screen signed out until it does.
+		// Signed out on screen until the copy answers.
 		await desktop.setFault("state_load", { delayMs: 8_000, times: 1 });
-		await page.route("**/__statsify-closed", (route) =>
-			route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
-		);
-		await page.goto("/__statsify-closed");
-		await page.evaluate(() => localStorage.clear());
-		await page.goto("/");
+		await restartAfter(page, () => localStorage.clear());
 		await expect(page.getByRole("button", { name: "Connect Spotify" })).toBeVisible();
-		// Then the copy puts the sign-in back: the same account, with what it kept.
 		await expect(page.getByRole("link", { name: "Library" }).first()).toBeVisible({ timeout: 15_000 });
 		await page.waitForTimeout(500);
 		expect(await keptLists(page)).toContain("me:playlist:playlist1");
@@ -525,7 +455,7 @@ test.describe("kept playlists", () => {
 		await page.goto("/library");
 		await expect(page.getByRole("link", { name: "Playlist 120" })).toBeVisible();
 		await expect.poll(() => keptLists(page)).toContain("me:playlists");
-		const release = await hold(page, "/me/playlists");
+		const release = await holdAnswers(page, apiPath("/me/playlists"));
 		await page.reload();
 		await expect(page.getByRole("link", { name: "Playlist 120" })).toBeVisible();
 		release();

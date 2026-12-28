@@ -1,22 +1,15 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { fakeDesktop } from "./fake-desktop";
-import { noSeriousA11y, trackErrors } from "./helpers";
+import { fakeDesktop, openedUrls } from "./fake-desktop";
+import { noSeriousA11y, overviewHeading, trackErrors, visit } from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 
-/**
- * Attacks from outside the app: another site framing it, secrets in what people share from the
- * developer log, more Spotify permissions than it uses, double submits, and local storage that
- * another program (or a hand edit) has filled with hostile values.
- */
-
-/** Nothing reaches the real internet; the tests route what they expect. Call before other routes. */
+/** Abort requests to anywhere but this machine. Call before routing the ones a test expects. */
 async function offline(page: Page) {
 	await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
 }
 
-/** Signed out, with a Client ID, so "Connect Spotify" starts a sign-in. */
 async function withClientId(page: Page) {
 	await page.addInitScript(
 		(clientId) =>
@@ -31,8 +24,7 @@ test.describe("clickjacking", () => {
 		baseURL,
 	}) => {
 		const log = await mockSpotify(page);
-		// Another origin on this machine (Chrome won't let a page it can't place on the local
-		// network frame a local one, so the attacker's page is really served).
+		// Served for real: Chrome doesn't let a page it can't place on the local network frame a local one.
 		const evil = createServer((_req, res) => {
 			res.setHeader("Content-Type", "text/html");
 			res.end(
@@ -47,7 +39,6 @@ test.describe("clickjacking", () => {
 			await expect(frame.getByRole("link", { name: "Open Statsify" })).toHaveAttribute("target", "_blank");
 			await expect(frame.getByRole("navigation")).toHaveCount(0);
 			await page.waitForTimeout(1_000);
-			// The signed-in session in the frame never started: not one call to Spotify.
 			expect(log.requests).toEqual([]);
 		} finally {
 			evil.close();
@@ -105,9 +96,7 @@ test.describe("sign-in", () => {
 		await withClientId(page);
 		await page.goto("/");
 		await page.getByRole("button", { name: "Connect Spotify" }).first().click();
-		const opened = async () =>
-			((await desktop.calls()).find((c) => c.cmd === "plugin:opener|open_url")?.args as { url?: string } | undefined)
-				?.url ?? "";
+		const opened = async () => (await openedUrls(desktop))[0] ?? "";
 		await expect.poll(opened).toMatch(/^https:\/\/accounts\.spotify\.com\/authorize\?/);
 		const scopes = new URL(await opened()).searchParams.get("scope")!.split(" ");
 		expect(scopes).not.toContain("streaming");
@@ -138,8 +127,7 @@ test.describe("sign-in", () => {
 test.describe("developer log", () => {
 	test("the system info people paste into bug reports names no one: not the account, not a device", async ({ page }) => {
 		await mockSpotify(page, { devices: [{ id: "d1", name: "Sam Example's MacBook Pro", type: "Computer", is_active: true }] });
-		await page.goto("/now-playing");
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await visit(page, "/now-playing");
 		await expect(page.getByText("Sam Example's MacBook Pro").first()).toBeAttached();
 		await page.keyboard.press("Control+Shift+L");
 		const dialog = page.getByRole("dialog", { name: "Developer log" });
@@ -162,7 +150,7 @@ test.describe("instant playlists", () => {
 		await expect(page.getByText(/^Saved “Top songs · .+” to your Spotify$/)).toBeVisible();
 		await page.waitForTimeout(500);
 		expect(log.created).toHaveLength(1);
-		// Fixed name and description: no song, artist or playlist names from Spotify end up in them.
+		// Spotify's names for songs, artists and playlists stay out of both.
 		expect(log.created[0]).toMatchObject({
 			description: "Made with Statsify from your listening history.",
 			public: false,
@@ -178,13 +166,43 @@ test.describe("instant playlists", () => {
 });
 
 test.describe("tampered local storage", () => {
+	test("corrupted local storage doesn't crash the app", async ({ page }) => {
+		const errors = trackErrors(page);
+		await page.addInitScript(() => {
+			localStorage.setItem("ss.settings", "{not json");
+			localStorage.setItem("ss.auth", "garbage");
+			localStorage.setItem("ss.demo", "maybe");
+		});
+		await page.goto("/");
+		await expect(page.getByRole("heading", { level: 1, name: /by the numbers/i })).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	test("nonsense setting values fall back to safe defaults", async ({ page }) => {
+		const errors = trackErrors(page);
+		await page.addInitScript(() => {
+			localStorage.setItem("ss.demo", "true");
+			localStorage.setItem("ss.settings", JSON.stringify({ state: { theme: "hacker", accent: 42, transparency: "yes", transparencyLevel: "lots", motion: null, previewVolume: 99, defaultRange: "forever" }, version: 1 }));
+		});
+		await page.goto("/top/tracks");
+		await expect(page.getByRole("heading", { level: 1, name: /top tracks/i })).toBeVisible();
+		const html = page.locator("html");
+		await expect(html).toHaveAttribute("data-theme", "midnight");
+		await expect(html).toHaveAttribute("data-accent", "lime");
+		const alpha = await page.evaluate(() => document.documentElement.style.getPropertyValue("--bg-alpha"));
+		expect(Number.isFinite(Number(alpha))).toBe(true);
+		await page.goto("/settings");
+		await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
 	test("hostile saved values can't crash pages, pollute objects or break pin moves", async ({ page }) => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { settings: { defaultRange: "all_time" } });
 		await page.addInitScript(() => {
 			if (sessionStorage.getItem("tampered")) return;
 			sessionStorage.setItem("tampered", "1");
-			// Written raw: JSON.stringify would drop "__proto__" keys.
+			// Written by hand, as JSON.stringify drops "__proto__" keys.
 			localStorage.setItem(
 				"ss.art",
 				'{"v":1,"tracks":null,"artists":{"__proto__":{"img":"x"}},"names":{"__proto__":"x","constructor":7}}',
@@ -229,7 +247,7 @@ test.describe("tampered local storage", () => {
 		).toEqual([]);
 		expect(await page.evaluate(() => document.documentElement.style.cssText)).not.toMatch(/display|evil|url\(/);
 
-		// A pin id with quotes in it moves like any other, and keeps the focus.
+		// The pin whose id has a quote in it.
 		const pinned = page.getByRole("list", { name: "Pinned" });
 		const quoted = pinned.getByRole("link", { name: "Quoted pin" });
 		await quoted.focus();
@@ -238,7 +256,7 @@ test.describe("tampered local storage", () => {
 		await expect(quoted).toBeFocused();
 		await expect(pinned.locator('img[src^="javascript:"]')).toHaveCount(0);
 
-		// Saving a playlist reads the stored scope: a number there mustn't break it.
+		// Saving a playlist reads the stored scope, here a number.
 		await page.goto("/streams?range=24h");
 		await page
 			.getByRole("group", { name: "Top songs as a playlist" })
@@ -248,14 +266,14 @@ test.describe("tampered local storage", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("hostile values in 1.4.0's layout, colours, New releases' last look and colour cache: the app runs, nothing unknown reaches the page, nothing hostile is written", async ({
+	test("hostile values in the layout, colours, New releases' last look and colour cache reach neither the page nor what is saved next", async ({
 		page,
 	}) => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { artistCount: 3, playlistSizes: [5] });
 		const deep = "[".repeat(20_000) + "]".repeat(20_000);
 		const seeded = {
-			// Written raw: JSON.stringify would drop "__proto__" keys.
+			// Written by hand, as JSON.stringify drops "__proto__" keys.
 			"ss.layout":
 				'{"state":{"__proto__":{"start":{"kind":"page","path":"/library"},"nav":{"hidden":["/top"]},"overview":[]},' +
 				'"overview":[{"id":"<img src=x onerror=window.__xss=1>","type":"recent"},{"id":"evil","type":"javascript:alert(1)"},' +
@@ -300,11 +318,10 @@ test.describe("tampered local storage", () => {
 		const sidebar = page.getByRole("navigation", { name: "Main" });
 
 		await page.goto("/");
-		await expect(page.getByRole("heading", { level: 1, name: /good (morning|afternoon|evening)|up late/i })).toBeVisible();
+		await expect(overviewHeading(page)).toBeVisible();
 		await expect(page.getByRole("main").locator('h2[id$="-heading"]').first()).toBeVisible();
 		await noSeriousA11y(page, "overview from a hostile layout");
-		// Only the names Statsify sets reach <html>, each with a plain value: no see-through level, tint
-		// or tooltip colour from the cache, and nothing read from it but colours.
+		// Only the variables Statsify sets reach <html>, each with a plain value.
 		const style = await page.evaluate(() => {
 			const s = document.documentElement.style;
 			return Object.fromEntries(Array.from({ length: s.length }, (_, i) => [s.item(i), s.getPropertyValue(s.item(i))]));
@@ -314,7 +331,6 @@ test.describe("tampered local storage", () => {
 		expect(Object.keys(style).filter((name) => !APP_SETS.test(name))).toEqual([]);
 		expect(Object.values(style).join(" ")).not.toMatch(/url\(|expression|evil|display|;|\}/);
 		expect(style["--bg-alpha"]).toBe("1");
-		// The tint is worked out again, from a colour that isn't one: the default.
 		expect(style["--bg"]).not.toBe("#ff0000");
 		expect(
 			await page.evaluate(() =>
@@ -322,14 +338,14 @@ test.describe("tampered local storage", () => {
 			),
 		).toEqual([]);
 		expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
-		// The sidebar as far as it was valid: Insights hidden, Settings never.
+		// Settings can't be hidden.
 		await expect(sidebar.getByRole("link", { name: "Settings" })).toBeVisible();
 		await expect(sidebar.getByRole("link", { name: "Insights" })).toHaveCount(0);
 		await expect(sidebar.getByRole("link", { name: "Streams" })).toBeVisible();
-		// Reading wrote nothing back: what storage holds is as it was, until the app has something to save.
+		// Reading writes nothing back.
 		for (const key of ["ss.layout", "ss.colors", "ss.releases-seen"])
 			expect(await stored(key), key).toBe(seeded[key as keyof typeof seeded]);
-		// The colour cache is worked out again: known names, plain colours, no album colour.
+		// The colour cache is worked out again.
 		const cache = JSON.parse((await stored("ss.accentVars")) ?? "{}") as { vars: Record<string, string>; album?: unknown };
 		expect(cache.album).toBeUndefined();
 		for (const [name, value] of Object.entries(cache.vars)) {
@@ -338,7 +354,6 @@ test.describe("tampered local storage", () => {
 			expect(value).toMatch(/^(#[0-9a-f]{6}|rgb\([0-9 ./]+\))$/);
 		}
 
-		// What the app writes, once there is something to save, holds only what it checked.
 		await page.getByRole("button", { name: "Customise", exact: true }).first().click();
 		await page.getByRole("button", { name: "Options for Recently played" }).click();
 		await page.getByRole("menuitem", { name: "Move to top" }).click();
@@ -363,8 +378,7 @@ test.describe("tampered local storage", () => {
 		});
 		expect(Object.keys(JSON.parse(written["ss.releases-seen"]))).toEqual(["user:me"]);
 		const state = (JSON.parse(written["ss.layout"]) as { state: Record<string, unknown> }).state;
-		// Too deep to write back, or huge: gone. The Overview, the sidebar, the start page and New
-		// releases' choices as they were saved, checked.
+		// The parts too deep or too long to write back are gone.
 		expect(Object.keys(state).sort()).toEqual(["cards", "future", "nav", "overview", "releases", "start"]);
 		expect(state.overview).toEqual([
 			{ id: "recent", type: "recent", width: "full", options: { rows: 10 } },
@@ -378,7 +392,7 @@ test.describe("tampered local storage", () => {
 		});
 		expect(state.start).toEqual({ kind: "page", path: "/library" });
 		expect(state.releases).toEqual({ days: 90, kinds: "all", background: true });
-		// A part nothing has changed yet stays as stored, as a newer version's would: what reads it checks it.
+		// A part nothing has changed stays as stored, as a newer version may have written it. What reads it checks it.
 		expect(state.cards).toEqual({ top: { view: "<b>", size: 1 } });
 		expect(errors).toEqual([]);
 	});

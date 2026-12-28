@@ -1,19 +1,9 @@
 /**
- * The desktop app's listening-history database (`src-tauri/src/history.rs`) for the fake desktop
- * (`fake-desktop.ts`). It is kept in the test, outside the page, so it outlasts reloads the way
- * the real file outlasts the WebView, and it answers like the shell:
- *
- * - `history_load`: the account's history in the binary load format ("SSH1", docs/DATABASE.md,
- *   `decodeHistory` in app/history/sqlite.ts), or nothing when there is none;
- * - `history_apply`: a whole history (`replace`, with the parts `history_stage` held back) or a
- *   difference, refused with "history_changed" unless the account holds what it was computed
- *   from (`expect`);
- * - `history_stage`: part of a rewrite, dropped by the next first part or a finish that doesn't
- *   match (it is the shell's process that keeps them, so a reload doesn't);
- * - `history_delete` and `history_info`.
+ * The desktop app's listening-history database (`src-tauri/src/history.rs`) for the fake desktop:
+ * the same saves, refusals and binary load format (docs/DATABASE.md).
  */
 
-/** A play as the UI sends it (`PlayRow` in app/history/diff.ts). */
+/** A play as the UI sends it (`PlayRow` in `app/history/diff.ts`). */
 export type PlayRow = [
 	endedAt: number,
 	msPlayed: number,
@@ -28,7 +18,7 @@ export type PlayRow = [
 	durationMs: number | null,
 ];
 
-export interface HistoryMeta {
+interface HistoryMeta {
 	sources: unknown[];
 	podcastMs: number;
 	podcastPlays: number;
@@ -56,9 +46,9 @@ interface Account extends HistoryMeta {
 	extras: Record<string, unknown>;
 }
 
-/** The shell's answers to a finish whose parts aren't all there, and to a stale difference. */
-export const INTERRUPTED = "The save was interrupted before all of it arrived. It starts again with the next save.";
-export const CHANGED = "history_changed";
+/** The shell's refusals: of a finish whose parts aren't all there, and of a stale change. */
+const INTERRUPTED = "The save was interrupted before all of it arrived. It starts again with the next save.";
+const CHANGED = "history_changed";
 
 const UNKNOWN = 255;
 
@@ -72,14 +62,13 @@ export class FakeHistoryDb {
 	private songs = new Map<string, { image: string | null; duration: number | null }>();
 	private staging: { owner: string; id: string; rows: PlayRow[] } | null = null;
 	private nextId = 1;
-	/** Accounts whose history the database answers damaged (`setCorrupt`). */
 	private corrupt = new Set<string>();
 
 	constructor(initial: Record<string, PlayRow[]> = {}) {
 		for (const [owner, rows] of Object.entries(initial)) this.set(owner, rows);
 	}
 
-	/** Store `rows` as `owner`'s whole history, as if the app had saved it. */
+	/** Store `rows` as `owner`'s whole history. */
 	set(owner: string, rows: PlayRow[], meta: Partial<HistoryMeta> = {}): void {
 		this.accounts.set(owner, {
 			sources: [{ kind: "api", label: "Tracked by this app", plays: rows.length, importedAt: 1 }],
@@ -93,13 +82,10 @@ export class FakeHistoryDb {
 		this.insert(this.accounts.get(owner)!, rows);
 	}
 
-	/**
-	 * Saves (`history_apply`, `history_stage`) that are made but answered with an error, as if the
-	 * answer never reached the page: the next `n`.
-	 */
+	/** How many of the next saves are made but answered with an error, as if the answer were lost. */
 	lostAnswers = 0;
 
-	/** Answer `owner`'s history damaged (cut short) from now on, or as it is again. */
+	/** Whether loading `owner`'s history gives it cut short. */
 	setCorrupt(owner: string, corrupt: boolean): void {
 		if (corrupt) this.corrupt.add(owner);
 		else this.corrupt.delete(owner);
@@ -109,13 +95,6 @@ export class FakeHistoryDb {
 	plays(owner: string): PlayRow[] | null {
 		const account = this.accounts.get(owner);
 		return account ? sorted(account.plays).map((p) => p.row) : null;
-	}
-
-	meta(owner: string): HistoryMeta | null {
-		const account = this.accounts.get(owner);
-		if (!account) return null;
-		const { sources, podcastMs, podcastPlays, updatedAt, extras } = account;
-		return { sources, podcastMs, podcastPlays, updatedAt, extras };
 	}
 
 	load(owner: string): number[] {
@@ -188,7 +167,6 @@ export class FakeHistoryDb {
 	private insert(account: Account, rows: PlayRow[]) {
 		for (const row of rows) {
 			const song = this.songs.get(songKey(row)) ?? { image: null, duration: null };
-			// The latest artwork and length a save knows win; unknown ones keep what is stored.
 			song.image = row[9] || song.image;
 			song.duration = row[10] && row[10] > 0 ? row[10] : song.duration;
 			this.songs.set(songKey(row), song);
@@ -196,7 +174,7 @@ export class FakeHistoryDb {
 		}
 	}
 
-	/** `history_load`'s answer for an account (`load` and `encode` in history.rs). */
+	/** The binary load format (`encode` in history.rs). */
 	private encode(account: Account): Uint8Array {
 		const plays = sorted(account.plays);
 		const tracks: [string, number, number, string | null, string | null, number | null][] = [];

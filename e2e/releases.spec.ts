@@ -1,20 +1,34 @@
-import { expect, test, type Page } from "@playwright/test";
-import { enterDemo, noSeriousA11y, settled, setVisible, trackErrors } from "./helpers";
-import { daysAgo, mockSpotify, release } from "./mock-spotify";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+	announced,
+	box,
+	enterDemo,
+	noSeriousA11y,
+	openPage,
+	playerBar,
+	recordAnnouncements,
+	seedDemo,
+	seedLayout,
+	seedStorage,
+	settled,
+	setVisible,
+	sidewaysScroll,
+	storedJson,
+	trackErrors,
+	widget,
+} from "./helpers";
+import { daysAgo, release } from "./mock-catalogue";
+import { mockSpotify } from "./mock-spotify";
+import { html } from "./respond";
 
-/**
- * New releases: albums and singles from the user's artists, in the demo and against the fake
- * Spotify, where the scan's pace is what's tested: one request at a time, a second apart, none
- * while hidden, none again within a day, a break after a 429.
- */
+/** New releases, in the demo and against the fake Spotify, where the pace of the check is what matters. */
+
+const FIVE_DAYS_AGO = Date.now() - 5 * 86_400_000;
 
 const main = (page: Page) => page.locator("#main");
 const cards = (page: Page) => main(page).getByRole("button", { name: /^Play / });
 
-/**
- * Three artists, one playlist of five songs: a scan of eight requests. Artist 2 has ten older
- * albums ahead of a new single, which only a second request (for singles) finds.
- */
+/** Artist 2 has ten older albums ahead of a new single, which only a second request (for singles) finds. */
 const SMALL = {
 	artistCount: 3,
 	playlistSizes: [5],
@@ -33,7 +47,7 @@ test.describe("in the demo", () => {
 		const errors = trackErrors(page);
 		await enterDemo(page, "/releases");
 		await expect(page.getByRole("heading", { level: 1, name: "New releases" })).toBeVisible();
-		// The last 30 days: eight, the compilation and the one still to come left out.
+		// Without the compilation, and the one still to come.
 		await expect(cards(page)).toHaveCount(8);
 		await expect(
 			main(page)
@@ -43,14 +57,7 @@ test.describe("in the demo", () => {
 		await expect(main(page).locator("time").first()).toHaveAttribute("datetime", /^\d{4}-\d{2}(-\d{2})?$/);
 		await expect(main(page).getByText(/Collection/)).toHaveCount(0);
 		await settled(page);
-		const overflow = await page.evaluate(() => {
-			const box = document.getElementById("main");
-			return Math.max(
-				document.documentElement.scrollWidth - window.innerWidth,
-				box ? box.scrollWidth - box.clientWidth : 0,
-			);
-		});
-		expect(overflow).toBeLessThanOrEqual(1);
+		expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 		await noSeriousA11y(page, "/releases");
 		expect(errors).toEqual([]);
 	});
@@ -59,8 +66,8 @@ test.describe("in the demo", () => {
 		await enterDemo(page, "/releases");
 		await main(page).getByRole("button", { name: "View options" }).click();
 		await page.getByRole("menuitemradio", { name: "Small" }).click();
-		const play = (await cards(page).first().boundingBox())!;
-		const cover = (await main(page).locator("img").first().boundingBox())!;
+		const play = await box(cards(page).first());
+		const cover = await box(main(page).locator("img").first());
 		expect(play.width).toBeLessThanOrEqual(cover.width * 0.4);
 	});
 
@@ -84,7 +91,7 @@ test.describe("in the demo", () => {
 	test("plays a release, and opens its album and its artist", async ({ page }) => {
 		await enterDemo(page, "/releases");
 		await main(page).getByRole("button", { name: "Play Night Swim" }).click();
-		await expect(page.getByRole("region", { name: "Player" })).toContainText("Night Swim");
+		await expect(playerBar(page)).toContainText("Night Swim");
 		const card = main(page).locator("div.group", { has: page.getByRole("link", { name: "Night Swim" }) });
 		const artist = (await card.getByRole("link").nth(1).textContent()) ?? "";
 		await card.getByRole("link", { name: artist }).click();
@@ -95,24 +102,99 @@ test.describe("in the demo", () => {
 	});
 
 	test("marks what's new since the last look, and only until it's been seen", async ({ page }) => {
-		const lastLook = Date.now() - 5 * 86_400_000;
-		await page.addInitScript((at) => {
-			if (sessionStorage.getItem("seen-seeded")) return;
-			sessionStorage.setItem("seen-seeded", "1");
-			localStorage.setItem("ss.releases-seen", JSON.stringify({ demo: at }));
-		}, lastLook);
+		await seedStorage(page, { "ss.releases-seen": { demo: FIVE_DAYS_AGO } });
 		await enterDemo(page, "/releases");
-		// Out one and three days ago, after the last look.
 		await expect(main(page).getByText("New", { exact: true })).toHaveCount(2);
 		await expect(main(page).getByText(/^2 new releases since you last looked/)).toBeVisible();
-		await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+		await openPage(page, "Library");
 		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 		await page.goBack();
 		await expect(cards(page)).toHaveCount(8);
 		await expect(main(page).getByText("New", { exact: true })).toHaveCount(0);
 		await expect(main(page).getByText(/since you last looked/)).toHaveCount(0);
-		const seen = await page.evaluate(() => JSON.parse(localStorage.getItem("ss.releases-seen") ?? "{}").demo as number);
-		expect(seen).toBeGreaterThan(lastLook);
+		const seen = (await storedJson(page, "ss.releases-seen")).demo;
+		expect(seen).toBeGreaterThan(FIVE_DAYS_AGO);
+	});
+
+	test("the count of new releases is part of the link's name: in the sidebar, with icons only, as a phone tab and under More", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		// The widget on the Overview fetches what feeds the count.
+		await seedLayout(page, {
+			overview: [widget("new-releases")],
+			nav: { order: [], hidden: [], tabs: ["/", "/releases", "/search", "/library"] },
+		});
+		await seedStorage(page, { "ss.releases-seen": { demo: FIVE_DAYS_AGO } });
+		await page.goto("/");
+		await expect(
+			page.getByRole("region", { name: "New releases", exact: true }).getByRole("link").first(),
+		).toBeVisible();
+		const nav = page.getByRole("navigation", { name: "Main" });
+		await expect(nav.getByRole("link", { name: /^New releases ?, 2 new$/ })).toBeVisible();
+		// At a tablet's width the sidebar shows only icons.
+		await page.setViewportSize({ width: 820, height: 1000 });
+		await expect(nav.getByRole("link", { name: /^New releases ?, 2 new$/ })).toBeVisible();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(nav.getByRole("link", { name: /^Releases ?, 2 new$/ })).toBeVisible();
+		await page.evaluate(() => {
+			const ss = JSON.parse(localStorage.getItem("ss.layout")!);
+			ss.state.nav.tabs = ["/", "/top", "/search", "/library"];
+			localStorage.setItem("ss.layout", JSON.stringify(ss));
+			window.dispatchEvent(new StorageEvent("storage", { key: "ss.layout" }));
+		});
+		await nav.getByRole("button", { name: "More", exact: true }).click();
+		await expect(
+			page.getByRole("dialog", { name: "More" }).getByRole("link", { name: /^New releases ?, 2 new$/ }),
+		).toBeVisible();
+	});
+
+	test("G then N opens it only while single-key shortcuts are on, and every date is a <time>", async ({ page }) => {
+		await seedDemo(page, { motion: "reduced" });
+		await seedLayout(page, { overview: [widget("new-releases")] });
+		await page.goto("/settings");
+		const nav = page.getByRole("navigation", { name: "Main" });
+		await nav.getByRole("link", { name: /^New releases/ }).hover();
+		await expect(page.getByRole("tooltip", { includeHidden: true })).toHaveText("New releasesGthenN");
+		await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.locator("body").press("g");
+		await page.locator("body").press("n");
+		await page.waitForTimeout(300);
+		await expect(page).toHaveURL(/\/settings$/);
+		await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.locator("body").press("g");
+		await page.locator("body").press("n");
+		await expect(page.getByRole("heading", { level: 1, name: "New releases" })).toBeVisible();
+
+		const dates = (within: Locator) =>
+			within.locator("time").evaluateAll((times) => times.map((time) => time.getAttribute("datetime")));
+		const EIGHT_DATES = Array.from({ length: 8 }, () => expect.stringMatching(/^\d{4}-\d{2}(-\d{2})?$/));
+		await expect.poll(() => dates(main(page))).toEqual(EIGHT_DATES);
+		await page.getByRole("button", { name: "View options", exact: true }).click();
+		await page.getByRole("menuitemradio", { name: "List" }).click();
+		await expect.poll(() => dates(main(page))).toEqual(EIGHT_DATES);
+		await page.goto("/");
+		const inWidget = page.getByRole("region", { name: "New releases", exact: true });
+		await expect.poll(() => dates(inWidget)).toEqual(EIGHT_DATES.slice(0, 6));
+	});
+
+	test("Check now keeps keyboard focus while it checks, and says only when it starts and when it's done", async ({
+		page,
+	}) => {
+		await seedDemo(page, { motion: "reduced" });
+		await recordAnnouncements(page);
+		await page.goto("/releases");
+		await expect(main(page).getByText(/^Checked /)).toBeVisible();
+		const check = main(page).getByRole("button", { name: "Check now" });
+		await check.focus();
+		await page.keyboard.press("Enter");
+		await expect
+			.poll(() => announced(page).then((s) => s.filter((t) => /check|releases|artist/i.test(t))))
+			.toEqual(["Checking for new releases", "Done: 8 releases in the last 30 days"]);
+		await expect(check).toBeFocused();
+		await expect(check).not.toHaveAttribute("aria-disabled");
 	});
 });
 
@@ -127,7 +209,6 @@ test.describe("against Spotify", () => {
 		for (const c of checks) per.set(c.id, (per.get(c.id) ?? 0) + 1);
 		expect([...per.keys()].sort()).toEqual(["artist0", "artist1", "artist2"]);
 		expect(Math.max(...per.values())).toBeLessThanOrEqual(2);
-		// The second for artist 2 asked for singles: a page of albums hid the new one.
 		expect(checks.filter((c) => c.id === "artist1").map((c) => c.groups)).toEqual(["album,single", "single"]);
 		const scan = log.requests.filter((r) =>
 			/^\/(artists\/[^/]+\/albums|me\/following|me\/top\/artists|playlists\/[^/]+\/items)/.test(r.path),
@@ -172,13 +253,12 @@ test.describe("against Spotify", () => {
 		await expect(checkNow).toBeEnabled();
 		await checkNow.click();
 		await expect(page.getByText(/You can check again at \d/)).toBeVisible();
-		// Nothing goes out meanwhile, a reload included.
 		await page.clock.runFor(4 * 60_000);
 		await page.reload();
 		await expect(slowed).toBeVisible({ timeout: 20_000 });
 		await page.waitForTimeout(1_500);
 		expect(log.artistAlbums).toHaveLength(1);
-		// After the break it carries on by itself, and is refused again: a longer break.
+		// After the break it carries on by itself, is refused again, and takes a longer break.
 		await page.clock.runFor(2 * 60_000);
 		await expect.poll(() => log.artistAlbums.length).toBe(2);
 		await expect(slowed).toBeVisible();
@@ -196,7 +276,7 @@ test.describe("against Spotify", () => {
 		page,
 	}) => {
 		const log = await mockSpotify(page, SMALL);
-		// What earlier visits sent, as the scan keeps it: 600 requests in the last day, the first 23 hours ago.
+		/** Store when earlier visits sent their requests, as the check does. */
 		const keep = (sent: number[]) =>
 			page.evaluate(
 				(times) =>
@@ -219,7 +299,7 @@ test.describe("against Spotify", () => {
 				sent,
 			);
 		await page.route("**/__statsify-closed", (route) =>
-			route.fulfill({ contentType: "text/html", body: "<!doctype html><title>closed</title>" }),
+			html(route, "<!doctype html><title>closed</title>"),
 		);
 		await page.goto("/__statsify-closed");
 		const now = Date.now();
@@ -244,7 +324,7 @@ test.describe("against Spotify", () => {
 	});
 
 	test("says which artists couldn't be checked, and tries them again", async ({ page }) => {
-		// Artist 2's requests fail three times: the client's own tries, so its first check fails.
+		// As many failures as the client tries.
 		await mockSpotify(page, { ...SMALL, releases: { ...SMALL.releases, status: 500, failFor: ["artist1"], times: 3 } });
 		await page.goto("/releases");
 		const notice = main(page).getByText("1 artist couldn't be checked.");
@@ -272,7 +352,6 @@ test.describe("against Spotify", () => {
 		await expect(main(page).getByRole("link", { name: "Fresh Single" })).toBeVisible();
 		log.switchAccount("other");
 		await page.reload();
-		// The other account's artists have nothing new: a scan of its own, from nothing.
 		await expect(main(page).getByRole("heading", { name: "Nothing new in the last 30 days" })).toBeVisible({
 			timeout: 30_000,
 		});
@@ -281,5 +360,21 @@ test.describe("against Spotify", () => {
 		await expect
 			.poll(() => page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)))
 			.not.toContain("ss.releases");
+	});
+
+	test("a check Spotify asks to slow down says so as it happens (WCAG 4.1.3), not again on every visit", async ({
+		page,
+	}) => {
+		await mockSpotify(page, { artistCount: 3, playlistSizes: [5], releases: { status: 429, retryAfter: 120 } });
+		await recordAnnouncements(page);
+		await page.goto("/releases");
+		const notice = /^Spotify asked Statsify to slow down, so checking carries on at \d/;
+		await expect(main(page).getByText(notice)).toBeVisible({ timeout: 20_000 });
+		await expect.poll(() => announced(page).then((s) => s.filter((t) => notice.test(t)))).toHaveLength(1);
+		// Still waiting after a reload, with nothing new to announce.
+		await page.reload();
+		await expect(main(page).getByText(notice)).toBeVisible();
+		await page.waitForTimeout(1_000);
+		expect((await announced(page)).filter((t) => notice.test(t))).toEqual([]);
 	});
 });
