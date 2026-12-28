@@ -11,7 +11,7 @@ import { useAccountId } from "../spotify/queries";
 import type { Playlist } from "../spotify/types";
 
 export const MAX_PINS = 4;
-const MAX_FOLDERS = 50;
+export const MAX_FOLDERS = 50;
 const MAX_NAME = 60;
 const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 
@@ -44,6 +44,9 @@ export interface Shelf {
 const EMPTY: Shelf = { pins: [], folders: [], labels: {} };
 
 type PinResult = "pinned" | "unpinned" | "full";
+
+/** Why nothing can be pinned or put in a folder while `useShelf().account` is null. */
+export const NO_ACCOUNT = "Spotify hasn't said which account you're signed in to. Try again in a moment.";
 
 interface Store {
 	byAccount: Record<string, Shelf>;

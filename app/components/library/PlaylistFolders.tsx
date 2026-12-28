@@ -1,6 +1,6 @@
 import { Check, Folder as FolderIcon, FolderPlus, Pin, PinOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useShelf, type Folder } from "../../library/shelf";
+import { MAX_FOLDERS, NO_ACCOUNT, useShelf, type Folder } from "../../library/shelf";
 import { usePinToggle } from "../../library/usePinToggle";
 import { announce, toast } from "../../lib/notify";
 import type { Playlist } from "../../spotify/types";
@@ -38,9 +38,23 @@ function FolderNameForm({ initial, submitLabel, onSubmit }: { initial?: string; 
 	);
 }
 
+/** Makes a folder, or says why it can't. */
+function useCreateFolder() {
+	const { account, createFolder } = useShelf();
+	return (...folder: Parameters<typeof createFolder>) => {
+		const created = createFolder(...folder);
+		if (!created) {
+			const full = `You have ${MAX_FOLDERS} folders, the most Statsify keeps. Delete one to make room.`;
+			toast("Couldn't create the folder", { description: account ? full : NO_ACCOUNT, tone: "error" });
+		}
+		return created;
+	};
+}
+
 /** Creates a folder, or renames the one given. */
 export function FolderNameDialog({ open, onClose, folder }: { open: boolean; onClose: () => void; folder?: Folder }) {
 	const shelf = useShelf();
+	const createFolder = useCreateFolder();
 	return (
 		<Dialog open={open} onClose={onClose} title={folder ? "Rename folder" : "New folder"} description={folder ? undefined : "Group playlists your way. Folders live in Statsify, on this device."}>
 			{open ? (
@@ -52,9 +66,9 @@ export function FolderNameDialog({ open, onClose, folder }: { open: boolean; onC
 							shelf.renameFolder(folder.id, name);
 							announce(`Renamed to ${name.trim()}`);
 						} else {
-							const created = shelf.createFolder(name);
-							if (!created) toast("Couldn't create the folder", { description: "You have the most folders Statsify keeps (50).", tone: "error" });
-							else toast(`Created ${created.name}`, { tone: "success" });
+							const created = createFolder(name);
+							if (!created) return;
+							toast(`Created ${created.name}`, { tone: "success" });
 						}
 						onClose();
 					}}
@@ -66,6 +80,7 @@ export function FolderNameDialog({ open, onClose, folder }: { open: boolean; onC
 
 export function AddToFolderDialog({ playlist, open, onClose }: { playlist: PlaylistLike | null; open: boolean; onClose: () => void }) {
 	const shelf = useShelf();
+	const createFolder = useCreateFolder();
 	const [creating, setCreating] = useState(false);
 	if (!playlist) return null;
 	const close = () => {
@@ -108,8 +123,9 @@ export function AddToFolderDialog({ playlist, open, onClose }: { playlist: Playl
 				<FolderNameForm
 					submitLabel="Create"
 					onSubmit={(name) => {
-						const created = shelf.createFolder(name, [playlist]);
-						if (created) toast(`Added to ${created.name}`, { tone: "success" });
+						const created = createFolder(name, [playlist]);
+						if (!created) return;
+						toast(`Added to ${created.name}`, { tone: "success" });
 						setCreating(false);
 					}}
 				/>
