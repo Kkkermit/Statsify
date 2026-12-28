@@ -30,7 +30,7 @@ export function backdropShown({
 	return albumBackground === "always" || (albumBackground === "fullscreen" && windowFullscreen);
 }
 
-export interface BackdropLayers {
+interface BackdropLayers {
 	/** Of the whole backdrop. */
 	opacity: number;
 	/** Of the album's colours over the theme's canvas. */

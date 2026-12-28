@@ -6,7 +6,7 @@ import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { moveMenuItems } from "./moveMenu";
 import { useReorder } from "./useReorder";
 
-export interface ReorderItem {
+interface ReorderItem {
 	key: string;
 	label: string;
 	icon?: ReactNode;
