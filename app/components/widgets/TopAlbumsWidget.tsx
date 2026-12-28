@@ -18,7 +18,7 @@ export function TopAlbumsWidget({ widget, options }: WidgetProps) {
 			id={widget.id}
 			title="Top albums"
 			description={`Ranked from your top tracks over ${PERIOD[range].span}`}
-			action={{ to: "/top/albums", label: "See all" }}
+			action={{ to: `/top/albums?range=${range}`, label: "See all" }}
 		>
 			{tracks.isPending ? (
 				<div className="card p-2">

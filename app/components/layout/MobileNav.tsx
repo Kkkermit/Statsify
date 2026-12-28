@@ -1,23 +1,21 @@
 import { LogIn, LogOut, MoreHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { NavLink, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { cn } from "../../lib/cn";
 import { prefetchOnIntent } from "../../routes";
 import { useNavPrefs } from "../../settings/layout";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
 import { Presence } from "../ui/Presence";
-import { arrangeNav, NAV, type NavItem } from "./nav";
+import { arrangeNav, NAV } from "./nav";
 import { MobilePins } from "./SidebarPins";
+import { useSection } from "./useSection";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
 /** The longest a double tap takes: a second press on More within it is part of the one that opened the sheet. */
 const DOUBLE_TAP_MS = 500;
 /** How the More sheet and the shade behind it come and go. */
 const SLIDE = "transition duration-280 ease-[cubic-bezier(0.25,0.15,0.3,1)]";
-
-/** Whether the page on screen is one of this link's (as NavLink decides it). */
-const isAt = (pathname: string, { to, end }: NavItem) => pathname === to || (!end && pathname.startsWith(`${to}/`));
 
 /** Phone tab bar with a "More" sheet for the remaining destinations. */
 export function MobileNav() {
@@ -35,7 +33,8 @@ export function MobileNav() {
 	const { order, hidden, tabs: tabPaths } = useNavPrefs();
 	const tabs = tabPaths.flatMap((to) => NAV.filter((n) => n.to === to));
 	const more = arrangeNav(order, hidden).filter((n) => !tabPaths.includes(n.to));
-	const moreActive = more.some((n) => isAt(location.pathname, n));
+	const section = useSection();
+	const moreActive = more.some((n) => n.to === section.to);
 
 	const dismiss = () => {
 		setOpenOn(null);
@@ -88,24 +87,18 @@ export function MobileNav() {
 		<>
 			<nav aria-label="Main" className="chrome relative z-40 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
 				<ul className="grid grid-cols-5">
-					{tabs.map(({ to, label, icon: Icon, end, tab, badge: Badge }) => (
+					{tabs.map(({ to, label, icon: Icon, tab, badge: Badge }) => (
 						<li key={to}>
-							<NavLink
+							<Link
 								to={to}
-								end={end}
+								aria-current={section.current(to)}
 								{...prefetchOnIntent(to)}
-								className={({ isActive }) =>
-									cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors short:h-12 short:gap-0.5", isActive ? "text-fg" : "text-subtle")
-								}
+								className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors short:h-12 short:gap-0.5", section.to === to ? "text-fg" : "text-subtle")}
 							>
-								{({ isActive }) => (
-									<>
-										<Icon aria-hidden className={cn("size-5", isActive && "text-accent-text")} />
-										{tab ?? label.split(" ")[0]}
-										{Badge ? <Badge compact /> : null}
-									</>
-								)}
-							</NavLink>
+								<Icon aria-hidden className={cn("size-5", section.to === to && "text-accent-text")} />
+								{tab ?? label.split(" ")[0]}
+								{Badge ? <Badge compact /> : null}
+							</Link>
 						</li>
 					))}
 					<li>
@@ -163,16 +156,17 @@ export function MobileNav() {
 								<ul className="space-y-1">
 									{more.map(({ to, label, icon: Icon, badge: Badge }) => (
 										<li key={to}>
-											<NavLink
+											<Link
 												to={to}
+												aria-current={section.current(to)}
 												{...prefetchOnIntent(to)}
 												onClick={() => setOpenOn(null)}
-												className={({ isActive }) => cn("flex h-12 items-center gap-3 rounded-xl px-3 font-semibold", isActive ? "bg-surface-2 text-fg" : "text-muted")}
+												className={cn("flex h-12 items-center gap-3 rounded-xl px-3 font-semibold", section.to === to ? "bg-surface-2 text-fg" : "text-muted")}
 											>
 												<Icon aria-hidden className="size-5" />
 												{label}
 												{Badge ? <Badge compact={false} /> : null}
-											</NavLink>
+											</Link>
 										</li>
 									))}
 									<li>

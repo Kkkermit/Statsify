@@ -47,6 +47,7 @@ class FakeWorker {
 			type: "done",
 			dataset: builder.finish(),
 			results: [{ ...emptyResult("a.json"), kind: "extended", added: plays }],
+			found: null,
 		});
 	}
 }

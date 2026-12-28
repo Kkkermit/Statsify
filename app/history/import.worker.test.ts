@@ -38,7 +38,7 @@ describe("import worker", () => {
 			"Streaming_History_Audio_2025.json",
 		]);
 		const done = posted.at(-1);
-		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		if (done?.type !== "done" || !done.dataset) throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		expect(done.dataset.ts.length).toBe(2);
 		expect(done.results.map((r) => [r.name, r.added, Boolean(r.error)])).toEqual([
 			["Streaming_History_Audio_2024.json", 2, false],
@@ -58,7 +58,7 @@ describe("import worker", () => {
 		);
 		const posted = await runImport([account, ext]);
 		const done = posted.at(-1);
-		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		if (done?.type !== "done" || !done.dataset) throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		expect(done.results.map((r) => [r.name, r.added, r.duplicates])).toEqual([
 			["Streaming_History_Audio_2024.json", 1, 0],
 			["StreamingHistory_music_0.json", 0, 1],
@@ -88,7 +88,7 @@ describe("import worker", () => {
 		]);
 		expect(performance.now() - started).toBeLessThan(2_000);
 		const done = posted.at(-1);
-		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		if (done?.type !== "done" || !done.dataset) throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		expect(done.results.map((r) => [r.name, r.added, r.error ?? null])).toEqual([
 			["my_spotify_data.zip", 0, "Too many files inside to be a Spotify export"],
 			["other.zip", 0, "Damaged or incomplete zip"],
@@ -118,7 +118,7 @@ describe("import worker", () => {
 			);
 		const posted = await runImport([new File([zipSync(entries, { level: 0 })], "my_spotify_data.zip")]);
 		const done = posted.at(-1);
-		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
+		if (done?.type !== "done" || !done.dataset) throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		expect(done.dataset.ts.length).toBe(500);
 		expect(done.results[0]).toMatchObject({
 			name: "2 more files",

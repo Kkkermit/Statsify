@@ -3,6 +3,7 @@
  * Parses Spotify data exports off the main thread. Zips are read one entry at a time so
  * peak memory is a single JSON file, not the whole archive.
  */
+import type { FoundData } from "../accountData/types";
 import { DatasetBuilder, type Dataset } from "./dataset";
 import { emptyResult, importSources, ingestRecords, isHistoryFile, LIMITS, readZipEntry, TooManyEntriesError, zipEntries, type FileResult, type ZipEntry } from "./parse";
 
@@ -13,7 +14,8 @@ export interface ImportRequest {
 
 export type ImportMessage =
 	| { type: "progress"; file: string; index: number; count: number; plays: number }
-	| { type: "done"; dataset: Dataset; results: FileResult[] }
+	/** `dataset`: null when the files held no plays. `found`: what else they held, for the user to choose from. */
+	| { type: "done"; dataset: Dataset | null; results: FileResult[]; found: FoundData | null }
 	| { type: "error"; message: string };
 
 const post = (msg: ImportMessage, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(msg, transfer);
@@ -124,7 +126,7 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 		for (const source of importSources(results, Date.now())) builder.addSource(source);
 
 		const dataset = builder.finish();
-		post({ type: "done", dataset, results }, [
+		post({ type: "done", dataset, results, found: null }, [
 			dataset.ts.buffer,
 			dataset.ms.buffer,
 			dataset.track.buffer,
