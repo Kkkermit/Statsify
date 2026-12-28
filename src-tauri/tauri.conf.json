@@ -78,5 +78,12 @@
 				"installerHooks": "windows/installer-hooks.nsh"
 			}
 		}
+	},
+	"plugins": {
+		"updater": {
+			"endpoints": ["https://github.com/Kkkermit/Statsify/releases/latest/download/latest.json"],
+			"pubkey": "",
+			"requireSignedVersion": true
+		}
 	}
 }

@@ -6,11 +6,11 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use common::{invoke_request, open_main, APP_ORIGIN};
+use common::{invoke_request, open_shipped, APP_ORIGIN};
 use rusqlite::Connection;
 use spotify_stats_lib::history::{self, HistoryDb};
 use tauri::ipc::{InvokeResponse, InvokeResponseBody};
-use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime};
+use tauri::test::{get_ipc_response, MockRuntime};
 use tauri::{App, Manager, WebviewWindow};
 
 /// A fresh folder for one test's database, removed afterwards.
@@ -39,10 +39,7 @@ type Window = WebviewWindow<MockRuntime>;
 
 /// The app with every command it registers, storing into `dir`.
 fn open_app(dir: &TempDir) -> (App<MockRuntime>, Window) {
-    let (app, webview) = open_main(
-        spotify_stats_lib::with_commands(mock_builder()),
-        mock_context(noop_assets()),
-    );
+    let (app, webview) = open_shipped();
     app.state::<HistoryDb>().set_path(dir.db());
     (app, webview)
 }
