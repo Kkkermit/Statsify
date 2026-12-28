@@ -3,7 +3,7 @@
  * plays take milliseconds. Days and hours are the user's local time, and a play counts when it ended.
  */
 import { FLAG, rangeIndices, UNKNOWN, UNKNOWN_ALBUM, type Dataset, type ShowKind } from "../history/dataset";
-import { bucketOfDay, bucketStart, DAY, dayStart, localDay, nextBucket, weekdayOf, type Bucket } from "./calendar";
+import { bucketOfDay, bucketStart, DAY, dayStart, localDay, nextBucket, startOfLastDays, weekdayOf, type Bucket } from "./calendar";
 
 export interface Range {
 	from?: number;
@@ -590,9 +590,9 @@ export interface RangePreset {
 export function rangePresets(ds: Dataset, now = Date.now()): RangePreset[] {
 	const presets: RangePreset[] = [
 		{ id: "all", label: "All time", range: {} },
-		{ id: "30d", label: "Last 30 days", range: { from: now - 30 * DAY } },
-		{ id: "90d", label: "Last 90 days", range: { from: now - 90 * DAY } },
-		{ id: "12m", label: "Last 12 months", range: { from: now - 365 * DAY } },
+		{ id: "30d", label: "Last 30 days", range: { from: startOfLastDays(now, 30) } },
+		{ id: "90d", label: "Last 90 days", range: { from: startOfLastDays(now, 90) } },
+		{ id: "12m", label: "Last 12 months", range: { from: startOfLastDays(now, 365) } },
 	];
 	const all = new Set(years(ds).map((r) => r.year));
 	// Years with only podcasts or audiobooks too. The log is sorted, so one Date a year is enough.

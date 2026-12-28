@@ -4,6 +4,7 @@ import App from "./App";
 import { installDevlog } from "./lib/devlog";
 import { onLateRestore, putBackRestored, restoreKeptState } from "./lib/keptState";
 import { rehydrateStores } from "./lib/storage";
+import { dropStrayClicks } from "./lib/strayClicks";
 import { AppErrorBoundary } from "./pages/ErrorPage";
 import { Framed } from "./pages/Framed";
 import { prefetchFirstPage } from "./routes";
@@ -29,6 +30,7 @@ if (framed()) {
 } else {
 	// First, so the developer log sees everything.
 	installDevlog();
+	dropStrayClicks();
 	const { pathname, search, hash } = location;
 	// The start page's code, if this address opens it rather than the Overview.
 	void (

@@ -1,5 +1,6 @@
 import { CalendarDays, Clock3, Flame, Mic2, Music2, Tags } from "lucide-react";
 import { useMemo } from "react";
+import { daysEarlier, startOfLastDays } from "../../analytics/calendar";
 import { summary, topArtists } from "../../analytics/history";
 import { genreBreakdown, recentSummary } from "../../analytics/topLists";
 import { useHistory } from "../../history/store";
@@ -9,8 +10,6 @@ import { useMyPlaylists, useRecentlyPlayed, useTopArtists } from "../../spotify/
 import { StatTile } from "../charts/Charts";
 import { genreLink } from "./period";
 import type { WidgetProps } from "./registry";
-
-const DAY = 86_400_000;
 
 function tileStatus(query: { isPending: boolean; isError: boolean }, ready: string | undefined): string | undefined {
 	if (query.isError) return "Couldn't load right now";
@@ -29,9 +28,12 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 	// Worked out again each day, as the Overview can stay open for days in the tray.
 	const history = useMemo(() => {
 		if (!dataset || !dataset.ts.length) return null;
-		const cur = summary(dataset, { from: day - 30 * DAY }, day);
-		const prev = summary(dataset, { from: day - 60 * DAY, to: day - 30 * DAY }, day);
-		const top = topArtists(dataset, { from: day - 30 * DAY }, "ms", 1)[0];
+		const range = { from: startOfLastDays(day, 30) };
+		const cur = summary(dataset, range, day);
+		// Today isn't over, so the 30 days before end at the same time of day.
+		const latest = Math.max(day, dataset.ts[dataset.ts.length - 1]);
+		const prev = summary(dataset, { from: startOfLastDays(day, 60), to: daysEarlier(latest, 30) + 1 }, day);
+		const top = topArtists(dataset, range, "ms", 1)[0];
 		const all = summary(dataset, {}, day);
 		return { cur, prev, top, topArtist: top ? dataset.artists.indexOf(top.name) : -1, all };
 	}, [dataset, day]);
