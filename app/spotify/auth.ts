@@ -194,26 +194,42 @@ async function prepareAuthorizeUrl(id: string, redirectUri: string, state = rand
 }
 
 let desktopCancel: (() => void) | null = null;
-let loginInFlight: Promise<void> | null = null;
+let loginInFlight: Promise<boolean> | null = null;
+
+/** Then Connect works again: the user may have stopped the page from loading. */
+const LEAVING_MS = 5_000;
 
 /**
- * Resolves once signed in (desktop) or once the redirect has started (web). Called again while a
- * sign-in is running, returns the same attempt.
+ * Spotify's page can take seconds to come up, with this one still here to be clicked: each click would
+ * start over, and leave with a `state` that the next has already replaced. Resolves if the page stays.
  */
-export function beginLogin(): Promise<void> {
+function leaveForSpotify(url: string): Promise<void> {
+	window.location.assign(url);
+	return new Promise((resolve) => {
+		setTimeout(resolve, LEAVING_MS);
+		// Back again, with the page as it was left.
+		window.addEventListener("pageshow", (event) => event.persisted && resolve());
+	});
+}
+
+/**
+ * Resolves with true once signed in (desktop), or with false on the web, where the page leaves for
+ * Spotify's. Called again while a sign-in is running, returns the same attempt.
+ */
+export function beginLogin(): Promise<boolean> {
 	loginInFlight ??= startLogin().finally(() => {
 		loginInFlight = null;
 	});
 	return loginInFlight;
 }
 
-async function startLogin(): Promise<void> {
+async function startLogin(): Promise<boolean> {
 	useAuth.setState({ error: null, signInFailed: false });
 	const id = clientId();
 	if (!id) throw new AuthError("Add your Spotify Client ID first.", "no_client_id");
 	if (!IS_DESKTOP) {
-		window.location.assign(await prepareAuthorizeUrl(id, webRedirectUri()));
-		return;
+		await leaveForSpotify(await prepareAuthorizeUrl(id, webRedirectUri()));
+		return false;
 	}
 	const previous = useAuth.getState().status;
 	useAuth.setState({ status: "signing-in", manualUrl: null });
@@ -237,6 +253,7 @@ async function startLogin(): Promise<void> {
 		// With no browser to open, keep listening and let the user copy the link.
 		if (!(await openExternal(url))) useAuth.setState({ manualUrl: url });
 		await completeLogin(await listener.waitForCallback);
+		return true;
 	} catch (err) {
 		const cancelled = err instanceof Error && err.message === "Sign-in cancelled";
 		// Cancelled or failed: back to the demo, or to the sign-in being replaced.
