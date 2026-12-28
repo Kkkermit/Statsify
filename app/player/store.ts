@@ -139,6 +139,11 @@ const SEEK_SETTLE_MS = 3_000;
 const HOLD_MS = 1_000;
 const held = new WeakMap<PlaybackState, number>();
 
+/** What Spotify is known to do, for the fields a press on its way has changed on show: a refusal goes back to it. */
+let confirmed: Partial<PlaybackState> = {};
+const POSITION: (keyof PlaybackState)[] = ["progressMs", "fetchedAt"];
+const pick = (from: Partial<PlaybackState>, keys: (keyof PlaybackState)[]): Partial<PlaybackState> => Object.fromEntries(keys.map((k) => [k, from[k]]));
+
 /** What to play when Play is pressed with nothing loaded, set by `resume.ts` (which imports this module). */
 let resumeFallback: ((state: PlaybackState | null) => Omit<api.PlayRequest, "deviceId"> | null) | null = null;
 export function setResumeFallback(fn: typeof resumeFallback): void {
@@ -147,6 +152,7 @@ export function setResumeFallback(fn: typeof resumeFallback): void {
 
 function dropSession(): void {
 	generation++;
+	confirmed = {};
 	forgetCommands();
 }
 
@@ -341,15 +347,16 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 	}
 
 	/**
-	 * Shows a change before Spotify confirms it. The returned function takes it back, unless a newer
-	 * press or Spotify has changed those fields since.
+	 * Shows a change before Spotify confirms it. Pass the returned function the command's result: refused,
+	 * it takes back what neither a newer press nor Spotify has changed since.
 	 */
-	function optimistic(update: Partial<PlaybackState>): () => void {
+	function optimistic(update: Partial<PlaybackState>): (sent: boolean | null) => void {
 		lastLocalChange = Date.now();
 		const before = get().state;
 		if (!before) return () => undefined;
 		const gen = generation;
 		const keys = Object.keys(update) as (keyof PlaybackState)[];
+		confirmed = { ...pick(before, keys), ...confirmed };
 		// The time on show stays held (`HOLD_MS`) unless this moves it.
 		const moved = keys.some((k) => k === "progressMs" || k === "fetchedAt" || k === "item");
 		const change = (from: PlaybackState, to: PlaybackState) => {
@@ -358,10 +365,16 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			set({ state: to });
 		};
 		change(before, { ...before, ...update });
-		return () => {
+		return (sent) => {
 			const now = get().state;
-			if (gen !== generation || !now || keys.some((k) => now[k] !== update[k])) return;
-			change(now, { ...now, ...Object.fromEntries(keys.map((k) => [k, before[k]])) });
+			if (sent === null || gen !== generation || !now) return;
+			// A position is only right with the time it was taken at.
+			const onShow = (k: keyof PlaybackState) => (POSITION.includes(k) ? POSITION : [k]).every((part) => now[part] === update[part]);
+			// Spotify has said what it does since, unless a value is still kept here.
+			const [mine, newer] = [true, false].map((shown) => keys.filter((k) => k in confirmed && onShow(k) === shown));
+			if (sent) confirmed = { ...confirmed, ...pick(update, newer) };
+			else if (mine.length) change(now, { ...now, ...pick(confirmed, mine) });
+			mine.forEach((k) => delete confirmed[k]);
 		};
 	}
 
@@ -417,6 +430,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				const skipped = skipUnseen() && !jumpedFrom;
 				lastAppliedPoll = seq;
 				lastPollAt = Date.now();
+				confirmed = {};
 				const shown = get().state;
 				const next = reuseUnchanged(shown, state);
 				if (shown?.isPlaying && next?.isPlaying && shown.item?.uri === next.item?.uri) {
@@ -457,7 +471,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const now = Date.now();
 			const resume = playing ? null : (resumeFallback?.(s) ?? null);
 			const progress = s ? (resume?.positionMs ?? (playing ? liveProgress(s, now) : s.progressMs)) : 0;
-			const undo = optimistic({ isPlaying: !playing, progressMs: progress, fetchedAt: now });
+			const settle = optimistic({ isPlaying: !playing, progressMs: progress, fetchedAt: now });
 			// The skips still to go would start it playing again.
 			if (waiting() && !(await ready())) return;
 			const ok = await withDevice((deviceId) => (playing ? api.pause(deviceId) : api.play({ deviceId, ...resume })), {
@@ -466,8 +480,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				// Paused (or playing) already, on another device a moment ago.
 				already: (state) => !resume && Boolean(state?.isPlaying) !== playing,
 			});
+			settle(ok);
 			if (ok) scheduleRefresh(get);
-			else if (ok === false) undo();
 		},
 
 		next: async () => {
@@ -507,25 +521,28 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (!canControl(s, "seek")) return announce("Spotify doesn't allow seeking right now");
 			const mine = { ms, at: Date.now(), uri: s?.item?.uri ?? null };
 			pendingSeek = mine;
-			let undo = optimistic({ progressMs: ms, fetchedAt: mine.at });
+			let settle = optimistic({ progressMs: ms, fetchedAt: mine.at });
 			if (jumpingThroughQueue()) {
 				if (!(await ready())) return;
 				// Spotify only moves there now, and the song the jump landed on starts from there.
 				mine.at = Date.now();
-				undo = optimistic({ progressMs: ms, fetchedAt: mine.at });
+				settle = optimistic({ progressMs: ms, fetchedAt: mine.at });
 			}
 			const ok = await withDevice(
-				() => {
+				async () => {
 					mine.at = Date.now();
-					return api.seek(ms);
+					try {
+						await api.seek(ms);
+					} catch (err) {
+						// The position Spotify reports is the real one, from the next look on.
+						if (pendingSeek === mine) pendingSeek = null;
+						throw err;
+					}
 				},
 				{ command: pressed("seek") },
 			);
-			if (ok) return scheduleRefresh(get);
-			if (ok === null) return;
-			// The position Spotify reports is the real one.
-			if (pendingSeek === mine) pendingSeek = null;
-			undo();
+			settle(ok);
+			if (ok) scheduleRefresh(get);
 		},
 
 		toggleShuffle: async () => {
@@ -533,10 +550,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const s = get().state;
 			if (!canControl(s, "shuffle")) return;
 			const next = !s?.shuffle;
-			const undo = optimistic({ shuffle: next });
+			const settle = optimistic({ shuffle: next });
 			const ok = await withDevice(() => api.setShuffle(next), { command: pressed("shuffle"), already: (state) => state?.shuffle === next });
-			if (ok === null) return;
-			if (!ok) return undo();
+			settle(ok);
+			if (!ok) return;
 			announce(next ? "Shuffle on" : "Shuffle off");
 			queueChanged();
 			scheduleRefresh(get);
@@ -549,10 +566,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			if (modes.length === 1 || !canControl(s)) return;
 			const current = s?.repeat ?? "off";
 			const next = modes[(modes.indexOf(current) + 1) % modes.length];
-			const undo = optimistic({ repeat: next });
+			const settle = optimistic({ repeat: next });
 			const ok = await withDevice(() => api.setRepeat(next), { command: pressed("repeat"), already: (state) => state?.repeat === next });
-			if (ok === null) return;
-			if (!ok) return undo();
+			settle(ok);
+			if (!ok) return;
 			announce(next === "off" ? "Repeat off" : next === "track" ? "Repeat one" : "Repeat all");
 			queueChanged();
 			scheduleRefresh(get);
@@ -561,8 +578,9 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		setVolume: async (percent) => {
 			const s = get().state;
 			if (!canControl(s)) return;
-			const undo = s?.device ? optimistic({ device: { ...s.device, volumePercent: percent } }) : () => undefined;
-			if ((await withDevice(() => api.setVolume(percent), { command: pressed("volume") })) === false) undo();
+			const settle = s?.device ? optimistic({ device: { ...s.device, volumePercent: percent } }) : null;
+			const ok = await withDevice(() => api.setVolume(percent), { command: pressed("volume") });
+			settle?.(ok);
 		},
 
 		transfer: async (deviceId, playNow = true, name) => {
@@ -696,7 +714,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const left = skipped || (!paused && liveProgress(before) >= (before.item?.durationMs ?? Number.POSITIVE_INFINITY));
 			// Then, or with a song on its way into the queue, the list on show can't be counted on.
 			const shown = skipped || queueingSong() ? undefined : shownQueue();
-			const takeBack = optimistic({ item: track, isPlaying: true, progressMs: 0, fetchedAt: Date.now() });
+			const settle = optimistic({ item: track, isPlaying: true, progressMs: 0, fetchedAt: Date.now() });
 			changeShown(track.uri, (upcoming) => upcoming.slice(nearest(upcoming, track.uri, position) + 1));
 			/** Null once the song turns out to have left the queue. */
 			let skips: number | null = null;
@@ -721,6 +739,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const ok = await run;
 			// Stopped by a list, which says so itself.
 			if (gen !== generation || mine.stopped) return;
+			settle(ok && skips !== null);
 			if (ok && skips !== null) {
 				songsPassed(skips);
 				jumpedFrom = before?.item && before.item.uri !== track.uri ? { uri: before.item.uri, at: Date.now() } : null;
@@ -729,7 +748,6 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			} else {
 				if (ok) toast(`“${track.name}” isn't in the queue any more`, { description: "Up next shows what Spotify plays now." });
 				// Some of the skips may have been carried out.
-				takeBack();
 				void get().refresh();
 			}
 		},
