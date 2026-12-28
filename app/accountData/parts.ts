@@ -1,4 +1,4 @@
-/** Checks, limits and merging for the kept parts of an export. Storage and the import worker's answers may hold anything. */
+/** Checks, limits and merging for the parts of an export: what storage or a file holds may be anything. */
 import {
 	PART_IDS,
 	type AccountData,
@@ -10,7 +10,7 @@ import {
 	type SavedSong,
 } from "./types";
 
-/** Most entries kept of each kind, and the longest texts: far past any real account, short of what would slow the app. */
+/** The most entries of each kind, and the longest texts: far past any real account, short of what would slow the app. */
 export const CAPS = {
 	items: 50_000,
 	playlists: 5_000,
@@ -21,7 +21,7 @@ export const CAPS = {
 	top: 100,
 };
 
-type Obj = Record<string, unknown>;
+export type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 
 /** Trimmed, and cut to `max` between characters (half of an emoji is no text to store). */
@@ -33,7 +33,6 @@ export function text(v: unknown, max: number = CAPS.short): string | null {
 		.replace(/[\uD800-\uDBFF]$/, "")
 		.trimEnd();
 }
-/** A count or a length of time: whole, never negative. */
 export function count(v: unknown): number | null {
 	return typeof v === "number" && Number.isFinite(v) && v >= 0
 		? Math.min(Math.round(v), Number.MAX_SAFE_INTEGER)
@@ -50,8 +49,8 @@ export function uri(v: unknown): string | null {
 	return typeof v === "string" && SPOTIFY_URI.test(v) ? v : null;
 }
 
-/** `make` of each entry, without the ones it refuses, `max` at most. */
-export function list<T>(v: unknown, make: (x: Obj) => T | null, max: number = CAPS.items): T[] {
+/** `make` of each entry, without the ones it refuses. */
+function list<T>(v: unknown, make: (x: Obj) => T | null, max: number = CAPS.items): T[] {
 	const out: T[] = [];
 	if (!Array.isArray(v)) return out;
 	for (const x of v) {
@@ -62,7 +61,6 @@ export function list<T>(v: unknown, make: (x: Obj) => T | null, max: number = CA
 	return out;
 }
 
-/** Different texts, `max` at most. */
 function strings(v: unknown, max: number): string[] {
 	const out = new Set<string>();
 	for (const x of Array.isArray(v) ? v : []) {
@@ -110,7 +108,7 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 	}),
 	playlists: (r) => {
 		const songs: SavedSong[] = [];
-		// Where each song went: one that is left out must not move the playlists on to the next.
+		// Where each song went: leaving one out mustn't shift the playlists to the next.
 		const places = (Array.isArray(r.songs) ? r.songs : []).map((x) => {
 			const s = songs.length < CAPS.items ? song(obj(x)) : null;
 			return s ? songs.push(s) - 1 : null;
@@ -228,7 +226,7 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 	}),
 };
 
-/** How many things a part holds, as it is offered and listed: 0 means there's nothing to keep. */
+/** How many things a part holds: 0 means there's nothing to keep. */
 export function partSize(id: PartId, parts: Partial<Parts>): number {
 	switch (id) {
 		case "library": {
@@ -262,7 +260,7 @@ export function partSize(id: PartId, parts: Partial<Parts>): number {
 	}
 }
 
-/** The parts in `raw` that hold something, each checked field by field. */
+/** The parts in `raw` that hold something. */
 export function sanitizeParts(raw: unknown): Partial<Parts> {
 	const given = obj(raw);
 	const parts: Partial<Parts> = {};
@@ -293,10 +291,8 @@ function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
 }
 
 /**
- * Put part `id` of a new export into `kept`. An export says how the library, playlists and
- * interests are now, so those replace the old ones; dated things (searches, recaps, notes,
- * requests, comments) cover a period, so the earlier ones stay. Exports may be imported in any
- * order, and a part's files one by one: what this one doesn't have stays too.
+ * Puts part `id` of a new export into `kept`. The library, playlists and interests replace the old
+ * ones; dated things (searches, recaps, notes, requests, comments) cover a period, so earlier ones stay.
  */
 export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts>): void {
 	const now = found[id];
@@ -324,7 +320,7 @@ export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts
 		}
 		if (id === "podcasts")
 			merged = {
-				// A show's latest rating, whichever export it is in.
+				// A show's latest rating, whichever export has it.
 				ratings: union(newestFirst([...found.podcasts!.ratings, ...kept.podcasts!.ratings]), [], (r) => r.show),
 				comments: union(found.podcasts!.comments, kept.podcasts!.comments, (c) => `${c.at}|${c.text}`),
 			};

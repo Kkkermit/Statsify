@@ -30,7 +30,8 @@ const INTERESTS = [
 	"Travel: city breaks",
 ];
 
-export function demoAccountData(now = Date.now()): AccountData {
+export function demoAccountData(): AccountData {
+	const now = Date.now();
 	const cat = demoCatalog();
 	const rng = mulberry32(424);
 	const byId = new Map(cat.tracks.map((t) => [t.id as string, t]));

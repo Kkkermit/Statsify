@@ -1,21 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { accountDataFiles, exportSong, PRIVATE_FILES, SECRET } from "../../e2e/fake-export";
+import { accountDataFiles, exportSong, SECRET } from "../../e2e/fake-export";
 import { mulberry32 } from "../spotify/demo/data";
+import { hasContent, partFile, type PartFile } from "./files";
 import { CAPS, sanitizeParts } from "./parts";
-import {
-	hasContent,
-	interestName,
-	parseTime,
-	partFile,
-	partFileByShape,
-	PartsReader,
-	privateKind,
-	settledSearches,
-	type PartFile,
-} from "./read";
+import { PartsReader, settledSearches } from "./reader";
 import type { Parts } from "./types";
 
-/** Read files by name, each as if alone in a zip's folder. */
+/** The parts in one or more exports, each its files by name. */
 function read(files: Record<string, unknown>, ...more: Record<string, unknown>[]): Partial<Parts> {
 	const reader = new PartsReader();
 	[files, ...more].forEach((one, source) => {
@@ -26,85 +17,6 @@ function read(files: Record<string, unknown>, ...more: Record<string, unknown>[]
 	});
 	return reader.finish();
 }
-
-describe("what a file is, by its name", () => {
-	it.each<[string, PartFile | null]>([
-		["Spotify Account Data/YourLibrary.json", "library"],
-		["YourLibrary1.json", "library"],
-		["yourlibrary (1).JSON", "library"],
-		["MyData\\Playlist2.json", "playlists"],
-		["Playlist1 (2).json", "playlists"],
-		["Playlist1 - Copy.json", "playlists"],
-		["PlaylistInABottle.json", null],
-		["SearchQueries.json", "searches"],
-		["Follow.json", "follow"],
-		["Userdata.json", "user"],
-		["Inferences.json", "inferences"],
-		["Marquee.json", "marquee"],
-		["YourSoundCapsule.json", "capsule"],
-		["Wrapped2024.json", "wrapped"],
-		["Taste_Profile.json", "taste"],
-		["Prompts.json", "prompts"],
-		["VoiceInput.json", "voice"],
-		["PodcastInteractivityRatedShow.json", "podcasts"],
-		["YourLibrary.pdf", null],
-		["Something.json", null],
-		// Beside each file a Mac zips, with nothing of the file in it.
-		["__MACOSX/Spotify Account Data/._YourLibrary.json", null],
-	])("%s: %s", (name, part) => {
-		expect(partFile(name)).toBe(part);
-	});
-
-	it("knows a private file, in doubt too, and never takes it for a part", () => {
-		for (const name of [
-			...Object.keys(PRIVATE_FILES),
-			"payments (3).json",
-			"Payments.pdf",
-			"PreciseLocationHistory2.json",
-			"SpotifyForArtists/Wrapped of my family.json",
-			"Messages/2024-01.json",
-			"Playlist messages.json",
-			"Zahlungen.json",
-			"Identité.json",
-		]) {
-			expect(privateKind(`Spotify Account Data/${name}`), name).not.toBeNull();
-			expect(partFile(name), name).toBeNull();
-		}
-		for (const name of Object.keys(accountDataFiles()))
-			if (!(name in PRIVATE_FILES)) expect(privateKind(`Spotify Account Data/${name}`), name).toBeNull();
-		// A folder's name says nothing of the known files in it, nor of what isn't data.
-		expect(privateKind("family backup/YourLibrary.json")).toBeNull();
-		expect(privateKind("family backup/ReadMeFirst.pdf")).toBeNull();
-	});
-});
-
-describe("times", () => {
-	const at = Date.UTC(2023, 6, 12, 10, 17, 51, 274);
-	it.each<[unknown, number | null]>([
-		["2023-07-12T10:17:51.274Z[UTC]", at],
-		["2023-07-12T10:17:51.274Z", at],
-		["2023-07-12T10:17:51.274839Z", at],
-		["2023-07-12T12:17:51.274+02:00[Europe/Paris]", at],
-		["2023-07-12T06:47:51.274-0330", at],
-		["2023-07-12T10:17:51", at - 274],
-		["2023-07-12 10:17", Date.UTC(2023, 6, 12, 10, 17)],
-		// A day is that day wherever it is shown.
-		["2023-07-12", Date.UTC(2023, 6, 12, 12)],
-		[at, at],
-		[String(at), at],
-		[1_689_157_071, 1_689_157_071_000],
-		["2023-02-31", null],
-		["2023-13-01", null],
-		["yesterday", null],
-		["1970-01-01T00:00:00Z", null],
-		[12, null],
-		[Number.NaN, null],
-		[null, null],
-		[{}, null],
-	])("%j", (written, expected) => {
-		expect(parseTime(written)).toBe(expected);
-	});
-});
 
 describe("searches", () => {
 	const s = (seconds: number, query: string, ...opened: string[]) => ({
@@ -128,21 +40,6 @@ describe("searches", () => {
 			["abba", []],
 			["beatles", ["spotify:artist:a", "spotify:album:b"]],
 		]);
-	});
-});
-
-describe("interests", () => {
-	it.each([
-		["1P_Custom_Coffee_Drinkers_UK", "Coffee Drinkers UK"],
-		["3P_Commuters_US_21Aug2023", "Commuters US"],
-		["Country Music Fans", "Country Music Fans"],
-		["8f14e45fceea167a5a36dedd4bea2543", null],
-		["a1b2c3d4-e5f6-7890-abcd-ef1234567890", null],
-		["1234567", null],
-		["1P_12345", null],
-		["", null],
-	])("%s: %s", (raw, name) => {
-		expect(interestName(raw)).toBe(name);
 	});
 });
 
@@ -381,7 +278,7 @@ describe("other shapes", () => {
 		expect(hasContent({ list: [{ version: 3 }] })).toBe(true);
 	});
 
-	/** What is read of `json`, and what the reader says of it. */
+	/** Whether the reader recognised `json`, and what it read of it. */
 	const readAs = (file: PartFile, json: unknown, name = "x.json") => {
 		const reader = new PartsReader();
 		return [reader.read(file, name, json), reader.finish()] as const;
@@ -463,24 +360,6 @@ describe("other shapes", () => {
 		});
 		expect(taste!.notes.map((n) => n.text)).toEqual(["Slow mornings"]);
 	});
-
-	it("tells a renamed file by its shape, only where nothing else has it", () => {
-		const files = accountDataFiles();
-		for (const [name, part] of [
-			["YourLibrary.json", "library"],
-			["Playlist1.json", "playlists"],
-			["SearchQueries.json", "searches"],
-			["Follow.json", "follow"],
-			["Inferences.json", "inferences"],
-			["Marquee.json", "marquee"],
-			["YourSoundCapsule.json", "capsule"],
-			["Wrapped2024.json", "wrapped"],
-		] as const)
-			expect(partFileByShape(files[name]), name).toBe(part);
-		for (const name of ["Userdata.json", "Prompts.json", "TasteProfile.json", ...Object.keys(PRIVATE_FILES)])
-			expect(partFileByShape(files[name]), name).toBeNull();
-		for (const json of [null, 5, "x", [], {}, [[]], [null, 3]]) expect(partFileByShape(json)).toBeNull();
-	});
 });
 
 describe("whatever a file holds", () => {
@@ -499,7 +378,7 @@ describe("whatever a file holds", () => {
 		"voice",
 		"podcasts",
 	];
-	/** Every key and value of the fake export, to make up shapes that are nearly right. */
+	// The fake export's own keys and values, to make up shapes that are nearly right.
 	const keys = new Set(["__proto__", "constructor", "toString", "length", "0", ""]);
 	const values: unknown[] = [
 		null,
@@ -536,7 +415,7 @@ describe("whatever a file holds", () => {
 				`{${Array.from({ length: size }, () => `${JSON.stringify(pick(allKeys))}:${JSON.stringify(make(depth - 1))}`).join()}}`,
 			);
 		};
-		/** A real file with some of it swapped for something else. */
+		/** `v` with some of it swapped for something else. */
 		const bend = (v: unknown): unknown => {
 			if (rng() < 0.08) return make(2);
 			if (Array.isArray(v)) return v.map(bend);
@@ -575,10 +454,8 @@ describe("whatever a file holds", () => {
 			},
 		});
 		expect(parts.library!.songs).toHaveLength(CAPS.items);
-		// The oldest searches go.
 		expect(parts.searches!.searches).toHaveLength(CAPS.searches);
 		expect(parts.searches!.searches[0].query).toBe(`q${n - 1}`);
-		// What there's no room for still counts.
 		expect(parts.playlists!.lists[0].songs).toHaveLength(CAPS.items);
 		expect(parts.playlists!.lists[0].others).toBe(n - CAPS.items);
 	});
