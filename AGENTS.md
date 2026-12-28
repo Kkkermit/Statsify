@@ -1027,8 +1027,9 @@ installed until the user says so.
   move first (`move`).
 - **When** (`keepChecking` in `updates.ts`): ten seconds after start-up, then six hours after each
   answer, or ten minutes after a check that got none, unless "Check for updates" is off or the demo is on;
-  opening `/updates` checks too. A failed check is said on that page only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and
-  by the top bar's link until it's installed or skipped.
+  opening `/updates` checks too, while no newer version is known. A failed check is said on that page
+  only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and by the top
+  bar's link until it's installed or skipped.
 - **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
   the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
   replaces the AppImage itself (`replace_appimage`), since Tauri's updater moves the old one away before
