@@ -95,7 +95,7 @@ export function Rankings({
 	const [query, setQuery] = useBackState("rank-query", "");
 	const filterRef = useRef<HTMLInputElement>(null);
 	const q = useDeferredValue(foldText(query.trim()));
-	// By the period's name: "Last week" starts a minute later every minute, and is the same list.
+	// By the period's name: "Past week" starts a minute later every minute, and is the same list.
 	const viewKey = `${kind}|${sort}|${rangeLabel}|${q}`;
 	const [more, setMore] = useBackState("rank-more", { key: viewKey, shown: FIRST_PAGE });
 	const shown = more.key === viewKey ? more.shown : FIRST_PAGE;

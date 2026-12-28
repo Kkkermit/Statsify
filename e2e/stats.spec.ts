@@ -83,7 +83,7 @@ test("rankings sort every way, remember the choice, and open details [all sizes]
 	const dialog = page.getByRole("dialog");
 	await expect(dialog.getByText("Artist", { exact: true })).toBeVisible();
 	for (const label of ["Streams", "Time listened", "Rank by streams", "First listened", "Last listened"]) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
-	await expect(dialog.getByText(/^Last year:/).first()).toBeVisible();
+	await expect(dialog.getByText(/^Past year:/).first()).toBeVisible();
 	// Into one of the artist's songs, and back.
 	await dialog.getByRole("list", { name: "Top songs" }).getByRole("button").first().click();
 	await expect(dialog.getByText("Song", { exact: true })).toBeVisible();
@@ -313,7 +313,7 @@ test("pointing at a chart, or tapping it, says what is there, and a tap's answer
 
 	await page.goto("/streams?range=1m");
 	await settled(page);
-	const streams = page.getByRole("region", { name: "Streams · Last month" });
+	const streams = page.getByRole("region", { name: "Streams · Past month" });
 	await point(streams.getByRole("img"), 0.02, 0.5);
 	await expect(streams.getByRole("status")).toHaveText(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ · .*: \d+ streams?$/);
 });
