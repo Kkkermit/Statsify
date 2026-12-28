@@ -398,10 +398,11 @@ test.describe("a phone turned mid-task", () => {
 	test("a menu whose button leaves the screen closes and gives it the focus back", async ({ page }) => {
 		await page.setViewportSize(upright);
 		await seedDemo(page);
-		await visit(page);
-		const more = page.getByRole("button", { name: /^More options for/ }).first();
+		await visit(page, "/top/tracks");
+		const more = page.getByRole("button", { name: /^More options for/ }).nth(8);
 		await more.evaluate((el) => el.scrollIntoView({ block: "center" }));
-		await more.click();
+		// By keyboard: a click that Playwright tries again scrolls the button to an edge first.
+		await more.press("Enter");
 		await expect(page.getByRole("menuitem").first()).toBeFocused();
 		await page.setViewportSize({ width: 568, height: 320 });
 		await expect(page.getByRole("menu")).toHaveCount(0);
