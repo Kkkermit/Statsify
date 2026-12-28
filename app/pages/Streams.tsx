@@ -63,7 +63,7 @@ const tickLabel: Record<StreamBucket, (t: number) => string> = {
 	hour: (t) => formatDate(t, { hour: "numeric" }),
 	day: (t) => formatDate(t, { day: "numeric", month: "short" }),
 	week: (t) => formatDate(t, { day: "numeric", month: "short" }),
-	// With the year: a year or more of months repeats their names.
+	// With the year: months repeat in a period of a year or more.
 	month: monthTick,
 };
 
@@ -72,10 +72,9 @@ const isRangeId = (v: string | null): v is StreamRangeId => STREAM_RANGES.some((
 const DATE_INPUT = "h-9 rounded-full border border-line-strong bg-surface-2 px-3 text-fg [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]";
 
 /**
- * One end of a custom range. While it's being edited the field keeps what is typed: a date typed
- * from the keyboard passes through others (03/11, then 03/15, then the years 0002, 0020, 0202), and
- * putting the range's date back at each step would send the rest of it to the wrong part. Left
- * unfinished, it shows the range's date again.
+ * One end of a custom range. The field keeps what's typed until it's left: a date typed from the keyboard passes
+ * through others (03/11, then 03/15; the years 0002, 0020, 0202), and putting the range's date back at each step would
+ * send the rest of it to the wrong part.
  */
 function RangeDate({ label, value, max, onChange }: { label: string; value: string; max: string; onChange: (value: string) => void }) {
 	const [draft, setDraft] = useState<string | null>(null);
@@ -107,7 +106,7 @@ function describeWindow(id: StreamRangeId, w: Window): string {
 		: `${formatDate(w.from, { dateStyle: "medium" })} – ${formatDate(last, { dateStyle: "medium" })}`;
 }
 
-/** Every play in the period, newest first, a page at a time; each opens that song's details. */
+/** Every play in the period, newest first, a page at a time. */
 function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; window: Window; range: Range; rangeLabel: string; now: number }) {
 	const [shown, setShown] = useBackState("plays", PAGE);
 	const plays = useMemo(() => playsInWindow(ds, w, shown), [ds, w, shown]);
@@ -118,7 +117,7 @@ function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; windo
 			: formatDate(ts, {
 					day: "numeric",
 					month: "short",
-					// A period can span years, whose days repeat.
+					// Days repeat in a period that spans years.
 					...(new Date(ts).getFullYear() === thisYear ? {} : { year: "numeric" }),
 					hour: "numeric",
 					minute: "2-digit",
@@ -171,7 +170,7 @@ function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset; windo
 										{play.artist}
 										{play.album ? ` · ${play.album}` : ""}
 									</span>
-									{/* On phones the time joins this line, so the song's name keeps the row's width. */}
+									{/* On phones the time joins this line, which leaves the song's name the row's width. */}
 									<time dateTime={new Date(play.ts).toISOString()} className="shrink-0 whitespace-nowrap tabular-nums sm:hidden">
 										· {when(play.ts)}
 									</time>
@@ -223,13 +222,12 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const rangeId: StreamRangeId = isRangeId(rawRange) ? rawRange : "1w";
 	const customFrom = fromDateInput(params.get("from"));
 	const customTo = fromDateInput(params.get("to"));
-	// "Now" moves on every minute and whenever new plays are saved, so the last 24 hours stays current.
-	// It is never before the latest play: a device clock running slow would leave out the song
-	// Spotify says just ended.
+	// Moves on by the minute and with each saved play, but never before the latest play: a device clock running slow would
+	// leave out the song that just ended.
 	const [tick, setTick] = useState(() => Date.now());
 	useInterval(() => setTick(Date.now()), 60_000);
 	const now = Math.max(tick, ds.updatedAt, ds.ts.length ? ds.ts[ds.ts.length - 1] + 1 : 0);
-	// The play log starts over (first page only) whenever the range changes.
+	// The play log starts over whenever the range changes.
 	const rangeKey = `${rangeId}|${customFrom}|${customTo}`;
 
 	const firstPlay = ds.ts.length ? ds.ts[0] : null;
@@ -250,8 +248,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		};
 	}, [ds, deferred]);
 
-	// Build on the address as it is now, not as of the last render: two quick changes (From,
-	// then To) must not overwrite each other.
+	// The address as it is now, not as last drawn: two quick changes (From, then To) mustn't undo each other.
 	const current = () => new URLSearchParams(window.location.search);
 	const setRange = (id: StreamRangeId) => {
 		const next = current();
@@ -271,7 +268,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 		setParams(next, { replace: true });
 	};
 
-	// Moves a custom range on by its own length: a day opened from the calendar or a record leads to the next.
+	// Steps move a custom range by its own length, so that a day opened from the calendar leads to the next.
 	const span = Math.round((w.to - w.from) / 86_400_000);
 	const steps = [
 		{ by: -1, name: "Previous", icon: ChevronLeft, end: firstPlay === null || w.from <= firstPlay },
@@ -296,7 +293,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 	const delta = (a: number, b: number) =>
 		b > 0 && rangeId !== "custom" && rangeId !== "all" ? { value: (a - b) / b, label: "vs the period before" } : null;
 	const length = (deferred.to - deferred.from) / 86_400_000;
-	// A custom range is whole days, one of them maybe 23 or 25 hours long as the clocks change.
+	// A custom range is whole days, one of them 23 or 25 hours long when the clocks change.
 	const days = Math.max(1, rangeId === "custom" ? Math.round(length) : length);
 	const columns: Column[] = data.series.map((pt, i) => ({
 		key: String(pt.t),
@@ -328,7 +325,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 									key={name}
 									size="sm"
 									label={`${name} ${span === 1 ? "day" : pluralize(span, "day")}`}
-									// Not `disabled` at the last one: that would throw keyboard focus off the button.
+									// Not `disabled` at the last one, which would take focus off the button.
 									aria-disabled={end || undefined}
 									className="border border-line-strong"
 									onClick={() => {

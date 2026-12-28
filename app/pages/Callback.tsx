@@ -7,11 +7,11 @@ import { useDocumentTitle } from "../lib/hooks";
 import { resolveStartPath, START_STATE } from "../settings/startPage";
 import { AuthError, completeLogin, mayBeClientId, useAuth } from "../spotify/auth";
 
-// The authorisation code is single-use; guard against React StrictMode's double effect.
+// The authorisation code works once, and React's StrictMode runs effects twice.
 let handledUrl: string | null = null;
 let inflight: Promise<void> | null = null;
 
-/** Browser build only: Spotify redirects here after the user approves access. */
+/** Browser only: where Spotify sends the browser back after the user approves access. */
 export default function Callback() {
 	useDocumentTitle("Signing in");
 	const navigate = useNavigate();
@@ -26,7 +26,7 @@ export default function Callback() {
 		}
 		let active = true;
 		inflight
-			// Straight to the start page: the Overview's address, reached by navigating, opens the Overview.
+			// Not "/": reached by navigating, that opens the Overview, not the start page.
 			?.then(() => active && navigate(resolveStartPath(), { replace: true, state: START_STATE }))
 			.catch((err: unknown) => active && setError({ message: err instanceof Error ? err.message : String(err), clientId: mayBeClientId(err), spent: err instanceof AuthError && err.code === "state_mismatch" }));
 		return () => {
@@ -39,8 +39,7 @@ export default function Callback() {
 			<div className="flex max-w-md flex-col items-center gap-5 text-center">
 				<Logo animated={!error} className="size-20" />
 				{error?.spent && signedIn ? (
-					// Back from the app leads to Spotify's page, which sends the browser here again (or another
-					// tab has signed in): there's nothing to try again or check.
+					// Back from the app leads to Spotify's page, which sends the browser here again.
 					<>
 						<h1 className="text-2xl font-bold">You're already signed in</h1>
 						<p role="alert" className="text-muted">

@@ -27,7 +27,7 @@ export default function Insights() {
 	const dataset = useHistory((s) => s.dataset);
 	const history = useHistoryPhase();
 	const has = hasListening(dataset);
-	// Until the history has opened, nothing says there isn't one: no "import your history" yet.
+	// Nothing says there's no history until it has opened.
 	const missing = history.phase === "ready" && !has;
 	const [tab, setTab, chosenTab] = useAddressState<Tab>("tab", "history", (v) => v === "taste" || v === "export");
 	const kept = useKeptData();
@@ -38,12 +38,11 @@ export default function Insights() {
 	const opening = tab === "export" && !keeps && kept.loading;
 	const tabFor = (asked: Tab): Tab => (asked === "export" && hasExport ? asked : has && asked !== "taste" ? "history" : "taste");
 	const active = tabFor(tab);
-	// A period without songs has no sections to lay out (nor has a history of only podcasts).
+	// A period without songs has no sections to lay out, nor has a history of only podcasts.
 	const [hasSections, setHasSections] = useState(true);
 	const arrangeable = active === "history" && hasSections && Boolean(dataset?.ts.length);
 	const layout = arrangeable ? "insights" : active === "export" && keeps ? "spotify-data" : null;
-	// Going to another tab ends customise mode, keeping the changes, and so does picking a period
-	// that has no sections.
+	// Another tab, or a period without sections, ends customise mode and keeps the changes.
 	useEffect(() => {
 		const { page } = useCustomise.getState();
 		if ((page === "insights" || page === "spotify-data") && page !== layout) endCustomise();
@@ -69,7 +68,7 @@ export default function Insights() {
 								options={[
 									...(has ? [{ value: "history" as const, label: "Listening history" }] : []),
 									{ value: "taste", label: "Taste profile" },
-									// While what is kept opens, or can't, too: the choice shown is always one of them.
+									// Also while what is kept opens, or can't: the choice shown is always one of these.
 									...(keeps || active === "export" ? [{ value: "export" as const, label: "Spotify data" }] : []),
 								]}
 							/>

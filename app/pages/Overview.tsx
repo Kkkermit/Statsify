@@ -29,27 +29,26 @@ import {
 import { SpotifyError } from "../spotify/client";
 import { queryClient, useMe } from "../spotify/queries";
 
-/** Set once someone has said "Not now" to importing: the Overview, opened every day, asks no more. */
+/** Set once someone says "Not now" to importing: the Overview, opened every day, asks no more. */
 const DECLINED_KEY = "ss.import-declined";
 
 const OverviewEditor = lazy(() => loadCustomise().then((m) => ({ default: m.OverviewEditor })));
 
 export default function Overview() {
 	const { data: me, error } = useMe();
-	// Spotify refuses everything to an account that isn't on the app's user list, which someone who has
-	// just signed in needs to hear before the widgets, each of which can only say it couldn't load.
+	// An account that isn't on the app's user list is refused everything: say so above the widgets, each of which can only
+	// say that it couldn't load.
 	const refused = error instanceof SpotifyError && error.code === "forbidden" ? errorMessage(error) : null;
 	const { pathname } = useLocation();
 	const dataset = useHistory((s) => s.dataset);
 
-	// Overview is the page the app opens on and may stay up for days in the tray: the date and the
-	// greeting follow the clock, and the widgets' figures are worked out again each day.
+	// The page can stay open for days in the tray: the date, the greeting and the figures follow the clock.
 	const now = useNow(60_000);
 	const day = useDailyNow();
-	// Plays saved from "recently played" don't make a history: keep suggesting the export until it's in
-	// (decided once the saved history has loaded, so the card doesn't flash in and out).
+	// Plays saved from "recently played" don't make a history. Decided once the saved one has loaded, so that the card
+	// doesn't flash in and out.
 	const historyReady = useHistory((s) => s.status === "ready");
-	// A history that couldn't be opened is there all the same: no nudge to import one.
+	// A history that couldn't be opened is there all the same.
 	const unreadable = useHistory((s) => s.storageError !== null);
 	const [declined, setDeclined] = useState(() => readJSON<unknown>(DECLINED_KEY, false) === true);
 	const suggestImport = historyReady && !unreadable && !declined && !hasImportedHistory(dataset);
@@ -57,7 +56,7 @@ export default function Overview() {
 	const widgets = useOverviewWidgets();
 	const rows = overviewRows(widgets);
 	const editing = useCustomising("overview");
-	// The nudge to import sits under the key stats, or at the top without them.
+	// Under the key stats, or at the top without them.
 	const promptOnTop = suggestImport && !widgets.some((w) => w.type === "key-stats");
 	const prompt = suggestImport ? (
 		<ImportPrompt
@@ -67,7 +66,7 @@ export default function Overview() {
 			onDecline={() => {
 				writeJSON(DECLINED_KEY, true);
 				setDeclined(true);
-				// The card goes with the button: focus goes to the page's heading rather than being lost.
+				// The card takes the focused button with it.
 				document.querySelector<HTMLElement>("[data-page-heading]")?.focus({ preventScroll: true });
 				toast("You can still do it any time from Import history");
 			}}
@@ -83,13 +82,13 @@ export default function Overview() {
 		<>
 			{promptOnTop ? prompt : null}
 			{rows.map((row, i) => {
-				// Below what comes before it; the key stats closer, as under the playing song.
+				// The key stats sit closer to what's above them.
 				const gap = i ? (row[0].type === "key-stats" ? "mt-6" : "mt-10 lg:mt-12") : promptOnTop ? "mt-6" : undefined;
 				// In one column the second of a pair is below the first, in the page's first row too.
 				const secondGap = i ? gap : cn("mt-10 lg:mt-12", promptOnTop ? "@min-[58rem]:!mt-6" : "@min-[58rem]:!mt-0");
 				return row.length === 2 ? (
-					// Two widgets side by side once the page has room for both: a container query, so a larger
-					// interface size (it scales the content, not the window) gets one column.
+					// Side by side where the page has room for both. A container query: a larger interface size scales the content,
+					// not the window.
 					<div key={row[0].id} className="@container">
 						<div className="grid grid-cols-1 gap-x-10 @min-[58rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
 							{row.map((w, j) => (
@@ -122,7 +121,7 @@ export default function Overview() {
 						icon={<RotateCcw aria-hidden className="size-4" />}
 						onClick={() => {
 							setOverviewWidgets(defaultOverview());
-							// The button goes with the empty page: focus goes to the page's heading rather than being lost.
+							// The empty page takes the focused button with it.
 							requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-page-heading]")?.focus());
 							announce("Overview restored to default");
 						}}
@@ -169,7 +168,7 @@ export default function Overview() {
 				</div>
 			) : null}
 			{editing ? (
-				// The page as it is for the moment the editor takes to draw.
+				// The page as it is, for the moment the editor takes to draw.
 				<Suspense fallback={page}>
 					<OverviewEditor render={render} />
 				</Suspense>

@@ -86,7 +86,7 @@ describe("songs from Spotify's search on an artist's page", () => {
 		album: { id: "lp", name: "LP", uri: "spotify:album:lp", images: [] },
 	});
 
-	/** Signed in, with `top` of the artist's songs among your top tracks. Returns the paths asked for. */
+	/** Signed in, with `top` of the artist's songs in your top tracks. Returns the paths asked for. */
 	function signedIn(top: number): string[] {
 		const asked: string[] = [];
 		useAuth.setState({ status: "signed-in", tokens: { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, scope: "", account: "me" }, error: null, session: currentSession() });

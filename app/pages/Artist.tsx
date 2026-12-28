@@ -32,10 +32,10 @@ import { CustomiseButton } from "../components/customise/CustomiseButton";
 import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
 
-// An extra: without it (its code couldn't be fetched) the page is still whole.
+// Optional: the page is whole without it if its code can't be fetched.
 const ArtistNote = lazy(() => import("../components/history/ArtistNote").catch(() => ({ default: () => null })));
 
-/** Every section an artist's page knows, in their default order (ids are kept in saved layouts). */
+/** In their default order. Saved layouts keep the ids. */
 const SECTIONS = ["ranking", "history", "in-top", "liked", "songs", "albums"];
 
 /** With fewer songs of your own to show, Spotify's search is asked for some. */
@@ -89,7 +89,7 @@ export default function Artist() {
 	const ranks = TIME_RANGES.map((r) => {
 		const query = r.value === "short_term" ? short : r.value === "medium_term" ? medium : long;
 		const idx = query.data?.findIndex((t) => t.artists.some((x) => x.id === id)) ?? -1;
-		// Until the list arrives (or if it fails) there's no rank to tell, not "Not ranked".
+		// Until the list arrives, or if it fails, there's no rank to tell.
 		const unknown = query.isPending ? "Loading…" : query.isError ? "Couldn't load right now" : null;
 		return { label: r.label, rank: idx >= 0 ? idx + 1 : null, unknown };
 	});
@@ -99,7 +99,7 @@ export default function Artist() {
 		if (!dataset || !history) return null;
 		return { ref: { kind: "artist" as const, artist: history.artist }, albums: artistAlbums(dataset, history.artist, 4).filter((al) => al.streams > 0) };
 	}, [dataset, history]);
-	// None when Spotify's list couldn't be had: covers are then looked up another way.
+	// Without Spotify's list, the covers are looked up one by one.
 	const releases = albums.data ?? (albums.isError ? [] : undefined);
 
 	const liked = useLikedHere(id);
@@ -108,13 +108,12 @@ export default function Artist() {
 	const few = settled && Math.max(history?.tracks.length ?? 0, inTop.length, liked.songs.length) < ENOUGH_SONGS;
 	const found = useArtistSongs(a, few && !hidden.includes("songs"));
 
-	// All that failed with it: the rest of the page would otherwise come back without its ranks and albums.
+	// Everything that failed with it, or the page would come back without its ranks and albums.
 	const retry = () => {
 		for (const query of [artist, albums, short, medium, long]) if (query.isError) void query.refetch();
 	};
 	if (artist.isError) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={retry} /></Page>;
 
-	// Each spaced from the one before it, whatever the order; the first, from nothing.
 	const sections: SectionDef[] = [
 		{
 			id: "ranking",
@@ -148,7 +147,6 @@ export default function Artist() {
 	];
 	if (history && played && dataset) {
 		const chart = history.series.length > 1;
-		// The songs beside the chart and the albums, where there are any.
 		const beside = history.tracks.length > 0 && (chart || played.albums.length > 0);
 		sections.push({
 			id: "history",
@@ -189,7 +187,7 @@ export default function Artist() {
 							) : null}
 							{played.albums.length ? <MostPlayedAlbums albums={played.albums} releases={releases} /> : null}
 						</div>
-						{/* Last, so nothing you're reading moves as it comes. */}
+						{/* Last, so that nothing being read moves as it arrives. */}
 						<Suspense>
 							<ArtistNote name={a?.name ?? ""} uri={a?.uri ?? ""} />
 						</Suspense>
@@ -198,7 +196,7 @@ export default function Artist() {
 			),
 		});
 	} else if (phase === "unavailable") sections.push({ id: "history", title: "Your listening", content: <HistoryUnavailable className="mt-8 first:mt-0" /> });
-	// Until the history has opened, and the artist's name has come to look for in it, nothing says there is none.
+	// Nothing says there's no history until it has opened and the artist's name is here to look for in it.
 	else if (phase === "loading" || (dataset?.ts.length && !a))
 		sections.push({
 			id: "history",
