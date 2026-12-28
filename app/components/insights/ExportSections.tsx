@@ -183,7 +183,6 @@ export function KeptSummary({ data: { parts, now } }: { data: ExportInsightsData
 }
 
 type RecapKind = "song" | "artist" | "genre";
-const RECAP_COLUMN = { song: "Song", artist: "Artist", genre: "Genre" };
 
 /** A recap's top songs, artists or genres; one that came as a link alone is named by the history, or asked for. */
 function RecapList({
@@ -205,7 +204,7 @@ function RecapList({
 						title={title}
 						kind={kind}
 						entries={entries.slice(0, shown)}
-						most={entries[0]?.streams}
+						most={Math.max(0, ...entries.map((e) => e.streams ?? 0)) || undefined}
 						data={data}
 					/>
 				)}
@@ -224,7 +223,8 @@ function RecapBars({
 	title: string;
 	kind: RecapKind;
 	entries: RecapEntry[];
-	most?: number | null;
+	/** The scale stays the same as more rows show. */
+	most?: number;
 	data: ExportInsightsData;
 }) {
 	const open = useOpen();
@@ -232,8 +232,8 @@ function RecapBars({
 	const found = useLinkNames(known.flatMap((e) => (e.name === null && e.uri ? e.uri : [])));
 	return (
 		<BarList
-			label={`${title}, by ${RECAP_COLUMN[kind].toLowerCase()}`}
-			max={most ?? undefined}
+			label={title}
+			max={most}
 			items={known.map((e, i) => {
 				const asked = e.name === null && e.uri ? found.get(e.uri) : undefined;
 				const name = e.name ?? asked?.name;

@@ -246,6 +246,18 @@ describe("the Spotify data tab", () => {
 		expect(within(top).getByText("Noor Quinn")).toBeInTheDocument();
 	});
 
+	it("draws a recap's bars against its most played, wherever in the list that is", async () => {
+		const entry = (name: string, streams: number) => ({ name, artist: null, uri: null, streams, ms: null });
+		const topSongs = [entry("First by minutes", 10), entry("Most played", 40)];
+		const topArtists = [entry("Nobody", 0), entry("Nothing", 0)];
+		show({ recaps: { wrapped: [{ ...wrapped(2025, 1), topSongs, topArtists }], months: [] } });
+		const bars = (name: string) =>
+			[...screen.getByRole("list", { name }).querySelectorAll<HTMLElement>("[style]")].map((b) => b.style.width);
+		await screen.findByText("Most played");
+		expect(bars("Top songs")).toEqual(["25%", "100%"]);
+		expect(bars("Top artists")).toEqual(["1.5%", "1.5%"]);
+	});
+
 	it("shows long lists a part at a time, moving focus to the first of the new rows", async () => {
 		show({ library: library(12) }, history("extended", [[99, NOW]]));
 		const never = await screen.findByRole("region", { name: "Never played" });
