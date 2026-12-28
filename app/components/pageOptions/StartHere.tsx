@@ -11,7 +11,7 @@ export interface StartItem {
 	name: string;
 }
 
-/** None until the account is known: the start page belongs to it. */
+/** Null until the account is known: a start page belongs to one. */
 function useStartHere(item: StartItem | null): MenuItem | null {
 	const start = useStart();
 	const { account } = useShelf();
@@ -27,7 +27,7 @@ function useStartHere(item: StartItem | null): MenuItem | null {
 	};
 }
 
-/** The ⋯ menu in a playlist's, album's or artist's header; `actions` come before its own. */
+/** The ⋯ menu in a playlist's, album's or artist's header; `actions` come first. */
 export function ItemMenu({ item, actions = [], className }: { item: StartItem | null; actions?: MenuItem[]; className?: string }) {
 	const startHere = useStartHere(item);
 	const items = startHere ? [...actions, startHere] : actions;
