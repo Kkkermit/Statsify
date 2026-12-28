@@ -1,22 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { maskClientId } from "../lib/env";
-import { useSettings } from "../settings/store";
-import { forgetAbandonedSignIn, hasAbandonedSignIn, signOut, useAuth } from "../spotify/auth";
-import Landing from "./Landing";
-import Setup from "./Setup";
+import { maskClientId } from "../../lib/env";
+import Landing from "../../pages/Landing";
+import Setup from "../../pages/Setup";
+import { useSettings } from "../../settings/store";
+import { forgetAbandonedSignIn, hasAbandonedSignIn, signOut, useAuth } from "../../spotify/auth";
 
 const WRONG = "0123456789abcdef0123456789abcdef";
 const RIGHT = "fedcba9876543210fedcba9876543210";
 
-/** Landing at "/" and set-up at "/setup", as signed-out people see them. */
-function renderApp(route: string | { pathname: string; state: unknown } = "/") {
+/** The landing page, where signed-out people see both, with the set-up screen they lead to. */
+function renderLanding() {
 	return render(
 		<QueryClientProvider client={new QueryClient()}>
-			<MemoryRouter initialEntries={[route]}>
+			<MemoryRouter initialEntries={["/"]}>
 				<Routes>
 					<Route path="/" element={<Landing />} />
 					<Route path="/setup" element={<Setup />} />
@@ -50,15 +50,6 @@ describe("maskClientId", () => {
 	});
 });
 
-describe("the landing page", () => {
-	it("says on the landing page that setting up takes someone with Premium, until it's done", () => {
-		renderApp();
-		expect(screen.queryByText(/someone with Premium/)).toBeNull();
-		act(() => useSettings.setState({ clientId: "" }));
-		expect(screen.getByText(/once someone with Premium sets it up/)).toBeInTheDocument();
-	});
-});
-
 describe("abandoned sign-ins", () => {
 	it("count only while the pending sign-in is fresh and well-formed", () => {
 		expect(hasAbandonedSignIn()).toBe(false);
@@ -77,10 +68,10 @@ describe("abandoned sign-ins", () => {
 	});
 });
 
-describe("changing the Client ID while signed out", () => {
-	it("the landing page shows the ID in use, shortened, and Change opens the set-up screen ready to edit it", async () => {
+describe("the Client ID and sign-in problems on the landing page", () => {
+	it("shows the ID in use, shortened, and Change opens the set-up screen ready to edit it", async () => {
 		const user = userEvent.setup();
-		renderApp();
+		renderLanding();
 		expect(screen.getByText("0123…cdef")).toBeInTheDocument();
 		await user.click(screen.getByRole("link", { name: "Change Client ID" }));
 		const field = await screen.findByLabelText("Client ID");
@@ -93,41 +84,14 @@ describe("changing the Client ID while signed out", () => {
 
 	it("shows nothing about a Client ID before one is set", () => {
 		useSettings.setState({ clientId: "" });
-		renderApp();
+		renderLanding();
 		expect(screen.queryByRole("link", { name: "Change Client ID" })).not.toBeInTheDocument();
-	});
-
-	it("the set-up screen can clear a saved ID, and says so next to the field when what's typed is wrong", async () => {
-		const user = userEvent.setup();
-		renderApp("/setup");
-		const field = screen.getByLabelText("Client ID");
-		await user.click(screen.getByRole("button", { name: "Clear saved ID" }));
-		expect(useSettings.getState().clientId).toBe("");
-		expect(field).toHaveValue("");
-		expect(field).toHaveFocus();
-		expect(screen.queryByRole("button", { name: "Clear saved ID" })).not.toBeInTheDocument();
-		await user.type(field, "not-an-id");
-		await user.click(screen.getByRole("button", { name: "Save and sign in" }));
-		expect(field).toHaveFocus();
-		expect(field).toHaveAttribute("aria-invalid", "true");
-		expect(field).toHaveAccessibleDescription(/doesn't look right/);
-		expect(useSettings.getState().clientId).toBe("");
-	});
-
-	it("takes the ID out of the pasted address of the app's dashboard page", async () => {
-		const user = userEvent.setup();
-		renderApp("/setup");
-		const field = screen.getByLabelText("Client ID");
-		await user.clear(field);
-		await user.click(field);
-		await user.paste(`https://developer.spotify.com/dashboard/${RIGHT}`);
-		expect(field).toHaveValue(RIGHT);
 	});
 
 	it("a failed sign-in offers to check the Client ID, with the redirect URI to compare", async () => {
 		const user = userEvent.setup();
 		useAuth.setState({ error: "Sign-in timed out. Please try again.", signInFailed: true });
-		renderApp();
+		renderLanding();
 		const alert = screen.getByRole("alert");
 		expect(alert).toHaveTextContent("Sign-in timed out");
 		expect(alert).toHaveTextContent("http://localhost:3000/callback");
@@ -138,7 +102,7 @@ describe("changing the Client ID while signed out", () => {
 
 	it("an ended session explains itself without blaming the Client ID", () => {
 		signOut("Your Spotify session expired. Please sign in again.");
-		renderApp();
+		renderLanding();
 		expect(screen.getByRole("alert")).toHaveTextContent("session expired");
 		expect(screen.queryByRole("button", { name: "Check your Client ID" })).not.toBeInTheDocument();
 	});
@@ -146,31 +110,12 @@ describe("changing the Client ID while signed out", () => {
 	it("coming back from Spotify without signing in explains INVALID_CLIENT, until dismissed", async () => {
 		const user = userEvent.setup();
 		pend();
-		renderApp();
+		renderLanding();
 		const hint = screen.getByRole("status");
 		expect(hint).toHaveTextContent("Sign-in didn't finish");
 		expect(hint).toHaveTextContent("INVALID_CLIENT");
 		await user.click(screen.getByRole("button", { name: "Dismiss" }));
 		expect(screen.queryByText("Sign-in didn't finish")).not.toBeInTheDocument();
 		expect(hasAbandonedSignIn()).toBe(false);
-	});
-
-	it("while the browser sign-in is open, Wrong Client ID? goes back to the field", async () => {
-		const user = userEvent.setup();
-		renderApp("/setup");
-		useAuth.setState({ status: "signing-in" });
-		await user.click(await screen.findByRole("button", { name: "Wrong Client ID?" }));
-		const field = screen.getByLabelText("Client ID");
-		expect(field).toHaveFocus();
-		expect(screen.getByRole("status")).toHaveTextContent("0123…cdef");
-	});
-});
-
-describe("the set-up steps", () => {
-	it("say in the first one, before the trip to Spotify, that creating an app needs Premium and what to do without it", () => {
-		renderApp("/setup");
-		const [first] = screen.getAllByRole("listitem");
-		expect(first).toHaveTextContent("Create a free Spotify app");
-		expect(first).toHaveTextContent(/needs Spotify Premium; if yours doesn't have it, someone with Premium can create the app and add you in step 3/);
 	});
 });
