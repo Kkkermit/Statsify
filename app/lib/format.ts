@@ -117,16 +117,19 @@ const dateFormats = new Map<string, Intl.DateTimeFormat>();
  */
 export const wallTime = (t: number): number => t - new Date(t).getTimezoneOffset() * 60_000;
 
-/** A date in the user's locale, or "" for an invalid one, on which Intl throws. */
+/**
+ * A date in the user's locale, or "" for an invalid one, on which Intl throws. Always Gregorian, as the months and years
+ * of periods, charts and date fields are: Thai or Persian dates would put 2567 or 1403 beside a period called 2024.
+ */
 export function formatDate(date: Date | number, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
 	const t = typeof date === "number" ? date : date.getTime();
 	if (!Number.isFinite(t)) return "";
-	if (opts.timeZoneName) return new Intl.DateTimeFormat(undefined, opts).format(t);
+	if (opts.timeZoneName) return new Intl.DateTimeFormat(undefined, { calendar: "gregory", ...opts }).format(t);
 	// Building a formatter is slow next to using one, and calendars format hundreds of dates.
 	const key = JSON.stringify(opts);
 	let f = dateFormats.get(key);
 	if (!f) {
-		f = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", ...opts });
+		f = new Intl.DateTimeFormat(undefined, { calendar: "gregory", timeZone: "UTC", ...opts });
 		if (dateFormats.size > 64) dateFormats.clear();
 		dateFormats.set(key, f);
 	}
@@ -190,7 +193,7 @@ export function formatPeriod(range: { from?: number; to?: number }, label: strin
 	const startsDay = from.getHours() === 0 && from.getMinutes() === 0 && end.getHours() === 0 && end.getMinutes() === 0;
 	if (startsDay && from.getDate() === 1 && end.getDate() === 1) {
 		if (from.getMonth() === 0 && end.getMonth() === 0 && end.getFullYear() === from.getFullYear() + 1) return String(from.getFullYear());
-		if (from.getMonth() === last.getMonth() && from.getFullYear() === last.getFullYear()) return from.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+		if (from.getMonth() === last.getMonth() && from.getFullYear() === last.getFullYear()) return formatDate(from, { month: "long", year: "numeric" });
 	}
 	const day = (d: Date) => formatDate(d.getTime(), { dateStyle: "medium" });
 	return day(from) === day(last) ? day(from) : `${day(from)} – ${day(last)}`;
