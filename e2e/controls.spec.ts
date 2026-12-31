@@ -99,6 +99,14 @@ test("a text field in use stands out: with the pointer over it, in High contrast
 	}
 });
 
+test("on a phone, a search field's hint that doesn't fit ends in an ellipsis", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await seedDemo(page);
+	await visit(page);
+	const field = page.getByRole("textbox", { name: "Search Spotify and your library" });
+	await expect(field).toHaveCSS("text-overflow", "ellipsis");
+});
+
 test("a segmented control's pill sits on the chosen option, and moves with it [all sizes]", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	await visit(page, "/streams");
