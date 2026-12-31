@@ -1518,7 +1518,7 @@ modules that need context are welcome.
   - `loading.spec.ts`: a page's code or answers still on their way: slow and failed code, prefetching on
     hover and idle, loaders that wait before they show, shapes where songs and covers arrive.
   - `input.spec.ts`: focus, keys and clicks at awkward moments: double-clicks on what closes a toast or a
-    preview, held shortcut keys, quick full-screen toggling, a seek set without pointer or keys, focus
+    preview, a tab pressed right after More, held shortcut keys, quick full-screen toggling, a seek set without pointer or keys, focus
     while a page's code is still downloading.
   - `random-user.spec.ts`: seeded random clicks, keys, drags and Back in the demo: no error, blank page or
     sideways scroll, and nothing left open or stuck. A failure prints its seed and steps, and the same

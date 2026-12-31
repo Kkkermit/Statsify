@@ -12,8 +12,8 @@ import { MobilePins } from "./SidebarPins";
 import { useSection } from "./useSection";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
-/** A press on More within this of the one that opened the sheet is the same double tap. */
-const DOUBLE_TAP_MS = 500;
+/** A press on the tabs within this of the one that opened the sheet over them was meant for them. */
+const MEANT_FOR_TABS_MS = 500;
 const SLIDE = "transition duration-280 ease-[cubic-bezier(0.25,0.15,0.3,1)]";
 
 /** The phone's tab bar, with a "More" sheet for everything that isn't a tab. */
@@ -24,6 +24,7 @@ export function MobileNav() {
 	const open = openOn === location.pathname;
 	// For good: it mustn't open by itself when that page comes back.
 	if (openOn !== null && !open) setOpenOn(null);
+	const tabsRef = useRef<HTMLUListElement>(null);
 	const moreRef = useRef<HTMLButtonElement>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
 	const status = useAuth((s) => s.status);
@@ -39,13 +40,13 @@ export function MobileNav() {
 		moreRef.current?.focus();
 	};
 
-	/** By the second press of a double tap on More, the sheet or its scrim is under the finger. */
+	/** The sheet's Sign out slides up under a double tap on More, or a quick change of mind to the tab beside it. */
 	const openedAt = useRef(0);
-	const ignoreSecondTap = (e: MouseEvent) => {
-		const more = moreRef.current?.getBoundingClientRect();
+	const ignoreTabPress = (e: MouseEvent) => {
+		const tabs = tabsRef.current?.getBoundingClientRect();
 		// A press by keyboard (`detail` 0) has no place.
-		if (!more || !e.detail || e.timeStamp - openedAt.current > DOUBLE_TAP_MS) return;
-		if (e.clientX <= more.left || e.clientX >= more.right || e.clientY <= more.top || e.clientY >= more.bottom) return;
+		if (!tabs || !e.detail || e.timeStamp - openedAt.current > MEANT_FOR_TABS_MS) return;
+		if (e.clientX <= tabs.left || e.clientX >= tabs.right || e.clientY <= tabs.top || e.clientY >= tabs.bottom) return;
 		e.preventDefault();
 		e.stopPropagation();
 	};
@@ -90,7 +91,7 @@ export function MobileNav() {
 	return (
 		<>
 			<nav aria-label="Main" className="chrome relative z-40 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
-				<ul className="grid grid-cols-5">
+				<ul ref={tabsRef} className="grid grid-cols-5">
 					{tabs.map(({ to, label, icon: Icon, tab, badge: Badge }) => (
 						<li key={to}>
 							<Link
@@ -128,7 +129,7 @@ export function MobileNav() {
 						<div
 							aria-hidden
 							className={cn("fixed inset-0 z-40 bg-black/50 md:hidden starting:opacity-0", SLIDE, leaving.inert && "opacity-0")}
-							onClickCapture={ignoreSecondTap}
+							onClickCapture={ignoreTabPress}
 							onClick={dismiss}
 						/>
 						<div
@@ -138,7 +139,7 @@ export function MobileNav() {
 							aria-modal="true"
 							aria-label="More"
 							onKeyDown={trapTab}
-							onClickCapture={ignoreSecondTap}
+							onClickCapture={ignoreTabPress}
 							// Never taller than the screen: a phone on its side is 320 px high.
 							className={cn(
 								"fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col rounded-t-3xl border-t border-line-strong bg-surface pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden starting:translate-y-full leaving:translate-y-full",

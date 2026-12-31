@@ -72,6 +72,24 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
 });
 
+test("a tab pressed right after More presses nothing in the sheet that covers it", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	// The sheet is in place at once, with Sign out over the tabs.
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await mockSpotify(page);
+	await visit(page, "/top");
+	const tabs = page.getByRole("navigation", { name: "Main" });
+	const library = await box(tabs.getByRole("link", { name: "Library" }));
+	const sheet = page.getByRole("dialog", { name: "More" });
+	await tabs.getByRole("button", { name: "More" }).click();
+	await page.mouse.click(library.x + library.width / 2, library.y + library.height / 2);
+	await expect(sheet).toBeVisible();
+	// Later it's meant for the sheet.
+	await page.waitForTimeout(600);
+	await page.mouse.click(library.x + library.width / 2, library.y + library.height / 2);
+	await expect(page.getByRole("button", { name: "Connect Spotify" }).first()).toBeVisible();
+});
+
 test("a double-click that closes a menu or a dialog presses nothing on the page behind it [all sizes]", async ({ page, hasTouch }) => {
 	await seedDemo(page);
 	await page.goto("/library");
