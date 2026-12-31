@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { thisWeek } from "../../analytics/widgets";
 import { useHistory } from "../../history/store";
-import { formatCompact, formatListening, WEEKDAYS_SHORT } from "../../lib/format";
+import { formatCompact, formatListening, shortListeningFormat, WEEKDAYS_SHORT } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart, StatTile, StatTileSkeleton } from "../charts/Charts";
@@ -21,11 +21,13 @@ function Week() {
 	const last = dataset?.ts.length ? dataset.ts[dataset.ts.length - 1] : 0;
 	const week = useMemo(() => (dataset ? thisWeek(dataset, Math.max(clock, last)) : null), [dataset, clock, last]);
 	if (!week) return null;
+	const today = week.days.filter((ms) => ms !== null).length - 1;
 	const days = week.days.map((ms, i) => ({
 		key: WEEKDAYS_SHORT[i],
 		label: WEEKDAYS_SHORT[i],
 		value: ms ?? 0,
 		tooltip: ms === null ? `${WEEKDAYS_SHORT[i]}: still to come` : WEEKDAYS_SHORT[i],
+		soFar: i === today,
 	}));
 	return (
 		<div className="grid grid-cols-1 gap-4">
@@ -69,6 +71,7 @@ function Week() {
 				<ColumnChart
 					label="Listening time this week, by day"
 					formatValue={formatListening}
+					formatShort={shortListeningFormat(Math.max(...days.map((d) => d.value)))}
 					columns={days}
 					height={160}
 				/>

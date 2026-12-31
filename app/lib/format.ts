@@ -52,6 +52,11 @@ export function listeningFormat(longest: number): (ms: number) => string {
 	return Math.round(longest / 60_000) < 48 * 60 ? formatListening : (ms) => `${formatAverage(ms / 3_600_000)} h`;
 }
 
+/** The same on a chart, where there's room for one unit: minutes, or hours once the `longest` is one. */
+export function shortListeningFormat(longest: number): (ms: number) => string {
+	return Math.round(longest / 60_000) < 60 ? formatListening : (ms) => `${formatAverage(ms / 3_600_000)} h`;
+}
+
 /** The minutes under a `formatListening` figure: "1 minute", "1,204 minutes", "< 1 minute". */
 export function formatMinutes(ms: number): string {
 	return ms > 0 && ms < 30_000 ? "< 1 minute" : pluralize(ms > 0 ? ms / 60_000 : 0, "minute");

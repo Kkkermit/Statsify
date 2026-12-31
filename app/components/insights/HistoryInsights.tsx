@@ -82,7 +82,7 @@ export function HistoryInsights({ ds: latest, onSections }: { ds: Dataset; onSec
 		},
 		{ id: "records", title: "Records", content: <RecordsSection data={data} ds={ds} open={open} /> },
 		{ id: "habits", title: "Listening habits", content: <HabitsSection data={data} /> },
-		{ id: "discovery", title: "Discovery", content: <DiscoverySection data={data} /> },
+		{ id: "discovery", title: "Discovery", content: <DiscoverySection data={data} now={now} /> },
 		{ id: "least-played", title: "Least played & forgotten", content: <LongTailSection periodLabel={preset.label} data={data} ds={ds} open={open} /> },
 		{ id: "years", title: "Year by year", content: <YearsSection data={data} podcastMs={ds.podcastMs} /> },
 	];

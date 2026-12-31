@@ -45,6 +45,41 @@ describe("<ColumnChart />", () => {
 	});
 });
 
+describe("what a <ColumnChart /> says without pointing at it", () => {
+	const columns = (n: number) => Array.from({ length: n }, (_, i) => ({ key: String(i), label: `Day ${i + 1}`, value: i === 4 ? 0 : i + 1, tooltip: `Day ${i + 1}` }));
+	const texts = (chart: HTMLElement) => Array.from(chart.querySelectorAll("p, span"), (e) => e.textContent).filter((t) => t && !t.startsWith("Day"));
+	/** jsdom lays nothing out: the chart measures this width. */
+	const chartWidth = (px: number) => vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(px);
+
+	it("writes each value above its column when there are few", () => {
+		chartWidth(600);
+		render(<ColumnChart columns={columns(7)} label="Streams" formatValue={(v) => `${v} streams`} formatShort={String} />);
+		expect(texts(screen.getByRole("img"))).toEqual(["1", "2", "3", "4", "6", "7"]);
+	});
+
+	it("says only the highest when there are many, or too little room", () => {
+		chartWidth(600);
+		const { unmount } = render(<ColumnChart columns={columns(13)} label="Streams" formatValue={(v) => `${v} streams`} formatShort={String} />);
+		expect(texts(screen.getByRole("img"))).toEqual(["13 streams"]);
+		unmount();
+		chartWidth(300);
+		render(<ColumnChart columns={columns(7)} label="Streams" formatValue={(v) => `${v} streams`} />);
+		expect(texts(screen.getByRole("img"))).toEqual(["7 streams"]);
+	});
+
+	it("says which period isn't over, by name where its own label had no room", () => {
+		chartWidth(600);
+		const going = (n: number) => columns(n).map((c, i) => ({ ...c, value: 0, soFar: i === n - 1 }));
+		const { rerender } = render(<ColumnChart columns={going(7)} label="Streams" formatValue={String} />);
+		const chart = screen.getByRole("img");
+		expect(texts(chart)).toEqual(["so far"]);
+		fireEvent.keyDown(chart, { key: "End" });
+		expect(screen.getByRole("status")).toHaveTextContent("Day 7 so far: 0");
+		rerender(<ColumnChart columns={going(24)} label="Streams" formatValue={String} labelEvery={3} />);
+		expect(chart).toHaveTextContent("Day 24 so far");
+	});
+});
+
 describe("<ColumnChart /> by keyboard", () => {
 	const columns = ["Mon", "Tue", "Wed"].map((d, i) => ({ key: d, label: d, value: [3, 9, 5][i], tooltip: `${d}day` }));
 

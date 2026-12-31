@@ -168,6 +168,41 @@ test("chart axes keep each label on one line, apart from the next, on a phone", 
 	expect(hours.overlaps).toEqual([]);
 });
 
+test("column charts say how much and which period isn't over, apart from each other at 320 px and on a laptop", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await openStreams(page, "1w");
+	const week = page.getByRole("img", { name: /^Streams per day/ });
+	await expect(week).toContainText("so far");
+	for (const [path, name] of [
+		["/streams?range=1w", /^Streams per day/],
+		["/streams?range=1m", /^Streams per day/],
+		["/streams?range=all", /^Streams per/],
+		["/insights", /^Listening by day of week/],
+		["/insights", /^New artists per month/],
+		["/top/genres?range=all_time", /^Listening per year/],
+		["/top/genres", /^Top tracks by release decade/],
+	] as const) {
+		await page.goto(path);
+		await settled(page);
+		const chart = page.getByRole("img", { name });
+		for (const [width, height] of [
+			[320, 568],
+			[1366, 768],
+		]) {
+			await page.setViewportSize({ width, height });
+			await expect(chart).toHaveText(/\d/);
+			const words = await labelLayout(chart, "\\S");
+			expect(words.overlaps, `${path} ${name} at ${width} px`).toEqual([]);
+			expect(words.wrapped).toEqual([]);
+		}
+	}
+	// A laptop has room for the figure above each of the seven days.
+	await page.goto("/streams?range=1w");
+	await settled(page);
+	const days = await page.getByRole("img", { name: /^Streams per day/ }).locator("p, span").allTextContents();
+	expect(days.filter((text) => /^\d+$/.test(text)).length).toBeGreaterThan(4);
+});
+
 test("month axes say the year the way a day axis can't be mistaken for", async ({ page }) => {
 	await enterDemo(page, "/insights");
 	await settled(page);

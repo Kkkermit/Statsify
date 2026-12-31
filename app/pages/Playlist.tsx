@@ -348,7 +348,7 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 					<BarList label="Most featured artists" items={artists.map((a) => ({ key: a.name, label: a.name, value: a.count, display: pluralize(a.count, "song"), href: a.id ? `/artist/${a.id}` : undefined }))} />
 				</ChartFrame>
 				<ChartFrame title="Release decades" table={{ columns: ["Decade", "Songs"], rows: eras.map((d) => [d.label, d.count]) }}>
-					{eras.length ? <ColumnChart label="Songs by release decade" formatValue={(v) => pluralize(v, "song")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} /> : <p className="text-sm text-muted">No release dates.</p>}
+					{eras.length ? <ColumnChart label="Songs by release decade" formatValue={(v) => pluralize(v, "song")} formatShort={formatNumber} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} /> : <p className="text-sm text-muted">No release dates.</p>}
 					<div className="mt-6 space-y-4">
 						<Meter label="Explicit" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
 						{stats.avgPopularity != null ? <Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} /> : null}

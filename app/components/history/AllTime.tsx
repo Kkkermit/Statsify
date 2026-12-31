@@ -4,7 +4,7 @@ import { entityRows, genreShares, sortEntities } from "../../analytics/entities"
 import * as H from "../../analytics/history";
 import { hasListening, type Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
-import { formatAgo, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, listeningFormat, pluralize } from "../../lib/format";
+import { formatAgo, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, listeningFormat, pluralize, shortListeningFormat } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { useArtistGenres } from "../../media/art";
 import { useTopArtists } from "../../spotify/queries";
@@ -65,8 +65,9 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 	);
 }
 
-function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllTimeGenres> }) {
+function Genres({ ds, genres, now }: { ds: Dataset; genres: ReturnType<typeof useAllTimeGenres>; now: number }) {
 	const years = useMemo(() => H.years(ds), [ds]);
+	const mostInAYear = Math.max(...years.map((y) => y.ms));
 	const genreTime = listeningFormat(genres.genres[0]?.ms ?? 0);
 	const covered = genres.totalMs ? genres.coveredMs / genres.totalMs : 0;
 	return (
@@ -103,8 +104,9 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 			<ChartFrame title="Listening per year" description="Listening time each year since your first listen" table={{ columns: ["Year", "Hours", "Streams"], rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]) }}>
 				<ColumnChart
 					label="Listening per year"
-					formatValue={listeningFormat(Math.max(...years.map((y) => y.ms)))}
-					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${pluralize(y.plays, "stream")}` }))}
+					formatValue={listeningFormat(mostInAYear)}
+					formatShort={shortListeningFormat(mostInAYear)}
+					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${pluralize(y.plays, "stream")}`, soFar: y.year === new Date(now).getFullYear() }))}
 				/>
 			</ChartFrame>
 		</div>
@@ -145,7 +147,7 @@ function AllTimeView({ ds, kind }: { ds: Dataset; kind: AllTimeKind }) {
 		<>
 			<Summary ds={ds} genres={genres} />
 			{kind === "genres" ? (
-				<Genres ds={ds} genres={genres} />
+				<Genres ds={ds} genres={genres} now={now} />
 			) : (
 				<Rankings ds={ds} range={ALL_TIME} rangeLabel="All time" now={now} fixedKind={kind === "tracks" ? "track" : kind === "artists" ? "artist" : "album"} className="mt-0" />
 			)}

@@ -39,6 +39,7 @@ describe("<DiscoverySection />", () => {
 	it("says so when no month of the period brought a new artist, rather than charting zeros", () => {
 		render(
 			<DiscoverySection
+				now={month(11)}
 				data={{
 					discovery: [
 						{ t: month(10), newArtists: 0, newTracks: 0 },
@@ -57,7 +58,7 @@ describe("<DiscoverySection />", () => {
 			newArtists: i === 0 ? 3 : 0,
 			newTracks: 0,
 		}));
-		render(<DiscoverySection data={{ discovery: points }} />);
+		render(<DiscoverySection data={{ discovery: points }} now={month(11)} />);
 		expect(screen.getByText("The last 24 months of the period")).toBeInTheDocument();
 		expect(screen.getByText("No new artists in these months.")).toBeInTheDocument();
 	});
@@ -65,6 +66,7 @@ describe("<DiscoverySection />", () => {
 	it("charts every month of the period once one has a new artist", () => {
 		render(
 			<DiscoverySection
+				now={month(11)}
 				data={{
 					discovery: [
 						{ t: month(10), newArtists: 0, newTracks: 0 },

@@ -316,20 +316,35 @@ export interface Column {
 	label: string;
 	value: number;
 	tooltip: string;
+	/** In the accent colour: by default the one still going. */
 	highlight?: boolean;
+	/** Its time isn't over yet, which the chart says. */
+	soFar?: boolean;
 }
 
-/** Ordered categories (hours, weekdays, days of a period). Hover or the arrow keys show each one's value. */
+/** With more columns than this, only the highest one's value is written on the chart. */
+const FEW_COLUMNS = 12;
+/** For the values above the columns, and for "so far" under them. */
+const VALUE_PX = 18;
+const SO_FAR_PX = 14;
+
+/**
+ * Ordered categories (hours, weekdays, days of a period). Each column's value stands above it where there are few and
+ * they fit; if not, a line at the highest says its value. Hover or the arrow keys show each one's.
+ */
 export function ColumnChart({
 	columns,
 	label,
 	formatValue,
+	formatShort = formatValue,
 	height = 200,
 	labelEvery = 1,
 }: {
 	columns: Column[];
 	label: string;
 	formatValue: (v: number) => string;
+	/** Above a column: the figure without its words. */
+	formatShort?: (v: number) => string;
 	height?: number;
 	labelEvery?: number;
 }) {
@@ -338,7 +353,9 @@ export function ColumnChart({
 	const [active, setActive] = useState<number | null>(null);
 	const max = Math.max(1, ...columns.map((c) => c.value));
 	const peak = columns.reduce((b, c, i) => (c.value > columns[b].value ? i : b), 0);
-	const plotH = height - 24;
+	const unfinished = columns.findIndex((c) => c.soFar);
+	const plotH = height - 24 - (unfinished >= 0 ? SO_FAR_PX : 0);
+	const barsH = plotH - VALUE_PX;
 	// The data can change under a hovered column.
 	const hovered = active !== null ? columns[active] : undefined;
 	const step = labelStep(
@@ -347,6 +364,21 @@ export function ColumnChart({
 		labelEvery,
 	);
 	const columnWidth = columns.length ? (width - COLUMN_GAP * (columns.length - 1)) / columns.length : 0;
+	const few = columns.length <= FEW_COLUMNS;
+	const values = columns.map((c) => (c.value > 0 ? formatShort(c.value) : ""));
+	const everyValue = few && labelStep(values, width) === 1;
+	// Its own label isn't always one of those that fit.
+	const soFarText = unfinished % step === 0 ? "so far" : `${columns[unfinished]?.label} so far`;
+	const tooltipOf = (c: Column) => (c.soFar ? `${c.tooltip} so far` : c.tooltip);
+
+	/** Centred under its column, but kept inside the chart. */
+	const under = (i: number, text: string) => {
+		if (width <= 0) return { left: `${((i + 0.5) / columns.length) * 100}%`, transform: "translateX(-50%)" };
+		const centre = i * (columnWidth + COLUMN_GAP) + columnWidth / 2;
+		const half = (text.length * LABEL_CHAR_PX) / 2;
+		if (centre - half < 0) return { left: 0 };
+		return centre + half > width ? { right: 0 } : { left: centre, transform: "translateX(-50%)" };
+	};
 
 	const onKey = (e: KeyboardEvent) => {
 		if (!columns.length) return;
@@ -378,58 +410,57 @@ export function ColumnChart({
 				onBlur={() => setActive(null)}
 				onKeyDown={onKey}
 			>
-				<div className="flex items-end gap-[2px] border-b border-line" style={{ height: plotH }}>
+				<div className="relative flex items-end gap-[2px] border-b border-line" style={{ height: plotH }}>
+					{!everyValue && width > 0 && columns[peak]?.value > 0 ? (
+						<p aria-hidden className="absolute inset-x-0 top-0 border-b border-dashed border-line-strong text-[11px] whitespace-nowrap text-muted tabular-nums" style={{ height: VALUE_PX }}>
+							{formatValue(columns[peak].value)}
+						</p>
+					) : null}
 					{columns.map((c, i) => (
 						<div
 							key={c.key}
-							className="group relative flex h-full flex-1 items-end justify-center"
+							className="group relative flex h-full flex-1 flex-col items-center justify-end"
 							onPointerEnter={() => setActive(i)}
 						>
+							{everyValue ? <span aria-hidden className="pb-0.5 text-[11px] leading-4 whitespace-nowrap text-muted tabular-nums">{values[i]}</span> : null}
 							<div
 								className={cn(
-									"w-full max-w-6 rounded-t-[4px] transition-[height,background-color] duration-500",
-									c.highlight || active === i ? "bg-accent" : "bg-chart",
+									"shrink-0 rounded-t-[4px] transition-[height,background-color] duration-500",
+									few ? "w-3/4 max-w-16" : "w-full max-w-6",
+									(c.highlight ?? c.soFar) || active === i ? "bg-accent" : "bg-chart",
 								)}
-								style={{ height: `${Math.max(c.value > 0 ? 2 : 0, (c.value / max) * 100)}%`, opacity: active === null || active === i ? 1 : 0.55 }}
+								style={{ height: Math.max(c.value > 0 ? 2 : 0, (c.value / max) * barsH), opacity: active === null || active === i ? 1 : 0.55 }}
 							/>
 						</div>
 					))}
 				</div>
-				{/* Each label is centred under its column but kept inside the chart. */}
 				<div aria-hidden className="relative mt-2 h-4 text-[11px] whitespace-nowrap text-subtle">
-					{columns.map((c, i) => {
-						if (i % step !== 0) return null;
-						const centre = i * (columnWidth + COLUMN_GAP) + columnWidth / 2;
-						const half = (c.label.length * LABEL_CHAR_PX) / 2;
-						const edge = width > 0 && centre - half < 0 ? "start" : width > 0 && centre + half > width ? "end" : "centre";
-						return (
-							<span
-								key={c.key}
-								className="absolute top-0"
-								style={
-									edge === "start"
-										? { left: 0 }
-										: edge === "end"
-											? { right: 0 }
-											: { left: width > 0 ? centre : `${((i + 0.5) / columns.length) * 100}%`, transform: "translateX(-50%)" }
-								}
-							>
+					{columns.map((c, i) =>
+						i % step === 0 ? (
+							<span key={c.key} className="absolute top-0" style={under(i, c.label)}>
 								{c.label}
 							</span>
-						);
-					})}
+						) : null,
+					)}
 				</div>
+				{unfinished >= 0 ? (
+					<div aria-hidden className="relative text-[11px] leading-[14px] whitespace-nowrap text-muted" style={{ height: SO_FAR_PX }}>
+						<span className="absolute top-0" style={under(unfinished, soFarText)}>
+							{soFarText}
+						</span>
+					</div>
+				) : null}
 			</div>
 			{active !== null && hovered ? (
 				<ChartTooltip
 					x={`${((active + 0.5) / columns.length) * 100}%`}
-					y={plotH - (hovered.value / max) * plotH}
+					y={plotH - (hovered.value / max) * barsH}
 					value={formatValue(hovered.value)}
-					label={hovered.tooltip}
+					label={tooltipOf(hovered)}
 					align={active < 2 ? "left" : active > columns.length - 3 ? "right" : "center"}
 				/>
 			) : null}
-			<ChartStatus>{hovered ? `${hovered.tooltip}: ${formatValue(hovered.value)}` : ""}</ChartStatus>
+			<ChartStatus>{hovered ? `${tooltipOf(hovered)}: ${formatValue(hovered.value)}` : ""}</ChartStatus>
 		</div>
 	);
 }
