@@ -5,7 +5,7 @@ import { momentKey } from "../../accountData/parts";
 import type { Capsule, Moment, MomentKind } from "../../accountData/types";
 import type { EntityKind } from "../../analytics/entities";
 import { useBackState } from "../../lib/backState";
-import { formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
+import { formatListening, formatNumber, formatPercent, pluralize, shortListeningFormat } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart } from "../charts/Charts";
@@ -113,12 +113,14 @@ function Periods({ every, periods, data }: { every: Every; periods: Period[]; da
 					<ColumnChart
 						label={`${FIGURE.time.label} per ${every}`}
 						formatValue={(v) => `${formatNumber(v)} min`}
+						formatShort={(v) => shortListeningFormat(Math.max(...charted.map(minutes)) * 60_000)(v * 60_000)}
 						columns={charted.map((p) => ({
 							key: p.id,
 							label: BUCKET_TICK[every](p.from),
 							value: minutes(p),
-							tooltip: label(p),
+							tooltip: p.name,
 							highlight: p === period,
+							soFar: p.to > recapsAt,
 						}))}
 					/>
 				</ChartFrame>

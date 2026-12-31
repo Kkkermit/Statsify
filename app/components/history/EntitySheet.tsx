@@ -9,10 +9,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
+import { nextBucket } from "../../analytics/calendar";
 import { entityDetail, type EntityDetail, type EntityRef, type EntityRow } from "../../analytics/entities";
 import type { Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
-import { formatAgo, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, listeningFormat, pluralize } from "../../lib/format";
+import { formatAgo, formatCompact, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, listeningFormat, pluralize } from "../../lib/format";
 import { useClosesOnMove, useNow } from "../../lib/hooks";
 import { openExternal } from "../../lib/platform";
 import { trackIdOf, useArt, useKnownIds } from "../../media/art";
@@ -200,12 +201,12 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 	}
 	const { all, inRange } = detail;
 	const open = (ref: EntityRef) => push({ ref, range: entry.range, rangeLabel: entry.rangeLabel });
-	const columns = detail.series.map((p, i) => ({
+	const columns = detail.series.map((p) => ({
 		key: String(p.t),
 		label: BUCKET_TICK[detail.bucket](p.t),
 		value: p.streams,
 		tooltip: `${BUCKET_LABEL[detail.bucket](p.t)} · ${formatListening(p.ms)}`,
-		highlight: i === detail.series.length - 1,
+		soFar: nextBucket(p.t, detail.bucket) > now,
 	}));
 	const kind = entry.ref.kind === "track" ? "song" : entry.ref.kind;
 	const timeIn = (rows: EntityRow[]) => listeningFormat(Math.max(...rows.map((r) => r.ms)));
@@ -294,6 +295,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 						columns={columns}
 						label={`Streams per ${detail.bucket}`}
 						formatValue={(v) => pluralize(v, "stream")}
+						formatShort={formatCompact}
 						labelEvery={Math.max(1, Math.ceil(columns.length / 6))}
 						height={150}
 					/>

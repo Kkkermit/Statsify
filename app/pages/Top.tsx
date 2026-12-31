@@ -13,7 +13,7 @@ import { Segmented } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Notice, Skeleton } from "../components/ui/Feedback";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
-import { formatDuration, formatPercent, pluralize } from "../lib/format";
+import { formatDuration, formatNumber, formatPercent, pluralize } from "../lib/format";
 import { useAddressState } from "../lib/addressState";
 import { useScrollMore } from "../lib/hooks";
 import { shuffled } from "../lib/shuffle";
@@ -290,7 +290,7 @@ function TopGenres({ range }: { range: TimeRange }) {
 				<div className="grid grid-cols-1 content-start gap-6">
 					<ChartFrame title="Release decades" description="When your top tracks were released" table={eras.length ? { columns: ["Decade", "Songs"], rows: eras.map((d) => [d.label, d.count]) } : undefined}>
 						{eras.length ? (
-							<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "song")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
+							<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "song")} formatShort={formatNumber} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
 						) : (
 							<p className="text-sm text-muted">No release dates available.</p>
 						)}

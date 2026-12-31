@@ -33,7 +33,7 @@ import {
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
-import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, listeningFormat, pluralize } from "../lib/format";
+import { formatAverage, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, listeningFormat, pluralize } from "../lib/format";
 import { useArrival, useInterval } from "../lib/hooks";
 import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
@@ -190,12 +190,12 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 	const length = (Math.min(deferred.to, dayStart(localDay(now) + 1)) - deferred.from) / DAY;
 	// A custom range is whole days, one of them 23 or 25 hours long when the clocks change.
 	const days = Math.max(1, rangeId === "custom" ? Math.round(length) : length);
-	const columns: Column[] = data.series.map((pt, i) => ({
+	const columns: Column[] = data.series.map((pt) => ({
 		key: String(pt.t),
 		label: tickLabel[data.bucket](pt.t, deferred),
 		value: pt.streams,
 		tooltip: `${bucketLabel[data.bucket](pt.t, deferred)} · ${formatListening(pt.ms)}`,
-		highlight: i === data.series.length - 1 && rangeId !== "custom",
+		soFar: pt.t <= now && pt.end > now,
 	}));
 	const time = listeningFormat(Math.max(0, ...data.series.map((pt) => pt.ms)));
 	const labelEvery = Math.max(1, Math.ceil(columns.length / 8));
@@ -282,6 +282,7 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 								columns={columns}
 								label={`Streams per ${data.bucket}, ${title.toLowerCase()}`}
 								formatValue={(v) => pluralize(v, "stream")}
+								formatShort={formatCompact}
 								labelEvery={labelEvery}
 								height={220}
 							/>

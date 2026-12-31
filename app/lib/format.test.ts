@@ -12,6 +12,7 @@ import {
 	formatTime,
 	listeningFormat,
 	pluralize,
+	shortListeningFormat,
 	wholePercents,
 } from "./format";
 import { monthTick } from "../components/charts/bucketLabels";
@@ -109,6 +110,12 @@ describe("listening time", () => {
 		expect(list([47.5, 2, 0.75])).toEqual(["47 h 30 min", "2 h", "45 min"]);
 		// It would round to "2 d".
 		expect(list([48 - 1 / 240, 2])).toEqual(["48 h", "2 h"]);
+	});
+
+	it("keeps to one unit above a chart's columns", () => {
+		const list = (minutes: number[]) => minutes.map((m) => shortListeningFormat(Math.max(...minutes) * 60_000)(m * 60_000));
+		expect(list([45, 5])).toEqual(["45 min", "5 min"]);
+		expect(list([600, 96, 3])).toEqual(["10 h", "1.6 h", "0.1 h"]);
 	});
 
 	it("groups the digits of a lifetime's days", () => {

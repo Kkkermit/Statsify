@@ -2,11 +2,11 @@ import { Award, BookOpen, Headphones, Podcast, Repeat, Timer } from "lucide-reac
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import type { ReactNode } from "react";
 import { findEntity, type EntityRef, type EntityRow } from "../../analytics/entities";
-import { dayStart } from "../../analytics/calendar";
+import { dayStart, nextBucket } from "../../analytics/calendar";
 import type * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
-import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, listeningFormat, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
+import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, listeningFormat, pluralize, shortListeningFormat, WEEKDAYS_SHORT } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
@@ -346,6 +346,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 					<ColumnChart
 						label="Listening by day of week"
 						formatValue={listeningFormat(Math.max(...data.weekdays))}
+						formatShort={shortListeningFormat(Math.max(...data.weekdays))}
 						columns={data.weekdays.map((ms, d) => ({
 							key: WEEKDAYS_SHORT[d],
 							label: WEEKDAYS_SHORT[d],
@@ -402,7 +403,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 /** What the chart has room for: longer periods show their latest. */
 const DISCOVERY_MONTHS = 24;
 
-export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "discovery"> }) {
+export function DiscoverySection({ data, now }: { data: Pick<HistoryInsightsData, "discovery">; now: number }) {
 	const all = data.discovery;
 	const points = all.slice(-DISCOVERY_MONTHS);
 	return (
@@ -423,6 +424,7 @@ export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "di
 					<ColumnChart
 						label="New artists per month"
 						formatValue={(v) => pluralize(v, "new artist")}
+						formatShort={formatNumber}
 						labelEvery={Math.max(1, Math.ceil(points.length / 8))}
 						columns={points.map((d) => ({
 							key: String(d.t),
@@ -430,6 +432,7 @@ export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "di
 							label: monthTick(d.t),
 							value: d.newArtists,
 							tooltip: formatDate(d.t, { month: "long", year: "numeric" }),
+							soFar: nextBucket(d.t, "month") > now,
 						}))}
 					/>
 				) : (
