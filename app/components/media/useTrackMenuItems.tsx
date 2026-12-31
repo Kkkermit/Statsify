@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, CirclePlus, Copy, Disc3, ExternalLink, Headphones, Heart, HeartOff, ListPlus, Mic2 } from "lucide-react";
+import { ChartNoAxesColumn, CirclePlus, Copy, Disc3, ExternalLink, Headphones, Heart, HeartOff, ListPlus, Mic2, Pause, Play } from "lucide-react";
 import { copyText } from "../../lib/clipboard";
 import { useHistory } from "../../history/store";
 import { useNavigate } from "react-router";
@@ -18,8 +18,16 @@ function likeItem({ liked, checking }: { liked: boolean | undefined; checking: b
 	return { label: "Save to Liked Songs", icon: <Heart />, onSelect: () => setLiked(track, true) };
 }
 
+/** What the row's own Play button does. */
+interface PlayItem {
+	/** It's this song that plays, so the item pauses it. */
+	playing: boolean;
+	disabled: boolean;
+	press: () => void;
+}
+
 /** Whether the song is liked is asked only once the menu is `open`, not for every row of a list. */
-export function useTrackMenuItems(track: Track, open: boolean): MenuItem[] {
+export function useTrackMenuItems(track: Track, open: boolean, { playing, disabled, press }: PlayItem): MenuItem[] {
 	const navigate = useNavigate();
 	const addToQueue = usePlayer((s) => s.addToQueue);
 	const preview = usePreview((s) => s.open);
@@ -27,6 +35,7 @@ export function useTrackMenuItems(track: Track, open: boolean): MenuItem[] {
 	const like = useLiked(track, open);
 	const showStats = () => openTrackStats(track);
 	return [
+		{ label: playing ? "Pause" : "Play", icon: playing ? <Pause /> : <Play />, onSelect: press, disabled },
 		...(hasHistory && track.kind === "track" ? [{ label: "Your listening stats", icon: <ChartNoAxesColumn />, onSelect: showStats }] : []),
 		{ label: "Play 30-second preview", icon: <Headphones />, onSelect: () => preview(track), disabled: track.isLocal },
 		{ label: "Add to queue", icon: <ListPlus />, onSelect: () => void addToQueue(track), disabled: !track.uri || track.isLocal },

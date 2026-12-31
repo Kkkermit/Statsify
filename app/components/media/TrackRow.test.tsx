@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDuration } from "../../lib/format";
+import { usePlayer } from "../../player/store";
 import { enterDemo, signOut } from "../../spotify/auth";
 import { getMyPlaylists, getPlaylistItems } from "../../spotify/endpoints";
 import type { Track } from "../../spotify/types";
@@ -56,7 +57,7 @@ describe("a song row's columns", () => {
 });
 
 describe("a local file, which Spotify only plays from its own list", () => {
-	it("doesn't play on a double-click, and has no preview", async () => {
+	it("doesn't play on a double-click or from its menu, and has no preview", async () => {
 		const [track] = await demoTracks();
 		const onPlay = vi.fn();
 		const view = renderWithProviders(<TrackList label="Songs" tracks={[{ ...track, isLocal: true }]} onPlay={onPlay} />);
@@ -64,10 +65,47 @@ describe("a local file, which Spotify only plays from its own list", () => {
 		expect(onPlay).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByRole("button", { name: /^More options/ }));
 		expect(await screen.findByRole("menuitem", { name: "Play 30-second preview" })).toBeDisabled();
+		expect(screen.getByRole("menuitem", { name: "Play" })).toBeDisabled();
 		view.unmount();
 		renderWithProviders(<TrackList label="Songs" tracks={[track]} onPlay={onPlay} />);
 		fireEvent.doubleClick(screen.getAllByRole("row")[0]);
 		expect(onPlay).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("Play in a song's menu", () => {
+	const openMenu = () => fireEvent.click(screen.getByRole("button", { name: /^More options/ }));
+
+	it("comes first and plays the song in its list, in Up next even a local file, which is skipped to", async () => {
+		const [track] = await demoTracks();
+		for (const [song, tapToPlay] of [[track, false], [track, true], [{ ...track, isLocal: true }, true]] as const) {
+			const onPlay = vi.fn();
+			const view = renderWithProviders(<TrackList label="Songs" tracks={[song]} tapToPlay={tapToPlay} onPlay={onPlay} />);
+			openMenu();
+			const [first] = await screen.findAllByRole("menuitem");
+			expect(first).toHaveTextContent(/^Play$/);
+			fireEvent.click(first);
+			expect(onPlay.mock.calls).toEqual([[song]]);
+			view.unmount();
+		}
+	});
+
+	it("pauses and resumes the song that plays, as its row's button does", async () => {
+		const [track] = await demoTracks();
+		const [onPlay, togglePlay] = [vi.fn(), vi.fn(async () => {})];
+		const was = usePlayer.getState().togglePlay;
+		const state = { device: null, progressMs: 0, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now() } as const;
+		usePlayer.setState({ togglePlay, state: { ...state, isPlaying: true } });
+		renderWithProviders(<TrackList label="Songs" tracks={[track]} onPlay={onPlay} />);
+		openMenu();
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Pause" }));
+		act(() => usePlayer.setState({ state: { ...state, isPlaying: false } }));
+		openMenu();
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Play" }));
+		expect(togglePlay).toHaveBeenCalledTimes(2);
+		expect(onPlay).not.toHaveBeenCalled();
+		usePlayer.getState().resetAll();
+		usePlayer.setState({ togglePlay: was });
 	});
 });
 

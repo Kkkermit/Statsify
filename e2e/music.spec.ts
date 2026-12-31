@@ -9,6 +9,7 @@ import {
 	playerBar,
 	playlistCard,
 	seedDemo,
+	seedLayout,
 	sidewaysScroll,
 	trackErrors,
 } from "./helpers";
@@ -227,6 +228,42 @@ test("a card's play button shows wherever it can be pressed: on touch always, el
 		await play.hover();
 	}
 	await expect.poll(seen).toBe("1");
+});
+
+test.describe("by touch", () => {
+	test.use({ hasTouch: true });
+
+	for (const [density, height] of [["comfortable", 44], ["compact", 36]] as const) {
+		test(`a song plays from its cover, which shows a play mark, and its title opens its stats: ${density}, 320 px`, async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 640 });
+			await seedDemo(page);
+			await seedLayout(page, { songs: { density } });
+			await page.goto("/top/tracks");
+			const row = page.getByRole("table").getByRole("row").nth(3);
+			const play = row.getByRole("button", { name: /^Play / });
+			const cover = row.locator("img").first();
+			await expect(cover).toBeVisible();
+			await expect(play).toHaveCSS("opacity", "1");
+			const [button, art, mark] = [await box(play), await box(cover), await box(play.locator("span"))];
+			expect(art.height).toBe(height);
+			// The mark is in the cover's corner, and all of the cover presses it.
+			for (const [a, b] of [
+				[button.x + button.width, art.x + art.width],
+				[button.y, art.y],
+				[button.height, art.height],
+			])
+				expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+			expect(mark.x).toBeGreaterThan(art.x);
+			expect(mark.x + mark.width).toBeLessThanOrEqual(art.x + art.width);
+			const name = (await play.getAttribute("aria-label"))!.slice("Play ".length);
+			// On the cover, away from the mark.
+			await play.tap({ position: { x: button.width - art.width + 4, y: 4 } });
+			await expect(playerBar(page)).toContainText(name);
+			await row.getByRole("button", { name, exact: true }).tap();
+			await expect(page.getByRole("dialog", { name })).toBeVisible();
+			expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+		});
+	}
 });
 
 test("an artist's most played songs and albums show their covers, open and play [all sizes]", async ({ page }) => {

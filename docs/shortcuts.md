@@ -48,8 +48,9 @@ swipe it for earlier ones.
 - **Going back** returns to a list as you left it, with your search and sorting, and the keyboard to the
   link you left by. A page's address says what it shows (the tab, the period), so in a browser you can
   bookmark it or send it to yourself.
-- **Song lists:** select a song's number (or double-click its row) to play it; its **⋯** menu has the
-  rest. On a phone-wide screen the lists leave out each song's length, so its title has room.
+- **Song lists:** select a song's number (or double-click its row) to play it; on a touch screen, tap
+  its cover. Its title opens your listening stats for it, and its **⋯** menu has **Play** and the rest.
+  On a phone-wide screen the lists leave out each song's length, so its title has room.
 
 ## Tooltips and messages
 

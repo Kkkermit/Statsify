@@ -2,8 +2,8 @@
 
 ## Songs
 
-Every song has a **⋯** menu: **Your listening stats** (once you have a listening history), **Play
-30-second preview**, **Add to queue**, **Save to Liked Songs**, **Add to playlist…**, **Go to
+Every song has a **⋯** menu: **Play**, **Your listening stats** (once you have a listening history),
+**Play 30-second preview**, **Add to queue**, **Save to Liked Songs**, **Add to playlist…**, **Go to
 artist**, **Go to album**, **Open in Spotify** and **Copy link**.
 
 - **Like a song:** the heart next to the song in the player bar (on wider screens), on the

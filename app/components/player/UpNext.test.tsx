@@ -52,7 +52,7 @@ describe("<UpNext />", () => {
 	it("stays on show as songs change, however far Spotify's queue lags: what follows the song is in it", async () => {
 		const playing = (await getPlaybackState()) as PlaybackState;
 		usePlayer.setState({ state: playing });
-		renderWithProviders(<UpNext />);
+		renderWithProviders(<UpNext />, { client: queryClient });
 		const list = await screen.findByRole("table", { name: "Up next" });
 		const { upcoming } = await vi.mocked(getQueue).mock.results[0].value;
 		vi.mocked(getQueue).mockReturnValue(new Promise(() => {}));
@@ -128,6 +128,23 @@ describe("<UpNext />", () => {
 		expect(addToQueue).toHaveBeenCalledWith(upcoming[3]);
 	});
 
+	it("Play in an open menu plays its song from where Spotify's new answer has it", async () => {
+		usePlayer.setState({ state: (await getPlaybackState()) as PlaybackState });
+		renderWithProviders(<UpNext />, { client: queryClient });
+		const list = await screen.findByRole("table", { name: "Up next" });
+		const queue = await vi.mocked(getQueue).mock.results[0].value;
+		const playFromQueue = vi.fn(async () => {});
+		usePlayer.setState({ playFromQueue });
+		const [song, more] = [queue.upcoming[3], `More options for ${queue.upcoming[3].name}`];
+		fireEvent.click(screen.getByRole("button", { name: more }));
+		// Queued on a phone.
+		vi.mocked(getQueue).mockResolvedValueOnce({ ...queue, upcoming: [structuredClone(queue.upcoming[8]), ...structuredClone(queue.upcoming)] });
+		act(() => void queryClient.invalidateQueries());
+		await waitFor(() => expect(list.querySelectorAll('[role="row"]')[4]).toHaveTextContent(song.name));
+		fireEvent.click(within(screen.getByRole("menu", { name: more })).getByRole("menuitem", { name: "Play" }));
+		expect(playFromQueue).toHaveBeenCalledWith(song, 4);
+	});
+
 	it("asks for a queue that failed again when the song changes, not every second", async () => {
 		const playing = (await getPlaybackState()) as PlaybackState;
 		usePlayer.setState({ state: playing });
@@ -146,7 +163,7 @@ describe("<UpNext />", () => {
 	it("keeps the list of the song playing, and focus in it, when a routine look at the queue fails", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		usePlayer.setState({ state: { ...((await getPlaybackState()) as PlaybackState), isPlaying: true } });
-		renderWithProviders(<UpNext />);
+		renderWithProviders(<UpNext />, { client: queryClient });
 		const list = await screen.findByRole("table", { name: "Up next" });
 		const button = within(list).getAllByRole("button", { name: /^Play / })[2];
 		act(() => button.focus());

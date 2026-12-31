@@ -448,11 +448,11 @@ test.describe("Up next on Now playing", () => {
 			.getByRole("row")
 			.nth(1);
 		await expect(row).toContainText(order[2]);
-		// On the cover, away from the number (its Play button), the links and the menu.
+		// On the cover: part of the row under a mouse, of its Play button on touch (`force`: whichever is there).
 		await row
 			.getByRole("cell")
 			.nth(1)
-			.click({ position: { x: 20, y: 20 } });
+			.click({ position: { x: 20, y: 20 }, force: true });
 		await expect(page.getByRole("heading", { level: 1, name: order[2] })).toBeVisible();
 		await expect.poll(() => skips(log)).toBe(2);
 	});

@@ -227,6 +227,10 @@ function movesQueue(before: PlaybackState | null, now: PlaybackState | null): bo
 	return differs || Boolean(before && now && now.progressMs < RESTART_AFTER_MS + POLLED_MS && before.progressMs > now.progressMs + POLLED_MS);
 }
 
+function leftQueue(track: Track): void {
+	toast(`“${track.name}” isn't in the queue any more`, { description: "Up next shows what Spotify plays now." });
+}
+
 /** Spotify refuses to play what a skip has already started. */
 function unlessPlaying(err: unknown): void {
 	if (!(err instanceof SpotifyError && err.code === "restricted")) throw err;
@@ -746,7 +750,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		playFromQueue: async (track, position) => {
-			if (jumpingThroughQueue() || position < 0 || position >= UP_NEXT_LENGTH) return;
+			if (jumpingThroughQueue() || position >= UP_NEXT_LENGTH) return;
+			if (position < 0) return leftQueue(track);
 			if (!canControl(get().state, "next")) {
 				// The player bar's notice explains a device that no app can control.
 				toast("Spotify doesn't allow skipping right now", { description: canControl(get().state) ? "It may be playing an ad." : undefined });
@@ -798,7 +803,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				announce(`Playing ${track.name}`);
 				scheduleRefresh(get);
 			} else {
-				if (ok) toast(`“${track.name}” isn't in the queue any more`, { description: "Up next shows what Spotify plays now." });
+				if (ok) leftQueue(track);
 				// Some of the skips may have been carried out.
 				void get().refresh();
 			}

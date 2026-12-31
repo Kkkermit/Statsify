@@ -127,10 +127,18 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 	// An open menu keeps its song: rows are kept by position, and in a list that moves on (the queue, recent plays)
 	// another one arrives here.
 	const [menuTrack, setMenuTrack] = useState<Track | null>(null);
-	const menuItems = useTrackMenuItems(menuTrack ?? track, menuTrack !== null);
 	const hasHistory = useHistory((s) => Boolean(s.dataset?.ts.length));
 	const isCurrentPlaying = current && playing;
+	const Icon = isCurrentPlaying ? Pause : Play;
 	const playButton = useRef<HTMLButtonElement>(null);
+	const menuSong = menuTrack ?? track;
+	const menuCurrent = current && menuSong.uri === track.uri;
+	const menuItems = useTrackMenuItems(menuSong, menuTrack !== null, {
+		playing: menuCurrent && playing,
+		// Spotify starts no local file for an app, only skips to one (Up next).
+		disabled: !menuSong.uri || (menuSong.isLocal && !tapToPlay),
+		press: () => (menuCurrent ? void togglePlay() : onPlay(menuSong)),
+	});
 
 	return (
 		<div
@@ -165,7 +173,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 		>
 			<div role="cell" className="relative grid h-10 place-items-center">
 				{/* One colour or the other: cn() doesn't merge classes, and text-muted would win. */}
-				<span className={cn("flex flex-col items-center text-sm tabular-nums group-hover:opacity-0 group-focus-within:opacity-0", current ? "text-accent-text" : "text-muted")}>
+				<span className={cn("flex flex-col items-center text-sm tabular-nums group-hover:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-0", current ? "text-accent-text" : "text-muted")}>
 					{isCurrentPlaying ? <Equalizer /> : position}
 					<Movement value={movement} />
 				</span>
@@ -180,9 +188,16 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 						else onPlay(track);
 					}}
 					disabled={track.isLocal}
-					className="absolute inset-0 grid place-items-center rounded-full text-fg opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
+					className={cn(
+						"absolute inset-0 grid place-items-center rounded-full text-fg opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100",
+						// Touch has no hover: there it takes in the cover beside it, whose corner always shows its mark.
+						"disabled:pointer-events-none [@media(hover:none)]:z-10 [@media(hover:none)]:place-items-end [@media(hover:none)]:rounded-md [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100 [@media(hover:none)]:disabled:hidden",
+						compact ? "[@media(hover:none)]:inset-y-0.5 [@media(hover:none)]:-right-12 [@media(hover:none)]:@max-3xs:-right-11" : "[@media(hover:none)]:-inset-y-0.5 [@media(hover:none)]:-right-14 [@media(hover:none)]:@max-3xs:-right-13",
+					)}
 				>
-					{isCurrentPlaying ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 fill-current" />}
+					<span aria-hidden className="grid place-items-center [@media(hover:none)]:size-5 [@media(hover:none)]:rounded-full [@media(hover:none)]:bg-black/70 [@media(hover:none)]:text-white">
+						<Icon className="size-5 fill-current [@media(hover:none)]:size-2.5" />
+					</span>
 				</button>
 			</div>
 
@@ -243,7 +258,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				) : null}
 				{/* Not on a phone, where the title needs the room. */}
 				{showDuration ? <span className="hidden w-12 text-right text-sm text-muted tabular-nums @sm:block">{formatDuration(track.durationMs)}</span> : null}
-				<Menu label={`More options for ${(menuTrack ?? track).name}`} items={menuItems} onOpenChange={(open) => setMenuTrack((was) => (open ? (was ?? track) : null))} />
+				<Menu label={`More options for ${menuSong.name}`} items={menuItems} onOpenChange={(open) => setMenuTrack((was) => (open ? (was ?? track) : null))} />
 			</div>
 		</div>
 	);
