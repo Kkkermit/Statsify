@@ -77,22 +77,28 @@ test("the developer log shows every API call with endpoint, status and data, and
 
 	await devlog(page).getByRole("radio", { name: /^Network/ }).click();
 	const list = devlog(page).getByRole("list", { name: "Log entries" });
-	const topTracks = list.getByText(/GET https:\/\/api\.spotify\.com\/v1\/me\/top\/tracks\?.* → 200/).first();
+	const topTracks = list.getByRole("button", { name: /200 spotify GET \/v1\/me\/top\/tracks\?/ }).first();
 	await expect(topTracks).toBeVisible();
 	await topTracks.click();
+	await expect(topTracks).toHaveAttribute("aria-expanded", "true");
+	await expect(list.getByText(/^GET https:\/\/api\.spotify\.com\/v1\/me\/top\/tracks\?/)).toBeVisible();
+	await expect(list.getByText("200: It worked")).toBeVisible();
 	await expect(list.getByText(/"authorization": "•••"/).first()).toBeVisible();
+	await noSeriousA11y(page, "an open entry");
+	await list.getByRole("button", { name: /^Show all \d+ lines$/ }).click();
 	await expect(list.getByText(/access-0/)).toHaveCount(0);
 	await expect(list.getByText(/"name": "Track 1"/).first()).toBeVisible();
 
-	await devlog(page).getByPlaceholder(/Filter/).fill("/me/top/tracks");
-	await expect(devlog(page).getByText(/entr(y|ies), newest first/)).toBeVisible();
+	await devlog(page).getByPlaceholder(/Filter/).fill("/me/top/tracks -lrclib");
+	await expect(devlog(page).getByText(/^(Paused · )?\d+ of \d+ entries, newest first$/).first()).toBeVisible();
 	const [download] = await Promise.all([
 		page.waitForEvent("download"),
 		devlog(page).getByRole("button", { name: "Export" }).click(),
 	]);
 	expect(download.suggestedFilename()).toMatch(/^statsify-log-.*\.json$/);
 	const text = Buffer.concat(await (await download.createReadStream()).toArray()).toString("utf8");
-	const exported = JSON.parse(text) as { entries: { kind: string; url?: string }[] };
+	const exported = JSON.parse(text) as { system: Record<string, string>; entries: { kind: string; url?: string }[] };
+	expect(exported.system.Session).toBe("signed-in");
 	expect(exported.entries.some((e) => e.kind === "api" && e.url?.includes("/v1/me/top/tracks"))).toBe(true);
 	expect(text).not.toContain("access-0");
 	expect(text).not.toContain("refresh-0");
@@ -120,8 +126,42 @@ test("a server error is a retryable error state, one click from its details [all
 	await alert.getByRole("button", { name: "Details" }).click();
 	await expect(devlog(page)).toBeVisible();
 	await expect(devlog(page).getByRole("radio", { name: /^Errors/ })).toHaveAttribute("aria-checked", "true");
+	// The failed request is among the errors, once, with how often it was tried.
+	const failed = devlog(page).getByRole("list", { name: "Log entries" }).getByRole("button", { name: /500 spotify GET \/v1\/me\/top\/tracks\?time_range=short_term.* 3 times Something broke/ });
+	await expect(failed).toHaveCount(1);
+	await expect(failed).toBeVisible();
 	await devlog(page).getByRole("radio", { name: /^Network/ }).click();
-	await expect(devlog(page).getByRole("list", { name: "Log entries" }).getByText(/\/v1\/me\/top\/tracks.* → 500/).first()).toBeVisible();
+	await expect(devlog(page).getByRole("list", { name: "Log entries" }).getByRole("button", { name: /500 spotify GET \/v1\/me\/top\/tracks\?time_range=short_term.* Something broke · Tried again [\d.]+ m?s after 2 failed tries/ })).toBeVisible();
 	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 	expect(errors).toEqual([]);
+});
+
+test("the developer log fits a small phone, holds still while it's read, and says how a request got through", async ({ page }) => {
+	const errors = trackErrors(page);
+	await page.setViewportSize({ width: 320, height: 640 });
+	const mock = await mockSpotify(page, { rateLimit: { "/me/top/artists": 1 }, retryAfter: 1 });
+	await page.goto("/top/artists");
+	await expect.poll(() => mock.requests.filter((r) => r.path.includes("/me/top/artists")).length).toBeGreaterThan(1);
+	await page.keyboard.press("Control+Shift+L");
+	const log = devlog(page);
+	const list = log.getByRole("list", { name: "Log entries" });
+	await log.getByRole("radio", { name: /^Errors/ }).click();
+	const refused = list.getByRole("button", { name: /429 spotify GET \/v1\/me\/top\/artists.*Too many requests: asked to wait 1 s/ }).first();
+	await expect(refused).toBeVisible();
+	await noSeriousA11y(page, "errors on a small phone");
+	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
+	expect(await log.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+	await log.getByRole("radio", { name: "All" }).click();
+	const top = list.getByRole("button").first();
+	const words = await top.innerText();
+	await top.click();
+	await page.evaluate(() => console.warn("Arrived while reading"));
+	const newer = log.getByRole("button", { name: /^\d+ new$/ });
+	await expect(newer).toBeVisible();
+	await expect(list.getByText("Arrived while reading")).toHaveCount(0);
+	expect(await list.getByRole("button").first().innerText()).toBe(words);
+	await newer.click();
+	await expect(list.getByText("Arrived while reading")).toBeVisible();
+	expect(errors.filter((e) => !/429|Arrived while reading/.test(e))).toEqual([]);
 });

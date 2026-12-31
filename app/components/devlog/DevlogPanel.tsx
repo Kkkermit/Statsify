@@ -1,212 +1,363 @@
-import { Bug, ClipboardCopy, Download, Pause, Play, Search, SquareTerminal, Trash2, X } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ArrowUp, Bug, ClipboardCopy, Download, Pause, Play, SquareTerminal, Trash2 } from "lucide-react";
+import {
+	useCallback,
+	useDeferredValue,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type KeyboardEvent,
+} from "react";
 import { downloadText } from "../../history/csv";
-import { storageInfo } from "../../history/storage";
 import { useHistory } from "../../history/store";
 import { copyText } from "../../lib/clipboard";
-import { cn } from "../../lib/cn";
-import { clearDevlog, devlogVersion, getDevlog, subscribeDevlog, useDevlogUI, type DevlogTab, type LogEntry, type LogKind } from "../../lib/devlog";
-import { redactUrl, withoutHome } from "../../lib/redact";
+import {
+	clearDevlog,
+	devlogDropped,
+	devlogEpoch,
+	devlogVersion,
+	getDevlog,
+	isProblem,
+	subscribeDevlog,
+	useDevlogUI,
+	WAITING,
+	type DevlogTab,
+	type LogEntry,
+} from "../../lib/devlog";
 import { formatNumber, pluralize } from "../../lib/format";
-import { appInfo, IS_DESKTOP } from "../../lib/platform";
+import { useMediaQuery } from "../../lib/hooks";
+import { IS_DESKTOP } from "../../lib/platform";
 import { usePlayer } from "../../player/store";
 import { useSettings } from "../../settings/store";
 import { useAuth } from "../../spotify/auth";
 import { Button } from "../ui/Button";
 import { Segmented } from "../ui/Controls";
 import { Dialog } from "../ui/Dialog";
+import { FilterInput } from "../ui/FilterInput";
 import { openDevTools } from "./devtools";
+import { attemptsIn, filterFor, groupProblems, lastAt, lineOf, onTab } from "./entries";
+import { LogRow } from "./LogRow";
+import { deviceInfo, infoText, stateInfo, type SystemInfo } from "./systemInfo";
 
-const TABS: { value: DevlogTab; label: string; kinds: LogKind[] | null }[] = [
-	{ value: "all", label: "All", kinds: null },
-	{ value: "errors", label: "Errors", kinds: ["error", "warn"] },
-	{ value: "network", label: "Network", kinds: ["api"] },
-	{ value: "desktop", label: "Desktop", kinds: ["ipc"] },
-	{ value: "events", label: "Events", kinds: ["event", "nav"] },
-	{ value: "console", label: "Console", kinds: ["info", "debug", "warn", "error"] },
-	{ value: "system", label: "System", kinds: [] },
+const TABS: { value: DevlogTab; label: string; empty: string }[] = [
+	{ value: "all", label: "All", empty: "Nothing logged yet." },
+	{ value: "errors", label: "Errors", empty: "No problems so far." },
+	{ value: "network", label: "Network", empty: "No requests yet." },
+	{ value: "desktop", label: "Desktop", empty: "No calls to the desktop app yet." },
+	{ value: "events", label: "Events", empty: "Nothing has happened yet." },
+	{ value: "console", label: "Console", empty: "Nothing in the console yet." },
+	{ value: "system", label: "System", empty: "" },
 ];
 
-const PAGE = 300;
-
-const KIND_STYLE: Record<LogKind, string> = {
-	error: "bg-danger/15 text-danger",
-	warn: "bg-warning/15 text-warning",
-	info: "bg-surface-3 text-muted",
-	debug: "bg-surface-3 text-subtle",
-	api: "bg-accent-soft text-accent-text",
-	ipc: "bg-surface-3 text-fg",
-	event: "bg-surface-3 text-fg",
-	nav: "bg-surface-3 text-muted",
-};
-
-const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-const time = (t: number) => `${clock.format(t)}.${String(t % 1000).padStart(3, "0")}`;
-
-function lineOf(e: LogEntry): string {
-	const extra = [e.status !== undefined ? `[${e.status}]` : "", e.ms !== undefined ? `${e.ms} ms` : ""].filter(Boolean).join(" ");
-	return `${new Date(e.t).toISOString()} ${e.kind.toUpperCase().padEnd(5)} ${e.source}: ${e.message}${extra ? ` ${extra}` : ""}`;
-}
-
-function matches(e: LogEntry, kinds: LogKind[] | null, q: string): boolean {
-	if (kinds && !kinds.includes(e.kind)) return false;
-	if (kinds?.includes("info") && e.kind !== "info" && e.kind !== "debug" && e.source !== "console") return false;
-	if (!q) return true;
-	return `${e.source} ${e.message} ${e.url ?? ""} ${e.status ?? ""}`.toLowerCase().includes(q);
-}
-
-function Row({ entry }: { entry: LogEntry }) {
-	const [open, setOpen] = useState(false);
-	const failed = entry.ok === false || (typeof entry.status === "number" && entry.status >= 400);
-	return (
-		<li className="border-b border-line last:border-0">
-			<details onToggle={(e) => setOpen(e.currentTarget.open)}>
-				<summary className="grid cursor-pointer grid-cols-[6.5rem_4.5rem_minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5 font-mono text-xs hover:bg-surface-2 max-md:grid-cols-[4.5rem_minmax(0,1fr)_auto]">
-					<span className="text-subtle tabular-nums max-md:hidden">{time(entry.t)}</span>
-					<span className={cn("justify-self-start rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase", KIND_STYLE[entry.kind], failed && entry.kind === "api" && "bg-danger/15 text-danger")}>{entry.kind}</span>
-					<span className="truncate text-muted max-md:hidden">{entry.source}</span>
-					<span className={cn("truncate", entry.kind === "error" ? "text-danger" : entry.kind === "warn" ? "text-warning" : "text-fg")}>{entry.message}</span>
-					<span className="text-right text-subtle tabular-nums">{entry.ms !== undefined ? `${formatNumber(entry.ms)} ms` : ""}</span>
-				</summary>
-				{open ? (
-					<div className="space-y-2 bg-surface-2/60 px-3 py-2 font-mono text-xs">
-						<div className="flex flex-wrap gap-x-4 gap-y-1 text-muted">
-							<span>{new Date(entry.t).toISOString()}</span>
-							<span>source: {entry.source}</span>
-							{entry.method ? <span>method: {entry.method}</span> : null}
-							{entry.status !== undefined ? <span>status: {String(entry.status)}</span> : null}
-							{entry.url ? <span className="break-all">url: {entry.url}</span> : null}
-						</div>
-						{entry.data !== undefined ? (
-							<pre className="max-h-80 overflow-auto rounded-lg bg-surface-3 p-2 whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">{typeof entry.data === "string" ? entry.data : JSON.stringify(entry.data, null, 2)}</pre>
-						) : null}
-						<Button
-							variant="ghost"
-							size="sm"
-							icon={<ClipboardCopy aria-hidden className="size-3.5" />}
-							onClick={() => void copyText(`${lineOf(entry)}\n${entry.data === undefined ? "" : JSON.stringify(entry.data, null, 2)}`, "Copied")}
-						>
-							Copy entry
-						</Button>
-					</div>
-				) : null}
-			</details>
-		</li>
-	);
-}
-
-/** For bug reports, which get pasted in public: nothing secret, and no account names. */
-function useSystemInfo() {
-	const [info, setInfo] = useState<Record<string, string>>({});
-	const auth = useAuth((s) => s.status);
-	const dataset = useHistory((s) => s.dataset);
-	const historyStatus = useHistory((s) => s.status);
-	const playerState = usePlayer((s) => s.state);
-	const issue = usePlayer((s) => s.issue);
-	const launching = usePlayer((s) => s.launching);
-	const loaded = usePlayer((s) => s.loaded);
-	const settings = useSettings();
-	useEffect(() => {
-		let cancelled = false;
-		void (async () => {
-			const [app, storage, estimate] = await Promise.all([appInfo(), storageInfo().catch(() => null), navigator.storage?.estimate?.().catch(() => null) ?? null]);
-			if (cancelled) return;
-			const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
-			setInfo({
-				"App version": app?.version ?? (import.meta.env.DEV ? "development" : "web"),
-				Platform: IS_DESKTOP ? `Desktop app (${app?.os ?? "?"} ${app?.arch ?? ""})` : "Browser",
-				"User agent": navigator.userAgent,
-				Language: navigator.language,
-				"Time zone": Intl.DateTimeFormat().resolvedOptions().timeZone,
-				Screen: `${screen.width}×${screen.height} @${devicePixelRatio}x, window ${innerWidth}×${innerHeight}`,
-				Online: String(navigator.onLine),
-				"JS memory": mem ? `${Math.round(mem.usedJSHeapSize / 1_048_576)} MB` : "n/a",
-				"Browser storage": estimate?.usage != null ? `${Math.round(estimate.usage / 1_048_576)} MB used` : "n/a",
-				"History database": storage ? `${withoutHome(storage.path)} · ${pluralize(storage.plays, "play")} · ${Math.round(storage.bytes / 1024)} KB` : IS_DESKTOP ? "unavailable" : "browser storage",
-			});
-		})();
-		return () => {
-			cancelled = true;
-		};
-	}, []);
-	const live: Record<string, string> = {
-		Session: auth,
-		"Listening history": dataset ? `${historyStatus} · ${pluralize(dataset.ts.length, "play")} · ${dataset.sources.map((s) => s.kind).join(", ") || "no sources"}${dataset.podcasts ? ` · ${pluralize(dataset.podcasts.plays.length, "podcast play")}` : ""}` : historyStatus,
-		// The device's kind, not its name, which often holds its owner's ("Sam's iPhone").
-		Player: playerState ? `${playerState.isPlaying ? "playing" : "paused"} · ${playerState.item?.name ?? "nothing"} · ${playerState.device ? `on a ${playerState.device.type.toLowerCase()}` : "no device"}` : loaded ? "nothing playing" : "not loaded",
-		"Player problem": issue ?? "none",
-		"Starting Spotify": String(launching),
-		Route: redactUrl(`${location.pathname}${location.search}`),
-		Settings: JSON.stringify({ ...Object.fromEntries(Object.entries(settings).filter(([, v]) => typeof v !== "function")), clientId: settings.clientId ? "(set)" : "(empty)" }),
-		"Log entries": formatNumber(getDevlog().length),
-	};
-	return { ...info, ...live };
-}
+const PAGE = 200;
+/** Scrolled this far (px), someone reads older entries. */
+const FROM_TOP = 8;
 
 function SystemTab() {
-	const info = useSystemInfo();
-	const text = Object.entries(info)
-		.map(([k, v]) => `${k}: ${v}`)
-		.join("\n");
+	const [device, setDevice] = useState<SystemInfo>({});
+	// Their changes draw it again.
+	useAuth((s) => s.status);
+	useHistory((s) => s.dataset ?? s.status);
+	usePlayer((s) => s.state);
+	useSettings();
+	useEffect(() => {
+		let live = true;
+		void deviceInfo().then((info) => live && setDevice(info));
+		return () => void (live = false);
+	}, []);
+	const info = { ...device, ...stateInfo() };
 	return (
 		<div className="space-y-3">
-			<dl className="grid gap-x-4 gap-y-2 rounded-xl border border-line p-3 text-xs sm:grid-cols-[10rem_minmax(0,1fr)]">
-				{Object.entries(info).map(([k, v]) => (
-					<div key={k} className="contents">
-						<dt className="font-semibold text-muted">{k}</dt>
-						<dd className="font-mono break-all text-fg">{v}</dd>
+			<dl className="grid gap-x-4 rounded-xl border border-line p-4 text-xs sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-y-2">
+				{Object.entries(info).map(([name, value]) => (
+					<div key={name} className="contents">
+						<dt className="font-semibold text-muted">{name}</dt>
+						<dd className="text-fg [overflow-wrap:anywhere] max-sm:mb-2.5">{value}</dd>
 					</div>
 				))}
 			</dl>
-			<Button variant="outline" size="sm" icon={<ClipboardCopy aria-hidden className="size-4" />} onClick={() => void copyText(text, "System info copied")}>
+			<Button
+				variant="outline"
+				size="sm"
+				icon={<ClipboardCopy aria-hidden className="size-4" />}
+				onClick={() => void copyText(infoText(info), "System info copied")}
+			>
 				Copy system info
 			</Button>
 		</div>
 	);
 }
 
-const notFollowing = () => () => undefined;
+async function exportLog(): Promise<void> {
+	const now = new Date().toISOString();
+	const entries = getDevlog();
+	const problems = groupProblems(entries.filter(isProblem).reverse()).map(lineOf);
+	const log = {
+		exportedAt: now,
+		system: { ...(await deviceInfo()), ...stateInfo() },
+		problems,
+		dropped: devlogDropped(),
+		entries,
+	};
+	downloadText(
+		`statsify-log-${now.replace(/[:.]/g, "-").slice(0, 19)}.json`,
+		JSON.stringify(log, null, 2),
+		"application/json",
+	);
+}
 
-export function DevlogPanel() {
-	const { open, tab, hide, setTab } = useDevlogUI();
-	const [query, setQuery] = useState("");
-	const [paused, setPaused] = useState<readonly LogEntry[] | null>(null);
+/** The log as it was when someone stopped to read it, so nothing moves under them. */
+interface Held {
+	list: readonly LogEntry[];
+	at: number;
+	epoch: number;
+	/** With Pause, which lasts until Resume, rather than by scrolling or opening an entry. */
+	paused: boolean;
+}
+
+function Entries({ tab, query, setQuery }: { tab: DevlogTab; query: string; setQuery: (query: string) => void }) {
+	const box = useRef<HTMLDivElement>(null);
+	const version = useSyncExternalStore(subscribeDevlog, devlogVersion);
+	const [holding, setHeld] = useState<Held | null>(null);
+	const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+	const [current, setCurrent] = useState<number | null>(null);
 	const [limit, setLimit] = useState(PAGE);
-	// Closed, the panel doesn't sift the log again for every request the app makes.
-	const version = useSyncExternalStore(open ? subscribeDevlog : notFollowing, devlogVersion, devlogVersion);
-	const live = getDevlog();
-	const all = paused ?? live;
-	const q = useDeferredValue(query.trim().toLowerCase());
-	const kinds = TABS.find((t) => t.value === tab)?.kinds ?? null;
-	const filtered = useMemo(() => {
-		const out: LogEntry[] = [];
-		for (let i = all.length - 1; i >= 0; i--) if (matches(all[i], kinds, q)) out.push(all[i]);
-		return out;
+	// Once cleared, as when its account signs out, what was held must not be shown any more.
+	const held = holding?.epoch === devlogEpoch() ? holding : null;
+	const all = useMemo(() => {
+		const now = getDevlog();
+		if (!held?.list.some((e) => e.status === WAITING)) return held?.list ?? now;
+		// How a call ended shows all the same. One not found has been counted into the entry before it.
+		return held.list.flatMap((e) => (e.status === WAITING ? (now.find((x) => x.id === e.id) ?? []) : e));
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [held, version]);
+	const q = useDeferredValue(query);
+
+	const { shown, total, attempts } = useMemo(() => {
+		const onThis: LogEntry[] = [];
+		for (let i = all.length - 1; i >= 0; i--) if (onTab(all[i], tab)) onThis.push(all[i]);
+		const rows = tab === "errors" ? groupProblems(onThis) : onThis;
+		return { shown: rows.filter(filterFor(q)), total: rows.length, attempts: attemptsIn(all) };
 		// `all` is the same array changed in place: the log's version marks changes.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [all, kinds, q, version]);
-	const counts = useMemo(() => {
-		let errors = 0;
-		let network = 0;
-		let desktop = 0;
-		for (const e of all) {
-			if (e.kind === "error" || e.kind === "warn") errors++;
-			else if (e.kind === "api") network++;
-			else if (e.kind === "ipc") desktop++;
-		}
-		return { errors, network, desktop };
-		// As above.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [all, version]);
+	}, [all, held ? 0 : version, tab, q]);
+	const fresh = held ? getDevlog().filter((e) => lastAt(e) > held.at && onTab(e, tab)).length : 0;
 
-	const exportLog = () => {
-		const name = `statsify-log-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.json`;
-		downloadText(name, JSON.stringify({ exportedAt: new Date().toISOString(), userAgent: navigator.userAgent, route: location.pathname, entries: getDevlog() }, null, 2), "application/json");
+	const hold = useCallback((paused: boolean) => {
+		setHeld((h) =>
+			h?.epoch === devlogEpoch()
+				? paused && !h.paused
+					? { ...h, paused }
+					: h
+				: { list: [...getDevlog()], at: Date.now(), epoch: devlogEpoch(), paused },
+		);
+	}, []);
+	const follow = () => {
+		setHeld(null);
+		setOpen(new Set());
+		box.current?.scrollTo({ top: 0 });
 	};
-	const label = (t: (typeof TABS)[number]) =>
-		t.value === "errors" && counts.errors ? `Errors (${counts.errors})` : t.value === "network" && counts.network ? `Network (${counts.network})` : t.value === "desktop" && counts.desktop ? `Desktop (${counts.desktop})` : t.label;
-	const visible = filtered.slice(0, limit);
+	// Back at the newest with everything closed, the list follows the log again.
+	const release = useCallback((stillOpen: number) => {
+		if (stillOpen === 0 && box.current!.scrollTop <= FROM_TOP) setHeld((h) => (h?.paused ? h : null));
+	}, []);
+	const onToggle = useCallback(
+		(id: number) => {
+			const next = new Set(open);
+			if (!next.delete(id)) next.add(id);
+			setOpen(next);
+			if (next.has(id)) hold(false);
+			else release(next.size);
+		},
+		[open, hold, release],
+	);
+	const onScroll = () => (box.current!.scrollTop > FROM_TOP ? hold(false) : release(open.size));
 
+	// The arrow keys move between the entries, as in a list box: a tab stop each would be hundreds.
+	const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+		if (!(e.target as HTMLElement).dataset.entry) return;
+		const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-entry]")];
+		const at = rows.indexOf(e.target as HTMLElement);
+		const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[e.key];
+		if (to === undefined) return;
+		e.preventDefault();
+		rows[to]?.focus();
+	};
+	const visible = shown.slice(0, limit);
+	const tabStop = visible.some((e) => e.id === current) ? current : visible[0]?.id;
+
+	const count = `${q.trim() ? `${formatNumber(shown.length)} of ` : ""}${formatNumber(total)} ${total === 1 ? "entry" : "entries"}, newest first`;
+	const dropped = tab === "all" && !q.trim() ? devlogDropped() : 0;
+	// Read out when the filter or tab changes, not for every entry that arrives.
+	const [said, setSaid] = useState({ tab, q, text: "" });
+	if (said.tab !== tab || said.q !== q) {
+		setSaid({ tab, q, text: count });
+		setLimit(PAGE);
+	}
+
+	return (
+		<>
+			<div className="flex flex-wrap items-center gap-2">
+				<FilterInput
+					value={query}
+					onChange={setQuery}
+					label="Filter the log"
+					placeholder="Filter: 429, player, -lrclib"
+					className="!h-9 !w-auto flex-1 basis-56"
+				/>
+				<Tool
+					icon={held?.paused ? Play : Pause}
+					label={held?.paused ? "Resume" : "Pause"}
+					onClick={() => (held?.paused ? follow() : hold(true))}
+				/>
+				<Tool
+					icon={Trash2}
+					label="Clear"
+					onClick={() => {
+						clearDevlog();
+						follow();
+					}}
+				/>
+				<Tool
+					icon={ClipboardCopy}
+					label="Copy"
+					onClick={() =>
+						void copyText(
+							`Statsify ${__APP_VERSION__} · ${navigator.userAgent}\n${shown.map(lineOf).join("\n")}`,
+							`Copied ${pluralize(shown.length, "line")}`,
+						)
+					}
+				/>
+				<Tool icon={Download} label="Export" onClick={() => void exportLog()} />
+				<Tool icon={SquareTerminal} label="Developer tools" onClick={openDevTools} />
+			</div>
+			<div className="flex min-h-6 items-center justify-between gap-3 text-xs">
+				<p className="text-muted">
+					{held?.paused ? "Paused · " : ""}
+					{count}
+					{dropped ? `. ${formatNumber(dropped)} older ones made way` : ""}
+				</p>
+				{fresh > 0 ? (
+					<button
+						type="button"
+						className="inline-flex min-h-6 shrink-0 items-center gap-1 font-bold text-accent-text hover:underline"
+						onClick={() => {
+							follow();
+							// It goes away: Tab carries on from the list.
+							box.current?.focus({ preventScroll: true });
+						}}
+					>
+						<ArrowUp aria-hidden className="size-3.5" />
+						{formatNumber(fresh)} new
+					</button>
+				) : null}
+			</div>
+			<p role="status" className="sr-only">
+				{said.text}
+			</p>
+			<div
+				ref={box}
+				tabIndex={-1}
+				onScroll={onScroll}
+				className="@container h-[max(13rem,calc(100dvh-24rem))] overflow-y-auto rounded-xl border border-line -outline-offset-2 md:h-[max(13rem,min(40rem,calc(100dvh-20rem)))]"
+			>
+				{visible.length ? (
+					// Held from the press on: an entry arriving before the button is let go would move another under it.
+					<ol
+						aria-label="Log entries"
+						onPointerDown={() => hold(false)}
+						onKeyDown={onKeyDown}
+						onFocus={(e) =>
+							setCurrent(
+								Number(
+									(e.target as HTMLElement).closest("li")?.querySelector<HTMLElement>("[data-entry]")?.dataset.entry,
+								) || null,
+							)
+						}
+					>
+						{visible.map((e) => (
+							<LogRow
+								key={e.id}
+								entry={e}
+								attempt={attempts.get(e.id)}
+								open={open.has(e.id)}
+								tabStop={e.id === tabStop}
+								onToggle={onToggle}
+							/>
+						))}
+					</ol>
+				) : (
+					<p className="grid h-full place-items-center p-6 text-center text-sm text-muted">
+						{q.trim() && total ? "Nothing here matches that filter." : TABS.find((t) => t.value === tab)!.empty}
+					</p>
+				)}
+				{shown.length > visible.length ? (
+					<div className="flex justify-center p-3">
+						<Button variant="ghost" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+							Show older ({formatNumber(shown.length - visible.length)})
+						</Button>
+					</div>
+				) : null}
+			</div>
+		</>
+	);
+}
+
+/** On a phone only its icon shows, with its name as a tooltip. */
+function Tool({ icon: Icon, label, onClick }: { icon: typeof Bug; label: string; onClick: () => void }) {
+	const wide = useMediaQuery("(min-width: 48rem)");
+	return (
+		<Button
+			variant="outline"
+			size="sm"
+			className={wide ? undefined : "!px-2.5"}
+			data-tip={wide ? undefined : label}
+			icon={<Icon aria-hidden className="size-4" />}
+			onClick={onClick}
+		>
+			<span className={wide ? undefined : "sr-only"}>{label}</span>
+		</Button>
+	);
+}
+
+/** How many entries each tab holds, for its label. */
+function useCounts(): Partial<Record<DevlogTab, number>> {
+	const version = useSyncExternalStore(subscribeDevlog, devlogVersion);
+	return useMemo(() => {
+		const problems = getDevlog().filter(isProblem);
+		const network = getDevlog().reduce((n, e) => n + Number(e.kind === "api"), 0);
+		const desktop = getDevlog().reduce((n, e) => n + Number(e.kind === "ipc"), 0);
+		return { errors: groupProblems(problems.reverse()).length, network, desktop };
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [version]);
+}
+
+function Contents() {
+	const { tab, setTab } = useDevlogUI();
+	const [query, setQuery] = useState("");
+	const counts = useCounts();
+	return (
+		<div className="space-y-3">
+			<Segmented
+				label="Show"
+				size="sm"
+				value={tab}
+				onChange={setTab}
+				options={TABS.filter((t) => t.value !== "desktop" || IS_DESKTOP).map((t) => ({
+					value: t.value,
+					label: counts[t.value] ? `${t.label} (${formatNumber(counts[t.value]!)})` : t.label,
+				}))}
+			/>
+			{tab === "system" ? <SystemTab /> : <Entries tab={tab} query={query} setQuery={setQuery} />}
+		</div>
+	);
+}
+
+/** Closed, it holds nothing and doesn't follow the log. */
+export function DevlogPanel() {
+	const open = useDevlogUI((s) => s.open);
+	const hide = useDevlogUI((s) => s.hide);
 	return (
 		<Dialog
 			open={open}
@@ -219,88 +370,13 @@ export function DevlogPanel() {
 						<Bug aria-hidden className="size-5 text-accent-text" /> Developer log
 					</h2>
 					<p className="mt-1 text-sm text-muted">
-						Everything the app does: errors, console, network calls, {IS_DESKTOP ? "desktop calls, " : ""}events. Kept in memory on this device only; secrets are masked.
+						What Statsify has done, kept on this device until it closes. Sign-ins, addresses and people's names are
+						masked; music and playlists aren't.
 					</p>
 				</div>
 			)}
 		>
-			<div className="space-y-3">
-				<Segmented label="Show" size="sm" value={tab} onChange={setTab} options={TABS.filter((t) => t.value !== "desktop" || IS_DESKTOP).map((t) => ({ value: t.value, label: label(t) }))} />
-				{tab === "system" ? (
-					<SystemTab />
-				) : (
-					<>
-						<div className="flex flex-wrap items-center gap-2">
-							<label className="relative min-w-0 flex-1 basis-60">
-								<span className="sr-only">Filter the log</span>
-								<Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
-								<input
-									type="search"
-									value={query}
-									onChange={(e) => setQuery(e.target.value)}
-									placeholder="Filter: endpoint, status, message…"
-									className="h-9 w-full rounded-full border border-line bg-surface-2 pr-3 pl-9 text-sm text-fg placeholder:text-subtle focus:border-fg focus:outline-none"
-								/>
-							</label>
-							<Button variant="outline" size="sm" icon={paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />} onClick={() => setPaused(paused ? null : [...getDevlog()])}>
-								{paused ? "Resume" : "Pause"}
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								icon={<Trash2 aria-hidden className="size-4" />}
-								onClick={() => {
-									setPaused(null);
-									clearDevlog();
-								}}
-							>
-								Clear
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								icon={<ClipboardCopy aria-hidden className="size-4" />}
-								onClick={() => void copyText(filtered.map(lineOf).join("\n"), `Copied ${filtered.length} lines`)}
-							>
-								Copy
-							</Button>
-							<Button variant="outline" size="sm" icon={<Download aria-hidden className="size-4" />} onClick={exportLog}>
-								Export
-							</Button>
-							<Button variant="outline" size="sm" icon={<SquareTerminal aria-hidden className="size-4" />} onClick={openDevTools}>
-								Developer tools
-							</Button>
-						</div>
-						<p className="text-xs text-subtle" aria-live="polite">
-							{paused ? "Paused · " : ""}
-							{formatNumber(filtered.length)} {filtered.length === 1 ? "entry" : "entries"}, newest first. Select one for its details.
-						</p>
-						<div className="h-[min(56vh,40rem)] overflow-auto rounded-xl border border-line">
-							{visible.length ? (
-								<ol aria-label="Log entries">
-									{visible.map((e) => (
-										<Row key={e.id} entry={e} />
-									))}
-								</ol>
-							) : (
-								<p className="grid h-full place-items-center p-6 text-center text-sm text-muted">{q ? "Nothing matches that filter." : "Nothing logged here yet."}</p>
-							)}
-							{filtered.length > visible.length ? (
-								<div className="flex justify-center p-3">
-									<Button variant="ghost" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-										Show older ({formatNumber(filtered.length - visible.length)})
-									</Button>
-								</div>
-							) : null}
-						</div>
-					</>
-				)}
-				<div className="flex justify-end">
-					<Button variant="ghost" size="sm" icon={<X aria-hidden className="size-4" />} onClick={hide}>
-						Close
-					</Button>
-				</div>
-			</div>
+			<Contents />
 		</Dialog>
 	);
 }
