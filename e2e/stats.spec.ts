@@ -242,17 +242,18 @@ test("the long-tail charts say what they list", async ({ page }) => {
 	await expect(page.getByRole("region", { name: "Most skipped" })).toContainText(/\d+% of \d+ plays?/);
 });
 
-test("the listening heatmap fits a tablet held upright, and a laptop with the queue beside it, totals included", async ({ page }) => {
+test("the listening heatmap fits a tablet either way up, and a laptop with the queue beside it, totals included", async ({ page }) => {
 	await seedDemo(page, { queueOpen: true });
 	for (const [width, height] of [
 		[768, 1024],
 		[820, 1180],
+		[1024, 768],
 		[1280, 800],
 	]) {
 		await page.setViewportSize({ width, height });
 		await page.goto("/insights");
 		const hours = page.getByRole("region", { name: /^Listening by day of the week and hour/ });
-		await expect(hours).toBeVisible();
+		await expect(hours.getByText("Total", { exact: true })).toBeVisible();
 		expect(await hours.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} px`).toBeLessThanOrEqual(0);
 	}
 });
@@ -270,17 +271,6 @@ test("the listening heatmap keeps each day's total on one line", async ({ page }
 	const heatmap = page.getByRole("region", { name: "When you listen", exact: true });
 	await expect(heatmap.getByText("46 h 11 min", { exact: true })).toBeVisible();
 	expect(await labelLayout(heatmap, "^46 h 11 min$")).toEqual({ count: 1, wrapped: [], overlaps: [] });
-});
-
-test("the listening heatmap shows each day's total without scrolling on a tablet, either way up", async ({ page }) => {
-	await seedDemo(page);
-	for (const [width, height] of [[820, 1180], [1024, 768]]) {
-		await page.setViewportSize({ width, height });
-		await page.goto("/insights");
-		const grid = page.getByRole("region", { name: /^Listening by day of the week and hour/ });
-		await expect(grid.getByText("Total", { exact: true })).toBeVisible();
-		await expect.poll(() => grid.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} px`).toBe(0);
-	}
 });
 
 /** Insights on 24 December 2025, with a little listening then and the most on 10 January. */

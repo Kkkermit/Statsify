@@ -413,9 +413,10 @@ function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
 export const songId = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}\u0001${s.album ?? ""}`;
 
 /**
- * The playlists of two imports still waiting for an answer: two exports, or one export's files added one by one,
- * so none is left out. Of a playlist changed between two exports the later is kept; with the same date in both it's
- * one playlist, whose songs may go on from one file to the next.
+ * The playlists of two imports still waiting for an answer: two exports, or one export's files added one by one.
+ * Of a playlist changed between two exports the later is kept, and nothing tells that from two playlists of one name
+ * in separate files of one export, unless those are added together. With the same date in both it's one playlist,
+ * whose songs may go on from one file to the next.
  */
 function joinPlaylists(a: PlaylistsPart, b: PlaylistsPart): PlaylistsPart {
 	const songs = [...a.songs];
