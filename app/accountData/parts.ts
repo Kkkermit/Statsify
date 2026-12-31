@@ -1,13 +1,20 @@
 /** Checks, limits and merging for the parts of an export: what storage or a file holds may be anything. */
 import {
+	MOMENT_KINDS,
 	PART_IDS,
 	type AccountData,
+	type Capsule,
+	type CapsuleWeek,
 	type DatedText,
+	type Moment,
 	type PartId,
 	type Parts,
 	type RecapEntry,
+	type RecapsPart,
 	type SavedItem,
 	type SavedSong,
+	type Wrapped,
+	type WrappedMore,
 } from "./types";
 
 /** The most entries of each kind, and the longest texts: far past any real account, short of what would slow the app. */
@@ -21,6 +28,8 @@ export const CAPS = {
 	short: 300,
 	long: 4_000,
 	top: 100,
+	recaps: 600,
+	moments: 5_000,
 };
 
 export type Obj = Record<string, unknown>;
@@ -49,6 +58,12 @@ const SPOTIFY_URI =
 	/^spotify:(track|album|artist|show|episode|playlist|audiobook|chapter|user):[A-Za-z0-9_.%-]{1,128}$/;
 export function uri(v: unknown): string | null {
 	return typeof v === "string" && SPOTIFY_URI.test(v) ? v : null;
+}
+
+/** The name in `v`: not one of Spotify's links or codes ("spotify:concept:…"), which say nothing to a person. */
+export function label(v: unknown): string | null {
+	const s = text(v);
+	return s && !/^spotify:\S+$/i.test(s) ? s : null;
 }
 
 /** `make` of each entry, without the ones it refuses. */
@@ -82,10 +97,17 @@ function item(x: Obj): SavedItem | null {
 	return name ? { name, by: text(x.by), uri: uri(x.uri) } : null;
 }
 function entry(x: Obj): RecapEntry | null {
-	const e = { name: text(x.name), artist: text(x.artist), uri: uri(x.uri), streams: count(x.streams), ms: count(x.ms) };
+	const e = { name: label(x.name), artist: text(x.artist), uri: uri(x.uri), streams: count(x.streams), ms: count(x.ms) };
 	return e.name || e.uri ? e : null;
 }
 const top = (v: unknown) => list(v, entry, CAPS.top);
+const capsule = (r: Obj): Capsule => ({
+	streams: count(r.streams),
+	ms: count(r.ms),
+	topSongs: top(r.topSongs),
+	topArtists: top(r.topArtists),
+	topGenres: top(r.topGenres),
+});
 const dated = (x: Obj, max: number = CAPS.short): DatedText | null => {
 	const t = text(x.text, max);
 	return t ? { text: t, at: time(x.at) } : null;
@@ -96,7 +118,101 @@ const latest = <T extends { at: number | null }>(v: unknown, make: (x: Obj) => T
 	newestFirst(list(v, make, Infinity)).slice(0, max);
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const day = (v: unknown): string | null =>
+	typeof v === "string" && ISO_DAY.test(v) && !Number.isNaN(Date.parse(v)) ? v : null;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Whether there's a value anywhere in `v`. */
+const says = (v: unknown): boolean =>
+	v !== null && typeof v === "object" ? Object.values(v).some(says) : v !== null && v !== undefined;
+
+function wrappedMore(r: Obj): WrappedMore | null {
+	const [age, club, moods] = [obj(r.age), obj(r.club), obj(r.moods)];
+	const [years, clubName, share] = [count(age.age), label(club.name), r.fanShare];
+	const more: WrappedMore = {
+		artists: strings(r.artists, CAPS.top).filter((u) => uri(u)?.startsWith("spotify:artist:")),
+		albumsFinished: count(r.albumsFinished),
+		fanShare: typeof share === "number" && share > 0 && share <= 1 ? share : null,
+		daysListened: count(r.daysListened),
+		streak: count(r.streak),
+		artistsDiscovered: count(r.artistsDiscovered),
+		age: years ? { age: years, era: label(age.era) } : null,
+		club: clubName ? { name: clubName, role: label(club.role) } : null,
+		moods: {
+			night: count(moods.night),
+			explicit: count(moods.explicit),
+			happy: count(moods.happy),
+			chill: count(moods.chill),
+			party: count(moods.party),
+		},
+		tempo: count(r.tempo),
+		race: list(
+			r.race,
+			(x) => {
+				const artist = uri(x.uri);
+				const ranks = Array.from({ length: 12 }, (_, m) => count(Array.isArray(x.ranks) ? x.ranks[m] : null) || null);
+				return artist && says(ranks) ? { uri: artist, ranks } : null;
+			},
+			CAPS.top,
+		),
+		stories: list(
+			r.stories,
+			(x) => {
+				const [on, title] = [day(x.day), text(x.title)];
+				return on && title ? { day: on, title, text: text(x.text, CAPS.long) } : null;
+			},
+			CAPS.top,
+		),
+	};
+	return says(more) ? more : null;
+}
+
+function wrapped(w: Obj): Wrapped | null {
+	const year = count(w.year);
+	if (!year || year < 2015 || year > 2100) return null;
+	const best = obj(w.topDay);
+	const on = day(best.day);
+	return {
+		year,
+		ms: count(w.ms),
+		topSongs: top(w.topSongs),
+		topArtists: top(w.topArtists),
+		topAlbums: top(w.topAlbums),
+		topGenres: strings(w.topGenres, CAPS.top).filter(label),
+		songs: count(w.songs),
+		artists: count(w.artists),
+		genres: count(w.genres),
+		topDay: on ? { day: on, ms: count(best.ms) } : null,
+		more: wrappedMore(obj(w.more)),
+	};
+}
+
+function moment(m: Obj): Moment | null {
+	const on = day(m.day);
+	const kind = MOMENT_KINDS.find((k) => k === m.kind);
+	const about = list(
+		m.about,
+		(x) => {
+			const name = label(x.name);
+			return name ? { name, ms: count(x.ms) } : null;
+		},
+		CAPS.top,
+	);
+	if (!on || !kind || !about.length) return null;
+	return {
+		day: on,
+		kind,
+		about,
+		value: count(m.value),
+		usual: count(m.usual),
+		country: typeof m.country === "string" && /^[A-Z]{2}$/.test(m.country) ? m.country : null,
+		of: label(m.of),
+	};
+}
+
+/** The latest `max`, newest first. */
+const newestBy = <T>(all: T[], date: (x: T) => string, max: number) =>
+	all.sort((a, b) => (date(a) < date(b) ? 1 : date(a) > date(b) ? -1 : 0)).slice(0, max);
 
 const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 	library: (r) => ({
@@ -155,44 +271,23 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 		blocked: count(r.blocked),
 	}),
 	recaps: (r) => ({
-		wrapped: list(
-			r.wrapped,
-			(w) => {
-				const year = count(w.year);
-				if (!year || year < 2015 || year > 2100) return null;
-				const day = obj(w.topDay);
-				return {
-					year,
-					ms: count(w.ms),
-					topSongs: top(w.topSongs),
-					topArtists: top(w.topArtists),
-					topGenres: strings(w.topGenres, CAPS.top),
-					songs: count(w.songs),
-					artists: count(w.artists),
-					genres: count(w.genres),
-					topDay:
-						typeof day.day === "string" && ISO_DAY.test(day.day) && !Number.isNaN(Date.parse(day.day))
-							? { day: day.day, ms: count(day.ms) }
-							: null,
-				};
-			},
-			CAPS.top,
-		).sort((a, b) => b.year - a.year),
-		months: list(
-			r.months,
-			(m) =>
-				typeof m.month === "string" && MONTH.test(m.month)
-					? {
-							month: m.month,
-							streams: count(m.streams),
-							ms: count(m.ms),
-							topSongs: top(m.topSongs),
-							topArtists: top(m.topArtists),
-							topGenres: top(m.topGenres),
-						}
-					: null,
-			600,
-		).sort((a, b) => (a.month < b.month ? 1 : -1)),
+		wrapped: list(r.wrapped, wrapped, CAPS.top).sort((a, b) => b.year - a.year),
+		months: newestBy(
+			list(r.months, (m) =>
+				typeof m.month === "string" && MONTH.test(m.month) ? { month: m.month, ...capsule(m) } : null,
+			),
+			(m) => m.month,
+			CAPS.recaps,
+		),
+		weeks: newestBy(
+			list(r.weeks, (w) => {
+				const week = day(w.week);
+				return week ? { week, ...capsule(w) } : null;
+			}),
+			(w) => w.week,
+			CAPS.recaps,
+		),
+		moments: newestBy(list(r.moments, moment), (m) => m.day, CAPS.moments),
 	}),
 	taste: (r) => ({
 		notes: latest(r.notes, (n) => dated(n, CAPS.long), 500),
@@ -202,7 +297,7 @@ const CHECKS: { [K in PartId]: (raw: Obj) => Parts[K] } = {
 			return artist && group ? { artist, group } : null;
 		}),
 	}),
-	interests: (r) => ({ interests: strings(r.interests, 5_000) }),
+	interests: (r) => ({ interests: strings(r.interests, 5_000), codes: count(r.codes) }),
 	requests: (r) => ({
 		requests: latest(
 			r.requests,
@@ -250,7 +345,7 @@ export function partSize(id: PartId, parts: Partial<Parts>): number {
 		case "profile":
 			return Object.values(parts.profile ?? {}).filter((v) => v !== null).length;
 		case "recaps":
-			return parts.recaps ? parts.recaps.wrapped.length + parts.recaps.months.length : 0;
+			return Object.values(parts.recaps ?? {}).reduce((n, all: unknown[]) => n + all.length, 0);
 		case "taste":
 			return parts.taste ? parts.taste.notes.length + parts.taste.audiences.length : 0;
 		case "interests":
@@ -291,6 +386,17 @@ function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
 	return [...newer, ...older].filter((x) => seen.size < seen.add(key(x)).size);
 }
 
+/** A week still going when one export was made is longer in the next. */
+const longestFirst = (all: CapsuleWeek[]) => all.sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0));
+export const momentKey = (m: Moment) => `${m.day}|${m.kind}|${m.of}|${m.about.map((a) => a.name).join("|")}`;
+
+const mergeRecaps = (now: RecapsPart, before: RecapsPart): RecapsPart => ({
+	wrapped: union(now.wrapped, before.wrapped, (w) => String(w.year)),
+	months: union(now.months, before.months, (m) => m.month),
+	weeks: union(longestFirst([...now.weeks, ...before.weeks]), [], (w) => w.week),
+	moments: union(now.moments, before.moments, momentKey),
+});
+
 /** Puts part `id` of a new export into `kept`. Dated things cover a period, so the earlier ones stay. */
 export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts>): void {
 	const now = found[id];
@@ -304,11 +410,7 @@ export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts
 			merged = {
 				requests: union(found.requests!.requests, kept.requests!.requests, (r) => `${r.kind}|${r.at}|${r.text}`),
 			};
-		if (id === "recaps")
-			merged = {
-				wrapped: union(found.recaps!.wrapped, kept.recaps!.wrapped, (w) => String(w.year)),
-				months: union(found.recaps!.months, kept.recaps!.months, (m) => m.month),
-			};
+		if (id === "recaps") merged = mergeRecaps(found.recaps!, kept.recaps!);
 		if (id === "taste") {
 			const [n, b] = [found.taste!, kept.taste!];
 			merged = {
