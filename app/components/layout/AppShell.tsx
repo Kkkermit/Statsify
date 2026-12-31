@@ -21,7 +21,6 @@ import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
 import { closeImmersive, openImmersive, rememberedView, useFullscreen } from "../../visuals/fullscreen";
 import { CustomiseEndsElsewhere } from "../customise/CustomiseButton";
 import { loadReorder } from "../customise/useReorder";
-import { useDevlogWatchers } from "../devlog/useDevlogWatchers";
 import { useEntitySheet } from "../history/sheetStore";
 import { ScrollContext } from "../media/scrollContext";
 import { PlayerBar } from "../player/PlayerBar";
@@ -238,7 +237,6 @@ export function AppShell() {
 	useEffect(() => preloadLikelyPages(window.location.pathname, { also: [...Object.values(dialogs), loadReorder] }), []);
 	usePreloadPlayer();
 	useShortcuts();
-	useDevlogWatchers();
 	useRouteFocus(scrollRef);
 	const playerWanted = useFullscreen((s) => s.view !== null);
 	// The app stays on screen until the player's code is here, or if it can't be fetched: an error thrown here
