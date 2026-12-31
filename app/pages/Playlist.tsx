@@ -1,5 +1,5 @@
 import { ArrowDownUp, ChartColumn, ExternalLink, FolderPlus, ListMusic, Pin, PinOff, Play, Shuffle, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { decades, trackStats } from "../analytics/topLists";
 import { ChartFrame } from "../components/charts/ChartFrame";
@@ -104,6 +104,14 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	// Not while the list is a kept copy: what it lacks may only be new.
 	const missing = complete && !items.isFetching && !items.isError && all.length < PLAYLIST_MAX ? Math.max(0, (p?.trackCount ?? 0) - all.length) : 0;
 	const pinned = p ? shelf.isPinned({ kind: "playlist", id: p.id }) : false;
+
+	// The sidebar shows a pinned or foldered playlist by the name kept here: this one's may have changed in Spotify.
+	const current = playlist.isSuccess && !playlist.isPlaceholderData && !playlist.isFetching ? playlist.data : undefined;
+	const { rememberLabels } = shelf;
+	useEffect(() => {
+		if (current) rememberLabels([current]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- rememberLabels is rebuilt each render; the account is what matters
+	}, [current, shelf.account]);
 
 	// A copy kept on this device still shows offline, but not once Spotify says the playlist is gone.
 	const gone = playlist.error instanceof SpotifyError && playlist.error.status === 404;
