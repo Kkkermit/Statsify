@@ -333,6 +333,52 @@ test("a seek set without a pointer or keys (as a screen reader does) is sent, an
 	expect(Number(await seek.inputValue())).toBeLessThan(110_000);
 });
 
+test.describe("by touch", () => {
+	test.use({ hasTouch: true });
+
+	test("a swipe that scrolls the page from a slider leaves the slider alone; a swipe along it moves it", async ({ page }) => {
+		await seedDemo(page);
+		await page.setViewportSize({ width: 390, height: 500 });
+		const cdp = await page.context().newCDPSession(page);
+		const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
+			cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+		const swipe = async (slider: Locator, dx: number, dy: number) => {
+			await slider.scrollIntoViewIfNeeded();
+			const on = await box(slider);
+			const from = { x: on.x + on.width * 0.6, y: on.y + on.height / 2 };
+			await touch("touchStart", from);
+			for (let i = 1; i <= 8; i++) await touch("touchMove", { x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8 });
+			await touch("touchEnd");
+		};
+		const main = page.getByRole("main");
+		const scrolled = () => main.evaluate((el) => el.scrollTop);
+		const stays = async (slider: Locator) => {
+			await slider.scrollIntoViewIfNeeded();
+			const [value, top] = [await slider.inputValue(), await scrolled()];
+			await swipe(slider, 0, -150);
+			await expect.poll(scrolled).toBeGreaterThan(top + 50);
+			await expect(slider).toHaveValue(value);
+		};
+
+		await page.goto("/now-playing");
+		const seek = main.getByRole("slider", { name: "Seek" });
+		await stays(seek);
+		await stays(main.getByRole("slider", { name: "Volume" }));
+		await main.getByRole("button", { name: "Play", exact: true }).click();
+		const at = Number(await seek.inputValue());
+		await expect.poll(async () => Number(await seek.inputValue()), { message: "the time goes on" }).toBeGreaterThan(at);
+		expect(Number(await seek.inputValue())).toBeLessThan(at + 10_000);
+
+		await page.goto("/settings");
+		const size = page.getByRole("slider", { name: "Interface size" });
+		await stays(size);
+		await swipe(size, 60, 0);
+		await expect(size).not.toHaveValue("100");
+		await page.getByRole("radio", { name: "Custom colour" }).first().click();
+		await stays(page.getByRole("slider", { name: "Hue" }));
+	});
+});
+
 test("after a click on the seek bar the time goes on, and a click elsewhere leaves the song where it is", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/now-playing");

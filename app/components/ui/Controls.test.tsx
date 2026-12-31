@@ -43,12 +43,14 @@ describe("<Slider /> commits", () => {
 		expect(onCommit).toHaveBeenCalledWith(60);
 	});
 
-	it("a drag cut short by the browser (a touch that turned into a scroll)", () => {
+	it("nothing for a touch that turned into a scroll, which puts back the value", () => {
 		const { onCommit, slider } = setup();
 		fireEvent.pointerDown(slider);
 		fireEvent.input(slider, { target: { value: "25" } });
 		fireEvent.pointerCancel(slider);
-		expect(onCommit).toHaveBeenCalledWith(25);
+		fireEvent.change(slider);
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(slider).toHaveValue("10");
 	});
 
 	it("a held arrow key once, when the key comes up", () => {
