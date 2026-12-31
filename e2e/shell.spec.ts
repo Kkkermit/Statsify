@@ -30,6 +30,26 @@ test.describe("phone", () => {
 		await settings.click();
 		await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 	});
+
+	test("a 30-second preview stands above what the player says about Premium [all sizes]", async ({ page }) => {
+		await mockSpotify(page, { premium: false });
+		await visit(page, "/playlist/playlist0");
+		await page.getByRole("button", { name: "Play", exact: true }).last().click();
+		const notice = playerBar(page).getByRole("alert");
+		await expect(notice).toContainText("You can still preview tracks");
+		await page
+			.getByRole("button", { name: /^More options for Track/ })
+			.first()
+			.click();
+		await page.getByRole("menuitem", { name: "Play 30-second preview" }).click();
+		const preview = page.getByRole("complementary", { name: /^Preview: / });
+		await expect
+			.poll(async () => {
+				const dock = await box(preview);
+				return (await box(notice)).y - dock.y - dock.height;
+			})
+			.toBeGreaterThanOrEqual(0);
+	});
 });
 
 test.describe("top bar", () => {
