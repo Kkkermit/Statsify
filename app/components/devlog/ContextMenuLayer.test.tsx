@@ -1,14 +1,15 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { dialogs } from "../../routes";
 import { Dialog } from "../ui/Dialog";
-import { ContextMenu } from "./ContextMenu";
+import { ContextMenuLayer } from "./ContextMenuLayer";
 
 function setup() {
 	render(
 		<>
 			<button type="button">Before</button>
-			<ContextMenu />
+			<ContextMenuLayer />
 		</>,
 	);
 	const before = screen.getByRole("button", { name: "Before" });
@@ -17,7 +18,9 @@ function setup() {
 	return before;
 }
 
-describe("<ContextMenu />", () => {
+describe("<ContextMenuLayer />", () => {
+	beforeAll(() => dialogs.contextMenu());
+
 	it("takes focus when it opens and gives it back on Escape", async () => {
 		const user = userEvent.setup();
 		const before = setup();
@@ -43,7 +46,7 @@ describe("<ContextMenu />", () => {
 				<Dialog open onClose={() => undefined} title="Keyboard shortcuts">
 					<p>Play / pause</p>
 				</Dialog>
-				<ContextMenu />
+				<ContextMenuLayer />
 			</>,
 		);
 		const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
@@ -67,7 +70,7 @@ describe("<ContextMenu />", () => {
 		render(
 			<>
 				<input aria-label="Field" />
-				<ContextMenu />
+				<ContextMenuLayer />
 			</>,
 		);
 		fireEvent.contextMenu(screen.getByRole("textbox", { name: "Field" }));

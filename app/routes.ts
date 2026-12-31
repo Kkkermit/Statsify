@@ -65,6 +65,7 @@ export const dialogs = {
 	entitySheet: once(() => import("./components/history/EntitySheet")),
 	addToPlaylist: once(() => import("./components/library/AddToPlaylistDialog")),
 	devlog: once(() => import("./components/devlog/DevlogPanel")),
+	contextMenu: once(() => import("./components/devlog/ContextMenu")),
 	queue: once(() => import("./components/player/QueueDialog")),
 	queuePanel: once(() => import("./components/player/QueuePanel")),
 	shortcuts: once(() => import("./components/layout/ShortcutsDialog")),
