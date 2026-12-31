@@ -216,7 +216,7 @@ export class Recaps {
 		const listed = array(v).filter(isObj);
 		for (const x of listed) {
 			const date = str(x, "date", "month", "week") ?? "";
-			if (!/^\d{4}-\d\d/.test(date)) continue;
+			if (!/^\d{4}-\d\d/.test(date) || Number.isNaN(Date.parse(date.slice(0, 10)))) continue;
 			const ms = num(x, "msPlayed") ?? millis(x, "secondsPlayed", "seconds_played");
 			const streams = num(x, "streamCount", "streamcount", "streams");
 			const recap: Capsule = {
