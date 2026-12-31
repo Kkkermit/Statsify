@@ -25,7 +25,7 @@ export function FilterInput({
 	return (
 		<label
 			className={cn(
-				"flex w-full max-w-full cursor-text items-center gap-2 rounded-full border border-line-strong bg-surface-2 pr-1.5 pl-4 transition-colors focus-within:border-fg not-focus-within:hover:border-muted sm:w-80",
+				"flex w-full max-w-full cursor-text items-center gap-2 rounded-full border border-line-strong bg-surface-2 pr-1.5 pl-4 field-focus transition-colors not-focus-within:hover:border-muted sm:w-80",
 				size === "sm" ? "h-10" : "h-11",
 				className,
 			)}
@@ -40,7 +40,7 @@ export function FilterInput({
 				onChange={(e) => onChange(e.target.value)}
 				placeholder={placeholder}
 				data-autofocus={focusOnOpen || undefined}
-				className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+				className="min-w-0 flex-1 bg-transparent text-sm text-ellipsis text-fg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
 			/>
 			{value ? (
 				<button

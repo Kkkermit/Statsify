@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { answeredAgain } from "./again";
 import { currentSession, signOut, useAuth } from "./auth";
 import { onRateLimit, rateLimited, takeTurn, type Turn, type Urgency } from "./pace";
 import { SpotifyError } from "./spotifyError";
+
+vi.mock("./again", () => ({ answeredAgain: vi.fn() }));
 
 const KEY = "ss.rate-limit";
 const limited = (retryAfter: number | null = null, reason: string | null = null) =>
@@ -43,7 +46,7 @@ async function answering(ms: number) {
 		await pass(50);
 	}
 }
-const heard: (number | null)[] = [];
+const heard: number[] = [];
 let stopHearing: () => void;
 let test = 0;
 
@@ -53,6 +56,7 @@ beforeEach(() => {
 	gone = [];
 	failed = [];
 	heard.length = 0;
+	vi.mocked(answeredAgain).mockClear();
 	stopHearing = onRateLimit((wait) => heard.push(wait));
 	signOut();
 	signIn(`login${++test}`);
@@ -145,11 +149,37 @@ describe("Spotify refusing requests (429)", () => {
 		expect(gone).toHaveLength(0);
 		await pass(200);
 		expect(names()).toEqual(["play"]);
+		expect(answeredAgain).not.toHaveBeenCalled();
 		turnOf("play").accepted();
 		turnOf("play").over();
 		await pass(0);
 		expect(gone).toHaveLength(5);
-		expect(heard.at(-1)).toBeNull();
+		expect(answeredAgain).toHaveBeenCalledOnce();
+	});
+
+	it("lets a press go as soon as the wait is over, whatever a page still waits for", async () => {
+		askMany(3, "page");
+		await pass(0);
+		turnOf("page0").refused(limited(1));
+		turnOf("page0").over();
+		// The other two, sent before the refusal, stay unanswered.
+		ask("pause", "now");
+		await pass(1_000);
+		expect(names()).toContain("pause");
+		turnOf("pause").refused(limited(1));
+		turnOf("pause").over();
+		ask("cover", "page");
+		await pass(1_000);
+		expect(names()).toContain("cover");
+		ask("play", "now");
+		ask("next", "now");
+		await pass(0);
+		expect(names()).toContain("play");
+		// Presses find out one at a time.
+		expect(names()).not.toContain("next");
+		turnOf("play").accepted();
+		turnOf("play").over();
+		expect(rateLimited()).toBe(false);
 	});
 
 	it("waits longer each time it doesn't say how long, counting requests refused together once", async () => {
@@ -274,6 +304,25 @@ describe("a long wait, or a used-up quota", () => {
 		auth.signOut();
 		again("someone else");
 		await expect(fresh.takeTurn("page", auth.currentSession())).resolves.toBeDefined();
+		expect(localStorage.getItem(KEY)).toBeNull();
+	});
+
+	it("that may be over by the time the app opens again is found out by one request, not by a page's worth", async () => {
+		await refuse(limited(3_600, "QUOTA_EXCEEDED"));
+		const { tokens } = useAuth.getState();
+		await pass(301_000);
+		vi.resetModules();
+		const auth = await import("./auth");
+		const fresh = await import("./pace");
+		auth.useAuth.setState({ status: "signed-in", tokens, session: auth.currentSession() });
+		const sent: Turn[] = [];
+		for (let i = 0; i < 6; i++) void fresh.takeTurn("page", auth.currentSession()).then((turn) => sent.push(turn));
+		await pass(0);
+		expect(sent).toHaveLength(1);
+		sent[0].accepted();
+		sent[0].over();
+		await pass(0);
+		expect(sent).toHaveLength(6);
 		expect(localStorage.getItem(KEY)).toBeNull();
 	});
 

@@ -29,6 +29,19 @@
 @custom-variant leaving (&[inert]);
 
 /*
+ * A text field's focus, on the field or on the label drawn around it: its border takes the text's colour. High
+ * contrast and Windows' contrast themes draw borders that strong at rest, so there it has a ring too.
+ */
+@utility field-focus {
+	&:focus,
+	&:has(> input:focus) {
+		border-color: var(--text);
+		outline: var(--field-ring, none);
+		outline-offset: 2px;
+	}
+}
+
+/*
  * A cover leaning toward the pointer: components/media/tilt.ts sets data-tilt and the --tilt-* variables. Only
  * for a mouse or pen that can hover, and never with reduced motion or in performance mode.
  */
@@ -256,6 +269,7 @@
 	--chart-grid: #444444;
 	--track: #8a8a8a;
 	--scrim: 0 0 0;
+	--field-ring: 3px solid var(--accent-text);
 }
 
 /* Opaque in every theme and at every transparency level, so tooltip text keeps its contrast over anything.
@@ -350,11 +364,18 @@
 		overscroll-behavior: none;
 		/* Not `start`: a right-to-left name stays by its cover (see `.truncate`). */
 		text-align: left;
+		/* On its side, a phone's notch covers one end of the page. */
+		padding-right: env(safe-area-inset-right);
+		padding-left: env(safe-area-inset-left);
 	}
 
 	::selection {
 		background: var(--accent-soft);
 		color: var(--text);
+	}
+	/* A chosen option's pill has the text's colour: its words would vanish. */
+	.bg-fg::selection {
+		color: var(--bg);
 	}
 
 	/* The accent's text shade: on Light the fill itself can be as pale as 1.6:1. */
@@ -978,6 +999,7 @@ html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
 		--accent-hover: Highlight !important;
 		--accent-ink: HighlightText !important;
 		--accent-text: Highlight !important;
+		--field-ring: 3px solid Highlight !important;
 		--chart-1: Highlight !important;
 		--chart-ink: HighlightText !important;
 		--chart-muted: color-mix(in srgb, CanvasText 40%, Canvas) !important;

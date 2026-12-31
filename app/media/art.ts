@@ -6,10 +6,11 @@
  */
 import { useEffect, useSyncExternalStore, type RefCallback } from "react";
 import type { CoverSource } from "../analytics/entities";
+import { onAnsweredAgain } from "../spotify/again";
 import { AuthError, currentSession, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
-import { onRateLimit, type Urgency } from "../spotify/pace";
+import type { Urgency } from "../spotify/pace";
 import { fetchTopArtists, fetchTopTracks } from "../spotify/queries";
 import type { AlbumRef, Artist, SpotifyImage, Track } from "../spotify/types";
 import { answeredAlbum, answeredArtist, answeredTrack, onArtists, pageAsking } from "./answers";
@@ -40,8 +41,8 @@ let cache = emptyArt();
 let loaded = false;
 let version = 0;
 const listeners = new Set<() => void>();
-/** Lookups that failed, other than for "not found", and whether Spotify's rate limit was why. */
-const failed = new Map<string, boolean>();
+/** Lookups that failed, other than for "not found". */
+const failed = new Set<string>();
 /** Lookups waiting their turn, in the order they were first wanted. */
 const queue = new Map<string, Lookup>();
 const out = new Set<string>();
@@ -78,13 +79,12 @@ function changed() {
 }
 
 /** Failed lookups are made again once the connection, or Spotify's patience, is back. */
-function forgetFailures(rateLimitedOnly = false) {
-	const before = failed.size;
-	for (const [key, rateLimited] of failed) if (rateLimited || !rateLimitedOnly) failed.delete(key);
-	if (failed.size !== before) notify();
+function forgetFailures() {
+	if (!failed.size) return;
+	failed.clear();
+	notify();
 }
-if (typeof window !== "undefined") window.addEventListener("online", () => forgetFailures());
-onRateLimit((wait) => wait === null && forgetFailures(true));
+onAnsweredAgain(forgetFailures);
 // Plays imported without links have no other way to a photo.
 onArtists(() => {
 	if (!soughtNames.size) return;
@@ -252,7 +252,7 @@ async function make(key: string, { kind, id, urgency }: Lookup): Promise<void> {
 	} catch (err) {
 		if (err instanceof AuthError || over()) return;
 		if (err instanceof SpotifyError && err.status === 404) keep(id, null);
-		else failed.set(key, err instanceof SpotifyError && err.code === "rate_limited");
+		else failed.add(key);
 	} finally {
 		if (epoch === artSession) {
 			out.delete(key);

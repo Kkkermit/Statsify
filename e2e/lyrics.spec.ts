@@ -19,9 +19,10 @@ async function expectFillsMain(page: Page) {
 		const main = document.getElementById("main")!;
 		const view = main.firstElementChild!.getBoundingClientRect();
 		const area = main.getBoundingClientRect();
-		return { top: view.top - area.top, bottom: area.bottom - view.bottom, overflow: main.scrollHeight - main.clientHeight };
+		return { top: view.top - area.top, side: area.right - view.right, bottom: area.bottom - view.bottom, overflow: main.scrollHeight - main.clientHeight };
 	});
 	expect(Math.abs(fit.top), "space above the page").toBeLessThanOrEqual(1);
+	expect(Math.abs(fit.side), "space beside the page").toBeLessThanOrEqual(1);
 	expect(Math.abs(fit.bottom), "space between the page and the player bar").toBeLessThanOrEqual(1);
 	expect(fit.overflow, "the page scrolls").toBeLessThanOrEqual(1);
 }
@@ -349,6 +350,17 @@ test.describe("lyrics", () => {
 		expect((await box(header)).height).toBeLessThanOrEqual(72);
 	});
 
+	test("at 400 % zoom the page scrolls: the song has its name, and a line reached with the keyboard is whole in view", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 256 });
+		await mockSpotify(page, { lyrics: "line" });
+		await page.goto("/lyrics");
+		await expect(activeLine(page)).toHaveText("Sing it from the top");
+		expect((await box(page.getByRole("heading", { level: 1, name: "Track 1" }))).width).toBeGreaterThanOrEqual(160);
+		const line = page.getByRole("button", { name: "And a third to follow" });
+		await line.focus();
+		await expect(line).toBeInViewport({ ratio: 0.99 });
+	});
+
 	test("on a phone a lyrics note sits in the middle of the space, as Nothing is playing does", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await mockSpotify(page, { lyrics: "instrumental" });
@@ -423,7 +435,7 @@ test.describe("lyrics", () => {
 		await expect(page).toHaveURL(/\/insights$/);
 	});
 
-	test("the page's background reaches the player bar, and the page itself doesn't scroll [all sizes]", async ({ page }) => {
+	test("the page's background reaches the player bar and the right edge, and the page itself doesn't scroll [all sizes]", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "missing" });
 		await page.goto("/lyrics");
 		await expect(page.getByRole("heading", { name: "No lyrics for this song yet" })).toBeVisible();

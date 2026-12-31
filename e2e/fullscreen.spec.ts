@@ -182,6 +182,21 @@ test.describe("full-screen player", () => {
 		await expect(dialog.getByRole("heading", { level: 2, name: "Track 1" })).toBeVisible({ timeout: 15_000 });
 	});
 
+	test("says the player couldn't be checked, as the Lyrics page does, rather than that nothing is playing", async ({ page }) => {
+		const fail: Record<string, number> = { "/me/player": 403 };
+		await mockSpotify(page, { fail, settings: { motion: "full" } });
+		await page.goto("/lyrics");
+		await expect(page.locator("#main").getByRole("alert")).toContainText("Spotify didn't allow this");
+		await expect(page.getByText("Nothing is playing")).toHaveCount(0);
+		await page.locator("body").press("f");
+		const dialog = page.getByRole("dialog", { name: "Full-screen player" });
+		await expect(dialog.getByRole("heading", { name: "Couldn't check your player" })).toBeVisible();
+		await noSeriousA11y(page, "full-screen player, not checked");
+		delete fail["/me/player"];
+		await dialog.getByRole("button", { name: "Try again" }).click();
+		await expect(dialog.getByRole("heading", { level: 2, name: "Track 1" })).toBeVisible();
+	});
+
 	test("says so when nothing is playing", async ({ page }) => {
 		await mockSpotify(page, { empty: true, settings: { motion: "full" } });
 		await visit(page);

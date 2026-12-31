@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { entityRows, sortEntities } from "../../analytics/entities";
 import { emptyDataset, type Dataset } from "../../history/dataset";
+import { datasetOf } from "../../history/dataset.testdata";
 import { DatasetBuilder } from "../../history/datasetBuilder";
 import { generateDemoDataset } from "../../history/demo";
 import { useHistory } from "../../history/store";
@@ -86,5 +87,12 @@ describe("<EntitySheet />", () => {
 		const link = await screen.findByRole("link", { name: "Find on Spotify" });
 		expect(link).toHaveAttribute("href", "/search?q=Tide%20%26%20Moon%20Mara%20Vale");
 		expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+	});
+
+	it("ranks the only song of a history among one song", async () => {
+		useHistory.setState({ dataset: datasetOf([{ ts: Date.UTC(2025, 5, 1), ms: 200_000, track: "Tide", artist: "Mara Vale" }]) });
+		renderWithProviders(<EntitySheet />);
+		act(() => openEntity({ ref: { kind: "track", track: 0 } }));
+		expect(await screen.findByRole("region", { name: "All-time stats" })).toHaveTextContent(/Rank by streams\s*#1\s*of 1 song(?!s)/);
 	});
 });

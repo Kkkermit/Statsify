@@ -86,7 +86,7 @@ function SearchView() {
 		<Page title={term ? `Search: ${term}` : "Search"}>
 			<PageHeader eyebrow="Find anything" title="Search" description="Your library and playlists, the whole Spotify catalogue, and Statsify's own pages and settings." />
 			<form role="search" onSubmit={(e) => e.preventDefault()} className="mb-8">
-				<label className="flex h-14 items-center gap-3 rounded-full border border-line-strong bg-surface-2 px-5 transition-colors focus-within:border-fg not-focus-within:hover:border-muted">
+				<label className="flex h-14 items-center gap-3 rounded-full border border-line-strong bg-surface-2 px-5 field-focus transition-colors not-focus-within:hover:border-muted">
 					<SearchIcon aria-hidden className="size-5 text-muted" />
 					<input
 						ref={inputRef}
@@ -97,7 +97,7 @@ function SearchView() {
 						value={q}
 						onChange={(e) => setQ(e.target.value)}
 						placeholder="What do you want to find?"
-						className="min-w-0 flex-1 bg-transparent text-lg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-lg text-ellipsis placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
 					/>
 					{/* Until the first results come, the rows below say they're loading. */}
 					{remote.isFetching && !remote.isPending ? <Spinner label="Searching" /> : null}

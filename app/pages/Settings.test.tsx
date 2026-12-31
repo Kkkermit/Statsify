@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ShortcutsDialog } from "../components/layout/ShortcutsDialog";
 import { settingHash, settingsIndex } from "../components/settings/settingsIndex";
 import { LikeButton } from "../components/library/LibraryActions";
 import { renderWithProviders } from "../components/testUtils";
@@ -75,6 +76,17 @@ describe("Settings", () => {
 		expect(field).toHaveAccessibleDescription(/doesn't look right/);
 	});
 
+	it("names every single-key shortcut that its switch turns off", () => {
+		const { unmount } = renderWithProviders(<ShortcutsDialog open onClose={() => undefined} />);
+		const keys = screen.getAllByText(/^\S$/, { selector: "kbd" }).map((el) => el.textContent ?? "");
+		unmount();
+		renderWithProviders(<Settings />);
+		const text = screen.getByText(/^Space to play or pause/).textContent ?? "";
+		const named = text.slice(0, text.indexOf(" Turn them off")).split(/[ ,.]+/);
+		// K goes with Ctrl.
+		expect(keys.filter((key) => key !== "K" && !named.includes(key) && !"→←".includes(key))).toEqual([]);
+	});
+
 	it("keeps the slider controls reachable by their names", () => {
 		renderWithProviders(<Settings />);
 		expect(screen.getByRole("slider", { name: "Transparency level" })).toBeDisabled();
@@ -136,16 +148,16 @@ describe("Settings", () => {
 	it("says so when erasing fails after its window was closed, which no longer offers to cancel", async () => {
 		const user = userEvent.setup();
 		useAuth.setState({ status: "signed-in" });
-		const failing = Promise.withResolvers<void>();
+		let fail: (reason: Error) => void = () => undefined;
 		useHistory.setState({ owner: "me" });
-		vi.spyOn(useHistory.getState(), "clear").mockReturnValue(failing.promise);
+		vi.spyOn(useHistory.getState(), "clear").mockReturnValue(new Promise((_, reject) => (fail = reject)));
 		renderWithProviders(<Settings />);
 		await user.click(screen.getByRole("button", { name: "Sign out and erase data" }));
 		const dialog = screen.getByRole("dialog", { name: "Sign out and erase local data?" });
 		await user.click(within(dialog).getByRole("button", { name: "Erase and sign out" }));
 		expect(within(dialog).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
 		await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
-		await act(async () => failing.reject(new Error("The database is locked.")));
+		await act(async () => fail(new Error("The database is locked.")));
 		await waitFor(() =>
 			expect(useToasts.getState().toasts).toMatchObject([
 				{ title: "Couldn't erase your data", description: "The database is locked." },

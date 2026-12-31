@@ -27,7 +27,7 @@ it("doesn't claim nothing is playing when Spotify couldn't be asked, and asks ag
 	renderWithProviders(<NowPlayingCard />);
 	expect(screen.getByText("Couldn't check your player")).toBeInTheDocument();
 	expect(screen.queryByText("Nothing playing right now")).not.toBeInTheDocument();
-	expect(screen.getByText(/Can't reach Spotify/)).toBeInTheDocument();
+	expect(screen.getByText(/You're offline\. Can't reach Spotify/)).toBeInTheDocument();
 	await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 	expect(again).toHaveBeenCalledOnce();
 

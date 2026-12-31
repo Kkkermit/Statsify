@@ -1,5 +1,6 @@
 import { History, Upload } from "lucide-react";
 import { useMemo } from "react";
+import { Link } from "react-router";
 import { recentSummary } from "../analytics/topLists";
 import { StatTile, StatTileSkeleton } from "../components/charts/Charts";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
@@ -20,6 +21,8 @@ import { useRecentlyPlayed } from "../spotify/queries";
 import type { RecentPlay } from "../spotify/types";
 import { SongViewOptions } from "../components/pageOptions/ViewOptions";
 import { useSongListOptions } from "../settings/pageOptions";
+
+const LOG_SHOWN = 300;
 
 function groupByDay(plays: RecentPlay[], today: number): { label: string; plays: RecentPlay[]; ms: number }[] {
 	const groups = new Map<string, { label: string; plays: RecentPlay[]; ms: number }>();
@@ -49,7 +52,7 @@ export default function Recent() {
 	const log = useMemo(() => {
 		if (!dataset) return [];
 		const out: { ts: number; track: number; name: string; artist: string; ms: number; estimated: boolean; skipped: boolean }[] = [];
-		for (let i = dataset.ts.length - 1; i >= 0 && out.length < 300; i--) {
+		for (let i = dataset.ts.length - 1; i >= 0 && out.length < LOG_SHOWN; i--) {
 			const t = dataset.tracks[dataset.track[i]];
 			out.push({
 				ts: dataset.ts[i],
@@ -159,53 +162,63 @@ export default function Recent() {
 					Plays are saved automatically while the app is open. Import your Spotify data export to fill in everything before that.
 				</EmptyState>
 			) : (
-				<div className="card overflow-clip">
-					<table className="w-full text-left text-sm">
-						<caption className="sr-only">Most recent 300 plays in your saved log</caption>
-						<thead className="sticky-head text-muted shadow-[0_1px_0_var(--border)]">
-							<tr>
-								{/* The song takes the width the figures don't need: left to the table, a phone gives it 75 px. */}
-								<th scope="col" className="w-full px-4 py-3 font-semibold">
-									Track
-								</th>
-								<th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">
-									When
-								</th>
-								<th scope="col" className="px-4 py-3 text-right font-semibold">
-									Listened
-								</th>
-							</tr>
-						</thead>
-						<tbody>
-							{log.map((row, i) => (
-								<tr key={`${row.ts}-${i}`} className="border-b border-line last:border-0 hover:bg-surface-2">
-									<td className="max-w-0 px-4 py-2.5">
-										<button
-											type="button"
-											onClick={() => openEntity({ ref: { kind: "track", track: row.track } })}
-											className="block max-w-full scroll-mt-14 truncate text-left font-semibold text-fg underline-offset-2 hover:underline focus-visible:underline"
-										>
-											{row.name}
-										</button>
-										<p className="truncate text-muted">{row.artist}</p>
-										{/* In place of the When column on phones. It wraps at 320 px: a cut date would lose its time. */}
-										<p className="text-xs text-subtle sm:hidden">
-											{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
-										</p>
-									</td>
-									<td className="hidden px-4 py-2.5 whitespace-nowrap text-muted sm:table-cell">
-										{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
-									</td>
-									<td className="px-4 py-2.5 text-right whitespace-nowrap text-muted tabular-nums">
-										{row.estimated ? "≈ " : ""}
-										{formatDuration(row.ms)}
-										{row.skipped ? <span className="ml-2 text-xs text-subtle">skipped</span> : null}
-									</td>
+				<>
+					<div className="card overflow-clip">
+						<table className="w-full text-left text-sm">
+							<caption className="sr-only">Most recent 300 plays in your saved log</caption>
+							<thead className="sticky-head text-muted shadow-[0_1px_0_var(--border)]">
+								<tr>
+									{/* The song takes the width the figures don't need: left to the table, a phone gives it 75 px. */}
+									<th scope="col" className="w-full px-4 py-3 font-semibold">
+										Track
+									</th>
+									<th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">
+										When
+									</th>
+									<th scope="col" className="px-4 py-3 text-right font-semibold">
+										Listened
+									</th>
 								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
+							</thead>
+							<tbody>
+								{log.map((row, i) => (
+									<tr key={`${row.ts}-${i}`} className="border-b border-line last:border-0 hover:bg-surface-2">
+										<td className="max-w-0 px-4 py-2.5">
+											<button
+												type="button"
+												onClick={() => openEntity({ ref: { kind: "track", track: row.track } })}
+												className="block max-w-full scroll-mt-14 truncate text-left font-semibold text-fg underline-offset-2 hover:underline focus-visible:underline"
+											>
+												{row.name}
+											</button>
+											<p className="truncate text-muted">{row.artist}</p>
+											{/* In place of the When column on phones. It wraps at 320 px: a cut date would lose its time. */}
+											<p className="text-xs text-subtle sm:hidden">
+												{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
+											</p>
+										</td>
+										<td className="hidden px-4 py-2.5 whitespace-nowrap text-muted sm:table-cell">
+											{dayLabel(new Date(row.ts), today)}, {formatTime(row.ts)}
+										</td>
+										<td className="px-4 py-2.5 text-right whitespace-nowrap text-muted tabular-nums">
+											{row.estimated ? "≈ " : ""}
+											{formatDuration(row.ms)}
+											{row.skipped ? <span className="ml-1 text-xs text-subtle"> skipped</span> : null}
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+					{dataset && dataset.ts.length > log.length ? (
+						<p className="mt-4 text-sm text-muted">
+							The latest {LOG_SHOWN} of {pluralize(dataset.ts.length, "play")}.{" "}
+							<Link to="/streams?range=all" className="font-semibold text-fg underline underline-offset-2 hover:text-accent-text">
+								See every play on Streams
+							</Link>
+						</p>
+					) : null}
+				</>
 			)}
 		</Page>
 	);

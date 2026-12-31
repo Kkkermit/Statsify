@@ -32,6 +32,8 @@ export const isLimitRefused = (err: unknown): boolean => err instanceof SpotifyE
 
 /** A dropped connection (Wi-Fi changing, a laptop waking up) can otherwise hang for minutes. */
 export const REQUEST_TIMEOUT_MS = 20_000;
+/** 429s before a request gives up: Spotify can go on refusing one kind while it accepts the rest. */
+const MOST_REFUSALS = 6;
 
 function withDeadline(signal: AbortSignal | undefined): { signal: AbortSignal; clear: () => void } {
 	const controller = new AbortController();
@@ -235,6 +237,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		return true;
 	};
 	let refreshed = false;
+	let refusals = 0;
 	for (let first = true; ; first = false) {
 		if (!first) {
 			await options.beforeRetry?.();
@@ -247,7 +250,7 @@ export async function spotify<T = unknown>(path: string, options: RequestOptions
 		}
 		const { response, body, limited } = answer;
 		if (limited) {
-			if (limited.again && options.retryRateLimit !== false) continue;
+			if (limited.again && options.retryRateLimit !== false && ++refusals < MOST_REFUSALS) continue;
 			throw limited.error;
 		}
 		if (response.status === 401 && !refreshed) {

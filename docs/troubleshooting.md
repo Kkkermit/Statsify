@@ -93,6 +93,16 @@ Common slips are a missing `/callback`, `https` instead of `http`, and `localhos
 When Spotify's page shows an error, it can't send you back to the app. In Statsify, choose **Wrong
 Client ID?** to stop waiting, then fix the Client ID or the redirect URI as above.
 
+### "Could not open the sign-in listener on 127.0.0.1:43821."
+
+The desktop app waits for Spotify's answer at that address, and another app has it: often a second copy of
+Statsify, open for another user of the computer. Close it, or restart the computer, then sign in again.
+
+### "Sign-in timed out. Please try again."
+
+The desktop app waits five minutes for you to approve access in your browser. Sign in again. If Spotify's
+page showed an error, fix the Client ID or the Redirect URI first, as above.
+
 ### "Spotify sign-in was cancelled."
 
 Access wasn't approved on Spotify's page. Sign in again when you're ready.
@@ -101,6 +111,11 @@ Access wasn't approved on Spotify's page. Sign in again when you're ready.
 
 Spotify's sign-in service failed or couldn't be reached; your Client ID is fine. Try again in a
 moment.
+
+### "Spotify didn't accept this sign-in."
+
+The link back from Spotify's page was already used, or took too long. Sign in again. If it goes on, check
+the Client ID and the Redirect URI, as above.
 
 ### "This sign-in link is invalid or has expired."
 
@@ -237,11 +252,11 @@ Choose **Turn on lyrics**, or turn on **Settings → Lyrics → Show lyrics**.
 
 ### "You're offline"
 
-Statsify can't reach Spotify. Check your connection; pages load again when you're back online. Your
-saved history, folders and pins still open (once you've been signed in online).
+Statsify can't reach Spotify. Check your connection; pages load by themselves when you're back online.
+Your saved history, folders and pins still open (once you've been signed in online).
 
 If you are connected, a Wi-Fi sign-in page (in a hotel or on a train, say) may be answering instead of
-Spotify. Sign in to the Wi-Fi in your browser, then try again.
+Spotify. Sign in to the Wi-Fi in your browser, and the page loads within a minute.
 
 ### "Spotify asked us to slow down"
 
@@ -258,9 +273,8 @@ meanwhile.
 
 ### "Spotify had a problem"
 
-Spotify's servers aren't answering properly. Statsify has already tried loading it again; wait a
-minute and choose **Try again**. A player button that got this message did nothing: press it again
-once Spotify is back.
+Spotify's servers aren't answering properly. The page loads by itself once they do, or choose **Try
+again**. A player button that got this message did nothing: press it again once Spotify is back.
 
 ### Stats or playlists look out of date
 

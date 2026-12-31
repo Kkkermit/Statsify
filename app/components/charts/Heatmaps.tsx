@@ -115,7 +115,8 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 	const describe = (r: number, c: number) => {
 		const v = ms[r][c];
 		if (!v) return `${WEEKDAYS[r]}, ${hourRange(c)}: no listening`;
-		const avg = weekdayCount[r] > 1 ? `, about ${formatListening(v / weekdayCount[r])} a week` : "";
+		const each = v / weekdayCount[r];
+		const avg = weekdayCount[r] > 1 ? `, ${each < 30_000 ? "under a minute" : `about ${formatListening(each)}`} a week` : "";
 		return `${WEEKDAYS[r]}, ${hourRange(c)}: ${formatListening(v)}, ${pluralize(plays[r][c], "play")}${avg}`;
 	};
 	// On a phone the grid scrolls sideways.
@@ -149,7 +150,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 				<div
 					role="img"
 					aria-label={`${label}. Busiest: ${WEEKDAYS[stats.peak.r]} ${hourRange(stats.peak.c)}, ${formatListening(stats.max)}.`}
-					className="grid min-w-[40rem] gap-[3px]"
+					className="grid min-w-[35rem] gap-[3px]"
 					style={{ gridTemplateColumns: `2.75rem repeat(24, minmax(0, 1fr)) 4.75rem` }}
 				>
 					<div />

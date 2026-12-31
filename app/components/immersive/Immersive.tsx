@@ -1,6 +1,7 @@
-import { Disc3, Maximize2, Minimize2, X } from "lucide-react";
+import { Disc3, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { errorMessage } from "../../lib/errors";
 import { isTypingTarget, useClosesOnMove } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
@@ -22,7 +23,7 @@ import { AlbumLink, ArtistLinks } from "../media/TrackRow";
 import { DevicesOnDemand } from "../player/DevicesOnDemand";
 import { IssueBanner } from "../player/IssueBanner";
 import { ProgressBar, TransportControls, VolumeControl } from "../player/PlayerControls";
-import { IconButton } from "../ui/Button";
+import { Button, IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Feedback";
 import { Segmented } from "../ui/Controls";
 import { topDialog } from "../ui/openDialogs";
@@ -93,6 +94,9 @@ export default function Immersive() {
 	const track = usePlayer((s) => s.state?.item ?? null);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const loaded = usePlayer((s) => s.loaded);
+	const failure = usePlayer((s) => s.error);
+	const problem = failure ? errorMessage(failure) : null;
+	const refresh = usePlayer((s) => s.refresh);
 	const mystery = usePlayer((s) => unnamed(s.state));
 	const transparency = useSettings((s) => s.transparency);
 	// The player then sits on the window's glass, like the app, with no background of its own.
@@ -198,7 +202,7 @@ export default function Immersive() {
 			data-idle={idle}
 			data-view={view}
 			style={{ top: belowTitleBar ? (IS_MAC ? MAC_TITLE_BAR_HEIGHT : "2.25rem") : 0 }}
-			className={cn("immersive fixed inset-x-0 bottom-0 z-[75] flex animate-fade-in flex-col overflow-hidden text-fg outline-none", idle && "cursor-none")}
+			className={cn("immersive fixed inset-x-0 bottom-0 z-[75] flex animate-fade-in flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg outline-none", idle && "cursor-none")}
 		>
 			{seeThrough || waiting ? null : (
 				<div aria-hidden className="absolute inset-0 -z-10 animate-fade-in">
@@ -237,8 +241,17 @@ export default function Immersive() {
 
 			{!track ? (
 				<div className="grid flex-1 place-items-center px-6 text-center">
-					{/* Before the player's first answer, "nothing is playing" would be a guess. */}
-					{loaded ? (
+					{/* Before the player's first answer, or without one, "nothing is playing" would be a guess. */}
+					{problem ? (
+						<div>
+							<Disc3 aria-hidden className="mx-auto size-12 text-accent-text" />
+							<h2 className="mt-4 text-2xl font-bold">Couldn't check your player</h2>
+							<p className="mt-2 max-w-md text-muted">{`${problem.title}. ${problem.detail}`}</p>
+							<Button variant="outline" size="sm" className="mt-4" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void refresh()}>
+								Try again
+							</Button>
+						</div>
+					) : loaded ? (
 						<div>
 							<Disc3 aria-hidden className="mx-auto size-12 text-accent-text" />
 							<h2 className="mt-4 text-2xl font-bold">{mystery?.title ?? "Nothing is playing"}</h2>

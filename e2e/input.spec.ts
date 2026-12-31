@@ -72,6 +72,23 @@ test("a double-click on what closes a toast or a preview presses nothing behind 
 	await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
 });
 
+test("a tab tapped right after More, where the sheet's Sign out now is, signs nobody out", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await mockSpotify(page);
+	await page.goto("/library");
+	const nav = page.getByRole("navigation", { name: "Main" });
+	const tab = await box(nav.getByRole("link", { name: "Top", exact: true }));
+	const more = await box(nav.getByRole("button", { name: "More", exact: true }));
+	await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
+	await page.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2);
+	const sheet = page.getByRole("dialog", { name: "More" });
+	await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
+	// Meant this time.
+	await page.waitForTimeout(600);
+	await page.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2);
+	await expect(page.getByRole("button", { name: "Connect Spotify" }).first()).toBeVisible();
+});
+
 test("a double-click that closes a menu or a dialog presses nothing on the page behind it [all sizes]", async ({ page, hasTouch }) => {
 	await seedDemo(page);
 	await page.goto("/library");
@@ -331,6 +348,52 @@ test("a seek set without a pointer or keys (as a screen reader does) is sent, an
 	await expect(main.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 	await expect.poll(async () => Number(await seek.inputValue()), { timeout: 8_000 }).toBeGreaterThan(101_000);
 	expect(Number(await seek.inputValue())).toBeLessThan(110_000);
+});
+
+test.describe("by touch", () => {
+	test.use({ hasTouch: true });
+
+	test("a swipe that scrolls the page from a slider leaves the slider alone; a swipe along it moves it", async ({ page }) => {
+		await seedDemo(page);
+		await page.setViewportSize({ width: 390, height: 500 });
+		const cdp = await page.context().newCDPSession(page);
+		const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) =>
+			cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+		const swipe = async (slider: Locator, dx: number, dy: number) => {
+			await slider.scrollIntoViewIfNeeded();
+			const on = await box(slider);
+			const from = { x: on.x + on.width * 0.6, y: on.y + on.height / 2 };
+			await touch("touchStart", from);
+			for (let i = 1; i <= 8; i++) await touch("touchMove", { x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8 });
+			await touch("touchEnd");
+		};
+		const main = page.getByRole("main");
+		const scrolled = () => main.evaluate((el) => el.scrollTop);
+		const stays = async (slider: Locator) => {
+			await slider.scrollIntoViewIfNeeded();
+			const [value, top] = [await slider.inputValue(), await scrolled()];
+			await swipe(slider, 0, -150);
+			await expect.poll(scrolled).toBeGreaterThan(top + 50);
+			await expect(slider).toHaveValue(value);
+		};
+
+		await page.goto("/now-playing");
+		const seek = main.getByRole("slider", { name: "Seek" });
+		await stays(seek);
+		await stays(main.getByRole("slider", { name: "Volume" }));
+		await main.getByRole("button", { name: "Play", exact: true }).click();
+		const at = Number(await seek.inputValue());
+		await expect.poll(async () => Number(await seek.inputValue()), { message: "the time goes on" }).toBeGreaterThan(at);
+		expect(Number(await seek.inputValue())).toBeLessThan(at + 10_000);
+
+		await page.goto("/settings");
+		const size = page.getByRole("slider", { name: "Interface size" });
+		await stays(size);
+		await swipe(size, 60, 0);
+		await expect(size).not.toHaveValue("100");
+		await page.getByRole("radio", { name: "Custom colour" }).first().click();
+		await stays(page.getByRole("slider", { name: "Hue" }));
+	});
 });
 
 test("after a click on the seek bar the time goes on, and a click elsewhere leaves the song where it is", async ({ page }) => {

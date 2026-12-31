@@ -69,7 +69,7 @@ export function PreviewDock() {
 					onMouseDown={(e) => {
 						if (e.target === e.currentTarget) e.preventDefault();
 					}}
-					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
+					className="absolute right-3 bottom-[calc(100%+0.75rem)] z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
 				>
 					<aside
 						aria-label={`Preview: ${track.name}`}

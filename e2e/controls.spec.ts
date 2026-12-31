@@ -70,6 +70,43 @@ test("a list's filter is cleared with its own button, which leaves the cursor in
 	await expect(clear).toHaveCount(0);
 });
 
+test("a text field in use stands out: with the pointer over it, in High contrast and in Windows contrast themes", async ({ page }) => {
+	const fields = [page.getByRole("textbox", { name: "Search Spotify and your library" }), page.getByRole("searchbox", { name: "Filter playlists" })];
+	/** How the field's box, its label, shows that it is in use. */
+	const shown = (field: Locator) =>
+		field.evaluate((el) => {
+			const box = getComputedStyle(el.closest("label")!);
+			return { border: box.borderTopColor === getComputedStyle(el).color, ring: box.outlineStyle === "none" ? 0 : parseFloat(box.outlineWidth) };
+		});
+	await seedDemo(page, { motion: "reduced" });
+	await visit(page, "/library");
+	for (const field of fields) {
+		await field.click();
+		await expect.poll(() => shown(field)).toEqual({ border: true, ring: 0 });
+	}
+	await page.emulateMedia({ forcedColors: "active" });
+	for (const field of fields) {
+		await field.click();
+		await expect.poll(async () => (await shown(field)).ring).toBeGreaterThanOrEqual(2);
+	}
+	await page.emulateMedia({ forcedColors: "none" });
+	await saveSettings(page, { theme: "contrast" });
+	await visit(page, "/library");
+	for (const field of fields) {
+		await expect.poll(async () => (await shown(field)).ring).toBe(0);
+		await field.click();
+		await expect.poll(async () => (await shown(field)).ring).toBeGreaterThanOrEqual(2);
+	}
+});
+
+test("on a phone, a search field's hint that doesn't fit ends in an ellipsis", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await seedDemo(page);
+	await visit(page);
+	const field = page.getByRole("textbox", { name: "Search Spotify and your library" });
+	await expect(field).toHaveCSS("text-overflow", "ellipsis");
+});
+
 test("a segmented control's pill sits on the chosen option, and moves with it [all sizes]", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	await visit(page, "/streams");
@@ -91,6 +128,18 @@ test("a segmented control's pill sits on the chosen option, and moves with it [a
 	await group.getByRole("radio", { name: "24 hours" }).press("ArrowRight");
 	await expect(group.getByRole("radio", { name: "1 week" })).toBeFocused();
 	await expect.poll(off).toBeLessThan(1);
+});
+
+test("a row's chosen option stays in view when the screen is turned", async ({ page }) => {
+	await seedDemo(page);
+	await page.setViewportSize({ width: 820, height: 600 });
+	await visit(page, "/top/genres?range=all_time");
+	const main = page.getByRole("main");
+	const kinds = main.getByRole("navigation", { name: "Chart type" });
+	const chosen = [kinds.getByRole("link", { name: "Genres" }), main.getByRole("radio", { name: /^All time/, checked: true })];
+	for (const option of chosen) await expect(option).toBeInViewport({ ratio: 0.99 });
+	await page.setViewportSize({ width: 360, height: 740 });
+	for (const option of chosen) await expect(option).toBeInViewport({ ratio: 0.99 });
 });
 
 test("Windows contrast themes keep the chosen option marked", async ({ page }) => {
@@ -227,4 +276,17 @@ test("with reduced motion, nothing fades or slides: neither the dimming behind a
 	const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
 	await expect(dialog).toBeVisible();
 	expect(await dialog.evaluate((el) => parseFloat(getComputedStyle(el, "::backdrop").animationDuration))).toBeLessThan(0.01);
+});
+
+test("a chosen option can still be read while the page's text is selected", async ({ page }) => {
+	await seedDemo(page);
+	for (const [path, name] of [["/streams", "1 week"], ["/top/tracks", "Tracks"]]) {
+		await visit(page, path);
+		const chosen = page.getByRole("main").getByText(name, { exact: true });
+		await expect(chosen).toBeVisible();
+		await page.keyboard.press("Control+a");
+		// The pill behind the words has the colour of the page's text.
+		const [words, pill] = await chosen.evaluate((el) => [getComputedStyle(el, "::selection").color, getComputedStyle(document.body).color]);
+		expect(words, path).not.toBe(pill);
+	}
 });

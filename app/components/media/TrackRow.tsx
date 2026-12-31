@@ -155,7 +155,7 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 					: undefined
 			}
 			className={cn(
-				"group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
+				"group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 @max-3xs:grid-cols-[1.5rem_minmax(0,1fr)_auto] @max-3xs:gap-2 rounded-xl px-2 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2 sm:px-3",
 				compact ? "h-12" : "h-16",
 				tapToPlay && "cursor-pointer",
 				showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",

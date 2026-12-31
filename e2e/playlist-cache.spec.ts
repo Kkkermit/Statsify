@@ -115,6 +115,17 @@ test.describe("kept playlists", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("songs added in Spotify that then fail to load aren't called unavailable", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		log.editPlaylist("playlist1", (ids) => ids.push(1, 2, 3));
+		await page.route(apiPath("/playlists/playlist1/items"), (route) => webApiError(route, 500, "Server error"));
+		await page.reload();
+		await expect(page.getByRole("main").getByText("63 tracks", { exact: true })).toBeVisible();
+		await expect(page.getByRole("main").getByText(/may be out of date/)).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole("main").getByText(/unavailable/)).toHaveCount(0);
+	});
+
 	test("a playlist deleted in Spotify says so, and its copy goes", async ({ page }) => {
 		const log = await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
@@ -147,6 +158,31 @@ test.describe("kept playlists", () => {
 		await page.route(API, (route) => route.abort("internetdisconnected"));
 		await page.goto("/playlist/playlist2");
 		await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible({ timeout: 20_000 });
+	});
+
+	test("while Spotify's limit is used up, a kept playlist shows with the note, and is checked once it's over", async ({
+		page,
+	}) => {
+		await page.clock.install();
+		await mockSpotify(page);
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		await page.route(API, (route) =>
+			webApiError(route, 429, "Quota exceeded", { reason: "QUOTA_EXCEEDED" }),
+		);
+		await page.reload();
+		// Refused before it's asked, once a request has heard of the limit.
+		await expect.poll(() => page.evaluate(() => localStorage.getItem("ss.rate-limit"))).not.toBeNull();
+		await page.reload();
+		await expect(page.getByRole("heading", { level: 1, name: "Playlist 2" })).toBeVisible();
+		await expect(page.getByRole("row").first()).toBeVisible();
+		const note = page.getByRole("status").filter({ hasText: "Showing the copy saved on this device" });
+		await expect(note).toContainText("Spotify's limit for your app is used up");
+
+		await page.unroute(API);
+		await expect(async () => {
+			await page.clock.runFor(5_000);
+			await expect(note).toHaveCount(0, { timeout: 200 });
+		}).toPass();
 	});
 
 	test("Play and Shuffle wait for the whole list, not the songs that have arrived", async ({ page }) => {

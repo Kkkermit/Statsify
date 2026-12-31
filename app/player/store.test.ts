@@ -20,12 +20,15 @@ vi.mock("../spotify/endpoints", async (original) => ({
 	getQueue: vi.fn(async () => ({ upcoming: [], currentUri: null, full: false })),
 }));
 
+vi.mock("../spotify/again", () => ({ answeredAgain: vi.fn(), onAnsweredAgain: vi.fn() }));
+
 vi.mock("../lib/platform", async (original) => ({
 	...(await original<typeof Platform>()),
 	openExternal: vi.fn(async () => true),
 }));
 
 const api = await import("../spotify/endpoints");
+const { answeredAgain } = await import("../spotify/again");
 const { SpotifyError } = await import("../spotify/client");
 const { AuthError, useAuth } = await import("../spotify/auth");
 const { useToasts, useAnnouncer } = await import("../lib/notify");
@@ -78,6 +81,41 @@ describe("a song that is in the list twice", () => {
 		expect(played()?.offset).toEqual({ uri: "spotify:track:a" });
 		await usePlayer.getState().playContext("spotify:playlist:p", { offsetUri: "spotify:track:a", offsetPosition: 3 });
 		expect(played()?.offset).toEqual({ position: 3 });
+	});
+});
+
+describe("a change Spotify reports late", () => {
+	const before = { device: { ...PC, isActive: true }, isPlaying: true, shuffle: false, repeat: "off" } as const;
+	const presses: [string, () => Promise<unknown>, Partial<PlaybackState>][] = [
+		["volume", () => usePlayer.getState().setVolume(20), { device: { ...before.device, volumePercent: 20 } }],
+		["pause", () => usePlayer.getState().togglePlay(), { isPlaying: false }],
+		["shuffle", () => usePlayer.getState().toggleShuffle(), { shuffle: true }],
+		["repeat", () => usePlayer.getState().cycleRepeat(), { repeat: "context" }],
+	];
+
+	it.each(presses)("stays on show: %s", async (_name, press, after) => {
+		vi.useFakeTimers();
+		usePlayer.setState({ state: snapshot(30_000, before) });
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(31_000, before));
+		await press();
+		await vi.advanceTimersByTimeAsync(2_000);
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject(after);
+		// By now it's what Spotify does: changed back on another device, say.
+		await vi.advanceTimersByTimeAsync(1_500);
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject(before);
+	});
+
+	it("gives way to music a skip started, and to the device it moved to", async () => {
+		const on = { ...before, device: { ...PC, id: "tv", isActive: true, volumePercent: 80 } };
+		usePlayer.setState({ state: snapshot(30_000, before) });
+		await usePlayer.getState().setVolume(20);
+		await usePlayer.getState().togglePlay();
+		await usePlayer.getState().next();
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(0, on));
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject(on);
 	});
 });
 
@@ -211,6 +249,26 @@ describe("a change Spotify refused", () => {
 		expect(toasts()).toEqual([]);
 	});
 
+	it("says nothing when Spotify refused to play what plays already and another press keeps it from being asked", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		const [shuffled, skipped, look] = [later(), later(), later<PlaybackState>()];
+		vi.mocked(api.setShuffle).mockReturnValueOnce(shuffled.promise);
+		vi.mocked(api.play).mockRejectedValueOnce(refused());
+		vi.mocked(api.next).mockReturnValueOnce(skipped.promise);
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(look.promise);
+		const p = usePlayer.getState();
+		const presses = [p.toggleShuffle(), p.togglePlay(), p.togglePlay()];
+		shuffled.resolve();
+		await vi.waitFor(() => expect(api.getPlaybackState).toHaveBeenCalled());
+		expect(api.pause).not.toHaveBeenCalled();
+		presses.push(p.next());
+		look.resolve(snapshot(31_000, { shuffle: true }));
+		skipped.resolve();
+		await Promise.all(presses);
+		expect(usePlayer.getState().state?.isPlaying).toBe(true);
+		expect(toasts()).toEqual([]);
+	});
+
 	it("takes back a refused pause when Spotify can't be asked what it plays", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		vi.mocked(api.pause).mockRejectedValueOnce(refused());
@@ -234,6 +292,20 @@ describe("a change Spotify refused", () => {
 		vi.mocked(api.next).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
 		for (let i = 0; i < 3; i++) await usePlayer.getState().next();
 		expect(toasts()).toEqual(["Spotify had a problem"]);
+	});
+
+	it("says a press was lost on a connection that is back at once, not on one still down", async () => {
+		vi.mocked(api.next).mockRejectedValueOnce(offline()).mockRejectedValueOnce(offline());
+		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(offline());
+		await usePlayer.getState().next();
+		await vi.waitFor(() => expect(usePlayer.getState().error).not.toBeNull());
+		expect(usePlayer.getState().issue).toBe("offline");
+		expect(toasts()).toEqual([]);
+
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(1_000));
+		await usePlayer.getState().next();
+		await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't reach Spotify for a moment"]));
+		expect(usePlayer.getState().issue).toBeNull();
 	});
 
 	it("says a device has gone offline when playback can't move to it", async () => {
@@ -932,7 +1004,7 @@ describe("playing from the queue", () => {
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
 		await usePlayer.getState().refresh();
 		expect(playing()).toBe(upcoming[1].uri);
-		vi.setSystemTime(Date.now() + 5_000);
+		vi.spyOn(performance, "now").mockReturnValue(performance.now() + 5_000);
 		await usePlayer.getState().refresh();
 		expect(playing()).toBe(track.uri);
 	});
@@ -1156,6 +1228,54 @@ describe("polling", () => {
 		await first;
 		await usePlayer.getState().poll();
 		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		["can't be reached", offline()],
+		["fails", new SpotifyError("Service unavailable", 503, "server")],
+		["refuses to say", new SpotifyError("User not registered", 403, "forbidden")],
+	])("looks less and less often while Spotify %s", async (_, failure) => {
+		vi.useFakeTimers();
+		vi.mocked(api.getPlaybackState).mockRejectedValue(failure);
+		for (let s = 0; s < 65; s += 5) {
+			await usePlayer.getState().poll();
+			await vi.advanceTimersByTimeAsync(5_000);
+		}
+		expect(api.getPlaybackState).toHaveBeenCalledTimes(4);
+	});
+
+	it("has what else failed loaded again by the first look answered after one that failed", async () => {
+		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(offline()).mockResolvedValue(snapshot(1_000));
+		await usePlayer.getState().refresh();
+		expect(answeredAgain).not.toHaveBeenCalled();
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().refresh();
+		expect(answeredAgain).toHaveBeenCalledOnce();
+	});
+
+	it("goes on showing what plays when the computer's clock is set back after a press", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getDevices).mockResolvedValue([{ ...PC, isActive: true }]);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_000));
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().seek(60_000);
+		await vi.advanceTimersByTimeAsync(5_000);
+		vi.setSystemTime(Date.now() - 7_200_000);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(90_000, { isPlaying: false }));
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject({ progressMs: 90_000, isPlaying: false });
+	});
+
+	it("looks before Play or Pause once the computer has slept, though the page's own clock stood still", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getDevices).mockResolvedValue([{ ...PC, isActive: true }]);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_000));
+		await usePlayer.getState().refresh();
+		vi.setSystemTime(Date.now() + 8 * 3_600_000);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_000, { isPlaying: false }));
+		await usePlayer.getState().togglePlay();
+		expect(api.pause).not.toHaveBeenCalled();
+		expect(api.play).toHaveBeenCalled();
 	});
 
 	it("says nothing of a look that failed after a later one was answered", async () => {

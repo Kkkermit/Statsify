@@ -15,6 +15,8 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 	const [h, s, l] = rgbToHsl(rgb);
 	// A half-typed colour, not applied yet.
 	const [hexDraft, setHexDraft] = useState<string | null>(null);
+	// Put back when a finger on the hue slider scrolls the page instead.
+	const before = useRef(value);
 
 	const setHue = (hue: number) => {
 		// Greys have no hue to turn: start from a clear, mid-bright colour.
@@ -29,7 +31,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 		next[i] = Math.min(255, Math.max(0, n)) / 255;
 		onChange(rgbToHex(next));
 	};
-	const field = "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm tabular-nums text-fg focus:border-fg focus:outline-none aria-invalid:border-danger";
+	const field = "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm tabular-nums text-fg field-focus aria-invalid:border-danger";
 	const hexInvalid = hexDraft !== null && !/^#?[0-9a-f]{0,6}$/i.test(hexDraft.trim());
 
 	return (
@@ -46,7 +48,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 						</label>
 						<span className="text-muted tabular-nums">{Math.round(h)}°</span>
 					</div>
-					<input id={`${id}-hue`} type="range" min={0} max={359} step={1} value={Math.round(h)} onChange={(e) => setHue(Number(e.target.value))} className="hue-range w-full" aria-valuetext={`${Math.round(h)} degrees`} />
+					<input id={`${id}-hue`} type="range" min={0} max={359} step={1} value={Math.round(h)} onChange={(e) => setHue(Number(e.target.value))} onPointerDown={() => (before.current = value)} onPointerCancel={() => onChange(before.current)} className="hue-range w-full" aria-valuetext={`${Math.round(h)} degrees`} />
 				</div>
 				{/* Hex has its own row where four fields side by side would cut "255" short (a 320 px phone). */}
 				<div className="grid max-w-sm grid-cols-3 items-end gap-2 @3xs:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">

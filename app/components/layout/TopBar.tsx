@@ -47,7 +47,7 @@ export function TopBar() {
 
 				{!onSearchPage ? (
 					<form role="search" onSubmit={submit} className="ml-1 min-w-0 flex-1 sm:max-w-md">
-						<label className="group flex h-10 items-center gap-2 rounded-full border border-transparent bg-surface-2 px-4 transition-colors focus-within:border-fg hover:border-line">
+						<label className="group flex h-10 items-center gap-2 rounded-full border border-transparent bg-surface-2 px-4 field-focus transition-colors not-focus-within:hover:border-line">
 							<Search aria-hidden className="size-4 shrink-0 text-muted" />
 							<span className="sr-only">Search Spotify and your library</span>
 							<input
@@ -55,7 +55,7 @@ export function TopBar() {
 								value={q}
 								onChange={(e) => setQ(e.target.value)}
 								placeholder="Search songs, artists, playlists"
-								className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
+								className="min-w-0 flex-1 bg-transparent text-sm text-ellipsis text-fg placeholder:text-subtle focus:outline-none"
 								aria-keyshortcuts={keys(`/ ${MOD_KEY}+K`)}
 							/>
 						</label>

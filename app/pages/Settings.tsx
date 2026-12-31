@@ -219,7 +219,7 @@ export default function Settings() {
 					<SettingsGroup title="Keyboard">
 						<Switch
 							label="Single-key shortcuts"
-							description={`Space to play or pause, S, R, L, F, [, / and ?, and G then a letter to go to a page. Turn them off if you use speech input or they get in your way; Shift + arrows, ${IS_MAC ? "⌘K" : "Ctrl + K"} and Esc keep working.`}
+							description={`Space to play or pause, S, R, L, Q, F, [, / and ?, and G then a letter to go to a page. Turn them off if you use speech input or they get in your way; Shift + arrows, ${IS_MAC ? "⌘K" : "Ctrl + K"} and Esc keep working.`}
 							checked={s.singleKeyShortcuts}
 							onChange={(v) => s.set("singleKeyShortcuts", v)}
 						/>

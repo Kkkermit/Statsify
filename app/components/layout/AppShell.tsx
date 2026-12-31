@@ -131,7 +131,7 @@ function useRateLimitNotice() {
 	useEffect(
 		() =>
 			onRateLimit((wait) => {
-				if (wait === null || wait < 3) return;
+				if (wait < 3) return;
 				toast("Spotify asked Statsify to slow down", { description: `Everything carries on by itself in about ${Math.ceil(wait)} seconds.` });
 			}),
 		[],
@@ -250,7 +250,7 @@ function ShortcutsOnDemand() {
  * scrolls. Each of these renders without its children.
  */
 
-/** --queue-w: the room toasts and the preview leave the side panel. */
+/** For what floats over the page: --queue-w is the room it leaves the side panel, --player-h the player bar. */
 function Frame({ immersive, children }: { immersive: boolean; children: ReactNode }) {
 	const beside = useQueueBeside() && !immersive;
 	// For the page around the app (index.css): what a see-through window is painted with.
@@ -260,13 +260,20 @@ function Frame({ immersive, children }: { immersive: boolean; children: ReactNod
 		return () => void delete dataset.inApp;
 	}, []);
 	return (
-		<div className={cn("relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] md:[--player-h:5.5rem]", beside ? "[--queue-w:20rem]" : "[--queue-w:0rem]")}>{children}</div>
+		<div
+			className={cn(
+				"relative isolate flex h-dvh flex-col overflow-hidden [--player-h:calc(8.5rem_+_env(safe-area-inset-bottom))] md:[--player-h:calc(5.5rem_+_env(safe-area-inset-bottom))]",
+				beside ? "[--queue-w:20rem]" : "[--queue-w:0rem]",
+			)}
+		>
+			{children}
+		</div>
 	);
 }
 
 /**
  * Where pages scroll. It keeps a scrollbar's room, as the top bar does, so pages line up with it whether they
- * scroll or not. Scroll padding: focus rings at the top and bottom edges stay whole.
+ * scroll or not, but for one with its own background that scrolls inside (`data-fills-main`). Scroll padding: focus rings at the top and bottom edges stay whole.
  */
 function PagePane({ scrollRef, children }: { scrollRef: RefObject<HTMLElement | null>; children: ReactNode }) {
 	const preview = usePreview((s) => s.track !== null);
@@ -276,7 +283,7 @@ function PagePane({ scrollRef, children }: { scrollRef: RefObject<HTMLElement | 
 			id="main"
 			tabIndex={-1}
 			className={cn(
-				"relative min-h-0 flex-1 overflow-y-auto overscroll-contain will-change-scroll [scrollbar-gutter:stable] focus:outline-none",
+				"relative min-h-0 flex-1 overflow-y-auto overscroll-contain will-change-scroll [scrollbar-gutter:stable] has-data-fills-main:[scrollbar-gutter:auto] focus:outline-none",
 				// A 30-second preview floats over the page's end: room for the dock at its tallest (Spotify's player).
 				preview ? "scroll-pt-2 scroll-pb-[min(11rem,50%)] pb-30" : "scroll-py-2",
 			)}
@@ -331,9 +338,12 @@ export function AppShell() {
 						</div>
 						<QueueBeside />
 					</div>
-					<PlayerBar />
+					{/* The preview stands on the player, which its notices make taller. */}
+					<div className="relative">
+						<PlayerBar />
+						<PreviewOnDemand />
+					</div>
 					<MobileNav />
-					<PreviewOnDemand />
 				</div>
 				<Toasts />
 				<LiveAnnouncer />

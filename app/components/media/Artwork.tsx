@@ -1,7 +1,8 @@
 import { Music2, User } from "lucide-react";
-import { useState, type RefCallback } from "react";
+import { useEffect, useState, type RefCallback } from "react";
 import { cn } from "../../lib/cn";
 import { pickImage } from "../../lib/images";
+import { onAnsweredAgain } from "../../spotify/again";
 import type { SpotifyImage } from "../../spotify/types";
 
 /** A rounding class without a variant: "rounded-2xl", not only "md:rounded-2xl". */
@@ -31,6 +32,7 @@ export function Artwork({
 	const src = pickImage(images, size);
 	// Per URL: the same slot often shows another picture next.
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
+	useEffect(() => (failedSrc === null ? undefined : onAnsweredAgain(() => setFailedSrc(null))), [failedSrc]);
 	const [loaded, setLoaded] = useState(() => src !== undefined && shown.has(src));
 	// Instead of the default rounding, not beside it: cn() doesn't merge, and the later rule in the stylesheet
 	// would win.
@@ -77,7 +79,8 @@ export function Equalizer({ playing = true, className }: { playing?: boolean; cl
 export function ExplicitBadge() {
 	return (
 		<span data-tip="Explicit" className="inline-grid size-4 shrink-0 place-items-center rounded-[3px] bg-muted text-[9px] font-bold text-canvas">
-			E<span className="sr-only">xplicit</span>
+			<span aria-hidden>E</span>
+			<span className="sr-only">Explicit</span>
 		</span>
 	);
 }

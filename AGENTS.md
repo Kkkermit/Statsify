@@ -330,12 +330,19 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   evenly. A turn waited for is given up with its `signal`.
   - **A 429** holds every request of the session, since Spotify limits the app as a whole: for its
     `Retry-After` (seconds or a date), or 1 s, 2 s, 4 s... when it can't be read (CORS). Then one
-    request finds out whether it's over before the others follow, and for ten minutes far fewer go
+    request finds out whether it's over before the others follow (a press doesn't wait for a page's
+    to do so), and for ten minutes far fewer go
     (`careful` in `ROOM`: 60 of a long list's in 30 s instead of 160). From 3 s up a toast says so (`useRateLimitNotice` in `AppShell.tsx`).
   - **Past 30 s**, or when the quota is used up, requests fail at once (`retryAfter`; from a minute up
     the message says how long) and one goes out every five minutes at most. That is kept in
-    `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again.
-  - `onRateLimit(null)` says it's over: the queries and picture look-ups it refused load by themselves.
+    `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again (once
+    the five minutes are over, one request finds out before the others go).
+  - One kind of request can go on being refused while the rest are accepted: it gives up after six 429s.
+  - **What failed loads again by itself** (`spotify/again.ts`), at most once a minute, and when the
+    browser is back online: the queries on screen, unless Spotify meant its refusal (400, 403, 404), the
+    picture look-ups, and pictures that failed (`Artwork`). `answeredAgain()`
+    says when: a request accepted after a 429, or a look at the player answered after one that failed,
+    since the browser often doesn't notice that a router, a VPN or Spotify was down.
 - `spotify/endpoints.ts` has one function per endpoint and returns **domain types** via
   `spotify/normalize.ts`, which tolerates missing fields and both pre- and post-2026 response
   shapes. Components never read raw Spotify JSON.
@@ -537,8 +544,10 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   time on show ticks on the second's boundary (`useProgressTick`) and holds rather than step back
   for a poll less than a second behind (`shownProgress`, `HOLD_MS`; lyrics use `liveProgress`). After a local change, older polls are ignored, so is one answered while a command is still on
   its way (`commandOut`: it may predate it), and after a seek,
-  polls still reporting the old position are ignored for 3 s. Play/Pause, Next or Previous acting
-  on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
+  polls still reporting the old position are ignored for 3 s. Likewise what a press changed (play or
+  pause, shuffle, repeat, volume) stays on show for 3 s after Spotify took it. Play/Pause, Next or
+  Previous acting on a snapshot over 10 s old (the tray, a window left hidden, a computer that slept)
+  looks again first, waiting at most
   1.5 s; presses made meanwhile wait for that look too and follow in order (`ready`). Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
   first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
   goes back a song (the position on show is the old song's). Commands go out in the order they were
@@ -548,15 +557,16 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   songs chosen and so on still waiting, only the last goes out; Next and Previous go out together, and
   volume and repeat wait for nothing but themselves. A new command needs its kind there (`pressed`),
   and a retry on another device takes one turn with the move there. A failed look at the player is
-  kept (`error`), so Now Playing and the queue show it with Try again, and the Overview's card
-  and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
+  kept (`error`), so Now Playing, the Lyrics page, the full-screen player and the queue show it with Try again, and the
+  Overview's card and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
   keeps focus.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
   greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
   device shows one notice instead of an error per press. Previous starts the song again past 3 s
   in, or when there's no song before it (Spotify refuses a skip back from a playlist's first song,
   and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
-  seek is taken back. Moving playback to another device keeps it playing or paused, as Spotify's
+  seek is taken back. A press lost on a connection that is back at once says so in a toast: the
+  offline notice goes with the next answer. Moving playback to another device keeps it playing or paused, as Spotify's
   own device picker does.
 - **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
   `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,
@@ -714,7 +724,7 @@ artist and album once per list, the usual song links left out), and at most 25 l
 20 MB are kept, the least recently opened dropped first. One account at a time: another account's
 lists go as soon as `/me` names the new one, and all of them when a signed-in session ends or the
 user erases this device's data; the demo keeps nothing. Everything read back is checked, and a
-damaged list is dropped and downloaded again. A 404 drops the playlist; offline, the kept copy
+damaged list is dropped and downloaded again. A 404 drops the playlist; offline or during a limit, the kept copy
 shows with a note that it may be out of date (`KeptCopyNotice`). Adding a song, making a
 playlist and liking update the kept copies, and a download that overlaps such a change starts
 again, so a change is never undone by an older download.
@@ -1340,7 +1350,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   change what it already sets: give the override `!` (`!h-12`), use the primitive's own option
   (`Menu`'s `plain`), or make the alternatives exclusive (`open ? "text-fg" : "text-muted"`).
   Likewise `focus-visible:outline-*` after `focus:outline-none` draws nothing (that sets the
-  outline style to none): text fields show focus with `focus:border-fg`.
+  outline style to none): text fields show focus with `field-focus`.
 - Layouts must work from 320 px phones to 4K, with no horizontal page scroll (the page or `<main>`,
   which is the scroll container); the e2e tests check this. Use container-friendly layouts and the
   `xs`/`3xl` breakpoints when needed. A component whose layout depends on its own room rather than
@@ -1357,7 +1367,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
-  the page's edges at every width; keep them in step.
+  the page's edges at every width; keep them in step. The Lyrics page scrolls inside itself and paints
+  over that room too (`data-fills-main`).
 - **Scrolling stays off the main thread.** `<main>` has `will-change-scroll`, a layer of its own, and the
   opaque canvas behind it where nothing shows through (Windows draws sharp text only there). Don't put
   what makes each frame repaint or restyle on a scrolling page: `backdrop-blur` on repeated items,
@@ -1405,7 +1416,7 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 - **Focus is always visible.** The global ring is `--accent-text` (≥ 4.5:1 on every surface; the
   accent fill can be as pale as 1.6:1 on Light). Never `outline-none` without a replacement:
   cards ring themselves when their link has focus, menu items get an inset ring, text fields a
-  strong border.
+  strong border, and a ring where every border is strong (High contrast, Windows' contrast themes).
 - **Nothing focused, the keys that scroll still scroll the page** (`useScrollKeys` in `lib/hooks.ts`):
   the window never scrolls, `<main>` does. Pages outside the shell take focus at their `h1` when
   opened from another page (`useArrivalFocus`).

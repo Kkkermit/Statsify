@@ -66,7 +66,7 @@ export function Toasts() {
 			// double-click on Dismiss would press the top bar's button behind it.
 			className={cn(
 				"pointer-events-none fixed left-4 z-[80] flex flex-col items-center gap-2 has-[>[inert]]:pointer-events-auto sm:left-auto sm:items-end",
-				dialog ? "right-4 bottom-4" : "top-4 right-[calc(var(--queue-w)+1rem)]",
+				dialog ? "right-4 bottom-4" : "top-4 right-[calc(var(--queue-w)+1rem+env(safe-area-inset-right))]",
 			)}
 		>
 			<Presence items={toasts} keyOf={(t) => t.id}>

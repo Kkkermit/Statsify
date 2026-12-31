@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Artwork } from "./Artwork";
+import { Artwork, ExplicitBadge } from "./Artwork";
 
 const image = (url: string) => [{ url, width: null, height: null }];
 
@@ -14,6 +14,14 @@ describe("<Artwork />", () => {
 		const img = screen.getByRole("img", { name: "Cover" });
 		expect(img.tagName).toBe("IMG");
 		expect(img).toHaveAttribute("src", "https://img.test/next.jpg");
+	});
+
+	it("loads a picture that failed once back online", () => {
+		render(<Artwork images={image("https://img.test/lost.jpg")} size={44} alt="Cover" />);
+		fireEvent.error(screen.getByRole("img", { name: "Cover" }));
+		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("DIV");
+		fireEvent.online(window);
+		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("IMG");
 	});
 
 	it("fades a cover in the first time only: one seen before is there at once on the next page", () => {
@@ -32,4 +40,10 @@ describe("<Artwork />", () => {
 		render(<Artwork images={[]} size={44} alt="Cover" />);
 		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("DIV");
 	});
+});
+
+it("the E badge is read out as one word", () => {
+	render(<ExplicitBadge />);
+	expect(screen.getByText("Explicit")).toBeInTheDocument();
+	expect(screen.getByText("E")).toHaveAttribute("aria-hidden", "true");
 });

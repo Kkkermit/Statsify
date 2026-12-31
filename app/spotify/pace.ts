@@ -5,6 +5,7 @@
  * whether it's over before the others follow, far fewer than before.
  */
 import { readJSON, removeKey, writeJSON } from "../lib/storage";
+import { answeredAgain } from "./again";
 import { currentSession, useAuth } from "./auth";
 import { QUOTA_EXCEEDED, SpotifyError } from "./spotifyError";
 
@@ -84,8 +85,8 @@ interface Pace {
 	waiting: Record<Urgency, Waiting[]>;
 	/** When each request of the last 30 seconds went out, oldest first. */
 	sent: number[];
-	/** Those unanswered, oldest first, and when they went out. */
-	out: Map<Turn, number>;
+	/** Those unanswered, oldest first. */
+	out: Map<Turn, { at: number; urgency: Urgency; round: number }>;
 	/** When the last of each kind went out. */
 	last: Record<Urgency, number>;
 	resumeAt: number;
@@ -123,17 +124,18 @@ const newPace = (session: number, refusal: Refusal | null = null): Pace => ({
 
 let pace = newPace(-1);
 
-type Listener = (waitSeconds: number | null) => void;
+type Listener = (waitSeconds: number) => void;
 const listeners = new Set<Listener>();
 
-/** Hears how long people have to wait for what they opened, and null once Spotify accepts requests again. */
+/** Hears how long people have to wait for what they opened. */
 export function onRateLimit(listener: Listener): () => void {
 	listeners.add(listener);
 	return () => listeners.delete(listener);
 }
 
-/** Whether requests are waiting out a 429. */
-export const rateLimited = () => pace.session === currentSession() && pace.resumeAt > clock();
+/** Whether requests are waiting out a 429, or for the one that finds out whether it's over. */
+export const rateLimited = () =>
+	pace.session === currentSession() && (pace.resumeAt > clock() || (pace.trying && pace.waiting.now.length > 0));
 
 /**
  * Resolves when a request may go out: at once, unless there's no room for its kind. Rejects with
@@ -195,7 +197,7 @@ function goOut(p: Pace, urgency: Urgency): Turn {
 			Object.assign(p, { trying: false, refusals: 0 });
 			if (p.refusal) removeKey(REFUSAL_KEY);
 			p.refusal = null;
-			listeners.forEach((listener) => listener(null));
+			answeredAgain();
 		},
 		refused: (error) => {
 			if (round === p.round) {
@@ -226,7 +228,7 @@ function goOut(p: Pace, urgency: Urgency): Turn {
 			if (p.out.delete(turn)) letGo(p);
 		},
 	};
-	p.out.set(turn, now);
+	p.out.set(turn, { at: now, urgency, round });
 	return turn;
 }
 
@@ -251,9 +253,14 @@ function untilRoom(p: Pace, urgency: Urgency): number {
 	const now = clock();
 	while (p.sent.length && now - p.sent[0] >= WINDOW_MS) p.sent.shift();
 	if (p.resumeAt > now) return p.resumeAt - now;
-	const out = [...p.out.values()].filter((at) => now - at < SLOW_ANSWER_MS);
-	const untilFewerThan = (most: number) => (out.length < most ? 0 : out[out.length - most] + SLOW_ANSWER_MS - now);
-	if (p.trying) return untilFewerThan(1);
+	const out = [...p.out.values()].filter(({ at }) => now - at < SLOW_ANSWER_MS);
+	const untilFewerThan = (most: number, of = out) =>
+		of.length < most ? 0 : of[of.length - most].at + SLOW_ANSWER_MS - now;
+	if (p.trying) {
+		// Those from before the refusal say nothing about it, and a press doesn't wait for a page's answer.
+		const tries = out.filter((o) => o.round === p.round && (urgency !== "now" || o.urgency === "now"));
+		return untilFewerThan(1, tries);
+	}
 	if (urgency === "now") return 0;
 	const room = ROOM[urgency];
 	const most = p.carefulUntil > now ? room.careful : room.sent;
@@ -283,12 +290,12 @@ function storeRefusal({ error, until }: Refusal): void {
 	if (login !== null) writeJSON(REFUSAL_KEY, { login, until, retryAfter: error.retryAfter, reason: error.reason });
 }
 
-/** The refusal this sign-in was given in another tab or before a reload, if it still stands. */
+/** The refusal this sign-in was given in another tab or before a reload. Past its time, one request finds out whether it's over. */
 function storedRefusal(): Refusal | null {
 	const stored = readJSON<Record<string, unknown> | null>(REFUSAL_KEY, null);
 	if (!stored || typeof stored !== "object") return null;
 	const { login, until, retryAfter, reason } = stored;
-	if (typeof login !== "string" || login !== signInId() || typeof until !== "number" || !stands(until)) {
+	if (typeof login !== "string" || login !== signInId() || typeof until !== "number") {
 		removeKey(REFUSAL_KEY);
 		return null;
 	}
@@ -312,7 +319,7 @@ if (typeof window !== "undefined") {
 	window.addEventListener("storage", (event) => {
 		if (event.key !== REFUSAL_KEY || pace.session !== currentSession()) return;
 		const refusal = event.newValue === null ? null : storedRefusal();
-		if (refusal) refuseAll(pace, refusal);
+		if (refusal && stands(refusal.until)) refuseAll(pace, refusal);
 		// Over for that tab: the next request here finds out for this one.
 		else pace.refusal = null;
 	});

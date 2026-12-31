@@ -2,10 +2,10 @@ import { onlineManager, QueryClient, queryOptions, skipToken, useQuery, useQuery
 import { useMemo, useState } from "react";
 import type { AnswerId, ItemsOf } from "../library/cache";
 import { forgetList, keepOnlyAccount, readList, saveList } from "../library/keptLists";
+import { onAnsweredAgain } from "./again";
 import { assertSession, currentSession, rememberAccount, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import * as api from "./endpoints";
-import { onRateLimit } from "./pace";
 import type { Album, AlbumRef, Artist, Playlist, PlaylistItem, RecentPlay, SavedAlbum, SavedTrack, SearchResults, TimeRange, Track, User } from "./types";
 
 export const queryClient = new QueryClient({
@@ -31,11 +31,11 @@ export const queryClient = new QueryClient({
 // after it boots) would never hear it come back.
 if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManager.setOnline(false);
 
-// What Spotify refused loads by itself once it accepts requests again.
-onRateLimit((wait) => {
-	if (wait !== null) return;
-	const refused = (error: unknown) => error instanceof SpotifyError && error.code === "rate_limited";
-	void queryClient.refetchQueries({ type: "active", predicate: ({ state }) => refused(state.error) });
+// Being offline often ends without the browser noticing: a router, a VPN or Spotify itself was down.
+onAnsweredAgain(() => {
+	// Spotify means these: asking again changes nothing.
+	const settled = (error: unknown) => error instanceof SpotifyError && [400, 403, 404].includes(error.status);
+	void queryClient.refetchQueries({ type: "active", predicate: ({ state }) => Boolean(state.error) && !settled(state.error) }, { cancelRefetch: false });
 });
 
 type Scope = "demo" | "user" | "anon";
@@ -147,10 +147,11 @@ export function restartIfLoading(key: readonly unknown[]): void {
 /** Kept lists are downloaded again after this long even when unchanged: covers and names change too. */
 const REDOWNLOAD_AFTER = 7 * 86_400_000;
 
-/** Shows what this device kept until Spotify answers. Not after an error: a deleted playlist mustn't come back. */
+/** Shows what this device kept until Spotify answers, or while it can't be asked. A deleted playlist doesn't come back. */
 export function showKept<T>(client: QueryClient, key: readonly unknown[], data: T, savedAt: number) {
 	const state = client.getQueryState(key);
-	if (state?.data === undefined && state?.status !== "error") client.setQueryData(key, data, { updatedAt: savedAt });
+	const gone = state?.error instanceof SpotifyError && state.error.status === 404;
+	if (state?.data === undefined && !gone) client.setQueryData(key, data, { updatedAt: savedAt });
 }
 
 const HOUR = 3_600_000;
