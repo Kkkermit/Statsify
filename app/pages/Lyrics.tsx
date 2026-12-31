@@ -25,7 +25,7 @@ function NothingPlaying() {
 		<EmptyState
 			icon={<MicVocal />}
 			title={mystery?.title ?? "Nothing is playing"}
-			className="h-full"
+			className="min-h-full"
 			action={
 				tracks?.length && !mystery ? (
 					<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(tracks)}>
