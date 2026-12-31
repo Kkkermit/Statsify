@@ -24,6 +24,10 @@ export const BUCKET_LABEL: Record<Bucket, (t: number) => string> = {
 	year: (t) => String(new Date(t).getFullYear()),
 };
 
+/** In a sentence: "on 3 Mar 2026", "in the week of 3 Mar 2026", "in March 2026". */
+export const inBucket = (bucket: Bucket, t: number): string =>
+	bucket === "day" ? `on ${BUCKET_LABEL.day(t)}` : bucket === "week" ? `in the week of ${BUCKET_LABEL.day(t)}` : `in ${BUCKET_LABEL[bucket](t)}`;
+
 /** For axis labels. */
 export const BUCKET_TICK: Record<Bucket, (t: number) => string> = {
 	day: (t) => formatDate(t, { day: "numeric", month: "short" }),

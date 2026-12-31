@@ -48,7 +48,7 @@ test.describe("signed in", () => {
 		await expect(page.getByText("1 song", { exact: true }).first()).toBeVisible();
 		await page.getByRole("button", { name: "Playlist stats" }).click();
 		await expect(page.getByRole("region", { name: "Most featured artists" })).toContainText("1 song");
-		await expect(page.getByText("Stats cover the one track")).toBeVisible();
+		await expect(page.getByText("Stats cover the one song")).toBeVisible();
 	});
 
 	test("falls back to the legacy playlist tracks endpoint", async ({ page }) => {

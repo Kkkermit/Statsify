@@ -22,6 +22,11 @@ const list = (name: string) => (
 const save = () => screen.getByRole("button", { name: /^Save to Spotify/ });
 const lastToast = () => useToasts.getState().toasts.at(-1);
 
+it("doesn't read Play as part of the list's name", () => {
+	renderWithProviders(<InstantPlaylist title="Never played" playlistName="Never played" uris={["spotify:track:demo1"]} />);
+	expect(screen.getByRole("button", { name: "Play: never played" })).toBeEnabled();
+});
+
 it("saves a list once: pressed again it says so, and makes a second only when asked to", async () => {
 	const create = vi.spyOn(endpoints, "createPlaylist");
 	const user = userEvent.setup();

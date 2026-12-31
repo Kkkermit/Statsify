@@ -35,12 +35,15 @@ const KINDS = [
 
 const LONGER: Record<TimeRange, TimeRange | null> = { short_term: "medium_term", medium_term: "long_term", long_term: null };
 
+/** "last 4 weeks" */
+const labelOf = (range: TimeRange) => (TIME_RANGES.find((r) => r.value === range) ?? TIME_RANGES[0]).label.toLowerCase();
+
 /** What to do about an empty list. */
 const tryNext = (range: TimeRange) => (LONGER[range] ? "Try a longer range." : "Play some music and check back.");
 
 const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[] = [
 	// The label on show, in full: voice control goes by it (WCAG 2.5.3).
-	...TIME_RANGES.map((r) => ({ value: r.value, label: r.short, ariaLabel: `Last ${r.short}` })),
+	...TIME_RANGES.map((r) => ({ value: r.value, label: r.value === "long_term" ? "Year" : r.short, ariaLabel: r.label })),
 	{ value: "all_time", label: "All time", ariaLabel: "All time, from your listening history" },
 ];
 
@@ -54,13 +57,13 @@ export default function Top() {
 	const current = KINDS.find((k) => k.id === kind);
 	if (!current) return <Navigate to="/top/tracks" replace />;
 	const allTime = range === "all_time";
-	const rangeLabel = allTime ? "All time" : (TIME_RANGES.find((r) => r.value === range) ?? TIME_RANGES[0]).label;
+	const longer = allTime || kind !== "tracks" ? null : LONGER[range];
 
 	return (
 		<Page title={`Top ${current.label.toLowerCase()}`}>
 			<PageHeader
 				title={`Your top ${current.label.toLowerCase()}`}
-				description={allTime ? "Every listen since your first, from your listening history" : `Ranked by Spotify from your listening · ${rangeLabel.toLowerCase()}`}
+				description={allTime ? "Every listen since your first, from your listening history" : `Ranked by Spotify from your listening · ${labelOf(range)}${longer ? `. Arrows compare with the ${labelOf(longer)}.` : ""}`}
 				actions={
 					// One line on a phone: the choices scroll sideways rather than push the button under them.
 					<div className="flex max-w-full min-w-0 items-center gap-2">
@@ -148,12 +151,12 @@ function TopTracks({ range }: { range: TimeRange }) {
 				tracks={list}
 				onPlay={(t) => void playTracks(list, t)}
 				movement={movement ? (t) => movement.get(t.id) : undefined}
+				movementSince={longer ? labelOf(longer) : undefined}
 				popularity
 				density={songs.density}
 				showAlbum={songs.album}
 				showDuration={songs.duration}
 			/>
-			{longer ? <p className="mt-4 text-xs text-subtle">Arrows compare each track's rank with the {(TIME_RANGES.find((r) => r.value === longer) ?? TIME_RANGES[2]).label.toLowerCase()}.</p> : null}
 		</>
 	);
 }

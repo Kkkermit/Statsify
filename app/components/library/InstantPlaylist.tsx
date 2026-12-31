@@ -107,7 +107,7 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 				data-tip={none ? "None of these songs can be played (no Spotify link)" : `Play ${pluralize(tracks.length, "song")} now`}
 				onPlay={() => void playUris(tracks, title.toLowerCase())}
 			>
-				Play<span className="sr-only"> {title.toLowerCase()}</span>
+				Play<span className="sr-only">: {title.toLowerCase()}</span>
 			</PlayButton>
 			<SaveToSpotify title={title} playlistName={playlistName} description="Made with Statsify from your listening history." tracks={tracks} />
 		</div>

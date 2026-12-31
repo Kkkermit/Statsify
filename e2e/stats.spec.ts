@@ -161,7 +161,7 @@ test("chart axes keep each label on one line, apart from the next, on a phone", 
 	expect(days.overlaps).toEqual([]);
 
 	await openPage(page, "Overview");
-	const clock = page.getByRole("region", { name: "Listening clock" });
+	const clock = page.getByRole("region", { name: "Listening time by hour of day" });
 	const hours = await labelLayout(clock, "^\\d{1,2} (AM|PM)$");
 	expect(hours.count).toBeGreaterThan(1);
 	expect(hours.wrapped).toEqual([]);
@@ -473,7 +473,7 @@ test.describe("signed in", () => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { latency: 2500 });
 		await page.goto("/");
-		const clock = page.getByRole("region", { name: "Listening clock" });
+		const clock = page.getByRole("region", { name: "Listening time by hour of day" });
 		await expect(clock.getByRole("status", { name: "Loading" })).toBeVisible();
 		await expect(clock).not.toContainText("No listening data yet");
 		// The loading cards make one row, as tall as the cards that replace it.
@@ -488,7 +488,7 @@ test.describe("signed in", () => {
 	test("a failed recently played is an error with a retry, not an empty clock", async ({ page }) => {
 		await mockSpotify(page, { fail: { "/me/player/recently-played": 500 } });
 		await page.goto("/");
-		const clock = page.getByRole("region", { name: "Listening clock" });
+		const clock = page.getByRole("region", { name: "Listening time by hour of day" });
 		await expect(clock.getByRole("alert")).toBeVisible({ timeout: 20_000 });
 		await expect(clock.getByRole("button", { name: "Try again" })).toBeVisible();
 		await expect(clock).not.toContainText("No listening data yet");

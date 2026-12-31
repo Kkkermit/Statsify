@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Pause, Play, Sparkles } from "lucide-react";
 import { memo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
-import { formatDuration } from "../../lib/format";
+import { formatDuration, pluralize } from "../../lib/format";
 import { useHistory } from "../../history/store";
 import { usePlayer } from "../../player/store";
 import type { Track } from "../../spotify/types";
@@ -83,33 +83,34 @@ export function AlbumLink({ track }: { track: Track }) {
 	);
 }
 
-function Movement({ value }: { value: number | null | undefined }) {
+function Movement({ value, since }: { value: number | null | undefined; since?: string }) {
 	if (value === undefined) return null;
 	if (value === null)
 		return (
-			<span data-tip="New entry" className="inline-flex items-center gap-0.5 text-[10px] font-bold text-accent-text">
+			<span data-tip={`Not in your top tracks over the ${since}`} className="inline-flex items-center gap-0.5 text-[10px] font-bold text-accent-text">
 				<Sparkles aria-hidden className="size-3" />
 				<span>NEW</span>
 			</span>
 		);
-	if (value === 0) return <span className="text-[10px] font-bold text-subtle" data-tip="No change">–</span>;
+	if (value === 0) return <span className="text-[10px] font-bold text-subtle" data-tip={`The same place as over the ${since}`}>–</span>;
 	const up = value > 0;
 	return (
-		<span data-tip={`${up ? "Up" : "Down"} ${Math.abs(value)}`} className={cn("inline-flex items-center text-[10px] font-bold", up ? "text-accent-text" : "text-subtle")}>
+		<span data-tip={`${pluralize(Math.abs(value), "place")} ${up ? "higher" : "lower"} than over the ${since}`} className={cn("inline-flex items-center text-[10px] font-bold", up ? "text-accent-text" : "text-subtle")}>
 			{up ? <ArrowUp aria-hidden className="size-3" /> : <ArrowDown aria-hidden className="size-3" />}
 			{Math.abs(value)}
-			<span className="sr-only">{up ? " places up" : " places down"}</span>
+			<span className="sr-only">{` ${Math.abs(value) === 1 ? "place" : "places"} ${up ? "up" : "down"}`}</span>
 		</span>
 	);
 }
 
 export interface TrackRowProps {
 	track: Track;
-	position: number;
+	position?: number;
 	onPlay: (track: Track) => void;
 	showAlbum?: boolean;
 	extra?: ReactNode;
 	movement?: number | null;
+	movementSince?: string;
 	popularity?: boolean;
 	rowIndex?: number;
 	markPlaying?: boolean;
@@ -119,7 +120,7 @@ export interface TrackRowProps {
 	showDuration?: boolean;
 }
 
-export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, popularity, rowIndex, markPlaying = true, tapToPlay = false, density, showDuration = true }: TrackRowProps) {
+export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAlbum = true, extra, movement, movementSince, popularity, rowIndex, markPlaying = true, tapToPlay = false, density, showDuration = true }: TrackRowProps) {
 	const compact = density === "compact";
 	const current = usePlayer((s) => markPlaying && s.state?.item?.uri === track.uri && Boolean(track.uri));
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
@@ -171,34 +172,37 @@ export const TrackRow = memo(function TrackRow({ track, position, onPlay, showAl
 				extra !== undefined && !showAlbum && "@lg:grid-cols-[2.5rem_minmax(0,1fr)_8rem_auto]",
 			)}
 		>
-			<div role="cell" className="relative grid h-10 place-items-center">
-				{/* One colour or the other: cn() doesn't merge classes, and text-muted would win. */}
-				<span className={cn("flex flex-col items-center text-sm tabular-nums group-hover:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-0", current ? "text-accent-text" : "text-muted")}>
-					{isCurrentPlaying ? <Equalizer /> : position}
-					<Movement value={movement} />
-				</span>
-				<button
-					ref={playButton}
-					type="button"
-					aria-label={isCurrentPlaying ? `Pause ${track.name}` : `Play ${track.name}`}
-					data-tip={isCurrentPlaying ? "Pause" : "Play"}
-					onClick={(e) => {
-						if (e.detail > 1) return;
-						if (current) void togglePlay();
-						else onPlay(track);
-					}}
-					disabled={track.isLocal}
-					className={cn(
-						"absolute inset-0 grid place-items-center rounded-full text-fg opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100",
-						// Touch has no hover: there it takes in the cover beside it, whose corner always shows its mark.
-						"disabled:pointer-events-none [@media(hover:none)]:z-10 [@media(hover:none)]:place-items-end [@media(hover:none)]:rounded-md [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100 [@media(hover:none)]:disabled:hidden",
-						compact ? "[@media(hover:none)]:inset-y-0.5 [@media(hover:none)]:-right-12 [@media(hover:none)]:@max-3xs:-right-11" : "[@media(hover:none)]:-inset-y-0.5 [@media(hover:none)]:-right-14 [@media(hover:none)]:@max-3xs:-right-13",
-					)}
-				>
-					<span aria-hidden className="grid place-items-center [@media(hover:none)]:size-5 [@media(hover:none)]:rounded-full [@media(hover:none)]:bg-black/70 [@media(hover:none)]:text-white">
-						<Icon className="size-5 fill-current [@media(hover:none)]:size-2.5" />
+			<div role="cell" className="relative flex h-10 flex-col items-center">
+				<div className="relative grid min-h-6 w-full flex-1 place-items-center [@media(hover:none)]:static">
+					{/* One colour or the other: cn() doesn't merge classes, and text-muted would win. */}
+					<span className={cn("flex flex-col items-center text-sm tabular-nums group-hover:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-0", current ? "text-accent-text" : "text-muted")}>
+						{isCurrentPlaying ? <Equalizer /> : (position ?? <Play aria-hidden className="size-4 [@media(hover:none)]:hidden" />)}
 					</span>
-				</button>
+					<button
+						ref={playButton}
+						type="button"
+						aria-label={isCurrentPlaying ? `Pause ${track.name}` : `Play ${track.name}`}
+						data-tip={isCurrentPlaying ? "Pause" : "Play"}
+						onClick={(e) => {
+							if (e.detail > 1) return;
+							if (current) void togglePlay();
+							else onPlay(track);
+						}}
+						disabled={track.isLocal}
+						className={cn(
+							"absolute inset-0 grid place-items-center rounded-full text-fg opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100",
+							// Touch has no hover: there it takes in the cover beside it, whose corner always shows its mark.
+							"disabled:pointer-events-none [@media(hover:none)]:z-10 [@media(hover:none)]:place-items-end [@media(hover:none)]:rounded-md [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100 [@media(hover:none)]:disabled:hidden",
+							compact ? "[@media(hover:none)]:inset-y-0.5 [@media(hover:none)]:-right-12 [@media(hover:none)]:@max-3xs:-right-11" : "[@media(hover:none)]:-inset-y-0.5 [@media(hover:none)]:-right-14 [@media(hover:none)]:@max-3xs:-right-13",
+						)}
+					>
+						<span aria-hidden className="grid place-items-center [@media(hover:none)]:size-5 [@media(hover:none)]:rounded-full [@media(hover:none)]:bg-black/70 [@media(hover:none)]:text-white">
+							<Icon className="size-5 fill-current [@media(hover:none)]:size-2.5" />
+						</span>
+					</button>
+				</div>
+				{/* Below the Play button, not under it, so its tooltip can show. */}
+				<Movement value={movement} since={movementSince} />
 			</div>
 
 			<div role="cell" className="flex min-w-0 items-center gap-3">

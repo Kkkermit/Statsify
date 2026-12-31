@@ -160,7 +160,7 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 
 	// The unit the page has (12 min, not "0.2 h"), over even steps.
 	await expect(page.getByRole("img", { name: /^Listening time over time/ })).toHaveAccessibleName(
-		/17 points\. Peak 12 min on January 2025\. Latest 12 min\./,
+		/17 points\. Peak 12 min in January 2025\. Latest 12 min\./,
 	);
 	const overTime = page.getByRole("region", { name: "Listening over time" });
 	for (const step of ["0.25 h", "0.5 h", "0.75 h", "1 h"])
@@ -194,8 +194,8 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 
 	await openPage(page, "Overview");
 	const stats = page.getByRole("region", { name: "Key stats" });
-	await expect(stats).toHaveText(/Listening time · 30 days\s*12 min\s*▲ 1083% vs previous 30 days/);
-	await expect(stats).toHaveText(/Streams · 30 days\s*5\s*▲ 400% vs previous 30 days/);
+	await expect(stats).toHaveText(/Listening time · 30 days\s*12 min\s*▲ up 1083% vs previous 30 days/);
+	await expect(stats).toHaveText(/Streams · 30 days\s*5\s*▲ up 400% vs previous 30 days/);
 	// Spotify's own ranking, further down, can name another artist: each says whose it is.
 	await expect(stats).toHaveText(/Top artist · 30 days\s*A\s*7 min in your history/);
 	await expect(stats).toHaveText(/Current streak\s*1 day\s*Longest: 2 days/);
@@ -230,8 +230,8 @@ test("the last 30 days are the same whole days on the Overview, Insights and Str
 		play("2025-01-10T09:00:00Z", 240_000, "Today", "F", "V"),
 	]);
 	const stats = page.getByRole("region", { name: "Key stats" });
-	await expect(stats).toHaveText(/Listening time · 30 days\s*6 min\s*▲ 500% vs previous 30 days/);
-	await expect(stats).toHaveText(/Streams · 30 days\s*2\s*▲ 100% vs previous 30 days/);
+	await expect(stats).toHaveText(/Listening time · 30 days\s*6 min\s*▲ up 500% vs previous 30 days/);
+	await expect(stats).toHaveText(/Streams · 30 days\s*2\s*▲ up 100% vs previous 30 days/);
 
 	await page.goto("/insights?period=30d");
 	await settled(page);

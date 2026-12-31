@@ -52,6 +52,7 @@ function ShiftCard({
 						tracks={shown}
 						showAlbum={false}
 						showDuration={false}
+						ranked={false}
 						onPlay={(t) => void playTracks(shown, t)}
 						extra={meta}
 					/>
