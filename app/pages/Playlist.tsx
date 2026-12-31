@@ -113,8 +113,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const { rememberLabels } = shelf;
 	useEffect(() => {
 		if (current) rememberLabels([current]);
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- rememberLabels is rebuilt each render; the account is what matters
-	}, [current, shelf.account]);
+	}, [current, rememberLabels]);
 
 	// A copy kept on this device still shows offline, but not once Spotify says the playlist is gone.
 	const gone = playlist.error instanceof SpotifyError && playlist.error.status === 404;

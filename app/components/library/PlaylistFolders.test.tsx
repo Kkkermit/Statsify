@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useToasts } from "../../lib/notify";
 import { MAX_FOLDERS, NO_ACCOUNT, useShelfStore } from "../../library/shelf";
+import { usePinToggle } from "../../library/usePinToggle";
 import { enterDemo, signOut, useAuth } from "../../spotify/auth";
 import { renderWithProviders } from "../testUtils";
-import { AddToFolderDialog, FolderNameDialog, PlaylistCardMenu } from "./PlaylistFolders";
+import { AddToFolderDialog, FolderNameDialog } from "./PlaylistFolders";
 
 beforeEach(() => enterDemo());
 afterEach(() => {
@@ -19,6 +20,11 @@ afterEach(() => {
 
 const playlist = { id: "p1", name: "Road trip", images: [] };
 const lastToast = () => useToasts.getState().toasts.at(-1);
+
+function PinButton() {
+	const togglePin = usePinToggle();
+	return <button onClick={() => togglePin({ kind: "playlist", playlist })}>Pin</button>;
+}
 
 it("says that there's no room for another folder, and keeps the name typed", async () => {
 	for (let i = 0; i < MAX_FOLDERS; i++) useShelfStore.getState().createFolder("demo", `Folder ${i}`);
@@ -56,8 +62,7 @@ it("says so when Spotify hasn't said whose folders and pins these are", async ()
 	expect(lastToast()).toMatchObject({ title: "Couldn't create the folder", description: NO_ACCOUNT });
 	unmount();
 
-	renderWithProviders(<PlaylistCardMenu playlist={playlist} onAddToFolder={() => {}} />);
-	await user.click(screen.getByRole("button", { name: "More for Road trip" }));
-	await user.click(screen.getByRole("menuitem", { name: "Pin to sidebar" }));
+	renderWithProviders(<PinButton />);
+	await user.click(screen.getByRole("button", { name: "Pin" }));
 	expect(lastToast()).toMatchObject({ title: "Couldn't pin Road trip", description: NO_ACCOUNT });
 });

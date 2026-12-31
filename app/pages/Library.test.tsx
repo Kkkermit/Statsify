@@ -1,11 +1,22 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, useNavigate } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Artwork } from "../components/media/Artwork";
 import { renderWithProviders } from "../components/testUtils";
 import { useShelfStore } from "../library/shelf";
 import { enterDemo, signOut } from "../spotify/auth";
 import Library from "./Library";
+
+const covers = vi.hoisted(() => ({ drawn: 0 }));
+vi.mock(import("../components/media/Artwork"), async (original) => {
+	const module = await original();
+	const Counted: typeof Artwork = (props) => {
+		covers.drawn++;
+		return module.Artwork(props);
+	};
+	return { ...module, Artwork: Counted };
+});
 
 function Back() {
 	const navigate = useNavigate();
@@ -39,6 +50,26 @@ describe("Library", () => {
 		expect(screen.getByRole("radio", { name: "A–Z" })).toHaveAttribute("aria-checked", "true");
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		expect(await search()).toHaveValue("focus");
+	});
+
+	it("redraws no card for a key in its search, and only the one pinned from its menu", async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<Library />, { route: "/library" });
+		const search = await screen.findByRole("searchbox", { name: "Filter playlists" });
+		// By now the list has been drawn for what loads beside it: the account and the sizes chosen.
+		const menus = await screen.findAllByRole("button", { name: /^More for / });
+		await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+		covers.drawn = 0;
+		// Spaces, so that it finds the same however long the keys take.
+		await user.type(search, "   {Backspace}");
+		await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+		expect(covers.drawn).toBe(0);
+
+		await user.click(menus[0]);
+		await user.click(screen.getByRole("menuitem", { name: "Pin to sidebar" }));
+		expect(covers.drawn).toBe(1);
+		await user.click(menus[0]);
+		expect(screen.getByRole("menuitem", { name: "Unpin from sidebar" })).toBeInTheDocument();
 	});
 
 	it("puts focus on a folder's heading as it opens, and back on the page's on leaving it, but not off a tab", async () => {

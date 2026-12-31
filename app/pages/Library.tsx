@@ -1,5 +1,5 @@
 import { ChevronLeft, Disc3, Folder as FolderIcon, FolderPlus, Heart, ListMusic, Mic2, Pencil, Pin, PinOff, Play, Search, Shuffle, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { AddToFolderDialog, FolderNameDialog, PlaylistCardMenu } from "../components/library/PlaylistFolders";
@@ -105,7 +105,7 @@ const inFolder = (folder: Folder, library: Playlist[], labels: Record<string, Pl
 	});
 };
 
-function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: Playlist[]; onNew: () => void }) {
+const FolderTiles = memo(function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: Playlist[]; onNew: () => void }) {
 	const shelf = useShelf();
 	return (
 		<section aria-label="Folders" className="mb-6">
@@ -135,7 +135,7 @@ function FolderTiles({ folders, library, onNew }: { folders: Folder[]; library: 
 			</ul>
 		</section>
 	);
-}
+});
 
 function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; count: number; onRename: () => void; onDelete: () => void }) {
 	const shelf = useShelf();
@@ -170,28 +170,82 @@ function FolderHeader({ folder, count, onRename, onDelete }: { folder: Folder; c
 	);
 }
 
+/** Drawn again only when something about it changes: a key in the filter mustn't redraw a thousand of these. */
+const PlaylistCard = memo(function PlaylistCard({
+	playlist,
+	priority,
+	inRow,
+	pinned,
+	folder,
+	onPin,
+	onAddToFolder,
+	onRemove,
+}: {
+	playlist: Playlist;
+	priority: boolean;
+	inRow: boolean;
+	pinned: boolean;
+	/** The name of the folder it's shown in. */
+	folder?: string;
+	onPin: (playlist: Playlist) => void;
+	onAddToFolder: (playlist: Playlist) => void;
+	onRemove: (playlist: Playlist) => void;
+}) {
+	const playContext = usePlayer((s) => s.playContext);
+	return (
+		<CardItem
+			to={`/playlist/${playlist.id}`}
+			images={playlist.images}
+			title={playlist.name}
+			priority={priority}
+			subtitle={`${playlist.trackCount != null ? `${pluralize(playlist.trackCount, "song")} · ` : ""}${playlist.owner.name}`}
+			onPlay={() => void playContext(playlist.uri)}
+			menu={
+				<PlaylistCardMenu
+					playlist={playlist}
+					pinned={pinned}
+					folder={folder}
+					onPin={() => onPin(playlist)}
+					onAddToFolder={() => onAddToFolder(playlist)}
+					onRemove={() => onRemove(playlist)}
+					inRow={inRow}
+				/>
+			}
+		/>
+	);
+});
+
 function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort: Sort) => void; owner: Owner; onOwner: (owner: Owner) => void }) {
 	const { data, isPending, isError, error, refetch } = useMyPlaylists();
 	const { data: me } = useMe();
-	const playContext = usePlayer((s) => s.playContext);
 	const [params] = useSearchParams();
 	const shelf = useShelf();
+	const togglePin = usePinToggle();
 	const folder = shelf.folders.find((f) => f.id === params.get("folder"));
+	const folderId = folder?.id;
 	const [q, setQ] = useBackState("q", "");
 	const [addTo, setAddTo] = useState<Playlist | null>(null);
 	/** Apart from `addTo`: the dialog has to close, not vanish, to give focus back to the menu it came from. */
 	const [adding, setAdding] = useState(false);
 	const [naming, setNaming] = useState<"new" | "rename" | null>(null);
 	const [deleting, setDeleting] = useState(false);
-	const query = useDebounced(q, 150).trim();
-	const { rememberLabels } = shelf;
+	const wanted = useDebounced(q, 150).trim();
+	const query = useDeferredValue(wanted);
+	const { rememberLabels, setInFolder } = shelf;
 	const cards = useCardOptions("library");
+	const pinned = useMemo(() => new Set(shelf.pins.filter((p) => p.kind === "playlist").map((p) => p.id)), [shelf.pins]);
+	const onPin = useCallback((playlist: Playlist) => togglePin({ kind: "playlist", playlist }), [togglePin]);
+	const onRemove = useCallback((playlist: Playlist) => folderId && setInFolder(folderId, playlist, false), [folderId, setInFolder]);
+	const onAddToFolder = useCallback((playlist: Playlist) => {
+		setAddTo(playlist);
+		setAdding(true);
+	}, []);
+	const onNewFolder = useCallback(() => setNaming("new"), []);
 
 	// The sidebar shows pinned and foldered playlists by the names and pictures kept here.
 	useEffect(() => {
 		if (data) rememberLabels(data);
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- rememberLabels is rebuilt each render; the account is what matters
-	}, [data, shelf.account]);
+	}, [data, rememberLabels]);
 
 	const all = useMemo(() => (folder ? inFolder(folder, data ?? [], shelf.labels) : (data ?? [])), [data, folder, shelf.labels]);
 	const list = useMemo(() => {
@@ -214,7 +268,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 			{folder ? (
 				<FolderHeader folder={folder} count={all.length} onRename={() => setNaming("rename")} onDelete={() => setDeleting(true)} />
 			) : (
-				<FolderTiles folders={shelf.folders} library={data} onNew={() => setNaming("new")} />
+				<FolderTiles folders={shelf.folders} library={data} onNew={onNewFolder} />
 			)}
 			<div className="mb-6 flex flex-col gap-3 lg:@md:flex-row lg:@md:items-center lg:@md:justify-between">
 				<FilterInput value={q} onChange={setQ} label="Filter playlists" placeholder={`Search ${pluralize(all.length, "playlist")}${folder ? ` in ${folder.name}` : ""}`} />
@@ -227,30 +281,23 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 				{pluralize(list.length, "playlist")} shown
 			</p>
 			{list.length ? (
-				<CardView options={cards}>
-					{list.map((p, i) => (
-						<CardItem
-							key={p.id}
-							to={`/playlist/${p.id}`}
-							images={p.images}
-							title={p.name}
-							priority={i < 8}
-							subtitle={`${p.trackCount != null ? `${pluralize(p.trackCount, "song")} · ` : ""}${p.owner.name}`}
-							onPlay={() => void playContext(p.uri)}
-							menu={
-								<PlaylistCardMenu
-									playlist={p}
-									folder={folder}
-									onAddToFolder={() => {
-										setAddTo(p);
-										setAdding(true);
-									}}
-									inRow={cards.view === "list"}
-								/>
-							}
-						/>
-					))}
-				</CardView>
+				<div aria-busy={query !== wanted}>
+					<CardView options={cards}>
+						{list.map((p, i) => (
+							<PlaylistCard
+								key={p.id}
+								playlist={p}
+								priority={i < 8}
+								inRow={cards.view === "list"}
+								pinned={pinned.has(p.id)}
+								folder={folder?.name}
+								onPin={onPin}
+								onAddToFolder={onAddToFolder}
+								onRemove={onRemove}
+							/>
+						))}
+					</CardView>
+				</div>
 			) : folder && !all.length ? (
 				<EmptyState icon={<FolderIcon />} title="This folder is empty">
 					Open a playlist's ⋯ menu and choose Add to folder.

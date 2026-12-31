@@ -2,6 +2,7 @@
  * The user's own playlist folders and sidebar pins, kept on this device for each account: Spotify's Web
  * API doesn't give the folders made in the Spotify app.
  */
+import { useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { anyVersion, appStorage, followOtherTabs } from "../lib/storage";
@@ -183,17 +184,11 @@ function useShelfAccount(): string | null {
 	return status === "signed-in" && account ? `user:${account}` : null;
 }
 
-/** The current account's shelf, and actions on it that do nothing until there is an account. */
-export function useShelf() {
-	const account = useShelfAccount();
-	const shelf = useShelfStore((s) => (account ? s.byAccount[account] : undefined)) ?? EMPTY;
+/** Changes to `account`'s shelf, which do nothing until there is an account. */
+function actionsFor(account: string | null) {
 	const store = useShelfStore.getState();
 	const forAccount = <R>(action: (account: string) => R, fallback: R): R => (account ? action(account) : fallback);
 	return {
-		account,
-		...shelf,
-		isPinned: (pin: PinRef) => shelf.pins.some((p) => samePin(p, pin)),
-		foldersWith: (playlistId: string) => shelf.folders.filter((f) => f.playlists.includes(playlistId)),
 		togglePin: (pin: PinRef, playlist?: Pick<Playlist, "name" | "images">) =>
 			forAccount<PinResult>((a) => store.togglePin(a, pin, playlist ? labelOf(playlist) : undefined), "full"),
 		movePinTo: (pin: PinRef, index: number) => forAccount((a) => store.movePinTo(a, pin, index), undefined),
@@ -213,5 +208,19 @@ export function useShelf() {
 		setInFolder: (folderId: string, playlist: PlaylistLike, inFolder: boolean) =>
 			forAccount((a) => store.setInFolder(a, folderId, playlist.id, inFolder, labelOf(playlist)), undefined),
 		rememberLabels: (playlists: PlaylistLike[]) => forAccount((a) => store.rememberLabels(a, playlists), undefined),
+	};
+}
+
+/** The current account's shelf, and changes to it: the same functions for as long as the account stays. */
+export function useShelf() {
+	const account = useShelfAccount();
+	const shelf = useShelfStore((s) => (account ? s.byAccount[account] : undefined)) ?? EMPTY;
+	const actions = useMemo(() => actionsFor(account), [account]);
+	return {
+		account,
+		...shelf,
+		isPinned: (pin: PinRef) => shelf.pins.some((p) => samePin(p, pin)),
+		foldersWith: (playlistId: string) => shelf.folders.filter((f) => f.playlists.includes(playlistId)),
+		...actions,
 	};
 }

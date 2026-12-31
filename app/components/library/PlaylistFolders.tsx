@@ -1,7 +1,6 @@
 import { Check, Folder as FolderIcon, FolderPlus, Pin, PinOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { MAX_FOLDERS, NO_ACCOUNT, useShelf, type Folder } from "../../library/shelf";
-import { usePinToggle } from "../../library/usePinToggle";
 import { announce, toast } from "../../lib/notify";
 import type { Playlist } from "../../spotify/types";
 import { Button } from "../ui/Button";
@@ -144,25 +143,30 @@ export function AddToFolderDialog({ playlist, open, onClose }: { playlist: Playl
 	);
 }
 
+/** The page tells it what the shelf holds: a library has a thousand of these. */
 export function PlaylistCardMenu({
 	playlist,
+	pinned,
 	folder,
+	onPin,
 	onAddToFolder,
+	onRemove,
 	inRow,
 }: {
 	playlist: PlaylistLike;
-	folder?: Folder;
+	pinned: boolean;
+	/** The name of the folder it's shown in. */
+	folder?: string;
+	onPin: () => void;
 	onAddToFolder: () => void;
+	onRemove: () => void;
 	/** In a list's row rather than over the artwork. */
 	inRow?: boolean;
 }) {
-	const shelf = useShelf();
-	const togglePin = usePinToggle();
-	const pinned = shelf.isPinned({ kind: "playlist", id: playlist.id });
 	const items: MenuItem[] = [
-		{ label: pinned ? "Unpin from sidebar" : "Pin to sidebar", icon: pinned ? <PinOff /> : <Pin />, onSelect: () => togglePin({ kind: "playlist", playlist }) },
+		{ label: pinned ? "Unpin from sidebar" : "Pin to sidebar", icon: pinned ? <PinOff /> : <Pin />, onSelect: onPin },
 		{ label: "Add to folder…", icon: <FolderPlus />, onSelect: onAddToFolder },
-		...(folder ? [{ label: `Remove from ${folder.name}`, icon: <FolderIcon />, onSelect: () => shelf.setInFolder(folder.id, playlist, false) }] : []),
+		...(folder ? [{ label: `Remove from ${folder}`, icon: <FolderIcon />, onSelect: onRemove }] : []),
 	];
 	// Over the artwork it's dark in every theme: the menu's own hover would hide the white icon on Light.
 	return (

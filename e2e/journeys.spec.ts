@@ -379,6 +379,27 @@ test("Back gives focus back to what the page was left by: a card, a row far down
 	await expect(heading).toBeFocused();
 });
 
+test("a library of hundreds is all there, and Back returns to a playlist far down it", async ({ page }) => {
+	await mockSpotify(page, { playlistSizes: Array.from({ length: 400 }, (_, i) => i % 7) });
+	await visit(page, "/library");
+	const main = page.getByRole("main");
+	await expect(main.locator("[data-card-link]")).toHaveCount(400);
+	const search = main.getByRole("searchbox", { name: "Filter playlists" });
+	await search.fill("Playlist 39");
+	await expect(main.locator("[data-card-link]")).toHaveCount(11);
+	await search.fill("");
+	await expect(main.locator("[data-card-link]")).toHaveCount(400);
+
+	const card = main.getByRole("link", { name: "Playlist 390", exact: true });
+	await card.focus();
+	await expect(card).toBeInViewport();
+	await page.keyboard.press("Enter");
+	await expect(main.getByRole("heading", { level: 1 })).toHaveText("Playlist 390");
+	await page.goBack();
+	await expect(card).toBeFocused();
+	await expect(card).toBeInViewport();
+});
+
 test("Top charts keeps its time range on the way back from an artist", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/top/artists");
