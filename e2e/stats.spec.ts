@@ -257,6 +257,17 @@ test("the listening heatmap keeps each day's total on one line", async ({ page }
 	expect(await labelLayout(heatmap, "^46 h 11 min$")).toEqual({ count: 1, wrapped: [], overlaps: [] });
 });
 
+test("the listening heatmap shows each day's total without scrolling on a tablet, either way up", async ({ page }) => {
+	await seedDemo(page);
+	for (const [width, height] of [[820, 1180], [1024, 768]]) {
+		await page.setViewportSize({ width, height });
+		await page.goto("/insights");
+		const grid = page.getByRole("region", { name: /^Listening by day of the week and hour/ });
+		await expect(grid.getByText("Total", { exact: true })).toBeVisible();
+		await expect.poll(() => grid.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} px`).toBe(0);
+	}
+});
+
 /** Insights on 24 December 2025, with a little listening then and the most on 10 January. */
 async function openCalendar(page: Page) {
 	await page.clock.setFixedTime(Date.UTC(2025, 11, 24, 12));
