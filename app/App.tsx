@@ -3,7 +3,7 @@ import { lazy, useEffect, useEffectEvent, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
 import { useMacWindowClose } from "./components/layout/useMacWindowClose";
-import { ContextMenu } from "./components/devlog/ContextMenu";
+import { ContextMenuLayer } from "./components/devlog/ContextMenuLayer";
 import { DevlogLayer } from "./components/devlog/DevlogLayer";
 import { useDevlogWatchers } from "./components/devlog/useDevlogWatchers";
 import { TooltipLayer } from "./components/ui/Tooltips";
@@ -177,7 +177,7 @@ export default function App() {
 		<QueryClientProvider client={queryClient}>
 			{router}
 			<TooltipLayer />
-			<ContextMenu />
+			<ContextMenuLayer />
 			<DevlogLayer />
 		</QueryClientProvider>
 	);

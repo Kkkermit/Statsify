@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Bug, ClipboardCopy, Keyboard, RotateCw, SquareTerminal } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { copyText } from "../../lib/clipboard";
 import { devlog, openDevlog } from "../../lib/devlog";
@@ -17,67 +17,49 @@ interface Item {
 	separatorBefore?: boolean;
 }
 
-/** Text fields keep the browser's menu, for cut, paste and spelling. */
-function wantsNativeMenu(target: EventTarget | null): boolean {
-	return target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
+/** Where the menu was asked for, and what was selected then. */
+export interface MenuRequest {
+	x: number;
+	y: number;
+	selection: string;
 }
 
-function refocus(el: HTMLElement | null): void {
-	if (el?.isConnected) el.focus({ preventScroll: true });
+function itemsFor(selection: string): Item[] {
+	const copies = Boolean(selection.trim());
+	return [
+		...(copies ? [{ label: "Copy", icon: <ClipboardCopy />, keys: IS_MAC ? "⌘C" : "Ctrl C", run: () => void copyText(selection, "Copied") }] : []),
+		// The Mac's WebView has no keys for back, forward and reload.
+		{ label: "Back", icon: <ArrowLeft />, keys: IS_MAC ? undefined : "Alt ←", run: () => history.back(), separatorBefore: copies },
+		{ label: "Forward", icon: <ArrowRight />, keys: IS_MAC ? undefined : "Alt →", run: () => history.forward() },
+		{ label: "Reload", icon: <RotateCw />, keys: IS_MAC ? undefined : "Ctrl R", run: () => location.reload() },
+		{ label: "Developer log", icon: <Bug />, keys: IS_MAC ? "⇧⌘L" : "Ctrl Shift L", run: () => openDevlog(), separatorBefore: true },
+		{ label: "Developer tools", icon: <SquareTerminal />, keys: IS_DESKTOP ? "F12" : undefined, run: openDevTools },
+		// The shortcuts belong to the app shell: the landing and set-up pages have none.
+		...(document.querySelector("[data-shell]")
+			? [{ label: "Keyboard shortcuts", icon: <Keyboard />, keys: useSettings.getState().singleKeyShortcuts ? "?" : undefined, run: openShortcuts }]
+			: []),
+	];
 }
 
-/** The app's right-click menu. Shift + right-click, and text fields, show the browser's own instead. */
-export function ContextMenu() {
-	const [menu, setMenu] = useState<{ x: number; y: number; items: Item[] } | null>(null);
+/**
+ * The app's right-click menu, drawn where `menu` says. `onClose` hears whether focus should go back to
+ * where it was: not when the user clicked, scrolled or went elsewhere.
+ */
+export function ContextMenu({ menu, onClose }: { menu: MenuRequest; onClose: (giveBackFocus: boolean) => void }) {
 	// Drawn inside an open modal dialog: the rest of the page is inert.
 	const dialog = useTopDialog();
 	const boxRef = useRef<HTMLDivElement>(null);
-	// Where focus goes back to as the menu closes, unless the user clicked away.
-	const returnTo = useRef<HTMLElement | null>(null);
-	const closeAndRestore = () => {
-		setMenu(null);
-		refocus(returnTo.current);
-	};
+	const closed = useEffectEvent(onClose);
 
 	useEffect(() => {
-		const onContext = (e: MouseEvent) => {
-			if (e.shiftKey || wantsNativeMenu(e.target)) return;
-			e.preventDefault();
-			const active = document.activeElement;
-			if (!boxRef.current?.contains(active)) returnTo.current = active instanceof HTMLElement ? active : null;
-			const selection = window.getSelection()?.toString() ?? "";
-			const items: Item[] = [
-				...(selection.trim()
-					? [{ label: "Copy", icon: <ClipboardCopy />, keys: IS_MAC ? "⌘C" : "Ctrl C", run: () => void copyText(selection, "Copied") }]
-					: []),
-				// The Mac's WebView has no keys for back, forward and reload.
-				{ label: "Back", icon: <ArrowLeft />, keys: IS_MAC ? undefined : "Alt ←", run: () => history.back(), separatorBefore: Boolean(selection.trim()) },
-				{ label: "Forward", icon: <ArrowRight />, keys: IS_MAC ? undefined : "Alt →", run: () => history.forward() },
-				{ label: "Reload", icon: <RotateCw />, keys: IS_MAC ? undefined : "Ctrl R", run: () => location.reload() },
-				{ label: "Developer log", icon: <Bug />, keys: IS_MAC ? "⇧⌘L" : "Ctrl Shift L", run: () => openDevlog(), separatorBefore: true },
-				{ label: "Developer tools", icon: <SquareTerminal />, keys: IS_DESKTOP ? "F12" : undefined, run: openDevTools },
-				// The shortcuts belong to the app shell: the landing and set-up pages have none.
-				...(document.querySelector("[data-shell]")
-					? [{ label: "Keyboard shortcuts", icon: <Keyboard />, keys: useSettings.getState().singleKeyShortcuts ? "?" : undefined, run: openShortcuts }]
-					: []),
-			];
-			setMenu({ x: e.clientX, y: e.clientY, items });
-		};
-		document.addEventListener("contextmenu", onContext);
-		return () => document.removeEventListener("contextmenu", onContext);
-	}, []);
-
-	useEffect(() => {
-		if (!menu) return;
-		const close = () => setMenu(null);
+		const close = () => closed(false);
 		const onDown = (e: PointerEvent) => {
 			if (!boxRef.current?.contains(e.target as Node)) close();
 		};
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
 				e.preventDefault();
-				setMenu(null);
-				refocus(returnTo.current);
+				closed(true);
 			}
 		};
 		// Scroll events come with the next frame: one in the menu's first frame is from scrolling done before it opened.
@@ -106,7 +88,7 @@ export function ContextMenu() {
 	// Kept on screen by its layout size: it pops in from a little smaller, so its box on screen would fall short.
 	useLayoutEffect(() => {
 		const box = boxRef.current;
-		if (!menu || !box) return;
+		if (!box) return;
 		const width = box.offsetWidth;
 		const height = box.offsetHeight;
 		box.style.left = `${Math.max(4, Math.min(menu.x, innerWidth - width - 4))}px`;
@@ -116,9 +98,8 @@ export function ContextMenu() {
 		box.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus({ preventScroll: true });
 	}, [menu]);
 
-	if (!menu) return null;
 	const pick = (item: Item) => {
-		closeAndRestore();
+		onClose(true);
 		devlog.event("menu", `Right-click: ${item.label}`);
 		item.run();
 	};
@@ -131,7 +112,7 @@ export function ContextMenu() {
 			items[(target + items.length) % items.length]?.focus({ preventScroll: true });
 		} else if (e.key === "Tab") {
 			e.preventDefault();
-			closeAndRestore();
+			onClose(true);
 		}
 	};
 
@@ -140,11 +121,12 @@ export function ContextMenu() {
 			ref={boxRef}
 			role="menu"
 			aria-label="Menu"
+			data-context-menu
 			onKeyDown={onKeyDown}
 			style={{ left: menu.x, top: menu.y, visibility: "hidden" }}
 			className="fixed z-[96] min-w-56 animate-[tip-in_120ms_var(--ease-out-expo)] rounded-xl border border-line-strong bg-surface-3 p-1 text-sm shadow-pop"
 		>
-			{menu.items.map((item) => (
+			{itemsFor(menu.selection).map((item) => (
 				<div key={item.label}>
 					{item.separatorBefore ? <div role="separator" className="my-1 h-px bg-line" /> : null}
 					<button

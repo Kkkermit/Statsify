@@ -254,8 +254,8 @@ solid for full screen before the player could draw. What draws the words in its 
 views (`LyricsPanel`, about 5 KB) comes with it only when F will open one of those views, or else
 once the player is open (`fullScreen` in `routes.ts`). Dialogs any page can open (the details sheet,
 "Add to playlist", the Queue window, the device picker, "Sign in again", the keyboard shortcuts and
-the preview player: `dialogs` in `routes.ts`, with the Queue side panel) and the developer log's
-panel load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next
+the preview player: `dialogs` in `routes.ts`, with the Queue side panel), the right-click menu and the
+developer log's panel load the first time they open (`useOnDemand` in `lib/onDemand.ts`), or with the likely next
 pages once idle; one whose code can't be fetched says so with Try again (`couldNotOpen`), as do the
 full-screen player (the app stays on screen until its code is here: an error in the shell itself
 would take the player bar with it), its lyrics (the player shows the cover instead) and the
