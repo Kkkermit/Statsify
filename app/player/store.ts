@@ -341,9 +341,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 
 	/**
 	 * Says why Spotify refused a command, and shows its real state again. Resolves true when the
-	 * refusal doesn't matter: Spotify refuses to pause what is already paused (`already`).
+	 * refusal doesn't matter: Spotify refuses to pause what is already paused (`already`). Null when
+	 * newer presses keep that from being known: they show the state once they're through.
 	 */
-	async function failed(err: unknown, gen: number, already?: (state: PlaybackState | null) => boolean): Promise<boolean> {
+	async function failed(err: unknown, gen: number, already?: (state: PlaybackState | null) => boolean): Promise<boolean | null> {
 		if (gen !== generation || (err instanceof AuthError && err.code === "cancelled")) return false;
 		// The change didn't happen, so no poll is too old to show.
 		lastLocalChange = 0;
@@ -353,8 +354,11 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const shown = lastAppliedPoll;
 			await get().refresh();
 			if (gen !== generation) return false;
+			const looked = lastAppliedPoll !== shown;
+			// Another press since, or one still out, for which the look was dropped.
+			if (already && (lastLocalChange || (!looked && !get().error))) return null;
 			// Without Spotify's answer, what's on show is the press itself.
-			if (lastAppliedPoll !== shown && already?.(get().state)) return true;
+			if (looked && already?.(get().state)) return true;
 			// For a device that takes no commands at all, the player bar has a notice.
 			if (canControl(get().state)) toast("Not available on this device", { description: "Spotify doesn't allow that control there right now.", tone: "error" });
 			return false;
@@ -637,7 +641,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					toast(`${label ?? "That device"} isn't online any more`, { description: "Open Spotify on it, or choose another device.", tone: "error", logAs: "The device isn't online any more" });
 					return false;
 				}
-				return failed(err, gen);
+				return Boolean(await failed(err, gen));
 			} finally {
 				devicesChanged();
 			}

@@ -246,6 +246,26 @@ describe("a change Spotify refused", () => {
 		expect(toasts()).toEqual([]);
 	});
 
+	it("says nothing when Spotify refused to play what plays already and another press keeps it from being asked", async () => {
+		usePlayer.setState({ state: snapshot(30_000) });
+		const [shuffled, skipped, look] = [later(), later(), later<PlaybackState>()];
+		vi.mocked(api.setShuffle).mockReturnValueOnce(shuffled.promise);
+		vi.mocked(api.play).mockRejectedValueOnce(refused());
+		vi.mocked(api.next).mockReturnValueOnce(skipped.promise);
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(look.promise);
+		const p = usePlayer.getState();
+		const presses = [p.toggleShuffle(), p.togglePlay(), p.togglePlay()];
+		shuffled.resolve();
+		await vi.waitFor(() => expect(api.getPlaybackState).toHaveBeenCalled());
+		expect(api.pause).not.toHaveBeenCalled();
+		presses.push(p.next());
+		look.resolve(snapshot(31_000, { shuffle: true }));
+		skipped.resolve();
+		await Promise.all(presses);
+		expect(usePlayer.getState().state?.isPlaying).toBe(true);
+		expect(toasts()).toEqual([]);
+	});
+
 	it("takes back a refused pause when Spotify can't be asked what it plays", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
 		vi.mocked(api.pause).mockRejectedValueOnce(refused());
