@@ -12,7 +12,7 @@ import * as api from "../spotify/endpoints";
 import { onRateLimit, type Urgency } from "../spotify/pace";
 import { fetchTopArtists, fetchTopTracks } from "../spotify/queries";
 import type { AlbumRef, Artist, SpotifyImage, Track } from "../spotify/types";
-import { answeredAlbum, answeredArtist, answeredTrack, pageAsking } from "./answers";
+import { answeredAlbum, answeredArtist, answeredTrack, onArtists, pageAsking } from "./answers";
 import { deleteArt, emptyArt, nameKey, readArt, writeArt } from "./artCache";
 import { useNearScreen } from "./nearScreen";
 
@@ -85,6 +85,12 @@ function forgetFailures(rateLimitedOnly = false) {
 }
 if (typeof window !== "undefined") window.addEventListener("online", () => forgetFailures());
 onRateLimit((wait) => wait === null && forgetFailures(true));
+// Plays imported without links have no other way to a photo.
+onArtists(() => {
+	if (!soughtNames.size) return;
+	soughtNames.clear();
+	notify();
+});
 
 export function resetArtSession(): void {
 	window.clearTimeout(saveTimer);

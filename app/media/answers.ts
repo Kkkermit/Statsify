@@ -21,6 +21,15 @@ function* songs(): Generator<Track> {
 	}
 }
 
+/** The answers `artists()` reads. */
+const HOLD_ARTISTS: ReadonlySet<unknown> = new Set(["top-artists", "followed", "artist", "search"]);
+
+/** Hears when one of them arrives. */
+export const onArtists = (listener: () => void) =>
+	queryClient.getQueryCache().subscribe((event) => {
+		if (event.type === "updated" && event.action.type === "success" && HOLD_ARTISTS.has(event.query.queryKey[1])) listener();
+	});
+
 function* artists(): Generator<Artist> {
 	for (const [name, data] of answers()) {
 		if (name === "top-artists" || name === "followed") yield* data as Artist[];
