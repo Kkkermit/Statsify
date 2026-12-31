@@ -454,8 +454,14 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 			throw new AuthError("Session expired", "expired");
 		}
 		// 5xx or 429: the sign-in still stands.
-		throw new AuthError(`Spotify couldn't renew your sign-in just now (${response.status}).`, "unavailable");
+		const error = new AuthError(`Spotify couldn't renew your sign-in just now (${response.status}).`, "unavailable");
+		const failures = refreshPause?.epoch === epoch ? refreshPause.failures + 1 : 1;
+		const asked = Number(response.headers.get("Retry-After")) || 0;
+		const seconds = Math.min(MAX_REFRESH_PAUSE_S, Math.max(asked, 0.4 * 2 ** failures * (0.8 + Math.random() * 0.4)));
+		refreshPause = { epoch, error, failures, until: performance.now() + seconds * 1000 };
+		throw error;
 	}
+	refreshPause = null;
 	const next: Tokens = {
 		accessToken: data.access_token,
 		// Spotify doesn't always rotate it.
@@ -474,11 +480,21 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 	return next.accessToken;
 }
 
+const MAX_REFRESH_PAUSE_S = 60;
+/** After Spotify failed to refresh the tokens (5xx, 429), what every request gets until it's time to ask again. */
+let refreshPause: { epoch: number; error: AuthError; failures: number; until: number } | null = null;
+
 /** A valid access token, refreshed a minute before expiry. Concurrent callers share one refresh. */
 export async function getAccessToken(forceRefresh = false): Promise<string> {
 	const tokens = useAuth.getState().tokens;
 	if (!tokens) throw new AuthError("Not signed in", "expired");
 	if (!forceRefresh && usable(tokens)) return tokens.accessToken;
+	/** When it couldn't be refreshed: the token does until it expires, unless Spotify has refused it. */
+	const lastMinute = (error: unknown) => {
+		const unanswered = error instanceof AuthError && (error.code === "network" || error.code === "unavailable");
+		if (unanswered && !forceRefresh && tokens.expiresAt > Date.now()) return tokens.accessToken;
+		throw error;
+	};
 	if (!keptRead()) {
 		await whenKeptRead(KEPT_WAIT_MS);
 		const newer = replacedElsewhere(tokens);
@@ -496,12 +512,13 @@ export async function getAccessToken(forceRefresh = false): Promise<string> {
 	}
 	if (!refreshing || refreshing.epoch !== sessionEpoch) {
 		const epoch = sessionEpoch;
+		if (refreshPause?.epoch === epoch && refreshPause.until > performance.now()) return lastMinute(refreshPause.error);
 		const promise = refresh(tokens, epoch).finally(() => {
 			if (refreshing?.promise === promise) refreshing = null;
 		});
 		refreshing = { epoch, promise };
 	}
-	return refreshing.promise;
+	return refreshing.promise.catch(lastMinute);
 }
 
 /** Notes the current sign-in's account, from `/me` answered in `session`. */

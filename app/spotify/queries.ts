@@ -4,6 +4,7 @@ import { forgetList, keepOnlyAccount, readList, saveList } from "../library/kept
 import { currentSession, rememberAccount, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import * as api from "./endpoints";
+import { onRateLimit } from "./pace";
 import type { Album, AlbumRef, Artist, Playlist, PlaylistItem, RecentPlay, SavedAlbum, SavedTrack, SearchResults, TimeRange, Track, User } from "./types";
 
 export const queryClient = new QueryClient({
@@ -28,6 +29,13 @@ export const queryClient = new QueryClient({
 // TanStack Query assumes it starts online: an app started without a network (a PC still connecting
 // after it boots) would never hear it come back.
 if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManager.setOnline(false);
+
+// What Spotify refused loads by itself once it accepts requests again.
+onRateLimit((wait) => {
+	if (wait !== null) return;
+	const refused = (error: unknown) => error instanceof SpotifyError && error.code === "rate_limited";
+	void queryClient.refetchQueries({ type: "active", predicate: ({ state }) => refused(state.error) });
+});
 
 type Scope = "demo" | "user" | "anon";
 

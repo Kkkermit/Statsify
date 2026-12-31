@@ -86,6 +86,7 @@ describe("which keys are kept", () => {
 			"ss.art",
 			"ss.accentVars",
 			"ss.auth.pending",
+			"ss.rate-limit",
 			MARKER_KEY,
 			"ss.",
 			"theme",
