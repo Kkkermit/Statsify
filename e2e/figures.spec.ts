@@ -120,27 +120,27 @@ test("a day of 25 hours, as the clocks go back, is one day of Streams' average",
 	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*10\s*10 a day on average/);
 });
 
-test("plays from other years say which year", async ({ page }) => {
+test("every play says when: its time, under its day, and the year of days long past", async ({ page }) => {
 	await open(page, "/streams?range=all");
-	const times = page.getByRole("region", { name: "Every play" }).locator("time:visible");
-	await expect(times).toHaveText([
-		"18 hours ago",
-		"18 hours ago",
-		"18 hours ago",
-		"Jan 7, 12:01 AM",
-		"Jan 6, 11:59 PM",
-		"Jan 6, 8:20 AM",
-		"Jan 6, 8:15 AM",
-		"Dec 5, 2024, 10:00 AM",
-		"Sep 5, 2023, 11:00 AM",
-	]);
+	const plays = page.getByRole("region", { name: "Every play" });
+	for (const [day, times] of [
+		["Yesterday", ["6:06 PM", "6:05 PM", "6:00 PM"]],
+		["Tuesday", ["12:01 AM"]],
+		["Monday", ["11:59 PM", "8:20 AM", "8:15 AM"]],
+		["Thu, Dec 5, 2024", ["10:00 AM"]],
+		// An hour ahead of the export's UTC: summer time.
+		["Tue, Sep 5, 2023", ["11:00 AM"]],
+	] as const) {
+		await expect(plays.getByRole("heading", { name: day })).toBeVisible();
+		await expect(plays.getByRole("list", { name: day }).locator("time:visible")).toHaveText([...times]);
+	}
 });
 
 test("a play a few minutes ahead of a slow clock is the latest play, not left out", async ({ page }) => {
 	await open(page, "/streams?range=24h", [...HISTORY, play("2025-01-10T12:04:00Z", 200_000, "Ahead", "F", "V")]);
 	const plays = page.getByRole("region", { name: "Every play" });
 	await expect(plays.getByRole("listitem").first()).toContainText("Ahead");
-	await expect(plays.getByRole("listitem").first().locator("time:visible")).toHaveText("now");
+	await expect(plays.getByRole("list", { name: "Today" }).locator("time:visible")).toHaveText("12:04 PM");
 	await expect(page.getByRole("region", { name: "Totals" })).toHaveText(/Streams\s*3/);
 });
 
