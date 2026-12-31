@@ -182,6 +182,28 @@ describe("the scan's pace", () => {
 		]);
 	});
 
+	it("goes on at the same pace when the computer's clock is set back", async () => {
+		const fake = fakeApi({ followed: ["a", "b", "c"] });
+		const run = scan(fake.api);
+		await vi.advanceTimersByTimeAsync(4_500);
+		expect(fake.checks()).toHaveLength(1);
+		vi.setSystemTime(Date.now() - 2 * 3_600_000);
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(fake.checks().map((c) => c.what)).toEqual(["latest a", "latest b", "latest c"]);
+		await run.done;
+		expect(run.result().outcome).toEqual({ kind: "done", failed: [] });
+	});
+
+	it("keeps to its pace from the last request an earlier scan sent", async () => {
+		const fake = fakeApi({ followed: ["a"] });
+		const kept = fresh();
+		kept.meta.requests = [START - 400];
+		const run = scan(fake.api, { kept });
+		await vi.advanceTimersByTimeAsync(20_000);
+		await run.done;
+		expect(fake.log[0].at).toBe(START + 600);
+	});
+
 	it("sends nothing while the window is hidden, and carries on when it shows", async () => {
 		const fake = fakeApi({ followed: ["a", "b", "c", "d", "e"] });
 		const run = scan(fake.api);
