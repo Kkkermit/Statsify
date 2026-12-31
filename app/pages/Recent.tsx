@@ -203,7 +203,7 @@ export default function Recent() {
 										<td className="px-4 py-2.5 text-right whitespace-nowrap text-muted tabular-nums">
 											{row.estimated ? "≈ " : ""}
 											{formatDuration(row.ms)}
-											{row.skipped ? <span className="ml-2 text-xs text-subtle">skipped</span> : null}
+											{row.skipped ? <span className="ml-1 text-xs text-subtle"> skipped</span> : null}
 										</td>
 									</tr>
 								))}

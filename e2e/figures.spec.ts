@@ -404,6 +404,7 @@ test.describe("the demo", () => {
 		await page.getByRole("radio", { name: /^Saved log/ }).click();
 		const log = page.getByRole("table", { name: "Most recent 300 plays in your saved log" });
 		await expect(log).toBeVisible();
+		await expect(log.getByRole("cell", { name: /^\d+:\d\d skipped$/ }).first()).toBeVisible();
 		// Spotify lists no plays under 30 s.
 		const saved = await log
 			.getByRole("row")
