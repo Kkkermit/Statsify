@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
@@ -294,6 +294,16 @@ function PagePane({ scrollRef, children }: { scrollRef: RefObject<HTMLElement | 
 	);
 }
 
+const SKIP = "sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink";
+
+/** To its first control on show (the phone's bar and the wide one are both there). */
+function skipToPlayer(e: MouseEvent) {
+	// An address of its own would be a move to the router, which gives focus to the page.
+	e.preventDefault();
+	const controls = document.querySelectorAll<HTMLElement>("#player :is(a, button)");
+	Array.from(controls).find((el) => el.offsetParent)?.focus();
+}
+
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	// Here rather than in PageProgress: React shows a page that suspended up to 300 ms late unless the shell
@@ -317,8 +327,11 @@ export function AppShell() {
 			<BackgroundWork />
 			<CustomiseEndsElsewhere />
 			<Frame immersive={immersive}>
-				<a href="#main" className="sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink">
+				<a href="#main" className={SKIP}>
 					Skip to content
+				</a>
+				<a href="#player" onClick={skipToPlayer} className={SKIP}>
+					Skip to player
 				</a>
 				<AlbumBackdrop />
 				<div aria-hidden data-testid="app-canvas" className="pointer-events-none fixed inset-0 -z-[5]" style={{ background: "var(--canvas)" }} />

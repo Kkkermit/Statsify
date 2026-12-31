@@ -20,6 +20,9 @@ Press <kbd>?</kbd> for this list in the app. It's also behind the keyboard butto
 | <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd>                                                           | Bigger, smaller or normal interface, in the desktop app                                  |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd>                                                                        | [Developer log](troubleshooting.md#the-developer-log)                                    |
 
+The first presses of <kbd>Tab</kbd> on a page offer **Skip to content** and **Skip to player**, past the
+sidebar or a long list.
+
 <kbd>Space</kbd> plays or pauses after a click on a button too. On a button you reached with
 <kbd>Tab</kbd>, it presses that button.
 

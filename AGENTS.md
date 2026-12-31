@@ -1427,6 +1427,8 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   accent fill can be as pale as 1.6:1 on Light). Never `outline-none` without a replacement:
   cards ring themselves when their link has focus, menu items get an inset ring, text fields a
   strong border, and a ring where every border is strong (High contrast, Windows' contrast themes).
+- **Skip links** come first in the shell: "Skip to content", then "Skip to player", which focuses the
+  player bar's first control past a long list's hundreds of stops.
 - **Nothing focused, the keys that scroll still scroll the page** (`useScrollKeys` in `lib/hooks.ts`):
   the window never scrolls, `<main>` does. Pages outside the shell take focus at their `h1` when
   opened from another page (`useArrivalFocus`).
