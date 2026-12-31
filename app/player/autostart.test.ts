@@ -304,6 +304,20 @@ describe("startSpotifyHidden", () => {
 		expect(launches()).toBe(1);
 	});
 
+	it("counts its times right when the computer's clock is set back", async () => {
+		sim.bootMs = null;
+		let result: unknown;
+		void startSpotifyHidden().then((r) => (result = r));
+		await advance(5_000);
+		vi.setSystemTime(Date.now() - 2 * 3_600_000);
+		await advance(AUTOSTART.timeoutMs - 5_000);
+		expect(result).toEqual({ error: "timeout" });
+		await advance(AUTOSTART.cooldownMs - AUTOSTART.timeoutMs);
+		void startSpotifyHidden();
+		await settle();
+		expect(launches()).toBe(2);
+	});
+
 	it("stops waiting when cancelled, with no further polls", async () => {
 		sim.bootMs = null;
 		let cancelled = false;
