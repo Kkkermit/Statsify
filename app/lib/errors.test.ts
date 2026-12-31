@@ -27,8 +27,8 @@ describe("errorMessage", () => {
 	it("says how long Spotify asked to wait, when it is long enough to matter", () => {
 		const limited = (retryAfter: number | null) =>
 			errorMessage(new SpotifyError("API rate limit exceeded", 429, "rate_limited", retryAfter)).detail;
-		expect(limited(null)).toMatch(/wait a moment/i);
-		expect(limited(5)).toMatch(/wait a moment/i);
+		expect(limited(null)).toMatch(/a few minutes/);
+		expect(limited(5)).toMatch(/a few minutes/);
 		expect(limited(600)).toMatch(/about 10 minutes/);
 		expect(limited(7200)).toMatch(/about 2 hours/);
 	});
