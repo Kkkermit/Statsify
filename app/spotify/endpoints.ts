@@ -2,6 +2,7 @@ import { currentSession } from "./auth";
 import { isLimitRefused, spotify, SpotifyError } from "./client";
 import * as N from "./normalize";
 import { entries, type Raw } from "./normalize";
+import type { Urgency } from "./pace";
 import { collectPages } from "./paging";
 import type {
 	Album,
@@ -211,12 +212,12 @@ export async function getFollowedArtists(): Promise<Artist[]> {
 	return out;
 }
 
-export async function getTrack(id: string): Promise<Track | null> {
-	return N.track(await spotify(`/tracks/${encodeURIComponent(id)}`));
+export async function getTrack(id: string, urgency?: Urgency): Promise<Track | null> {
+	return N.track(await spotify(`/tracks/${encodeURIComponent(id)}`, { urgency }));
 }
 
-export async function getArtist(id: string): Promise<Artist> {
-	return N.artist(await spotify(`/artists/${encodeURIComponent(id)}`));
+export async function getArtist(id: string, urgency?: Urgency): Promise<Artist> {
+	return N.artist(await spotify(`/artists/${encodeURIComponent(id)}`, { urgency }));
 }
 
 export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
@@ -234,6 +235,11 @@ export async function getArtistAlbums(id: string): Promise<AlbumRef[]> {
 		}
 	}
 	return [];
+}
+
+/** An album without its songs. */
+export async function getAlbumRef(id: string, urgency?: Urgency): Promise<AlbumRef> {
+	return N.albumRef(await spotify(`/albums/${encodeURIComponent(id)}`, { urgency }));
 }
 
 /** Box sets and compilations can run to hundreds of tracks. */
@@ -273,17 +279,17 @@ export async function search(q: string, signal?: AbortSignal): Promise<SearchRes
 }
 
 export async function getPlaybackState(): Promise<PlaybackState | null> {
-	const data = await spotify<Raw>("/me/player", { query: { additional_types: "track,episode" } });
+	const data = await spotify<Raw>("/me/player", { query: { additional_types: "track,episode" }, urgency: "now" });
 	return data ? N.playbackState(data) : null;
 }
 
 export async function getDevices(): Promise<Device[]> {
-	const data = await spotify<Raw>("/me/player/devices");
+	const data = await spotify<Raw>("/me/player/devices", { urgency: "now" });
 	return entries(data?.devices).map(N.device);
 }
 
 export async function getQueue(): Promise<Queue> {
-	return N.queue(await spotify("/me/player/queue"));
+	return N.queue(await spotify("/me/player/queue", { urgency: "now" }));
 }
 
 export interface PlayRequest {

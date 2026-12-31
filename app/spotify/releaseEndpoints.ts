@@ -25,6 +25,7 @@ async function get<T = Raw>(
 		query,
 		session: options.session,
 		signal: options.signal,
+		urgency: "background",
 		retryRateLimit: false,
 		beforeRetry: options.before,
 	});

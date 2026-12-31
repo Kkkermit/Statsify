@@ -30,7 +30,8 @@ export async function collectPages<T>(firstPath: string, options: CollectOptions
 	let next: string | null = firstPath;
 	let total: number | null = null;
 	while (next && items.length < max) {
-		const page: RawPage<T> | undefined = await spotify<RawPage<T>>(next, { signal: options.signal, session });
+		const urgency = items.length ? "bulk" : "page";
+		const page: RawPage<T> | undefined = await spotify<RawPage<T>>(next, { signal: options.signal, session, urgency });
 		if (!page || !Array.isArray(page.items)) break;
 		const first = items.length === 0;
 		items.push(...page.items);
@@ -79,7 +80,7 @@ async function collectRest<T>(first: RawPage<T>, items: T[], end: number, sessio
 			const index = taken++;
 			params.set("offset", String(offsets[index]));
 			params.set("limit", String(step));
-			const page = await spotify<RawPage<T> | undefined>(`${path}?${params}`, { signal: stop.signal, session });
+			const page = await spotify<RawPage<T> | undefined>(`${path}?${params}`, { signal: stop.signal, session, urgency: "bulk" });
 			assertSession(session);
 			pages[index] = Array.isArray(page?.items) ? page.items : [];
 			if (index === offsets.length - 1) last = page;

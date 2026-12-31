@@ -2,7 +2,7 @@
  * The order commands reach Spotify in. Of a Pause and a Play sent together, either could be the one
  * that lasts, so each command waits for the answers to those pressed before it.
  */
-import { rateLimited } from "../spotify/client";
+import { rateLimited } from "../spotify/pace";
 
 /** "toggle" is Play and Pause, "skip" Next and Previous, "jump" a song chosen in Up next, "list" a song or list played. */
 type CommandKind = "toggle" | "list" | "skip" | "jump" | "seek" | "shuffle" | "repeat" | "volume" | "queue" | "device";
