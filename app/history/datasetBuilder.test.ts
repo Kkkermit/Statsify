@@ -6,6 +6,51 @@ import { DatasetBuilder } from "./datasetBuilder";
 import { importSources, ingestRecords, sourceSummary } from "./parse";
 import { mergeRecentPlays } from "./sync";
 
+describe("what the export's library and playlists know of the songs played", () => {
+	const account = [
+		{ endTime: "2024-01-01 10:00", artistName: "Band", trackName: "Song A", msPlayed: 200_000 },
+		{ endTime: "2024-01-01 10:04", artistName: "Band", trackName: "Song B", msPlayed: 200_000 },
+	];
+	const link = (id: string) => `spotify:track:${id.padEnd(22, "0")}`;
+
+	it("gives them the link and the album Account data's plays don't have, and nothing else", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		ingestRecords("acct.json", account, b);
+		b.fillIn([
+			{ name: "song a", artist: "BAND", album: "Tides", uri: link("a") },
+			{ name: "Song B", artist: "Band", album: null, uri: "https://example.com/b" },
+			{ name: "Never played", artist: "Band", album: "Tides", uri: link("c") },
+		]);
+		expect(b.filledIn).toBe(1);
+		const ds = b.finish();
+		expect(ds.tracks.map((t) => [t.n, t.u ?? null, ds.albums[t.al]])).toEqual([
+			["Song A", link("a"), "Tides"],
+			["Song B", null, "Unknown album"],
+		]);
+		const again = new DatasetBuilder(ds);
+		again.fillIn([{ name: "Song A", artist: "Band", album: "Tides", uri: link("a") }]);
+		expect(again.filledIn).toBe(0);
+	});
+
+	it("never replaces a link or an album the history has", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		ingestRecords("ext.json", [exportedPlay("2024-01-01T10:00:41Z", "Song A", "Band", 200_000)], b);
+		const before = structuredClone(b.finish().tracks[0]);
+		b.fillIn([{ name: "Song A", artist: "Band", album: "A compilation", uri: link("other") }]);
+		expect(b.filledIn).toBe(0);
+		expect(b.finish().tracks[0]).toEqual(before);
+	});
+
+	it("knows a play by the link it was given, when another export has it under the album's artist", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		ingestRecords("acct.json", account.slice(0, 1), b);
+		b.fillIn([{ name: "Song A", artist: "Band", album: "Tides", uri: link("SongA") }]);
+		const later = new DatasetBuilder(b.finish());
+		const compilation = exportedPlay("2024-01-01T10:00:41Z", "Song A", "Various Artists", 200_000);
+		expect(ingestRecords("ext.json", [compilation], later)).toMatchObject({ added: 0, duplicates: 1 });
+	});
+});
+
 describe("telling one play from another", () => {
 	it("de-duplicates the same play across account and extended exports", () => {
 		const b = new DatasetBuilder(emptyDataset("me"));

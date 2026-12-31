@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { accountDataFiles, exportSong, SECRET } from "../../e2e/fake-export";
+import { accountDataFiles, exportSong, newerAccountDataFiles, SECRET } from "../../e2e/fake-export";
 import { mulberry32 } from "../spotify/demo/data";
 import { hasContent, partFile, type PartFile } from "./files";
 import { CAPS, sanitizeParts } from "./parts";
@@ -72,7 +72,10 @@ describe("a whole export", () => {
 			{ at: Date.UTC(2024, 0, 3, 21), query: "harbour stories", opened: [] },
 		]);
 		expect(parts.profile).toEqual({ joinedAt: Date.UTC(2014, 2, 12, 12), followers: 12, following: 8, blocked: 1 });
-		expect(parts.interests!.interests).toEqual(["Coffee Drinkers UK", "Commuters US", "Concert goers"]);
+		expect(parts.interests).toEqual({
+			interests: ["1P_Custom_Coffee_Drinkers_UK", "3P_Commuters_US_21Aug2023", "Concert goers"],
+			codes: 1,
+		});
 		expect(parts.taste!.audiences[1]).toEqual({ artist: "The Example Band 1", group: "Previously Active Listeners" });
 		expect(parts.taste!.notes).toEqual([
 			{ text: "Less drum and bass, please", at: Date.UTC(2024, 10, 3, 9) },
@@ -127,6 +130,90 @@ describe("a whole export", () => {
 		]);
 		expect(months[0].topSongs[0]).toMatchObject({ name: "Paper Lantern 0", streams: 30, ms: 6_000_000 });
 		expect(months[0].topGenres).toMatchObject([{ name: "indie folk", streams: 90 }]);
+	});
+});
+
+describe("an export of late 2026", () => {
+	const files = newerAccountDataFiles();
+	const parts = read(files);
+
+	it("is read whole, by files of other names too", () => {
+		for (const [name, json] of Object.entries(files)) {
+			const part = partFile(name);
+			if (part) expect(new PartsReader().read(part, name, json, 0), name).toBe(true);
+		}
+		expect(parts.profile!.joinedAt).toBe(Date.UTC(2014, 2, 12, 12));
+		// 1970 is Spotify's "no time".
+		expect(parts.requests!.requests).toEqual([{ kind: "prompt", text: "Slow songs for a long train ride", at: null }]);
+		expect(parts.interests!.interests).toHaveLength(6);
+		expect(parts.interests!.codes).toBe(2);
+		expect(JSON.stringify(parts)).not.toContain(SECRET);
+	});
+
+	it("joins a playlist that goes on in the next file", () => {
+		expect(parts.playlists!.lists.map((p) => [p.name, p.songs.length])).toEqual([
+			["Quiet corner", 3],
+			["Long drives", 35],
+		]);
+		expect(parts.playlists!.songs).toHaveLength(35);
+	});
+
+	it("reads Sound Capsule's weeks, whose plays Spotify doesn't count, and its months from the highlights", () => {
+		const { weeks, months, moments } = parts.recaps!;
+		expect(weeks.map((w) => [w.week, w.ms, w.streams, w.topSongs.length])).toEqual([
+			["2026-12-14", 90_000_000, null, 8],
+			["2026-12-07", 81_000_000, null, 8],
+			["2026-11-30", 72_000_000, null, 8],
+		]);
+		expect(months.map((m) => [m.month, m.ms, m.topSongs.length])).toEqual([["2026-11", 390_000_000, 10]]);
+		expect(moments.map((m) => [m.day, m.kind, m.value, m.about.length])).toEqual([
+			["2026-12-13", "time", null, 2],
+			["2026-12-13", "repeat", 19, 1],
+			["2026-12-06", "milestone", 108_000_000, 4],
+			["2026-12-06", "share", 42, 1],
+			["2026-11-29", "early", 3204, 1],
+			["2026-11-29", "streak", 7, 1],
+			["2026-11-22", "pair", null, 2],
+			["2026-11-22", "standout", 5_760_000, 1],
+		]);
+		expect(moments[0]).toMatchObject({ of: "album", about: [{ name: "Quiet Streets 1", ms: 7_860_000 }, {}] });
+		expect(moments.at(-1)).toMatchObject({ usual: 431_500, country: "GB" });
+	});
+
+	it("reads Wrapped's links by name where the export has one, and leaves out genres that are only codes", () => {
+		const [year] = parts.recaps!.wrapped;
+		expect(year).toMatchObject({ year: 2026, songs: 2_310, artists: 912, genres: 118, topGenres: [], topDay: null });
+		expect(year.topArtists[0]).toMatchObject({ name: "The Example Band 0", ms: 86_400_000 });
+		expect(year.topAlbums.map((a) => a.name)).toEqual([0, 1, 2, 3, 4].map((n) => `Quiet Streets ${n}`));
+		expect(year.more).toMatchObject({
+			albumsFinished: 34,
+			fanShare: 0.004,
+			daysListened: 341,
+			streak: 96,
+			artistsDiscovered: 270,
+			age: { age: 34, era: "late 2000s" },
+			club: { name: "Night Bus Collective", role: "Scout" },
+			moods: { night: 38, chill: 46, party: 18, happy: 29, explicit: 4 },
+			tempo: 112,
+			stories: [{ day: "2026-06-21", title: "The longest day, soundtracked" }],
+		});
+		expect(year.more!.artists).toHaveLength(7);
+		expect(year.more!.race[1].ranks).toEqual([2, 3, 1, ...Array<null>(9).fill(null)]);
+	});
+
+	it("says when only some of Sound Capsule could be read, and keeps that", () => {
+		const { stats, highlights } = files["YourSoundCapsule.json"] as { stats: unknown[]; highlights: unknown[] };
+		const capsule = (json: unknown) => {
+			const reader = new PartsReader();
+			return [reader.read("capsule", "YourSoundCapsule.json", json, 0), reader.finish().recaps] as const;
+		};
+		const unknown = { date: "2026-12-13", highlightType: "SOMETHING_NEW", somethingNewHighlight: { entity: "x" } };
+		const [some, kept] = capsule({ stats, highlights: [...highlights, unknown] });
+		expect(some).toBe("partly");
+		expect(kept!.moments).toHaveLength(8);
+		expect(capsule({ stats: [{ date: "2026-12-14", listening: 5 }], highlights })[0]).toBe("partly");
+		expect(capsule({ stats: [], highlights: [unknown] })[0]).toBe(false);
+		expect(capsule({ stats, highlights: [] })[0]).toBe(true);
 	});
 });
 
@@ -285,10 +372,10 @@ describe("other shapes", () => {
 
 	it.each<[string, PartFile, unknown]>([
 		[
-			"a recap a week, which isn't the month's",
+			"a recap a day, which is neither a week's nor a month's",
 			"capsule",
 			{
-				stats: ["05", "12", "19"].map((day) => ({ date: `2024-08-${day}`, streamCount: 40, secondsPlayed: 9_000 })),
+				stats: ["05", "06", "07"].map((day) => ({ date: `2024-08-${day}`, streamCount: 40, secondsPlayed: 9_000 })),
 			},
 		],
 		["recaps with none of their figures", "capsule", { stats: [{ date: "2024-08-01", listening: { total: 40 } }] }],
@@ -398,7 +485,7 @@ describe("whatever a file holds", () => {
 			if (!Array.isArray(v)) for (const k of Object.keys(v)) keys.add(k);
 			Object.values(v).forEach(collect);
 		} else values.push(v);
-	})(accountDataFiles());
+	})({ ...accountDataFiles(), ...newerAccountDataFiles() });
 	const allKeys = [...keys];
 
 	it("is read without a crash, within the limits, and comes out as storage takes it", () => {

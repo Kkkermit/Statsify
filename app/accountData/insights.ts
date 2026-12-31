@@ -190,9 +190,12 @@ const searchKey = (query: string) => foldText(query).trim().replace(/\s+/g, " ")
 /** Between two keys, or two looks at what a word brings up. */
 const STILL_TYPING = 30_000;
 
-/** Spotify notes "daf" and "daft p" on the way to "daft punk": only the last counts, unless one was of use. */
+/**
+ * Oldest first, without the unfinished: Spotify notes "daf" and "daft p" on the way to "daft punk". Only the last
+ * counts, unless something was opened on the way.
+ */
 function finished(searches: readonly PastSearch[]): PastSearch[] {
-	const inOrder = [...searches].sort((a, b) => a.at - b.at);
+	const inOrder = [...searches].reverse().sort((a, b) => a.at - b.at);
 	return inOrder.filter((s, i) => {
 		const next = inOrder.at(i + 1);
 		if (!next || s.opened.length || next.at - s.at > STILL_TYPING) return true;

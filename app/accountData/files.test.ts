@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDataFiles, PRIVATE_FILES } from "../../e2e/fake-export";
+import { accountDataFiles, newerAccountDataFiles, PRIVATE_FILES } from "../../e2e/fake-export";
 import { partFile, partFileByShape, privateKind, type PartFile } from "./files";
 
 describe("what a file is, by its name", () => {
@@ -14,6 +14,9 @@ describe("what a file is, by its name", () => {
 		["SearchQueries.json", "searches"],
 		["Follow.json", "follow"],
 		["Userdata.json", "user"],
+		["UserAttributes.json", "user"],
+		["UserPrompts.json", "prompts"],
+		["iDJAudio.json", null],
 		["Inferences.json", "inferences"],
 		["Marquee.json", "marquee"],
 		["YourSoundCapsule.json", "capsule"],
@@ -32,6 +35,9 @@ describe("what a file is, by its name", () => {
 	it("knows a private file, in doubt too, and never takes it for a part", () => {
 		for (const name of [
 			...Object.keys(PRIVATE_FILES),
+			"AgentGateway.json",
+			"S4XProfile.json",
+			"AdsIdentitySecondPartyIdentifiers.json",
 			"payments (3).json",
 			"Payments.pdf",
 			"PreciseLocationHistory2.json",
@@ -54,7 +60,7 @@ describe("what a file is, by its name", () => {
 
 describe("what a file is, by its shape", () => {
 	it("tells a renamed file's part, only where nothing else has its shape", () => {
-		const files = accountDataFiles();
+		const files = { ...newerAccountDataFiles(), ...accountDataFiles() };
 		for (const [name, part] of [
 			["YourLibrary.json", "library"],
 			["Playlist1.json", "playlists"],
@@ -64,9 +70,17 @@ describe("what a file is, by its shape", () => {
 			["Marquee.json", "marquee"],
 			["YourSoundCapsule.json", "capsule"],
 			["Wrapped2024.json", "wrapped"],
+			["Wrapped2026.json", "wrapped"],
 		] as const)
 			expect(partFileByShape(files[name]), name).toBe(part);
-		for (const name of ["Userdata.json", "Prompts.json", "TasteProfile.json", ...Object.keys(PRIVATE_FILES)])
+		for (const name of [
+			"Userdata.json",
+			"UserAttributes.json",
+			"Prompts.json",
+			"UserPrompts.json",
+			"TasteProfile.json",
+			...Object.keys(PRIVATE_FILES),
+		])
 			expect(partFileByShape(files[name]), name).toBeNull();
 		for (const json of [null, 5, "x", [], {}, [[]], [null, 3]]) expect(partFileByShape(json)).toBeNull();
 	});
