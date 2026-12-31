@@ -89,8 +89,8 @@ test("Streams adds up a period's plays, and says one minute, not one minutes", a
 	// Five streams over four days.
 	await expect(totals).toHaveText(/Streams\s*5\s*1\.3 a day on average/);
 	await expect(totals).toHaveText(/Listening time\s*12 min\s*12 minutes/);
-	await expect(totals).toHaveText(/Different songs\s*4/);
-	await expect(totals).toHaveText(/Different artists\s*3\s*1 skip in this period/);
+	await expect(totals).toHaveText(/Different songs\s*4\s*1 skip in this period/);
+	await expect(totals).toHaveText(/Different artists\s*3/);
 
 	const days = await table(page, "Streams · Jan 6, 2025 – Jan 9, 2025");
 	await expect(days.getByRole("row")).toHaveCount(5);

@@ -252,12 +252,12 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 						delta={delta(t.ms, p.ms)}
 						sub={formatMinutes(t.ms)}
 					/>
-					<StatTile {...FIGURE.songs} value={formatNumber(t.songs)} />
 					<StatTile
-						{...FIGURE.artists}
-						value={formatNumber(t.artists)}
+						{...FIGURE.songs}
+						value={formatNumber(t.songs)}
 						sub={t.skipped ? `${pluralize(t.skipped, "skip")} in this period` : undefined}
 					/>
+					<StatTile {...FIGURE.artists} value={formatNumber(t.artists)} />
 				</section>
 
 				{t.plays === 0 ? (
