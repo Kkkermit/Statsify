@@ -452,9 +452,9 @@ at start-up.
   played". The figures are pure functions in `accountData/insights.ts`, in deferred renders.
   `coverageOf` says what the history can answer for, and copy claims no more than that. Only an
   extended history can say "never played": Account data covers a year, so there the page says since
-  when, and `gap` tells that months are missing between an extended history and later Account data. The time runs from the first imported play to the last, since the plays Statsify saves
-  itself miss most of what happens on other devices: with an import over a month old, "the past
-  year" is the year to its end. A saved song is matched by link, then by name whatever the release
+  when; `gap` says that months are missing between an extended history and later Account data. The time
+  runs from the first imported play to the last, since the plays Statsify saves itself miss most of
+  what happens on other devices: with an import over a month old, "the past year" is the year to its end. A saved song is matched by link, then by name whatever the release
   adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by the
   history, else by `useLinkNames` (`media/art.ts`), which names songs, artists and albums. Copy says what a thing
   is, not what Spotify calls its file ("Marquee", "inferences").
