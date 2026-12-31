@@ -189,14 +189,15 @@ describe("Spotify refusing requests (429)", () => {
 		expect(heard).toEqual([5]);
 	});
 
-	it("goes at half the pace for a while after it", async () => {
+	it("sends fewer for a while after it", async () => {
 		ask("first", "page");
 		await pass(0);
 		turnOf("first").refused(limited(1));
 		turnOf("first").over();
 		askMany(100, "bulk");
 		await answering(25_000);
-		expect(gone.length).toBeLessThanOrEqual(41);
+		expect(gone.length).toBeGreaterThan(45);
+		expect(gone.length).toBeLessThanOrEqual(61);
 	});
 
 	it("says nothing to people when only pictures wait", async () => {

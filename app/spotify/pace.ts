@@ -2,7 +2,7 @@
  * When each request to Spotify goes out. Spotify counts all of an app's requests over the last 30
  * seconds and refuses more (429) past a number it doesn't publish, lowest in Development Mode. So
  * there is always room kept for what people wait for, and after a refusal one request finds out
- * whether it's over before the others follow, at half the pace.
+ * whether it's over before the others follow, fewer than before.
  */
 import { readJSON, removeKey, writeJSON } from "../lib/storage";
 import { currentSession, useAuth } from "./auth";
@@ -39,7 +39,7 @@ const STEADY: ReadonlySet<Urgency> = new Set(["bulk", "background"]);
 /** Unanswered for this long, a request (on a dropped connection) no longer holds up the others. */
 const SLOW_ANSWER_MS = 5_000;
 
-/** After a refusal, only half as many go for this long. */
+/** After a refusal, only three quarters as many go for this long. */
 const CAUTIOUS_MS = 10 * 60_000;
 
 /** Asked to wait longer than this, requests fail instead of waiting. */
@@ -239,7 +239,7 @@ function untilRoom(p: Pace, urgency: Urgency): number {
 	if (p.trying) return untilFewerThan(1);
 	if (urgency === "now") return 0;
 	const room = ROOM[urgency];
-	const most = p.cautiousUntil > now ? room.sent / 2 : room.sent;
+	const most = p.cautiousUntil > now ? room.sent * 0.75 : room.sent;
 	const full = p.sent.length < most ? 0 : p.sent[p.sent.length - most] + WINDOW_MS - now;
 	const gap =
 		STEADY.has(urgency) && p.sent.length >= most * 0.75
@@ -255,9 +255,15 @@ function refuseAll(p: Pace, refusal: Refusal): void {
 	for (const urgency of ORDER) for (const waiting of p.waiting[urgency].splice(0)) waiting.fail(refusal.error);
 }
 
+/** Null while signed out, "" for a sign-in from before they had ids. */
+const signInId = () => {
+	const { tokens } = useAuth.getState();
+	return tokens && (tokens.login ?? "");
+};
+
 function storeRefusal({ error, until }: Refusal): void {
-	const login = useAuth.getState().tokens?.login;
-	if (login) writeJSON(REFUSAL_KEY, { login, until, retryAfter: error.retryAfter, reason: error.reason });
+	const login = signInId();
+	if (login !== null) writeJSON(REFUSAL_KEY, { login, until, retryAfter: error.retryAfter, reason: error.reason });
 }
 
 /** The refusal this sign-in was given in another tab or before a reload, if it still stands. */
@@ -266,7 +272,7 @@ function storedRefusal(): Refusal | null {
 	if (!stored || typeof stored !== "object") return null;
 	const { login, until, retryAfter, reason } = stored;
 	const left = typeof until === "number" ? until - Date.now() : 0;
-	if (!login || login !== useAuth.getState().tokens?.login || !(left > 0 && left <= ASK_AGAIN_S * 1000)) {
+	if (typeof login !== "string" || login !== signInId() || !(left > 0 && left <= ASK_AGAIN_S * 1000)) {
 		removeKey(REFUSAL_KEY);
 		return null;
 	}
