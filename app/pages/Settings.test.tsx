@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { settingHash, settingsIndex } from "../components/settings/settingsIndex";
 import { LikeButton } from "../components/library/LibraryActions";
 import { renderWithProviders } from "../components/testUtils";
+import { useHistory } from "../history/store";
+import { useToasts } from "../lib/notify";
 import type * as Platform from "../lib/platform";
 import { useShelfStore } from "../library/shelf";
 import { HOME, setStart } from "../settings/start";
-import { enterDemo, signOut } from "../spotify/auth";
+import { enterDemo, signOut, useAuth } from "../spotify/auth";
 import { getSavedTracks } from "../spotify/endpoints";
 import { queryClient } from "../spotify/queries";
 import Settings from "./Settings";
@@ -129,6 +131,27 @@ describe("Settings", () => {
 		renderWithProviders(<Settings />);
 		expect(screen.getByRole("switch", { name: "Keep running in the menu bar" })).toHaveAccessibleDescription(/the Dock icon or the menu bar icon brings it back/);
 		expect(screen.queryByRole("switch", { name: "Keep running in the tray" })).not.toBeInTheDocument();
+	});
+
+	it("says so when erasing fails after its window was closed, which no longer offers to cancel", async () => {
+		const user = userEvent.setup();
+		useAuth.setState({ status: "signed-in" });
+		const failing = Promise.withResolvers<void>();
+		useHistory.setState({ owner: "me" });
+		vi.spyOn(useHistory.getState(), "clear").mockReturnValue(failing.promise);
+		renderWithProviders(<Settings />);
+		await user.click(screen.getByRole("button", { name: "Sign out and erase data" }));
+		const dialog = screen.getByRole("dialog", { name: "Sign out and erase local data?" });
+		await user.click(within(dialog).getByRole("button", { name: "Erase and sign out" }));
+		expect(within(dialog).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+		await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
+		await act(async () => failing.reject(new Error("The database is locked.")));
+		await waitFor(() =>
+			expect(useToasts.getState().toasts).toMatchObject([
+				{ title: "Couldn't erase your data", description: "The database is locked." },
+			]),
+		);
+		expect(useAuth.getState().status).toBe("signed-in");
 	});
 
 	it("clears the cache without unhooking what is on screen: the player bar's heart still unlikes a liked song", async () => {
