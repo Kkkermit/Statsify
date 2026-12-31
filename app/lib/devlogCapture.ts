@@ -18,7 +18,10 @@ function describeArgs(args: unknown[]): { message: string; data?: unknown } {
 		} else if (typeof a === "number" || typeof a === "boolean" || a == null) parts.push(String(a));
 		else extra.push(a);
 	}
-	return { message: parts.join(" ") || "(object)", data: extra.length === 0 ? undefined : extra.length === 1 ? extra[0] : extra };
+	return {
+		message: parts.join(" ") || "(object)",
+		data: extra.length === 0 ? undefined : extra.length === 1 ? extra[0] : extra,
+	};
 }
 
 function sourceOf(url: string): string {
@@ -68,7 +71,8 @@ function requestBody(body: BodyInit | null | undefined): unknown {
 	if (body == null) return undefined;
 	if (typeof body === "string") {
 		// Form-encoded, like the sign-in's token request: as fields, its secrets get masked.
-		if (!body.startsWith("{") && !body.startsWith("[") && /=/.test(body) && !/\s/.test(body)) return new URLSearchParams(body);
+		if (!body.startsWith("{") && !body.startsWith("[") && /=/.test(body) && !/\s/.test(body))
+			return new URLSearchParams(body);
 		return parsed(body, "json");
 	}
 	if (body instanceof URLSearchParams || body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return body;
@@ -113,11 +117,27 @@ async function logIpcFetch(cmd: string, send: () => Promise<Response>, started: 
 				.clone()
 				.text()
 				.catch(() => "")
-				.then((text) => log({ ...entry, message: `${cmd} → ${text.replace(/^"|"$/g, "") || "error"}`, status: "error", ok: false, ms, data: { error: text } }));
+				.then((text) =>
+					log({
+						...entry,
+						message: `${cmd} → ${text.replace(/^"|"$/g, "") || "error"}`,
+						status: "error",
+						ok: false,
+						ms,
+						data: { error: text },
+					}),
+				);
 		} else if (!quiet) log({ ...entry, message: `${cmd} → ok`, status: "ok", ok: true, ms });
 		return response;
 	} catch (err) {
-		log({ ...entry, message: `${cmd} → failed`, status: "error", ok: false, ms: Math.round(performance.now() - started), data: { error: err } });
+		log({
+			...entry,
+			message: `${cmd} → failed`,
+			status: "error",
+			ok: false,
+			ms: Math.round(performance.now() - started),
+			data: { error: err },
+		});
 		throw err;
 	}
 }
@@ -146,7 +166,12 @@ function captureConsole(): void {
 
 function captureErrors(): void {
 	window.addEventListener("error", (e) => {
-		log({ kind: "error", source: "uncaught", message: e.message || "Uncaught error", data: { file: e.filename, line: e.lineno, column: e.colno, error: e.error } });
+		log({
+			kind: "error",
+			source: "uncaught",
+			message: e.message || "Uncaught error",
+			data: { file: e.filename, line: e.lineno, column: e.colno, error: e.error },
+		});
 	});
 	window.addEventListener("unhandledrejection", (e) => {
 		const { message, data } = describeArgs([e.reason]);
@@ -168,7 +193,10 @@ function captureFetch(): void {
 		const source = sourceOf(url);
 		const name = `${method} ${redactUrl(url)}`;
 		const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-		const request = { authorization: headers.has("authorization") ? "Bearer ••• (hidden)" : undefined, body: requestBody(init?.body) };
+		const request = {
+			authorization: headers.has("authorization") ? "Bearer ••• (hidden)" : undefined,
+			body: requestBody(init?.body),
+		};
 		const end = logCall({ kind: "api", source, message: name, method, url, data: { request } });
 		try {
 			const response = await originalFetch(input, init);
@@ -185,14 +213,28 @@ function captureFetch(): void {
 						status,
 						ok,
 						ms,
-						data: { request, response: { status, statusText: response.statusText, retryAfter: response.headers.get("retry-after") ?? undefined, body: withoutPlays(url.split("?")[0], received) } },
+						data: {
+							request,
+							response: {
+								status,
+								statusText: response.statusText,
+								retryAfter: response.headers.get("retry-after") ?? undefined,
+								body: withoutPlays(url.split("?")[0], received),
+							},
+						},
 					}),
 				);
 			return response;
 		} catch (err) {
 			// A deadline aborts with a TimeoutError, whatever the page wanted with an AbortError.
-			const status = nameOf(err) === "AbortError" ? CANCELLED : nameOf(err) === "TimeoutError" ? "timed out" : "network error";
-			end({ message: `${name} → ${status === "network error" ? "failed" : status}`, status, ok: false, data: { request, error: err } });
+			const status =
+				nameOf(err) === "AbortError" ? CANCELLED : nameOf(err) === "TimeoutError" ? "timed out" : "network error";
+			end({
+				message: `${name} → ${status === "network error" ? "failed" : status}`,
+				status,
+				ok: false,
+				data: { request, error: err },
+			});
 			throw err;
 		}
 	};
@@ -213,11 +255,22 @@ function captureSlowness(): void {
 		}
 	};
 	watch("longtask", (e) => {
-		if (e.duration >= SLOW_TASK_MS) log({ kind: "event", source: "performance", message: "The app was busy and couldn't respond", ms: Math.round(e.duration) });
+		if (e.duration >= SLOW_TASK_MS)
+			log({
+				kind: "event",
+				source: "performance",
+				message: "The app was busy and couldn't respond",
+				ms: Math.round(e.duration),
+			});
 	});
 	watch("resource", (e) => {
 		if (e.duration < SLOW_FILE_MS || !e.name.startsWith(location.origin)) return;
-		log({ kind: "event", source: "performance", message: `Slow to download: ${e.name.slice(location.origin.length)}`, ms: Math.round(e.duration) });
+		log({
+			kind: "event",
+			source: "performance",
+			message: `Slow to download: ${e.name.slice(location.origin.length)}`,
+			ms: Math.round(e.duration),
+		});
 	});
 }
 
