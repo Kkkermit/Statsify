@@ -252,11 +252,11 @@ Choose **Turn on lyrics**, or turn on **Settings → Lyrics → Show lyrics**.
 
 ### "You're offline"
 
-Statsify can't reach Spotify. Check your connection; pages load again when you're back online. Your
-saved history, folders and pins still open (once you've been signed in online).
+Statsify can't reach Spotify. Check your connection; pages load by themselves when you're back online.
+Your saved history, folders and pins still open (once you've been signed in online).
 
 If you are connected, a Wi-Fi sign-in page (in a hotel or on a train, say) may be answering instead of
-Spotify. Sign in to the Wi-Fi in your browser, then try again.
+Spotify. Sign in to the Wi-Fi in your browser, and the page loads within a minute.
 
 ### "Spotify asked us to slow down"
 
@@ -273,9 +273,8 @@ meanwhile.
 
 ### "Spotify had a problem"
 
-Spotify's servers aren't answering properly. Statsify has already tried loading it again; wait a
-minute and choose **Try again**. A player button that got this message did nothing: press it again
-once Spotify is back.
+Spotify's servers aren't answering properly. The page loads by itself once they do, or choose **Try
+again**. A player button that got this message did nothing: press it again once Spotify is back.
 
 ### Stats or playlists look out of date
 

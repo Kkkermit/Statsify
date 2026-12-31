@@ -131,7 +131,7 @@ function useRateLimitNotice() {
 	useEffect(
 		() =>
 			onRateLimit((wait) => {
-				if (wait === null || wait < 3) return;
+				if (wait < 3) return;
 				toast("Spotify asked Statsify to slow down", { description: `Everything carries on by itself in about ${Math.ceil(wait)} seconds.` });
 			}),
 		[],
