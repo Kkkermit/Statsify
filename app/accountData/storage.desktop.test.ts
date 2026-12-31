@@ -24,7 +24,7 @@ const { openAccountData, keepParts, removeParts, useAccountData } = await import
 
 const FOUND = {
 	searches: { searches: [{ at: Date.UTC(2024, 0, 1), query: "a very private search 😀\ud83d", opened: [] }] },
-	interests: { interests: ["Coffee"] },
+	interests: { interests: ["Coffee"], codes: null },
 };
 
 beforeEach(() => {

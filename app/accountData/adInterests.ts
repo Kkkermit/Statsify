@@ -28,7 +28,9 @@ function words(s: string): string | null {
 }
 
 /** Null for what only says something to Spotify: a code, an id, a test. */
-export function adInterest(raw: string): AdInterest | null {
+export function adInterest(code: string): AdInterest | null {
+	// One separator at a time: the patterns would try every way to split a long run of them.
+	const raw = code.replace(/([\s_])[\s_]+/g, "$1");
 	const found = (group: AdGroupId, s: string | undefined): AdInterest | null => {
 		const name = s ? words(s) : null;
 		return name ? { group, name } : null;
@@ -50,8 +52,8 @@ export function adInterest(raw: string): AdInterest | null {
 	const playlist = /^algorithmic[\s_](?:\[\w+\][\s_])?(.+?)[\s_]sponsored[\s_]playlist/i.exec(raw);
 	if (playlist) return found("habits", `Listens to ${playlist[1]}`);
 	const likeness = /^2P[\s_]+(.+?)[\s_]lookalike$/i.exec(raw);
-	if (likeness) return found("advertisers", likeness[1].replace(/^spotify\s+/i, ""));
-	const custom = /^[123]P[\s_]+(?:custom[\s_]+)?(.+)$/i.exec(raw);
+	if (likeness) return found("advertisers", likeness[1].replace(/^spotify[\s_]+/i, ""));
+	const custom = /^[123]P[\s_]+(?:custom(?:[\s_]+|$))?(.*)$/i.exec(raw);
 	return found(custom ? "habits" : "interests", custom?.[1] ?? raw);
 }
 

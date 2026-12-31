@@ -1,7 +1,7 @@
 /** Reads Spotify's own recaps from an export: Wrapped, and Sound Capsule's months, weeks and highlights. */
 import { baseName } from "../history/parse";
 import { ISO_DAY, isObj, link, num, rows, str } from "./fields";
-import { CAPS, label, momentKey, text, uri, type Obj } from "./parts";
+import { CAPS, fuller, label, momentKey, obj, says, text, uri, type Obj } from "./parts";
 import type {
 	Capsule,
 	CapsuleMonth,
@@ -49,16 +49,7 @@ const millis = (x: Obj, ...keys: string[]): number | null => {
 	const seconds = num(x, ...keys);
 	return seconds === null ? null : seconds * 1000;
 };
-const part = (v: unknown): Obj => (isObj(v) ? v : {});
 const array = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, CAPS.top) : []);
-
-/** How much a recap says: the fuller of two for one period is kept. */
-const said = (r: Capsule | Wrapped) =>
-	r.topSongs.length +
-	r.topArtists.length +
-	r.topGenres.length +
-	(r.ms === null ? 0 : 1) +
-	("year" in r ? r.topAlbums.length + (r.more ? 1 : 0) : 0);
 
 /** "Cloud State Society" for "CLOUD_STATE_SOCIETY". */
 const fromCode = (v: unknown): string | null =>
@@ -93,23 +84,18 @@ function readAge(x: Obj): WrappedMore["age"] {
 }
 
 function readMore(json: Obj): WrappedMore {
-	const [party, artists, albums, club] = [
-		part(json.party),
-		part(json.topArtists),
-		part(json.topAlbums),
-		part(json.clubs),
-	];
+	const [party, artists, albums, club] = [obj(json.party), obj(json.topArtists), obj(json.topAlbums), obj(json.clubs)];
 	const clubName = fromCode(club.userClub);
 	const share = num(artists, "topNPercentileFan");
 	return {
 		artists: array(party.topArtistUris).flatMap((u) => uri(u) ?? []),
-		albumsFinished: num(albums, "numCompletedAlbums") ?? num(party, "numListenedAlbums"),
+		albumsFinished: num(albums, "numCompletedAlbums"),
 		// Wrapped only tells the closest fans: anything larger is on some other scale.
 		fanShare: share !== null && share <= 0.2 ? share : null,
 		daysListened: num(party, "totalNumListeningDays"),
 		streak: num(party, "streakNumListeningDays"),
 		artistsDiscovered: num(party, "numArtistsDiscovered"),
-		age: readAge(part(json.listeningAge)),
+		age: readAge(obj(json.listeningAge)),
 		club: clubName ? { name: clubName, role: fromCode(club.role) } : null,
 		moods: {
 			night: num(party, "percentListenedNight"),
@@ -119,8 +105,8 @@ function readMore(json: Obj): WrappedMore {
 			party: num(party, "percentPartyTracks"),
 		},
 		tempo: num(party, "weightedMsAvgTempo") || null,
-		race: readRace(part(json.topArtistRace).topArtists),
-		stories: array(part(json.archiveReports).archiveReports).flatMap((x) => {
+		race: readRace(obj(json.topArtistRace).topArtists),
+		stories: array(obj(json.archiveReports).archiveReports).flatMap((x) => {
 			const on = isObj(x) ? /^(\d{4})-?(\d\d)-?(\d\d)$/.exec(str(x, "columnQualifier", "date") ?? "") : null;
 			const title = isObj(x) ? str(x, "title") : null;
 			return isObj(x) && on && title
@@ -166,11 +152,18 @@ function readMoment(type: string, date: string, x: Obj): Moment | null {
 
 const DAY = 86_400_000;
 
-/** Whether recaps dated `dates` are a week's each. Null for shorter ones, whose figures aren't those of either. */
-function areWeeks(dates: string[]): boolean | null {
+/**
+ * Whether recaps dated `dates` are a week's each, by their Mondays, or a month's. `recent` is for a file with
+ * highlights, as those by the week are. Null for shorter ones, whose figures aren't those of either.
+ */
+function areWeeks(dates: string[], recent: boolean): boolean | null {
 	const days = [...new Set(dates)].map((d) => Date.parse(d.slice(0, 10)) / DAY).sort((a, b) => a - b);
-	if (days.some((d, i) => d - days[i - 1] < 7)) return null;
-	return dates.some((d) => /^\d{4}-\d\d-(?!01)\d\d/.test(d));
+	const gap = Math.min(...days.slice(1).map((d, i) => d - days[i]));
+	if (gap < 7) return null;
+	if (gap < 28) return true;
+	// Day 4 of 1970 was a Monday. The first of a month can be one too.
+	const mondays = days.every((d) => d % 7 === 4);
+	return mondays && (recent || !dates.every((d) => /^\d{4}-\d\d(-01|$)/.test(d)));
 }
 
 export class Recaps {
@@ -182,8 +175,8 @@ export class Recaps {
 	/** Wrapped2024.json: the year is in its name, or in the day with the most listening. */
 	readWrapped(name: string, json: unknown): boolean {
 		if (!isObj(json)) return false;
-		const [artists, tracks, genres] = [part(json.topArtists), part(json.topTracks), part(json.topGenres)];
-		const metrics = part(json.yearlyMetrics);
+		const [artists, tracks, genres] = [obj(json.topArtists), obj(json.topTracks), obj(json.topGenres)];
+		const metrics = obj(json.yearlyMetrics);
 		const day = ISO_DAY.exec(str(metrics, "mostListenedDay", "topDay") ?? "");
 		const year = /20\d\d/.exec(baseName(name))?.[0] ?? day?.[1] ?? num(json, "year");
 		if (!year || Number(year) < 2015 || Number(year) > 2100) return false;
@@ -202,28 +195,23 @@ export class Recaps {
 			artists: num(artists, "numUniqueArtists", "distinctArtistsPlayed"),
 			genres: num(genres, "totalNumGenres", "numGenres"),
 			topDay: day ? { day: day[0], ms: minutes === null ? null : minutes * 60_000 } : null,
-			more: null,
+			more: readMore(json),
 		};
-		const more = readMore(json);
-		const hasMore = Object.values(more).some((v) =>
-			Array.isArray(v) ? v.length : isObj(v) ? Object.values(v).some((x) => x !== null) : v !== null,
-		);
-		if (hasMore) w.more = more;
-		if (!said(w) && w.songs === null && w.artists === null && w.genres === null && !w.topDay) return false;
+		if (!says({ ...w, year: null })) return false;
 		const before = this.wrapped.get(w.year);
-		if (!before || said(w) > said(before)) this.wrapped.set(w.year, w);
+		if (!before || fuller(w, before) > 0) this.wrapped.set(w.year, w);
 		return true;
 	}
 
 	readCapsule(json: unknown): Reading {
-		const recaps = this.readRecaps(isObj(json) ? json.stats : json);
 		const highlights = isObj(json) ? this.readHighlights(json.highlights) : null;
+		const recaps = this.readRecaps(isObj(json) ? json.stats : json, highlights !== null);
 		if (highlights === null) return recaps ?? false;
 		return recaps === false || highlights === false ? (recaps || highlights ? "partly" : false) : true;
 	}
 
 	/** A recap for each of the last months or, since 2026, weeks. Null when there are none in `v`. */
-	private readRecaps(v: unknown): boolean | null {
+	private readRecaps(v: unknown, recent: boolean): boolean | null {
 		const dated: { date: string; recap: Capsule }[] = [];
 		const listed = array(v).filter(isObj);
 		for (const x of listed) {
@@ -239,10 +227,13 @@ export class Recaps {
 				topArtists: readEntries(x.topArtists, "artist"),
 				topGenres: readEntries(x.topGenres, "genre"),
 			};
-			if (said(recap) || recap.streams) dated.push({ date, recap });
+			if (recap.streams || says({ ...recap, streams: null })) dated.push({ date, recap });
 		}
 		if (!dated.length) return listed.length ? false : null;
-		const weekly = areWeeks(dated.map((d) => d.date));
+		const weekly = areWeeks(
+			dated.map((d) => d.date),
+			recent,
+		);
 		if (weekly === null) return false;
 		for (const { date, recap } of dated)
 			if (weekly) keepFuller(this.weeks, date.slice(0, 10), { week: date.slice(0, 10), ...recap });
@@ -300,9 +291,8 @@ export class Recaps {
 	}
 }
 
-/** The one of two recaps of a period that says more or, as a week can still be going, the longer. */
 function keepFuller<T extends Capsule>(all: Map<string, T>, key: string, recap: T): void {
 	const before = all.get(key);
 	if (!before && all.size >= CAPS.recaps) return;
-	if (!before || (said(recap) - said(before) || (recap.ms ?? 0) - (before.ms ?? 0)) > 0) all.set(key, recap);
+	if (!before || fuller(recap, before) > 0) all.set(key, recap);
 }

@@ -179,9 +179,9 @@ test("files dropped while others are read are read next, and the result counts t
 	arrive();
 	const rows = page.getByRole("group", { name: "Files" }).getByRole("row");
 	await expect(rows.filter({ hasText: "Streaming_History_Audio_" })).toHaveText([
-		/_2024\.json.*?500 *0$/,
-		/_2023\.json.*?700 *0$/,
-		/_2024\.json.*?005 *0$/,
+		/_2024\.jsonExtended streaming history50$/,
+		/_2023\.jsonExtended streaming history70$/,
+		/_2024\.jsonExtended streaming history05$/,
 	]);
 	await expect(page.getByText("Imported 12 plays", { exact: true })).toBeVisible();
 	await expect(page.getByText("12 plays in your history")).toBeVisible();

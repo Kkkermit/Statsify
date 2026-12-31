@@ -10,7 +10,7 @@ import { PART_IDS, type Parts } from "./types";
 const search = (query: string, day = 1) => ({ at: Date.UTC(2024, 0, day), query, opened: [] });
 const FOUND: Partial<Parts> = {
 	searches: { searches: [search("abba")] },
-	interests: { interests: ["Coffee"] },
+	interests: { interests: ["Coffee"], codes: null },
 	profile: { joinedAt: null, followers: 3, following: null, blocked: null },
 };
 const kept = async (owner = "me") =>
@@ -114,7 +114,7 @@ describe("what is kept of an export", () => {
 	});
 
 	it("in the demo adds to the sample, and what is removed stays removed", async () => {
-		await keepParts("demo", { interests: { interests: ["Coffee"] } }, ["interests"]);
+		await keepParts("demo", { interests: { interests: ["Coffee"], codes: null } }, ["interests"]);
 		expect((await kept("demo")).sort()).toEqual([...PART_IDS].sort());
 		await removeParts("demo", PART_IDS);
 		signOut();

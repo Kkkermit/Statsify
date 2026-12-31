@@ -380,7 +380,7 @@ describe("what an import finds besides plays", () => {
 });
 
 describe("an export without plays", () => {
-	const found: FoundData = { parts: { interests: { interests: ["Coffee"] } }, leftAlone: ["payments"], unread: [] };
+	const found: FoundData = { parts: { interests: { interests: ["Coffee"], codes: null } }, leftAlone: ["payments"], unread: [] };
 
 	it("hands over what it held and leaves the history as it was, saving nothing", async () => {
 		const first = startImport(FILES, "me", open);
