@@ -794,7 +794,8 @@ refusal rolls back with an error toast, and answers from an older session are dr
 Library's Liked songs list and count are updated in the cache rather than downloaded again.
 
 **Adding to playlists** (`library/addToPlaylist.ts`, `components/library/AddToPlaylistDialog.tsx`,
-one dialog in the app shell opened with `openAddToPlaylist`): "Add to playlist…" in the ⋯ menu
+one dialog in the app shell opened with `openAddToPlaylist` in `library/addToPlaylistStore.ts`, all
+that start-up needs of it): "Add to playlist…" in the ⋯ menu
 and next to the heart on Now Playing. It lists only the playlists Spotify accepts additions to
 (your own and collaborative ones), with a filter past eight, and "New playlist" makes a private
 one that starts with the song. Spotify keeps duplicates; when the song was added this session,

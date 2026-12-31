@@ -1,6 +1,6 @@
 import { CirclePlus, Heart } from "lucide-react";
 import { cn } from "../../lib/cn";
-import { canAddToPlaylist, openAddToPlaylist } from "../../library/addToPlaylist";
+import { canAddToPlaylist, openAddToPlaylist } from "../../library/addToPlaylistStore";
 import { useLiked } from "../../library/liked";
 import { usePlayer } from "../../player/store";
 import type { Track } from "../../spotify/types";

@@ -2,7 +2,7 @@ import { ChartNoAxesColumn, CirclePlus, Copy, Disc3, ExternalLink, Headphones, H
 import { copyText } from "../../lib/clipboard";
 import { useHistory } from "../../history/store";
 import { useNavigate } from "react-router";
-import { canAddToPlaylist, openAddToPlaylist } from "../../library/addToPlaylist";
+import { canAddToPlaylist, openAddToPlaylist } from "../../library/addToPlaylistStore";
 import { setLiked, useLiked } from "../../library/liked";
 import { openExternal } from "../../lib/platform";
 import { usePreview } from "../../player/preview";
