@@ -3,7 +3,18 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
 import { accountDataFiles } from "./fake-export";
-import { box, enterDemo, historyFile, holdAnswers, jsonFile, openPage, settled, trackErrors } from "./helpers";
+import {
+	box,
+	changeSavedHistory,
+	enterDemo,
+	historyFile,
+	holdAnswers,
+	jsonFile,
+	noSeriousA11y,
+	openPage,
+	settled,
+	trackErrors,
+} from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
 
@@ -263,6 +274,37 @@ test("an import can be cancelled until it is being saved, and one that fails say
 	await expect(page.getByText("History deleted")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Import complete" })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
+});
+
+test("a history the browser can't read is kept until it's deleted, and says so everywhere", async ({ page }) => {
+	const errors = trackErrors(page);
+	await mockSpotify(page);
+	await page.goto("/import");
+	await page.locator('input[type="file"]').setInputFiles(historyFile(5));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	const plays = await changeSavedHistory(page, { version: 9 });
+	expect(plays).toBeGreaterThanOrEqual(5);
+
+	await page.goto("/insights");
+	const alert = page.getByRole("alert").filter({ hasText: "Your listening history couldn't be opened" });
+	await expect(alert).toContainText("damaged, or a newer version of Statsify saved it");
+	await alert.getByRole("link", { name: "delete it on the Import page" }).click();
+	await expect(alert).toBeVisible();
+	await page.locator('input[type="file"]').setInputFiles(historyFile(7));
+	await expect(page.getByRole("alert").filter({ hasText: "can't be saved right now" })).toBeVisible();
+	expect(await changeSavedHistory(page)).toBe(plays);
+	await noSeriousA11y(page, "a history that can't be read");
+
+	await alert.getByRole("button", { name: "Delete history" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(page.getByText("History deleted")).toBeVisible();
+	await expect(alert).toHaveCount(0);
+	// Nor does the line about saving new plays go on about it.
+	await expect(page.getByText("damaged")).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
+	await page.locator('input[type="file"]').setInputFiles(historyFile(7));
+	await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	expect(errors).toEqual([]);
 });
 
 test("deleting the history stops the import that would bring plays back", async ({ page }) => {

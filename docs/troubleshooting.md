@@ -215,6 +215,10 @@ streaming history again: that puts both right.
 Statsify stops saving rather than risk overwriting your history. Choose **Try again**. If the message
 says the file is from a newer version of Statsify, [update Statsify](install.md#updating).
 
+In a browser, a history that's damaged, or that a newer version of Statsify saved, is kept as it is too.
+Reload the page, which also fetches the newest version. If that doesn't help, **Import history → Delete
+history** starts again: import your export once more and nothing in it is lost.
+
 ## Lyrics
 
 ### "No lyrics for this song yet"

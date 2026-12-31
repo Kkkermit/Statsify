@@ -521,7 +521,9 @@ loading for ever. Until it has opened nothing claims there is no history (no "im
 yet). While it loads they show `HistorySkeleton` (the saved log, rows): the stat tiles and first
 chart they open with, saying after 8 s that opening is taking longer than usual. When the database
 can't be opened (locked, damaged, from a newer version) the phase is `unavailable` and they show
-`HistoryUnavailable` (why, and Try again), never the import nudge; a save the database refused says
+`HistoryUnavailable` (why, and Try again), never the import nudge. So does a history in the browser that
+this version can't read (`UnreadableHistoryError`: damaged, or from a newer one): it's kept as it is, and
+the Import page offers Delete history with it; the demo's is made again. A save the database refused says
 so ("Couldn't save new plays: …"), not that Spotify couldn't be reached.
 
 **Names, dates and figures lead somewhere**, the same way in every list. A row from the history opens

@@ -8,7 +8,7 @@ import { devlog } from "../lib/devlog";
 import { errorMessage, isChunkError } from "../lib/errors";
 import { CODE_UNAVAILABLE } from "../lib/onDemand";
 import { emptyDataset, isValidDataset, type Dataset } from "./dataset";
-import { deleteDataset, HistoryChangedError, loadDataset, onHistoryChangedElsewhere, saveDataset } from "./storage";
+import { deleteDataset, HistoryChangedError, loadDataset, onHistoryChangedElsewhere, saveDataset, UnreadableHistoryError } from "./storage";
 import type { FileResult } from "./parse";
 import type { ImportMessage, ImportRequest } from "./import.worker";
 
@@ -22,6 +22,8 @@ interface HistoryStore {
 	loadingSince: number | null;
 	/** Why storage couldn't be read. Writes are refused meanwhile, so real history is never overwritten. */
 	storageError: string | null;
+	/** With `storageError`: storage works, but this version can't read what it holds. Deleting that starts again. */
+	unreadable: boolean;
 	/** Returns the load in flight, if there is one. */
 	load: (owner: string) => Promise<void>;
 	retry: () => Promise<void>;
@@ -53,17 +55,17 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 	status: "idle",
 	loadingSince: null,
 	storageError: null,
+	unreadable: false,
 	load: (owner) => {
 		const state = get();
 		if (state.owner === owner && state.status === "ready") return Promise.resolve();
 		if (loading && loading.owner === owner && loading.epoch === epoch) return loading.promise;
 		const myEpoch = epoch;
-		set({ owner, status: "loading", dataset: null, storageError: null, loadingSince: Date.now() });
+		set({ owner, status: "loading", dataset: null, storageError: null, unreadable: false, loadingSince: Date.now() });
 		const promise = (async () => {
 			let ds: Dataset | null = null;
 			try {
 				const stored = await loadDataset(owner);
-				// A damaged history counts as none: the next save takes its place.
 				if (stored && isValidDataset(stored) && stored.owner === owner) ds = stored;
 				if (!ds && owner === "demo") {
 					const { generateDemoDataset } = await import("./demo");
@@ -73,7 +75,7 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 			} catch (err) {
 				if (epoch === myEpoch && get().owner === owner) {
 					const reason = isChunkError(err) ? errorMessage(err).detail : err instanceof Error ? err.message : String(err);
-					set({ dataset: null, status: "ready", loadingSince: null, storageError: reason });
+					set({ dataset: null, status: "ready", loadingSince: null, storageError: reason, unreadable: err instanceof UnreadableHistoryError });
 				}
 				return;
 			}
@@ -99,14 +101,14 @@ export const useHistory = create<HistoryStore>()((set, get) => ({
 			if (loading?.owner === owner) await loading.promise;
 			await deleteDataset(owner);
 			erasures++;
-			if (get().owner === owner) set({ dataset: null, status: "ready" });
+			if (get().owner === owner) set({ dataset: null, status: "ready", storageError: null, unreadable: false });
 		});
 	},
 	reset: () => {
 		epoch++;
 		loading = null;
 		stopActiveImport("Import cancelled because you signed out.");
-		set({ owner: null, dataset: null, status: "idle", storageError: null, loadingSince: null });
+		set({ owner: null, dataset: null, status: "idle", storageError: null, unreadable: false, loadingSince: null });
 	},
 }));
 
@@ -170,23 +172,27 @@ export function mutate(
 	});
 }
 
-// In turn with this tab's own writes.
-onHistoryChangedElsewhere((owner) => {
-	void enqueue(async () => {
+/** Shows what storage holds now, in turn with this tab's own writes, for a change made outside this session. */
+export function reread(owner: string): Promise<void> {
+	return enqueue(async () => {
 		const session = epoch;
 		const current = () => {
 			const s = useHistory.getState();
-			return epoch === session && s.owner === owner && s.status === "ready" && !s.storageError;
+			return epoch === session && s.owner === owner && s.status === "ready";
 		};
-		// What a load in flight reads may be from just before the other tab's save.
+		// What a load in flight reads may be from just before that change.
 		await loading?.promise;
 		if (!current()) return;
 		const stored = await loadDataset(owner).catch(() => undefined);
 		if (stored === undefined || !current()) return;
-		if (!stored) useHistory.setState({ dataset: null });
-		else if (isValidDataset(stored) && stored.owner === owner) useHistory.setState({ dataset: stored });
+		// Read, whatever kept it from being read before.
+		const readable = { storageError: null, unreadable: false };
+		if (!stored) useHistory.setState({ dataset: null, ...readable });
+		else if (isValidDataset(stored) && stored.owner === owner) useHistory.setState({ dataset: stored, ...readable });
 	});
-});
+}
+
+onHistoryChangedElsewhere((owner) => void reread(owner));
 
 export interface ImportProgress {
 	file: string;

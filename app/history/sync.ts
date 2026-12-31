@@ -5,7 +5,7 @@ import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
 import { FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
-import { historyErasures, historySession, mutate, StaleSessionError } from "./store";
+import { historyErasures, historySession, mutate, StaleSessionError, useHistory } from "./store";
 
 export function mergeRecentPlays(base: Dataset, plays: RecentPlay[]): { dataset: Dataset; added: number } {
 	const music = plays.filter((p) => p.track.kind === "track" && Number.isFinite(Date.parse(p.playedAt)));
@@ -56,6 +56,11 @@ export const useSyncStatus = create<SyncStatus>(() => NOT_SYNCED);
 export function resetSyncStatus(): void {
 	useSyncStatus.setState(NOT_SYNCED);
 }
+
+// Once a history that couldn't be read is gone, or read after all, that is no longer why plays aren't saved.
+useHistory.subscribe((s, prev) => {
+	if (prev.storageError !== null && s.storageError === null && useSyncStatus.getState().saveFailed) resetSyncStatus();
+});
 
 let inFlight: { session: number; promise: Promise<number> } | null = null;
 
