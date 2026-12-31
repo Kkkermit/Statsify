@@ -159,10 +159,10 @@ export default function Recent() {
 					Plays are saved automatically while the app is open. Import your Spotify data export to fill in everything before that.
 				</EmptyState>
 			) : (
-				<div className="card overflow-hidden">
+				<div className="card overflow-clip">
 					<table className="w-full text-left text-sm">
 						<caption className="sr-only">Most recent 300 plays in your saved log</caption>
-						<thead className="border-b border-line text-muted">
+						<thead className="sticky-head text-muted shadow-[0_1px_0_var(--border)]">
 							<tr>
 								{/* The song takes the width the figures don't need: left to the table, a phone gives it 75 px. */}
 								<th scope="col" className="w-full px-4 py-3 font-semibold">
@@ -183,7 +183,7 @@ export default function Recent() {
 										<button
 											type="button"
 											onClick={() => openEntity({ ref: { kind: "track", track: row.track } })}
-											className="block max-w-full truncate text-left font-semibold text-fg underline-offset-2 hover:underline focus-visible:underline"
+											className="block max-w-full scroll-mt-14 truncate text-left font-semibold text-fg underline-offset-2 hover:underline focus-visible:underline"
 										>
 											{row.name}
 										</button>
