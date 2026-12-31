@@ -330,3 +330,56 @@ describe("requests out while another account signs in", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("a token Spotify refuses (401)", () => {
+	const refreshes = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => String(url).includes("accounts.spotify.com")).length;
+	const spotifyThat = (accepts: (token: string) => boolean) => {
+		let n = 1;
+		const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			if (String(url).includes("accounts.spotify.com")) return json({ access_token: `renewed-${++n}`, expires_in: 3600 });
+			const token = String((init?.headers as Record<string, string>).Authorization).replace("Bearer ", "");
+			return accepts(token) ? json({ ok: true }) : json({ error: { status: 401, message: "The access token expired" } }, { status: 401 });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		return fetchMock;
+	};
+
+	it("is renewed once for all the requests refused with it", async () => {
+		signIn();
+		const fetchMock = spotifyThat((token) => token !== "access-1");
+		await Promise.all(Array.from({ length: 5 }, (_, i) => spotify(`/artists/${i}`)));
+		expect(refreshes(fetchMock)).toBe(1);
+	});
+
+	it("isn't renewed over and over when Spotify refuses the new one too", async () => {
+		signIn();
+		const fetchMock = spotifyThat(() => false);
+		for (let i = 0; i < 6; i++) await expect(spotify(`/artists/${i}`)).rejects.toMatchObject({ code: "unauthorized" });
+		expect(refreshes(fetchMock)).toBeLessThanOrEqual(2);
+	});
+});
+
+describe("reads tried again after a server error", () => {
+	it("don't all come back at the same moment", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn();
+			const times: number[] = [];
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => {
+					times.push(performance.now());
+					return json({ error: { status: 503, message: "Service unavailable" } }, { status: 503 });
+				}),
+			);
+			const all = Promise.allSettled(Array.from({ length: 6 }, (_, i) => spotify(`/artists/${i}`)));
+			await vi.advanceTimersByTimeAsync(10_000);
+			await all;
+			expect(times).toHaveLength(18);
+			expect(new Set(times.slice(6, 12)).size).toBeGreaterThan(3);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

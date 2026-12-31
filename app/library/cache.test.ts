@@ -2,7 +2,7 @@ import { openDB } from "idb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { enterDemo, signOut } from "../spotify/auth";
 import { getMyPlaylists, getPlaylistItems } from "../spotify/endpoints";
-import type { AlbumRef, Playlist, PlaylistItem, Track } from "../spotify/types";
+import type { AlbumRef, Artist, Playlist, PlaylistItem, Track } from "../spotify/types";
 import {
 	clearLibraryCache,
 	closeLibraryCacheForTests,
@@ -92,6 +92,7 @@ async function raw() {
 
 afterEach(async () => {
 	LIMITS.lists = 25;
+	LIMITS.answers = 60;
 	LIMITS.size = 20_000_000;
 	await clearLibraryCache();
 	await closeLibraryCacheForTests();
@@ -207,6 +208,47 @@ describe("the library cache", () => {
 		await saveList("me", "playlist:d", { version: "d", total: 1, items: items.slice(0, 1), playlist: null });
 		expect(await readList("me", "playlist:b")).toBeUndefined();
 		for (const id of ["a", "c", "d"]) expect(await readList("me", `playlist:${id}`), id).toBeDefined();
+	});
+
+	it("keeps top lists, albums and artists as they were, and drops them when malformed", async () => {
+		const artist: Artist = { id: "a1", name: "Artist", uri: "spotify:artist:a1", images: album.images, genres: ["indie"], followers: null };
+		const entry = { version: null, total: null, playlist: null };
+		const tracks = [song("t1"), song("t2", { artists: [] })];
+		const answers = {
+			"top-tracks:short_term": tracks,
+			"top-artists:long_term": [artist],
+			"saved-albums": [{ addedAt: "2024-01-01T00:00:00Z", album }],
+			followed: [artist],
+			"artist:a1": artist,
+			"artist-albums:a1": [album],
+			"album:al1": { ...album, label: null, tracks },
+		} as const;
+		const ids = Object.keys(answers) as (keyof typeof answers)[];
+		for (const id of ids) await saveList("me", id, { ...entry, items: answers[id] as never });
+		for (const id of ids) expect((await readList("me", id))?.items, id).toEqual(answers[id]);
+
+		const { d, close } = await raw();
+		const wrong = ["", "null", "{}", "[7]", '[{"id":"a1"}]', '{"album":null}', JSON.stringify([{ ...artist, images: [{ url: "javascript:alert(1)", width: 1, height: 1 }] }])];
+		for (const id of ids) {
+			for (const rows of wrong) {
+				await d.put("lists", { v: 1, rows, playlist: null }, ["me", id]);
+				await d.put("index", { version: null, savedAt: 1, usedAt: 1, size: 1, total: null }, ["me", id]);
+				await expect(readList("me", id), `${id} ${rows}`).resolves.toBeUndefined();
+			}
+		}
+		close();
+	});
+
+	it("never drops a playlist to make room for albums", async () => {
+		LIMITS.answers = 3;
+		await saveList("me", "playlist:p1", { version: "s", total: 1, items: items.slice(0, 1), playlist: null });
+		for (const id of ["a", "b", "c", "d", "e"]) {
+			await saveList("me", `artist-albums:${id}`, { version: null, total: null, items: [album], playlist: null });
+			await new Promise((r) => setTimeout(r, 2));
+		}
+		expect(await readList("me", "playlist:p1")).toBeDefined();
+		for (const id of ["a", "b"]) expect(await readList("me", `artist-albums:${id}`), id).toBeUndefined();
+		for (const id of ["c", "d", "e"]) expect(await readList("me", `artist-albums:${id}`), id).toBeDefined();
 	});
 
 	it("keeps within the size budget, never dropping the list just saved", async () => {

@@ -1,16 +1,22 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Endpoints from "../spotify/endpoints";
-import type { Artist, Track } from "../spotify/types";
+import type { AlbumRef, Artist, Track } from "../spotify/types";
 
 vi.mock("../spotify/endpoints", async (original) => ({
 	...(await original<typeof Endpoints>()),
 	getTrack: vi.fn(async () => null),
 	getArtist: vi.fn(async () => ({ images: [], genres: [] }) as unknown as Artist),
+	getAlbumRef: vi.fn(async () => null),
+	getTopTracks: vi.fn(async () => []),
+	getTopArtists: vi.fn(async () => []),
 }));
 
 const api = await import("../spotify/endpoints");
-const { useAuth } = await import("../spotify/auth");
+const { currentSession, useAuth } = await import("../spotify/auth");
+const { SpotifyError } = await import("../spotify/client");
+const { takeTurn } = await import("../spotify/pace");
+const { queryClient } = await import("../spotify/queries");
 const { resetArtSession, trackIdOf, useArt, useArtistGenres, useKnownIds, useLinkNames } = await import("./art");
 
 const TRACK = "4uLU6hMCjMI75M1A2tKUQC";
@@ -30,6 +36,8 @@ beforeEach(() => {
 afterEach(() => {
 	useAuth.setState({ status: "signed-out", tokens: null });
 	resetArtSession();
+	queryClient.clear();
+	vi.unstubAllGlobals();
 });
 
 describe("trackIdOf", () => {
@@ -290,5 +298,119 @@ describe("names of links alone", () => {
 		vi.mocked(api.getTrack).mockResolvedValue(null as unknown as Track);
 		const { result } = renderHook(() => useLinkNames([links[0]]));
 		await waitFor(() => expect(result.current.get(links[0])).toBeNull());
+	});
+});
+
+const id = (name: string) => name.replace(/[^a-z0-9]/gi, "").padEnd(22, "0").slice(0, 22);
+const cover = (name: string) => [{ url: `https://i.scdn.co/image/${id(name)}`, width: 640, height: 640 }];
+const artistOf = (name: string, genres = ["indie"]) =>
+	({ id: id(name), name, uri: `spotify:artist:${id(name)}`, images: cover(name), genres, followers: null }) as Artist;
+const albumOf = (name: string) =>
+	({
+		id: id(name),
+		name,
+		uri: `spotify:album:${id(name)}`,
+		images: cover(name),
+		albumType: "album",
+		releaseDate: null,
+		releaseYear: null,
+		artists: [{ id: id("Mara Vale"), name: "Mara Vale", uri: `spotify:artist:${id("Mara Vale")}` }],
+	}) as AlbumRef;
+const songOf = (name: string, album = "Tides") =>
+	({ id: id(name), name, uri: `spotify:track:${id(name)}`, album: albumOf(album), artists: albumOf(album).artists }) as unknown as Track;
+const asked = () => [api.getTrack, api.getArtist, api.getAlbumRef, api.getTopTracks, api.getTopArtists].reduce((n, f) => n + vi.mocked(f as () => unknown).mock.calls.length, 0);
+
+describe("album links", () => {
+	const uri = `spotify:album:${id("Tides")}`;
+	const useAlbumLink = () => ({ name: useLinkNames([uri]).get(uri), cover: useArt({ kind: "album", uri })?.map((i) => i.url), ids: useKnownIds(uri) });
+
+	it("have their name, artist and cover from one look-up, kept for the next start", async () => {
+		seedCache({ v: 1, tracks: {}, artists: {}, names: {} });
+		vi.mocked(api.getAlbumRef).mockResolvedValue(albumOf("Tides"));
+		const { result, unmount } = renderHook(useAlbumLink);
+		await waitFor(() => expect(result.current.name).toEqual({ name: "Tides", artist: "Mara Vale" }));
+		expect(result.current.cover).toEqual([cover("Tides")[0].url]);
+		expect(result.current.ids).toEqual({ album: id("Tides"), artist: id("Mara Vale") });
+		expect(vi.mocked(api.getAlbumRef).mock.calls).toEqual([[id("Tides"), "bulk"]]);
+		await waitFor(() => expect(localStorage.getItem("ss.art")).toContain("Tides"), { timeout: 3_000 });
+		unmount();
+		resetArtSession();
+		expect(renderHook(useAlbumLink).result.current.name).toEqual({ name: "Tides", artist: "Mara Vale" });
+		expect(api.getAlbumRef).toHaveBeenCalledTimes(1);
+	});
+
+	it("aren't believed from storage when malformed", () => {
+		const good = { img: [cover("Tides")[0].url], name: "Tides", artists: [], at: Date.now() };
+		for (const wrong of [{ ...good, img: ["http://evil.example/x.png"] }, { ...good, name: 7 }, { ...good, artists: "Mara" }, { ...good, at: "now" }, "Tides", null]) {
+			seedCache({ v: 1, tracks: {}, artists: {}, names: {}, albums: { [id("Tides")]: wrong } });
+			const { result, unmount } = renderHook(useAlbumLink);
+			expect(result.current).toMatchObject({ name: undefined, cover: undefined });
+			unmount();
+		}
+	});
+});
+
+describe("what Spotify's answers already here hold", () => {
+	it("isn't asked for again: photos, genres, covers and names", async () => {
+		queryClient.setQueryData(["user", "top-artists", "long_term"], [artistOf("Mara Vale")]);
+		queryClient.setQueryData(["user", "saved-tracks"], { items: [{ addedAt: "", track: songOf("Harbour") }], total: 1 });
+		queryClient.setQueryData(["user", "artist-albums", id("Old Pines")], [albumOf("Embers")]);
+		const uris = [`spotify:track:${id("Harbour")}`, `spotify:album:${id("Embers")}`, `spotify:album:${id("Tides")}`];
+		const { result } = renderHook(() => ({
+			photo: useArt({ kind: "artist", name: "MARA VALE", uri: `spotify:track:${id("Some song")}` }),
+			genres: useArtistGenres([{ name: "Mara Vale", uri: null }]).known.get("Mara Vale"),
+			cover: useArt({ kind: "track", uri: uris[0] }),
+			names: useLinkNames(uris),
+		}));
+		await waitFor(() => expect(result.current.names.size).toBe(3));
+		expect([...result.current.names.values()].map((n) => n?.name)).toEqual(["Harbour", "Embers", "Tides"]);
+		expect(result.current.photo?.[0].url).toBe(cover("Mara Vale")[0].url);
+		expect(result.current.genres).toEqual(["indie"]);
+		expect(result.current.cover?.[0].url).toBe(cover("Tides")[0].url);
+		expect(asked()).toBe(0);
+	});
+
+	it("belongs to its session: the demo's answers say nothing about an account's", async () => {
+		queryClient.setQueryData(["demo", "top-artists", "long_term"], [artistOf("Mara Vale")]);
+		renderHook(() => useArt({ kind: "artist", name: "Mara Vale", uri: `spotify:artist:${id("Mara Vale")}` }));
+		await waitFor(() => expect(api.getArtist).toHaveBeenCalledTimes(1));
+	});
+
+	it("is asked for first when a list is long: two requests instead of one for each row", async () => {
+		const names = Array.from({ length: 30 }, (_, i) => `Artist ${i}`);
+		vi.mocked(api.getTopArtists).mockResolvedValue(names.slice(0, 28).map((n) => artistOf(n)));
+		const { result } = renderHook(() => useArtistGenres(names.map((name) => ({ name, uri: `spotify:artist:${id(name)}` }))));
+		await waitFor(() => expect(result.current.pending).toBe(0));
+		expect(api.getTopArtists).toHaveBeenCalledTimes(1);
+		expect(api.getTopTracks).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(api.getArtist).mock.calls.map(([artist]) => artist)).toEqual([id("Artist 28"), id("Artist 29")]);
+	});
+
+	it("comes from the page's own request while that is out, not from a second", async () => {
+		let answer: (artist: Artist) => void = () => undefined;
+		void queryClient.fetchQuery({ queryKey: ["user", "artist", id("Mara Vale")], queryFn: () => new Promise<Artist>((resolve) => (answer = resolve)) });
+		const { result } = renderHook(() => useArt({ kind: "artist", name: "Mara Vale", uri: `spotify:artist:${id("Mara Vale")}` }));
+		await new Promise((r) => setTimeout(r, 10));
+		answer(artistOf("Mara Vale"));
+		await waitFor(() => expect(result.current?.[0].url).toBe(cover("Mara Vale")[0].url));
+		expect(api.getArtist).not.toHaveBeenCalled();
+	});
+});
+
+describe("look-ups Spotify's rate limit refused", () => {
+	it("are made again once it accepts requests, without a new visit", async () => {
+		vi.mocked(api.getTrack).mockRejectedValueOnce(new SpotifyError("API rate limit exceeded", 429, "rate_limited", 0));
+		const { result } = renderHook(() => useArt({ kind: "track", uri: `spotify:track:${id("Harbour")}` }));
+		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(1));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(api.getTrack).toHaveBeenCalledTimes(1);
+		vi.mocked(api.getTrack).mockResolvedValue(songOf("Harbour"));
+		const refused = await takeTurn("now", currentSession());
+		refused.refused(new SpotifyError("API rate limit exceeded", 429, "rate_limited", 0));
+		refused.over();
+		const accepted = await takeTurn("now", currentSession());
+		act(() => accepted.accepted());
+		accepted.over();
+		await waitFor(() => expect(result.current?.[0].url).toBe(cover("Tides")[0].url));
 	});
 });

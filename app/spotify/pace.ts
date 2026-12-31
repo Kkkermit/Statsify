@@ -181,12 +181,18 @@ function goOut(p: Pace, urgency: Urgency): Turn {
 		},
 		refused: (error) => {
 			if (round === p.round) {
-				Object.assign(p, { round: round + 1, refusals: p.refusals + 1, trying: true, cautiousUntil: clock() + CAUTIOUS_MS });
+				Object.assign(p, {
+					round: round + 1,
+					refusals: p.refusals + 1,
+					trying: true,
+					cautiousUntil: clock() + CAUTIOUS_MS,
+				});
 			}
 			// Twice as long each time, from a second when Spotify doesn't say (or the browser won't: CORS), and
 			// from less when it does but goes on refusing.
 			const growing = 2 ** (p.refusals - 1);
-			const seconds = error.retryAfter === null ? growing * (1 + Math.random() / 4) : Math.max(error.retryAfter, growing / 4);
+			const seconds =
+				error.retryAfter === null ? growing * (1 + Math.random() / 4) : Math.max(error.retryAfter, growing / 4);
 			if (error.reason === QUOTA_EXCEEDED || seconds > MAX_WAIT_S) {
 				const wait = Math.min(Math.max(seconds, MAX_WAIT_S), ASK_AGAIN_S);
 				refuseAll(p, { error, until: Date.now() + wait * 1000 });
@@ -235,7 +241,12 @@ function untilRoom(p: Pace, urgency: Urgency): number {
 	const room = ROOM[urgency];
 	const most = p.cautiousUntil > now ? room.sent / 2 : room.sent;
 	const full = p.sent.length < most ? 0 : p.sent[p.sent.length - most] + WINDOW_MS - now;
-	const gap = STEADY.has(urgency) && p.sent.length >= most * 0.75 ? WINDOW_MS / (most / 4) : urgency === "background" ? BACKGROUND_GAP_MS : 0;
+	const gap =
+		STEADY.has(urgency) && p.sent.length >= most * 0.75
+			? WINDOW_MS / (most / 4)
+			: urgency === "background"
+				? BACKGROUND_GAP_MS
+				: 0;
 	return Math.max(0, full, p.last[urgency] + gap - now, untilFewerThan(room.out));
 }
 
@@ -260,7 +271,13 @@ function storedRefusal(): Refusal | null {
 		return null;
 	}
 	const seconds = typeof retryAfter === "number" && retryAfter >= 0 ? retryAfter : null;
-	const error = new SpotifyError("API rate limit exceeded", 429, "rate_limited", seconds, reason === QUOTA_EXCEEDED ? QUOTA_EXCEEDED : null);
+	const error = new SpotifyError(
+		"API rate limit exceeded",
+		429,
+		"rate_limited",
+		seconds,
+		reason === QUOTA_EXCEEDED ? QUOTA_EXCEEDED : null,
+	);
 	return { error, until: until as number };
 }
 

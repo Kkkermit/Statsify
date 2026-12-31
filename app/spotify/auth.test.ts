@@ -181,6 +181,51 @@ describe("sign-in and tokens", () => {
 		expect(localStorage.getItem("ss.auth")).toContain("refresh-1");
 	});
 
+	it("uses the token for its last minute when it can't be renewed yet, unless Spotify has refused it", async () => {
+		signIn(30_000);
+		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+		await expect(getAccessToken()).resolves.toBe("access-1");
+		await expect(getAccessToken(true)).rejects.toMatchObject({ code: "network" });
+	});
+
+	it("asks a failing accounts service less and less often, not once for every request", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn(-60_000);
+			const fetchMock = vi.fn(async () => json({ error: "server_error" }, { status: 503 }));
+			vi.stubGlobal("fetch", fetchMock);
+			for (let t = 0; t < 60_000; t += 250) {
+				await expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" });
+				await vi.advanceTimersByTimeAsync(250);
+			}
+			expect(fetchMock.mock.calls.length).toBeLessThan(10);
+			fetchMock.mockImplementation(async () => json({ access_token: "fresh", expires_in: 3600 }));
+			await vi.advanceTimersByTimeAsync(61_000);
+			await expect(getAccessToken()).resolves.toBe("fresh");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("waits as long as the accounts service asks after a 429, and never holds up the next sign-in", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn(-60_000);
+			const fetchMock = vi.fn(async () => json({}, { status: 429, headers: { "Retry-After": "20" } }));
+			vi.stubGlobal("fetch", fetchMock);
+			await expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" });
+			await vi.advanceTimersByTimeAsync(19_000);
+			await expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" });
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			signOut();
+			signIn(-60_000);
+			fetchMock.mockImplementation(async () => json({ access_token: "fresh", expires_in: 3600 }));
+			await expect(getAccessToken()).resolves.toBe("fresh");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("remembers which account the sign-in is, through refreshes, but not from an earlier session's answer", async () => {
 		signIn(-60_000);
 		rememberAccount("someone-else", currentSession() - 1);

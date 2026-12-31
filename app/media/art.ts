@@ -107,6 +107,7 @@ useAuth.subscribe((state, previous) => {
 export function clearArtCache(): void {
 	cache = emptyArt();
 	failed.clear();
+	soughtNames.clear();
 	deleteArt();
 	notify();
 }
@@ -385,9 +386,10 @@ export function useKnownIds(
 
 /**
  * The names of songs, albums and artists known only by their link. A link has no entry while its name
- * is on its way, and null when Spotify has none or couldn't be asked.
+ * is on its way, and null when Spotify has none or couldn't be asked. `wanted`: false to look none up yet,
+ * as for a list still far below the screen (`useNearScreen`).
  */
-export function useLinkNames(uris: readonly string[]): Map<string, { name: string; artist: string | null } | null> {
+export function useLinkNames(uris: readonly string[], wanted = true): Map<string, { name: string; artist: string | null } | null> {
 	const cacheVersion = useCacheVersion();
 	const names = new Map<string, { name: string; artist: string | null } | null>();
 	const lookups: Want[] = [];
@@ -399,17 +401,18 @@ export function useLinkNames(uris: readonly string[]): Map<string, { name: strin
 		if (next) lookups.push(next);
 		else names.set(uri, entry?.name ? { name: entry.name, artist: "artists" in entry ? (entry.artists[0]?.[1] ?? null) : null } : null);
 	}
-	useLookups(uris.join(" "), cacheVersion, lookups);
+	useLookups(uris.join(" "), cacheVersion, lookups, wanted);
 	return names;
 }
 
 /**
  * Spotify's genres for artists by name, and how many are still being looked up. `seed` holds genres
- * already at hand (those of the top artists), which need no lookup.
+ * already at hand (those of the top artists), which need no lookup. `wanted` as for `useLinkNames`.
  */
 export function useArtistGenres(
 	artists: { name: string; uri: string | null }[],
 	seed?: Map<string, string[]>,
+	wanted = true,
 ): { known: Map<string, string[]>; pending: number } {
 	const cacheVersion = useCacheVersion();
 	const known = new Map<string, string[]>();
@@ -433,6 +436,6 @@ export function useArtistGenres(
 			lookups.push(want);
 		}
 	}
-	const asking = useLookups(artists.map((a) => a.name).join("|"), cacheVersion, lookups);
+	const asking = useLookups(artists.map((a) => a.name).join("|"), cacheVersion, lookups, wanted);
 	return { known, pending: asking ? pending : 0 };
 }
