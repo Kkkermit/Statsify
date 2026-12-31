@@ -130,6 +130,18 @@ test("a segmented control's pill sits on the chosen option, and moves with it [a
 	await expect.poll(off).toBeLessThan(1);
 });
 
+test("a row's chosen option stays in view when the screen is turned", async ({ page }) => {
+	await seedDemo(page);
+	await page.setViewportSize({ width: 820, height: 600 });
+	await visit(page, "/top/genres?range=all_time");
+	const main = page.getByRole("main");
+	const kinds = main.getByRole("navigation", { name: "Chart type" });
+	const chosen = [kinds.getByRole("link", { name: "Genres" }), main.getByRole("radio", { name: /^All time/, checked: true })];
+	for (const option of chosen) await expect(option).toBeInViewport({ ratio: 0.99 });
+	await page.setViewportSize({ width: 360, height: 740 });
+	for (const option of chosen) await expect(option).toBeInViewport({ ratio: 0.99 });
+});
+
 test("Windows contrast themes keep the chosen option marked", async ({ page }) => {
 	await page.emulateMedia({ forcedColors: "active" });
 	await seedDemo(page);
