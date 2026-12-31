@@ -5,6 +5,7 @@
  * whether it's over before the others follow, far fewer than before.
  */
 import { readJSON, removeKey, writeJSON } from "../lib/storage";
+import { answeredAgain } from "./again";
 import { currentSession, useAuth } from "./auth";
 import { QUOTA_EXCEEDED, SpotifyError } from "./spotifyError";
 
@@ -120,10 +121,10 @@ const newPace = (session: number, refusal: Refusal | null = null): Pace => ({
 
 let pace = newPace(-1);
 
-type Listener = (waitSeconds: number | null) => void;
+type Listener = (waitSeconds: number) => void;
 const listeners = new Set<Listener>();
 
-/** Hears how long people have to wait for what they opened, and null once Spotify accepts requests again. */
+/** Hears how long people have to wait for what they opened. */
 export function onRateLimit(listener: Listener): () => void {
 	listeners.add(listener);
 	return () => listeners.delete(listener);
@@ -184,7 +185,7 @@ function goOut(p: Pace, urgency: Urgency): Turn {
 			Object.assign(p, { trying: false, refusals: 0 });
 			if (p.refusal) removeKey(REFUSAL_KEY);
 			p.refusal = null;
-			listeners.forEach((listener) => listener(null));
+			answeredAgain();
 		},
 		refused: (error) => {
 			if (round === p.round) {

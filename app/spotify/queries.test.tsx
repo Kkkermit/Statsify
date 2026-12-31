@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addToPlaylist } from "../library/addToPlaylist";
 import { setLiked } from "../library/liked";
 import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../library/cache";
-import { currentSession, enterDemo, signOut, useAuth } from "./auth";
+import { AuthError, currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getArtistAlbums, getMyPlaylists, getTopArtists } from "./endpoints";
 import { askRecentlyPlayed, likedKey, queryClient, useAlbum, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedAlbums, useSavedTracks, useTopArtists } from "./queries";
@@ -600,26 +600,29 @@ describe("recently played, which the page and the history sync both ask for as t
 	});
 });
 
-describe("what a rate limit kept from loading", () => {
+describe("what couldn't be loaded", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		queryClient.clear();
 	});
 
-	it("loads by itself once Spotify accepts requests again", async () => {
+	it("loads by itself once Spotify accepts requests again, unless Spotify meant its refusal", async () => {
 		signedInAs("me");
 		const refusal = new SpotifyError("API rate limit exceeded", 429, "rate_limited", 0);
-		const queryFn = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue("loaded");
-		const observer = new QueryObserver(queryClient, { queryKey: ["user", "limited"], queryFn });
-		const unsubscribe = observer.subscribe(() => undefined);
-		await waitFor(() => expect(observer.getCurrentResult().status).toBe("error"));
+		const failing = [refusal, new SpotifyError("Can't reach Spotify.", 0, "network"), new SpotifyError("Bad gateway", 502, "server"), new AuthError("Can't reach Spotify.", "network"), new SpotifyError("Forbidden", 403, "forbidden")].map((error, i) => {
+			const queryFn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue("loaded");
+			const observer = new QueryObserver(queryClient, { queryKey: ["user", "failing", i], queryFn, retry: false });
+			return { observer, stop: observer.subscribe(() => undefined) };
+		});
+		const shown = () => failing.map(({ observer }) => observer.getCurrentResult().data ?? observer.getCurrentResult().status);
+		await waitFor(() => expect(shown()).toEqual(["error", "error", "error", "error", "error"]));
 		const refused = await takeTurn("now", currentSession());
 		refused.refused(refusal);
 		refused.over();
 		const accepted = await takeTurn("now", currentSession());
 		accepted.accepted();
 		accepted.over();
-		await waitFor(() => expect(observer.getCurrentResult().data).toBe("loaded"));
-		unsubscribe();
+		await waitFor(() => expect(shown()).toEqual(["loaded", "loaded", "loaded", "loaded", "error"]));
+		failing.forEach(({ stop }) => stop());
 	});
 });

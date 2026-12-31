@@ -8,6 +8,7 @@ import { pluralize } from "../lib/format";
 import { announce, toast } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { sleep } from "../lib/sleep";
+import { answeredAgain } from "../spotify/again";
 import { AuthError, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
@@ -426,7 +427,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			pollsOut.add(seq);
 			try {
 				const state = await api.getPlaybackState();
-				if (gen === generation) unanswered = { times: 0, at: 0 };
+				if (gen === generation) {
+					unanswered = { times: 0, at: 0 };
+					if (get().error) answeredAgain();
+				}
 				// Spotify measured the position partway through the round trip.
 				if (state) {
 					const finishedAt = Date.now();

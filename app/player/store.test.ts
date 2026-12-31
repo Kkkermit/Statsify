@@ -20,12 +20,15 @@ vi.mock("../spotify/endpoints", async (original) => ({
 	getQueue: vi.fn(async () => ({ upcoming: [], currentUri: null, full: false })),
 }));
 
+vi.mock("../spotify/again", () => ({ answeredAgain: vi.fn(), onAnsweredAgain: vi.fn() }));
+
 vi.mock("../lib/platform", async (original) => ({
 	...(await original<typeof Platform>()),
 	openExternal: vi.fn(async () => true),
 }));
 
 const api = await import("../spotify/endpoints");
+const { answeredAgain } = await import("../spotify/again");
 const { SpotifyError } = await import("../spotify/client");
 const { AuthError, useAuth } = await import("../spotify/auth");
 const { useToasts, useAnnouncer } = await import("../lib/notify");
@@ -1156,6 +1159,15 @@ describe("polling", () => {
 		await first;
 		await usePlayer.getState().poll();
 		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
+	});
+
+	it("has what else failed loaded again by the first look answered after one that failed", async () => {
+		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(offline()).mockResolvedValue(snapshot(1_000));
+		await usePlayer.getState().refresh();
+		expect(answeredAgain).not.toHaveBeenCalled();
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().refresh();
+		expect(answeredAgain).toHaveBeenCalledOnce();
 	});
 
 	it("says nothing of a look that failed after a later one was answered", async () => {
