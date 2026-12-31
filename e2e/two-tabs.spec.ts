@@ -199,6 +199,22 @@ test("a sign-in as someone else in one closes the other's song details", async (
 	await expect(b.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
 });
 
+test("a sign-in as someone else in one leaves nothing of the first account's on the other's page", async ({
+	context,
+}) => {
+	const [a, b] = await twoTabs(context);
+	await mockSpotify(a);
+	const log = await mockSpotify(b);
+	await b.goto("/library?tab=liked");
+	await expect(b.getByText("120 songs", { exact: true })).toBeVisible();
+	await b.route("https://api.spotify.com/v1/me/tracks?*", (route) => json(route, { items: [], total: 0, offset: 0, limit: 50, next: null }));
+	log.switchAccount("someone-else");
+	await a.goto("/setup");
+	await a.evaluate(signInAsSomeoneElse);
+	await expect(b.getByRole("heading", { name: "No liked songs" })).toBeVisible();
+	await expect(b.getByText("120 songs", { exact: true })).toBeHidden();
+});
+
 test("a playlist being saved from one account's stats isn't made in the account that signs in meanwhile", async ({
 	context,
 }) => {

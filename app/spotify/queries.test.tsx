@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addToPlaylist } from "../library/addToPlaylist";
@@ -8,7 +8,7 @@ import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../libra
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getArtistAlbums, getMyPlaylists, getTopArtists } from "./endpoints";
-import { askRecentlyPlayed, likedKey, queryClient, useAlbum, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedAlbums, useSavedTracks, useTopArtists } from "./queries";
+import { askRecentlyPlayed, forgetAnswers, likedKey, queryClient, useAlbum, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedAlbums, useSavedTracks, useTopArtists } from "./queries";
 import { takeTurn } from "./pace";
 import type { Playlist } from "./types";
 
@@ -43,6 +43,42 @@ describe("queryClient", () => {
 			queryClient.unmount();
 			queryClient.clear();
 		}
+	});
+});
+
+describe("forgetAnswers", () => {
+	it("asks again for what is on screen as another account signs in, with nothing of the last one's left meanwhile", async () => {
+		enterDemo();
+		const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+		const top = renderHook(() => useTopArtists("short_term"), { wrapper }).result;
+		const liked = renderHook(() => useSavedTracks(), { wrapper }).result;
+		await waitFor(() => expect([top.current.isSuccess, liked.current.isSuccess]).toEqual([true, true]));
+		const first = top.current.data;
+		await queryClient.fetchQuery({ queryKey: ["demo", "elsewhere"], queryFn: () => "theirs" });
+
+		act(() => {
+			// A new session with the same status.
+			enterDemo();
+			forgetAnswers();
+		});
+		await waitFor(() => expect(top.current.data).toBeUndefined());
+		expect(liked.current).toMatchObject({ data: undefined, progress: { loaded: 0, rows: [] } });
+		expect(queryClient.getQueryData(["demo", "elsewhere"])).toBeUndefined();
+		await waitFor(() => expect(top.current.data).toEqual(first));
+		queryClient.clear();
+	});
+
+	it("still reaches what a page shows without asking for it, as an artist's page does with Liked Songs", () => {
+		enterDemo();
+		queryClient.setQueryData(["demo", "idle"], "theirs");
+		const shown = new QueryObserver(queryClient, { queryKey: ["demo", "idle"], queryFn: () => "yours", enabled: false });
+		const unsubscribe = shown.subscribe(() => undefined);
+		forgetAnswers();
+		expect(shown.getCurrentResult().data).toBeUndefined();
+		queryClient.setQueryData(["demo", "idle"], "yours");
+		expect(shown.getCurrentResult().data).toBe("yours");
+		unsubscribe();
+		queryClient.clear();
 	});
 });
 
