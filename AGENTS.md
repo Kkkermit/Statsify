@@ -552,7 +552,8 @@ chart and heat tokens. The area and column charts take focus and follow the arro
 what they pick through `ChartStatus`, a live region beside the chart (an image's contents are never
 read out). A column chart labels only as many columns as fit on one line each (`labelStep` in
 `scale.ts`); axes over months label them `Oct ’23` (`monthTick`), because `Oct 23` is how a day
-axis reads. `BarList` measures bars against the longest (`max` to set another scale) and takes
+axis reads. `BarList` measures bars against the longest (`max` to set another scale), draws a track
+only for shares of a whole (`max={1}`, as `Meter` does), since a full track reads as 100 %, and takes
 `ranked={false}` for lists that aren't rankings. The heatmaps keep the cell the arrow keys reach
 in view, and the calendar opens on its latest weeks where it scrolls sideways.
 
