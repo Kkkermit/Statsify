@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { announced, noSeriousA11y, openPage, playerBar, recordAnnouncements, seedDemo, settled, trackErrors, visit } from "./helpers";
+import { expect, test, type Locator } from "@playwright/test";
+import { announced, holdAnswers, noSeriousA11y, openPage, playerBar, recordAnnouncements, seedDemo, settled, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Getting around: addresses, Back and Forward, the search, and what names, dates and figures lead to. */
@@ -223,6 +223,56 @@ test("a link followed while a search is still settling isn't undone by it", asyn
 	await openPage(page, "Library");
 	await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 	await expect(page).toHaveURL(/\/library$/);
+});
+
+test("the search starts with the best match and five songs of your own, which stay put as Spotify answers", async ({ page }) => {
+	const errors = trackErrors(page);
+	const log = await mockSpotify(page);
+	const main = page.getByRole("main");
+	const best = main.getByRole("region", { name: "Best match" });
+	const own = main.getByRole("table", { name: "Matching tracks in your library" });
+	const top = (el: Locator) => el.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+
+	const answer = await holdAnswers(page, "https://api.spotify.com/v1/search?**");
+	await page.goto("/search?q=artist");
+	await expect(own.getByRole("row")).toHaveCount(5);
+	await expect(best).toHaveAttribute("aria-busy", "true");
+	const waiting = await top(own);
+	answer();
+	await expect(best.getByRole("link", { name: "Artist 1", exact: true })).toBeVisible();
+	expect(await top(own)).toBe(waiting);
+	expect(await top(best)).toBeLessThan(waiting);
+
+	// Named exactly: known before Spotify answers, and what plays is theirs.
+	const answerNext = await holdAnswers(page, "https://api.spotify.com/v1/search?**");
+	const search = main.getByRole("searchbox", { name: "Search" });
+	await search.fill("ARTIST 12");
+	await expect(best.getByRole("link", { name: "Artist 12", exact: true })).toBeVisible();
+	const known = await top(own);
+	answerNext();
+	await expect(best).toHaveAttribute("aria-busy", "false");
+	expect(await top(own)).toBe(known);
+	await best.getByRole("button", { name: "Play Artist 12" }).click();
+	await expect.poll(() => log.playBodies.at(-1)).toEqual({ context_uri: "spotify:artist:artist11" });
+
+	// Nothing else has a song's name. Spotify's songs are those not above.
+	await search.fill("track 1");
+	await expect(best.getByRole("table")).toContainText("Track 1");
+	const titles = (table: Locator) => table.getByRole("row").getByText(/^Track \d+$/).allInnerTexts();
+	const more = main.getByRole("button", { name: /^Show all \d+$/ });
+	await expect(own.getByRole("row")).toHaveCount(5);
+	const spotify = main.getByRole("table", { name: "Songs on Spotify" });
+	const above = [...(await titles(best)), ...(await titles(own))];
+	expect((await titles(spotify)).filter((title) => above.includes(title))).toEqual([]);
+	await more.click();
+	await expect.poll(() => own.getByRole("row").count()).toBeGreaterThan(5);
+	await expect(main.getByRole("button", { name: "Show fewer" })).toBeFocused();
+
+	await best.getByRole("link", { name: /^Artist/ }).click();
+	await expect(page).toHaveURL(/\/artist\//);
+	await page.goBack();
+	await expect(main.getByRole("button", { name: "Show fewer" })).toBeVisible();
+	expect(errors).toEqual([]);
 });
 
 test("Back and Forward go from search to search", async ({ page }) => {

@@ -543,6 +543,12 @@ there (`playsLead`), and a tile or record to what it names (`lead`, `ui/Lead.tsx
 presses its words, and a chevron tells it from one that only shows a figure). The sheet leads back to
 the music: play, queue, the pages and the days.
 
+**The search starts with one best match** (`components/search/pickBest.ts`, `BestMatch.tsx`): the artist,
+album or playlist called what was typed, or whose name starts with it, else a song. Its box is as tall
+whatever it shows, and while Spotify is still searching: what's below never moves. Before Spotify answers it
+shows only one of the user's own called exactly that, and once shown it stays for that search. Then come
+five of the user's own songs (Show all has the rest) and Spotify's, without those already above.
+
 **The search finds the app itself too** (`components/search/places.ts`, loaded with the Search page):
 pages, lists with an address of their own and settings, by name or by other words for them, and the
 folders beside your playlists. A link to a setting puts focus on its name (`useLinkedSetting`).
@@ -1701,8 +1707,9 @@ modules that need context are welcome.
     writes nothing back, and what is written once there's something to save holds only what was
     checked.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
-    Back (a playlist far down a long library too), names, dates, genres and figures leading to their own page or stats, and the search
-    finding pages, settings and folders.
+    Back (a playlist far down a long library too), names, dates, genres and figures leading to their
+    own page or stats, and the search: its best match, nothing moving as Spotify answers, and finding
+    pages, settings and folders.
   - `import.spec.ts`: importing an export: what each file came to, in view and named, files added while
     others are read, a real folder dropped on the page, an import that outlives its page, cancelled,
     failed or stopped by deleting the history, a history of only podcasts, the nudge while only synced

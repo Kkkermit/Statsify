@@ -5,6 +5,8 @@ import { ArtistNames } from "../components/media/ArtistNames";
 import { Artwork } from "../components/media/Artwork";
 import { CardGrid, MediaCard } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
+import { BestMatch } from "../components/search/BestMatch";
+import { bestMatch, songKey, type Match } from "../components/search/pickBest";
 import { findPlaces } from "../components/search/places";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorState, Spinner } from "../components/ui/Feedback";
@@ -17,10 +19,14 @@ import { matchesText, matchesTrack } from "../lib/search";
 import { useShelf } from "../library/shelf";
 import { usePlayer } from "../player/store";
 import { useMyPlaylists, useRecentlyPlayed, useSavedTracks, useSearch, useTopTracks } from "../spotify/queries";
-import type { Playlist, Track } from "../spotify/types";
+import type { Playlist, SearchResults, Track } from "../spotify/types";
 
 // Optional: the page is whole without it if its code can't be fetched.
 const PastSearches = lazy(() => import("../components/search/PastSearches").catch(() => ({ default: () => null })));
+
+const NOTHING: SearchResults = { tracks: [], artists: [], albums: [], playlists: [] };
+/** Songs of the library's before "Show all". */
+const OWN_SONGS = 5;
 
 export default function Search() {
 	// Another search over this one's results (the Search link, "Find on Spotify", Back) starts from its own address, where
@@ -62,8 +68,7 @@ function SearchView() {
 	const sources = [short, medium, long, recent, playlists, liked];
 	const unread = sources.find((query) => query.isError && !query.data);
 
-	const local = useMemo(() => {
-		if (term.length < 2) return { tracks: [] as Track[], playlists: [] as Playlist[] };
+	const pool = useMemo(() => {
 		const seen = new Set<string>();
 		const pool: Track[] = [];
 		for (const t of [...(short.data ?? []), ...(medium.data ?? []), ...(long.data ?? []), ...(recent.data ?? []).map((r) => r.track), ...(liked.data?.items ?? []).map((s) => s.track)]) {
@@ -72,16 +77,39 @@ function SearchView() {
 				pool.push(t);
 			}
 		}
+		return pool;
+	}, [short.data, medium.data, long.data, recent.data, liked.data]);
+	const local = useMemo(() => {
+		if (term.length < 2) return { tracks: [] as Track[], playlists: [] as Playlist[] };
 		return {
-			tracks: pool.filter((t) => matchesTrack(t, term)).slice(0, 30),
+			tracks: pool.filter((t) => matchesTrack(t, term)),
 			playlists: (playlists.data ?? []).filter((p) => matchesText(term, p.name, p.description)),
 		};
-	}, [term, short.data, medium.data, long.data, recent.data, liked.data, playlists.data]);
+	}, [term, pool, playlists.data]);
+
+	// Until Spotify has answered, its results are those of the search before. Your playlists can take many requests, so
+	// they aren't waited for.
+	const answered = !remote.isPending && !remote.isPlaceholderData && ![short, medium, long, recent].some((query) => query.isPending);
+	const found = useMemo(() => {
+		if (term.length < 2) return null;
+		const own = { artists: pool.flatMap((t) => t.artists), albums: pool.map((t) => t.album), playlists: playlists.data ?? [], tracks: local.tracks };
+		return bestMatch(term, own, answered ? (remote.data ?? NOTHING) : undefined);
+	}, [term, pool, playlists.data, local.tracks, answered, remote.data]);
+	// Once shown, it stays for that search: part of the library arriving late mustn't swap it under a finger.
+	const [kept, setKept] = useState<{ term: string; match: Match } | null>(null);
+	if (found && kept?.term !== term) setKept({ term, match: found });
+	const best = kept?.term === term ? kept.match : found;
+
+	const [allFor, setAllFor] = useBackState("all", "");
+	const showAll = allFor === term;
+	const ownSongs = showAll ? local.tracks : local.tracks.slice(0, OWN_SONGS);
+	const above = new Set([...ownSongs, ...(best?.kind === "song" ? [best.item] : [])].map(songKey));
 
 	const { folders } = useShelf();
 	const places = findPlaces(term);
 	const ownFolders = term.length < 2 ? [] : folders.filter((f) => matchesText(term, f.name));
 	const r = remote.data;
+	const spotifySongs = (r?.tracks ?? []).filter((t) => !above.has(songKey(t)));
 	return (
 		<Page title={term ? `Search: ${term}` : "Search"}>
 			<PageHeader title="Search" description="Your library and playlists, the whole Spotify catalogue, and Statsify's own pages and settings." />
@@ -149,6 +177,12 @@ function SearchView() {
 							))}
 						</nav>
 					) : null}
+					<BestMatch
+						match={best}
+						waiting={!answered}
+						images={best?.kind === "artist" ? r?.artists.find((a) => a.id === best.item.id)?.images : undefined}
+						then={spotifySongs}
+					/>
 					<Section
 						id="library-results"
 						title="In your library"
@@ -187,7 +221,14 @@ function SearchView() {
 							</ul>
 						) : null}
 						{local.tracks.length ? (
-							<TrackList label="Matching tracks in your library" tracks={local.tracks} onPlay={(t) => void playTracks(local.tracks, t)} />
+							<>
+								<TrackList label="Matching tracks in your library" tracks={ownSongs} onPlay={(t) => void playTracks(local.tracks, t)} />
+								{local.tracks.length > OWN_SONGS ? (
+									<Button variant="outline" size="sm" className="mt-3" aria-expanded={showAll} onClick={() => setAllFor(showAll ? "" : term)}>
+										{showAll ? "Show fewer" : `Show all ${formatNumber(local.tracks.length)}`}
+									</Button>
+								) : null}
+							</>
 						) : [short, medium, long, recent, playlists].some((query) => query.isPending) ? (
 							// Not "nothing matches" before your library has arrived.
 							<TrackListSkeleton rows={3} />
@@ -206,7 +247,11 @@ function SearchView() {
 							<ErrorState error={remote.error} onRetry={() => void remote.refetch()} />
 						) : r && (r.tracks.length || r.artists.length || r.albums.length || r.playlists.length) ? (
 							<div className="space-y-10">
-								{r.tracks.length ? <TrackList label="Songs on Spotify" tracks={r.tracks} onPlay={(t) => void playTracks(r.tracks, t)} /> : null}
+								{spotifySongs.length ? (
+									<TrackList label="Songs on Spotify" tracks={spotifySongs} onPlay={(t) => void playTracks(spotifySongs, t)} />
+								) : r.tracks.length ? (
+									<p className="text-sm text-muted">The songs Spotify found are above.</p>
+								) : null}
 								{r.artists.length ? (
 									<div>
 										<h3 className="mb-3 text-lg font-bold">Artists</h3>
