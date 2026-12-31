@@ -1,25 +1,29 @@
 import { Play } from "lucide-react";
 import { Link } from "react-router";
 import { usePlayer } from "../../player/store";
+import { usePressed } from "../../player/usePressed";
 import type { SpotifyImage, Track } from "../../spotify/types";
 import { ArtistNames } from "../media/ArtistNames";
 import { Artwork } from "../media/Artwork";
 import { TrackList } from "../media/TrackList";
+import { PressIcon } from "../player/PressIcon";
 import { Skeleton } from "../ui/Feedback";
 import type { Match } from "./pickBest";
 
 /**
  * As tall whatever it shows, also while Spotify is still searching: what is below it stays where it is.
- * `images`: the artist's, if they came without. `then`: what plays after a song.
+ * `failed`: Spotify couldn't be asked. `images`: the artist's, if they came without. `then`: what plays after a song.
  */
 export function BestMatch({
 	match,
 	waiting,
+	failed,
 	images,
 	then,
 }: {
 	match: Match | null;
 	waiting: boolean;
+	failed: boolean;
 	images?: SpotifyImage[];
 	then: Track[];
 }) {
@@ -43,7 +47,9 @@ export function BestMatch({
 					</div>
 				</div>
 			) : (
-				<p className="flex h-16 items-center text-sm text-muted">Nothing goes by that name.</p>
+				<p className="flex h-16 items-center text-sm text-muted">
+					{failed ? "Spotify's results didn't load." : "No music goes by that name."}
+				</p>
 			)}
 		</section>
 	);
@@ -52,6 +58,7 @@ export function BestMatch({
 function Shown({ match, images, then }: { match: Match; images?: SpotifyImage[]; then: Track[] }) {
 	const playTracks = usePlayer((s) => s.playTracks);
 	const playContext = usePlayer((s) => s.playContext);
+	const [pressed, press] = usePressed();
 	if (match.kind === "song")
 		return (
 			<div className="-mx-2">
@@ -88,10 +95,13 @@ function Shown({ match, images, then }: { match: Match; images?: SpotifyImage[];
 				type="button"
 				aria-label={`Play ${item.name}`}
 				data-tip="Play"
-				onClick={() => void playContext(item.uri)}
+				aria-busy={pressed !== null || undefined}
+				onClick={() => press("", () => void playContext(item.uri))}
 				className="relative z-10 grid size-12 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform hover:scale-105"
 			>
-				<Play aria-hidden className="size-5 translate-x-px fill-current" />
+				<PressIcon working={pressed !== null}>
+					<Play aria-hidden className="size-5 translate-x-px fill-current" />
+				</PressIcon>
 			</button>
 		</div>
 	);

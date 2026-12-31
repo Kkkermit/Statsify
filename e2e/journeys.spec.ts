@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { announced, holdAnswers, noSeriousA11y, openPage, playerBar, recordAnnouncements, seedDemo, seedLayout, settled, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { webApiError } from "./respond";
 
 /** Getting around: addresses, Back and Forward, the search, and what names, dates and figures lead to. */
 
@@ -211,6 +212,36 @@ test("the search finds Statsify's pages, a setting and a folder, and leads to ea
 	await expect(page.getByRole("heading", { level: 1, name: "Insights" })).toBeFocused();
 });
 
+test("the search leads to what an export brings, or to Import while there is none", async ({ page }) => {
+	const errors = trackErrors(page);
+	const main = page.getByRole("main");
+	const places = main.getByRole("navigation", { name: "Pages and settings" });
+	const search = main.getByRole("searchbox", { name: "Search" });
+	await mockSpotify(page);
+	await page.goto("/search?q=wrapped");
+	const wrapped = places.getByRole("link", { name: "Wrapped needs an export" });
+	await expect(wrapped).toHaveAttribute("href", "/import");
+	await search.fill("skipped");
+	await expect(places.getByRole("link")).toHaveText("Most skippedneeds an export");
+	await search.fill("podcasts");
+	await places.getByRole("link", { name: "Podcasts & audiobooks needs an export" }).click();
+	await expect(main.getByRole("heading", { level: 1, name: "Import your listening history" })).toBeFocused();
+
+	await page.evaluate(() => localStorage.clear());
+	await page.unrouteAll({ behavior: "ignoreErrors" });
+	await seedDemo(page);
+	await page.goto("/search?q=wrapped");
+	await places.getByRole("link", { name: "Wrapped Insights" }).click();
+	await expect(main.getByRole("heading", { name: /^Wrapped \d{4}$/ })).toBeFocused();
+	await page.goBack();
+	await search.fill("forgotten");
+	await places.getByRole("link", { name: "Forgotten favourites Insights" }).click();
+	const card = main.getByRole("heading", { name: "Forgotten favourites" });
+	await expect(card).toBeFocused();
+	await expect(card).toBeInViewport({ ratio: 1 });
+	expect(errors).toEqual([]);
+});
+
 test("a link followed while a search is still settling isn't undone by it", async ({ page }) => {
 	await seedDemo(page);
 	// The page's code is still on its way when the search settles.
@@ -275,6 +306,28 @@ test("the search starts with the best match and five songs of your own, which st
 	expect(errors).toEqual([]);
 });
 
+test("a search Spotify can't answer doesn't say there's no such music, and finds the best match once it does", async ({ page }) => {
+	await mockSpotify(page);
+	let failing = true;
+	await page.route("https://api.spotify.com/v1/search?**", (route) => (failing ? webApiError(route, 500, "Something broke") : route.fallback()));
+	const main = page.getByRole("main");
+	const best = main.getByRole("region", { name: "Best match" });
+	await page.goto("/search?q=12");
+	await expect(main.getByRole("table", { name: "Matching tracks in your library" })).toContainText("Track 12");
+	await expect(best).toContainText("Spotify's results didn't load.", { timeout: 15_000 });
+	failing = false;
+	await main.getByRole("button", { name: "Try again" }).click();
+	await expect(best.getByRole("table")).toContainText("Track 12");
+
+	const play = await holdAnswers(page, "https://api.spotify.com/v1/me/player/play**");
+	await main.getByRole("searchbox", { name: "Search" }).fill("artist 12");
+	const button = best.getByRole("button", { name: "Play Artist 12" });
+	await button.click();
+	await expect(button).toHaveAttribute("aria-busy", "true");
+	play();
+	await expect(button).not.toHaveAttribute("aria-busy", "true");
+});
+
 test("a long page is crossed by the links to its parts, and Back returns to them [all sizes]", async ({ page }) => {
 	const errors = trackErrors(page);
 	await seedDemo(page);
@@ -326,6 +379,8 @@ test("a long page is crossed by the links to its parts, and Back returns to them
 	await expect(links).toBeVisible();
 	await expect(main.getByRole("heading", { level: 2 })).toHaveText(await links.getByRole("link").allTextContents());
 	await links.getByRole("link", { name: "Layout" }).click();
+	await landed("Layout");
+	await page.reload();
 	await landed("Layout");
 	expect(errors).toEqual([]);
 });

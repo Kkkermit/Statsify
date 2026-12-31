@@ -7,10 +7,13 @@ import { CardGrid, MediaCard } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { BestMatch } from "../components/search/BestMatch";
 import { bestMatch, songKey, type Match } from "../components/search/pickBest";
-import { findPlaces } from "../components/search/places";
+import { PlaceChip } from "../components/search/PlaceChip";
+import { findPlaces, isAway, needsImport } from "../components/search/places";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorState, Spinner } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
+import { useHistoryPhase } from "../components/history/useHistoryPhase";
+import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
 import { formatNumber } from "../lib/format";
 import { useBackState } from "../lib/backState";
@@ -19,12 +22,13 @@ import { matchesText, matchesTrack } from "../lib/search";
 import { useShelf } from "../library/shelf";
 import { usePlayer } from "../player/store";
 import { useMyPlaylists, useRecentlyPlayed, useSavedTracks, useSearch, useTopTracks } from "../spotify/queries";
-import type { Playlist, SearchResults, Track } from "../spotify/types";
+import type { Playlist, Track } from "../spotify/types";
 
 // Optional: the page is whole without it if its code can't be fetched.
 const PastSearches = lazy(() => import("../components/search/PastSearches").catch(() => ({ default: () => null })));
 
-const NOTHING: SearchResults = { tracks: [], artists: [], albums: [], playlists: [] };
+const ExportPlaceChip = lazy(() => import("../components/search/ExportPlaceChip").catch(() => ({ default: PlaceChip })));
+
 /** Songs of the library's before "Show all". */
 const OWN_SONGS = 5;
 
@@ -93,7 +97,7 @@ function SearchView() {
 	const found = useMemo(() => {
 		if (term.length < 2) return null;
 		const own = { artists: pool.flatMap((t) => t.artists), albums: pool.map((t) => t.album), playlists: playlists.data ?? [], tracks: local.tracks };
-		return bestMatch(term, own, answered ? (remote.data ?? NOTHING) : undefined);
+		return bestMatch(term, own, answered ? remote.data : undefined);
 	}, [term, pool, playlists.data, local.tracks, answered, remote.data]);
 	// Once shown, it stays for that search: part of the library arriving late mustn't swap it under a finger.
 	const [kept, setKept] = useState<{ term: string; match: Match } | null>(null);
@@ -106,7 +110,10 @@ function SearchView() {
 	const above = new Set([...ownSongs, ...(best?.kind === "song" ? [best.item] : [])].map(songKey));
 
 	const { folders } = useShelf();
-	const places = findPlaces(term);
+	const history = useHistory((s) => s.dataset);
+	// Until it has opened, nothing says it's empty.
+	const opened = useHistoryPhase().phase === "ready";
+	const places = findPlaces(term).filter((place) => !(opened && isAway(place, history)));
 	const ownFolders = term.length < 2 ? [] : folders.filter((f) => matchesText(term, f.name));
 	const r = remote.data;
 	const spotifySongs = (r?.tracks ?? []).filter((t) => !above.has(songKey(t)));
@@ -168,18 +175,23 @@ function SearchView() {
 				<>
 					{places.length ? (
 						<nav aria-label="Pages and settings" className="mb-8 flex flex-wrap items-center gap-2">
-							{places.map(({ to, name, in: part, icon: Icon }) => (
-								<Link key={to} to={to} className={cn(CHIP, "px-3.5")}>
-									<Icon aria-hidden className="size-4 shrink-0 text-accent-text" />
-									<span className="truncate">{name}</span>
-									{part ? <span className="font-normal text-muted">{part}</span> : null}
-								</Link>
-							))}
+							{places.map((place) => {
+								const chip = { place, className: cn(CHIP, "px-3.5") };
+								const plain = <PlaceChip key={place.to} {...chip} missing={opened && needsImport(place, history)} />;
+								return place.needs === "wrapped" || place.needs === "capsule" ? (
+									<Suspense key={place.to} fallback={plain}>
+										<ExportPlaceChip {...chip} />
+									</Suspense>
+								) : (
+									plain
+								);
+							})}
 						</nav>
 					) : null}
 					<BestMatch
 						match={best}
 						waiting={!answered}
+						failed={remote.isError}
 						images={best?.kind === "artist" ? r?.artists.find((a) => a.id === best.item.id)?.images : undefined}
 						then={spotifySongs}
 					/>
