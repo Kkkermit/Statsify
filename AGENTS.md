@@ -558,7 +558,8 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   device shows one notice instead of an error per press. Previous starts the song again past 3 s
   in, or when there's no song before it (Spotify refuses a skip back from a playlist's first song,
   and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
-  seek is taken back. Moving playback to another device keeps it playing or paused, as Spotify's
+  seek is taken back. A press lost on a connection that is back at once says so in a toast: the
+  offline notice goes with the next answer. Moving playback to another device keeps it playing or paused, as Spotify's
   own device picker does.
 - **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
   `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,

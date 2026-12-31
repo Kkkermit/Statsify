@@ -239,6 +239,20 @@ describe("a change Spotify refused", () => {
 		expect(toasts()).toEqual(["Spotify had a problem"]);
 	});
 
+	it("says a press was lost on a connection that is back at once, not on one still down", async () => {
+		vi.mocked(api.next).mockRejectedValueOnce(offline()).mockRejectedValueOnce(offline());
+		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(offline());
+		await usePlayer.getState().next();
+		await vi.waitFor(() => expect(usePlayer.getState().error).not.toBeNull());
+		expect(usePlayer.getState().issue).toBe("offline");
+		expect(toasts()).toEqual([]);
+
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(1_000));
+		await usePlayer.getState().next();
+		await vi.waitFor(() => expect(toasts()).toEqual(["Couldn't reach Spotify for a moment"]));
+		expect(usePlayer.getState().issue).toBeNull();
+	});
+
 	it("says a device has gone offline when playback can't move to it", async () => {
 		vi.mocked(api.transferPlayback).mockRejectedValueOnce(new SpotifyError("Device not found", 404, "not_found"));
 		expect(await usePlayer.getState().transfer("speaker", false, "Kitchen")).toBe(false);
