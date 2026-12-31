@@ -73,6 +73,8 @@ export default defineConfig({
 						{ name: "app", tags: ["$initial"] },
 						// Every page has the first, and the pages that show what's kept the second.
 						{ name: "Feedback", test: /app[\\/]components[\\/](ui[\\/]Feedback|library[\\/]KeptCopyNotice)\.tsx$/ },
+						// What a list is searched with, and what brings that search back.
+						{ name: "filter", test: /app[\\/](components[\\/]ui[\\/]FilterInput\.tsx|lib[\\/](search|backState)\.ts)$/ },
 						// Shared by half the pages, in slivers of a kilobyte or less.
 						{
 							name: "pageOptions",
