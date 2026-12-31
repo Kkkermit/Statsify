@@ -275,29 +275,32 @@ log shows.
 ## The developer log
 
 Right-click anywhere → **Developer log**, or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd>.
-Error messages and error toasts also have a **Details** button that opens it. It shows, as they
-happen:
+Error messages and error toasts also have a **Details** button that opens it. It shows what the app
+did, newest first:
 
-- **Errors:** crashes, failed requests, warnings and error messages you were shown.
-- **Network:** every call to Spotify, the sign-in service and LRCLIB, with method, endpoint, status,
-  time taken, and the data sent and received (select an entry). Retries and rate limits show as
-  separate calls.
+- **Errors:** crashes, failed requests and commands, warnings and error messages you were shown. Each
+  problem is there once, with how often it came up.
+- **Network:** every call to Spotify, the sign-in service and LRCLIB, with method, endpoint, status and
+  time taken. A failed one says why, how long Spotify asked to wait, and when it was tried again.
 - **Desktop:** calls into the desktop app (history database, Spotify start, tray, window), each once,
   with the reason when the app refused one.
-- **Events:** pages visited, playback changes, settings changes (one line per change, even while you
-  drag a slider), history saves.
+- **Events:** signing in and out, pages visited, playback and settings changes, history saves and
+  imports, being offline, and anything slow.
 - **Console:** everything the app writes to its console.
-- **System:** app version, platform, history and player state, settings: handy for bug reports (**Copy
-  system info**).
+- **System:** app version, platform, history and player state, and the settings you changed.
 
-Filter by endpoint, status or text; **Pause** to read without new entries arriving; **Export** saves
-the whole log as a JSON file you can attach to a bug report.
+Select an entry for its details: what was sent, what came back, and every try of a request. The list
+holds still while you read; **new** at its top goes back to the newest.
+
+Type in the filter to find entries with all the words you give (`429 playlists`), or without one
+(`-lrclib`). **Copy** copies the entries on show as text; **Export** saves the whole log and the system
+info as a JSON file you can attach to a bug report.
 
 The log lives in memory only (it starts empty each time) and is never sent anywhere. Access tokens,
-sign-in codes and other secrets are masked before anything is recorded, and the system info shows your
-home folder as `~`. Signing out (or switching to the demo) empties the log, so whoever uses the device
-next can't read your account's data in it. It does contain song and playlist names, so look it over
-before you share it.
+sign-in codes, e-mail addresses, the names of accounts and devices, and your home folder are masked
+before anything is recorded, and your listening history only shows as counts. Signing out (or switching
+to the demo) removes everything about your account from it, so whoever uses the device next can't read
+that. It does contain the names of songs and playlists, so look it over before you share it.
 
 ### Developer tools
 
