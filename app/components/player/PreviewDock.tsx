@@ -63,7 +63,6 @@ export function PreviewDock() {
 			{(track, leaving) => (
 				// On its way out the dock lets presses through, so this box takes them: the second click of a
 				// double-click on Close would play the song behind it. Under the phone's More sheet (z-40 and up).
-				// `data-preview` gives the page room to scroll its last rows clear of it (index.css).
 				<div
 					data-preview
 					// A press the box itself takes leaves focus where closing the dock put it.

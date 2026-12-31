@@ -98,7 +98,7 @@ export function askRecentlyPlayed(by: RecentAsker): Promise<RecentPlay[]> {
 	if (last && last.by !== by && last.session === currentSession() && performance.now() - last.at < 5_000) return last.plays;
 	const asked = { by, session: currentSession(), at: performance.now(), plays: api.getRecentlyPlayed() };
 	recentAsked = asked;
-	// A failure isn't shared: the other one tries for itself.
+	// Once it has failed, the other one tries for itself.
 	asked.plays.catch(() => {
 		if (recentAsked === asked) recentAsked = null;
 	});
