@@ -15,13 +15,12 @@ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const CRATE = "spotify-stats";
 
 const read = (file) => readFileSync(join(root, file), "utf8");
-const write = (file, text) => writeFileSync(join(root, file), text);
 const indentOf = (text) => /\n([ \t]+)"/.exec(text)?.[1] ?? "\t";
 const json = (file) => JSON.parse(read(file));
-const writeJson = (file, value, like) => write(file, `${JSON.stringify(value, null, indentOf(like))}\n`);
+const jsonText = (value, like) => `${JSON.stringify(value, null, indentOf(like))}\n`;
 
 const CARGO_TOML = /^(\[package\][^[]*?\nversion\s*=\s*")([^"]+)(")/m;
-const CARGO_LOCK = new RegExp(`(\\[\\[package\\]\\]\\nname = "${CRATE}"\\nversion = ")([^"]+)(")`);
+const CARGO_LOCK = new RegExp(`(\\[\\[package\\]\\]\\r?\\nname = "${CRATE}"\\r?\\nversion = ")([^"]+)(")`);
 
 function current() {
 	const lock = json("package-lock.json");
@@ -35,24 +34,27 @@ function current() {
 	};
 }
 
+/** All or nothing: no file is written until every one has its new text. */
 function set(version) {
+	const changed = new Map();
 	for (const file of ["package.json", "src-tauri/tauri.conf.json"]) {
 		const text = read(file);
-		writeJson(file, { ...JSON.parse(text), version }, text);
+		changed.set(file, jsonText({ ...JSON.parse(text), version }, text));
 	}
 	const lockText = read("package-lock.json");
 	const lock = JSON.parse(lockText);
 	lock.version = version;
 	if (lock.packages?.[""]) lock.packages[""].version = version;
-	writeJson("package-lock.json", lock, lockText);
+	changed.set("package-lock.json", jsonText(lock, lockText));
 	for (const [file, pattern] of [
 		["src-tauri/Cargo.toml", CARGO_TOML],
 		["src-tauri/Cargo.lock", CARGO_LOCK],
 	]) {
 		const text = read(file);
 		if (!pattern.test(text)) throw new Error(`Couldn't find the version in ${file}`);
-		write(file, text.replace(pattern, `$1${version}$3`));
+		changed.set(file, text.replace(pattern, (_, before, _old, after) => before + version + after));
 	}
+	for (const [file, text] of changed) writeFileSync(join(root, file), text);
 }
 
 const args = process.argv.slice(2);
@@ -75,6 +77,11 @@ if (args[0] === "--print") {
 		console.error("Usage: npm run version:set -- 1.2.0   (or --check 1.2.0, or --print)");
 		process.exit(1);
 	}
-	set(version);
+	try {
+		set(version);
+	} catch (err) {
+		console.error(`${err.message}. Nothing was changed.`);
+		process.exit(1);
+	}
 	console.log(`Set version ${version} in ${Object.keys(versions).length} places. Commit it and merge it into main: the Release workflow then publishes v${version}.`);
 }
