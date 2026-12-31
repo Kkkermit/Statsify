@@ -21,9 +21,10 @@ artist**, **Go to album**, **Open in Spotify** and **Copy link**.
 
 ## Search
 
-Search looks through your top tracks, recent plays, playlists and folders first (**Include liked
-songs** adds those), then the whole Spotify catalogue. It finds Statsify's own pages and settings too:
-try "accent" or "heatmap".
+**Best match**, at the top, is the artist, album or playlist called what you typed, or starting with
+it. Under it come the songs, playlists and folders of your own that match, from your top tracks and
+recent plays (**Include liked songs** adds those), then the whole Spotify catalogue. Search finds
+Statsify's own pages and settings too: try "accent" or "heatmap".
 
 ## Playlists
 
