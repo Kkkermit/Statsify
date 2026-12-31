@@ -216,9 +216,11 @@ export function AboutSettings() {
 					size="sm"
 					icon={<Trash2 aria-hidden className="size-4" />}
 					onClick={() => {
-						queryClient.clear();
 						clearArtCache();
 						void clearLibraryCache();
+						// `clear()` would leave what is on screen holding answers that nothing updates any more.
+						queryClient.removeQueries({ type: "inactive" });
+						void queryClient.invalidateQueries();
 						toast("Cache cleared", { tone: "success" });
 					}}
 				>
