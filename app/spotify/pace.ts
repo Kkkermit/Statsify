@@ -30,6 +30,12 @@ const ROOM = {
 /** Between two in the background, so a list of pictures doesn't leave as one burst. */
 const BACKGROUND_GAP_MS = 100;
 
+/**
+ * The last quarter of their room is spread over the 30 seconds: a very long list slows down then, rather
+ * than stop until there's room again.
+ */
+const STEADY: ReadonlySet<Urgency> = new Set(["bulk", "background"]);
+
 /** Unanswered for this long, a request (on a dropped connection) no longer holds up the others. */
 const SLOW_ANSWER_MS = 5_000;
 
@@ -73,7 +79,8 @@ interface Pace {
 	sent: number[];
 	/** Those unanswered, oldest first, and when they went out. */
 	out: Map<Turn, number>;
-	lastBackground: number;
+	/** When the last of each kind went out. */
+	last: Record<Urgency, number>;
 	resumeAt: number;
 	/** How many refusals in a row. Those of requests sent together count as one. */
 	refusals: number;
@@ -94,7 +101,7 @@ const newPace = (session: number, refusal: Refusal | null = null): Pace => ({
 	waiting: { now: [], page: [], bulk: [], background: [] },
 	sent: [],
 	out: new Map(),
-	lastBackground: Number.NEGATIVE_INFINITY,
+	last: { now: -WINDOW_MS, page: -WINDOW_MS, bulk: -WINDOW_MS, background: -WINDOW_MS },
 	resumeAt: 0,
 	refusals: 0,
 	round: 0,
@@ -161,9 +168,8 @@ function paceOf(session: number): Pace {
 
 function goOut(p: Pace, urgency: Urgency): Turn {
 	const now = clock();
-	while (p.sent.length && now - p.sent[0] >= WINDOW_MS) p.sent.shift();
 	p.sent.push(now);
-	if (urgency === "background") p.lastBackground = now;
+	p.last[urgency] = now;
 	const round = p.round;
 	const turn: Turn = {
 		accepted: () => {
@@ -220,6 +226,7 @@ function letGo(p: Pace): void {
 /** How long (ms) until another request of this kind may go, if none is answered meanwhile. */
 function untilRoom(p: Pace, urgency: Urgency): number {
 	const now = clock();
+	while (p.sent.length && now - p.sent[0] >= WINDOW_MS) p.sent.shift();
 	if (p.resumeAt > now) return p.resumeAt - now;
 	const out = [...p.out.values()].filter((at) => now - at < SLOW_ANSWER_MS);
 	const untilFewerThan = (most: number) => (out.length < most ? 0 : out[out.length - most] + SLOW_ANSWER_MS - now);
@@ -228,8 +235,8 @@ function untilRoom(p: Pace, urgency: Urgency): number {
 	const room = ROOM[urgency];
 	const most = p.cautiousUntil > now ? room.sent / 2 : room.sent;
 	const full = p.sent.length < most ? 0 : p.sent[p.sent.length - most] + WINDOW_MS - now;
-	const gap = urgency === "background" ? p.lastBackground + BACKGROUND_GAP_MS - now : 0;
-	return Math.max(0, full, gap, untilFewerThan(room.out));
+	const gap = STEADY.has(urgency) && p.sent.length >= most * 0.75 ? WINDOW_MS / (most / 4) : urgency === "background" ? BACKGROUND_GAP_MS : 0;
+	return Math.max(0, full, p.last[urgency] + gap - now, untilFewerThan(room.out));
 }
 
 function refuseAll(p: Pace, refusal: Refusal): void {
