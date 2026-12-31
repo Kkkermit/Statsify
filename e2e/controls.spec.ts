@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { box, openPage, seedDemo, settled, THEMES, visit } from "./helpers";
+import { box, openPage, seedDemo, settleAnimations, settled, THEMES, visit } from "./helpers";
 
 /** Controls and tables that several pages share: they look and answer alike wherever they stand. */
 
@@ -34,6 +34,8 @@ test("on a tablet, a page's actions stay side by side when its description is lo
 	await page.setViewportSize({ width: 820, height: 1180 });
 	await seedDemo(page);
 	await visit(page, "/releases");
+	// The page rises as it opens, and the two are measured one after the other.
+	await settleAnimations(page);
 	const check = await box(page.getByRole("button", { name: /^Check/ }));
 	const options = await box(page.getByRole("main").getByRole("button", { name: "View options" }));
 	expect(options.y).toBeCloseTo(check.y, 0);
