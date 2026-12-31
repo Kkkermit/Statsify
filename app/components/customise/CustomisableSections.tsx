@@ -29,7 +29,13 @@ export function CustomisableSections({
 	const editing = useCustomising(page);
 	const plain = order.map((id) => {
 		const section = hidden.includes(id) ? undefined : sections.find((s) => s.id === id);
-		return section ? <Fragment key={id}>{section.content}</Fragment> : null;
+		// The mark is where SectionLinks finds a section. After it: the first is spaced as the first child.
+		return section ? (
+			<Fragment key={id}>
+				{section.content}
+				<span hidden data-section={id} />
+			</Fragment>
+		) : null;
 	});
 	// The page as it is, for the moment the editor takes to draw.
 	return editing ? (

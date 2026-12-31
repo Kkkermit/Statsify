@@ -1014,7 +1014,12 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   `habits`, `discovery`, `least-played`, `years`, `podcasts`), its Spotify data tab all but its
   summary (as the page `spotify-data`: `EXPORT_SECTIONS`), Now Playing its cards (`lyrics`,
   `queue`), an artist's page `ranking`, `history`, `in-top` and `albums`. A section's own top margin
-  is `mt-10 first:mt-0` (as `Section` has), so it's spaced alike wherever it's moved.
+  is `mt-10 first:mt-0` (as `Section` has), so it's spaced alike wherever it's moved. Both of Insights'
+  tabs start with `SectionLinks`, a line of links to the sections shown, given the same list.
+- **Links to a part of a page** (`JumpLinks` in `ui/`, `useLanding` in `lib/landing.ts`; Insights and
+  Settings): `/insights#records` or `/settings#interface-size` brings that part into view with focus on
+  its name, whether the page is open already or not. Each is an entry in the history, so Back returns to
+  the links.
 - **Song lists, card pages, New releases**: `useSongListOptions()`, `useCardOptions(page)`,
   `useReleasesPrefs()` and their setters in `pageOptions.ts`. The pages read them and pass them on,
   so the checking stays out of start-up (`TrackRow`, `TrackList` and `Cards` load with the Overview).
@@ -1708,8 +1713,8 @@ modules that need context are welcome.
     checked.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
     Back (a playlist far down a long library too), names, dates, genres and figures leading to their
-    own page or stats, and the search: its best match, nothing moving as Spotify answers, and finding
-    pages, settings and folders.
+    own page or stats, Insights and Settings crossed by the links to their parts, and the search: its
+    best match, nothing moving as Spotify answers, and finding pages, settings and folders.
   - `import.spec.ts`: importing an export: what each file came to, in view and named, files added while
     others are read, a real folder dropped on the page, an import that outlives its page, cancelled,
     failed or stopped by deleting the history, a history of only podcasts, the nudge while only synced
@@ -1932,7 +1937,8 @@ modules that need context are welcome.
    (pass only those on the page now: one that shows only at times keeps its place while away), and
    put `<CustomiseButton page="…" />` in the `PageHeader` actions. Put anything that must stay
    first (a summary) outside it. A section that isn't a `Section` takes its spacing
-   (`mt-10 first:mt-0 lg:mt-12`), so it sits alike in any order. For View options on a song list or
+   (`mt-10 first:mt-0 lg:mt-12`), so it sits alike in any order. A page too long to scroll through gets
+   `<SectionLinks>` above them, with the same three props. For View options on a song list or
    a page of cards, use `SongViewOptions` or `CardViewOptions` (`components/pageOptions/`); for
    other choices, `ChoiceMenu`.
 4. Test it end to end: move, hide and show a section, the layout kept after a reload, and the

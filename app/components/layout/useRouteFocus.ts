@@ -161,8 +161,11 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 			const inPage = Boolean(scroller?.contains(active));
 			// An open menu hears Esc and the arrow keys only with focus in it.
 			const taken = Boolean(active?.closest('[role="menu"]')) || (!inPage && isTextField(active));
+			const returned = !taken && returnFocus();
+			// A link within the page has put focus where it leads (lib/landing.ts).
+			if (!returned && window.location.hash && active?.hasAttribute("data-found")) return;
 			// The customise bar's heading before the page's: it takes focus as it appears.
-			const heading = taken || returnFocus() || (inPage && isTypingTarget(active))
+			const heading = taken || returned || (inPage && isTypingTarget(active))
 				? null
 				: (document.querySelector<HTMLElement>("[data-customise-bar] h2") ??
 					document.querySelector<HTMLElement>("[data-folder-heading]") ??

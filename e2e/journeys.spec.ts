@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { announced, holdAnswers, noSeriousA11y, openPage, playerBar, recordAnnouncements, seedDemo, settled, trackErrors, visit } from "./helpers";
+import { announced, holdAnswers, noSeriousA11y, openPage, playerBar, recordAnnouncements, seedDemo, seedLayout, settled, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Getting around: addresses, Back and Forward, the search, and what names, dates and figures lead to. */
@@ -272,6 +272,61 @@ test("the search starts with the best match and five songs of your own, which st
 	await expect(page).toHaveURL(/\/artist\//);
 	await page.goBack();
 	await expect(main.getByRole("button", { name: "Show fewer" })).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test("a long page is crossed by the links to its parts, and Back returns to them [all sizes]", async ({ page }) => {
+	const errors = trackErrors(page);
+	await seedDemo(page);
+	const order = ["years", "charts", "records", "top-lists", "habits", "discovery", "least-played", "podcasts"];
+	await seedLayout(page, { sections: { insights: { order, hidden: ["habits"] } } });
+	const main = page.getByRole("main");
+	const links = main.getByRole("navigation", { name: "On this page" });
+	const landed = async (name: string | RegExp) => {
+		const heading = main.getByRole("heading", { name, exact: true });
+		await expect(heading).toBeFocused();
+		await expect(heading).toBeInViewport({ ratio: 1 });
+		// Where it stays: focus isn't taken back to the page's name.
+		await page.waitForTimeout(400);
+		await expect(heading).toBeFocused();
+		// Under the top bar, or as near to it as the end of the page lets it come.
+		const { top, below } = await heading.evaluate((el) => {
+			const scroller = document.querySelector("main")!;
+			return { top: el.getBoundingClientRect().top - scroller.getBoundingClientRect().top, below: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight };
+		});
+		expect(top).toBeGreaterThan(0);
+		expect(top < 60 || below < 2).toBe(true);
+	};
+
+	await page.goto("/insights");
+	await expect(links.getByRole("link")).toHaveText(["Year by year", "Charts", "Records", "Your top lists", "Discovery", "Least played & forgotten", "Podcasts & audiobooks"]);
+	await links.getByRole("link", { name: "Year by year" }).focus();
+	const last = links.getByRole("link").last();
+	for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+	await expect(last).toBeFocused();
+	await expect(last).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Enter");
+	await landed("Podcasts & audiobooks");
+	await expect(page).toHaveURL(/\/insights#podcasts$/);
+	await page.goBack();
+	await expect(last).toBeFocused();
+	await links.getByRole("link", { name: "Charts" }).click();
+	// The section's own name is only for screen readers.
+	await landed("Listening over time");
+
+	await page.goto("/insights?tab=export&period=2");
+	await links.getByRole("link", { name: "Your searches" }).click();
+	await landed("Your searches");
+	await expect(main.getByRole("radio", { name: "Spotify data" })).toBeChecked();
+
+	await page.goto("/insights?tab=export#wrapped");
+	await landed(/^Wrapped \d{4}$/);
+
+	await page.goto("/settings");
+	await expect(links).toBeVisible();
+	await expect(main.getByRole("heading", { level: 2 })).toHaveText(await links.getByRole("link").allTextContents());
+	await links.getByRole("link", { name: "Layout" }).click();
+	await landed("Layout");
 	expect(errors).toEqual([]);
 });
 

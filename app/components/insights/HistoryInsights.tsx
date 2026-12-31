@@ -5,6 +5,7 @@ import * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
 import { CustomisableSections, type SectionDef } from "../customise/CustomisableSections";
+import { SectionLinks } from "../customise/SectionLinks";
 import { useAddressState } from "../../lib/addressState";
 import { useBackState } from "../../lib/backState";
 import { useDailyNow } from "../../lib/hooks";
@@ -91,6 +92,7 @@ export function HistoryInsights({ ds: latest, onSections }: { ds: Dataset; onSec
 	return (
 		<>
 			<RangeRow presets={presets} value={chosenPreset} onChange={setPresetId} />
+			<SectionLinks page="insights" defaults={HISTORY_SECTIONS} sections={sections} />
 			<div aria-busy={busy} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
 				<SummarySection s={data.summary} />
 				<CustomisableSections page="insights" defaults={HISTORY_SECTIONS} sections={sections} />

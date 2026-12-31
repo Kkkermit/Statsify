@@ -40,6 +40,8 @@ history; **Streams** lists them all.
 
 ## Insights
 
+The links after **Jump to** lead to each section of the page, and Back returns to them.
+
 - **Listening history:** lifetime stats, a listening heatmap and calendar, records, habits,
   discovery, least played and forgotten favourites, year-by-year totals, and podcasts and audiobooks
   per show (kept apart from your music stats). The last 30 days, 90 days and 12 months are whole days,

@@ -6,6 +6,7 @@ import { cn } from "../../lib/cn";
 import { formatDate } from "../../lib/format";
 import { useDailyNow } from "../../lib/hooks";
 import { CustomisableSections, type SectionDef } from "../customise/CustomisableSections";
+import { SectionLinks } from "../customise/SectionLinks";
 import { HistorySkeleton } from "../history/HistorySkeleton";
 import { exportInsights } from "./exportInsightsData";
 import { SoundCapsuleSection } from "./ExportCapsule";
@@ -82,6 +83,7 @@ export function ExportInsights({ data, ds }: { data: AccountData; ds: Dataset | 
 			content: <InterestsSection data={shown} />,
 		},
 	];
+	const sections = all.filter((s) => s.any);
 	const imported = Math.max(...Object.values(data.importedAt));
 	const stale = ready !== kept;
 	return (
@@ -97,8 +99,9 @@ export function ExportInsights({ data, ds }: { data: AccountData; ds: Dataset | 
 					</span>
 				) : null}
 			</p>
+			<SectionLinks page="spotify-data" defaults={EXPORT_SECTIONS} sections={sections} />
 			<KeptSummary data={shown} />
-			<CustomisableSections page="spotify-data" defaults={EXPORT_SECTIONS} sections={all.filter((s) => s.any)} />
+			<CustomisableSections page="spotify-data" defaults={EXPORT_SECTIONS} sections={sections} />
 		</div>
 	);
 }
