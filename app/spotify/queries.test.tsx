@@ -8,7 +8,7 @@ import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../libra
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getArtistAlbums, getMyPlaylists, getTopArtists } from "./endpoints";
-import { askRecentlyPlayed, likedKey, queryClient, useAlbum, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedAlbums, useSavedTracks, useTopArtists } from "./queries";
+import { askRecentlyPlayed, forgetAnswers, likedKey, queryClient, useAlbum, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedAlbums, useSavedTracks, useTopArtists } from "./queries";
 import { takeTurn } from "./pace";
 import type { Playlist } from "./types";
 
@@ -41,6 +41,36 @@ describe("queryClient", () => {
 			unsubscribe();
 			onlineManager.setOnline(true);
 			queryClient.unmount();
+			queryClient.clear();
+		}
+	});
+});
+
+describe("forgetAnswers", () => {
+	it("asks again for what is on screen, which later changes still reach, and drops the rest", async () => {
+		const queryFn = vi.fn().mockResolvedValueOnce("theirs").mockResolvedValue("yours");
+		const observer = new QueryObserver(queryClient, { queryKey: ["test", "shown"], queryFn });
+		const unsubscribe = observer.subscribe(() => undefined);
+		// On screen, but never asked for: Liked Songs on an artist's page.
+		const idle = new QueryObserver(queryClient, { queryKey: ["test", "idle"], queryFn, enabled: false });
+		const unsubscribeIdle = idle.subscribe(() => undefined);
+		try {
+			await waitFor(() => expect(observer.getCurrentResult().data).toBe("theirs"));
+			queryClient.setQueryData(["test", "idle"], "theirs");
+			queryClient.setQueryData(["test", "left"], "theirs");
+
+			forgetAnswers();
+			expect(observer.getCurrentResult().data).toBeUndefined();
+			expect(idle.getCurrentResult().data).toBeUndefined();
+			expect(queryClient.getQueryCache().find({ queryKey: ["test", "left"] })).toBeUndefined();
+			await waitFor(() => expect(observer.getCurrentResult().data).toBe("yours"));
+			expect(queryFn).toHaveBeenCalledTimes(2);
+
+			queryClient.setQueryData(["test", "shown"], "changed");
+			expect(observer.getCurrentResult().data).toBe("changed");
+		} finally {
+			unsubscribe();
+			unsubscribeIdle();
 			queryClient.clear();
 		}
 	});

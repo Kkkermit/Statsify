@@ -27,6 +27,15 @@ export const queryClient = new QueryClient({
 	},
 });
 
+/**
+ * Forgets every answer, and asks again for what is on screen. `queryClient.clear()` would leave that showing the old
+ * answer, out of reach of any change: a like, or another account.
+ */
+export function forgetAnswers(): void {
+	queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 });
+	void queryClient.resetQueries();
+}
+
 // TanStack Query assumes it starts online: an app started without a network (a PC still connecting
 // after it boots) would never hear it come back.
 if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManager.setOnline(false);

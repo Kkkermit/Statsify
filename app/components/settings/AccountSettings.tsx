@@ -11,7 +11,7 @@ import { clearArtCache } from "../../media/art";
 import { useColors } from "../../settings/colors";
 import { useSettings } from "../../settings/store";
 import { clientId as activeClientId, signOut, useAuth } from "../../spotify/auth";
-import { queryClient, useMe } from "../../spotify/queries";
+import { forgetAnswers, useMe } from "../../spotify/queries";
 import { useSignIn } from "../../spotify/useSignIn";
 import { Button, ButtonLink } from "../ui/Button";
 import { Switch } from "../ui/Controls";
@@ -216,9 +216,10 @@ export function AboutSettings() {
 					size="sm"
 					icon={<Trash2 aria-hidden className="size-4" />}
 					onClick={() => {
-						queryClient.clear();
 						clearArtCache();
+						// First, so that what is asked for again doesn't find its kept copy.
 						void clearLibraryCache();
+						forgetAnswers();
 						toast("Cache cleared", { tone: "success" });
 					}}
 				>

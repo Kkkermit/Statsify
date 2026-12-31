@@ -199,6 +199,27 @@ test("a sign-in as someone else in one closes the other's song details", async (
 	await expect(b.getByRole("heading", { level: 1, name: "Streams" })).toBeVisible();
 });
 
+test("a sign-in as someone else in one replaces the lists the other shows with theirs", async ({ context }) => {
+	const [a, b] = await twoTabs(context);
+	await mockSpotify(a);
+	const log = await mockSpotify(b);
+	let theirs = false;
+	await b.route(/\/v1\/me\/(tracks|albums)/, (route) =>
+		theirs ? json(route, { items: [], total: 0, next: null }) : route.fallback(),
+	);
+	await b.goto("/library?tab=albums");
+	await expect(b.getByRole("link", { name: "Album 1", exact: true })).toBeVisible();
+	await b.getByRole("radio", { name: "Liked songs" }).click();
+	await expect(b.getByRole("table", { name: "Liked songs" })).toBeVisible();
+	await a.goto("/setup");
+	theirs = true;
+	log.switchAccount("someone-else");
+	await a.evaluate(signInAsSomeoneElse);
+	await expect(b.getByRole("heading", { name: "No liked songs" })).toBeVisible();
+	await b.getByRole("radio", { name: "Albums" }).click();
+	await expect(b.getByRole("heading", { name: "No saved albums" })).toBeVisible();
+});
+
 test("a playlist being saved from one account's stats isn't made in the account that signs in meanwhile", async ({
 	context,
 }) => {
