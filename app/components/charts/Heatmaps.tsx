@@ -470,7 +470,8 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 					})}
 					{Array.from({ length: 7 }, (_, r) => (
 						<div key={r} className="contents">
-							<div className="flex items-center text-[11px] text-subtle">{r % 2 === 0 ? WEEKDAYS_SHORT[r] : ""}</div>
+							{/* No taller than a phone's squares: a named row would stand apart from the others. */}
+							<div className="flex items-center text-[11px] leading-none text-subtle">{r % 2 === 0 ? WEEKDAYS_SHORT[r] : ""}</div>
 							{Array.from({ length: view.weeks }, (_, col) => {
 								const d = view.gridStart + col * 7 + r;
 								if (d < view.from || d > view.to || !dayExists(d)) return <div key={col} aria-hidden />;
