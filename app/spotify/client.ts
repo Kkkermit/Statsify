@@ -179,7 +179,8 @@ interface Answer {
 
 /** Sends a request in its turn. Without an answer: whether the connection failed, or the deadline passed. */
 async function send(path: string, method: string, session: number, options: RequestOptions): Promise<Answer | "failed" | "timeout"> {
-	const turn = await takeTurn(options.urgency ?? (method === "GET" ? "page" : "now"), session, options.signal);
+	const reads = method === "GET";
+	const turn = await takeTurn(options.urgency ?? (reads ? "page" : "now"), session, options.signal, !reads);
 	try {
 		// Before the token: a retry must not refresh the next session's.
 		assertSession(session);
