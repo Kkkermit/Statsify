@@ -238,6 +238,22 @@ describe("adding (signed in)", () => {
 		expect(knownToContain("p1", track.uri)).toBeNull();
 	});
 
+	it("doesn't send a new playlist's song as the account that signed in while it was made", async () => {
+		signIn("");
+		const sent: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL) => {
+				sent.push(new URL(String(input)).pathname);
+				signOut();
+				signIn("");
+				return new Response(JSON.stringify({ id: "p9", name: "Road trip", owner: { id: "me" } }), { status: 201 });
+			}),
+		);
+		await expect(createPlaylistWith("Road trip", { uri: "spotify:track:t1" } as Track, "me")).resolves.toBeNull();
+		expect(sent).toEqual(["/v1/me/playlists"]);
+	});
+
 	it("drops the result when the session changed while adding", async () => {
 		signIn("");
 		let answer: (r: Response) => void = () => undefined;
