@@ -29,6 +29,19 @@
 @custom-variant leaving (&[inert]);
 
 /*
+ * A text field's focus, on the field or on the label drawn around it: its border takes the text's colour. High
+ * contrast and Windows' contrast themes draw borders that strong at rest, so there it has a ring too.
+ */
+@utility field-focus {
+	&:focus,
+	&:has(> input:focus) {
+		border-color: var(--text);
+		outline: var(--field-ring, none);
+		outline-offset: 2px;
+	}
+}
+
+/*
  * A cover leaning toward the pointer: components/media/tilt.ts sets data-tilt and the --tilt-* variables. Only
  * for a mouse or pen that can hover, and never with reduced motion or in performance mode.
  */
@@ -256,6 +269,7 @@
 	--chart-grid: #444444;
 	--track: #8a8a8a;
 	--scrim: 0 0 0;
+	--field-ring: 3px solid var(--accent-text);
 }
 
 /* Opaque in every theme and at every transparency level, so tooltip text keeps its contrast over anything.
@@ -985,6 +999,7 @@ html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
 		--chart-1: Highlight !important;
 		--chart-ink: HighlightText !important;
 		--chart-muted: color-mix(in srgb, CanvasText 40%, Canvas) !important;
+		--field-ring: 3px solid Highlight !important;
 		--chart-grid: color-mix(in srgb, CanvasText 40%, Canvas) !important;
 		--track: color-mix(in srgb, CanvasText 40%, Canvas) !important;
 		--heat-1: color-mix(in srgb, Highlight 30%, Canvas) !important;

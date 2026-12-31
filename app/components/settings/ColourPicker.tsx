@@ -29,7 +29,7 @@ function CustomColour({ value, onChange, label }: { value: string; onChange: (he
 		next[i] = Math.min(255, Math.max(0, n)) / 255;
 		onChange(rgbToHex(next));
 	};
-	const field = "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm tabular-nums text-fg focus:border-fg focus:outline-none aria-invalid:border-danger";
+	const field = "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm tabular-nums text-fg field-focus aria-invalid:border-danger";
 	const hexInvalid = hexDraft !== null && !/^#?[0-9a-f]{0,6}$/i.test(hexDraft.trim());
 
 	return (
