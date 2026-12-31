@@ -1340,7 +1340,7 @@ The code works around these; don't "fix" code that looks odd without checking th
   change what it already sets: give the override `!` (`!h-12`), use the primitive's own option
   (`Menu`'s `plain`), or make the alternatives exclusive (`open ? "text-fg" : "text-muted"`).
   Likewise `focus-visible:outline-*` after `focus:outline-none` draws nothing (that sets the
-  outline style to none): text fields show focus with `focus:border-fg`.
+  outline style to none): text fields show focus with `field-focus`.
 - Layouts must work from 320 px phones to 4K, with no horizontal page scroll (the page or `<main>`,
   which is the scroll container); the e2e tests check this. Use container-friendly layouts and the
   `xs`/`3xl` breakpoints when needed. A component whose layout depends on its own room rather than
@@ -1405,7 +1405,7 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 - **Focus is always visible.** The global ring is `--accent-text` (≥ 4.5:1 on every surface; the
   accent fill can be as pale as 1.6:1 on Light). Never `outline-none` without a replacement:
   cards ring themselves when their link has focus, menu items get an inset ring, text fields a
-  strong border.
+  strong border, and a ring where every border is strong (High contrast, Windows' contrast themes).
 - **Nothing focused, the keys that scroll still scroll the page** (`useScrollKeys` in `lib/hooks.ts`):
   the window never scrolls, `<main>` does. Pages outside the shell take focus at their `h1` when
   opened from another page (`useArrivalFocus`).

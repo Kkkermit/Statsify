@@ -402,7 +402,7 @@ function NewPlaylistForm({
 				onChange={(e) => setName(e.target.value)}
 				aria-invalid={invalid || undefined}
 				aria-describedby={`${id}-${invalid ? "error" : "hint"}`}
-				className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-surface-2 px-3 text-sm text-fg placeholder:text-subtle focus:border-fg focus:outline-none aria-invalid:border-danger"
+				className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-surface-2 px-3 text-sm text-fg field-focus placeholder:text-subtle aria-invalid:border-danger"
 			/>
 			{invalid ? (
 				<p id={`${id}-error`} className="mt-1.5 text-sm text-danger">
