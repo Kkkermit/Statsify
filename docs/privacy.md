@@ -24,7 +24,8 @@ Nothing else. There are no usage statistics and no crash reports.
   and artists, saved albums and followed artists, New releases, covers and lyrics. Signing out removes
   all of these but the covers and lyrics.
 
-The web version keeps everything in your browser.
+The web version keeps everything in your browser. Browsers can clear a site's data when the disk fills up,
+so after an import Statsify asks yours to keep the history. Some browsers ask you first.
 
 Your data export holds more than plays. [What Statsify never opens](importing.md#what-statsify-never-opens)
 lists the files it leaves alone, and of the rest it keeps only what you choose. The songs in your

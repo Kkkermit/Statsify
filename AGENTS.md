@@ -432,7 +432,8 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
   files with no plays leave the history as it is (`dataset: null`). The import and what it did live
   in `history/importJob.ts`, not in the page, so it goes on (and says how it ended) while other
   pages are open. Files added while it runs are read after its own, and its results count them all.
-  Deleting the history (`deleteHistory`) stops it, so no plays come back. Files can be dropped
+  Deleting the history (`deleteHistory`) stops it, so no plays come back. In the browser an import ends by asking it to keep the history when the disk
+  fills up (`navigator.storage.persist()`), never for the demo. Files can be dropped
   anywhere on the page, folders too (`droppedFiles.ts`), whose names go with their files' to the worker.
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
