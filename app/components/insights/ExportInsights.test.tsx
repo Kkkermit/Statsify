@@ -5,7 +5,7 @@ import { accountDataFiles, newerAccountDataFiles } from "../../../e2e/fake-expor
 import { partFile } from "../../accountData/files";
 import { PartsReader } from "../../accountData/reader";
 import type { AccountData, Parts, SavedSong } from "../../accountData/types";
-import { emptyDataset, type Dataset, type SourceKind } from "../../history/dataset";
+import { emptyDataset, FLAG, UNKNOWN, type Dataset, type SourceKind } from "../../history/dataset";
 import { DatasetBuilder } from "../../history/datasetBuilder";
 import { clearLibraryCache } from "../../library/cache";
 import { useAuth } from "../../spotify/auth";
@@ -102,7 +102,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
 	vi.useRealTimers();
-	useAuth.setState({ status: "signed-out", tokens: null });
+	useAuth.setState((s) => ({ status: "signed-out", tokens: null, session: s.session + 1 }));
 	// As the app does when a sign-in ends.
 	queryClient.clear();
 	await clearLibraryCache();
@@ -207,6 +207,17 @@ describe("the Spotify data tab", () => {
 		]);
 		await user.click(within(capsule).getByRole("radio", { name: "Months" }));
 		expect(within(capsule).getByText("November 2026")).toBeInTheDocument();
+	});
+
+	it("shows the weeks when the months chosen before are no longer kept", async () => {
+		const user = userEvent.setup();
+		const parts = partsOf(newerAccountDataFiles());
+		const { unmount } = show(parts);
+		await user.click(await screen.findByRole("radio", { name: "Months" }));
+		expect(screen.getByText("Minutes per month")).toBeInTheDocument();
+		unmount();
+		show({ recaps: { ...parts.recaps!, months: [] } });
+		expect(await screen.findByText("Minutes per week")).toBeInTheDocument();
 	});
 
 	it("says a week was still going when the export was made, though it was imported later", async () => {
@@ -324,6 +335,24 @@ describe("the Spotify data tab", () => {
 		).toBeInTheDocument();
 	});
 
+	it("doesn't say never played when months between two imports are missing", async () => {
+		const day = (y: number, m: number) => new Date(y, m, 10).getTime();
+		const ds = history("extended", [
+			[0, day(2023, 2)],
+			[1, day(2024, 8)],
+			[2, day(2025, 6)],
+			[2, day(2026, 5)],
+		]);
+		// The later two came with Account data, which has no devices.
+		ds.platform.set([0, 0, UNKNOWN, UNKNOWN]);
+		show({ library: library(4) }, ds);
+		const missing = await screen.findByRole("region", { name: "Not in your history" });
+		expect(missing).toHaveTextContent("Song 3");
+		expect(
+			screen.getByText(/ since March 2023\. You may have played some of these in the months your imports leave out\.$/),
+		).toBeInTheDocument();
+	});
+
 	it("puts Wrapped's minutes next to the history's for the year picked, and says why they differ", async () => {
 		const day = (y: number, m: number) => new Date(y, m, 10).getTime();
 		const ds = history("extended", [
@@ -360,6 +389,18 @@ describe("the Spotify data tab", () => {
 		show(recap("08"), ds);
 		expect(await screen.findByText("Aug 2")).toBeInTheDocument();
 		expect(screen.queryByRole("link", { name: /Aug 2/ })).toBeNull();
+	});
+
+	it("says so too when the import ended before the year, whose plays are only those Statsify saved", async () => {
+		const ds = history("extended", [
+			[1, new Date(2024, 5, 10).getTime()],
+			[1, new Date(2025, 5, 10).getTime()],
+		]);
+		ds.flags[1] = FLAG.estimated;
+		show({ recaps: recaps({ wrapped: [wrapped(2025, 180_000)] }) }, ds);
+		expect(
+			await screen.findByText("Your listening history has 3 minutes for 2025: it was imported up to June 2024."),
+		).toBeInTheDocument();
 	});
 
 	it("names a top song that came as a link alone: from the history, or by asking Spotify", async () => {

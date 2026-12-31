@@ -11,11 +11,12 @@ import {
 	Tags,
 	UsersRound,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
 import { withName, wrappedArtists } from "../../accountData/insights";
 import type { Wrapped, WrappedMore } from "../../accountData/types";
 import { genreBreakdown } from "../../analytics/topLists";
+import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
 import { formatAverage, formatDate, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useArtistGenres, useLinkNames } from "../../media/art";
@@ -39,14 +40,13 @@ function wrappedAndHistory({ year, ms }: Wrapped, { years, coverage, now }: Expo
 	if (!history || ms === null) return null;
 	const soFar = year === new Date(now).getFullYear() ? " so far" : "";
 	const words = `Your listening history has ${pluralize(history.ms / 60_000, "minute")} for ${year}${soFar}`;
-	const monthOf = (t: number) => formatDate(t, { month: "long" });
-	const to = new Date(coverage?.to ?? now);
+	const monthOf = (t: number) =>
+		formatDate(t, { month: "long", year: new Date(t).getFullYear() === year ? undefined : "numeric" });
+	const to = coverage?.to;
 	const partly = [
 		history.from === null ? null : `starts in ${monthOf(history.from)}`,
 		// Wrapped stops counting before the year ends.
-		coverage?.to && to.getFullYear() === year && to.getMonth() < 11
-			? `was imported up to ${monthOf(coverage.to)}`
-			: null,
+		to && to < new Date(year, 11, 1).getTime() ? `was imported up to ${monthOf(to)}` : null,
 	].filter(Boolean);
 	if (partly.length) return `${words}: it ${partly.join(" and ")}.`;
 	return history.ms > ms ? `${words}. Wrapped stops counting weeks before the year ends.` : `${words}.`;
@@ -317,7 +317,7 @@ const topShare = (share: number) =>
 
 export function WrappedSection({ data }: { data: ExportInsightsData }) {
 	const years = data.wrapped;
-	const [chosen, setChosen] = useState<number | null>(null);
+	const [chosen, setChosen] = useBackState<number | null>("wrapped-year", null);
 	const recap = years.find((w) => w.year === chosen) ?? years[0];
 	if (!recap) return null;
 	const { more, topArtists } = recap;

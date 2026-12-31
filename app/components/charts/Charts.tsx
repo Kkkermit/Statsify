@@ -106,7 +106,7 @@ export function BarList({ items, max, label, ranked = true }: { items: BarItem[]
 							{/* The figure moves below the name when both don't fit, rather than squeezing it out. */}
 							<span className="flex flex-wrap items-baseline gap-x-3">
 								<span className="min-w-0 flex-1 basis-20 truncate text-sm font-semibold text-fg">{item.label}</span>
-								<span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{item.display}</span>
+								{item.display ? <span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{item.display}</span> : null}
 							</span>
 							{item.sublabel ? <span className="block truncate text-xs text-muted">{item.sublabel}</span> : null}
 							{pct === null ? null : (

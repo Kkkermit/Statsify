@@ -210,8 +210,9 @@ error boundary. `App.tsx` sets up TanStack Query, the router (`BrowserRouter`: n
 Router's data router, which would add 18 KB to start-up), the tooltip layer, the right-click menu
 and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
-page). A **session boundary** clears the query cache, history, sync status and player, and closes
-the details sheet, a 30-second preview and the full-screen player, whenever the session changes
+page). A **session boundary** clears the query cache (what is still on screen, after a sign-in as someone else
+in another tab, is asked for again: `forgetAnswers`), history, sync status and player, and closes the details
+sheet, a 30-second preview, the full-screen player and any toasts, whenever the session changes
 (status, or `session` in the auth store), and clears the playlists kept on this device when a
 sign-in ends, so one account's data never leaks into another's (or into the demo).
 Modules that start-up doesn't load follow the auth store themselves instead (the history pictures
@@ -441,7 +442,9 @@ at start-up.
   Of `Userdata.json` and `UserAttributes.json` only the day the account was made is taken, of
   `Follow.json` only counts.
 - **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
-  and gives back the same when run again. `mergePart` puts a later import into what is kept.
+  and gives back the same when run again. `mergePart` puts a later import into what is kept;
+  `joinOffers` puts it into an offer still waiting, whose playlists it adds to (an export's files can
+  come one by one).
 - **Where it shows**, and only where its part is kept (without any, the tab's code isn't fetched):
   Insights' **Spotify data** tab (`/insights?tab=export`, `components/insights/ExportInsights.tsx`),
   the terms searched for most under the empty Search box (`components/search/PastSearches.tsx`), a
@@ -449,9 +452,9 @@ at start-up.
   played". The figures are pure functions in `accountData/insights.ts`, in deferred renders.
   `coverageOf` says what the history can answer for, and copy claims no more than that. Only an
   extended history can say "never played": Account data covers a year, so there the page says since
-  when. The time runs from the first imported play to the last, since the plays Statsify saves
-  itself miss most of what happens on other devices: with an import over a month old, "the past
-  year" is the year to its end. A saved song is matched by link, then by name whatever the release
+  when; `gap` says that months are missing between an extended history and later Account data. The time
+  runs from the first imported play to the last, since the plays Statsify saves itself miss most of
+  what happens on other devices: with an import over a month old, "the past year" is the year to its end. A saved song is matched by link, then by name whatever the release
   adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by the
   history, else by `useLinkNames` (`media/art.ts`), which names songs, artists and albums. Copy says what a thing
   is, not what Spotify calls its file ("Marquee", "inferences").

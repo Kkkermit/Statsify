@@ -29,7 +29,8 @@ page. They're read on this device; nothing is uploaded. Your plays are added str
 - **Carry on meanwhile:** you can open other pages while a long history is read, or drop more files on
   the page: they're read next.
 - **Import complete** lists, for each file, the new plays, podcast plays, plays you already had, and
-  entries skipped because they had no song or episode (ads, for example).
+  entries skipped because they had no song or episode (ads, for example). It also counts the files
+  nothing could be read from, and says why beside each: download a damaged one again and add it.
 
 Importing waits until Spotify has said which account you're signed in to, because the history is kept
 per account. The page says so while it checks, and offers **Try again** if Spotify can't be reached.
@@ -63,8 +64,9 @@ you searched for them and whose listener Spotify counts you as, and the Overview
 - **Never played** compares what you saved with your listening history, so it needs the **Extended
   streaming history**. With Account data alone, which covers about a year, it says "Not played since"
   and the month your history starts. If your last import is more than a month old, it also says when
-  it ends: import a newer export to bring it up to date. You can play those songs from there, or save
-  them as a private playlist.
+  it ends: import a newer export to bring it up to date. If months are missing between an older extended
+  history and newer Account data, it says "Not in your history" instead. You can play those songs from
+  there, or save them as a private playlist.
 - **Sound Capsule** shows your last weeks and months: minutes, top songs and artists, and the
   highlights Spotify picked out, such as a song on repeat. Choose a week or a month to see what was at
   its top.
@@ -93,6 +95,8 @@ What you keep stays on this device, for the account you're signed in to. It isn'
   listening history stays. To add a part you left out, import the same file again.
 - **Import a newer export:** a new library, set of playlists or ad interests replaces the one you
   kept; the rest adds to it. Statsify says so before you choose, in case the file is the older one.
+  If you add an export's files one by one, choose what to keep after the last one, so that
+  `Playlist2.json` doesn't replace the playlists of `Playlist1.json`.
 
 Spotify doesn't document these files and changes them now and then. If Statsify can't make sense of
 one, it says so and leaves it out: please

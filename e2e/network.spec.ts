@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seedDemo, trackErrors, visit } from "./helpers";
+import { openPage, overviewHeading, seedDemo, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Spotify refusing, failing or limiting requests, and the device offline. */
@@ -108,6 +108,19 @@ test("the demo keeps working when the device goes offline", async ({ page }) => 
 	await expect(page.getByRole("main").getByRole("row").first()).toBeVisible();
 	await page.context().setOffline(false);
 	expect(errors).toEqual([]);
+});
+
+test("offline, Go to overview stays in the app, not on the browser's own page about the connection", async ({
+	page,
+}) => {
+	await seedDemo(page);
+	await visit(page);
+	await page.context().setOffline(true);
+	await openPage(page, "Import history");
+	await expect(page.getByRole("heading", { level: 1, name: "This page couldn't load" })).toBeVisible();
+	await page.getByRole("link", { name: "Go to overview" }).click();
+	await expect(overviewHeading(page)).toBeVisible();
+	await expect(page).toHaveURL(/:\d+\/$/);
 });
 
 test("a page that couldn't load while offline says so, and loads by itself when the connection is back", async ({

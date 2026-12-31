@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, mergePart, sanitizeAccountData, sanitizeParts, text } from "./parts";
+import { CAPS, joinOffers, mergePart, sanitizeAccountData, sanitizeParts, text } from "./parts";
 import { PART_IDS, type Parts } from "./types";
 
 const at = (year: number) => Date.UTC(year, 0, 1);
@@ -25,6 +25,15 @@ describe("checking the parts", () => {
 		expect(checked.searches!.searches).toHaveLength(CAPS.searches);
 		expect(checked.searches!.searches[0]!.query).toBe(`q${CAPS.searches + 9}`);
 		expect(checked.interests!.interests).toHaveLength(5_000);
+	});
+
+	it("lists a Wrapped artist and story once each", () => {
+		const artist = { uri: "spotify:artist:one", ranks: [1] };
+		const story = { day: "2026-06-21", title: "The longest day", text: null };
+		const more = { race: [artist, { ...artist, ranks: [2] }], stories: [story, story, { ...story, title: "Another" }] };
+		const { recaps } = sanitizeParts({ recaps: { wrapped: [{ year: 2026, more }] } });
+		expect(recaps!.wrapped[0].more!.race.map((r) => r.ranks[0])).toEqual([1]);
+		expect(recaps!.wrapped[0].more!.stories.map((s) => s.title)).toEqual(["The longest day", "Another"]);
 	});
 
 	it("refuses a share of more than everything", () => {
@@ -160,5 +169,39 @@ describe("a second import", () => {
 		for (const kept of [merge(rated(2, 2021), rated(5, 2023)), merge(rated(5, 2023), rated(2, 2021))]) {
 			expect(kept.podcasts!.ratings).toEqual([{ show: "Talk", stars: 5, at: at(2023) }]);
 		}
+	});
+});
+
+describe("two imports waiting for an answer", () => {
+	const mixes = (...lists: [name: string, year: number, ...songs: string[]][]): Partial<Parts> => {
+		const songs = [...new Set(lists.flatMap(([, , ...names]) => names))];
+		return sanitizeParts({
+			playlists: {
+				songs: songs.map(song),
+				lists: lists.map(([name, year, ...names]) => ({
+					name,
+					changedAt: at(year),
+					songs: names.map((n) => songs.indexOf(n)),
+				})),
+			},
+		});
+	};
+	const read = ({ playlists }: Partial<Parts>) =>
+		playlists!.lists.map((p) => `${p.name}: ${p.songs.map((i) => playlists!.songs[i]!.name).join(" ")}`).sort();
+
+	it("offer a playlist once, as the later export has it, with those only one of them has", () => {
+		const older = mixes(["Mix", 2023, "A", "B"], ["Mix", 2020, "C"], ["Mix", 2020, "D"], ["Gone since", 2021, "E"]);
+		const newer = mixes(["Mix", 2024, "B", "F"], ["Mix", 2020, "C"], ["Mix", 2020, "D"], ["New", 2024, "A"]);
+		const both = ["Gone since: E", "Mix: B F", "Mix: C", "Mix: D", "New: A"];
+		expect(read(joinOffers(older, newer))).toEqual(both);
+		expect(read(joinOffers(newer, older))).toEqual(both);
+	});
+
+	it("offer the rest as keeping one after the other would leave it", () => {
+		const interests = (name: string) => ({ interests: { interests: [name], codes: 1 } });
+		expect(joinOffers({ ...mixes(["Mix", 2023, "A"]), ...interests("Old") }, interests("New"))).toEqual({
+			...mixes(["Mix", 2023, "A"]),
+			...interests("New"),
+		});
 	});
 });

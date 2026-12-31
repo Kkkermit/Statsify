@@ -218,6 +218,18 @@ describe("an export of late 2026", () => {
 		expect({ weeks: weeks.length, months: months.length }).toEqual({ weeks: 0, months: 0, [kind]: dates.length });
 	});
 
+	it("leaves out a recap whose date is none, and still tells the others are weeks", () => {
+		const reader = new PartsReader();
+		const stats = ["2026-13-45", "2026-06-01", "2026-06-08"].map((date) => ({
+			date,
+			secondsPlayed: 60,
+			topTracks: [{ name: "Tern" }],
+		}));
+		expect(reader.read("capsule", "YourSoundCapsule.json", { stats }, 0)).toBe(true);
+		const { weeks, months } = reader.finish().recaps!;
+		expect({ weeks: weeks.map((w) => w.week), months }).toEqual({ weeks: ["2026-06-08", "2026-06-01"], months: [] });
+	});
+
 	it("says when only some of Sound Capsule could be read, and keeps that", () => {
 		const { stats, highlights } = files["YourSoundCapsule.json"] as { stats: unknown[]; highlights: unknown[] };
 		const capsule = (json: unknown) => {
@@ -231,6 +243,9 @@ describe("an export of late 2026", () => {
 		expect(capsule({ stats: [{ date: "2026-12-14", listening: 5 }], highlights })[0]).toBe("partly");
 		expect(capsule({ stats: [], highlights: [unknown] })[0]).toBe(false);
 		expect(capsule({ stats, highlights: [] })[0]).toBe(true);
+		const alone = { firstEntity: "Tern", secondEntity: null };
+		const pair = { date: "2026-12-13", highlightType: "UNLIKE_COMBINATION", unlikeCombinationHighlight: alone };
+		expect(capsule({ stats, highlights: [pair] })).toMatchObject(["partly", { moments: [] }]);
 	});
 });
 
