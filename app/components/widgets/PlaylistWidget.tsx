@@ -8,6 +8,7 @@ import { SpotifyError } from "../../spotify/client";
 import { usePlaylist, usePlaylistItems } from "../../spotify/queries";
 import { startCustomise } from "../customise/customiseStore";
 import { TrackList, TrackListSkeleton } from "../media/TrackList";
+import { PlayButton } from "../player/PlayButton";
 import { Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
@@ -62,25 +63,25 @@ export function PlaylistWidget({ widget, options }: WidgetProps) {
 			action={{ to: `/playlist/${playlistId}`, label: "Open" }}
 		>
 			<div className="mb-4 flex flex-wrap gap-2">
-				<Button
+				<PlayButton
 					size="sm"
 					icon={<Play aria-hidden className="size-4 fill-current" />}
 					aria-label={`Play ${name}`}
 					disabled={!p || gone}
-					onClick={() => p && void playContext(p.uri)}
+					onPlay={() => p && void playContext(p.uri)}
 				>
 					Play
-				</Button>
-				<Button
+				</PlayButton>
+				<PlayButton
 					size="sm"
 					variant="outline"
 					icon={<Shuffle aria-hidden className="size-4" />}
 					aria-label={`Shuffle ${name}`}
 					disabled={!p || gone}
-					onClick={() => p && void playContext(p.uri, { shuffle: true })}
+					onPlay={() => p && void playContext(p.uri, { shuffle: true })}
 				>
 					Shuffle
-				</Button>
+				</PlayButton>
 			</div>
 			{gone ? (
 				<EmptyState icon={<ListMusic />} title="This playlist isn't available any more" className="card !py-8">
@@ -99,7 +100,7 @@ export function PlaylistWidget({ widget, options }: WidgetProps) {
 						label={name}
 						tracks={shown.map((i) => i.track)}
 						showAlbum={false}
-						onPlay={(t) => p && void playContext(p.uri, { offsetUri: t.uri })}
+						onPlay={(t) => p && void playContext(p.uri, { offsetUri: t.uri, song: t })}
 					/>
 				</>
 			) : items.isPending ? (

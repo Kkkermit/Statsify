@@ -2,8 +2,10 @@ import { Play } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { usePlayer } from "../../player/store";
+import { usePressed } from "../../player/usePressed";
 import type { SpotifyImage } from "../../spotify/types";
 import { Artwork } from "../media/Artwork";
+import { PressIcon } from "../player/PressIcon";
 import { IconButton } from "../ui/Button";
 
 /** An album in a widget's list. A missing link or `facts` entry is left out. */
@@ -17,6 +19,7 @@ export function AlbumRow({
 	facts: ReactNode[];
 }) {
 	const playContext = usePlayer((s) => s.playContext);
+	const [pressed, press] = usePressed();
 	return (
 		<li className="relative flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2 has-[[data-row-link]:focus-visible]:bg-surface-2 has-[[data-row-link]:focus-visible]:outline-2 has-[[data-row-link]:focus-visible]:outline-offset-[-2px] has-[[data-row-link]:focus-visible]:outline-accent-text">
 			{rank ? <span className="w-5 shrink-0 text-right text-sm text-subtle tabular-nums">{rank}</span> : null}
@@ -43,8 +46,10 @@ export function AlbumRow({
 				</p>
 			</div>
 			{album.uri ? (
-				<IconButton label={`Play ${album.name}`} className="z-10 shrink-0" onClick={() => void playContext(album.uri)}>
-					<Play aria-hidden className="size-4 fill-current" />
+				<IconButton label={`Play ${album.name}`} className="z-10 shrink-0" aria-busy={pressed !== null || undefined} onClick={() => press("", () => void playContext(album.uri))}>
+					<PressIcon working={pressed !== null}>
+						<Play aria-hidden className="size-4 fill-current" />
+					</PressIcon>
 				</IconButton>
 			) : null}
 		</li>

@@ -71,8 +71,11 @@ export default defineConfig({
 						// The rest of the start-up code in one file rather than a dozen small ones, each a
 						// round trip on a slow connection without HTTP/2.
 						{ name: "app", tags: ["$initial"] },
-						// Every page has the first, and the pages that show what's kept the second.
-						{ name: "Feedback", test: /app[\\/]components[\\/](ui[\\/]Feedback|library[\\/]KeptCopyNotice)\.tsx$/ },
+						// Every page has the first, the pages that show what's kept the second, and those that play a list the rest.
+						{
+							name: "Feedback",
+							test: /app[\\/](components[\\/](ui[\\/]Feedback|library[\\/]KeptCopyNotice|player[\\/]PlayButton)\.tsx|player[\\/]usePressed\.ts)$/,
+						},
 						// What a list is searched with, and what brings that search back.
 						{ name: "filter", test: /app[\\/](components[\\/]ui[\\/]FilterInput\.tsx|lib[\\/](search|backState)\.ts)$/ },
 						// Shared by half the pages, in slivers of a kilobyte or less.

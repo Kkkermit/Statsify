@@ -128,6 +128,28 @@ describe("liking songs", () => {
 		expect(result.current.liked).toBe(true);
 	});
 
+	it("shows what is known without asking, and a like at once, for a song only expected to play", async () => {
+		const requests = controlledFetch();
+		const [known, unknown] = [song("s11"), song("s12")];
+		queryClient.setQueryData(likedKey("user", known.uri), true);
+		const { result, rerender } = renderHook(({ track }) => useLiked(track, { ask: false }), {
+			initialProps: { track: known },
+			wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
+		});
+		expect(result.current).toMatchObject({ liked: true, checking: false });
+		rerender({ track: unknown });
+		await flush();
+		expect(requests).toEqual([]);
+		await act(async () => {
+			result.current.toggle();
+			await flush();
+		});
+		expect(result.current.liked).toBe(true);
+		expect(requests.map((r) => r.method)).toEqual(["PUT"]);
+		requests[0].answer(ok());
+		await vi.waitFor(() => expect(toasts()).toEqual(["success: Saved to Liked Songs"]));
+	});
+
 	it("quick clicks each count, though they come before the heart is drawn again", async () => {
 		const requests = controlledFetch();
 		const track = song("s9");

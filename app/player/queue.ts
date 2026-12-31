@@ -4,8 +4,8 @@
  */
 import { sleep } from "../lib/sleep";
 import { getQueue } from "../spotify/endpoints";
-import { queryClient, queueKey } from "../spotify/queries";
-import type { Queue, Track } from "../spotify/types";
+import { cachedOrder, queryClient, queueKey } from "../spotify/queries";
+import type { PlaybackState, Queue, Track } from "../spotify/types";
 
 /** Spotify lists at most 20. */
 export const UP_NEXT_LENGTH = 20;
@@ -15,6 +15,8 @@ const FRESH_MS = 1_000;
 const LAG_WAITS = [0, 800, 1_600, 3_200];
 /** After this long, a queue without that song is taken as it is. */
 const ADDED_WITHIN_MS = 7_000;
+/** Older than this, the queue on hand may not say what Next plays: one on show is asked for every 30 s. */
+const ON_HAND_MS = 60_000;
 /** How long a tap waits for an answer to count its skips on. */
 const ANSWER_WAIT_MS = 1_500;
 
@@ -24,6 +26,10 @@ let playedUris: string[] = [];
 let queued: string[] = [];
 /** The song queued last, and how many of it the queue should hold by now. */
 let added: { uri: string; times: number; at: number } | null = null;
+
+/** When what plays next was last put in another order (shuffle, a list, a song queued). */
+let reorderedAt = 0;
+export const reordered = () => void (reorderedAt = Date.now());
 
 export const lastPlayedUris = (): readonly string[] => playedUris;
 export const queuedHere = (): readonly string[] => queued;
@@ -47,6 +53,7 @@ export function resetQueue(): void {
 	playedUris = [];
 	queued = [];
 	added = null;
+	reorderedAt = 0;
 }
 
 /** With when Spotify gave it. */
@@ -146,6 +153,19 @@ export async function skipsTo(track: Track, position: number, { playing, left, s
 	const found = nearest(behind ? now.upcoming.slice(place + 1) : now.upcoming, track.uri, position);
 	if (found >= 0) return found + 1;
 	return plays ? 0 : null;
+}
+
+/** The song Next plays, or null where the queue on hand can't say for sure. */
+export function nextSong({ item, context, repeat, shuffle }: PlaybackState): Track | null {
+	const shown = shownQueue();
+	const queue = shown?.data;
+	if (!shown || !queue?.currentUri || repeat === "track" || shown.dataUpdatedAt <= reorderedAt || Date.now() - shown.dataUpdatedAt > ON_HAND_MS || lacksAdded(queue)) return null;
+	const place = follows(queue, item) ? 0 : placeOf(queue, item) + 1 || -1;
+	if (place < 0 || place > BEHIND_BY) return null;
+	const order = repeat !== "off" || shuffle ? [] : context ? cachedOrder(context.uri) : playedUris;
+	// Going round a list that ends: what comes after it is Spotify's choice.
+	if (repeat === "off" && !order.length && goesRound(queue)) return null;
+	return endWithList(queue.upcoming, { current: queue.currentUri, order, queued, full: queue.full })[place] ?? null;
 }
 
 interface Playing {

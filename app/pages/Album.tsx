@@ -5,6 +5,7 @@ import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
+import { PlayButton } from "../components/player/PlayButton";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
@@ -89,9 +90,9 @@ export default function Album() {
 				</div>
 			</header>
 			<div className="mb-6 flex flex-wrap items-center gap-3">
-				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} disabled={!al} onClick={() => al && void playContext(al.uri)}>
+				<PlayButton size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} disabled={!al} onPlay={() => al && void playContext(al.uri)}>
 					Play
-				</Button>
+				</PlayButton>
 				{al ? (
 					<>
 						<Button size="lg" variant="ghost" wrap icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(al.uri)}>
@@ -122,7 +123,7 @@ export default function Album() {
 					density={songs.density}
 					showDuration={songs.duration}
 					numbering={(i) => al.tracks[i]?.trackNumber ?? i + 1}
-					onPlay={(t) => void playContext(al.uri, { offsetUri: t.uri })}
+					onPlay={(t) => void playContext(al.uri, { offsetUri: t.uri, song: t })}
 				/>
 			)}
 		</Page>

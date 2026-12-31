@@ -934,6 +934,31 @@ describe("playback state around the retry", () => {
 		expect(player().state?.isPlaying).toBe(true);
 	});
 
+	it("a song chosen shows at once and stays while Spotify starts, unless Pause calls it off", async () => {
+		const song = { ...TRACK, id: "t2", uri: "spotify:track:t2", name: "Chosen" };
+		const start = player().playTracks([song]);
+		await advance(1_000);
+		// Nothing plays yet, says Spotify.
+		await player().refresh();
+		expect(player().state).toMatchObject({ item: song, isPlaying: true });
+		await player().togglePlay();
+		expect(player()).toMatchObject({ state: null, starting: null });
+		await advance(5_000);
+		await start;
+		expect(transfers()).toEqual([]);
+		expect(player().state).toBeNull();
+
+		vi.mocked(api.play).mockImplementation(async (req = {}) => {
+			command(req.deviceId);
+			sim.state = { ...snapshot(true, 0), item: song };
+		});
+		const again = player().playTracks([song]);
+		await advance(5_000);
+		await again;
+		expect(playCalls().at(-1)).toMatchObject({ deviceId: "pc", uris: [song.uri] });
+		expect(player().state?.item).toEqual(song);
+	});
+
 	// For a few seconds after Spotify was quit, the state still says "playing".
 	it("Pause with no device doesn't start Spotify", async () => {
 		usePlayer.setState({ state: snapshot(true) });

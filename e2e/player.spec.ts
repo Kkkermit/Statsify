@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { enterDemo, playerBar, seedDemo, setVisible, trackErrors } from "./helpers";
+import { enterDemo, holdAnswers, playerBar, seedDemo, setVisible, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 import { apiPath, json, webApiError } from "./respond";
 
@@ -224,6 +224,101 @@ test.describe("staying in step with Spotify", () => {
 		await noErrorToast(page);
 		await button(page, "Play").click();
 		await expect(button(page, "Pause")).toBeVisible();
+	});
+});
+
+test.describe("a press is answered at once", () => {
+	const announced = (page: Page) => page.locator('[aria-live="polite"][aria-atomic="true"]');
+	const songsPlayed = (log: MockLog) => log.requests.filter((r) => r.path.startsWith("/me/player/next")).length;
+
+	test("a song chosen shows before Spotify answers, and the one that still plays comes back if it refuses", async ({
+		page,
+	}) => {
+		const log = await mockSpotify(page);
+		await page.goto("/playlist/playlist0");
+		const row = page.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("row").nth(5);
+		const song = (await row.locator("p").first().textContent())!;
+		const shown = playerBar(page).getByText(song, { exact: true }).filter({ visible: true });
+		const before = playerBar(page).getByText("0:30", { exact: true });
+		await expect(before).toBeVisible();
+		const play = row.getByRole("button", { name: `Play ${song}` });
+		await page.route(
+			apiPath("/me/player/play"),
+			async (route) => {
+				await answered;
+				return webApiError(route, 503, "Service unavailable");
+			},
+			{ times: 1 },
+		);
+		let answer = () => {};
+		const answered = new Promise<void>((resolve) => (answer = resolve));
+		await row.hover();
+		await play.click();
+		await expect(shown).toBeVisible();
+		await expect(playerBar(page).getByText("0:00", { exact: true })).toBeVisible();
+		answer();
+		await expect(page.getByText("Spotify had a problem")).toBeVisible();
+		await expect(shown).toBeHidden();
+		await expect(before).toBeVisible();
+
+		await play.click();
+		await expect(shown).toBeVisible();
+		await expect(announced(page)).toHaveText(new RegExp(`^Playing ${song} by `));
+		expect(log.playBodies).toHaveLength(1);
+	});
+
+	test("Next says it is working until the song is known, keeps focus, and takes another press", async ({ page }) => {
+		const log = await mockSpotify(page);
+		log.setPlaying(true);
+		await page.goto("/");
+		const player = playerBar(page);
+		await expect(button(page, "Pause")).toBeVisible();
+		const next = button(page, "Next");
+		const place = await next.boundingBox();
+		const answer = await holdAnswers(page, apiPath("/me/player/next"));
+		await next.focus();
+		await page.keyboard.press("Enter");
+		await expect(next).toHaveAttribute("aria-busy", "true");
+		await expect(next).toBeFocused();
+		expect(await next.boundingBox()).toEqual(place);
+		await page.keyboard.press("Enter");
+		answer();
+		await expect.poll(() => songsPlayed(log)).toBe(2);
+		await expect(next).not.toHaveAttribute("aria-busy");
+		await expect(next).toBeFocused();
+		await expect(announced(page)).toHaveText(/^Playing Track .+ by /);
+		const song = /^Playing (.+) by /.exec((await announced(page).textContent())!)![1];
+		await expect(player.getByText(song, { exact: true }).filter({ visible: true })).toBeVisible();
+	});
+
+	test("the tooltip a press puts away stays away while the button works", async ({ page }) => {
+		await mockSpotify(page);
+		await page.goto("/");
+		await expect(playerBar(page).getByText("0:30", { exact: true })).toBeVisible();
+		const next = button(page, "Next");
+		await holdAnswers(page, apiPath("/me/player/next"));
+		await next.hover();
+		await expect(page.getByRole("tooltip", { includeHidden: true })).toBeVisible();
+		await next.click();
+		await expect(next).toHaveAttribute("aria-busy", "true");
+		await page.waitForTimeout(600);
+		await expect(page.getByRole("tooltip", { includeHidden: true })).toBeHidden();
+	});
+
+	test("Shuffle on a playlist says it is working, and then which song plays", async ({ page }) => {
+		await mockSpotify(page);
+		await page.goto("/playlist/playlist0");
+		const [play, shuffle] = ["Play", "Shuffle"].map((name) =>
+			page.getByRole("main").getByRole("button", { name, exact: true }),
+		);
+		const answer = await holdAnswers(page, apiPath("/me/player/play"));
+		await shuffle.click();
+		await expect(shuffle).toHaveAttribute("aria-busy", "true");
+		await expect(shuffle).toBeFocused();
+		await expect(play).not.toHaveAttribute("aria-busy");
+		answer();
+		await expect(shuffle).not.toHaveAttribute("aria-busy");
+		await expect(announced(page)).toHaveText(/^Playing Track .+ by /);
 	});
 });
 

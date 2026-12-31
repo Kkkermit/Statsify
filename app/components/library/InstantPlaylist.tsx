@@ -10,6 +10,7 @@ import { currentSession, PLAYLIST_SCOPE } from "../../spotify/auth";
 import { askConsent, ensureScopes, isMissingScope } from "../../spotify/consent";
 import * as api from "../../spotify/endpoints";
 import { queryClient } from "../../spotify/queries";
+import { PlayButton } from "../player/PlayButton";
 import { Button } from "../ui/Button";
 import { songLinks } from "./songLinks";
 
@@ -98,16 +99,16 @@ export function InstantPlaylist({ title, playlistName, uris }: { title: string; 
 
 	return (
 		<div role="group" aria-label={`${title} as a playlist`} className="flex flex-wrap gap-1.5">
-			<Button
+			<PlayButton
 				size="sm"
 				variant="outline"
 				icon={<Play aria-hidden className="size-3.5 fill-current" />}
 				disabled={none}
 				data-tip={none ? "None of these songs can be played (no Spotify link)" : `Play ${pluralize(tracks.length, "song")} now`}
-				onClick={() => void playUris(tracks, title.toLowerCase())}
+				onPlay={() => void playUris(tracks, title.toLowerCase())}
 			>
 				Play<span className="sr-only"> {title.toLowerCase()}</span>
-			</Button>
+			</PlayButton>
 			<SaveToSpotify title={title} playlistName={playlistName} description="Made with Statsify from your listening history." tracks={tracks} />
 		</div>
 	);

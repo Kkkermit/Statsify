@@ -2,7 +2,7 @@
  * What you've played most by one artist, on their page. Covers come from the artist's releases, which the page
  * loads anyway; only an album those don't list is looked up.
  */
-import { Pause, Play } from "lucide-react";
+import { LoaderCircle, Pause, Play } from "lucide-react";
 import { useMemo } from "react";
 import type { EntityRow } from "../../analytics/entities";
 import type { RankedTrack } from "../../analytics/history";
@@ -12,6 +12,7 @@ import { formatListening, pluralize } from "../../lib/format";
 import { foldText } from "../../lib/search";
 import { trackIdOf, useKnownIds } from "../../media/art";
 import { usePlayer } from "../../player/store";
+import { usePressed } from "../../player/usePressed";
 import { songLinks } from "../library/songLinks";
 import type { AlbumRef } from "../../spotify/types";
 import { ChartFrame } from "../charts/ChartFrame";
@@ -67,6 +68,8 @@ function Cover({ item, album, releases, size }: Pick<RowProps, "item" | "album" 
 function Row({ item, album, releases, rank, plays, top, sub, size, current, onPlay }: RowProps) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying)) && current;
 	const togglePlay = usePlayer((s) => s.togglePlay);
+	const [pressed, press] = usePressed();
+	const working = pressed !== null;
 	return (
 		// Spaced with padding: a column break drops margins.
 		<li className="break-inside-avoid py-0.5">
@@ -80,12 +83,14 @@ function Row({ item, album, releases, rank, plays, top, sub, size, current, onPl
 							type="button"
 							aria-label={`${playing ? "Pause" : "Play"} ${item.name}`}
 							data-tip={playing ? "Pause" : "Play"}
-							onClick={() => (current ? void togglePlay() : onPlay())}
+							aria-busy={working || undefined}
+							onClick={() => (current ? void togglePlay() : press("", onPlay))}
 							// Touch has no hover: always shown there, small and in the corner, so the cover can be seen.
-							className="absolute inset-0 z-10 grid place-items-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:place-items-end [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100"
+							className="absolute inset-0 z-10 grid place-items-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 aria-busy:opacity-100 [@media(hover:none)]:place-items-end [@media(hover:none)]:p-0.5 [@media(hover:none)]:opacity-100"
 						>
-							<span aria-hidden className="grid size-7 place-items-center rounded-full bg-black/70 text-white [@media(hover:none)]:size-5">
-								{playing ? <Pause className="size-1/2 fill-current" /> : <Play className="size-1/2 translate-x-[4%] fill-current" />}
+							{/* Out of the pointer's way, as `PressIcon` is. */}
+							<span aria-hidden className="pointer-events-none grid size-7 place-items-center rounded-full bg-black/70 text-white [@media(hover:none)]:size-5">
+								{working ? <LoaderCircle className="size-1/2 animate-spin" /> : playing ? <Pause className="size-1/2 fill-current" /> : <Play className="size-1/2 translate-x-[4%] fill-current" />}
 							</span>
 						</button>
 					) : null}

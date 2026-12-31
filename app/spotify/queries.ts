@@ -334,12 +334,15 @@ export function useSavedTracks(wanted = true) {
 
 export const likedKey = (scope: Scope, uri: string | null) => [scope, "liked", uri] as const;
 
-/** Whether a song is in Liked Songs. `null` keeps it idle: idle callers share one cache entry, so a long list makes no more. */
-export function useIsLiked(uri: string | null) {
+/**
+ * Whether a song is in Liked Songs. `null` keeps it idle: idle callers share one cache entry, so a long
+ * list makes no more. Without `ask`, only what is known already.
+ */
+export function useIsLiked(uri: string | null, ask = true) {
 	const { scope, enabled } = useSession();
 	return useQuery({
 		queryKey: likedKey(scope, uri),
-		queryFn: uri ? async () => (await api.libraryContains([uri]))[0] : skipToken,
+		queryFn: uri && ask ? async () => (await api.libraryContains([uri]))[0] : skipToken,
 		enabled,
 		// A like in the Spotify app shows the next time the song comes up, from a minute on.
 		staleTime: 60_000,

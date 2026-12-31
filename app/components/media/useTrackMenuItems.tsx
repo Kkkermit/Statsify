@@ -32,7 +32,7 @@ export function useTrackMenuItems(track: Track, open: boolean, { playing, disabl
 	const addToQueue = usePlayer((s) => s.addToQueue);
 	const preview = usePreview((s) => s.open);
 	const hasHistory = useHistory((s) => Boolean(s.dataset?.ts.length));
-	const like = useLiked(track, open);
+	const like = useLiked(track, { wanted: open });
 	const showStats = () => openTrackStats(track);
 	return [
 		{ label: playing ? "Pause" : "Play", icon: playing ? <Pause /> : <Play />, onSelect: press, disabled },

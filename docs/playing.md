@@ -22,7 +22,8 @@ Statsify only starts Spotify when there's nothing to play on this PC, and only f
 "play something": Play, Next, Previous, or playing a song, album or playlist. Pause, volume, seeking
 and shuffle never start it. If Spotify is already running (for example signed out, or still starting),
 Statsify doesn't start a second copy; it waits for it instead. Pressing Play several times while it
-starts does one thing, not one per press.
+starts does one thing, not one per press. A song you chose already shows in the player bar while Spotify
+starts; **Pause** then calls it off.
 
 To turn this off: **Settings → Stats & playback → Start Spotify in the background**. Then Play shows
 "No active Spotify device" with buttons to open Spotify or choose a device instead.
@@ -64,6 +65,9 @@ queue: do that in the Spotify app, and Statsify shows the change.
 
 ## Good to know
 
+- **Your press shows at once.** Statsify shows the song you chose before Spotify has answered, and goes
+  back to the one still playing if Spotify refuses. Where only Spotify knows which song comes (a shuffled
+  playlist, say), the button you pressed turns a ring until it plays.
 - **Previous** goes back a song in the first few seconds of one (a song you skipped partway picks up
   where it stopped, with **Start over**). Later, or on the first song of a playlist, it starts the
   song again, as in Spotify's own apps.

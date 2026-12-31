@@ -112,16 +112,22 @@ test.describe("Play with nothing to play on", () => {
 
 	test("a song's play button does the same and plays that song", async ({ page }) => {
 		const ctx = await setup(page, { path: "/top/tracks" });
+		const song = playerBar(page).getByText("Track 2", { exact: true }).filter({ visible: true });
 		await page.getByRole("button", { name: "Play Track 2", exact: true }).click();
 		await expect(launchingStatus(page)).toBeVisible();
-		await expect(pauseButton(page)).toBeVisible({ timeout: 15_000 });
+		// The song shows at once, before there is anything to play it on, and stays.
+		await expect(song).toBeVisible();
+		expect(ctx.connect.transfers()).toEqual([]);
+		await expect(launchingStatus(page)).toBeHidden({ timeout: 15_000 });
+		await expect(song).toBeVisible();
+		await expect.poll(() => ctx.connect.plays().at(-1)?.params.device_id).toBe(THIS_PC.id);
+		await expect(pauseButton(page)).toBeVisible();
 		expect(ctx.desktop.launches.length).toBe(1);
 		expect(ctx.connect.transfers()).toEqual([{ device_ids: [THIS_PC.id], play: false }]);
 		const play = ctx.connect.plays().at(-1)!;
 		expect(play.params.device_id).toBe(THIS_PC.id);
 		expect((play.body as { offset: { uri: string } }).offset.uri).toBe("spotify:track:track1");
 		expect((play.body as { uris: string[] }).uris).toContain("spotify:track:track1");
-		await expect(playerBar(page).getByText("Track 2", { exact: true }).filter({ visible: true })).toBeVisible();
 		await expectClean(ctx);
 	});
 

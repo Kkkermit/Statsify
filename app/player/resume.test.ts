@@ -3,6 +3,7 @@ import { useToasts } from "../lib/notify";
 import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
 import * as api from "../spotify/endpoints";
+import { SpotifyError } from "../spotify/spotifyError";
 import type { PlaybackState, Track } from "../spotify/types";
 import { resumeRequest, stoppedAt, useResume, watchPlayback } from "./resume";
 import { usePlayer } from "./store";
@@ -142,6 +143,40 @@ describe("resuming", () => {
 		expect(saves).toHaveBeenCalledTimes(3);
 		expect(useResume.getState().last?.positionMs).toBe(71_000);
 		unsubscribe();
+	});
+
+	it("doesn't take a song for stopped, or move it, because a press showed it before Spotify played it", async () => {
+		vi.useFakeTimers({ now });
+		const { playTracks, refresh } = usePlayer.getState();
+		useResume.getState().remember("spotify:track:b", 100_000, 4 * MIN);
+		usePlayer.setState({ state: state(track("a"), 70_000, now) });
+		let refuse = (_: Error) => {};
+		vi.mocked(api.play).mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+		vi.mocked(api.getPlaybackState).mockReturnValueOnce(new Promise(() => {}));
+		const refusal = playTracks([track("b")]);
+		expect(usePlayer.getState().state?.item?.id).toBe("b");
+		await vi.advanceTimersByTimeAsync(2_000);
+		refuse(new SpotifyError("Service unavailable", 503, "server"));
+		await refusal;
+		expect(usePlayer.getState().state?.item?.id).toBe("a");
+		expect(useResume.getState().songs["spotify:track:b"]?.ms).toBe(100_000);
+		expect(seek).not.toHaveBeenCalled();
+
+		await playTracks([track("b")]);
+		// As it was at the first press.
+		expect(useResume.getState().songs["spotify:track:a"]?.ms).toBe(70_000);
+		expect(seek).not.toHaveBeenCalled();
+		// Moved once Spotify plays it.
+		vi.mocked(api.getPlaybackState).mockResolvedValueOnce(state(track("b"), 400, now));
+		await refresh();
+		expect(seek).toHaveBeenCalledWith(100_000);
+	});
+
+	it("leaves a song alone where Spotify doesn't allow seeking", () => {
+		useResume.getState().remember("spotify:track:b", 100_000, 4 * MIN);
+		usePlayer.setState({ state: { ...state(track("b"), 400, Date.now()), disallows: { seek: true } } });
+		expect(seek).not.toHaveBeenCalled();
+		expect(useToasts.getState().toasts).toEqual([]);
 	});
 
 	it("ignores podcasts and drops bad saved data", () => {

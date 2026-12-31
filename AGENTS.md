@@ -574,6 +574,18 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   seek is taken back. A press lost on a connection that is back at once says so in a toast: the
   offline notice goes with the next answer. Moving playback to another device keeps it playing or
   paused, as Spotify's own device picker does.
+- **A press that starts a song is answered at once** (`starting` in the store, `begin`). A song that is
+  known shows before Spotify answers, its time held at 0:00 until then (a `fetchedAt` to come): the one
+  chosen in a list (`playTracks`, or `playContext` with `song`), and the one after it on Next, when the
+  queue on hand can say (`nextSong` in `player/queue.ts`: under a minute old, in step with the song on
+  show, nothing reordered in the 1.6 s before it or since; it's never asked for) and the song on show is
+  known to be the one playing (not just after Previous). A refusal takes back its own song only
+  (`shownBy`), and the one a Next pressed since counted on. Otherwise the control pressed shows a turning ring and `aria-busy`, and stays in use, until
+  a look at the player says what plays: the player's own buttons go by `starting.by`, any other button
+  uses `usePressed` or `PlayButton`. Whatever was shown, that look has the last word, except that for 3 s
+  one naming a song just left is dropped (`jumpedFrom`). The song is announced once it plays. What has to
+  wait for Spotify's word asks `songAwaited()` (resuming) or `starting.song` (Up next, and the heart,
+  which meanwhile shows what is known).
 - **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
   `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,
   then the rest of the playlist or album, 20 at most). The store asks for it again (`queueChanged`)
@@ -601,9 +613,10 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
 - **Up next's rows**: a tap anywhere on one, its title included, plays it (`tapToPlay`; its links,
   buttons and open menu keep their own jobs), and its Play button ignores the second click of a
   double-click. `PlayingFrom` names the context (a playlist of the user's, Liked Songs, the album or
-  artist) without asking Spotify. "Add to queue" in an album's ⋯ menu adds its songs one by one (50
-  at most: each is a request), and Up next can be saved as a private playlist. The demo shuffles a
-  list once when shuffle is turned on, so its queue shows what Next plays.
+  artist) without asking Spotify. "Add to queue" says so at once, and says why instead if Spotify
+  refuses. In an album's ⋯ menu it adds the songs one by one (50 at most: each is a request). Up next can
+  be saved as a private playlist. The demo shuffles a list once when shuffle is turned on, so its queue
+  shows what Next plays.
 - **Where the queue shows** (`player/queueView.ts`): docked on the right (`QueuePanel.tsx`, an
   `<aside>` beside the page in `AppShell`), the default, or in a window over it (`QueueDialog.tsx`,
   with the player's controls, which the panel leaves to the bar under it). `queueView` in the
@@ -1555,7 +1568,8 @@ modules that need context are welcome.
     sideways scroll, and nothing left open or stuck. A failure prints its seed and steps, and the same
     seed takes the same steps again: the page's clock moves only between them.
   - `player.spec.ts`: the player bar and its controls: no Premium, no device, a restricted device, Previous
-    at a playlist's first song, controls Spotify refuses greyed out, podcast episodes, quick presses.
+    at a playlist's first song, controls Spotify refuses greyed out, podcast episodes, quick presses, and
+    presses answered before Spotify has.
   - `autostart.spec.ts`: starting Spotify hidden, with `fake-desktop.ts` (fake `__TAURI_INTERNALS__`
     bridge that records every command and rejects unknown ones) and `fakeConnect` (devices coming
     online, in `fake-connect.ts`).
@@ -1946,7 +1960,7 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 188 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 234 KB in 26 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 27 files) or a playlist as the start page (29 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 275 KB in 46 files |
+| Initial JS (gzip)                 | about 188 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 236 KB in 26 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 27 files) or a playlist as the start page (29 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 279 KB in 46 files |
 | JS heap after visiting every page | about 12 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |

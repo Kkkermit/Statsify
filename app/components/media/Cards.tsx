@@ -2,7 +2,9 @@ import { Play } from "lucide-react";
 import { Children, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
+import { usePressed } from "../../player/usePressed";
 import type { SpotifyImage } from "../../spotify/types";
+import { PressIcon } from "../player/PressIcon";
 import { Skeleton } from "../ui/Feedback";
 import { Artwork } from "./Artwork";
 import { TILT_LIMITS, usePointerTilt } from "./tilt";
@@ -35,6 +37,8 @@ export function MediaCard({
 	const cardRef = useRef<HTMLDivElement>(null);
 	const coverRef = useRef<HTMLDivElement>(null);
 	usePointerTilt(cardRef, TILT_LIMITS.gentle, coverRef);
+	const [pressed, press] = usePressed();
+	const working = pressed !== null;
 	return (
 		// The title's link covers the card, so the card shows its focus.
 		<div ref={cardRef} className="group card-interactive relative rounded-2xl p-3 hover:bg-surface-2 has-[[data-card-link]:focus-visible]:bg-surface-2 has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-accent-text">
@@ -54,13 +58,16 @@ export function MediaCard({
 						type="button"
 						aria-label={`Play ${title}`}
 						data-tip="Play"
+						aria-busy={working || undefined}
 						onClick={(e) => {
 							e.preventDefault();
-							onPlay();
+							press("", onPlay);
 						}}
-						className="absolute right-1 bottom-1 z-10 grid size-8 translate-y-2 @min-[8rem]:right-2 @min-[8rem]:bottom-2 @min-[8rem]:size-12 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-[opacity,translate,scale] duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+						className="absolute right-1 bottom-1 z-10 grid size-8 translate-y-2 @min-[8rem]:right-2 @min-[8rem]:bottom-2 @min-[8rem]:size-12 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-[opacity,translate,scale] duration-200 group-hover:translate-y-0 group-hover:opacity-100 hover:scale-105 focus-visible:translate-y-0 focus-visible:opacity-100 aria-busy:translate-y-0 aria-busy:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
 					>
-						<Play aria-hidden className="size-4 translate-x-px fill-current @min-[8rem]:size-5" />
+						<PressIcon working={working}>
+							<Play aria-hidden className="size-4 translate-x-px fill-current @min-[8rem]:size-5" />
+						</PressIcon>
 					</button>
 				) : null}
 			</div>

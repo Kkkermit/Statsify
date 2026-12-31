@@ -54,7 +54,9 @@ export function UpNext() {
 		current && data
 			? endWithList(data.upcoming, { current: data.currentUri ?? uri ?? "", order, queued: queuedHere(), full: data.full }).slice(place + 1, place + 1 + UP_NEXT_LENGTH)
 			: [];
-	const behind = Boolean(data) && !settled && !queue.isFetching && !queue.isError;
+	// Spotify may not have started the song on show yet.
+	const awaited = usePlayer((s) => Boolean(s.starting?.song));
+	const behind = Boolean(data) && !settled && !awaited && !queue.isFetching && !queue.isError;
 	useEffect(() => {
 		if (!behind || !visible || jumpingThroughQueue()) return;
 		const id = window.setTimeout(() => {

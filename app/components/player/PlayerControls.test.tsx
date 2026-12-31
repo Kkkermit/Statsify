@@ -3,6 +3,7 @@ import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayer } from "../../player/store";
 import type { Device, PlaybackState, Track } from "../../spotify/types";
+import { PlayButton } from "./PlayButton";
 import { ProgressBar, TransportControls, VolumeControl } from "./PlayerControls";
 
 const device = (over: Partial<Device>): Device => ({
@@ -16,9 +17,9 @@ const device = (over: Partial<Device>): Device => ({
 	...over,
 });
 
-const { setVolume, seek } = usePlayer.getState();
+const { setVolume, seek, next } = usePlayer.getState();
 afterEach(() => {
-	usePlayer.setState({ state: null, setVolume, seek });
+	usePlayer.setState({ state: null, starting: null, setVolume, seek, next });
 	vi.useRealTimers();
 });
 
@@ -151,5 +152,48 @@ describe("TransportControls", () => {
 			expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
 		expect(screen.getByRole("button", { name: "Mute" })).toBeDisabled();
 		expect(screen.getByRole("slider", { name: "Volume" })).toBeDisabled();
+	});
+});
+
+describe("a control whose song isn't known yet", () => {
+	const working = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-busy") === "true";
+
+	it("shows that it is working, with the name, the focus and the presses it had", () => {
+		const nextMock = vi.fn(() => Promise.resolve());
+		usePlayer.setState({ next: nextMock, state: playing(30_000) });
+		render(<TransportControls />);
+		const button = screen.getByRole("button", { name: "Next" });
+		button.focus();
+		fireEvent.click(button);
+		act(() => usePlayer.setState({ starting: { by: "next" } }));
+		expect(["Previous", "Pause", "Next"].filter(working)).toEqual(["Next"]);
+		expect(screen.getByRole("button", { name: "Next" })).toBe(button);
+		expect(button).toHaveFocus();
+		expect(button).toBeEnabled();
+		fireEvent.click(button);
+		expect(nextMock).toHaveBeenCalledTimes(2);
+		// The song on show is the answer.
+		act(() => usePlayer.setState({ starting: { by: "next", song: song("b") } }));
+		expect(working("Next")).toBe(false);
+		act(() => usePlayer.setState({ starting: { by: "previous" } }));
+		expect(["Previous", "Pause", "Next"].filter(working)).toEqual(["Previous"]);
+	});
+
+	it("is the only one of several that start music, and lets go once a newer press takes over", () => {
+		const start = () => usePlayer.setState({ starting: { by: "list" } });
+		render(
+			<>
+				<PlayButton onPlay={start}>One</PlayButton>
+				<PlayButton onPlay={start}>Two</PlayButton>
+				<PlayButton onPlay={() => {}}>Nothing to play</PlayButton>
+			</>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "One" }));
+		fireEvent.click(screen.getByRole("button", { name: "Nothing to play" }));
+		expect(["One", "Two", "Nothing to play"].filter(working)).toEqual(["One"]);
+		fireEvent.click(screen.getByRole("button", { name: "Two" }));
+		expect(["One", "Two"].filter(working)).toEqual(["Two"]);
+		act(() => usePlayer.setState({ starting: null }));
+		expect(["One", "Two"].filter(working)).toEqual([]);
 	});
 });

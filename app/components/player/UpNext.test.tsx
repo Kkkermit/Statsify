@@ -49,6 +49,22 @@ describe("<UpNext />", () => {
 		expect(await screen.findByRole("table", { name: "Up next" })).toBeInTheDocument();
 	});
 
+	it("doesn't ask for the queue again and again for a song Spotify hasn't said it plays", async () => {
+		const playing = (await getPlaybackState()) as PlaybackState;
+		usePlayer.setState({ state: playing });
+		renderWithProviders(<UpNext />, { client: queryClient });
+		await screen.findByRole("table", { name: "Up next" });
+		const { upcoming } = await vi.mocked(getQueue).mock.results[0].value;
+		vi.useFakeTimers();
+		vi.mocked(getQueue).mockClear();
+		act(() => usePlayer.setState({ state: { ...playing, item: upcoming[0] }, starting: { by: "next", song: upcoming[0] } }));
+		await act(() => vi.advanceTimersByTimeAsync(3_000));
+		expect(getQueue).not.toHaveBeenCalled();
+		act(() => usePlayer.setState({ starting: null }));
+		await act(() => vi.advanceTimersByTimeAsync(2_000));
+		expect(getQueue).toHaveBeenCalled();
+	});
+
 	it("stays on show as songs change, however far Spotify's queue lags: what follows the song is in it", async () => {
 		const playing = (await getPlaybackState()) as PlaybackState;
 		usePlayer.setState({ state: playing });

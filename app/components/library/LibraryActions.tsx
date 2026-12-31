@@ -2,6 +2,7 @@ import { CirclePlus, Heart } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { canAddToPlaylist, openAddToPlaylist } from "../../library/addToPlaylist";
 import { useLiked } from "../../library/liked";
+import { usePlayer } from "../../player/store";
 import type { Track } from "../../spotify/types";
 import { Button } from "../ui/Button";
 
@@ -15,7 +16,8 @@ export function LikeButton({
 	size?: "sm" | "md";
 	className?: string;
 }) {
-	const { likable, liked, checking, toggle } = useLiked(track);
+	// Not asked about a song only expected to play: presses on Next can pass over many.
+	const { likable, liked, checking, toggle } = useLiked(track, { ask: usePlayer((s) => !s.starting?.song) });
 	if (!likable) return null;
 	return (
 		<button
