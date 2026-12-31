@@ -118,7 +118,7 @@ describe("import worker", () => {
 		v.setUint16(8, 20_000, true);
 		v.setUint16(10, 20_000, true);
 		const posted = await runImport([new File([crafted], "my_spotify_data.zip")]);
-		expect(posted.at(-1)).toEqual({
+		expect(posted.at(-1)).toMatchObject({
 			type: "error",
 			message: "Nothing was imported. my_spotify_data.zip: Too many files inside to be a Spotify export.",
 		});
@@ -159,7 +159,7 @@ describe("import worker", () => {
 		// The uncompressed size in the directory's one entry.
 		v.setUint32(v.getUint32(zip.length - 6, true) + 24, 1, true);
 		const posted = await runImport([new File([zip], "my_spotify_data.zip")]);
-		expect(posted).toEqual([{ type: "error", message: `Nothing was imported. ${name}: File is too large to import.` }]);
+		expect(posted).toMatchObject([{ type: "error", message: `Nothing was imported. ${name}: File is too large to import.` }]);
 	});
 
 	it("refuses a file that would take far more room read than it does as text", async () => {
@@ -204,7 +204,11 @@ describe("import worker", () => {
 	it("says why when nothing could be read", async () => {
 		const posted = await runImport([new File(["not a zip"], "my_spotify_data.zip")]);
 		expect(posted).toEqual([
-			{ type: "error", message: "Nothing was imported. my_spotify_data.zip: Damaged or incomplete zip." },
+			{
+				type: "error",
+				message: "Nothing was imported. my_spotify_data.zip: Damaged or incomplete zip.",
+				logAs: "Nothing was imported: Damaged or incomplete zip",
+			},
 		]);
 	});
 
@@ -212,7 +216,7 @@ describe("import worker", () => {
 		const cut = JSON.stringify([play("2024-01-01T10:00:00Z", "A"), play("2024-01-01T11:00:00Z", "B")]).slice(0, 300);
 		for (const contents of [cut, ""]) {
 			const posted = await runImport([new File([contents], "Streaming_History_Audio_2024.json")]);
-			expect(posted.at(-1)).toEqual({
+			expect(posted.at(-1)).toMatchObject({
 				type: "error",
 				message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file.",
 			});
@@ -227,7 +231,7 @@ describe("import worker", () => {
 		// In the middle of the compressed data: the zip itself still opens.
 		for (let i = 200; i < 260; i++) bytes[i] ^= 0xff;
 		const posted = await runImport([new File([bytes], "my_spotify_data.zip")]);
-		expect(posted.at(-1)).toEqual({
+		expect(posted.at(-1)).toMatchObject({
 			type: "error",
 			message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file.",
 		});
@@ -432,7 +436,7 @@ describe("an Account data export", () => {
 
 	it("says why when its only file is damaged", async () => {
 		const posted = await runImport([zip(zipExport({ "YourLibrary.json": '{"tracks":[' }))]);
-		expect(posted.at(-1)).toEqual({
+		expect(posted.at(-1)).toMatchObject({
 			type: "error",
 			message: "Nothing was imported. YourLibrary.json: Damaged or incomplete file.",
 		});

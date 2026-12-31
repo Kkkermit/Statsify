@@ -54,7 +54,7 @@ function playerInfo(): string {
 
 function historyInfo(): string {
 	const { dataset, status, storageError } = useHistory.getState();
-	if (storageError) return `couldn't be opened: ${storageError}`;
+	if (storageError) return `couldn't be opened: ${redactText(storageError)}`;
 	if (!dataset) return status;
 	const podcasts = dataset.podcasts ? ` · ${pluralize(dataset.podcasts.plays.length, "podcast play")}` : "";
 	return `${status} · ${pluralize(dataset.ts.length, "play")} · ${dataset.sources.map((s) => s.kind).join(", ") || "no sources"}${podcasts}`;
