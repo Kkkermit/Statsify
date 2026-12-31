@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useSettings } from "../../settings/store";
+import { NAV } from "./nav";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 
 describe("ShortcutsDialog", () => {
@@ -24,5 +25,11 @@ describe("ShortcutsDialog", () => {
 		expect(row("Search")).toHaveTextContent(/CtrlK$/);
 		expect(row("Search")).not.toHaveTextContent("/");
 		expect(row("Next track")).toHaveTextContent("Shift→");
+	});
+
+	it("names the pages the G keys open as the sidebar does", () => {
+		render(<ShortcutsDialog open onClose={() => undefined} />);
+		const pages = NAV.filter((item) => item.keys?.startsWith("G ")).map((item) => item.label);
+		expect(screen.getByText(`Go to ${pages.join(", ")}`)).toBeInTheDocument();
 	});
 });
