@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnnouncer } from "../../lib/notify";
@@ -9,7 +9,7 @@ function Shell() {
 	const ref = useRef<HTMLElement>(null);
 	useRouteFocus(ref);
 	return (
-		<>
+		<div data-shell>
 			<nav>
 				<Link to="/plain">Plain page</Link>
 				<Link to="/search">Search page</Link>
@@ -26,8 +26,25 @@ function Shell() {
 					<Route path="/plain" element={<Heading text="Plain" />} />
 					<Route path="/search" element={<SearchLike />} />
 					<Route path="/customising" element={<CustomisingLike />} />
+					<Route path="/list" element={<List />} />
 				</Routes>
 			</main>
+		</div>
+	);
+}
+
+/** Its song comes `rowsAfter` ms after the page. */
+let rowsAfter = 0;
+function List() {
+	const [here, setHere] = useState(!rowsAfter);
+	useEffect(() => {
+		const id = window.setTimeout(() => setHere(true), rowsAfter);
+		return () => window.clearTimeout(id);
+	}, []);
+	return (
+		<>
+			<Heading text="List" />
+			{here ? <Link to="/plain">A song</Link> : null}
 		</>
 	);
 }
@@ -142,6 +159,73 @@ describe("where a page is scrolled to", () => {
 		size.height = 5000;
 		act(() => vi.advanceTimersByTime(100));
 		expect(main.scrollTop).toBe(200);
+	});
+});
+
+describe("Back and Forward", () => {
+	const at = (path: string) =>
+		render(
+			<MemoryRouter initialEntries={[path]}>
+				<Shell />
+				<History />
+			</MemoryRouter>,
+		);
+	const press = (role: "link" | "button", name: string) => {
+		const control = screen.getByRole(role, { name });
+		act(() => control.focus());
+		fireEvent.click(control);
+		act(() => vi.advanceTimersByTime(200));
+	};
+	beforeEach(() => {
+		rowsAfter = 0;
+	});
+
+	it("give focus back to what each page was left by, and announce the page", () => {
+		at("/list");
+		press("link", "A song");
+		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
+		document.title = "List · Statsify";
+		press("button", "Back");
+		expect(screen.getByRole("link", { name: "A song" })).toHaveFocus();
+		expect(useAnnouncer.getState().message).toBe("List");
+		// Nothing on that page was used.
+		press("button", "Forward");
+		expect(screen.getByRole("heading", { name: "Plain" })).toHaveFocus();
+	});
+
+	it("go to the heading when the page was left from the sidebar, or what it was left by has gone", () => {
+		at("/list");
+		act(() => screen.getByRole("link", { name: "A song" }).focus());
+		press("link", "Plain page");
+		press("button", "Back");
+		expect(screen.getByRole("heading", { name: "List" })).toHaveFocus();
+		press("link", "A song");
+		rowsAfter = 60_000;
+		press("button", "Back");
+		act(() => vi.advanceTimersByTime(10_000));
+		expect(screen.getByRole("heading", { name: "List" })).toHaveFocus();
+	});
+
+	it("wait on the heading for what they return to, unless the reader has moved on", () => {
+		const later = () => {
+			// The song is drawn as the first of these ends.
+			act(() => vi.advanceTimersByTime(1000));
+			act(() => vi.advanceTimersByTime(200));
+		};
+		at("/list");
+		rowsAfter = 1000;
+		press("link", "A song");
+		press("button", "Back");
+		expect(screen.getByRole("heading", { name: "List" })).toHaveFocus();
+		later();
+		expect(screen.getByRole("link", { name: "A song" })).toHaveFocus();
+
+		press("link", "A song");
+		press("button", "Back");
+		const search = screen.getByRole("textbox", { name: "Search everything" });
+		act(() => search.focus());
+		later();
+		expect(search).toHaveFocus();
 	});
 });
 

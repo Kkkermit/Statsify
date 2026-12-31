@@ -224,7 +224,9 @@ loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the det
 to playlist" and "Sign in again" dialogs, the immersive player and the album backdrop. Keyboard
 shortcuts live in `useShortcuts.ts` and focus handling after navigation in `useRouteFocus.ts`, next
 to it, with where `<main>` is scrolled to: a link opens a page at its top, Back and Forward return
-to where that page was left (waiting up to 5 s for it to load, unless the user scrolls first). What
+to where that page was left (waiting up to 5 s for it to load, unless the user scrolls first), and
+give focus back to the control it was left by: the last one used in `<main>`, noted by where it leads
+or its name and by its place, since the page is drawn anew. What
 a page shows (its period, list or tab) is in its address (`useAddressState`, `lib/addressState.ts`,
 which leaves out what the page starts with), so links can lead to it. A new address is drawn in the
 background, so its control takes `chosen` from the hook, which changes at once. How a page is looked
@@ -1416,8 +1418,8 @@ labels, focus and keyboard): every control has an accessible name that contains 
 label, menus and dialogs trap and restore focus (Tab out of a menu moves on to the next control),
 switches and radio groups use the right roles (one tab stop, arrow keys). Each page has one `h1`
 (focus moves to it on navigation, also to the page already on screen, and screen readers read it;
-the page is announced instead only when focus stays in a text field; a folder in the Library has a
-heading of its own for it), charts have a data-table view and keyboard exploration,
+the page is announced instead only when focus stays in a text field, or goes back to what the page
+was left by after Back; a folder in the Library has a heading of its own for it), charts have a data-table view and keyboard exploration,
 icon-only buttons have labels and themed tooltips (`data-tip`, not `title`). Status changes go
 through `announce()`; errors are `role="alert"`, progress is `role="status"`.
 
