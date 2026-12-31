@@ -20,7 +20,7 @@ const FEATURES = [
 	{ icon: History, title: "Minutes listened, for real", body: "Import your Spotify data export for lifetime minutes, streaks, skips, devices and listening clocks." },
 	{ icon: Library, title: "All your playlists", body: "Browse, search and sort every playlist and liked song, with stats for each one." },
 	{ icon: Play, title: "Control Spotify", body: "Play, pause, skip, shuffle, repeat, seek and switch devices. Preview any song in 30 seconds." },
-	{ icon: Palette, title: "Make it yours", body: "Five themes, any accent colour you like, and adjustable transparency that shows your desktop through the app." },
+	{ icon: Palette, title: "Make it yours", body: "Five themes, any accent colour you like, and a see-through window in the desktop app." },
 	{ icon: Lock, title: "Private by design", body: "No servers and no tracking. Your listening history stays on this device; only Spotify sees your sign-in." },
 ];
 
