@@ -106,6 +106,27 @@ test("Sound Capsule: a week, a month and a highlight lead to what was played the
 	expect(errors).toEqual([]);
 });
 
+test("Back returns to the month and the Wrapped year that were on show", async ({ page }) => {
+	await openTab(page);
+	const wrapped = region(page, /^Wrapped/);
+	const capsule = region(page, "Sound Capsule");
+	const year = (await wrapped.getByRole("radio").allTextContents())[1];
+	await wrapped.getByRole("radio", { name: year }).click();
+	await capsule.getByRole("combobox", { name: "Week" }).selectOption({ index: 3 });
+	const week = await capsule.getByRole("combobox", { name: "Week" }).inputValue();
+	await capsule.getByRole("radio", { name: "Months" }).click();
+	const month = capsule.getByRole("combobox", { name: "Month" });
+	await month.selectOption({ index: 1 });
+	const chosen = await month.inputValue();
+	await region(page, "Most searched").getByRole("link").first().click();
+	await expect(h1(page)).toHaveText("Search");
+	await page.goBack();
+	await expect(page.getByRole("heading", { name: `Wrapped ${year}` })).toBeVisible();
+	await expect(month).toHaveValue(chosen);
+	await capsule.getByRole("radio", { name: "Weeks" }).click();
+	await expect(capsule.getByRole("combobox", { name: "Week" })).toHaveValue(week);
+});
+
 test("an export of late 2026 is read whole and shown in words, never codes [all sizes]", async ({ page }) => {
 	const errors = trackErrors(page);
 	await mockSpotify(page, { empty: true });
