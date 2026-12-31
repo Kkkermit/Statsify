@@ -42,7 +42,7 @@ export function adInterest(code: string): AdInterest | null {
 		return found(/^music$/i.test(levels[1]) ? "music" : "interests", levels.at(-1));
 	}
 	// Targets by id, and what Spotify's own systems go by.
-	if (/^(anti-)?targeting:|artist[\s_]?affinity|demographic[\s_]driver/i.test(raw)) return null;
+	if (/^(anti-)?targeting:/i.test(raw) || /artist[\s_]?affinity|demographic[\s_]driver/i.test(raw)) return null;
 	const company = /^custom[\s_]audience[\s_](.+)$/i.exec(raw);
 	if (company) return found("advertisers", company[1].replace(/\s+business$/i, ""));
 	const event = /event[\s_]?affinity[\s_]+(.+)$/i.exec(raw);
