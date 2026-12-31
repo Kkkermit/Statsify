@@ -39,11 +39,23 @@ function sqlite(): Promise<typeof Sqlite> {
 	}));
 }
 
+/** The browser holds a history this version can't read. Kept as it is: another version may, or the user deletes it. */
+export class UnreadableHistoryError extends Error {
+	constructor() {
+		super("The history in this browser is damaged, or a newer version of Statsify saved it.");
+		this.name = "UnreadableHistoryError";
+	}
+}
+
 /** Null when there is none. Throws when storage can't be read: taken for empty, it would be overwritten. */
 export async function loadDataset(owner: string): Promise<Dataset | null> {
 	// The demo's can be generated again.
 	if (owner === "demo") return idbLoad(owner).catch(() => null);
-	if (!usesDatabase(owner)) return idbLoad(owner);
+	if (!usesDatabase(owner)) {
+		const saved = await idbLoad(owner);
+		if (saved && !isValidDataset(saved)) throw new UnreadableHistoryError();
+		return saved;
+	}
 	const database = await sqlite();
 	const stored = await database.sqliteLoad(owner);
 	if (stored) return stored;
@@ -74,10 +86,10 @@ export function onHistoryChangedElsewhere(changed: (owner: string) => void): voi
 	});
 }
 
-/** Whether `stored` is still the history `prev` was read from. A damaged record may be overwritten. */
+/** Whether `stored` is still the history `prev` was read from. */
 function unchangedSince(stored: unknown, prev: Dataset | null): boolean {
 	if (stored === undefined || stored === null) return prev === null;
-	if (!isValidDataset(stored)) return true;
+	if (!isValidDataset(stored)) return false;
 	return Boolean(prev && stored.updatedAt === prev.updatedAt && stored.ts.length === prev.ts.length);
 }
 
@@ -96,7 +108,10 @@ export async function saveDataset(next: Dataset, prev: Dataset | null = null): P
 		return;
 	}
 	const tx = (await db()).transaction(STORE, "readwrite");
-	if (!unchangedSince(await tx.store.get(next.owner), prev)) throw new HistoryChangedError();
+	const stored: unknown = await tx.store.get(next.owner);
+	// The demo's can be generated again.
+	const damagedDemo = next.owner === "demo" && Boolean(stored) && !isValidDataset(stored);
+	if (!damagedDemo && !unchangedSince(stored, prev)) throw new HistoryChangedError();
 	try {
 		await Promise.all([tx.store.put(next), tx.done]);
 	} catch (err) {

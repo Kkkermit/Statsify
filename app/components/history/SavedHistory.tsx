@@ -1,21 +1,17 @@
-import { CircleCheck, CircleMinus, Download, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { CircleCheck, CircleMinus, Download } from "lucide-react";
+import { useMemo } from "react";
 import { toDateInput } from "../../analytics/streams";
 import { downloadCsv, toCsv } from "../../history/csv";
 import { FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../../history/dataset";
-import { deleteHistory, useImportJob } from "../../history/importJob";
 import { sourceSummary } from "../../history/parse";
 import { datasetBytes } from "../../history/storage";
 import { formatDate, formatListening, formatNumber, formatRelative, pluralize } from "../../lib/format";
-import { toast } from "../../lib/notify";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Controls";
-import { Dialog, DialogActions } from "../ui/Dialog";
+import { DeleteHistory } from "./DeleteHistory";
 
-/** What the history on this device holds, to export or delete. `keepsExport`: other parts of an export are kept too. */
-export function SavedHistory({ dataset, keepsExport, onDeleted }: { dataset: Dataset; keepsExport: boolean; onDeleted: () => void }) {
-	const importing = useImportJob((s) => s.phase !== "idle");
-	const [confirmDelete, setConfirmDelete] = useState(false);
+/** What the history on this device holds, to export or delete. */
+export function SavedHistory({ dataset, onDeleted }: { dataset: Dataset; onDeleted: () => void }) {
 	const total = useMemo(() => dataset.ms.reduce((n, v) => n + v, 0), [dataset]);
 	const contents = useMemo(() => historyContents(dataset), [dataset]);
 	const plays = dataset.ts.length;
@@ -71,38 +67,8 @@ export function SavedHistory({ dataset, keepsExport, onDeleted }: { dataset: Dat
 						Export as CSV
 					</Button>
 				) : null}
-				<Button variant="danger" size="sm" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setConfirmDelete(true)}>
-					Delete history
-				</Button>
+				<DeleteHistory onDeleted={onDeleted} />
 			</div>
-			<Dialog
-				open={confirmDelete}
-				onClose={() => setConfirmDelete(false)}
-				title="Delete your saved history?"
-				description={`This removes imported and tracked plays from this device.${keepsExport ? " What you kept from your export stays." : ""} Your Spotify account is not affected, and the last 50 plays it lists are saved again.${importing ? " The import still running is stopped too." : ""}`}
-			>
-				<DialogActions>
-					<Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-						Cancel
-					</Button>
-					<Button
-						variant="danger"
-						icon={<Trash2 aria-hidden className="size-4" />}
-						onClick={() => {
-							void deleteHistory().then(
-								() => {
-									toast("History deleted", { tone: "success" });
-									onDeleted();
-								},
-								(err: unknown) => toast("Couldn't delete your history", { tone: "error", description: err instanceof Error ? err.message : String(err) }),
-							);
-							setConfirmDelete(false);
-						}}
-					>
-						Delete
-					</Button>
-				</DialogActions>
-			</Dialog>
 		</div>
 	);
 }

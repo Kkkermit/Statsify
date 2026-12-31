@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Database, LoaderCircle, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { useHistory } from "../../history/store";
 import { storageInfo } from "../../history/storage";
 import { syncRecentPlays, useSyncStatus } from "../../history/sync";
@@ -24,8 +25,8 @@ function failure(error: unknown, saveFailed: boolean): string {
 	return `New plays weren't saved: ${errorMessage(error).title}.`;
 }
 
-/** Where the history is saved and when new plays were last picked up. */
-export function SaveStatus() {
+/** Where the history is saved and when new plays were last picked up. `deletion`: as for `HistoryUnavailable`. */
+export function SaveStatus({ deletion }: { deletion?: ReactNode }) {
 	const owner = useHistory((s) => s.owner);
 	const updatedAt = useHistory((s) => s.dataset?.updatedAt ?? 0);
 	const storageError = useHistory((s) => s.storageError);
@@ -39,7 +40,7 @@ export function SaveStatus() {
 	});
 
 	if (!owner) return null;
-	if (storageError) return <HistoryUnavailable />;
+	if (storageError) return <HistoryUnavailable deletion={deletion} />;
 	if (owner === "demo") {
 		return <p className="text-sm text-muted">Demo mode: this history is generated sample data.</p>;
 	}

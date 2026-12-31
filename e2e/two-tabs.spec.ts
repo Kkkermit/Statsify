@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
 import {
+	changeSavedHistory,
 	fromCardMenu,
 	fullScreenPlayer,
 	historyFile,
@@ -40,6 +41,27 @@ test("an import in one shows in the other, and so does deleting it", async ({ co
 	await a.getByRole("button", { name: "Delete history" }).click();
 	await a.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(b.getByRole("heading", { name: "No listening history yet" })).toBeVisible();
+});
+
+test("a history one tab couldn't read shows once the other has replaced it, rather than ask to be deleted", async ({
+	context,
+}) => {
+	const [a, b] = await twoTabs(context);
+	for (const tab of [a, b]) await mockSpotify(tab, { empty: true });
+	await a.goto("/import");
+	await a.locator('input[type="file"]').setInputFiles(historyFile(5));
+	await expect(a.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	await changeSavedHistory(a, { version: 9 });
+	for (const tab of [a, b]) {
+		await tab.goto("/import");
+		await expect(tab.getByRole("alert").filter({ hasText: "couldn't be opened" })).toBeVisible();
+	}
+	await a.getByRole("button", { name: "Delete history" }).click();
+	await a.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(b.getByText("damaged")).toHaveCount(0);
+	await a.locator('input[type="file"]').setInputFiles(historyFile(7));
+	await expect(b.getByRole("heading", { name: "Your saved history" })).toBeVisible();
+	await expect(b.getByText("damaged")).toHaveCount(0);
 });
 
 test("a folder made in one survives a pin made in the other", async ({ context }) => {

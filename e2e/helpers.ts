@@ -226,6 +226,26 @@ export const historyFile = (n: number, year = 2024) =>
 		})),
 	);
 
+/** Puts `change` into the history saved in the browser; gives how many plays it holds. */
+export const changeSavedHistory = (page: Page, change: Record<string, unknown> = {}) =>
+	page.evaluate(
+		(patch) =>
+			new Promise<number>((resolve, reject) => {
+				const open = indexedDB.open("spotify-stats");
+				open.onerror = () => reject(open.error);
+				open.onsuccess = () => {
+					const store = open.result.transaction("datasets", "readwrite").objectStore("datasets");
+					const get = store.get("me");
+					get.onsuccess = () => {
+						const saved = get.result as { ts: Float64Array };
+						store.put({ ...saved, ...patch }).onsuccess = () => resolve(saved.ts.length);
+						open.result.close();
+					};
+				};
+			}),
+		change,
+	);
+
 /** The page's uncaught and console errors, but for resources that didn't load. Assert it stays empty. */
 export function trackErrors(page: Page): string[] {
 	const errors: string[] = [];

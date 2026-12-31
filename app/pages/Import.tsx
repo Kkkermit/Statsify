@@ -5,6 +5,7 @@ import { useKeptData } from "../accountData/store";
 import { ExportKept, ExportNotes, ExportOffer } from "../components/accountData/ExportOffer";
 import { KeptParts } from "../components/accountData/KeptParts";
 import { keptParts } from "../components/accountData/partText";
+import { DeleteHistory } from "../components/history/DeleteHistory";
 import { SavedHistory } from "../components/history/SavedHistory";
 import { SaveStatus } from "../components/history/SaveStatus";
 import { Button, ButtonLink } from "../components/ui/Button";
@@ -67,7 +68,7 @@ export default function Import() {
 				title="Import your listening history"
 				description="Spotify's API only shows your last 50 plays. Your Spotify data export has every one, for lifetime minutes and deep insights, and more you can choose to keep."
 			>
-				<SaveStatus />
+				<SaveStatus deletion={<DeleteHistory onDeleted={() => chooseRef.current?.focus()} />} />
 			</PageHeader>
 
 			{status === "demo" ? <Notice className="mb-6">You're in demo mode with generated sample history. Imports here are merged into the sample, so sign in to keep your own history separate.</Notice> : null}
@@ -124,7 +125,7 @@ export default function Import() {
 						<ExportKept ids={keptIds} />
 					) : null}
 
-					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} keepsExport={stillKept.length > 0} onDeleted={() => chooseRef.current?.focus()} /> : null}
+					{dataset && hasListening(dataset) ? <SavedHistory dataset={dataset} onDeleted={() => chooseRef.current?.focus()} /> : null}
 
 					<KeptParts kept={kept} onEmpty={() => chooseRef.current?.focus()} />
 				</div>

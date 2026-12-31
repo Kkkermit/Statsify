@@ -1,3 +1,4 @@
+import { openDB } from "idb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Endpoints from "../spotify/endpoints";
 import type { RecentPlay } from "../spotify/types";
@@ -40,6 +41,23 @@ async function seed(owner: string, plays: number) {
 	const b = new DatasetBuilder(emptyDataset(owner));
 	for (let i = 0; i < plays; i++) b.add({ ts: Date.UTC(2023, 0, 1) + i * 600_000, ms: 200_000, track: `T${i}`, artist: "X", album: "Y", uri: null, flags: 0, platform: "Windows", country: "GB" });
 	await saveDataset(b.finish());
+}
+
+/** What storage holds for `owner`, as it is. */
+async function stored(owner: string): Promise<unknown> {
+	const db = await openDB("spotify-stats");
+	const record: unknown = await db.get("datasets", owner);
+	db.close();
+	return record;
+}
+
+/** Leaves `owner` a history of a shape this version doesn't know. */
+async function damaged(owner: string): Promise<unknown> {
+	await seed(`${owner}-whole`, 5);
+	const db = await openDB("spotify-stats");
+	await db.put("datasets", { ...((await stored(`${owner}-whole`)) as object), owner, version: 2 });
+	db.close();
+	return stored(owner);
 }
 
 const deferred = <T,>() => {
@@ -162,6 +180,37 @@ describe("overlapping loads, syncs, imports, deletes and sign-outs", () => {
 		await expect(mutate("web", (base) => mergeRecentPlays(base, [recent(Date.now() - 60_000, "new")]).dataset)).rejects.toThrow(/can't be saved/);
 		get.mockRestore();
 		expect((await loadDataset("web"))?.ts.length).toBe(20);
+	});
+
+	it("a history this version can't read is kept, whatever is synced, until it's deleted", async () => {
+		const saved = (await damaged("odd"))!;
+		await useHistory.getState().load("odd");
+		expect(useHistory.getState()).toMatchObject({ dataset: null, unreadable: true, storageError: expect.stringContaining("damaged") });
+		vi.mocked(ep.getRecentlyPlayed).mockResolvedValue([recent(Date.now() - 60_000, "new")]);
+		await expect(syncRecentPlays("odd")).rejects.toThrow(/can't be saved/);
+		expect(await stored("odd")).toEqual(saved);
+
+		await useHistory.getState().clear();
+		expect(useHistory.getState()).toMatchObject({ storageError: null, unreadable: false });
+		expect(await syncRecentPlays("odd")).toBe(1);
+		expect((await loadDataset("odd"))?.ts.length).toBe(1);
+	});
+
+	it("a history that can't be read any more when a play is saved (a newer version in another tab) is kept too", async () => {
+		await seed("later", 10);
+		await useHistory.getState().load("later");
+		const saved = await damaged("later");
+		vi.mocked(ep.getRecentlyPlayed).mockResolvedValue([recent(Date.now() - 60_000, "new")]);
+		await expect(syncRecentPlays("later")).rejects.toThrow(/damaged, or a newer version/);
+		expect(await stored("later")).toEqual(saved);
+	});
+
+	it("the demo's is made again instead", async () => {
+		await damaged("demo");
+		await useHistory.getState().load("demo");
+		expect(useHistory.getState()).toMatchObject({ storageError: null, unreadable: false });
+		expect(useHistory.getState().dataset?.ts.length).toBeGreaterThan(1_000);
+		expect((await loadDataset("demo"))?.ts.length).toBe(useHistory.getState().dataset?.ts.length);
 	});
 
 	it("a tab opened before an import in another tab doesn't undo it when it syncs", async () => {
