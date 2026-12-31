@@ -228,3 +228,16 @@ test("with reduced motion, nothing fades or slides: neither the dimming behind a
 	await expect(dialog).toBeVisible();
 	expect(await dialog.evaluate((el) => parseFloat(getComputedStyle(el, "::backdrop").animationDuration))).toBeLessThan(0.01);
 });
+
+test("a chosen option can still be read while the page's text is selected", async ({ page }) => {
+	await seedDemo(page);
+	for (const [path, name] of [["/streams", "1 week"], ["/top/tracks", "Tracks"]]) {
+		await visit(page, path);
+		const chosen = page.getByRole("main").getByText(name, { exact: true });
+		await expect(chosen).toBeVisible();
+		await page.keyboard.press("Control+a");
+		// The pill behind the words has the colour of the page's text.
+		const [words, pill] = await chosen.evaluate((el) => [getComputedStyle(el, "::selection").color, getComputedStyle(document.body).color]);
+		expect(words, path).not.toBe(pill);
+	}
+});
