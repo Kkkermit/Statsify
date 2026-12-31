@@ -935,7 +935,7 @@ describe("playing from the queue", () => {
 		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
 		await usePlayer.getState().refresh();
 		expect(playing()).toBe(upcoming[1].uri);
-		vi.setSystemTime(Date.now() + 5_000);
+		vi.spyOn(performance, "now").mockReturnValue(performance.now() + 5_000);
 		await usePlayer.getState().refresh();
 		expect(playing()).toBe(track.uri);
 	});
@@ -1168,6 +1168,19 @@ describe("polling", () => {
 		await usePlayer.getState().refresh();
 		await usePlayer.getState().refresh();
 		expect(answeredAgain).toHaveBeenCalledOnce();
+	});
+
+	it("goes on showing what plays when the computer's clock is set back after a press", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getDevices).mockResolvedValue([{ ...PC, isActive: true }]);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_000));
+		await usePlayer.getState().refresh();
+		await usePlayer.getState().seek(60_000);
+		await vi.advanceTimersByTimeAsync(5_000);
+		vi.setSystemTime(Date.now() - 7_200_000);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(90_000, { isPlaying: false }));
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject({ progressMs: 90_000, isPlaying: false });
 	});
 
 	it("says nothing of a look that failed after a later one was answered", async () => {
