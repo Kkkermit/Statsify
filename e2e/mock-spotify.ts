@@ -87,7 +87,8 @@ export interface Scenario extends CatalogueOptions, LyricsScenario {
 }
 
 export interface MockLog {
-	requests: { method: string; path: string; auth: string | null }[];
+	/** `at`: when it arrived (ms). */
+	requests: { method: string; path: string; auth: string | null; at: number }[];
 	tokenRequests: URLSearchParams[];
 	playBodies: Raw[];
 	lyricsRequests: LyricsRequest[];
@@ -464,8 +465,9 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 			return answerPlaylistItems(route, url, id, part);
 		if (kind === "artists" && part === "albums") return answerArtistAlbums(route, url, id);
 		if (kind === "albums" && (!part || part === "tracks")) return answerAlbum(route, url, id, part === "tracks");
-		if (part || !["playlists", "artists"].includes(kind)) return webApiError(route, 404, "Service not found");
-		const found = kind === "playlists" ? playlistById(id)?.meta : artists.find((a) => a.id === id);
+		if (part || !["playlists", "artists", "tracks"].includes(kind)) return webApiError(route, 404, "Service not found");
+		const found =
+			kind === "playlists" ? playlistById(id)?.meta : (kind === "tracks" ? tracks : artists).find((x) => x.id === id);
 		return found ? json(route, found) : webApiError(route, 404, NOT_FOUND);
 	};
 
@@ -608,7 +610,7 @@ export async function mockSpotify(page: Page, scenario: Scenario = {}): Promise<
 		const url = new URL(req.url());
 		const path = url.pathname.replace(/^\/v1/, "");
 		const method = req.method();
-		log.requests.push({ method, path: path + url.search, auth: req.headers()["authorization"] ?? null });
+		log.requests.push({ method, path: path + url.search, auth: req.headers()["authorization"] ?? null, at: Date.now() });
 		if (s.offline) return route.abort("internetdisconnected");
 		if (s.portal) return html(route, "<!doctype html><title>Sign in to the Wi-Fi</title>");
 		const [least, most] = Array.isArray(s.latency) ? s.latency : [s.latency ?? 0, s.latency ?? 0];
