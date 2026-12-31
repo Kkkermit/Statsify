@@ -45,6 +45,17 @@ export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
 	};
 }
 
+/**
+ * When the export with the recaps was made, as near as can be told: nothing in it says, and it takes days to
+ * arrive. The last play or search in it is close, if it's from the latest recap (`since`) or after.
+ */
+export function madeAt(importedAt: number, since: number, ds: Dataset | null, searches?: SearchesPart): number {
+	const play = ds ? ds.ts[ds.flags.findLastIndex((flags) => !(flags & FLAG.estimated))] : undefined;
+	const last = Math.max(play ?? 0, searches?.searches[0]?.at ?? 0);
+	// A day more: nobody listens to the last minute of a week.
+	return last >= since ? Math.min(importedAt, last + DAY) : importedAt;
+}
+
 export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
 
 /** "since March 2014", "from March 2014 to January 2026". */
@@ -305,30 +316,37 @@ export function wrappedArtists({ more, topArtists }: Wrapped, limit: number): st
 
 export type KnownName = Pick<EntityRow, "ref" | "uri" | "image" | "name" | "artist">;
 /** The first of `kinds` the history knows `name` as. */
-export type NameFinder = (name: string, kinds: readonly EntityKind[], range: Range) => KnownName | null;
+export type NameFinder = (
+	name: string,
+	kinds: readonly EntityKind[],
+	range: Range,
+	artist?: string | null,
+) => KnownName | null;
 
 /**
  * Finds what Sound Capsule gives a name alone for among what was played in `range`, or else ever: of those
- * that share a name, the one listened to the longest.
+ * that share a name, the one listened to the longest, or `artist`'s.
  */
 export function nameFinder(ds: Dataset | null): NameFinder {
 	const known = new Map<string, Map<string, EntityRow>>();
+	const keyOf = (name: string, artist?: string | null) =>
+		artist ? `${foldText(name)}\u0001${foldText(artist)}` : foldText(name);
 	const named = (kind: EntityKind, range: Range) => {
 		const key = `${kind} ${range.from ?? ""}-${range.to ?? ""}`;
 		let rows = known.get(key);
 		if (!rows) {
 			known.set(key, (rows = new Map()));
 			for (const row of ds ? entityRows(ds, kind, range) : []) {
-				const name = foldText(row.name);
-				if (row.ms > (rows.get(name)?.ms ?? -1)) rows.set(name, row);
+				for (const key of [keyOf(row.name), keyOf(row.name, row.artist)])
+					if (row.ms > (rows.get(key)?.ms ?? -1)) rows.set(key, row);
 			}
 		}
 		return rows;
 	};
-	return (name, kinds, range) => {
+	return (name, kinds, range, artist) => {
 		for (const time of [range, {}])
 			for (const kind of kinds) {
-				const row = named(kind, time).get(foldText(name));
+				const row = named(kind, time).get(keyOf(name, artist));
 				if (row) return row;
 			}
 		return null;

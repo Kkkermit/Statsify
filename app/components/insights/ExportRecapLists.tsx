@@ -55,7 +55,9 @@ function RecapBars({ title, kind, entries, data, range, shown }: RecapListProps 
 				const asked = e.name === null && uri ? found.get(uri) : undefined;
 				const name = e.name ?? asked?.name;
 				const here =
-					name && !uri && kind !== "genre" ? data.find(name, [kind === "song" ? "track" : kind], range ?? {}) : null;
+					name && !uri && kind !== "genre"
+						? data.find(name, [kind === "song" ? "track" : kind], range ?? {}, e.artist)
+						: null;
 				const artist = e.artist ?? asked?.artist ?? here?.artist ?? null;
 				const press = () => {
 					if (!name) return;

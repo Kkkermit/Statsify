@@ -38,7 +38,8 @@ describe("the demo's export", () => {
 		const names = recapNames(ds, parts);
 		for (const { year, ms, topSongs, topArtists, topAlbums } of parts.recaps!.wrapped) {
 			expect(yearInHistory(ds, year)!.ms).toBeGreaterThan(ms!);
-			for (const entry of [...topSongs, ...topArtists, ...topAlbums]) expect(withName(entry, names).name).not.toBeNull();
+			for (const entry of [...topSongs, ...topArtists, ...topAlbums])
+				expect(withName(entry, names).name).not.toBeNull();
 		}
 	});
 });

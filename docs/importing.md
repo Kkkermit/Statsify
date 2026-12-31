@@ -37,8 +37,9 @@ per account. The page says so while it checks, and offers **Try again** if Spoti
 ## The rest of your export
 
 **Account data** holds more than plays. After an import, **Also in your export** lists what it found,
-and you tick what to keep. Nothing is kept unless you choose **Keep**, and Statsify works the same
-without it.
+and you tick what to keep. Nothing of it is kept unless you choose **Keep**, and Statsify works the same
+without it. The one thing every import takes from your library and playlists is the link and album of
+songs you've played, so your history has covers.
 
 | Part                           | What it adds                                                              |
 | ------------------------------ | ------------------------------------------------------------------------- |

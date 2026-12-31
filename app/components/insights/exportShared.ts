@@ -20,6 +20,11 @@ export const tileGrid = (count: number) =>
 export const searchFor = (...words: (string | null)[]) =>
 	`/search?q=${encodeURIComponent(words.filter(Boolean).join(" "))}`;
 export const monthName = (t: number) => formatDate(t, { month: "long", year: "numeric" });
+/** The first moment, by the clock here, of "2026-12-14" or "2026-12", `later` days on. */
+export function dayStart(date: string, later = 0): number {
+	const [y, m, d = 1] = date.split("-").map(Number);
+	return new Date(y, m - 1, d + later).getTime();
+}
 export const songKeyOf = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}`;
 
 /** Opens the stats of a song or an artist, or if they were never played the artist's page or a search. */

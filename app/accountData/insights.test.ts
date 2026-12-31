@@ -5,6 +5,7 @@ import {
 	artistNotes,
 	audienceGroups,
 	coverageOf,
+	madeAt,
 	nameFinder,
 	notPlayed,
 	playlistInsights,
@@ -355,9 +356,28 @@ describe("what Sound Capsule gives a name alone for", () => {
 		expect(find("HARBOUR", ["artist", "track"], week)).toMatchObject({ uri: link("mara"), artist: "Mara Vale" });
 		expect(find("Harbour", ["track"], {})).toMatchObject({ uri: link("isla") });
 		expect(find("Tern", ["track"], week)).toMatchObject({ uri: link("tern") });
+		expect(find("Harbour", ["track"], week, "someone")).toMatchObject({ uri: link("some") });
+		expect(find("Harbour", ["track"], week, "Nobody")).toBeNull();
 		expect(find("Tides", ["album"], week)?.name).toBe("Tides");
 		expect(find("Long drives", [], week)).toBeNull();
 		expect(nameFinder(null)("Tern", ["track"], week)).toBeNull();
+	});
+});
+
+describe("when an export was made", () => {
+	const monday = NOW - 10 * DAY;
+	const lastPlay = (at: number) => history([[at, "Tern", "Noor Quinn"]]);
+
+	it("is about its last play or search, however late it was imported", () => {
+		expect(madeAt(NOW, monday, lastPlay(monday + 2 * DAY))).toBe(monday + 3 * DAY);
+		const searches = { searches: [search("aa", monday + 3 * DAY)] };
+		expect(madeAt(NOW, monday, lastPlay(monday + 2 * DAY), searches)).toBe(monday + 4 * DAY);
+		expect(madeAt(monday + 2 * DAY, monday, lastPlay(monday + 2 * DAY))).toBe(monday + 2 * DAY);
+	});
+
+	it("is when it was imported if nothing else in it is as recent as its recaps", () => {
+		expect(madeAt(NOW, monday, null)).toBe(NOW);
+		expect(madeAt(NOW, monday, lastPlay(monday - DAY))).toBe(NOW);
 	});
 });
 

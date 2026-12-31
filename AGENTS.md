@@ -416,10 +416,12 @@ at start-up.
   never guessed at.
 - **Links and albums**: the plays of Account data have neither, so the import takes them from the
   export's own library and playlists (`fillIn` in `history/datasetBuilder.ts`), whichever parts are
-  kept, and songs get their covers without a search.
+  kept, and songs get their covers without a search. They can be another release's: the first
+  extended-history play of a song says which it was.
 - **Private files are never opened**, not even to look at (`privateKind`, by name, in doubt too):
   payments, addresses and family plans, identity, messages, support, location, Spotify for Artists.
-  Of `Userdata.json` only the day the account was made is taken, of `Follow.json` only counts.
+  Of `Userdata.json` and `UserAttributes.json` only the day the account was made is taken, of
+  `Follow.json` only counts.
 - **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
   and gives back the same when run again. `mergePart` puts a later import into what is kept.
 - **Where it shows**, and only where its part is kept (without any, the tab's code isn't fetched):
@@ -436,7 +438,7 @@ at start-up.
   history, else by `useLinkNames` (`media/art.ts`), for the rows on screen. Copy says what a thing
   is, not what Spotify calls its file ("Marquee", "inferences").
 - **Codes never show.** Recent Wrapped files give genres as `spotify:concept:` codes that nothing
-  public can name: `reader.ts` drops them, and the tab shows the genres of that year's top 20
+  public can name: `label` in `parts.ts` drops them, and the tab shows the genres of that year's top 20
   artists, saying so (`useArtistGenres`). `adInterests.ts` puts Spotify's advertising names
   ("Interest | Music | Rock | Rock(1P)") in words under a few headings and only counts those that
   are codes. The widest and freshest figures come first on the tab: Sound Capsule, then Wrapped.

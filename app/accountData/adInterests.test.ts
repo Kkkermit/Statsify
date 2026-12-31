@@ -42,6 +42,14 @@ describe("what an ad interest's name says", () => {
 	});
 });
 
+it("reads a long run of separators at once", () => {
+	const run = `a${"_ ".repeat(100_000)}business`;
+	const start = performance.now();
+	expect(adInterest(run)?.name).toBe("a business");
+	expect(adInterest(`Custom_Audience_${run}`)?.name).toBe("a business");
+	expect(performance.now() - start).toBeLessThan(500);
+});
+
 it("puts each once in its group, by name, and counts the codes", () => {
 	const interests = [
 		"Tea_Drinkers",

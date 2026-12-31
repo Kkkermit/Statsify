@@ -186,12 +186,40 @@ describe("the Spotify data tab", () => {
 		expect(within(capsule).getByText("November 2026")).toBeInTheDocument();
 	});
 
+	it("says a week was still going when the export was made, though it was imported later", async () => {
+		vi.setSystemTime(new Date(2026, 11, 28, 12));
+		show(partsOf(newerAccountDataFiles()), history("extended", [[1, new Date(2026, 11, 16, 9).getTime()]]));
+		const week = await screen.findByRole("combobox", { name: "Week" });
+		expect(week).toHaveDisplayValue("Week of Dec 7, 2026");
+		expect(within(week).getAllByRole("option")[0]).toHaveTextContent("Week of Dec 14, 2026, so far");
+	});
+
+	it.each([
+		[0.07, "7%"],
+		[0.14, "14%"],
+		[0.003, "0.3%"],
+		[0.0301, "4%"],
+	])("rounds a fan's share up, and no further: %d", async (fanShare, words) => {
+		const { recaps: found } = partsOf(newerAccountDataFiles());
+		const [year] = found!.wrapped;
+		show({ recaps: recaps({ wrapped: [{ ...year, more: { ...year.more!, fanShare } }] }) });
+		expect(
+			await screen.findByText(new RegExp(`^You were in the top ${words.replace(".", "\\.")} of`)),
+		).toBeInTheDocument();
+	});
+
 	it("asks for the export again when an older version read its Wrapped", async () => {
 		const { unmount } = show({ recaps: recaps({ wrapped: [wrapped(2025, 1)] }) });
 		expect(await screen.findByText(/reads more of an export now/)).toBeInTheDocument();
 		unmount();
 		show(partsOf(newerAccountDataFiles()));
 		await screen.findByRole("heading", { name: "Wrapped 2026" });
+		expect(screen.queryByText(/reads more of an export now/)).toBeNull();
+	});
+
+	it("doesn't ask again for a Wrapped that never had more", async () => {
+		show(partsOf({ "Wrapped2025.json": { topArtists: { topArtists: [{ artistName: "Mara Vale" }] } } }));
+		await screen.findByRole("heading", { name: "Wrapped 2025" });
 		expect(screen.queryByText(/reads more of an export now/)).toBeNull();
 	});
 

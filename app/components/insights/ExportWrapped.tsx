@@ -29,7 +29,7 @@ import { EmptyState, SkeletonRows } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 import { genreLink } from "../widgets/period";
 import type { ExportInsightsData } from "./exportInsightsData";
-import { tileGrid, useOpen } from "./exportShared";
+import { dayStart, tileGrid, useOpen } from "./exportShared";
 import { RecapList } from "./ExportRecapLists";
 
 /** Spotify's minutes for a year beside the history's, and why the two differ. */
@@ -51,10 +51,6 @@ function wrappedAndHistory({ year, ms }: Wrapped, { years, coverage, now }: Expo
 	return history.ms > ms ? `${words}. Wrapped stops counting weeks before the year ends.` : `${words}.`;
 }
 
-const dayStart = (day: string) => {
-	const [y, m, d] = day.split("-").map(Number);
-	return new Date(y, m - 1, d).getTime();
-};
 const isCovered = (t: number, { coverage }: ExportInsightsData) =>
 	coverage !== null && t >= coverage.from && t <= (coverage.to ?? Infinity);
 
@@ -307,9 +303,11 @@ function Stories({ stories, data }: { stories: WrappedMore["stories"]; data: Exp
 	);
 }
 
+/** Not `Math.ceil` alone: 0.07 * 100 is a little over 7. */
+const roundUp = (n: number) => Math.ceil(Number(n.toFixed(6)));
 /** "top 0.1%", "top 3%": never "top 0%". */
 const topShare = (share: number) =>
-	`${share < 0.01 ? formatAverage(Math.ceil(share * 1000) / 10) : Math.ceil(share * 100)}%`;
+	`${share < 0.01 ? formatAverage(roundUp(share * 1000) / 10) : roundUp(share * 100)}%`;
 
 export function WrappedSection({ data }: { data: ExportInsightsData }) {
 	const years = data.wrapped;

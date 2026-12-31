@@ -1,6 +1,7 @@
 /** Sound Capsule: Spotify's recaps of the last weeks or months, and what it pointed out about them. */
 import { AudioLines, ListMusic, Sparkles } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { momentKey } from "../../accountData/parts";
 import type { Capsule, Moment, MomentKind } from "../../accountData/types";
 import type { EntityKind } from "../../analytics/entities";
 import { formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
@@ -15,6 +16,7 @@ import { Section } from "../ui/Layout";
 import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
 import { RecapList } from "./ExportRecapLists";
+import { dayStart } from "./exportShared";
 
 type Every = "week" | "month";
 interface Period {
@@ -31,9 +33,9 @@ const CHARTED = 24;
 
 /** "2026-12", or a week's Monday, by the clock here. */
 function periodOf(id: string, every: Every, recap: Capsule): Period {
-	const [y, m, d = 1] = id.split("-").map(Number);
-	const from = new Date(y, m - 1, d).getTime();
-	const to = (every === "week" ? new Date(y, m - 1, d + 7) : new Date(y, m, 1)).getTime();
+	const from = dayStart(id);
+	const start = new Date(from);
+	const to = every === "week" ? dayStart(id, 7) : new Date(start.getFullYear(), start.getMonth() + 1, 1).getTime();
 	return { id, from, to, name: BUCKET_LABEL[every](from), recap };
 }
 
@@ -81,16 +83,17 @@ export function SoundCapsuleSection({ data }: { data: ExportInsightsData }) {
 }
 
 function Periods({ every, periods, data }: { every: Every; periods: Period[]; data: ExportInsightsData }) {
-	const { recapsAt: importedAt } = data;
+	const { recapsAt } = data;
 	const [chosen, setChosen] = useState<string | null>(null);
 	const tops = periods.filter((p) => has(p.recap));
 	// The one the export was made in has only just begun.
-	const latest = tops.find((p) => p.to <= importedAt) ?? tops.at(0);
+	const latest = tops.find((p) => p.to <= recapsAt) ?? tops.at(0);
 	const period = tops.find((p) => p.id === chosen) ?? latest;
-	const label = (p: Period) => (p.to > importedAt ? `${p.name}, so far` : p.name);
+	const label = (p: Period) => (p.to > recapsAt ? `${p.name}, so far` : p.name);
 
 	const timed = periods.filter((p) => p.recap.ms !== null);
 	const charted = timed.slice(0, CHARTED).reverse();
+	const counted = charted.some((p) => p.recap.streams !== null);
 	const minutes = ({ recap }: Period) => Math.round((recap.ms ?? 0) / 60_000);
 	const lists = period && { data, range: { from: period.from, to: period.to, label: period.name } };
 	return (
@@ -100,8 +103,8 @@ function Periods({ every, periods, data }: { every: Every; periods: Period[]; da
 					title={`Minutes per ${every}`}
 					description={timed.length > CHARTED ? `The last ${CHARTED} ${every}s` : undefined}
 					table={{
-						columns: [every === "week" ? "Week" : "Month", "Minutes"],
-						rows: charted.map((p) => [label(p), minutes(p)]),
+						columns: [every === "week" ? "Week" : "Month", "Minutes", ...(counted ? ["Plays"] : [])],
+						rows: charted.map((p) => [label(p), minutes(p), ...(counted ? [p.recap.streams ?? "–"] : [])]),
 					}}
 				>
 					<ColumnChart
@@ -236,7 +239,7 @@ function Moments({ data }: { data: ExportInsightsData }) {
 				{(shown) => (
 					<ul aria-label="Highlights" className="-mx-2 grid grid-cols-1 gap-x-6 gap-y-1 @3xl:grid-cols-2">
 						{moments.slice(0, shown).map((m) => (
-							<MomentRow key={`${m.day}${m.kind}${m.about[0].name}`} moment={m} data={data} />
+							<MomentRow key={momentKey(m)} moment={m} data={data} />
 						))}
 					</ul>
 				)}
@@ -247,9 +250,8 @@ function Moments({ data }: { data: ExportInsightsData }) {
 
 function MomentRow({ moment, data }: { moment: Moment; data: ExportInsightsData }) {
 	const { kind, about, day, of } = moment;
-	const [y, m, d] = day.split("-").map(Number);
 	// Its week, which ends on `day`.
-	const range = { from: new Date(y, m - 1, d - 6).getTime(), to: new Date(y, m - 1, d + 1).getTime() };
+	const range = { from: dayStart(day, -6), to: dayStart(day, 1) };
 	// A mood isn't in the history. Nor is a playlist, which a milestone about one thing is of.
 	const unknown = (kind === "time" && of !== "album") || (kind === "milestone" && about.length === 1);
 	const found = unknown ? null : data.find(about[0].name, KINDS[kind], range);

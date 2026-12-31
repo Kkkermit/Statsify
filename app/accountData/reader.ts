@@ -339,10 +339,9 @@ export class PartsReader {
 	private readInferences(json: unknown): boolean {
 		for (const x of rows(json, "inferences")) {
 			const name = isObj(x) ? str(x, "name", "inference", "segment") : text(x);
-			if (!name) continue;
-			if (!adInterest(name)) {
-				if (this.codes.size < CAPS.items) this.codes.add(name);
-			} else if (!this.interests.has(name.toLowerCase())) putAt(this.interests, name.toLowerCase(), name);
+			if (!name || this.codes.has(name) || this.interests.has(name.toLowerCase())) continue;
+			if (adInterest(name)) putAt(this.interests, name.toLowerCase(), name);
+			else if (this.codes.size < CAPS.items) this.codes.add(name);
 		}
 		return this.interests.size + this.codes.size > 0;
 	}

@@ -4,7 +4,6 @@ import {
 	PART_IDS,
 	type AccountData,
 	type Capsule,
-	type CapsuleWeek,
 	type DatedText,
 	type Moment,
 	type PartId,
@@ -33,7 +32,8 @@ export const CAPS = {
 };
 
 export type Obj = Record<string, unknown>;
-const obj = (v: unknown): Obj => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+/** `v` if it is an object, else an empty one. */
+export const obj = (v: unknown): Obj => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 
 /** Trimmed, and cut to `max` between characters (half of an emoji is no text to store). */
 export function text(v: unknown, max: number = CAPS.short): string | null {
@@ -49,6 +49,11 @@ export function count(v: unknown): number | null {
 		? Math.min(Math.round(v), Number.MAX_SAFE_INTEGER)
 		: null;
 }
+/** Null for more than all of it: such a file means something else by it. */
+const percent = (v: unknown): number | null => {
+	const n = count(v);
+	return n !== null && n <= 100 ? n : null;
+};
 /** Epoch ms between Spotify's launch (2006) and 2100. */
 export function time(v: unknown): number | null {
 	const at = typeof v === "number" ? Math.round(v) : 0;
@@ -129,13 +134,13 @@ const day = (v: unknown): string | null =>
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** Whether there's a value anywhere in `v`. */
-const says = (v: unknown): boolean =>
+export const says = (v: unknown): boolean =>
 	v !== null && typeof v === "object" ? Object.values(v).some(says) : v !== null && v !== undefined;
 
-function wrappedMore(r: Obj): WrappedMore | null {
+function wrappedMore(r: Obj): WrappedMore {
 	const [age, club, moods] = [obj(r.age), obj(r.club), obj(r.moods)];
 	const [years, clubName, share] = [count(age.age), label(club.name), r.fanShare];
-	const more: WrappedMore = {
+	return {
 		artists: strings(r.artists, CAPS.top).filter((u) => uri(u)?.startsWith("spotify:artist:")),
 		albumsFinished: count(r.albumsFinished),
 		fanShare: typeof share === "number" && share > 0 && share <= 1 ? share : null,
@@ -145,11 +150,11 @@ function wrappedMore(r: Obj): WrappedMore | null {
 		age: years ? { age: years, era: label(age.era) } : null,
 		club: clubName ? { name: clubName, role: label(club.role) } : null,
 		moods: {
-			night: count(moods.night),
-			explicit: count(moods.explicit),
-			happy: count(moods.happy),
-			chill: count(moods.chill),
-			party: count(moods.party),
+			night: percent(moods.night),
+			explicit: percent(moods.explicit),
+			happy: percent(moods.happy),
+			chill: percent(moods.chill),
+			party: percent(moods.party),
 		},
 		tempo: count(r.tempo),
 		race: list(
@@ -170,7 +175,6 @@ function wrappedMore(r: Obj): WrappedMore | null {
 			CAPS.top,
 		),
 	};
-	return says(more) ? more : null;
 }
 
 function wrapped(w: Obj): Wrapped | null {
@@ -189,7 +193,7 @@ function wrapped(w: Obj): Wrapped | null {
 		artists: count(w.artists),
 		genres: count(w.genres),
 		topDay: on ? { day: on, ms: count(best.ms) } : null,
-		more: wrappedMore(obj(w.more)),
+		more: w.more ? wrappedMore(obj(w.more)) : null,
 	};
 }
 
@@ -209,7 +213,7 @@ function moment(m: Obj): Moment | null {
 		day: on,
 		kind,
 		about,
-		value: count(m.value),
+		value: kind === "share" ? percent(m.value) : count(m.value),
 		usual: count(m.usual),
 		country: typeof m.country === "string" && /^[A-Z]{2}$/.test(m.country) ? m.country : null,
 		of: label(m.of),
@@ -392,14 +396,34 @@ function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
 	return [...newer, ...older].filter((x) => seen.size < seen.add(key(x)).size);
 }
 
-/** A week still going when one export was made is longer in the next. */
-const longestFirst = (all: CapsuleWeek[]) => all.sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0));
+/** How much a recap says. */
+const said = (r: Capsule | Wrapped) =>
+	r.topSongs.length +
+	r.topArtists.length +
+	r.topGenres.length +
+	(r.ms === null ? 0 : 1) +
+	("year" in r
+		? r.topAlbums.length + (says(r.more) ? 1 : 0) + [r.songs, r.artists, r.genres, r.topDay].filter(says).length
+		: r.streams
+			? 1
+			: 0);
+
+/** Above 0 when `a` says more than `b` or, as a week or a month can still be going, covers more of it. */
+export const fuller = (a: Capsule | Wrapped, b: Capsule | Wrapped) => said(a) - said(b) || (a.ms ?? 0) - (b.ms ?? 0);
+
+/** One recap for each period: the fullest, and the newer of two alike. */
+const fullest = <T extends Capsule | Wrapped>(newer: T[], older: T[], period: (r: T) => string) =>
+	union(
+		[...newer, ...older].sort((a, b) => fuller(b, a)),
+		[],
+		period,
+	);
 export const momentKey = (m: Moment) => `${m.day}|${m.kind}|${m.of}|${m.about.map((a) => a.name).join("|")}`;
 
 const mergeRecaps = (now: RecapsPart, before: RecapsPart): RecapsPart => ({
-	wrapped: union(now.wrapped, before.wrapped, (w) => String(w.year)),
-	months: union(now.months, before.months, (m) => m.month),
-	weeks: union(longestFirst([...now.weeks, ...before.weeks]), [], (w) => w.week),
+	wrapped: fullest(now.wrapped, before.wrapped, (w) => String(w.year)),
+	months: fullest(now.months, before.months, (m) => m.month),
+	weeks: fullest(now.weeks, before.weeks, (w) => w.week),
 	moments: union(now.moments, before.moments, momentKey),
 });
 

@@ -28,7 +28,9 @@ function words(s: string): string | null {
 }
 
 /** Null for what only says something to Spotify: a code, an id, a test. */
-export function adInterest(raw: string): AdInterest | null {
+export function adInterest(code: string): AdInterest | null {
+	// One separator at a time: the patterns would try every way to split a long run of them.
+	const raw = code.replace(/([\s_])[\s_]+/g, "$1");
 	const found = (group: AdGroupId, s: string | undefined): AdInterest | null => {
 		const name = s ? words(s) : null;
 		return name ? { group, name } : null;

@@ -201,6 +201,23 @@ describe("an export of late 2026", () => {
 		expect(year.more!.race[1].ranks).toEqual([2, 3, 1, ...Array<null>(9).fill(null)]);
 	});
 
+	it.each([
+		["weeks apart", ["2026-06-01", "2026-06-08"], false, "weeks"],
+		["weeks with others between them", ["2026-06-01", "2026-07-13"], false, "weeks"],
+		["one week that starts on the 1st, with highlights", ["2026-06-01"], true, "weeks"],
+		["one month, whose 1st is a Monday", ["2026-06-01"], false, "months"],
+		["months by their last day", ["2024-07-31", "2024-08-31"], false, "months"],
+		["months without a day", ["2024-07", "2024-08"], false, "months"],
+	] as const)("tells weeks from months: %s", (_, dates, withHighlights, kind) => {
+		const reader = new PartsReader();
+		const stats = dates.map((date) => ({ date, secondsPlayed: 60, topTracks: [{ name: "Tern" }] }));
+		const { highlights } = files["YourSoundCapsule.json"] as { highlights: unknown[] };
+		const json = withHighlights ? { stats, highlights: highlights.slice(0, 1) } : { stats };
+		expect(reader.read("capsule", "YourSoundCapsule.json", json, 0)).toBe(true);
+		const { weeks, months } = reader.finish().recaps!;
+		expect({ weeks: weeks.length, months: months.length }).toEqual({ weeks: 0, months: 0, [kind]: dates.length });
+	});
+
 	it("says when only some of Sound Capsule could be read, and keeps that", () => {
 		const { stats, highlights } = files["YourSoundCapsule.json"] as { stats: unknown[]; highlights: unknown[] };
 		const capsule = (json: unknown) => {
