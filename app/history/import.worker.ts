@@ -220,9 +220,10 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 			const failed = results.find((r) => r.error) ?? unread[0];
 			if (failed) {
 				const { name, error } = failed;
+				const next = error === NOT_JSON || error === NOT_A_ZIP ? " Download it again from the link in Spotify's email." : "";
 				post({
 					type: "error",
-					message: `Nothing was imported. ${name}: ${error}.`,
+					message: `Nothing was imported. ${name}: ${error}.${next}`,
 					logAs: `Nothing was imported: ${error}`,
 				});
 			} else post({ type: "error", message: leftAlone.size ? PRIVATE : NOT_FOUND });
