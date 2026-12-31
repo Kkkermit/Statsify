@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { entityDetail, type EntityDetail, type EntityRef, type EntityRow } from "../../analytics/entities";
 import type { Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
-import { formatAgo, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
+import { formatAgo, formatDate, formatDuration, formatListening, formatMinutes, formatNumber, formatPercent, listeningFormat, pluralize } from "../../lib/format";
 import { useClosesOnMove, useNow } from "../../lib/hooks";
 import { openExternal } from "../../lib/platform";
 import { trackIdOf, useArt, useKnownIds } from "../../media/art";
@@ -208,6 +208,8 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 		highlight: i === detail.series.length - 1,
 	}));
 	const kind = entry.ref.kind === "track" ? "song" : entry.ref.kind;
+	const timeIn = (rows: EntityRow[]) => listeningFormat(Math.max(...rows.map((r) => r.ms)));
+	const [songTime, albumTime] = [timeIn(detail.songs), timeIn(detail.albums)];
 	return (
 		<div className="space-y-6">
 			{inRange ? (
@@ -308,7 +310,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 						items={detail.songs.map((s) => ({
 							key: s.key,
 							label: s.name,
-							sublabel: `${formatListening(s.ms)} · last played ${formatAgo(s.lastTs, now)}`,
+							sublabel: `${songTime(s.ms)} · last played ${formatAgo(s.lastTs, now)}`,
 							value: s.streams,
 							display: pluralize(s.streams, "stream"),
 							leading: <EntityArt row={s} />,
@@ -328,7 +330,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 						items={detail.albums.map((a) => ({
 							key: a.key,
 							label: a.name,
-							sublabel: `${pluralize(a.songs, "song")} · ${formatListening(a.ms)}`,
+							sublabel: `${pluralize(a.songs, "song")} · ${albumTime(a.ms)}`,
 							value: a.streams,
 							display: pluralize(a.streams, "stream"),
 							leading: <EntityArt row={a} />,

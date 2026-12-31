@@ -8,7 +8,7 @@ import type { EntityRow } from "../../analytics/entities";
 import type { RankedTrack } from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
-import { formatListening, pluralize } from "../../lib/format";
+import { listeningFormat, pluralize } from "../../lib/format";
 import { foldText } from "../../lib/search";
 import { trackIdOf, useKnownIds } from "../../media/art";
 import { usePlayer } from "../../player/store";
@@ -152,7 +152,7 @@ export function MostPlayedSongs({ artist, songs, ds, releases, className }: { ar
 	);
 }
 
-function AlbumRow({ row, rank, top, releases }: { row: EntityRow; rank: number; top: number; releases: ByName }) {
+function AlbumRow({ row, rank, top, releases, time }: { row: EntityRow; rank: number; top: number; releases: ByName; time: (ms: number) => string }) {
 	const playContext = usePlayer((s) => s.playContext);
 	const known = useKnownIds(row.uri).album;
 	const uri = releases?.get(releaseKey(row.name))?.uri || (known ? `spotify:album:${known}` : null);
@@ -165,7 +165,7 @@ function AlbumRow({ row, rank, top, releases }: { row: EntityRow; rank: number; 
 			rank={rank}
 			streams={row.streams}
 			top={top}
-			sub={`${pluralize(row.songs, "song")} · ${formatListening(row.ms)}`}
+			sub={`${pluralize(row.songs, "song")} · ${time(row.ms)}`}
 			size="size-14"
 			current={current}
 			onPlay={uri ? () => void playContext(uri) : null}
@@ -175,13 +175,14 @@ function AlbumRow({ row, rank, top, releases }: { row: EntityRow; rank: number; 
 
 export function MostPlayedAlbums({ albums, releases }: { albums: EntityRow[]; releases: AlbumRef[] | undefined }) {
 	const byName = useByName(releases);
+	const time = listeningFormat(Math.max(...albums.map((a) => a.ms)));
 	return (
 		<ChartFrame title={`Your most played ${albums.length === 1 ? "album" : "albums"}`}>
 			<div className="@container -mx-2">
 				{/* One column beside the songs (`@container/you` in Artist.tsx), where the room is below. */}
 				<ol aria-label="Most played albums" className="gap-x-6 @max-4xl/you:@min-[40rem]:columns-2">
 					{albums.map((row, i) => (
-						<AlbumRow key={row.key} row={row} rank={i + 1} top={albums[0].streams} releases={byName} />
+						<AlbumRow key={row.key} row={row} rank={i + 1} top={albums[0].streams} releases={byName} time={time} />
 					))}
 				</ol>
 			</div>

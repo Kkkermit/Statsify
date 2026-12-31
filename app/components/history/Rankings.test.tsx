@@ -9,7 +9,23 @@ import { Rankings } from "./Rankings";
 
 const NOW = Date.UTC(2024, 0, 10);
 
+/** Plays of five minutes each, as many as add up to `hours`. */
+function hoursOf(b: DatasetBuilder, track: string, hours: number) {
+	for (let i = 0; i < hours * 12; i++)
+		b.add({ ts: NOW - i * 300_000, ms: 300_000, track, artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+}
+
 describe("<Rankings />", () => {
+	it("gives every song's time in hours when the longest took days", () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		hoursOf(b, "Undertow", 50);
+		hoursOf(b, "Harbour", 40.5);
+		hoursOf(b, "Ember", 0.5);
+		renderWithProviders(<Rankings ds={b.finish()} range={{}} rangeLabel="All time" now={NOW} />);
+		const times = screen.getAllByRole("button", { name: /Show details$/ }).map((r) => /streams, (.*?),/.exec(r.getAttribute("aria-label") ?? "")?.[1]);
+		expect(times).toEqual(["50 h", "41 h", "0.5 h"]);
+	});
+
 	it("finds names with accents typed without them, and the other way round", async () => {
 		const b = new DatasetBuilder(emptyDataset("me"));
 		for (const [i, name] of ["Déjà Vu", "Smorgasbord", "Halo"].entries())

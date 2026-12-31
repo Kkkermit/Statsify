@@ -47,6 +47,11 @@ export function formatListening(ms: number): string {
 	return restHours ? `${days} d ${restHours} h` : `${days} d`;
 }
 
+/** `formatListening` for figures read against each other: all in hours once the `longest` of them would be in days. */
+export function listeningFormat(longest: number): (ms: number) => string {
+	return Math.round(longest / 60_000) < 48 * 60 ? formatListening : (ms) => `${formatAverage(ms / 3_600_000)} h`;
+}
+
 /** The minutes under a `formatListening` figure: "1 minute", "1,204 minutes", "< 1 minute". */
 export function formatMinutes(ms: number): string {
 	return ms > 0 && ms < 30_000 ? "< 1 minute" : pluralize(ms > 0 ? ms / 60_000 : 0, "minute");
