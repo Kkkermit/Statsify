@@ -129,6 +129,7 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			await Promise.all([updateAccountData(owner, () => null), clearLyricsCache(), clearLibraryCache()]);
 			// Last: until signed out, new plays from Spotify are saved as they come.
 			await clear();
+			clearArtCache();
 		} catch (err) {
 			// Still signed in: the data was to go first.
 			setFailed(err instanceof Error ? err.message : String(err));

@@ -20,8 +20,9 @@ Nothing else. There are no usage statistics and no crash reports.
   SQLite file that you can open, query and back up ([where it is](DATABASE.md#where-it-is)).
 - **Your settings, Client ID and sign-in,** with your folders and pins, lyrics timing and where songs
   stopped. They're on your computer too. Your password never is: you type it on Spotify's own page.
-- **Copies that make things quicker:** the playlists you've opened, New releases, covers and lyrics.
-  Signing out removes the playlists and New releases.
+- **Copies that make things quicker:** the playlists, albums and artists you've opened, your top songs
+  and artists, saved albums and followed artists, New releases, covers and lyrics. Signing out removes
+  all of these but the covers and lyrics.
 
 The web version keeps everything in your browser.
 
@@ -44,7 +45,7 @@ Statsify asks Spotify only for what its features use:
 
 - **Everything from your account on this device:** **Settings → Account → Sign out and erase data**,
   then **Erase and sign out**. It deletes your history and what you kept of your export, with the
-  copies of your playlists and lyrics, then signs you out. It only erases once the history has loaded;
+  copies listed above, then signs you out. It only erases once the history has loaded;
   if Spotify can't be reached it says so and keeps you signed in, so nothing is left behind that you
   think is gone. Your settings, Client ID, folders and pins stay.
 - **Only the history:** **Import history → Delete history** removes the imported and saved plays.
