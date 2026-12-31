@@ -1,9 +1,10 @@
-import { Bug, CircleAlert, LoaderCircle, RefreshCw } from "lucide-react";
+import { Bug, CircleAlert, Library, LoaderCircle, RefreshCw, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { openDevlog } from "../../lib/devlog";
 import { errorMessage } from "../../lib/errors";
-import { Button } from "./Button";
+import { SpotifyError } from "../../spotify/client";
+import { Button, ButtonLink } from "./Button";
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
 	return (
@@ -72,6 +73,8 @@ export function ErrorState({
 	pageHeading?: boolean;
 }) {
 	const { title, detail } = errorMessage(error);
+	// Asking again won't bring back a playlist, album or artist that isn't there.
+	const gone = pageHeading && error instanceof SpotifyError && error.code === "not_found";
 	return (
 		<div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
 			<div aria-hidden className="grid size-12 place-items-center rounded-2xl bg-danger/10 text-danger">
@@ -86,13 +89,22 @@ export function ErrorState({
 			)}
 			<p className="max-w-md text-sm leading-relaxed text-muted">{detail}</p>
 			<div className="flex flex-wrap justify-center gap-2">
-				{onRetry ? (
+				{gone ? (
+					<>
+						<ButtonLink to="/library" variant="outline" size="sm" icon={<Library aria-hidden className="size-4" />}>
+							Go to your library
+						</ButtonLink>
+						<ButtonLink to="/search" variant="outline" size="sm" icon={<Search aria-hidden className="size-4" />}>
+							Search
+						</ButtonLink>
+					</>
+				) : onRetry ? (
 					<Button variant="outline" size="sm" icon={<RefreshCw aria-hidden className="size-4" />} onClick={onRetry}>
 						Try again
 					</Button>
 				) : null}
 				<Button variant="ghost" size="sm" icon={<Bug aria-hidden className="size-4" />} onClick={() => openDevlog("errors")}>
-					Details
+					Technical details
 				</Button>
 			</div>
 		</div>

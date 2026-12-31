@@ -95,7 +95,7 @@ export function toast(title: string, options: ToastOptions = {}): number {
 	const tone = options.tone ?? "info";
 	const message = options.logAs ?? (options.description ? `${title}: ${options.description}` : title);
 	log({ kind: tone === "error" ? "error" : "event", source: "toast", message });
-	const action = options.action ?? (tone === "error" ? { label: "Details", run: () => openDevlog("errors") } : undefined);
+	const action = options.action ?? (tone === "error" ? { label: "Technical details", run: () => openDevlog("errors") } : undefined);
 	return useToasts.getState().push({ title, description: options.description, tone, action, ofApp: options.ofApp });
 }
 

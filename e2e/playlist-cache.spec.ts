@@ -145,7 +145,11 @@ test.describe("kept playlists", () => {
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
 		log.deletePlaylist("playlist1");
 		await page.reload();
-		await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
+		const alert = page.getByRole("main").getByRole("alert");
+		await expect(alert.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
+		// There's nothing to try again: it leads on instead.
+		await expect(alert.getByRole("link")).toHaveText(["Go to your library", "Search"]);
+		await expect(alert.getByRole("button")).toHaveText(["Technical details"]);
 		await expect(page.getByRole("row")).toHaveCount(0);
 		await expect.poll(() => keptLists(page)).not.toContain("me:playlist:playlist1");
 	});

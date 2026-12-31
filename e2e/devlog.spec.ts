@@ -123,7 +123,7 @@ test("a server error is a retryable error state, one click from its details [all
 	await expect(alert).toBeVisible({ timeout: 20_000 });
 	await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
 	await noSeriousA11y(page, "error state");
-	await alert.getByRole("button", { name: "Details" }).click();
+	await alert.getByRole("button", { name: "Technical details" }).click();
 	await expect(devlog(page)).toBeVisible();
 	await expect(devlog(page).getByRole("radio", { name: /^Errors/ })).toHaveAttribute("aria-checked", "true");
 	// The failed request is among the errors, once, with how often it was tried.

@@ -1545,7 +1545,8 @@ and chart cards `StatTileSkeleton` and `ChartFrameSkeleton` from `components/cha
 rows, grid and cards as what arrives, so nothing jumps; a page heading still waiting for its name
 says what's coming to screen readers), `EmptyState` (what's missing and what to do: import history,
 play something...) and `ErrorState` (friendly title and explanation from `lib/errors.ts`, a Retry
-button). Toasts (`lib/notify.ts`) for transient results; error toasts link to the developer log. A
+button; a page whose playlist, album or artist isn't there leads to the Library and Search instead).
+Toasts (`lib/notify.ts`) for transient results. Both open the developer log with "Technical details". A
 toast's title names what happened in a few words, without a full stop, and the description explains;
 the same toast again while it shows restarts its timer rather than stacking a copy. Features Spotify
 no longer provides say so instead of showing zeros.
