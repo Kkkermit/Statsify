@@ -55,7 +55,7 @@ export function TopBar() {
 								value={q}
 								onChange={(e) => setQ(e.target.value)}
 								placeholder="Search songs, artists, playlists"
-								className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
+								className="min-w-0 flex-1 bg-transparent text-sm text-ellipsis text-fg placeholder:text-subtle focus:outline-none"
 								aria-keyshortcuts={keys(`/ ${MOD_KEY}+K`)}
 							/>
 						</label>
