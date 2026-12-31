@@ -243,6 +243,9 @@ describe("an export of late 2026", () => {
 		expect(capsule({ stats: [{ date: "2026-12-14", listening: 5 }], highlights })[0]).toBe("partly");
 		expect(capsule({ stats: [], highlights: [unknown] })[0]).toBe(false);
 		expect(capsule({ stats, highlights: [] })[0]).toBe(true);
+		const alone = { firstEntity: "Tern", secondEntity: null };
+		const pair = { date: "2026-12-13", highlightType: "UNLIKE_COMBINATION", unlikeCombinationHighlight: alone };
+		expect(capsule({ stats, highlights: [pair] })).toMatchObject(["partly", { moments: [] }]);
 	});
 });
 

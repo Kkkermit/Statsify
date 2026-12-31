@@ -138,7 +138,7 @@ function readMoment(type: string, date: string, x: Obj): Moment | null {
 		const name = label(a.name);
 		return name ? [{ name, ms: a.ms }] : [];
 	});
-	if (!known || !day || !about.length) return null;
+	if (!known || !day || about.length < (known.kind === "pair" ? 2 : 1)) return null;
 	return {
 		day,
 		kind: known.kind,
