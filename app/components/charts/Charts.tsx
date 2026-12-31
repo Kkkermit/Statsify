@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
-import { formatCompact, wholePercents } from "../../lib/format";
+import { formatCompact, pluralize, wholePercents } from "../../lib/format";
 import { Skeleton } from "../ui/Feedback";
 import { LeadMark, LeadText, type Lead } from "../ui/Lead";
 import { ChartStatus, ChartTooltip } from "./ChartFrame";
@@ -249,7 +249,7 @@ export function AreaChart({
 				className="w-full touch-pan-y select-none focus-visible:outline-offset-4"
 				tabIndex={0}
 				role="img"
-				aria-label={`${label}. ${points.length} points. Peak ${formatValue(peak.v)} on ${formatX(peak.t)}. Latest ${last ? formatValue(last.v) : "none"}. Use left and right arrow keys to explore.`}
+				aria-label={`${label}. ${pluralize(points.length, "point")}. Peak ${formatValue(peak.v)} on ${formatX(peak.t)}. Latest ${last ? formatValue(last.v) : "none"}. Use left and right arrow keys to explore.`}
 				// A tap may bring no move.
 				onPointerDown={(e) => onMove(e.clientX)}
 				onPointerMove={(e) => onMove(e.clientX)}
