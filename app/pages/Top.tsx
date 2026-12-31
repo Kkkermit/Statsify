@@ -35,6 +35,9 @@ const KINDS = [
 
 const LONGER: Record<TimeRange, TimeRange | null> = { short_term: "medium_term", medium_term: "long_term", long_term: null };
 
+/** What to do about an empty list. */
+const tryNext = (range: TimeRange) => (LONGER[range] ? "Try a longer range." : "Play some music and check back.");
+
 const RANGE_OPTIONS: { value: DefaultRange; label: string; ariaLabel: string }[] = [
 	// The label on show, in full: voice control goes by it (WCAG 2.5.3).
 	...TIME_RANGES.map((r) => ({ value: r.value, label: r.short, ariaLabel: `Last ${r.short}` })),
@@ -123,7 +126,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 	}
 	if (!tracks.data) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
 	const list = tracks.data;
-	if (!list.length) return <EmptyState icon={<Music2 />} title="Not enough listening yet">Spotify needs a little more listening history in this time range. Try a longer range.</EmptyState>;
+	if (!list.length) return <EmptyState icon={<Music2 />} title="Not enough listening yet">Spotify needs a little more listening history in this time range. {tryNext(range)}</EmptyState>;
 
 	return (
 		<>
@@ -165,7 +168,7 @@ function TopArtists({ range }: { range: TimeRange }) {
 	if (artists.isPending) return <CardViewSkeleton options={cards} round />;
 	if (!artists.data) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
 	const list = artists.data;
-	if (!list.length) return <EmptyState icon={<Mic2 />} title="No top artists yet">Listen a bit more and check back, or pick a longer time range.</EmptyState>;
+	if (!list.length) return <EmptyState icon={<Mic2 />} title="No top artists yet">Spotify picks them from a few days of listening. {tryNext(range)}</EmptyState>;
 	const shown = genre ? list.filter((a) => a.genres.includes(genre)) : list;
 	return (
 		<>
@@ -216,7 +219,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 	const cards = useCardOptions("top");
 	if (tracks.isPending) return <CardViewSkeleton options={cards} />;
 	if (!tracks.data) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
-	if (!albums.length) return <EmptyState icon={<Disc3 />} title="No top albums yet">Albums are ranked from your top tracks. Listen a bit more, or pick a longer time range.</EmptyState>;
+	if (!albums.length) return <EmptyState icon={<Disc3 />} title="No top albums yet">Albums are ranked from your top tracks. {tryNext(range)}</EmptyState>;
 	return (
 		<>
 			{tracks.isError ? <KeptCopyNotice error={tracks.error} onRetry={() => void tracks.refetch()} /> : null}
@@ -261,8 +264,8 @@ function TopGenres({ range }: { range: TimeRange }) {
 	if (!artists.data.length && !tracks.data.length) {
 		return (
 			<EmptyState icon={<Tags />} title="Not enough listening yet">
-				Genres and eras come from your top artists and tracks, which Spotify builds from a few days of listening. Try a
-				longer range.
+				Genres and eras come from your top artists and tracks, which Spotify builds from a few days of listening.{" "}
+				{tryNext(range)}
 			</EmptyState>
 		);
 	}
