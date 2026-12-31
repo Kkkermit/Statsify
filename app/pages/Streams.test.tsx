@@ -138,6 +138,19 @@ describe("Streams", () => {
 		expect(screen.getByLabelText("to")).toHaveValue("2011-12-31");
 	});
 
+	it("names an empty period's dates as its heading does", () => {
+		vi.useFakeTimers({ now: new Date(2024, 2, 12, 15), toFake: ["Date"] });
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		b.add({ ts: new Date(2024, 0, 2, 12).getTime(), ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null });
+		useHistory.setState({ owner: "demo", status: "ready", dataset: b.finish(), storageError: null });
+		const { unmount } = renderAt("/streams?range=custom&from=2024-02-05&to=2024-02-09");
+		expect(screen.getByRole("heading", { level: 2, name: "Feb 5, 2024 – Feb 9, 2024" })).toBeInTheDocument();
+		expect(screen.getByText(/^Nothing was played between Feb 5, 2024 and Feb 9, 2024\./)).toBeInTheDocument();
+		unmount();
+		renderAt("/streams?range=custom&from=2024-02-05&to=2024-02-05");
+		expect(screen.getByText(/^Nothing was played on Feb 5, 2024\./)).toBeInTheDocument();
+	});
+
 	it("averages over the days there have been when a period runs past today", () => {
 		vi.useFakeTimers({ now: new Date(2024, 2, 12, 15), toFake: ["Date"] });
 		const b = new DatasetBuilder(emptyDataset("demo"));

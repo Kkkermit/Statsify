@@ -121,7 +121,7 @@ describe("<AreaChart /> by keyboard", () => {
 
 	it("counts a single point as one", () => {
 		render(<AreaChart points={points.slice(1, 2)} label="Listening" formatX={() => "Feb"} formatValue={(v) => `${v} h`} />);
-		expect(screen.getByRole("img", { name: /^Listening\. 1 point\. Peak 2 h on Feb\./ })).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: /^Listening\. 1 point\. Peak 2 h in Feb\./ })).toBeInTheDocument();
 	});
 
 	it("goes to its first and last point with Home and End, without scrolling the page away", () => {
@@ -229,18 +229,20 @@ describe("<SplitBar />", () => {
 });
 
 describe("<StatTile />", () => {
-	it("shows a rise or fall with an arrow, and a change that rounds to nothing without one", () => {
+	it("shows a rise or fall with an arrow, says it in words, and a change that rounds to nothing without either", () => {
+		const change = (words: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === `${words} vs the period before`);
 		const { rerender } = render(<StatTile label="Streams" value="12" delta={{ value: 0.254, label: "vs the period before" }} />);
-		expect(screen.getByText("▲ 25%")).toBeInTheDocument();
+		expect(change("▲ up 25%")).toBeInTheDocument();
+		expect(screen.getByText("▲")).toHaveAttribute("aria-hidden", "true");
 		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.004, label: "vs the period before" }} />);
-		expect(screen.getByText("0%")).toBeInTheDocument();
+		expect(change("0%")).toBeInTheDocument();
 		expect(screen.queryByText(/[▲▼]/)).toBeNull();
 		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.5, label: "vs the period before" }} />);
-		expect(screen.getByText("▼ 50%")).toBeInTheDocument();
+		expect(change("▼ down 50%")).toBeInTheDocument();
 		// Half a percent counts as a change.
 		rerender(<StatTile label="Streams" value="12" delta={{ value: 0.005, label: "vs the period before" }} />);
-		expect(screen.getByText("▲ 1%")).toBeInTheDocument();
+		expect(change("▲ up 1%")).toBeInTheDocument();
 		rerender(<StatTile label="Streams" value="12" delta={{ value: -0.005, label: "vs the period before" }} />);
-		expect(screen.getByText("▼ 1%")).toBeInTheDocument();
+		expect(change("▼ down 1%")).toBeInTheDocument();
 	});
 });

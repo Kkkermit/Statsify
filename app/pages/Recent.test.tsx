@@ -23,6 +23,13 @@ afterEach(() => {
 	useAuth.setState({ status: "signed-out" });
 });
 
+it("names the time from the first of the last plays to the last", async () => {
+	useAuth.setState({ status: "demo" });
+	renderWithProviders(<Recent />, { route: "/recent" });
+	const tile = await screen.findByText("Time span");
+	expect(tile.closest(".card")).toHaveTextContent(/From first to last play$/);
+});
+
 describe("the saved log", () => {
 	it("says where the plays before its latest 300 are", () => {
 		showLog(1_234);

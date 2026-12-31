@@ -7,7 +7,7 @@ import type * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
 import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, listeningFormat, pluralize, shortListeningFormat, WEEKDAYS_SHORT } from "../../lib/format";
-import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
+import { BUCKET_LABEL, BUCKET_TICK, inBucket, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
 import { FIGURE, streamsNote } from "../charts/figures";
@@ -89,6 +89,7 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 					label="Listening time over time"
 					points={data.series.map((p) => ({ t: p.t, v: p.ms / 3_600_000 }))}
 					formatX={BUCKET_LABEL[data.bucket]}
+					when={(t) => inBucket(data.bucket, t)}
 					formatTick={BUCKET_TICK[data.bucket]}
 					formatValue={(v) => formatListening(v * 3_600_000)}
 					formatAxis={(v) => (v === 0 ? "0" : `${axisHours.format(v)} h`)}

@@ -59,7 +59,13 @@ function Delta({ value, label }: { value: number; label: string }) {
 	return (
 		<p className="text-sm text-muted">
 			<span className={cn("font-semibold", pct > 0 ? "text-accent-text" : "text-fg")}>
-				{pct === 0 ? "0%" : `${pct > 0 ? "▲" : "▼"} ${Math.abs(pct)}%`}
+				{pct === 0 ? null : (
+					<>
+						<span aria-hidden>{pct > 0 ? "▲ " : "▼ "}</span>
+						<span className="sr-only">{pct > 0 ? "up " : "down "}</span>
+					</>
+				)}
+				{Math.abs(pct)}%
 			</span>{" "}
 			{label}
 		</p>
@@ -194,6 +200,7 @@ function areaPaths(points: Point[], innerW: number, innerH: number): { line: str
 export function AreaChart({
 	points,
 	formatX,
+	when = (t) => `in ${formatX(t)}`,
 	formatTick,
 	formatValue,
 	formatAxis = formatValue,
@@ -202,6 +209,8 @@ export function AreaChart({
 }: {
 	points: Point[];
 	formatX: (t: number) => string;
+	/** The time of a point in a sentence. */
+	when?: (t: number) => string;
 	formatTick?: (t: number) => string;
 	formatValue: (v: number) => string;
 	/** Shorter, for the value axis. */
@@ -256,7 +265,7 @@ export function AreaChart({
 				className="w-full touch-pan-y select-none focus-visible:outline-offset-4"
 				tabIndex={0}
 				role="img"
-				aria-label={`${label}. ${pluralize(points.length, "point")}. Peak ${formatValue(peak.v)} on ${formatX(peak.t)}. Latest ${last ? formatValue(last.v) : "none"}. Use left and right arrow keys to explore.`}
+				aria-label={`${label}. ${pluralize(points.length, "point")}. Peak ${formatValue(peak.v)} ${when(peak.t)}. Latest ${last ? formatValue(last.v) : "none"}. Use left and right arrow keys to explore.`}
 				// A tap may bring no move.
 				onPointerDown={(e) => onMove(e.clientX)}
 				onPointerMove={(e) => onMove(e.clientX)}

@@ -34,8 +34,12 @@ interface TrackListProps {
 	showAlbum?: boolean;
 	extra?: (track: Track, index: number) => ReactNode;
 	movement?: (track: Track) => number | null | undefined;
+	/** What `movement` compares with: "last 6 months". */
+	movementSince?: string;
 	popularity?: boolean;
 	numbering?: (index: number) => number;
+	/** `false`: no numbers, for a list whose order means nothing. */
+	ranked?: boolean;
 	/** Not in the queue, where a song can come round again. */
 	markPlaying?: boolean;
 	/** A tap anywhere on a row plays it. */
@@ -104,11 +108,12 @@ export function TrackList(props: TrackListProps) {
 function rowProps(props: TrackListProps, track: Track, index: number): TrackRowProps {
 	return {
 		track,
-		position: props.numbering ? props.numbering(index) : index + 1,
+		position: props.ranked === false ? undefined : props.numbering ? props.numbering(index) : index + 1,
 		onPlay: props.onPlay,
 		showAlbum: props.showAlbum,
 		extra: props.extra?.(track, index),
 		movement: props.movement?.(track),
+		movementSince: props.movementSince,
 		popularity: props.popularity,
 		markPlaying: props.markPlaying,
 		tapToPlay: props.tapToPlay,

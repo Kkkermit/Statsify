@@ -38,9 +38,9 @@ export type EntitySort =
 
 export const ENTITY_SORTS: { value: EntitySort; label: string }[] = [
 	{ value: "streams", label: "Most streams" },
-	{ value: "ms", label: "Most minutes" },
+	{ value: "ms", label: "Most listening time" },
 	{ value: "streams-asc", label: "Fewest streams" },
-	{ value: "ms-asc", label: "Fewest minutes" },
+	{ value: "ms-asc", label: "Least listening time" },
 	{ value: "last", label: "Last listened: newest" },
 	{ value: "last-asc", label: "Last listened: oldest" },
 	{ value: "first", label: "First listened: newest" },

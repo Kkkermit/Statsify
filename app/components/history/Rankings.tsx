@@ -178,7 +178,7 @@ export function Rankings({
 							<span />
 							<span>{kind === "track" ? "Song" : kind === "artist" ? "Artist" : "Album"}</span>
 							<span className={cn("text-right", !byTime && !byFirst && !byLast && "text-fg")}>Streams</span>
-							<span className={cn("text-right", byTime && "text-fg")}>Time</span>
+							<span className={cn("text-right", byTime && "text-fg")}>Listening time</span>
 							<span className={cn("text-right", byFirst && "text-fg")}>First listened</span>
 							<span className={cn("text-right", byLast && "text-fg")}>Last listened</span>
 						</div>

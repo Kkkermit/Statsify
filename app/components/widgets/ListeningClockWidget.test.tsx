@@ -26,6 +26,13 @@ describe("the listening clock", () => {
 		expect(screen.getByRole("img", { name: /Highest: 9 AM with 3 min/ })).toBeVisible();
 	});
 
+	it("says what it shows once, and the days it covers under it", () => {
+		show(new Date(2026, 5, 1, 9));
+		expect(screen.getByRole("region", { name: "When you listen" })).toBeVisible();
+		expect(screen.getAllByText(/by hour of day/)).toHaveLength(1);
+		expect(screen.getAllByText(/90 days/)).toHaveLength(1);
+	});
+
 	it("doesn't tell someone with years of history that nothing has been played", () => {
 		show(new Date(2024, 5, 1, 9));
 		expect(screen.getByText("Nothing in the last 90 days")).toBeVisible();

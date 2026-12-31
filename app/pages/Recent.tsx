@@ -115,7 +115,7 @@ export default function Recent() {
 							<div className="mb-8 grid grid-cols-1 gap-4 xs:grid-cols-3">
 								<StatTile {...FIGURE.time} value={formatListening(stats.totalMs)} sub={pluralize(stats.plays, "play")} />
 								<StatTile {...FIGURE.artists} value={stats.uniqueArtists} />
-								<StatTile label="Covers" value={formatListening(stats.spanMs)} sub="From first to last play" />
+								<StatTile label="Time span" value={formatListening(stats.spanMs)} sub="From first to last play" />
 							</div>
 						) : null}
 						<div className="space-y-8">

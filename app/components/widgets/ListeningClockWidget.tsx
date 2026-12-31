@@ -24,14 +24,10 @@ export function ListeningClockWidget({ widget, day }: WidgetProps) {
 	const hours: number[] = history ?? recentHours ?? Array<number>(24).fill(0);
 	const noHours = hours.every((ms) => ms === 0);
 	return (
-		<Section
-			id={widget.id}
-			title="When you listen"
-			description={`Listening time by hour of day, from ${history ? "the last 90 days" : "your last 50 plays"}`}
-		>
+		<Section id={widget.id} title="When you listen">
 			<ChartFrame
-				title="Listening clock"
-				description={history ? "Last 90 days" : "Based on recently played"}
+				title="Listening time by hour of day"
+				description={history ? "Last 90 days" : "Your last 50 plays"}
 				table={
 					noHours
 						? undefined

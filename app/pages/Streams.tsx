@@ -98,12 +98,16 @@ function RangeDate({ label, value, max, onChange }: { label: string; value: stri
 	);
 }
 
+/** One day, or the first and the last. */
+function daysOf(w: Window, between: string): string {
+	const first = formatDate(w.from, { dateStyle: "medium" });
+	return isOneDay(w) ? first : `${first}${between}${formatDate(w.to - 1, { dateStyle: "medium" })}`;
+}
+
 function describeWindow(id: StreamRangeId, w: Window): string {
 	const preset = STREAM_RANGES.find((r) => r.id === id);
 	if (id !== "custom" && preset) return preset.label;
-	return isOneDay(w)
-		? formatDate(w.from, { dateStyle: "medium" })
-		: `${formatDate(w.from, { dateStyle: "medium" })} – ${formatDate(w.to - 1, { dateStyle: "medium" })}`;
+	return daysOf(w, " – ");
 }
 
 function StreamsView({ ds: latest }: { ds: Dataset }) {
@@ -259,8 +263,11 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 
 				{t.plays === 0 ? (
 					<EmptyState icon={<CalendarRange />} title="No streams in this period" className="card mt-6">
-						Nothing was played between {formatDate(deferred.from, { dateStyle: "medium", timeStyle: "short" })} and{" "}
-						{formatDate(deferred.to, { dateStyle: "medium", timeStyle: "short" })}. Pick a longer range, or import your
+						Nothing was played{" "}
+						{rangeId === "custom"
+							? `${isOneDay(deferred) ? "on" : "between"} ${daysOf(deferred, " and ")}`
+							: `between ${formatDate(deferred.from, { dateStyle: "medium", timeStyle: "short" })} and ${formatDate(deferred.to, { dateStyle: "medium", timeStyle: "short" })}`}
+						. Pick a longer range, or import your
 						Spotify history to fill in the past.
 					</EmptyState>
 				) : (

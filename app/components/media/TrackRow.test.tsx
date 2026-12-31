@@ -109,6 +109,17 @@ describe("Play in a song's menu", () => {
 	});
 });
 
+it("numbers a list's songs only where their order means something", async () => {
+	const tracks = (await demoTracks(2)).slice(0, 2);
+	const first = () => screen.getAllByRole("row").map((row) => within(row).getAllByRole("cell")[0].textContent);
+	const { unmount } = renderWithProviders(<TrackList label="Songs" tracks={tracks} onPlay={() => undefined} />);
+	expect(first()).toEqual(["1", "2"]);
+	unmount();
+	renderWithProviders(<TrackList label="Songs" tracks={tracks} onPlay={() => undefined} ranked={false} />);
+	expect(first()).toEqual(["", ""]);
+	expect(screen.getByRole("button", { name: `Play ${tracks[0].name}` })).toBeInTheDocument();
+});
+
 /** A list in the main scroll pane, whose density the page can change. */
 function Pane({ tracks }: { tracks: Track[] }) {
 	const ref = useRef<HTMLElement>(null);

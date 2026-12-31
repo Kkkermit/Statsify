@@ -8,8 +8,8 @@ your listening history, so they say most after an import: see [Import your histo
 
 ## Top charts
 
-Spotify's own ranking of your listening over the last **4 weeks**, **6 months** and **1 year**. Arrows
-on your top tracks compare each one's place with the next longer period. Albums are ranked from your
+Spotify's own ranking of your listening over the last **4 weeks**, **6 months** or **year**. Arrows on
+your top tracks compare each one's place with the next longer period. Albums are ranked from your
 top tracks, and **Genres & eras** adds release decades, how many songs are explicit and how varied
 your artists are.
 
@@ -29,8 +29,8 @@ a few seconds to fill in.
 
 How much you listened in the last 24 hours, week, month, 6 months, year, all time or any dates, with
 every play listed. The past week starts at this time of day seven days ago, and the past month and
-year likewise; dates you pick are whole days. Rank songs, artists or albums by most or fewest streams
-or minutes, first or last listened, or name.
+year likewise; dates you pick are whole days. Rank songs, artists or albums by streams or listening
+time (the most or the least first), first or last listened, or name.
 
 ## Recently played
 
