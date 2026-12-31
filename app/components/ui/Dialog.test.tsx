@@ -15,6 +15,12 @@ function Example({ onClose }: { onClose: () => void }) {
 }
 
 describe("<Dialog />", () => {
+	it("is announced with its title and what it says under it", () => {
+		render(<Dialog open onClose={() => undefined} title="Delete it?" description="It can't be brought back.">Really</Dialog>);
+		const dialog = screen.getByRole("dialog", { name: "Delete it?" });
+		expect(dialog).toHaveAccessibleDescription("It can't be brought back.");
+	});
+
 	it("closes on a click on the backdrop", () => {
 		const onClose = vi.fn();
 		render(<Example onClose={onClose} />);

@@ -34,6 +34,7 @@ export function Dialog({
 	// Clicked since it opened.
 	const clicked = useRef(false);
 	const titleId = useId();
+	const descriptionId = useId();
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
@@ -81,6 +82,7 @@ export function Dialog({
 				if (outside) onClose();
 			}}
 			aria-labelledby={titleId}
+			aria-describedby={description && !header ? descriptionId : undefined}
 			className={cn(
 				"m-auto w-[min(32rem,calc(100vw-2rem))] animate-pop rounded-2xl border border-line-strong bg-surface p-0 text-fg shadow-pop backdrop:animate-fade-in backdrop:bg-black/60 backdrop:backdrop-blur-sm",
 				className,
@@ -97,7 +99,7 @@ export function Dialog({
 								<h2 id={titleId} className="text-xl font-bold [overflow-wrap:anywhere]">
 									{title}
 								</h2>
-								{description ? <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{description}</p> : null}
+								{description ? <p id={descriptionId} className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{description}</p> : null}
 							</>
 						)}
 						{/* As tall as the dialog's contents, so that Close stays in its corner while they scroll. */}
