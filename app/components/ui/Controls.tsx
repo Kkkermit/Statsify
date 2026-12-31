@@ -8,12 +8,15 @@ export function Select<T extends string>({
 	value,
 	options,
 	onChange,
+	size = "sm",
 	className,
 }: {
 	label: string;
 	value: T;
 	options: { value: T; label: string }[];
 	onChange: (value: T) => void;
+	/** As tall as a Segmented or a FilterInput of the same size, to stand beside one. */
+	size?: "sm" | "md";
 	className?: string;
 }) {
 	const id = useId();
@@ -26,7 +29,10 @@ export function Select<T extends string>({
 				id={id}
 				value={value}
 				onChange={(e) => onChange(e.target.value as T)}
-				className="h-10 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border border-line-strong bg-surface-2 py-0 pr-10 pl-4 text-sm font-semibold text-fg transition-colors [color-scheme:dark] hover:border-muted focus-visible:border-fg [[data-scheme=light]_&]:[color-scheme:light]"
+				className={cn(
+					"w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border border-line-strong bg-surface-2 py-0 pr-10 pl-4 text-sm font-semibold text-fg transition-colors [color-scheme:dark] hover:border-muted focus-visible:border-fg [[data-scheme=light]_&]:[color-scheme:light]",
+					size === "sm" ? "h-10" : "h-11",
+				)}
 			>
 				{options.map((o) => (
 					<option key={o.value} value={o.value}>
@@ -78,7 +84,7 @@ export function Segmented<T extends string>({
 			ref={boxRef}
 			role="radiogroup"
 			aria-label={label}
-			className="inline-flex max-w-full min-w-0 scroll-px-1 overflow-x-auto rounded-full bg-surface-2 p-1 [scrollbar-width:none]"
+			className="segmented relative isolate inline-flex max-w-full min-w-0 scroll-px-1 overflow-x-auto rounded-full bg-surface-2 p-1 [scrollbar-width:none]"
 		>
 			{options.map((opt, i) => {
 				const selected = opt.value === value;
@@ -131,9 +137,9 @@ export function Toggle({
 			aria-checked={checked}
 			onClick={() => onChange(!checked)}
 			className={cn(
-				"relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 disabled:opacity-40",
+				"group relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 disabled:opacity-40",
 				track,
-				checked ? "border-transparent bg-accent" : "border-line-strong bg-surface-3",
+				checked ? "border-transparent bg-accent hover:bg-accent-hover" : "border-line-strong bg-surface-3 hover:border-muted",
 			)}
 			{...rest}
 		>

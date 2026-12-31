@@ -191,6 +191,7 @@ export default function Releases() {
 						options={KINDS}
 					/>
 					<Select
+						size="md"
 						label="Period"
 						value={String(days) as `${Days}`}
 						onChange={(value) => setReleasesPrefs({ days: Number(value) as Days })}

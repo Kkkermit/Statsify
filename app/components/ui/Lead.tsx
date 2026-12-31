@@ -16,7 +16,8 @@ export interface Lead {
 export function LeadText({ lead: { to, onSelect, hint }, className, children }: { lead: Lead; className?: string; children: string }) {
 	const props = {
 		"aria-label": `${children}: ${hint}`,
-		className: "max-w-full text-left after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent-text",
+		// `align-top`: on the baseline, a button cut short leaves room under it that a link doesn't.
+		className: "max-w-full align-top text-left after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent-text",
 	};
 	const words = <span className={className}>{children}</span>;
 	return to ? (

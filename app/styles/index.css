@@ -15,6 +15,16 @@
 /* `sideways:` a short window with room for two columns: a phone on its side. */
 @custom-variant sideways (@media (max-height: 30rem) and (min-width: 30rem));
 
+/* A control that can't be used doesn't light up under the pointer. `:where` keeps the usual weight, so what wins
+   over a hover still does. */
+@custom-variant hover {
+	@media (hover: hover) {
+		&:hover:where(:not(:disabled, [aria-disabled="true"])) {
+			@slot;
+		}
+	}
+}
+
 /* An element on its way out (components/ui/Presence.tsx). */
 @custom-variant leaving (&[inert]);
 
@@ -317,6 +327,8 @@
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 		scrollbar-gutter: stable;
+		/* What a finger presses, in the theme's own tone rather than the browser's grey or blue. */
+		-webkit-tap-highlight-color: color-mix(in srgb, var(--text) 9%, transparent);
 	}
 
 	html,
@@ -389,20 +401,21 @@
 
 	* {
 		scrollbar-width: thin;
-		scrollbar-color: var(--surface-3) transparent;
+		/* As a slider's track, 3:1 on every surface: the surfaces' own shades all but vanish on Light and OLED. */
+		scrollbar-color: var(--track) transparent;
 	}
 	*::-webkit-scrollbar {
 		width: 10px;
 		height: 10px;
 	}
 	*::-webkit-scrollbar-thumb {
-		background: var(--surface-3);
+		background: var(--track);
 		border-radius: 999px;
 		border: 3px solid transparent;
 		background-clip: content-box;
 	}
 	*::-webkit-scrollbar-thumb:hover {
-		background-color: var(--border-strong);
+		background-color: var(--text-muted);
 	}
 }
 
@@ -413,6 +426,18 @@
 @layer utilities {
 	.truncate {
 		overflow: clip;
+	}
+}
+
+/* Drawn by the pill behind it (`.segmented` below). */
+@supports (anchor-scope: --chosen) {
+	@media not (forced-colors: active) {
+		@layer utilities {
+			.segmented > [aria-checked="true"] {
+				background: transparent;
+				box-shadow: none;
+			}
+		}
 	}
 }
 
@@ -451,6 +476,50 @@
 		backdrop-filter: blur(var(--glass-blur));
 	}
 
+	/* A long table's header stays in view as the page scrolls. Not on glass: rows would show through it, and an
+	   opaque band would stand out from its card. */
+	.sticky-head {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: var(--surface-1);
+	}
+	:is([data-transparent="true"], [data-backdrop="album"]) .sticky-head {
+		position: static;
+		background: none;
+	}
+
+	/*
+	 * A Segmented's chosen option: its pill slides from one option to the next where the browser can tie it to
+	 * the option (Chromium, Safari 26). Elsewhere, and in Windows' contrast themes, the option draws its own.
+	 */
+	@supports (anchor-scope: --chosen) {
+		@media not (forced-colors: active) {
+			.segmented {
+				anchor-scope: --chosen;
+			}
+			.segmented > [aria-checked="true"] {
+				anchor-name: --chosen;
+			}
+			.segmented::before {
+				content: "";
+				position: absolute;
+				z-index: -1;
+				position-anchor: --chosen;
+				top: anchor(top);
+				left: anchor(left);
+				width: anchor-size(width);
+				height: anchor-size(height);
+				border-radius: 999px;
+				background: var(--text);
+				box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+				transition:
+					left 260ms var(--ease-out-expo),
+					width 260ms var(--ease-out-expo);
+			}
+		}
+	}
+
 	/* Loaders fade in once a wait is long enough to notice. A transition, because reduced motion takes away
 	   an animation's delay (below). */
 	.loader {
@@ -487,10 +556,12 @@
 		@apply sr-only;
 	}
 
+	/* 24 px to press (WCAG 2.5.8) in the room of 20. */
 	.range {
 		-webkit-appearance: none;
 		appearance: none;
-		height: 1.25rem;
+		height: 1.5rem;
+		margin-block: -2px;
 		background: transparent;
 		cursor: pointer;
 		--fill: 0%;
@@ -529,6 +600,12 @@
 	}
 	.range:active::-webkit-slider-thumb {
 		transform: scale(1.15);
+	}
+	/* Nothing hovers on a touch screen, so the thumb is there to see and to grab. */
+	@media (hover: none) {
+		.range:not(:disabled)::-webkit-slider-thumb {
+			opacity: 1;
+		}
 	}
 	.range::-moz-range-track {
 		height: 4px;

@@ -1,6 +1,7 @@
 import { SlidersHorizontal } from "lucide-react";
 import type { CardsPage } from "../../settings/layout";
 import { setCardOptions, setSongListOptions, useCardOptions, useSongListOptions } from "../../settings/pageOptions";
+import { ROUND_OUTLINE } from "../ui/Button";
 import { ChoiceMenu } from "../ui/ChoiceMenu";
 import type { MenuItem } from "../ui/Menu";
 
@@ -8,8 +9,7 @@ import type { MenuItem } from "../ui/Menu";
 type SongColumn = "album" | "added" | "duration";
 const COLUMN_NAMES: Record<SongColumn, string> = { album: "Album", added: "Date added", duration: "Length" };
 
-const BUTTON =
-	"grid size-10 shrink-0 place-items-center rounded-full border border-line-strong text-muted transition-colors hover:text-fg aria-expanded:bg-surface-3 aria-expanded:text-fg";
+const BUTTON = `${ROUND_OUTLINE} text-muted aria-expanded:bg-surface-3 aria-expanded:text-fg`;
 
 function ViewMenu({ items }: { items: MenuItem[] }) {
 	return (

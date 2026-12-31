@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn";
 import { useNavPrefs } from "../../settings/layout";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
+import { IconButton } from "../ui/Button";
 import { Presence } from "../ui/Presence";
 import { arrangeNav, NAV } from "./nav";
 import { MobilePins } from "./SidebarPins";
@@ -147,9 +148,9 @@ export function MobileNav() {
 						>
 							<div className="mb-2 flex shrink-0 items-center justify-between px-4">
 								<p className="text-lg font-bold">More</p>
-								<button type="button" aria-label="Close" data-tip="Close" aria-keyshortcuts="Escape" onClick={dismiss} className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+								<IconButton label="Close" aria-keyshortcuts="Escape" onClick={dismiss}>
 									<X aria-hidden className="size-5" />
-								</button>
+								</IconButton>
 							</div>
 							{/* Padding for the first and last links' focus rings. */}
 							<div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-1">
