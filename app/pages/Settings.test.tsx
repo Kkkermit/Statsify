@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ShortcutsDialog } from "../components/layout/ShortcutsDialog";
 import { settingHash, settingsIndex } from "../components/settings/settingsIndex";
 import { LikeButton } from "../components/library/LibraryActions";
 import { renderWithProviders } from "../components/testUtils";
@@ -73,6 +74,17 @@ describe("Settings", () => {
 		await user.type(field, "not-an-id");
 		await user.click(save);
 		expect(field).toHaveAccessibleDescription(/doesn't look right/);
+	});
+
+	it("names every single-key shortcut that its switch turns off", () => {
+		const { unmount } = renderWithProviders(<ShortcutsDialog open onClose={() => undefined} />);
+		const keys = screen.getAllByText(/^\S$/, { selector: "kbd" }).map((el) => el.textContent ?? "");
+		unmount();
+		renderWithProviders(<Settings />);
+		const text = screen.getByText(/^Space to play or pause/).textContent ?? "";
+		const named = text.slice(0, text.indexOf(" Turn them off")).split(/[ ,.]+/);
+		// K goes with Ctrl.
+		expect(keys.filter((key) => key !== "K" && !named.includes(key) && !"→←".includes(key))).toEqual([]);
 	});
 
 	it("keeps the slider controls reachable by their names", () => {
