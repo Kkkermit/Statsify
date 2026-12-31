@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import App from "./App";
-import { signOut } from "./spotify/auth";
+import { toast, useToasts } from "./lib/notify";
+import { enterDemo, signOut } from "./spotify/auth";
 import { useSettings } from "./settings/store";
 
 afterEach(() => signOut());
@@ -25,6 +26,14 @@ describe("<App />", () => {
 		expect(within(nav).getByRole("link", { name: /overview/i })).toHaveAttribute("aria-current", "page");
 		expect(screen.getByRole("region", { name: "Player" })).toBeInTheDocument();
 		expect(await screen.findByRole("table", { name: /top tracks this month/i }, { timeout: 5000 })).toBeInTheDocument();
+	});
+
+	it("takes a session's toasts away with it: they name its music, and their buttons act on it", async () => {
+		render(<App />);
+		await screen.findByRole("heading", { level: 1 });
+		act(() => void toast("Added to “Road trip”", { action: { label: "Open", run: () => undefined } }));
+		act(() => enterDemo());
+		expect(useToasts.getState().toasts).toEqual([]);
 	});
 
 	it("applies theme and transparency settings to the document", async () => {

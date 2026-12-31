@@ -12,6 +12,7 @@ import { useEntitySheet } from "./components/history/sheetStore";
 import { useHistory } from "./history/store";
 import { pages, prefetchLinks } from "./routes";
 import { useScrollKeys } from "./lib/hooks";
+import { useToasts } from "./lib/notify";
 import { keptRead, whenKeptRead } from "./lib/keptState";
 import { clearLibraryCache, clearLibraryCacheIfAny } from "./library/keptLists";
 import { resetSyncStatus } from "./history/sync";
@@ -151,6 +152,9 @@ function useSessionBoundary() {
 			useEntitySheet.getState().close();
 			usePreview.getState().close();
 			void closeImmersive();
+			// They name this session's music, and their buttons would act on the next one's.
+			const { toasts, dismiss } = useToasts.getState();
+			for (const { id } of toasts) dismiss(id);
 		};
 	}, [status, session]);
 }
