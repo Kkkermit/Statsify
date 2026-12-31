@@ -102,6 +102,11 @@ Access wasn't approved on Spotify's page. Sign in again when you're ready.
 Spotify's sign-in service failed or couldn't be reached; your Client ID is fine. Try again in a
 moment.
 
+### "Spotify didn't accept this sign-in."
+
+The link back from Spotify's page was already used, or took too long. Sign in again. If it goes on, check
+the Client ID and the Redirect URI, as above.
+
 ### "This sign-in link is invalid or has expired."
 
 The sign-in took too long, or its link was already used. Start it again, or choose **Open Statsify**
