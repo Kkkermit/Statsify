@@ -509,7 +509,8 @@ calendar runs to today, and Overview and Insights move their periods on when the
 `entities.ts` (song/artist/album rankings and detail numbers; albums keyed by album and artist),
 `topLists.ts` (insights from Spotify's top lists that need no import; fields Spotify removed yield
 `null` and the UI explains why). Heavy views compute in deferred renders and mark themselves
-`aria-busy` meanwhile.
+`aria-busy` meanwhile: Insights and Streams defer the dataset as well as the period, since each play
+saved makes a new one.
 
 The pages that show the history (Streams, All time, Insights, Import, Recently played's saved log)
 ask `useHistoryPhase()` (`components/history/`) whether it is open yet: it is kept per account, so

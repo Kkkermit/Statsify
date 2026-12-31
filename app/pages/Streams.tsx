@@ -105,7 +105,9 @@ function describeWindow(id: StreamRangeId, w: Window): string {
 		: `${formatDate(w.from, { dateStyle: "medium" })} – ${formatDate(w.to - 1, { dateStyle: "medium" })}`;
 }
 
-function StreamsView({ ds }: { ds: Dataset }) {
+function StreamsView({ ds: latest }: { ds: Dataset }) {
+	// Each play saved makes a new dataset, and a long history's figures take a while.
+	const ds = useDeferredValue(latest);
 	const [params, setParams] = useSearchParams();
 	const rawRange = params.get("range");
 	const rangeId: StreamRangeId = isRangeId(rawRange) ? rawRange : "1w";
@@ -230,7 +232,7 @@ function StreamsView({ ds }: { ds: Dataset }) {
 				) : null}
 			</div>
 
-			<div aria-busy={stale} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
+			<div aria-busy={stale || ds !== latest} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
 				<h2 className="sr-only">{title}</h2>
 				<section aria-label="Totals" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 					<StatTile
