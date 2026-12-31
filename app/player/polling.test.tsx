@@ -56,6 +56,22 @@ describe("usePlaybackPolling", () => {
 		}
 	});
 
+	it("looks as soon as the connection is back, rather than when the slowed polls get to it", () => {
+		const refreshed = vi.fn(async () => undefined);
+		usePlayer.setState({ poll: vi.fn(async () => undefined), refresh: refreshed, state: snapshot(0) });
+		const { unmount } = render(<Shell />);
+		act(() => void window.dispatchEvent(new Event("online")));
+		expect(refreshed).toHaveBeenCalledTimes(1);
+		unmount();
+		window.dispatchEvent(new Event("online"));
+		expect(refreshed).toHaveBeenCalledTimes(1);
+
+		function Shell() {
+			usePlaybackPolling();
+			return null;
+		}
+	});
+
 	it("looks again right when the song should end", () => {
 		vi.useFakeTimers();
 		const refreshed = vi.fn(async () => undefined);
