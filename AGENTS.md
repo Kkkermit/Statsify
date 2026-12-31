@@ -718,7 +718,7 @@ artist and album once per list, the usual song links left out), and at most 25 l
 20 MB are kept, the least recently opened dropped first. One account at a time: another account's
 lists go as soon as `/me` names the new one, and all of them when a signed-in session ends or the
 user erases this device's data; the demo keeps nothing. Everything read back is checked, and a
-damaged list is dropped and downloaded again. A 404 drops the playlist; offline, the kept copy
+damaged list is dropped and downloaded again. A 404 drops the playlist; offline or during a limit, the kept copy
 shows with a note that it may be out of date (`KeptCopyNotice`). Adding a song, making a
 playlist and liking update the kept copies, and a download that overlaps such a change starts
 again, so a change is never undone by an older download.
