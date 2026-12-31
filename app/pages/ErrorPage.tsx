@@ -1,6 +1,6 @@
 import { Bug, CircleAlert, House, RotateCcw, WifiOff } from "lucide-react";
 import { Component, useEffect, type ErrorInfo, type MouseEvent, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { devlog, openDevlog } from "../lib/devlog";
 import { isChunkError } from "../lib/errors";
 import { useDocumentTitle } from "../lib/hooks";
@@ -22,17 +22,19 @@ function describeError(error: unknown): { title: string; detail: string; chunk: 
 
 /**
  * Loads the app afresh on the Overview. A plain load of "/" opens the start page when one is set, which may be the page
- * that failed; an address with a key of its own isn't taken for a page load's first (startRoute.ts).
+ * that failed; an address with a key of its own isn't taken for a page load's first (startRoute.ts). Offline there is
+ * nothing to load it from, only the browser's own error page: `goToOverview` moves to it inside the app.
  */
-function openOverview(e: MouseEvent) {
+function openOverview(e: MouseEvent, goToOverview?: () => void) {
 	if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 	e.preventDefault();
+	if (goToOverview && !navigator.onLine) return goToOverview();
 	window.history.pushState({ key: "overview", idx: 0 }, "", "/");
 	window.location.reload();
 }
 
 /** Fetches nothing, so it can't fail itself. */
-function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean }) {
+function ErrorView({ error, fullScreen, goToOverview }: { error: unknown; fullScreen?: boolean; goToOverview?: () => void }) {
 	const info = describeError(error);
 	useDocumentTitle(info.title);
 	useEffect(() => {
@@ -57,7 +59,7 @@ function ErrorView({ error, fullScreen }: { error: unknown; fullScreen?: boolean
 					>
 						<RotateCcw aria-hidden className="size-4" /> Reload
 					</button>
-					<a href="/" onClick={openOverview} className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold hover:bg-surface-2">
+					<a href="/" onClick={(e) => openOverview(e, goToOverview)} className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold hover:bg-surface-2">
 						<House aria-hidden className="size-4" /> Go to overview
 					</a>
 					<button
@@ -84,6 +86,7 @@ interface BoundaryProps {
 	fullScreen?: boolean;
 	/** The address on screen: a new one clears the error. */
 	location?: unknown;
+	goToOverview?: () => void;
 }
 
 class ErrorBoundary extends Component<BoundaryProps, { error: unknown; location: unknown }> {
@@ -102,15 +105,16 @@ class ErrorBoundary extends Component<BoundaryProps, { error: unknown; location:
 	}
 
 	override render() {
-		if (this.state.error) return <ErrorView error={this.state.error} fullScreen={this.props.fullScreen} />;
+		if (this.state.error) return <ErrorView error={this.state.error} fullScreen={this.props.fullScreen} goToOverview={this.props.goToOverview} />;
 		return this.props.children;
 	}
 }
 
 /** The error screen in place of a page that crashed, until the user goes somewhere else. */
 export function RouteErrorBoundary({ children, fullScreen }: { children: ReactNode; fullScreen?: boolean }) {
+	const navigate = useNavigate();
 	return (
-		<ErrorBoundary location={useLocation()} fullScreen={fullScreen}>
+		<ErrorBoundary location={useLocation()} fullScreen={fullScreen} goToOverview={() => void navigate("/")}>
 			{children}
 		</ErrorBoundary>
 	);
