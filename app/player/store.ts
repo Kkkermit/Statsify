@@ -492,8 +492,9 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				const code = err instanceof SpotifyError ? err.code : null;
 				// Requests already wait out a limit.
 				if (code !== "rate_limited") unanswered = { times: unanswered.times + 1, at: clock() };
-				set({ loaded: true, error: err });
-				if (code === "network") set({ issue: "offline" });
+				// Any answer, a refusal too, means the connection works.
+				const online = code !== null && code !== "network" && get().issue === "offline";
+				set({ loaded: true, error: err, issue: code === "network" ? "offline" : online ? null : get().issue });
 			} finally {
 				pollsOut.delete(seq);
 			}

@@ -49,8 +49,8 @@ describe("<MobileNav /> More sheet", () => {
 		renderNav();
 		const more = screen.getByRole("button", { name: "More" });
 		more.getBoundingClientRect = () => new DOMRect(300, 700, 80, 64);
-		const press = (el: Element, at: number, clientY = 730) => {
-			const click = createEvent.click(el, { detail: 1, clientX: 340, clientY });
+		const press = (el: Element, at: number, clientY = 730, clientX = 340) => {
+			const click = createEvent.click(el, { detail: 1, clientX, clientY });
 			Object.defineProperty(click, "timeStamp", { value: at });
 			fireEvent(el, click);
 		};
@@ -58,6 +58,9 @@ describe("<MobileNav /> More sheet", () => {
 		const sheet = screen.getByRole("dialog", { name: "More" });
 		const account = within(sheet).getByRole("button", { name: "Use my Spotify account" });
 		press(account, 1300);
+		expect(more).toHaveAttribute("aria-expanded", "true");
+		// Nor does one meant for the tab beside it.
+		press(account, 1400, 730, 260);
 		expect(more).toHaveAttribute("aria-expanded", "true");
 		// Later than a double tap, or somewhere else, it is meant.
 		press(account, 1600);
