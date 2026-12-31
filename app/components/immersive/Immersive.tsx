@@ -95,6 +95,7 @@ export default function Immersive() {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const loaded = usePlayer((s) => s.loaded);
 	const failure = usePlayer((s) => s.error);
+	const problem = failure ? errorMessage(failure) : null;
 	const refresh = usePlayer((s) => s.refresh);
 	const mystery = usePlayer((s) => unnamed(s.state));
 	const transparency = useSettings((s) => s.transparency);
@@ -241,11 +242,11 @@ export default function Immersive() {
 			{!track ? (
 				<div className="grid flex-1 place-items-center px-6 text-center">
 					{/* Before the player's first answer, or without one, "nothing is playing" would be a guess. */}
-					{failure ? (
+					{problem ? (
 						<div>
 							<Disc3 aria-hidden className="mx-auto size-12 text-accent-text" />
 							<h2 className="mt-4 text-2xl font-bold">Couldn't check your player</h2>
-							<p className="mt-2 max-w-md text-muted">{errorMessage(failure).detail}</p>
+							<p className="mt-2 max-w-md text-muted">{`${problem.title}. ${problem.detail}`}</p>
 							<Button variant="outline" size="sm" className="mt-4" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void refresh()}>
 								Try again
 							</Button>
