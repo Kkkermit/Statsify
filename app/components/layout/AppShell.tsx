@@ -331,9 +331,12 @@ export function AppShell() {
 						</div>
 						<QueueBeside />
 					</div>
-					<PlayerBar />
+					{/* The preview stands on the player, which its notices make taller. */}
+					<div className="relative">
+						<PlayerBar />
+						<PreviewOnDemand />
+					</div>
 					<MobileNav />
-					<PreviewOnDemand />
 				</div>
 				<Toasts />
 				<LiveAnnouncer />
