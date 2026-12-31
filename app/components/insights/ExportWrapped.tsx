@@ -11,11 +11,12 @@ import {
 	Tags,
 	UsersRound,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
 import { withName, wrappedArtists } from "../../accountData/insights";
 import type { Wrapped, WrappedMore } from "../../accountData/types";
 import { genreBreakdown } from "../../analytics/topLists";
+import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
 import { formatAverage, formatDate, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useArtistGenres, useLinkNames } from "../../media/art";
@@ -316,7 +317,7 @@ const topShare = (share: number) =>
 
 export function WrappedSection({ data }: { data: ExportInsightsData }) {
 	const years = data.wrapped;
-	const [chosen, setChosen] = useState<number | null>(null);
+	const [chosen, setChosen] = useBackState<number | null>("wrapped-year", null);
 	const recap = years.find((w) => w.year === chosen) ?? years[0];
 	if (!recap) return null;
 	const { more, topArtists } = recap;

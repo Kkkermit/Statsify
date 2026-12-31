@@ -102,7 +102,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
 	vi.useRealTimers();
-	useAuth.setState({ status: "signed-out", tokens: null });
+	useAuth.setState((s) => ({ status: "signed-out", tokens: null, session: s.session + 1 }));
 	// As the app does when a sign-in ends.
 	queryClient.clear();
 	await clearLibraryCache();
@@ -207,6 +207,17 @@ describe("the Spotify data tab", () => {
 		]);
 		await user.click(within(capsule).getByRole("radio", { name: "Months" }));
 		expect(within(capsule).getByText("November 2026")).toBeInTheDocument();
+	});
+
+	it("shows the weeks when the months chosen before are no longer kept", async () => {
+		const user = userEvent.setup();
+		const parts = partsOf(newerAccountDataFiles());
+		const { unmount } = show(parts);
+		await user.click(await screen.findByRole("radio", { name: "Months" }));
+		expect(screen.getByText("Minutes per month")).toBeInTheDocument();
+		unmount();
+		show({ recaps: { ...parts.recaps!, months: [] } });
+		expect(await screen.findByText("Minutes per week")).toBeInTheDocument();
 	});
 
 	it("says a week was still going when the export was made, though it was imported later", async () => {
