@@ -47,8 +47,8 @@ interface RowProps {
 	album: string;
 	releases: ByName;
 	rank: number;
-	plays: number;
-	/** The first row's plays: the bars are measured against them. */
+	streams: number;
+	/** The first row's streams: the bars are measured against them. */
 	top: number;
 	sub?: string;
 	size: "size-11" | "size-14";
@@ -65,7 +65,7 @@ function Cover({ item, album, releases, size }: Pick<RowProps, "item" | "album" 
 	return !releases || images?.length ? <Artwork images={images} {...shape} /> : <EntityArt row={item} {...shape} />;
 }
 
-function Row({ item, album, releases, rank, plays, top, sub, size, current, onPlay }: RowProps) {
+function Row({ item, album, releases, rank, streams, top, sub, size, current, onPlay }: RowProps) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying)) && current;
 	const togglePlay = usePlayer((s) => s.togglePlay);
 	const [pressed, press] = usePressed();
@@ -107,11 +107,11 @@ function Row({ item, album, releases, rank, plays, top, sub, size, current, onPl
 						>
 							{item.name}
 						</button>
-						<span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{pluralize(plays, "play")}</span>
+						<span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{pluralize(streams, "stream")}</span>
 					</span>
 					{sub ? <span className="block truncate text-xs text-muted">{sub}</span> : null}
 					<span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-surface-3">
-						<span className="block h-1.5 rounded-full bg-chart" style={{ width: `${Math.max(1.5, (plays / top) * 100)}%` }} />
+						<span className="block h-1.5 rounded-full bg-chart" style={{ width: `${Math.max(1.5, (streams / top) * 100)}%` }} />
 					</span>
 				</span>
 			</div>
@@ -136,7 +136,7 @@ export function MostPlayedSongs({ artist, songs, ds, releases, className }: { ar
 							album={song.album}
 							releases={byName}
 							rank={i + 1}
-							plays={song.plays}
+							streams={song.plays}
 							top={songs[0].plays}
 							size="size-11"
 							current={Boolean(playing) && playing === song.uri}
@@ -163,7 +163,7 @@ function AlbumRow({ row, rank, top, releases }: { row: EntityRow; rank: number; 
 			album={row.name}
 			releases={releases}
 			rank={rank}
-			plays={row.streams}
+			streams={row.streams}
 			top={top}
 			sub={`${pluralize(row.songs, "song")} · ${formatListening(row.ms)}`}
 			size="size-14"

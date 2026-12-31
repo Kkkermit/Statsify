@@ -1,9 +1,10 @@
-import { ArrowDownUp, ChartColumn, ExternalLink, FolderPlus, ListMusic, Pin, PinOff, Play, Shuffle, Users } from "lucide-react";
+import { ArrowDownUp, ChartColumn, ExternalLink, FolderPlus, ListMusic, Pin, PinOff, Play, Shuffle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { decades, trackStats } from "../analytics/topLists";
 import { ChartFrame } from "../components/charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, Meter, StatTile } from "../components/charts/Charts";
+import { FIGURE } from "../components/charts/figures";
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
@@ -158,7 +159,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 							<>
 								<span className="font-semibold text-fg">{p.owner.name}</span>
 								<span aria-hidden>·</span>
-								<span>{pluralize(p.trackCount ?? all.length, "track")}</span>
+								<span>{pluralize(p.trackCount ?? all.length, "song")}</span>
 								{missing ? (
 									<>
 										<span aria-hidden>·</span>
@@ -250,7 +251,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 				items.isPending ? (
 					<div>
 						<p role="status" className="mb-2 px-2 text-sm text-muted">
-							Loading tracks…
+							Loading songs…
 						</p>
 						<TrackListSkeleton rows={8} density={songs.density} showAlbum={songs.album} />
 					</div>
@@ -270,10 +271,10 @@ function PlaylistView({ id }: { id: string | undefined }) {
 					) : null}
 					<p role="status" className="mb-2 px-2 text-sm text-muted">
 						{!complete
-							? `Loading tracks · ${formatNumber(items.progress.loaded)}${items.progress.total ? ` of ${formatNumber(items.progress.total)}` : ""}`
+							? `Loading songs · ${formatNumber(items.progress.loaded)}${items.progress.total ? ` of ${formatNumber(items.progress.total)}` : ""}`
 							: query
-								? `${formatNumber(view.length)} of ${pluralize(all.length, "track")} match “${query}”`
-								: pluralize(all.length, "track")}
+								? `${formatNumber(view.length)} of ${pluralize(all.length, "song")} match “${query}”`
+								: pluralize(all.length, "song")}
 					</p>
 					{view.length ? (
 						<TrackList
@@ -338,28 +339,28 @@ function PlaylistStats({ items }: { items: PlaylistItem[] }) {
 		<div className="grid grid-cols-1 gap-6">
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 				<StatTile label="Total length" value={formatListening(stats.totalDurationMs)} />
-				<StatTile label="Average track" value={formatDuration(stats.avgDurationMs)} />
-				<StatTile label="Artists" icon={<Users />} value={formatNumber(stats.uniqueArtists)} sub={`${formatPercent(stats.diversity)} variety`} />
+				<StatTile label="Average song length" value={formatDuration(stats.avgDurationMs)} />
+				<StatTile {...FIGURE.artists} value={formatNumber(stats.uniqueArtists)} sub={`${formatPercent(stats.diversity)} variety`} />
 				<StatTile label="Average release year" value={stats.avgReleaseYear ?? "–"} />
 			</div>
 			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
-				<ChartFrame title="Most featured artists" table={{ columns: ["Artist", "Tracks"], rows: artists.map((a) => [a.name, a.count]) }}>
-					<BarList label="Most featured artists" items={artists.map((a) => ({ key: a.name, label: a.name, value: a.count, display: pluralize(a.count, "track"), href: a.id ? `/artist/${a.id}` : undefined }))} />
+				<ChartFrame title="Most featured artists" table={{ columns: ["Artist", "Songs"], rows: artists.map((a) => [a.name, a.count]) }}>
+					<BarList label="Most featured artists" items={artists.map((a) => ({ key: a.name, label: a.name, value: a.count, display: pluralize(a.count, "song"), href: a.id ? `/artist/${a.id}` : undefined }))} />
 				</ChartFrame>
-				<ChartFrame title="Release decades" table={{ columns: ["Decade", "Tracks"], rows: eras.map((d) => [d.label, d.count]) }}>
-					{eras.length ? <ColumnChart label="Tracks by release decade" formatValue={(v) => pluralize(v, "track")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} /> : <p className="text-sm text-muted">No release dates.</p>}
+				<ChartFrame title="Release decades" table={{ columns: ["Decade", "Songs"], rows: eras.map((d) => [d.label, d.count]) }}>
+					{eras.length ? <ColumnChart label="Songs by release decade" formatValue={(v) => pluralize(v, "song")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} /> : <p className="text-sm text-muted">No release dates.</p>}
 					<div className="mt-6 space-y-4">
 						<Meter label="Explicit" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
 						{stats.avgPopularity != null ? <Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} /> : null}
 					</div>
 				</ChartFrame>
 				{added.length ? (
-					<ChartFrame className="@2xl:col-span-2" title="Tracks added over time" table={{ columns: ["Month", "Tracks added"], rows: added.map((a) => [formatDate(a.t, { month: "short", year: "numeric" }), a.v]) }}>
-						<AreaChart label="Tracks added per month" points={added} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={(t) => formatDate(t, { month: "short", year: "2-digit" })} formatValue={(v) => String(Math.round(v))} height={200} />
+					<ChartFrame className="@2xl:col-span-2" title="Songs added over time" table={{ columns: ["Month", "Songs added"], rows: added.map((a) => [formatDate(a.t, { month: "short", year: "numeric" }), a.v]) }}>
+						<AreaChart label="Songs added per month" points={added} formatX={(t) => formatDate(t, { month: "long", year: "numeric" })} formatTick={(t) => formatDate(t, { month: "short", year: "2-digit" })} formatValue={(v) => String(Math.round(v))} height={200} />
 					</ChartFrame>
 				) : null}
 			</div>
-			<Badge className="justify-self-start">{items.length === 1 ? "Stats cover the one track" : `Stats cover all ${formatNumber(items.length)} tracks`}</Badge>
+			<Badge className="justify-self-start">{items.length === 1 ? "Stats cover the one song" : `Stats cover all ${formatNumber(items.length)} songs`}</Badge>
 		</div>
 	);
 }

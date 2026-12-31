@@ -75,7 +75,7 @@ function RecapBars({ title, kind, entries, data, range, shown }: RecapListProps 
 						label: name ?? (asked === null ? `Couldn't look up this ${kind}` : "Looking up its name…"),
 						sublabel: kind === "song" || kind === "album" ? (artist ?? undefined) : undefined,
 						value: measure ? (e[measure] ?? 0) : undefined,
-						display: e.streams !== null ? pluralize(e.streams, "play") : e.ms !== null ? formatListening(e.ms) : "",
+						display: e.streams !== null ? pluralize(e.streams, "stream") : e.ms !== null ? formatListening(e.ms) : "",
 						leading:
 							kind === "genre" ? undefined : here ? (
 								<EntityArt row={here} />

@@ -10,6 +10,7 @@ import { useHistoryPhase } from "../components/history/useHistoryPhase";
 import { monthTick } from "../components/charts/bucketLabels";
 import { ChartFrame } from "../components/charts/ChartFrame";
 import { AreaChart, StatTile, StatTileSkeleton } from "../components/charts/Charts";
+import { FIGURE } from "../components/charts/figures";
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
@@ -120,10 +121,10 @@ function YourListening({
 			{/* By the section's own width: a sidebar on either side leaves it half a laptop's window. */}
 			<div className="@container/you">
 				<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
-					<StatTile label="Listening time" value={formatListening(history.ms)} />
-					<StatTile label="Plays" value={formatNumber(history.plays)} />
-					<StatTile label="All-time rank" value={history.rank ? `#${history.rank}` : "–"} sub="Among your artists" />
-					<StatTile label="First listen" value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
+					<StatTile {...FIGURE.time} value={formatListening(history.ms)} />
+					<StatTile {...FIGURE.streams} value={formatNumber(history.plays)} />
+					<StatTile {...FIGURE.rankByTime} value={history.rank ? `#${history.rank}` : "–"} sub="Among your artists" />
+					<StatTile {...FIGURE.first} value={history.firstTs ? formatDate(history.firstTs) : "–"} sub={history.lastTs ? `Last: ${formatDate(history.lastTs)}` : undefined} />
 				</div>
 				<div className={cn("mt-6 grid grid-cols-1 items-start gap-6", beside && "@4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] @4xl:grid-rows-[auto_1fr]")}>
 					{chart ? (

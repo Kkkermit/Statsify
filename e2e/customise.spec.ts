@@ -257,7 +257,7 @@ test.describe("customise mode", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await seedDemo(page);
 		await page.goto("/insights");
-		await expect(page.getByText("Total listening time")).toBeVisible();
+		await expect(page.getByRole("region", { name: "Summary" }).getByText("Listening time", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Customise", exact: true }).click();
 		const insights = page.getByRole("region", { name: "Customising Insights" });
 		await expect(insights.getByRole("heading", { name: "Customising Insights" })).toBeFocused();

@@ -95,7 +95,7 @@ test.describe("restarts and updates on the desktop", () => {
 		await page.goto("/streams");
 
 		await expect.poll(async () => (await argsOf(desktop, "history_load")).at(-1)).toEqual({ owner: "me" });
-		await expect(page.getByText(`${saved} plays, newest first`)).toBeVisible();
+		await expect(page.getByText(`${saved} plays, short ones included, newest first`)).toBeVisible();
 		await expect(page.getByRole("button", { name: /try again/i })).toHaveCount(0);
 	});
 

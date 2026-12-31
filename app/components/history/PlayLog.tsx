@@ -35,7 +35,7 @@ export function PlayLog({ ds, window: w, range, rangeLabel, now }: { ds: Dataset
 					<h3 id="plays-heading" className="font-bold text-fg">
 						Every play
 					</h3>
-					<p className="mt-1 text-sm text-muted">{pluralize(plays.total, "play")}, newest first</p>
+					<p className="mt-1 text-sm text-muted">{pluralize(plays.total, "play")}, short ones included, newest first</p>
 				</div>
 				<Button
 					variant="outline"

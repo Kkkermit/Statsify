@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarPlus, Disc3, Headphones, Mic2, Music2, Repeat, Sparkles, Tags, Upload } from "lucide-react";
+import { Disc3, Mic2, Music2, Tags, Upload } from "lucide-react";
 import { useMemo } from "react";
 import { entityRows, genreShares, sortEntities } from "../../analytics/entities";
 import * as H from "../../analytics/history";
@@ -10,6 +10,7 @@ import { useArtistGenres } from "../../media/art";
 import { useTopArtists } from "../../spotify/queries";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList, ColumnChart, StatTile } from "../charts/Charts";
+import { FIGURE, streamsNote } from "../charts/figures";
 import { ButtonLink } from "../ui/Button";
 import { EmptyState, ErrorState, SkeletonRows } from "../ui/Feedback";
 import { Rankings } from "./Rankings";
@@ -47,16 +48,15 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 				Everything from your first listen on <span className="font-semibold text-fg">{formatDate(s.firstTs, { day: "numeric", month: "long", year: "numeric" })}</span> ({formatAgo(s.firstTs, now)}) to your latest, {formatAgo(s.lastTs, now)}.
 			</p>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
-				<StatTile label="Streams" icon={<Repeat />} value={formatNumber(s.streams)} sub={`${pluralize(s.plays, "play")} in all`} />
-				<StatTile label="Time listened" icon={<Headphones />} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} />
-				<StatTile label="Songs" icon={<Music2 />} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
-				<StatTile label="Days listened" icon={<CalendarPlus />} value={formatNumber(s.activeDays)} sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`} />
-				<StatTile label="First listen" icon={<CalendarPlus />} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} lead={dayLead(s.firstTs)} />
-				<StatTile label="Latest listen" icon={<CalendarClock />} value={formatDate(s.lastTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.lastTs, now)} lead={dayLead(s.lastTs)} />
-				<StatTile label="Longest streak" icon={<Sparkles />} value={pluralize(s.longestStreak.days, "day")} sub={s.longestStreak.start ? `From ${formatDate(s.longestStreak.start)}` : undefined} lead={streakLead(s.longestStreak)} />
+				<StatTile {...FIGURE.streams} value={formatNumber(s.streams)} sub={streamsNote(s.plays)} />
+				<StatTile {...FIGURE.time} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} />
+				<StatTile {...FIGURE.songs} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
+				<StatTile {...FIGURE.days} value={formatNumber(s.activeDays)} sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`} />
+				<StatTile {...FIGURE.first} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} lead={dayLead(s.firstTs)} />
+				<StatTile {...FIGURE.last} value={formatDate(s.lastTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.lastTs, now)} lead={dayLead(s.lastTs)} />
+				<StatTile {...FIGURE.longestStreak} value={pluralize(s.longestStreak.days, "day")} sub={s.longestStreak.start ? `From ${formatDate(s.longestStreak.start)}` : undefined} lead={streakLead(s.longestStreak)} />
 				<StatTile
-					label="Top genre"
-					icon={<Tags />}
+					{...FIGURE.topGenre}
 					value={genres.genres[0]?.name ?? (genres.pending ? "Looking…" : "–")}
 					sub={genres.genres.length ? genres.genres.slice(1, 4).map((g) => g.name).join(" · ") || undefined : genres.pending ? `Checking ${pluralize(genres.pending, "artist")}` : "No genre data"}
 				/>
@@ -99,11 +99,11 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 					</EmptyState>
 				)}
 			</ChartFrame>
-			<ChartFrame title="Listening per year" description="Listening time each year since your first listen" table={{ columns: ["Year", "Hours", "Plays"], rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]) }}>
+			<ChartFrame title="Listening per year" description="Listening time each year since your first listen" table={{ columns: ["Year", "Hours", "Streams"], rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]) }}>
 				<ColumnChart
 					label="Listening per year"
 					formatValue={(v) => formatListening(v)}
-					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${pluralize(y.plays, "play")}` }))}
+					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${pluralize(y.plays, "stream")}` }))}
 				/>
 			</ChartFrame>
 		</div>

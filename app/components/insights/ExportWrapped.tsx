@@ -1,13 +1,9 @@
 /** Wrapped, year by year. */
 import {
-	CalendarDays,
 	CalendarHeart,
-	Clock3,
 	Compass,
 	Disc3,
 	Hourglass,
-	Mic2,
-	Music2,
 	Tags,
 	UsersRound,
 } from "lucide-react";
@@ -18,12 +14,13 @@ import type { Wrapped, WrappedMore } from "../../accountData/types";
 import { genreBreakdown } from "../../analytics/topLists";
 import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
-import { formatAverage, formatDate, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
+import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useArtistGenres, useLinkNames } from "../../media/art";
 import { useNearScreen } from "../../media/nearScreen";
 import { useTopArtists } from "../../spotify/queries";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList, Meter, StatTile } from "../charts/Charts";
+import { FIGURE } from "../charts/figures";
 import { dayLead, playsLink } from "../history/playsLink";
 import { LinkArt } from "../history/SongRows";
 import { Segmented } from "../ui/Controls";
@@ -60,15 +57,13 @@ function Tiles({ recap, data }: { recap: Wrapped; data: ExportInsightsData }) {
 	const topTime = topDay ? dayStart(topDay.day) : 0;
 	const all = [
 		ms !== null && {
-			label: "Minutes",
-			icon: <Clock3 />,
-			value: formatNumber(ms / 60_000),
-			sub: formatListening(ms),
+			...FIGURE.time,
+			value: formatListening(ms),
+			sub: formatMinutes(ms),
 		},
-		songs !== null && { label: "Different songs", icon: <Music2 />, value: formatNumber(songs) },
+		songs !== null && { ...FIGURE.songs, value: formatNumber(songs) },
 		artists !== null && {
-			label: "Different artists",
-			icon: <Mic2 />,
+			...FIGURE.artists,
 			value: formatNumber(artists),
 			sub: genres ? `In ${pluralize(genres, "genre")}` : undefined,
 		},
@@ -80,10 +75,9 @@ function Tiles({ recap, data }: { recap: Wrapped; data: ExportInsightsData }) {
 			lead: isCovered(topTime, data) ? dayLead(topTime) : null,
 		},
 		more?.daysListened != null && {
-			label: "Days with music",
-			icon: <CalendarDays />,
+			...FIGURE.days,
 			value: formatNumber(more.daysListened),
-			sub: more.streak ? `Longest run: ${pluralize(more.streak, "day")}` : undefined,
+			sub: more.streak ? `Longest streak: ${pluralize(more.streak, "day")}` : undefined,
 		},
 		more?.artistsDiscovered != null && {
 			label: "New artists",

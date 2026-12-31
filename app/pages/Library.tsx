@@ -235,7 +235,7 @@ function Playlists({ sort, onSort, owner, onOwner }: { sort: Sort; onSort: (sort
 							images={p.images}
 							title={p.name}
 							priority={i < 8}
-							subtitle={`${p.trackCount != null ? `${pluralize(p.trackCount, "track")} · ` : ""}${p.owner.name}`}
+							subtitle={`${p.trackCount != null ? `${pluralize(p.trackCount, "song")} · ` : ""}${p.owner.name}`}
 							onPlay={() => void playContext(p.uri)}
 							menu={
 								<PlaylistCardMenu

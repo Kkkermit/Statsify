@@ -9,6 +9,7 @@ import { formatListening, formatNumber, formatPercent, pluralize } from "../../l
 import { BUCKET_LABEL, BUCKET_TICK } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart } from "../charts/Charts";
+import { FIGURE } from "../charts/figures";
 import { EntityArt } from "../history/EntityArt";
 import { MoreRows } from "../history/MoreRows";
 import { openEntity } from "../history/sheetStore";
@@ -102,15 +103,15 @@ function Periods({ every, periods, data }: { every: Every; periods: Period[]; da
 		<>
 			{charted.length ? (
 				<ChartFrame
-					title={`Minutes per ${every}`}
+					title={`${FIGURE.time.label} per ${every}`}
 					description={timed.length > CHARTED ? `The last ${CHARTED} ${every}s` : undefined}
 					table={{
-						columns: [every === "week" ? "Week" : "Month", "Minutes", ...(counted ? ["Plays"] : [])],
+						columns: [every === "week" ? "Week" : "Month", "Minutes", ...(counted ? [FIGURE.streams.label] : [])],
 						rows: charted.map((p) => [label(p), minutes(p), ...(counted ? [p.recap.streams ?? "–"] : [])]),
 					}}
 				>
 					<ColumnChart
-						label={`Minutes per ${every}`}
+						label={`${FIGURE.time.label} per ${every}`}
 						formatValue={(v) => `${formatNumber(v)} min`}
 						columns={charted.map((p) => ({
 							key: p.id,
@@ -191,7 +192,7 @@ const MOMENT: Record<MomentKind, (m: Moment, names: string[]) => MomentText> = {
 	},
 	repeat: ({ value }, names) => ({
 		title: `${names[0]} on repeat`,
-		detail: value === null ? null : `${pluralize(value, "play")} that week`,
+		detail: value === null ? null : `${pluralize(value, "stream")} that week`,
 	}),
 	share: ({ value }, names) => ({
 		title: names[0],

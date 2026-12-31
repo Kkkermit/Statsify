@@ -101,7 +101,7 @@ test("Sound Capsule: a week, a month and a highlight lead to what was played the
 	await page.keyboard.press("Escape");
 	const months = capsule.getByRole("radio", { name: "Months" });
 	await months.click();
-	await expect(capsule.getByRole("region", { name: "Minutes per month" })).toBeVisible();
+	await expect(capsule.getByRole("region", { name: "Listening time per month" })).toBeVisible();
 	await expect(capsule.getByRole("list", { name: "Top genres" }).getByRole("listitem")).toHaveCount(5);
 	expect(errors).toEqual([]);
 });

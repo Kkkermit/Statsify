@@ -126,7 +126,7 @@ changes. They're saved as you make them.
 | Widget                          | What it shows                                                                                            |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Now playing**                 | The song playing, with its controls (or a way to start your top tracks)                                  |
-| **Key stats**                   | Listening time, plays, top artist and streak over 30 days (from Spotify without an imported history)     |
+| **Key stats**                   | Listening time, streams and top artist over 30 days, and your streak (from Spotify without a history)    |
 | **Top tracks**, **Top artists** | Spotify's top lists for the period you choose                                                            |
 | **Recently played**             | Your latest plays on any device                                                                          |
 | **Listening clock**             | The hours you listen most                                                                                |

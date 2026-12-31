@@ -88,20 +88,20 @@ test("Streams adds up a period's plays, and says one minute, not one minutes", a
 	const totals = page.getByRole("region", { name: "Totals" });
 	// Five streams over four days.
 	await expect(totals).toHaveText(/Streams\s*5\s*1\.3 a day on average/);
-	await expect(totals).toHaveText(/Time listened\s*12 min\s*12 minutes/);
-	await expect(totals).toHaveText(/Songs\s*4\s*different songs played/);
-	await expect(totals).toHaveText(/Artists\s*3\s*1 skip in this period/);
+	await expect(totals).toHaveText(/Listening time\s*12 min\s*12 minutes/);
+	await expect(totals).toHaveText(/Different songs\s*4/);
+	await expect(totals).toHaveText(/Different artists\s*3\s*1 skip in this period/);
 
 	const days = await table(page, "Streams · Jan 6, 2025 – Jan 9, 2025");
 	await expect(days.getByRole("row")).toHaveCount(5);
 	for (const row of ["Mon, Jan 6 2 6 min", "Tue, Jan 7 1 2 min", "Wed, Jan 8 0 0 min", "Thu, Jan 9 2 4 min"]) {
 		await expect(days.getByRole("row", { name: row, exact: true })).toBeVisible();
 	}
-	await expect(page.getByRole("region", { name: "Every play" })).toContainText("7 plays, newest first");
+	await expect(page.getByRole("region", { name: "Every play" })).toContainText("7 plays, short ones included, newest first");
 	await expect(page.getByRole("region", { name: "Your songs" })).toContainText("4 songs played");
 
 	await page.goto("/streams?range=custom&from=2024-12-05&to=2024-12-05");
-	await expect(totals).toHaveText(/Time listened\s*1 min\s*1 minute(?!s)/);
+	await expect(totals).toHaveText(/Listening time\s*1 min\s*1 minute(?!s)/);
 	await expect(totals).toHaveText(/Streams\s*1\s*1 a day on average/);
 	expect(errors).toEqual([]);
 });
@@ -111,7 +111,7 @@ test("Streams steps back by a period so long that it would start before any date
 	await page.getByRole("group", { name: "Custom date range" }).getByRole("button", { name: /^Previous/ }).click();
 	await expect(page).toHaveURL(/from=2000-01-01&to=2011-12-31$/);
 	await expect(page.getByRole("heading", { level: 2, name: "Jan 1, 2000 – Dec 31, 2011" })).toBeAttached();
-	await expect(page.getByRole("region", { name: "Every play" })).toContainText("1 play, newest first");
+	await expect(page.getByRole("region", { name: "Every play" })).toContainText("1 play, short ones included, newest first");
 });
 
 test("a day of 25 hours, as the clocks go back, is one day of Streams' average", async ({ page }) => {
@@ -148,10 +148,10 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	const errors = trackErrors(page);
 	await open(page, "/insights");
 	const summary = page.getByRole("region", { name: "Summary" });
-	await expect(summary).toHaveText(/Total listening time\s*16 min\s*16 minutes · 0 hours/);
-	await expect(summary).toHaveText(/Plays\s*7\s*Played for 30 s or more/);
-	await expect(summary).toHaveText(/Active days\s*5/);
-	await expect(summary).toHaveText(/Different tracks\s*6/);
+	await expect(summary).toHaveText(/Listening time\s*16 min\s*16 minutes · 0 hours/);
+	await expect(summary).toHaveText(/Streams\s*7\s*Plays of 30 s or more, out of 9/);
+	await expect(summary).toHaveText(/Days listened\s*5/);
+	await expect(summary).toHaveText(/Different songs\s*6/);
 	await expect(summary).toHaveText(/Longest streak\s*2 days\s*From Jan 6, 2025/);
 	// Eight plays say whether they were skipped (the Account data one doesn't); one was.
 	await expect(summary).toHaveText(/Skip rate\s*13%/);
@@ -173,7 +173,7 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	await expect(devices.getByRole("row", { name: "Android 4 2", exact: true })).toBeVisible();
 
 	const records = page.getByRole("region", { name: "Records" });
-	await expect(records).toContainText("Longest session4 min2 plays on Jan 9, 2025");
+	await expect(records).toContainText("Longest session4 min2 streams on Jan 9, 2025");
 	await expect(records).toContainText("Biggest day6 minMonday, January 6, 2025");
 
 	const discovery = await table(page, "New artists per month");
@@ -189,15 +189,15 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 		page.getByRole("region", { name: "Top tracks", exact: true }).getByRole("listitem").filter({ hasText: "Short" }),
 	).toContainText("< 1 min");
 	await expect(
-		page.getByRole("region", { name: "Listening per year" }).getByText("1 play", { exact: true }),
+		page.getByRole("region", { name: "Listening per year" }).getByText("1 stream", { exact: true }),
 	).toHaveCount(2);
 
 	await openPage(page, "Overview");
 	const stats = page.getByRole("region", { name: "Key stats" });
 	await expect(stats).toHaveText(/Listening time · 30 days\s*12 min\s*▲ 1083% vs previous 30 days/);
-	await expect(stats).toHaveText(/Plays · 30 days\s*5\s*▲ 400% vs previous 30 days/);
+	await expect(stats).toHaveText(/Streams · 30 days\s*5\s*▲ 400% vs previous 30 days/);
 	await expect(stats).toHaveText(/Top artist · 30 days\s*A\s*7 min/);
-	await expect(stats).toHaveText(/Listening streak\s*1 day\s*Best: 2 days/);
+	await expect(stats).toHaveText(/Current streak\s*1 day\s*Longest: 2 days/);
 	expect(errors).toEqual([]);
 });
 
@@ -216,7 +216,7 @@ test("a top artist's stats begin with the period they are top of", async ({ page
 test("the last 30 days aren't compared with themselves when a clock weeks behind puts plays ahead of it", async ({ page }) => {
 	await open(page, "/", [play("2024-12-20T10:00:00Z", 60_000, "Before", "E", "W"), play("2025-02-20T10:00:00Z", 60_000, "Ahead", "F", "V")]);
 	const stats = page.getByRole("region", { name: "Key stats" });
-	await expect(stats).toHaveText(/Plays · 30 days\s*2/);
+	await expect(stats).toHaveText(/Streams · 30 days\s*2/);
 	await expect(stats).not.toContainText("vs previous 30 days");
 });
 
@@ -230,11 +230,11 @@ test("the last 30 days are the same whole days on the Overview, Insights and Str
 	]);
 	const stats = page.getByRole("region", { name: "Key stats" });
 	await expect(stats).toHaveText(/Listening time · 30 days\s*6 min\s*▲ 500% vs previous 30 days/);
-	await expect(stats).toHaveText(/Plays · 30 days\s*2\s*▲ 100% vs previous 30 days/);
+	await expect(stats).toHaveText(/Streams · 30 days\s*2\s*▲ 100% vs previous 30 days/);
 
 	await page.goto("/insights?period=30d");
 	await settled(page);
-	await expect(page.getByRole("region", { name: "Summary" })).toHaveText(/Total listening time\s*6 min/);
+	await expect(page.getByRole("region", { name: "Summary" })).toHaveText(/Listening time\s*6 min/);
 	await expect(page.getByRole("region", { name: "Listening calendar" }).first()).toContainText("2 of 30 days with listening");
 	await page.locator("[data-day][data-tip^='Thu, Dec 12, 2024']").click();
 	await expect(page).toHaveURL(/from=2024-12-12&to=2024-12-12$/);
@@ -245,16 +245,16 @@ test("All time and a song's details add up the whole history", async ({ page }) 
 	await open(page, "/top/tracks");
 	await showAllTime(page);
 	const summary = page.getByRole("region", { name: "All-time summary" });
-	await expect(summary).toHaveText(/Streams\s*7\s*9 plays in all/);
-	await expect(summary).toHaveText(/Time listened\s*16 min\s*16 minutes/);
-	await expect(summary).toHaveText(/Songs\s*6\s*5 artists · 4 albums/);
-	await expect(summary).toHaveText(/First listen\s*Sep 5, 2023/);
-	await expect(summary).toHaveText(/Latest listen\s*Jan 9, 2025\s*18 hours ago/);
+	await expect(summary).toHaveText(/Streams\s*7\s*Plays of 30 s or more, out of 9/);
+	await expect(summary).toHaveText(/Listening time\s*16 min\s*16 minutes/);
+	await expect(summary).toHaveText(/Different songs\s*6\s*5 artists · 4 albums/);
+	await expect(summary).toHaveText(/First listened\s*Sep 5, 2023/);
+	await expect(summary).toHaveText(/Last listened\s*Jan 9, 2025\s*18 hours ago/);
 
 	await page.getByRole("button", { name: /^Old, D:/ }).click();
 	const sheet = page.getByRole("dialog", { name: "Old" });
 	await expect(sheet.getByRole("region", { name: "All-time stats" })).toHaveText(
-		/Time listened\s*1 min\s*1 minute(?!s)/,
+		/Listening time\s*1 min\s*1 minute(?!s)/,
 	);
 	await sheet.getByRole("button", { name: "Close" }).click();
 
@@ -327,6 +327,7 @@ test("importing one play and one episode says one play and one show", async ({ p
 	await expect(page.getByText("Imported 1 play", { exact: true })).toBeVisible();
 	await expect(page.getByText("1 play in your history", { exact: true })).toBeVisible();
 	await expect(page.getByText("1 show or book.", { exact: true })).toBeVisible();
+	await expect(page.getByText("That includes 1 stream: plays of 30 seconds or more.")).toBeVisible();
 });
 
 test("Overview left open over midnight moves on to the new day", async ({ page }) => {
@@ -341,9 +342,12 @@ test("Overview left open over midnight moves on to the new day", async ({ page }
 });
 
 test.describe("the demo", () => {
-	test("Streams, All time and Insights count the same streams", async ({ page }) => {
+	test("Streams, All time and Insights count the same streams, under one name and icon", async ({ page }) => {
+		const icon = (region: string, figure: string) =>
+			page.getByRole("region", { name: region }).getByText(figure, { exact: true }).locator("..").locator("svg").last().innerHTML();
 		await enterDemo(page, "/streams?range=all");
 		await settled(page);
+		const [streamsIcon, timeIcon] = [await icon("Totals", "Streams"), await icon("Totals", "Listening time")];
 		const totals = await page.getByRole("region", { name: "Totals" }).innerText();
 		const streams = Number(/^Streams\s+([\d,]+)$/m.exec(totals)?.[1].replace(/,/g, ""));
 		expect(streams).toBeGreaterThan(1_000);
@@ -353,9 +357,16 @@ test.describe("the demo", () => {
 		await expect(page.getByRole("region", { name: "All-time summary" })).toHaveText(
 			new RegExp(`Streams\\s*${streams.toLocaleString("en-US")}`),
 		);
+		expect(await icon("All-time summary", "Streams")).toBe(streamsIcon);
+		expect(await icon("All-time summary", "Listening time")).toBe(timeIcon);
+		const [daysIcon, streakIcon] = [await icon("All-time summary", "Days listened"), await icon("All-time summary", "Longest streak")];
 
 		await openPage(page, "Insights");
 		await settled(page);
+		expect(await icon("Summary", "Streams")).toBe(streamsIcon);
+		expect(await icon("Summary", "Listening time")).toBe(timeIcon);
+		expect(await icon("Summary", "Days listened")).toBe(daysIcon);
+		expect(await icon("Summary", "Longest streak")).toBe(streakIcon);
 		const years = await table(page, "Listening per year");
 		const perYear = await years
 			.getByRole("row")
@@ -380,15 +391,15 @@ test.describe("the demo", () => {
 		await expect(page.getByText("Albums", { exact: true }).locator("..")).toHaveText(`Albums${count}`);
 	});
 
-	test("an artist's page ranks your most played by plays, and labels months with their year", async ({ page }) => {
+	test("an artist's page ranks your most played by streams, and labels months with their year", async ({ page }) => {
 		await enterDemo(page, "/top/artists");
 		await page.getByRole("main").getByRole("link", { name: "The Static Atlas" }).first().click();
 		const you = page.getByRole("region", { name: "You and The Static Atlas" });
 		const most = you.getByRole("list", { name: "Your most played songs" }).getByRole("listitem");
-		await expect(most.first()).toContainText(/\d plays?$/);
-		const plays = (await most.allInnerTexts()).map((t) => Number(/([\d,]+) plays?$/.exec(t)?.[1].replace(/,/g, "")));
-		expect(plays.length).toBeGreaterThan(1);
-		expect(plays).toEqual([...plays].sort((a, b) => b - a));
+		await expect(most.first()).toContainText(/\d streams?$/);
+		const streams = (await most.allInnerTexts()).map((t) => Number(/([\d,]+) streams?$/.exec(t)?.[1].replace(/,/g, "")));
+		expect(streams.length).toBeGreaterThan(1);
+		expect(streams).toEqual([...streams].sort((a, b) => b - a));
 		// "Nov 23" would read as a day.
 		const chart = you.getByRole("region", { name: "Listening over time" });
 		await expect(chart.getByText(/^[A-Z][a-z]{2} ’\d\d$/).first()).toBeVisible();
@@ -478,14 +489,14 @@ test("Recently played keeps Spotify's order and times, and says one play", async
 	await expect(page.getByRole("table", { name: "Recently played" }).getByRole("row").first()).toContainText("now");
 
 	await openPage(page, "Top charts");
-	await expect(page.getByText("1 track · 1 artist · 3:20 total")).toBeVisible();
+	await expect(page.getByText("1 song · 1 artist · 3:20 total")).toBeVisible();
 	await page.getByRole("link", { name: /Genres/ }).click();
 	await expect(
-		page.getByRole("img", { name: /^Top tracks by release decade\. Highest: 2000s with 1 track\./ }),
+		page.getByRole("img", { name: /^Top tracks by release decade\. Highest: 2000s with 1 song\./ }),
 	).toBeVisible();
 	await expect(page.getByRole("meter", { name: "Artist variety" })).toHaveAttribute(
 		"aria-valuetext",
-		"1 artist in 1 track",
+		"1 artist in 1 song",
 	);
 });
 

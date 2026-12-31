@@ -1,4 +1,4 @@
-import { Award, BookOpen, CalendarDays, Clock3, Disc3, Flame, Headphones, Mic2, Music2, Podcast, Repeat, SkipForward, Timer } from "lucide-react";
+import { Award, BookOpen, Headphones, Podcast, Repeat, Timer } from "lucide-react";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import type { ReactNode } from "react";
 import { findEntity, type EntityRef, type EntityRow } from "../../analytics/entities";
@@ -10,6 +10,7 @@ import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber
 import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
+import { FIGURE, streamsNote } from "../charts/figures";
 import { CalendarHeatmap, WeekHeatmap } from "../charts/Heatmaps";
 import { EntityArt } from "../history/EntityArt";
 import { dayLead, streakLead } from "../history/playsLink";
@@ -28,30 +29,26 @@ export function SummarySection({ s }: { s: H.Summary }) {
 			<section aria-label="Summary" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 				<StatTile
 					className="xs:col-span-2"
-					label="Total listening time"
-					icon={<Clock3 />}
+					{...FIGURE.time}
 					value={formatListening(s.totalMs)}
 					sub={`${formatMinutes(s.totalMs)} · ${pluralize(s.totalMs / 3_600_000, "hour")}`}
 				/>
-				<StatTile label="Plays" icon={<Music2 />} value={formatCompact(s.streams)} sub="Played for 30 s or more" />
+				<StatTile {...FIGURE.streams} value={formatCompact(s.streams)} sub={streamsNote(s.plays)} />
 				<StatTile
-					label="Active days"
-					icon={<CalendarDays />}
+					{...FIGURE.days}
 					value={formatNumber(s.activeDays)}
-					sub={`${formatListening(s.avgMsPerActiveDay)} per active day`}
+					sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`}
 				/>
-				<StatTile label="Different tracks" icon={<Disc3 />} value={formatCompact(s.uniqueTracks)} />
-				<StatTile label="Different artists" icon={<Mic2 />} value={formatCompact(s.uniqueArtists)} />
+				<StatTile {...FIGURE.songs} value={formatCompact(s.uniqueTracks)} />
+				<StatTile {...FIGURE.artists} value={formatCompact(s.uniqueArtists)} />
 				<StatTile
-					label="Longest streak"
-					icon={<Flame />}
+					{...FIGURE.longestStreak}
 					value={pluralize(s.longestStreak.days, "day")}
 					sub={s.longestStreak.start ? `From ${formatDate(s.longestStreak.start)}` : undefined}
 					lead={streakLead(s.longestStreak)}
 				/>
 				<StatTile
-					label="Skip rate"
-					icon={<SkipForward />}
+					{...FIGURE.skipRate}
 					value={s.skipRate != null ? formatPercent(s.skipRate) : "–"}
 					sub={s.skipRate != null ? "Of your extended history" : "Needs extended history"}
 				/>
@@ -59,7 +56,7 @@ export function SummarySection({ s }: { s: H.Summary }) {
 
 			{s.estimatedShare > 0.5 ? (
 				<Notice className="mt-4">
-					Most plays in this range were logged by the app from “recently played”, so listening time assumes each track
+					Most plays in this range were logged by the app from “recently played”, so listening time assumes each song
 					was played in full.
 				</Notice>
 			) : null}
@@ -82,7 +79,7 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 				title="Listening over time"
 				description={`Listening time per ${data.bucket}`}
 				table={{
-					columns: [data.bucket[0].toUpperCase() + data.bucket.slice(1), "Minutes", "Plays"],
+					columns: [data.bucket[0].toUpperCase() + data.bucket.slice(1), "Minutes", "Streams"],
 					rows: data.series.map((p) => [BUCKET_LABEL[data.bucket](p.t), Math.round(p.ms / 60000), p.plays]),
 				}}
 			>
@@ -112,7 +109,7 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 					title="Listening calendar"
 					description="Every day of the period, a column per week. A stronger colour means more listening; hollow squares are days without any. Select a day to see what you played."
 					table={{
-						columns: ["Date", "Minutes", "Plays"],
+						columns: ["Date", "Minutes", "Streams"],
 						rows: Array.from(calendar.ms, (ms, i) => ({ ms, i }))
 							.filter((d) => d.ms > 0)
 							.reverse()
@@ -153,7 +150,7 @@ export function TopListsSection({
 			label: r.name,
 			sublabel: sub(r),
 			value: shownBy === "ms" ? r.ms : r.streams,
-			display: shownBy === "ms" ? formatListening(r.ms) : pluralize(r.streams, "play"),
+			display: shownBy === "ms" ? formatListening(r.ms) : pluralize(r.streams, "stream"),
 			leading: <EntityArt row={r} />,
 			onSelect: () => open(r.ref),
 		}));
@@ -170,7 +167,7 @@ export function TopListsSection({
 					onChange={onRankBy}
 					options={[
 						{ value: "ms", label: "Time" },
-						{ value: "plays", label: "Plays" },
+						{ value: "plays", label: "Streams" },
 					]}
 				/>
 			}
@@ -179,16 +176,16 @@ export function TopListsSection({
 				<ChartFrame
 					title="Top artists"
 					table={{
-						columns: ["Artist", "Minutes", "Plays"],
+						columns: ["Artist", "Minutes", "Streams"],
 						rows: data.artists.map((a) => [a.name, Math.round(a.ms / 60000), a.streams]),
 					}}
 				>
-					<BarList label="Top artists" items={rankItems(data.artists, (a) => pluralize(a.songs, "track"))} />
+					<BarList label="Top artists" items={rankItems(data.artists, (a) => pluralize(a.songs, "song"))} />
 				</ChartFrame>
 				<ChartFrame
 					title="Top tracks"
 					table={{
-						columns: ["Track", "Artist", "Minutes", "Plays"],
+						columns: ["Song", "Artist", "Minutes", "Streams"],
 						rows: data.tracks.map((t) => [t.name, t.artist, Math.round(t.ms / 60000), t.streams]),
 					}}
 				>
@@ -202,12 +199,12 @@ export function TopListsSection({
 					// Alone on its row where there are two columns.
 					className="@2xl:col-span-2 @6xl:col-span-1"
 					table={{
-						columns: ["Album", "Minutes", "Plays"],
+						columns: ["Album", "Minutes", "Streams"],
 						rows: data.albums.map((a) => [`${a.name} (${a.artist})`, Math.round(a.ms / 60000), a.streams]),
 					}}
 				>
 					{data.albums.length ? (
-						<BarList label="Top albums" items={rankItems(data.albums, (a) => `${a.artist} · ${pluralize(a.songs, "track")}`)} />
+						<BarList label="Top albums" items={rankItems(data.albums, (a) => `${a.artist} · ${pluralize(a.songs, "song")}`)} />
 					) : (
 						<p className="text-sm text-muted">Album names come with the extended streaming history.</p>
 					)}
@@ -264,7 +261,7 @@ export function RecordsSection({ data, ds, open }: { data: Pick<HistoryInsightsD
 					icon={<Timer />}
 					label="Longest session"
 					value={r.longestSession ? formatListening(r.longestSession.ms) : "–"}
-					sub={r.longestSession ? `${pluralize(r.longestSession.plays, "play")} on ${formatDate(r.longestSession.start)}` : ""}
+					sub={r.longestSession ? `${pluralize(r.longestSession.plays, "stream")} on ${formatDate(r.longestSession.start)}` : ""}
 					lead={r.longestSession && dayLead(r.longestSession.start, r.longestSession.end)}
 				/>
 				<RecordCard
@@ -356,7 +353,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 					<ChartFrame
 						title="Devices"
 						table={{
-							columns: ["Device", "Minutes", "Plays"],
+							columns: ["Device", "Minutes", "Streams"],
 							rows: data.platforms.map((p) => [p.name, Math.round(p.ms / 60000), p.plays]),
 						}}
 					>
@@ -375,7 +372,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 					<ChartFrame
 						title="Countries"
 						table={{
-							columns: ["Country", "Minutes", "Plays"],
+							columns: ["Country", "Minutes", "Streams"],
 							rows: data.countries.map((c) => [countryName(c.name), Math.round(c.ms / 60000), c.plays]),
 						}}
 					>
@@ -409,7 +406,7 @@ export function DiscoverySection({ data }: { data: Pick<HistoryInsightsData, "di
 				title="New artists per month"
 				description={all.length > points.length ? `The last ${DISCOVERY_MONTHS} months of the period` : undefined}
 				table={{
-					columns: ["Month", "New artists", "New tracks"],
+					columns: ["Month", "New artists", "New songs"],
 					rows: points.map((d) => [
 						formatDate(d.t, { month: "short", year: "numeric" }),
 						d.newArtists,
@@ -489,7 +486,7 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 							art: trackArt(ds, t),
 							onSelect: () => open({ kind: "track", track: t.index }),
 						}))}
-						empty="Everything here got more than one play."
+						empty="Everything here has more than one stream."
 					/>
 				</ChartFrame>
 				<ChartFrame title="Forgotten favourites" description="Played a lot, but not in the last 4 months">
@@ -501,7 +498,7 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 							// On two lines, so a phone keeps room for the song's name.
 							meta: (
 								<>
-									<span className="block">{pluralize(t.plays, "play")}</span>
+									<span className="block">{pluralize(t.plays, "stream")}</span>
 									<span className="block">last {formatDate(t.lastTs)}</span>
 								</>
 							),
@@ -520,11 +517,11 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 				{data.skips.length ? (
 					<ChartFrame
 						title="Most skipped"
-						description="Tracks you skip most often (4+ plays)"
+						description="Songs you skip most often, of those played at least 4 times"
 						className="@2xl:col-span-2"
 					>
 						<BarList
-							label="Most skipped tracks"
+							label="Most skipped songs"
 							items={data.skips
 								.slice(0, 8)
 								.map((t) => {
@@ -558,7 +555,7 @@ export function YearsSection({ data, podcastMs }: { data: Pick<HistoryInsightsDa
 			<ChartFrame
 				title="Listening per year"
 				table={{
-					columns: ["Year", "Hours", "Plays"],
+					columns: ["Year", "Hours", "Streams"],
 					rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]),
 				}}
 			>
@@ -570,7 +567,7 @@ export function YearsSection({ data, podcastMs }: { data: Pick<HistoryInsightsDa
 						.map((y) => ({
 							key: String(y.year),
 							label: String(y.year),
-							sublabel: pluralize(y.plays, "play", formatCompact),
+							sublabel: pluralize(y.plays, "stream", formatCompact),
 							value: y.ms,
 							display: formatListening(y.ms),
 							href: `/insights?period=y${y.year}`,
@@ -590,7 +587,7 @@ export function PodcastsSection({ podcasts, periodLabel }: { podcasts: H.Podcast
 	return (
 		<Section id="podcasts" title="Podcasts & audiobooks" description={`${periodLabel}. Kept apart from your music stats.`}>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-3">
-				<StatTile label="Time listened" icon={<Podcast />} value={formatListening(podcasts.ms)} sub={formatMinutes(podcasts.ms)} />
+				<StatTile {...FIGURE.time} value={formatListening(podcasts.ms)} sub={formatMinutes(podcasts.ms)} />
 				<StatTile label="Episodes and chapters" icon={<Headphones />} value={formatCompact(podcasts.plays)} />
 				<StatTile
 					label="Shows and books"

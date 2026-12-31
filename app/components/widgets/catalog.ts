@@ -45,7 +45,7 @@ export const CATALOG: Record<WidgetType, CatalogEntry> = {
 		widths: ANY,
 	},
 	"key-stats": {
-		description: "Listening time, plays, top artist and streak over the last 30 days.",
+		description: "Your listening time, streams and top artist of the last 30 days, and your streak.",
 		source: "Your listening history, or Spotify without one",
 		icon: Activity,
 		// Four tiles need the whole width.

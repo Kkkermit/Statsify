@@ -52,7 +52,7 @@ test.describe("kept playlists", () => {
 		const release = await holdAnswers(page, apiPath("/playlists/playlist1"));
 		await page.reload();
 		await expect(page.getByRole("heading", { level: 1, name: "Playlist 2" })).toBeVisible();
-		await expect(page.getByRole("status").filter({ hasText: /^60 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^60 songs$/ })).toBeVisible();
 		await expect(page.getByRole("row").first()).toContainText("Track");
 		release();
 		await expect.poll(() => log.requests.slice(from).some((r) => r.path === "/playlists/playlist1")).toBe(true);
@@ -103,9 +103,9 @@ test.describe("kept playlists", () => {
 		const table = page.getByRole("table", { name: "Tracks in Playlist 2" });
 		const firstBefore = (await table.getByRole("row").first().textContent()) ?? "";
 		// 60 items, 6 of them unavailable. Local files are listed but can't play.
-		await expect(page.getByRole("status").filter({ hasText: /^54 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^54 songs$/ })).toBeVisible();
 		await expect(table.getByRole("button", { name: "Play Local song 9" })).toBeDisabled();
-		await expect(page.getByRole("main").getByText(/60 tracks·6 unavailable·/)).toBeVisible();
+		await expect(page.getByRole("main").getByText(/60 songs·6 unavailable·/)).toBeVisible();
 
 		log.editPlaylist("playlist1", (ids) => {
 			ids.splice(0, 10);
@@ -114,9 +114,9 @@ test.describe("kept playlists", () => {
 		const release = await holdAnswers(page, apiPath("/playlists/playlist1/items"));
 		await page.reload();
 		await expect(table.getByRole("row").first()).toHaveText(firstBefore);
-		await expect(page.getByRole("status").filter({ hasText: /^54 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^54 songs$/ })).toBeVisible();
 		release();
-		await expect(page.getByRole("status").filter({ hasText: /^45 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^45 songs$/ })).toBeVisible();
 		await expect(table.getByRole("row").first()).not.toHaveText(firstBefore);
 		const firstAfter = (await table.getByRole("row").first().textContent()) ?? "";
 		// Spotify's count, which includes the items that aren't songs.
@@ -135,7 +135,7 @@ test.describe("kept playlists", () => {
 		log.editPlaylist("playlist1", (ids) => ids.push(1, 2, 3));
 		await page.route(apiPath("/playlists/playlist1/items"), (route) => webApiError(route, 500, "Server error"));
 		await page.reload();
-		await expect(page.getByRole("main").getByText("63 tracks", { exact: true })).toBeVisible();
+		await expect(page.getByRole("main").getByText("63 songs", { exact: true })).toBeVisible();
 		await expect(page.getByRole("main").getByText(/may be out of date/)).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByRole("main").getByText(/unavailable/)).toHaveCount(0);
 	});
@@ -222,7 +222,7 @@ test.describe("kept playlists", () => {
 		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
 		await expect(main.getByRole("button", { name: "Shuffle", exact: true })).toBeEnabled();
 		release();
-		await expect(page.getByRole("status").filter({ hasText: /^300 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^300 songs$/ })).toBeVisible();
 		await main.getByRole("button", { name: "Play", exact: true }).click();
 		await expect.poll(() => log.playBodies.at(-1)?.uris?.length).toBe(100);
 
@@ -252,8 +252,8 @@ test.describe("kept playlists", () => {
 		await page.goto("/playlist/playlist0");
 		const table = page.getByRole("table", { name: "Tracks in Playlist 1" });
 		await expect(table.getByRole("row").first()).toContainText("Track 1");
-		await expect(page.getByRole("status").filter({ hasText: /^Loading tracks · [\d,]+ of 2,000$/ })).toBeVisible();
-		await expect(page.getByRole("status").filter({ hasText: /^2,000 tracks$/ })).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByRole("status").filter({ hasText: /^Loading songs · [\d,]+ of 2,000$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^2,000 songs$/ })).toBeVisible({ timeout: 30_000 });
 		// 40 pages, and the two Spotify refused.
 		expect(songRequests(log, "playlist0", 0)).toBe(42);
 		await page.locator("#main").evaluate((el) => el.scrollTo(0, el.scrollHeight));
@@ -267,7 +267,7 @@ test.describe("kept playlists", () => {
 		await mockSpotify(page, { playlistSizes: [2_000, 140] });
 		// Loads the code of long lists.
 		await page.goto("/playlist/playlist1");
-		await expect(page.getByRole("status").filter({ hasText: /^140 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^140 songs$/ })).toBeVisible();
 		const release = await holdAnswers(page, laterPages("/playlists/playlist0/items"));
 		await openPage(page, "Library");
 		await page.getByRole("link", { name: "Playlist 1", exact: true }).click();
@@ -278,7 +278,7 @@ test.describe("kept playlists", () => {
 		await expect(page.getByRole("heading", { level: 1, name: "Playlist 1" })).toBeFocused();
 		await play.focus();
 		release();
-		await expect(page.getByRole("status").filter({ hasText: /^2,000 tracks$/ })).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByRole("status").filter({ hasText: /^2,000 songs$/ })).toBeVisible({ timeout: 30_000 });
 		await expect(play).toBeFocused();
 		expect(errors).toEqual([]);
 	});
@@ -298,7 +298,7 @@ test.describe("kept playlists", () => {
 		const releaseMe = await holdAnswers(page, apiPath("/me"));
 		const releaseDetails = await holdAnswers(page, apiPath("/playlists/playlist1"));
 		await page.goto("/playlist/playlist1");
-		await expect(page.getByRole("status").filter({ hasText: "Loading tracks" })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: "Loading songs" })).toBeVisible();
 		await page.waitForTimeout(500);
 		await expect(page.getByRole("row")).toHaveCount(0);
 		releaseMe();
@@ -318,7 +318,7 @@ test.describe("kept playlists", () => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { playlistSizes: [2_000], latency: [150, 400] });
 		await page.goto("/playlist/playlist0");
-		await expect(page.getByRole("status").filter({ hasText: /^Loading tracks · / })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^Loading songs · / })).toBeVisible();
 		const other = await context.newPage();
 		await other.addInitScript(() => sessionStorage.setItem("mock-seeded", "1"));
 		await mockSpotify(other);
@@ -350,7 +350,7 @@ test.describe("kept playlists", () => {
 		await second.addInitScript(() => sessionStorage.setItem("mock-seeded", "1"));
 		const secondLog = await mockSpotify(second);
 		await second.goto("/playlist/playlist2");
-		await expect(second.getByRole("status").filter({ hasText: /^140 tracks$/ })).toBeVisible();
+		await expect(second.getByRole("status").filter({ hasText: /^140 songs$/ })).toBeVisible();
 		await expect.poll(() => secondLog.requests.some((r) => r.path === "/playlists/playlist2")).toBe(true);
 		expect(songRequests(secondLog, "playlist2", 0)).toBe(0);
 		expect(songRequests(log, "playlist2", 0)).toBe(3);
@@ -381,7 +381,7 @@ test.describe("kept playlists", () => {
 				}),
 		);
 		await page.reload();
-		await expect(page.getByRole("status").filter({ hasText: /^60 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^60 songs$/ })).toBeVisible();
 		await expect.poll(() => keptLists(page)).toContain("me:playlist:playlist1");
 
 		await page.addInitScript(() => {
@@ -390,7 +390,7 @@ test.describe("kept playlists", () => {
 			};
 		});
 		await page.goto("/playlist/playlist2");
-		await expect(page.getByRole("status").filter({ hasText: /^140 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^140 songs$/ })).toBeVisible();
 		await page.goto("/library?tab=liked");
 		await expect(page.getByRole("status").filter({ hasText: /^120 songs$/ })).toBeVisible();
 		expect(errors).toEqual([]);
@@ -432,7 +432,7 @@ test.describe("kept playlists", () => {
 		const from = log.requests.length;
 		const releaseSongs = await holdAnswers(page, apiPath("/playlists/playlist3/items"));
 		await page.goto("/playlist/playlist3");
-		await expect(page.getByRole("status").filter({ hasText: /^9 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^9 songs$/ })).toBeVisible();
 		await expect(page.getByRole("table").getByRole("row").last()).toContainText(title);
 		releaseSongs();
 

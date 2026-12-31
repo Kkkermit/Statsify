@@ -126,7 +126,7 @@ describe("your most played albums by an artist", () => {
 		const user = userEvent.setup();
 		renderWithProviders(<MostPlayedAlbums albums={albums} releases={[release("Tides"), release("Old Flames")]} />);
 		const [tides, flames] = rowsOf("Most played albums");
-		expect(tides).toHaveTextContent("Tides8 plays2 songs");
+		expect(tides).toHaveTextContent("Tides8 streams2 songs");
 		expect(coverOf(tides)).toBe(COVER + id("Tides"));
 		expect(coverOf(flames)).toBe(COVER + id("Old Flames"));
 		await user.click(within(flames).getByRole("button", { name: "Play Old Flames" }));

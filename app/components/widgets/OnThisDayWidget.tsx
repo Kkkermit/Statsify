@@ -53,7 +53,7 @@ function Years({ day }: { day: number }) {
 						<span className="flex flex-col text-muted @sm:block">
 							<span>{formatListening(y.ms)}</span>
 							<span className="@max-sm:hidden"> · </span>
-							<span>{pluralize(y.streams, "play")}</span>
+							<span>{pluralize(y.streams, "stream")}</span>
 						</span>
 					</Link>
 				</li>

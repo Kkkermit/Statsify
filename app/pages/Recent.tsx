@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { recentSummary } from "../analytics/topLists";
 import { StatTile, StatTileSkeleton } from "../components/charts/Charts";
+import { FIGURE } from "../components/charts/figures";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { ButtonLink } from "../components/ui/Button";
 import { Segmented } from "../components/ui/Controls";
@@ -112,8 +113,8 @@ export default function Recent() {
 					<>
 						{stats ? (
 							<div className="mb-8 grid grid-cols-1 gap-4 xs:grid-cols-3">
-								<StatTile label="Listening time" value={formatListening(stats.totalMs)} sub={pluralize(stats.plays, "play")} />
-								<StatTile label="Artists" value={stats.uniqueArtists} sub="Different artists" />
+								<StatTile {...FIGURE.time} value={formatListening(stats.totalMs)} sub={pluralize(stats.plays, "play")} />
+								<StatTile {...FIGURE.artists} value={stats.uniqueArtists} />
 								<StatTile label="Covers" value={formatListening(stats.spanMs)} sub="From first to last play" />
 							</div>
 						) : null}
@@ -169,7 +170,7 @@ export default function Recent() {
 								<tr>
 									{/* The song takes the width the figures don't need: left to the table, a phone gives it 75 px. */}
 									<th scope="col" className="w-full px-4 py-3 font-semibold">
-										Track
+										Song
 									</th>
 									<th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">
 										When

@@ -46,7 +46,7 @@ export function StatTile({
 				<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{value}</p>
 			)}
 			{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
-				<p className="truncate text-sm text-muted">{sub}</p>
+				<p className="line-clamp-2 text-sm break-words text-muted">{sub}</p>
 			) : null}
 		</div>
 	);

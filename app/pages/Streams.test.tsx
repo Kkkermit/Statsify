@@ -69,8 +69,8 @@ describe("Streams", () => {
 		more.add({ ...play, ts: Date.now() - 3_600_000 });
 		drawAtOnce(() => useHistory.setState({ dataset: more.finish() }));
 		expect(container.querySelector("[aria-busy=true]")).not.toBeNull();
-		expect(screen.getByText("1 play, newest first")).toBeVisible();
-		expect(await screen.findByText("2 plays, newest first")).toBeVisible();
+		expect(screen.getByText("1 play, short ones included, newest first")).toBeVisible();
+		expect(await screen.findByText("2 plays, short ones included, newest first")).toBeVisible();
 		expect(container.querySelector("[aria-busy=true]")).toBeNull();
 	});
 

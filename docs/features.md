@@ -3,7 +3,7 @@
 Statsify shows your Spotify stats, browses your library and controls your music. It runs on Windows,
 macOS and Linux, and in a browser. [Install Statsify](install.md) says what each part needs.
 
-![Statsify's Overview: the song that's playing, listening time, plays, top artist and streak for the last 30 days, with the queue beside the page](screenshots/overview.webp)
+![Statsify's Overview: the song that's playing, listening time, streams and top artist for the last 30 days, and your streak, with the queue beside the page](screenshots/overview.webp)
 
 ## Your stats
 
@@ -21,7 +21,7 @@ macOS and Linux, and in a browser. [Install Statsify](install.md) says what each
 [Your stats](stats.md) explains each page and what counts as a stream.
 [Import your history](importing.md) says how to get your export.
 
-![Insights: lifetime listening time, plays, streaks, skip rate and a chart of listening over time](screenshots/insights.webp)
+![Insights: lifetime listening time, streams, streaks, skip rate and a chart of listening over time](screenshots/insights.webp)
 
 ## Your music
 
