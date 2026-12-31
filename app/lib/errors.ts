@@ -40,7 +40,7 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 					detail:
 						error.retryAfter !== null && error.retryAfter >= 60
 							? `Too many requests in a short time. Spotify asked to wait ${aboutHowLong(error.retryAfter)} before trying again.`
-							: "Too many requests in a short time. Wait a moment, then retry.",
+							: "Too many requests in a short time. It can take a few minutes before Spotify accepts more.",
 				};
 			case "forbidden":
 				// Development Mode refuses an account the app's owner hasn't added.
