@@ -13,7 +13,7 @@ import {
 	trackErrors,
 } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
-import { json, webApiError } from "./respond";
+import { apiPath, json, webApiError } from "./respond";
 
 /** Playlists made from your stats, the order a playlist is shown in, folders and pins. */
 
@@ -256,6 +256,20 @@ test.describe("folders and pins", () => {
 		await expect(playlistCard(page, "Playlist 2")).toContainText("Not in your library");
 		await fromCardMenu(page, "Playlist 2", "Remove from Road trips");
 		await expect(page.getByRole("heading", { name: "This folder is empty" })).toBeVisible();
+	});
+
+	test("a pinned playlist renamed in Spotify has its new name in the sidebar once opened", async ({ page }) => {
+		await mockSpotify(page);
+		await page.goto("/playlist/playlist1");
+		await page.getByRole("button", { name: "Pin", exact: true }).click();
+		const pins = page.getByRole("list", { name: "Pinned" });
+		await expect(pins.getByRole("link", { name: "Playlist 2" })).toBeVisible();
+		await page.route(apiPath("/playlists/playlist1"), (route) =>
+			json(route, { id: "playlist1", name: "Road trip 2", uri: "spotify:playlist:playlist1", owner: { id: "me" } }),
+		);
+		await page.reload();
+		await expect(page.getByRole("heading", { level: 1, name: "Road trip 2" })).toBeVisible();
+		await expect(pins.getByRole("link", { name: "Road trip 2" })).toBeVisible();
 	});
 
 	test("pinning a playlist on a laptop-height window brings the pin into view", async ({ page }) => {
