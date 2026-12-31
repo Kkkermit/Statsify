@@ -115,11 +115,14 @@ function ClientIdForm() {
 function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
 	const [erasing, setErasing] = useState(false);
 	const [failed, setFailed] = useState<string | null>(null);
+	const closed = useRef(false);
 	const close = () => {
+		closed.current = true;
 		setFailed(null);
 		onClose();
 	};
 	const eraseAndSignOut = async () => {
+		closed.current = false;
 		setErasing(true);
 		setFailed(null);
 		try {
@@ -132,7 +135,9 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			clearArtCache();
 		} catch (err) {
 			// Still signed in: the data was to go first.
-			setFailed(err instanceof Error ? err.message : String(err));
+			const why = err instanceof Error ? err.message : String(err);
+			if (closed.current) toast("Couldn't erase your data", { tone: "error", description: why });
+			else setFailed(why);
 			return;
 		} finally {
 			setErasing(false);
@@ -154,7 +159,7 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			) : null}
 			<DialogActions>
 				<Button variant="ghost" onClick={close}>
-					Cancel
+					{erasing ? "Close" : "Cancel"}
 				</Button>
 				<Button variant="danger" icon={<Trash2 aria-hidden className="size-4" />} disabled={erasing} onClick={() => void eraseAndSignOut()}>
 					{erasing ? "Erasing…" : "Erase and sign out"}
