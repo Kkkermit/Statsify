@@ -84,7 +84,6 @@ function forgetFailures() {
 	failed.clear();
 	notify();
 }
-if (typeof window !== "undefined") window.addEventListener("online", forgetFailures);
 onAnsweredAgain(forgetFailures);
 // Plays imported without links have no other way to a photo.
 onArtists(() => {
