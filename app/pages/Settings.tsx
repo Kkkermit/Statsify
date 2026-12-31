@@ -26,7 +26,7 @@ export default function Settings() {
 
 	return (
 		<Page title="Settings">
-			<PageHeader eyebrow="Preferences" title="Settings" description="Changes apply instantly and are saved on this device." />
+			<PageHeader title="Settings" description="Changes apply instantly and are saved on this device." />
 			<div className="grid grid-cols-1 gap-6 @5xl:grid-cols-2">
 				<SettingsGroup title="Appearance" description="Themes, colours and transparency, your way.">
 					<ThemePicker />

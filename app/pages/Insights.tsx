@@ -51,7 +51,6 @@ export default function Insights() {
 	return (
 		<Page title="Insights">
 			<PageHeader
-				eyebrow="Analytics"
 				title="Insights"
 				description={
 					missing
