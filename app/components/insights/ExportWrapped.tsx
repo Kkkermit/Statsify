@@ -83,7 +83,7 @@ function Tiles({ recap, data }: { recap: Wrapped; data: ExportInsightsData }) {
 			label: "Days with music",
 			icon: <CalendarDays />,
 			value: formatNumber(more.daysListened),
-			sub: more.streak ? `Longest run: ${formatNumber(more.streak)}` : undefined,
+			sub: more.streak ? `Longest run: ${pluralize(more.streak, "day")}` : undefined,
 		},
 		more?.artistsDiscovered != null && {
 			label: "New artists",
