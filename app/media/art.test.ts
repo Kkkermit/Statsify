@@ -370,6 +370,15 @@ describe("what Spotify's answers already here hold", () => {
 		expect(asked()).toBe(0);
 	});
 
+	it("gives the photo of an artist known only by name, also when it arrives later", async () => {
+		const { result } = renderHook(() => useArt({ kind: "artist", name: "Mara Vale", uri: null }));
+		await new Promise((r) => setTimeout(r, 10));
+		expect(result.current).toBeUndefined();
+		act(() => void queryClient.setQueryData(["user", "top-artists", "long_term"], [artistOf("Mara Vale")]));
+		await waitFor(() => expect(result.current?.[0].url).toBe(cover("Mara Vale")[0].url));
+		expect(asked()).toBe(0);
+	});
+
 	it("belongs to its session: the demo's answers say nothing about an account's", async () => {
 		queryClient.setQueryData(["demo", "top-artists", "long_term"], [artistOf("Mara Vale")]);
 		renderHook(() => useArt({ kind: "artist", name: "Mara Vale", uri: `spotify:artist:${id("Mara Vale")}` }));
