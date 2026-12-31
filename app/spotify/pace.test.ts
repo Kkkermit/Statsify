@@ -97,7 +97,8 @@ describe("requests taking turns", () => {
 		expect(names()).toContain("album");
 		await answering(80_000);
 		const times = gone.map((g) => g.at);
-		for (const from of times) expect(times.filter((at) => at >= from && at < from + 30_000).length).toBeLessThanOrEqual(81);
+		for (const from of times)
+			expect(times.filter((at) => at >= from && at < from + 30_000).length).toBeLessThanOrEqual(81);
 		expect(gone).toHaveLength(201);
 	});
 
@@ -168,7 +169,7 @@ describe("Spotify refusing requests (429)", () => {
 
 	it("doesn't take a wait of 0 at its word for ever", async () => {
 		let sent = 0;
-		for (const end = performance.now() + 60_000; performance.now() < end; ) {
+		for (const end = performance.now() + 60_000; performance.now() < end;) {
 			ask("again", "page");
 			while (!gone.length) await pass(50);
 			sent++;
@@ -262,7 +263,12 @@ describe("a long wait, or a used-up quota", () => {
 	it("is heard by another tab, whose waiting requests fail with it", async () => {
 		askMany(5, "background");
 		await pass(0);
-		const value = JSON.stringify({ login: `login${test}`, until: Date.now() + 200_000, retryAfter: null, reason: "QUOTA_EXCEEDED" });
+		const value = JSON.stringify({
+			login: `login${test}`,
+			until: Date.now() + 200_000,
+			retryAfter: null,
+			reason: "QUOTA_EXCEEDED",
+		});
 		localStorage.setItem(KEY, value);
 		window.dispatchEvent(new StorageEvent("storage", { key: KEY, newValue: value }));
 		await pass(0);
