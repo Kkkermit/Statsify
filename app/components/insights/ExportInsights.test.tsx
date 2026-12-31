@@ -5,7 +5,7 @@ import { accountDataFiles, newerAccountDataFiles } from "../../../e2e/fake-expor
 import { partFile } from "../../accountData/files";
 import { PartsReader } from "../../accountData/reader";
 import type { AccountData, Parts, SavedSong } from "../../accountData/types";
-import { emptyDataset, type Dataset, type SourceKind } from "../../history/dataset";
+import { emptyDataset, FLAG, type Dataset, type SourceKind } from "../../history/dataset";
 import { DatasetBuilder } from "../../history/datasetBuilder";
 import { clearLibraryCache } from "../../library/cache";
 import { useAuth } from "../../spotify/auth";
@@ -360,6 +360,18 @@ describe("the Spotify data tab", () => {
 		show(recap("08"), ds);
 		expect(await screen.findByText("Aug 2")).toBeInTheDocument();
 		expect(screen.queryByRole("link", { name: /Aug 2/ })).toBeNull();
+	});
+
+	it("says so too when the import ended before the year, whose plays are only those Statsify saved", async () => {
+		const ds = history("extended", [
+			[1, new Date(2024, 5, 10).getTime()],
+			[1, new Date(2025, 5, 10).getTime()],
+		]);
+		ds.flags[1] = FLAG.estimated;
+		show({ recaps: recaps({ wrapped: [wrapped(2025, 180_000)] }) }, ds);
+		expect(
+			await screen.findByText("Your listening history has 3 minutes for 2025: it was imported up to June 2024."),
+		).toBeInTheDocument();
 	});
 
 	it("names a top song that came as a link alone: from the history, or by asking Spotify", async () => {
