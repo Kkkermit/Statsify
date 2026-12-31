@@ -23,7 +23,9 @@ type UsableDevice = Device & { id: string };
 export type AutostartOutcome = { device: UsableDevice } | { error: "not_installed" | "failed" | "timeout" | "cancelled"; message?: string };
 
 let inFlight: { promise: Promise<AutostartOutcome>; isCancelled: () => boolean } | null = null;
-let lastLaunchAt = 0;
+/** Only moves forward: the wall clock can be set back. */
+const clock = () => performance.now();
+let lastLaunchAt = Number.NEGATIVE_INFINITY;
 
 export function canAutostart(): boolean {
 	return IS_DESKTOP && useAuth.getState().status === "signed-in" && useSettings.getState().startSpotifyHidden;
@@ -43,20 +45,20 @@ function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
 }
 
 async function attempt(isCancelled: () => boolean): Promise<AutostartOutcome> {
-	if (Date.now() - lastLaunchAt >= AUTOSTART.cooldownMs) {
+	if (clock() - lastLaunchAt >= AUTOSTART.cooldownMs) {
 		const launched = await launchSpotifyHidden();
 		devlog.info("autostart", launched.ok ? `Spotify start requested (${launched.via})` : `Couldn't start Spotify: ${launched.reason}`, launched);
 		if (!launched.ok) return launched.reason === "not_installed" ? { error: "not_installed" } : { error: "failed", message: launched.message };
-		lastLaunchAt = Date.now();
+		lastLaunchAt = clock();
 	}
-	const deadline = Date.now() + AUTOSTART.timeoutMs;
-	while (Date.now() < deadline) {
+	const deadline = clock() + AUTOSTART.timeoutMs;
+	while (clock() < deadline) {
 		await sleep(AUTOSTART.pollMs);
 		if (isCancelled()) return { error: "cancelled" };
 		// A request that hangs, or sits out a rate limit, mustn't hold the wait past its deadline.
 		const devices = await within(
 			api.getDevices().catch((): Device[] => []),
-			Math.max(AUTOSTART.pollMs, deadline - Date.now()),
+			Math.max(AUTOSTART.pollMs, deadline - clock()),
 			[],
 		);
 		if (isCancelled()) return { error: "cancelled" };
@@ -64,7 +66,7 @@ async function attempt(isCancelled: () => boolean): Promise<AutostartOutcome> {
 		if (device) {
 			devlog.info("autostart", `Spotify is online (${device.type})`);
 			// If it goes away later, the next Play may start it again at once.
-			lastLaunchAt = 0;
+			lastLaunchAt = Number.NEGATIVE_INFINITY;
 			return { device };
 		}
 	}
@@ -89,5 +91,5 @@ export function startSpotifyHidden(isCancelled: () => boolean = () => false): Pr
 
 export function resetAutostartForTests(): void {
 	inFlight = null;
-	lastLaunchAt = 0;
+	lastLaunchAt = Number.NEGATIVE_INFINITY;
 }
