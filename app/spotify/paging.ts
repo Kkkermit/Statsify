@@ -32,6 +32,7 @@ export async function collectPages<T>(firstPath: string, options: CollectOptions
 	while (next && items.length < max) {
 		const urgency = items.length ? "bulk" : "page";
 		const page: RawPage<T> | undefined = await spotify<RawPage<T>>(next, { signal: options.signal, session, urgency });
+		assertSession(session);
 		if (!page || !Array.isArray(page.items)) break;
 		const first = items.length === 0;
 		items.push(...page.items);

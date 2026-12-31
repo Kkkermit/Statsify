@@ -1,4 +1,5 @@
 import { Maximize2, MicVocal, Play } from "lucide-react";
+import { useLayoutEffect } from "react";
 import { LyricsBadge, LyricsPanel, LyricsTiming } from "../components/lyrics/LyricsPanel";
 import { LyricsSkeleton } from "../components/lyrics/LyricsSkeleton";
 import { Artwork } from "../components/media/Artwork";
@@ -54,12 +55,18 @@ export default function Lyrics() {
 	useDocumentTitle(track ? `Lyrics · ${track.name}` : "Lyrics");
 	const art = pickImage(track?.album.images, 300);
 	const synced = lyrics.status === "ready" && lyrics.lyrics?.kind === "synced";
+	// The page scrolls inside itself, so <main> needn't keep a scrollbar's room beside its background (AppShell).
+	useLayoutEffect(() => {
+		const { dataset } = document.documentElement;
+		dataset.fillsMain = "true";
+		return () => void delete dataset.fillsMain;
+	}, []);
 
 	return (
 		// Fills the scrolling area, so that the artwork reaches the player, and the lyrics scroll inside it. In a short
 		// window it takes the space it's given, or <main> would scroll too: at 400 % zoom it has to, as the header
 		// alone nearly fills it.
-		<div data-fills-main className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0 [@media(max-height:20rem)]:!min-h-[24rem]">
+		<div className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0 [@media(max-height:20rem)]:!min-h-[24rem]">
 			{art && !perf && !seeThrough ? (
 				<img src={art} alt="" aria-hidden data-testid="lyrics-backdrop" className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 forced-colors:hidden object-cover opacity-45 blur-[90px] saturate-150" />
 			) : null}

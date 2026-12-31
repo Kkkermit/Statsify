@@ -210,14 +210,14 @@ error boundary. `App.tsx` sets up TanStack Query, the router (`BrowserRouter`: n
 Router's data router, which would add 18 KB to start-up), the tooltip layer, the right-click menu
 and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
-page). A **session boundary** clears the query cache (what is still on screen, after a sign-in as someone else
-in another tab, is asked for again: `forgetAnswers`), history, sync status and player, and closes the details
-sheet, a 30-second preview, the full-screen player and any toasts, whenever the session changes
-(status, or `session` in the auth store), and clears the playlists kept on this device when a
-sign-in ends, so one account's data never leaks into another's (or into the demo).
-Modules that start-up doesn't load follow the auth store themselves instead (the history pictures
-in `media/art.ts`, the web player, the "sign in again" prompt), so the boundary doesn't bring them
-in.
+page). A **session boundary** clears the query cache (what is still on screen, after a sign-in as
+someone else in another tab, is asked for again: `forgetAnswers`), history, sync status and player,
+and closes the details sheet, a 30-second preview, the full-screen player and any toasts (but
+`ofApp`, news of Statsify's own), whenever the session changes (status, or `session` in the auth
+store), and clears the playlists kept on this device when a sign-in ends, so one account's data
+never leaks into another's (or into the demo). Modules that start-up doesn't load follow the auth
+store themselves instead (the history pictures in `media/art.ts`, the web player, the "sign in
+again" prompt), so the boundary doesn't bring them in.
 
 `AppShell` (in `components/layout/`) wires the long-running behaviour: playback polling, history
 loading and syncing, the tray and tooltip (desktop), keyboard shortcuts, the detail sheet, the "Add
@@ -461,10 +461,11 @@ at start-up.
   extended history can say "never played": Account data covers a year, so there the page says since
   when; `gap` says that months are missing between an extended history and later Account data. The time
   runs from the first imported play to the last, since the plays Statsify saves itself miss most of
-  what happens on other devices: with an import over a month old, "the past year" is the year to its end. A saved song is matched by link, then by name whatever the release
-  adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by the
-  history, else by `useLinkNames` (`media/art.ts`), which names songs, artists and albums. Copy says what a thing
-  is, not what Spotify calls its file ("Marquee", "inferences").
+  what happens on other devices: with an import over a month old, "the past year" is the year to its
+  end. A saved song is matched by link, then by name whatever the release adds to it ("feat.",
+  "Remastered"). A top song or artist that came as a link alone is named by the history, else by
+  `useLinkNames` (`media/art.ts`), which names songs, artists and albums. Copy says what a thing is,
+  not what Spotify calls its file ("Marquee", "inferences").
 - **Codes never show.** Recent Wrapped files give genres as `spotify:concept:` codes that nothing
   public can name: `label` in `parts.ts` drops them, and the tab shows the genres of that year's top 20
   artists, saying so (`useArtistGenres`). `adInterests.ts` puts Spotify's advertising names
@@ -551,14 +552,16 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   1.5 s; presses made meanwhile wait for that look too and follow in order (`ready`). Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
   first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
   goes back a song (the position on show is the old song's). Commands go out in the order they were
-  pressed, each after Spotify's answer to the one before (`inTurn` in `player/commandOrder.ts`), so the last press is what
-  Spotify is left with. One unanswered for 3 s (`TURN_MS`) stops holding up the rest and the polls,
-  unless it is waiting out a rate limit and hasn't gone out yet. Of several Play/Pause presses, seeks,
-  songs chosen and so on still waiting, only the last goes out; Next and Previous go out together, and
-  volume and repeat wait for nothing but themselves. A new command needs its kind there (`pressed`),
-  and a retry on another device takes one turn with the move there. A failed look at the player is
-  kept (`error`), so Now Playing, the Lyrics page, the full-screen player and the queue show it with Try again, and the
-  Overview's card and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
+  pressed, each after Spotify's answer to the one before (`inTurn` in `player/commandOrder.ts`), so
+  the last press is what Spotify is left with. One unanswered for 3 s (`TURN_MS`) stops holding up
+  the rest and the polls, unless it is waiting out a rate limit and hasn't gone out yet. Of several
+  Play/Pause presses, seeks, songs chosen and so on still waiting, only the last goes out; Next and
+  Previous go out together, and volume and repeat wait for nothing but themselves. A new command
+  needs its kind there (`pressed`), and a retry on another device takes one turn with the move
+  there. A failed look at the player is kept (`error`), so Now Playing, the Lyrics page, the
+  full-screen player and the queue show it with Try again, and the Overview's card and the player
+  bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds
+  playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
   keeps focus.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
   greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
@@ -566,8 +569,8 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   in, or when there's no song before it (Spotify refuses a skip back from a playlist's first song,
   and a refusal it didn't announce is answered the same way). A refused shuffle, repeat, volume or
   seek is taken back. A press lost on a connection that is back at once says so in a toast: the
-  offline notice goes with the next answer. Moving playback to another device keeps it playing or paused, as Spotify's
-  own device picker does.
+  offline notice goes with the next answer. Moving playback to another device keeps it playing or
+  paused, as Spotify's own device picker does.
 - **Up next and the queue** (`player/queue.ts`, `components/player/UpNext.tsx`, `QueueContents.tsx`):
   `UpNext` lists Spotify's queue (`GET /me/player/queue`: songs added with "Add to queue" first,
   then the rest of the playlist or album, 20 at most). The store asks for it again (`queueChanged`)
@@ -724,16 +727,17 @@ artist and album once per list, the usual song links left out), and at most 25 l
 20 MB are kept, the least recently opened dropped first. One account at a time: another account's
 lists go as soon as `/me` names the new one, and all of them when a signed-in session ends or the
 user erases this device's data; the demo keeps nothing. Everything read back is checked, and a
-damaged list is dropped and downloaded again. A 404 drops the playlist; offline or during a limit, the kept copy
-shows with a note that it may be out of date (`KeptCopyNotice`). Adding a song, making a
-playlist and liking update the kept copies, and a download that overlaps such a change starts
+damaged list is dropped and downloaded again. A 404 drops the playlist; offline or during a limit,
+the kept copy shows with a note that it may be out of date (`KeptCopyNotice`). Adding a song, making
+a playlist and liking update the kept copies, and a download that overlaps such a change starts
 again, so a change is never undone by an older download.
 **Answers kept with them**: top songs and artists (good for 3 hours), artists (a day), their albums
-(3 hours), albums (a week), and saved albums and followed artists (always asked for again).
-`kept()` in `queries.ts` answers from the copy, without a request while it's good for that long
-(`GOOD_FOR`); an older one shows while Spotify is asked, and stays when that fails, unless it's over
-two weeks old: pages say so with `KeptCopyNotice`, the Overview's widgets don't. A 404 drops it. They have a count of their own
-(`LIMITS.answers`, 60), so they never push a playlist out, and go when the playlists go.
+(3 hours), albums (a week), and saved albums and followed artists (always asked for again). `kept()`
+in `queries.ts` answers from the copy, without a request while it's good for that long (`GOOD_FOR`);
+an older one shows while Spotify is asked, and stays when that fails, unless it's over two weeks
+old: pages say so with `KeptCopyNotice`, the Overview's widgets don't. A 404 drops it. They have a
+count of their own (`LIMITS.answers`, 60), so they never push a playlist out, and go when the
+playlists go.
 
 `library/shelf.ts` stores the user's own playlist folders and up to four sidebar pins per account,
 because the API doesn't expose Spotify's folders. Pins reorder by dragging (pointer events in
@@ -1368,7 +1372,7 @@ The code works around these; don't "fix" code that looks odd without checking th
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
   the page's edges at every width; keep them in step. The Lyrics page scrolls inside itself and paints
-  over that room too (`data-fills-main`).
+  over that room too (it sets `data-fills-main` on `<html>`).
 - **Scrolling stays off the main thread.** `<main>` has `will-change-scroll`, a layer of its own, and the
   opaque canvas behind it where nothing shows through (Windows draws sharp text only there). Don't put
   what makes each frame repaint or restyle on a scrolling page: `backdrop-blur` on repeated items,
@@ -1530,8 +1534,8 @@ modules that need context are welcome.
   - `loading.spec.ts`: a page's code or answers still on their way: slow and failed code, prefetching on
     hover and idle, loaders that wait before they show, shapes where songs and covers arrive.
   - `input.spec.ts`: focus, keys and clicks at awkward moments: double-clicks on what closes a toast or a
-    preview, a tab pressed right after More, held shortcut keys, quick full-screen toggling, a seek set without pointer or keys, focus
-    while a page's code is still downloading.
+    preview, a tab pressed right after More, held shortcut keys, quick full-screen toggling, a seek
+    set without pointer or keys, focus while a page's code is still downloading.
   - `random-user.spec.ts`: seeded random clicks, keys, drags and Back in the demo: no error, blank page or
     sideways scroll, and nothing left open or stuck. A failure prints its seed and steps, and the same
     seed takes the same steps again: the page's clock moves only between them.

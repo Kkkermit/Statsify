@@ -70,6 +70,23 @@ describe("a request's story", () => {
 		expect(statusInWords(story[2])).toBe("Too many requests: asked to wait 5 s");
 	});
 
+	it("counts the tries that share an entry, whose latest is the one shown", () => {
+		const other = `${URL_TOP}&time_range=medium_term`;
+		const tries = [
+			call(500, 0),
+			call(500, 50, { url: other }),
+			call(500, 900, { count: 2, last: T + 2_500 }),
+			call(200, 5_000),
+		];
+		const attempts = attemptsIn(tries);
+		expect(tries.map((e) => noteOf(e, attempts.get(e.id)))).toEqual([
+			"",
+			"",
+			"Tried again after 2 failed tries",
+			"Worked after 3 failed tries",
+		]);
+	});
+
 	it("lists every try of it, not the calls before and after", () => {
 		for (const e of [story[1], story[2], story[4]]) expect(triesOf(story, e)).toEqual([story[1], story[2], story[4]]);
 		expect(triesOf(story, story[5])).toEqual([story[5]]);

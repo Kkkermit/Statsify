@@ -173,6 +173,7 @@ async function checkIfDue(open: () => void): Promise<void> {
 	news = toast(`Statsify ${version} is out`, {
 		description: "Update when it suits you.",
 		action: { label: "See what's new", run: open },
+		ofApp: true,
 	});
 }
 
@@ -181,7 +182,7 @@ async function sayIfUpdated(open: () => void): Promise<void> {
 	const { ran } = memory();
 	if (!now || now === ran) return;
 	remember({ ran: now });
-	if (ran) news = toast(`Statsify is now ${now}`, { tone: "success", action: { label: "See what's new", run: open } });
+	if (ran) news = toast(`Statsify is now ${now}`, { tone: "success", action: { label: "See what's new", run: open }, ofApp: true });
 }
 
 /** Check now and every few hours, while the setting is on. `open` leads to the Updates page. Returns the function that stops it. */
