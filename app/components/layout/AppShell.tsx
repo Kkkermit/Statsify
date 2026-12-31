@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
@@ -244,6 +244,48 @@ function ShortcutsOnDemand() {
 	return code ? <code.ShortcutsDialog open={open} onClose={closeShortcuts} /> : null;
 }
 
+/*
+ * What the panel and the preview change in the shell is state here rather than `:has()` in the stylesheet: a
+ * `:has()` this high up makes the browser look at the whole page again for every row a long list adds as it
+ * scrolls. Each of these renders without its children.
+ */
+
+/** --queue-w: the room toasts and the preview leave the side panel. */
+function Frame({ immersive, children }: { immersive: boolean; children: ReactNode }) {
+	const beside = useQueueBeside() && !immersive;
+	// For the page around the app (index.css): its scrollbar's room, and what a see-through window is painted with.
+	useLayoutEffect(() => {
+		const { dataset } = document.documentElement;
+		dataset.inApp = "true";
+		return () => void delete dataset.inApp;
+	}, []);
+	return (
+		<div className={cn("relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] md:[--player-h:5.5rem]", beside ? "[--queue-w:20rem]" : "[--queue-w:0rem]")}>{children}</div>
+	);
+}
+
+/**
+ * Where pages scroll. It keeps a scrollbar's room, as the top bar does, so pages line up with it whether they
+ * scroll or not. Scroll padding: focus rings at the top and bottom edges stay whole.
+ */
+function PagePane({ scrollRef, children }: { scrollRef: RefObject<HTMLElement | null>; children: ReactNode }) {
+	const preview = usePreview((s) => s.track !== null);
+	return (
+		<main
+			ref={scrollRef}
+			id="main"
+			tabIndex={-1}
+			className={cn(
+				"relative min-h-0 flex-1 overflow-y-auto overscroll-contain will-change-scroll [scrollbar-gutter:stable] focus:outline-none",
+				// A 30-second preview floats over the page's end: room for the dock at its tallest (Spotify's player).
+				preview ? "scroll-pt-2 scroll-pb-[min(11rem,50%)] pb-30" : "scroll-py-2",
+			)}
+		>
+			{children}
+		</main>
+	);
+}
+
 export function AppShell() {
 	const scrollRef = useRef<HTMLElement>(null);
 	// Here rather than in PageProgress: React shows a page that suspended up to 300 ms late unless the shell
@@ -266,8 +308,7 @@ export function AppShell() {
 		<ScrollContext.Provider value={scrollRef}>
 			<BackgroundWork />
 			<CustomiseEndsElsewhere />
-			{/* --queue-w: the room toasts and the preview leave the side panel. */}
-			<div className={cn("relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] [--queue-w:0rem] md:[--player-h:5.5rem]", !immersive && "has-[#queue-panel]:[--queue-w:20rem]")}>
+			<Frame immersive={immersive}>
 				<a href="#main" className="sr-only-focusable fixed top-2 left-2 z-[90] rounded-full bg-accent px-4 py-2 font-bold text-accent-ink">
 					Skip to content
 				</a>
@@ -282,13 +323,11 @@ export function AppShell() {
 							{/* Outside the scroller, so pages never slide under a see-through bar. */}
 							<TopBar />
 							{pageLoading ? <PageProgress /> : null}
-							{/* Keeps a scrollbar's room, as the top bar does, so pages line up with it whether they scroll or not.
-							    Scroll padding: focus rings at the top and bottom edges stay whole. */}
-							<main ref={scrollRef} id="main" tabIndex={-1} className="relative min-h-0 flex-1 scroll-py-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus:outline-none">
+							<PagePane scrollRef={scrollRef}>
 								<Suspense fallback={null}>
 									<Outlet />
 								</Suspense>
-							</main>
+							</PagePane>
 						</div>
 						<QueueBeside />
 					</div>
@@ -305,7 +344,7 @@ export function AppShell() {
 				<AddToPlaylistOnDemand />
 				<ConsentOnDemand />
 				{immersive ? <player.default /> : null}
-			</div>
+			</Frame>
 		</ScrollContext.Provider>
 	);
 }

@@ -39,7 +39,8 @@ export function ArtistLinks({ track }: { track: Track }) {
 				const link = e.target.getBoundingClientRect();
 				const box = line.getBoundingClientRect();
 				if (link.right <= box.right) return;
-				// The "…" would stay where layout put it, over the text.
+				// A clipped line doesn't scroll, and the "…" would stay where layout put it, over the text.
+				line.style.overflow = "hidden";
 				line.style.textOverflow = "clip";
 				// A name wider than the line shows its start.
 				line.scrollLeft += link.width <= box.width - 4 ? link.right - box.right + 4 : link.left - box.left;
@@ -47,8 +48,9 @@ export function ArtistLinks({ track }: { track: Track }) {
 			onBlur={(e) => {
 				const line = clippingLine(e.target);
 				if (!line) return;
-				line.style.textOverflow = "";
 				line.scrollLeft = 0;
+				line.style.overflow = "";
+				line.style.textOverflow = "";
 			}}
 		>
 			{track.artists.map((a, i) => (
