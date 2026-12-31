@@ -1356,7 +1356,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
-  the page's edges at every width; keep them in step.
+  the page's edges at every width; keep them in step. The Lyrics page scrolls inside itself and paints
+  over that room too (`data-fills-main`).
 - **Scrolling stays off the main thread.** `<main>` has `will-change-scroll`, a layer of its own, and the
   opaque canvas behind it where nothing shows through (Windows draws sharp text only there). Don't put
   what makes each frame repaint or restyle on a scrolling page: `backdrop-blur` on repeated items,

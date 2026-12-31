@@ -54,7 +54,7 @@ export default function Lyrics() {
 	return (
 		// Fills the scrolling area, so that the artwork reaches the player, and the lyrics scroll inside it. In a short
 		// window it takes the space it's given, or <main> would scroll too.
-		<div className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0">
+		<div data-fills-main className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0">
 			{art && !perf && !seeThrough ? (
 				<img src={art} alt="" aria-hidden data-testid="lyrics-backdrop" className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 forced-colors:hidden object-cover opacity-45 blur-[90px] saturate-150" />
 			) : null}
@@ -62,45 +62,48 @@ export default function Lyrics() {
 				<div aria-hidden data-testid="lyrics-shade" className="pointer-events-none absolute inset-0 -z-10 forced-colors:hidden" style={{ background: "linear-gradient(to bottom, rgb(var(--scrim) / 0.3), rgb(var(--scrim) / 0.7))" }} />
 			)}
 
-			{/* One slim row in a short window, where more would leave the lyrics a line or two. */}
-			<header className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-3 sm:px-6 lg:px-10 short:flex-nowrap short:pt-2 short:pb-2">
-				{track ? (
-					<Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14 short:!size-10" />
-				) : loaded ? null : (
-					<Skeleton className="size-12 shrink-0 rounded-lg sm:size-14 short:!size-10" />
-				)}
-				{/* As tall while the player is asked as with a song, so that the lyrics under it start in place. */}
-				<div className={cn("min-w-0 flex-[1_1_10rem]", !loaded && "min-h-16 short:min-h-0")}>
-					{/* Muted, not subtle: a bright cover behind it would take subtle text under 4.5:1. */}
-					{track ? <p className="eyebrow text-muted short:hidden">Lyrics</p> : null}
-					<h1 tabIndex={-1} data-page-heading className="truncate text-lg font-extrabold tracking-tight outline-none sm:text-xl">
-						{track?.name ?? "Lyrics"}
-					</h1>
+			{/* One slim row in a short window, where more would leave the lyrics a line or two. In line with the top bar and
+			    the lyrics, which have a scrollbar's room. */}
+			<div className="shrink-0 overflow-hidden [scrollbar-gutter:stable]">
+				<header className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-3 sm:px-6 lg:px-10 short:flex-nowrap short:pt-2 short:pb-2">
 					{track ? (
-						<p className="truncate text-sm text-muted">
-							<ArtistLinks track={track} />
-						</p>
-					) : null}
-				</div>
-				{/* A row of its own where the name leaves no room, there from the start: the badge and the timing come with the
-				    lyrics, and would push them down. */}
-				{track || !loaded ? (
-					<div className="flex flex-wrap items-center gap-2 @max-4xl:min-h-10 @max-4xl:w-full short:!w-auto short:flex-nowrap">
+						<Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14 short:!size-10" />
+					) : loaded ? null : (
+						<Skeleton className="size-12 shrink-0 rounded-lg sm:size-14 short:!size-10" />
+					)}
+					{/* As tall while the player is asked as with a song, so that the lyrics under it start in place. */}
+					<div className={cn("min-w-0 flex-[1_1_10rem]", !loaded && "min-h-16 short:min-h-0")}>
+						{/* Muted, not subtle: a bright cover behind it would take subtle text under 4.5:1. */}
+						{track ? <p className="eyebrow text-muted short:hidden">Lyrics</p> : null}
+						<h1 tabIndex={-1} data-page-heading className="truncate text-lg font-extrabold tracking-tight outline-none sm:text-xl">
+							{track?.name ?? "Lyrics"}
+						</h1>
 						{track ? (
-							<IconButton label="Full-screen lyrics" className="border border-line-strong @4xl:hidden" onClick={() => void openImmersive("lyrics")}>
-								<Maximize2 aria-hidden className="size-4" />
-							</IconButton>
-						) : null}
-						<LyricsBadge state={lyrics} className="max-md:short:hidden" />
-						{synced ? <LyricsTiming /> : null}
-						{track ? (
-							<Button variant="outline" size="sm" className="@max-4xl:hidden" icon={<Maximize2 aria-hidden className="size-4" />} onClick={() => void openImmersive("lyrics")}>
-								Full-screen lyrics
-							</Button>
+							<p className="truncate text-sm text-muted">
+								<ArtistLinks track={track} />
+							</p>
 						) : null}
 					</div>
-				) : null}
-			</header>
+					{/* A row of its own where the name leaves no room, there from the start: the badge and the timing come with the
+					    lyrics, and would push them down. */}
+					{track || !loaded ? (
+						<div className="flex flex-wrap items-center gap-2 @max-4xl:min-h-10 @max-4xl:w-full short:!w-auto short:flex-nowrap">
+							{track ? (
+								<IconButton label="Full-screen lyrics" className="border border-line-strong @4xl:hidden" onClick={() => void openImmersive("lyrics")}>
+									<Maximize2 aria-hidden className="size-4" />
+								</IconButton>
+							) : null}
+							<LyricsBadge state={lyrics} className="max-md:short:hidden" />
+							{synced ? <LyricsTiming /> : null}
+							{track ? (
+								<Button variant="outline" size="sm" className="@max-4xl:hidden" icon={<Maximize2 aria-hidden className="size-4" />} onClick={() => void openImmersive("lyrics")}>
+									Full-screen lyrics
+								</Button>
+							) : null}
+						</div>
+					) : null}
+				</header>
+			</div>
 
 			{/* For a message taller than a short phone's space: lyrics scroll inside themselves. */}
 			<div className="relative min-h-0 flex-1 overflow-y-auto">
