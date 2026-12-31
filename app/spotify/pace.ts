@@ -273,12 +273,12 @@ function storeRefusal({ error, until }: Refusal): void {
 	if (login !== null) writeJSON(REFUSAL_KEY, { login, until, retryAfter: error.retryAfter, reason: error.reason });
 }
 
-/** The refusal this sign-in was given in another tab or before a reload, if it still stands. */
+/** The refusal this sign-in was given in another tab or before a reload. Past its time, one request finds out whether it's over. */
 function storedRefusal(): Refusal | null {
 	const stored = readJSON<Record<string, unknown> | null>(REFUSAL_KEY, null);
 	if (!stored || typeof stored !== "object") return null;
 	const { login, until, retryAfter, reason } = stored;
-	if (typeof login !== "string" || login !== signInId() || typeof until !== "number" || !stands(until)) {
+	if (typeof login !== "string" || login !== signInId() || typeof until !== "number") {
 		removeKey(REFUSAL_KEY);
 		return null;
 	}
@@ -302,7 +302,7 @@ if (typeof window !== "undefined") {
 	window.addEventListener("storage", (event) => {
 		if (event.key !== REFUSAL_KEY || pace.session !== currentSession()) return;
 		const refusal = event.newValue === null ? null : storedRefusal();
-		if (refusal) refuseAll(pace, refusal);
+		if (refusal && stands(refusal.until)) refuseAll(pace, refusal);
 		// Over for that tab: the next request here finds out for this one.
 		else pace.refusal = null;
 	});

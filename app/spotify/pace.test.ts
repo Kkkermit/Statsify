@@ -262,6 +262,25 @@ describe("a long wait, or a used-up quota", () => {
 		expect(localStorage.getItem(KEY)).toBeNull();
 	});
 
+	it("that may be over by the time the app opens again is found out by one request, not by a page's worth", async () => {
+		await refuse(limited(3_600, "QUOTA_EXCEEDED"));
+		const { tokens } = useAuth.getState();
+		await pass(301_000);
+		vi.resetModules();
+		const auth = await import("./auth");
+		const fresh = await import("./pace");
+		auth.useAuth.setState({ status: "signed-in", tokens, session: auth.currentSession() });
+		const sent: Turn[] = [];
+		for (let i = 0; i < 6; i++) void fresh.takeTurn("page", auth.currentSession()).then((turn) => sent.push(turn));
+		await pass(0);
+		expect(sent).toHaveLength(1);
+		sent[0].accepted();
+		sent[0].over();
+		await pass(0);
+		expect(sent).toHaveLength(6);
+		expect(localStorage.getItem(KEY)).toBeNull();
+	});
+
 	it("is heard by another tab, whose waiting requests fail with it", async () => {
 		askMany(5, "background");
 		await pass(0);
