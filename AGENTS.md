@@ -54,7 +54,7 @@ npm run dev               # web app on http://127.0.0.1:5173 (never "localhost":
 npm run desktop:dev       # desktop app with hot reload (runs the dev server itself)
 npm run desktop:build     # desktop installers for this OS
 npm run typecheck         # tsc -b (app, node and site configs)
-npm run lint              # eslint .
+npm run lint              # eslint . (cached: after the first time, only changed files)
 npm test                  # vitest run (unit + component)
 npm run build             # typecheck + vite build -> dist/
 npm run preview           # serve dist/ on http://127.0.0.1:4173
