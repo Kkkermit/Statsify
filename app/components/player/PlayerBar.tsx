@@ -63,7 +63,7 @@ export function PlayerBar() {
 	const keys = useKeyShortcuts();
 
 	return (
-		<section aria-label="Player" className="chrome relative z-30 border-t border-line">
+		<section aria-label="Player" className="chrome relative z-30 border-t border-line md:pb-[env(safe-area-inset-bottom)]">
 			<IssueBanner onDevices={() => setDevicesOpen(true)} />
 			<div className="flex items-center gap-3 px-3 py-2 md:hidden">
 				<Link to="/now-playing" className="flex min-w-0 flex-1 items-center gap-3">

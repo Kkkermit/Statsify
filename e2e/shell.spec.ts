@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, enterDemo, playerBar, playlistCard, seedDemo, toastSaying, visit } from "./helpers";
+import { box, enterDemo, fullScreenPlayer, openFullScreenPlayer, playerBar, playlistCard, seedDemo, toastSaying, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** The app shell, Settings and the shared overlays (menus, dialogs, toasts, tooltips) as laid out. */
@@ -29,6 +29,32 @@ test.describe("phone", () => {
 		await expect(settings).toBeInViewport({ ratio: 1 });
 		await settings.click();
 		await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+	});
+
+	test("on its side, a phone's notch and home bar cover no control", async ({ page }) => {
+		await page.setViewportSize({ width: 844, height: 390 });
+		const cdp = await page.context().newCDPSession(page);
+		// An iPhone 14's.
+		await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 47, right: 47, bottom: 21 } });
+		await seedDemo(page, { motion: "reduced" });
+		await visit(page, "/top/tracks");
+		const clear = async (...controls: Locator[]) => {
+			for (const control of controls) {
+				const { x, y, width, height } = await box(control);
+				expect(x).toBeGreaterThanOrEqual(47);
+				expect(x + width).toBeLessThanOrEqual(844 - 47);
+				expect(y + height).toBeLessThanOrEqual(390 - 21);
+			}
+		};
+		const player = playerBar(page);
+		await clear(page.getByRole("link", { name: "Streams" }), page.getByRole("button", { name: "Account" }), player.getByRole("slider", { name: "Seek" }), player.getByRole("button", { name: "Full-screen player" }));
+		await openFullScreenPlayer(page);
+		const full = fullScreenPlayer(page);
+		await clear(full.getByRole("button", { name: "Close full screen" }), full.getByRole("slider", { name: "Seek" }), full.getByRole("radio", { name: "Cover" }));
+		// Its colours still fill the screen.
+		expect((await box(full)).width).toBe(844);
+		await page.goto("/setup");
+		await clear(page.getByRole("heading", { level: 1 }));
 	});
 
 	test("a 30-second preview stands above what the player says about Premium [all sizes]", async ({ page }) => {
