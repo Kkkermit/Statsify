@@ -545,13 +545,16 @@ the music: play, queue, the pages and the days.
 
 **The search starts with one best match** (`components/search/pickBest.ts`, `BestMatch.tsx`): the artist,
 album or playlist called what was typed, or whose name starts with it, else a song. Its box is as tall
-whatever it shows, and while Spotify is still searching: what's below never moves. Before Spotify answers it
-shows only one of the user's own called exactly that, and once shown it stays for that search. Then come
-five of the user's own songs (Show all has the rest) and Spotify's, without those already above.
+whatever it shows, and while Spotify is still searching: what's below never moves. Before Spotify answers,
+and when it can't be asked, it shows only one of the user's own called exactly that, and once shown it stays
+for that search. Then come five of the user's own songs (Show all has the rest) and Spotify's, without those
+already above.
 
 **The search finds the app itself too** (`components/search/places.ts`, loaded with the Search page):
-pages, lists with an address of their own and settings, by name or by other words for them, and the
-folders beside your playlists. A link to a setting puts focus on its name (`useLinkedSetting`).
+pages, lists and charts with an address of their own, settings and the website's help, by name or by
+other words for them, and the folders beside your playlists. A place that shows only what an export
+brings (`needs`) leads to Import while there is none, and says so. A link to a setting puts focus on its
+name (`useLinkedSetting`).
 
 **Charts** (`components/charts/`): `ChartFrame` is the card with the "Table" twin; `AreaChart`,
 `ColumnChart`, `BarList`, `SplitBar`, `Meter` and the heatmaps (`Heatmaps.tsx`) draw in the theme's
@@ -610,11 +613,13 @@ two share a row from a 320 px phone up.
   known shows before Spotify answers, its time held at 0:00 until then (a `fetchedAt` to come): the one
   chosen in a list (`playTracks`, or `playContext` with `song`), and the one after it on Next, when the
   queue on hand can say (`nextSong` in `player/queue.ts`: under a minute old, in step with the song on
-  show, nothing reordered in the 1.6 s before it or since; it's never asked for) and the song on show is
-  known to be the one playing (not just after Previous). A refusal takes back its own song only
-  (`shownBy`), and the one a Next pressed since counted on. Otherwise the control pressed shows a turning ring and `aria-busy`, and stays in use, until
-  a look at the player says what plays: the player's own buttons go by `starting.by`, any other button
-  uses `usePressed` or `PlayButton`. Whatever was shown, that look has the last word, except that for 3 s
+  show, nothing reordered since; it's never asked for) and the song on show is known to be the one
+  playing (not just after Previous). For 1.6 s after a list, shuffle or repeat that queue can still be the
+  one from before, unless it is about the song on show, which the list brought (`queueSettled`). A refusal
+  takes back its own song only (`shownBy`), and the one a Next pressed since counted on. Otherwise the
+  control pressed shows a turning ring and `aria-busy`, and stays in use, until a look at the player says
+  what plays: the player's own buttons go by `starting.by`, any other button uses `usePressed` or
+  `PlayButton`. Whatever was shown, that look has the last word, except that for 3 s
   one naming a song just left is dropped (`jumpedFrom`). The song is announced once it plays. What has to
   wait for Spotify's word asks `songAwaited()` (resuming) or `starting.song` (Up next, and the heart,
   which meanwhile shows what is known).
@@ -1018,8 +1023,8 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   tabs start with `SectionLinks`, a line of links to the sections shown, given the same list.
 - **Links to a part of a page** (`JumpLinks` in `ui/`, `useLanding` in `lib/landing.ts`; Insights and
   Settings): `/insights#records` or `/settings#interface-size` brings that part into view with focus on
-  its name, whether the page is open already or not. Each is an entry in the history, so Back returns to
-  the links.
+  its name, whether the page is open already or not, and after a reload. Each is an entry in the history,
+  so Back returns to the links.
 - **Song lists, card pages, New releases**: `useSongListOptions()`, `useCardOptions(page)`,
   `useReleasesPrefs()` and their setters in `pageOptions.ts`. The pages read them and pass them on,
   so the checking stays out of start-up (`TrackRow`, `TrackList` and `Cards` load with the Overview).
@@ -1714,7 +1719,8 @@ modules that need context are welcome.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
     Back (a playlist far down a long library too), names, dates, genres and figures leading to their
     own page or stats, Insights and Settings crossed by the links to their parts, and the search: its
-    best match, nothing moving as Spotify answers, and finding pages, settings and folders.
+    best match, nothing moving as Spotify answers, and finding pages, settings, folders and what an
+    export brings.
   - `import.spec.ts`: importing an export: what each file came to, in view and named, files added while
     others are read, a real folder dropped on the page, an import that outlives its page, cancelled,
     failed or stopped by deleting the history, a history of only podcasts, the nudge while only synced

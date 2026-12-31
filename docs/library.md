@@ -22,9 +22,9 @@ artist**, **Go to album**, **Open in Spotify** and **Copy link**.
 ## Search
 
 **Best match**, at the top, is the artist, album or playlist called what you typed, or starting with
-it. Under it come the songs, playlists and folders of your own that match, from your top tracks and
+it, else a song. Under it come the songs, playlists and folders of your own that match, from your top tracks and
 recent plays (**Include liked songs** adds those), then the whole Spotify catalogue. Search finds
-Statsify's own pages and settings too: try "accent" or "heatmap".
+Statsify's own pages, charts and settings too: try "wrapped", "dark mode" or "help".
 
 ## Playlists
 
