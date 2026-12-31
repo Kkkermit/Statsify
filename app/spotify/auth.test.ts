@@ -150,6 +150,15 @@ describe("sign-in and tokens", () => {
 		expect(err.message).not.toMatch(/Client ID/);
 	});
 
+	it("says what to do about a code Spotify refuses, not Spotify's words for developers", async () => {
+		pend("s1");
+		vi.stubGlobal("fetch", vi.fn(async () => json({ error: "invalid_grant", error_description: "Invalid authorization code" }, { status: 400 })));
+		await expect(completeLogin("http://127.0.0.1:5173/callback?code=abc&state=s1")).rejects.toMatchObject({
+			code: "exchange_failed",
+			message: "Spotify didn't accept this sign-in. Please try again.",
+		});
+	});
+
 	it("shares one refresh between concurrent callers", async () => {
 		signIn(10_000);
 		const fetchMock = vi.fn(async () => json({ access_token: "fresh", expires_in: 3600 }));
