@@ -156,7 +156,6 @@ export default function Releases() {
 	return (
 		<Page title="New releases">
 			<PageHeader
-				eyebrow="Music"
 				title="New releases"
 				description={
 					fresh > 0

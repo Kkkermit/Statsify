@@ -92,6 +92,29 @@ test("no page scrolls sideways beside the queue on a laptop at the largest inter
 	}
 });
 
+test("inner pages open with their title, no label over it, and in a smaller size than the Overview's greeting", async ({ page }) => {
+	await seedDemo(page);
+	const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+	const size = (el: Locator) => el.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+	for (const { width, height, inner } of [
+		{ width: 1366, height: 768, inner: 30 },
+		{ width: 360, height: 740, inner: 24 },
+	]) {
+		await page.setViewportSize({ width, height });
+		await visit(page);
+		expect(await size(heading.locator("span").first())).toBeGreaterThanOrEqual(inner * 1.25);
+		for (const path of ["/top/genres", "/streams", "/recent", "/insights", "/library", "/releases", "/search", "/import", "/settings", "/updates"]) {
+			await visit(page, path);
+			const title = await heading.innerText();
+			expect((await page.getByRole("main").innerText()).startsWith(title), `${path} starts with ${title}`).toBe(true);
+			expect(await size(heading), path).toBe(inner);
+			// Still above the sections' own titles.
+			for (const section of (await page.getByRole("main").getByRole("heading", { level: 2 }).all()).slice(0, 3))
+				expect(await size(section), path).toBeLessThan(inner);
+		}
+	}
+});
+
 test.describe("on a 320 px phone, nothing reaches past the page's gutters", () => {
 	test.use({ viewport: { width: 320, height: 720 } });
 

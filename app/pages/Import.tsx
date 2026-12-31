@@ -64,7 +64,6 @@ export default function Import() {
 	return (
 		<Page title="Import history">
 			<PageHeader
-				eyebrow="Your data"
 				title="Import your listening history"
 				description="Spotify's API only shows your last 50 plays. Your Spotify data export has every one, for lifetime minutes and deep insights, and more you can choose to keep."
 			>

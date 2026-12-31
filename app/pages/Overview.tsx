@@ -140,7 +140,7 @@ export default function Overview() {
 			<PageHeader
 				eyebrow={formatDate(now, { weekday: "long", day: "numeric", month: "long" })}
 				title={
-					<span className="flex items-center gap-4">
+					<span className="flex items-center gap-4 text-3xl sm:text-4xl @3xl:text-5xl">
 						<Artwork images={me?.images} size={64} round className="size-16 max-sm:hidden" />
 						<span>
 							{greeting(now)}

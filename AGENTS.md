@@ -1826,7 +1826,8 @@ modules that need context are welcome.
 ### Add a page
 
 1. Create `app/pages/<Name>.tsx` with a default export. Use `Page` (sets the document title, which
-   is announced on navigation) / `PageHeader` (the page's one `h1`, focused on navigation) /
+   is announced on navigation) / `PageHeader` (the page's one `h1`, focused on navigation; no
+   `eyebrow` over it, which would only repeat it or the sidebar: the Overview's is the date) /
    `Section` from `components/ui/Layout.tsx`.
 2. Get data through a hook in `spotify/queries.ts` (add an endpoint function in `endpoints.ts`
    returning normalised types, and a query with a session-scoped key), or from `useHistory` for

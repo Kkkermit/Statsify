@@ -70,7 +70,6 @@ export default function Recent() {
 	return (
 		<Page title="Recently played">
 			<PageHeader
-				eyebrow="History"
 				title="Recently played"
 				description="Spotify shares your last 50 plays. This app saves them as you go, building a longer log over time."
 				actions={

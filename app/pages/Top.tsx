@@ -59,7 +59,6 @@ export default function Top() {
 	return (
 		<Page title={`Top ${current.label.toLowerCase()}`}>
 			<PageHeader
-				eyebrow="Top charts"
 				title={`Your top ${current.label.toLowerCase()}`}
 				description={allTime ? "Every listen since your first, from your listening history" : `Ranked by Spotify from your listening · ${rangeLabel.toLowerCase()}`}
 				actions={

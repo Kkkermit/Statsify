@@ -65,7 +65,6 @@ export default function Library() {
 	return (
 		<Page title="Library">
 			<PageHeader
-				eyebrow="Your music"
 				title="Library"
 				actions={
 					// One line on a phone: the choices scroll sideways rather than push the button under them.
