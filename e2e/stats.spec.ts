@@ -138,7 +138,7 @@ test("a 320 px phone keeps room for each play's song name, and every figure in t
 	await expect(plays.getByRole("button").first()).toBeVisible();
 	expect(await cutShort(plays, "li:nth-child(-n+6) button p:first-child")).toEqual([]);
 	// The time a play ended is under its name.
-	await expect(plays.getByRole("listitem").first().locator("time:visible")).toHaveText(/ago|\d/);
+	await expect(plays.getByRole("listitem").first().locator("time:visible")).toHaveText(/\d:\d\d/);
 
 	// The rankings put the figure under the name.
 	const rankings = page.getByRole("region", { name: "Your songs" });

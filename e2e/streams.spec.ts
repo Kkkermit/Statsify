@@ -63,7 +63,7 @@ test.describe("streams (demo history)", () => {
 		);
 		await expect(page.getByRole("region", { name: title })).toBeVisible();
 		await settled(page);
-		const total = Number((await page.getByText(/^[\d,]+ plays, newest first$/).textContent())!.replace(/\D/g, ""));
+		const total = Number((await page.getByText(/^[\d,]+ plays, short ones included, newest first$/).textContent())!.replace(/\D/g, ""));
 		expect(total).toBeGreaterThan(50);
 
 		const log = page.getByRole("region", { name: "Every play" });
