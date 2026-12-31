@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearDevlog, devlog, log, logCall, useDevlogUI } from "../../lib/devlog";
@@ -32,13 +32,13 @@ describe("the developer log's panel", () => {
 		expect(screen.queryByRole("button", { name: /new$/ })).toBeNull();
 	});
 
-	it("holds exactly the rows on screen, so the one pressed doesn't move before the button is let go", async () => {
-		const user = userEvent.setup();
+	it("holds exactly the rows on screen, so the one pressed doesn't move before the button is let go", () => {
 		devlog.info("test", "first");
 		render(<DevlogPanel />);
-		// Recorded, but not drawn yet: the panel follows the log a few times a second.
+		// Recorded, but not drawn yet: the panel follows the log a few times a second. Nothing here waits, so
+		// it can't be drawn before the click.
 		act(() => void devlog.info("test", "second"));
-		await user.click(row(/first/));
+		fireEvent.click(row(/first/));
 		expect(within(list()).queryByText("second")).toBeNull();
 		expect(row(/first/)).toHaveAttribute("aria-expanded", "true");
 		expect(screen.getByRole("button", { name: "1 new" })).toBeInTheDocument();
