@@ -938,7 +938,8 @@ html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
-	*::after {
+	*::after,
+	*::backdrop {
 		animation-duration: 1ms !important;
 		animation-delay: -1ms !important;
 		animation-iteration-count: 1 !important;
@@ -948,7 +949,8 @@ html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
 }
 [data-motion="reduced"] *,
 [data-motion="reduced"] *::before,
-[data-motion="reduced"] *::after {
+[data-motion="reduced"] *::after,
+[data-motion="reduced"] *::backdrop {
 	animation-duration: 1ms !important;
 	animation-delay: -1ms !important;
 	animation-iteration-count: 1 !important;

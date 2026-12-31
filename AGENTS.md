@@ -1425,9 +1425,10 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   opens, and opening focuses Close). Esc is taken by the dialog itself (`cancel`), which calls
   `onClose`: the browser would close it at once but report it a moment later, and a key pressed in
   between would find it still open in the app. It ignores the second click of the double-click that
-  opened it. When the first click, or Enter, takes away what it pressed (a menu's item, a dialog's
-  Close, a link to another page), `lib/strayClicks.ts` drops the second, on the whole page: it would
-  press what came up under the pointer, or has focus now. A dialog about something on the page makes way when the app moves to another address
+  opened it. Close stays in its corner while the dialog scrolls. When the first click, or Enter,
+  takes away what it pressed (a menu's item, a dialog's Close, a link to another page),
+  `lib/strayClicks.ts` drops the second, on the whole page: it would press what came up under the
+  pointer, or has focus now. A dialog about something on the page makes way when the app moves to another address
   (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a dialog leave the keys
   to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes when focus goes
   elsewhere, and `useRouteFocus` leaves focus in one that's open.
@@ -1917,6 +1918,7 @@ Linux; check again when you touch these paths):
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, a section at a time in a deferred render so controls stay responsive    |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept; all of them in about 35 s (200 requests, at most 160 in 30 s) |
+| Scrolling, CPU slowed four times  | none of Chromium's compositor frames dropped on most runs of any page, about 3 % flinging a 10,000-track playlist (13 % and 40 % on that playlist before `<main>` had its layer) |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
 | Network in use                    | touring every page, 2.5 s each: about 47 requests, at most 8 in a second and 23 in 30 s; opening the Overview: 6 to 8. A second start asks nothing for the top artists, an artist or an album still fresh |
 | Network while idle                | one player poll every 5 s visible, 30 s hidden; the queue every 30 s while it shows and music plays; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
