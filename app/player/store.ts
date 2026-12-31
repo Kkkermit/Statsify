@@ -373,7 +373,11 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const { title, detail } = errorMessage(err);
 			toast(title, { description: detail, tone: "error" });
 		}
-		void get().refresh();
+		void get().refresh().then(() => {
+			// Its notice goes with the first answer, too soon to say why the press did nothing.
+			if (code === "network" && gen === generation && get().issue === null)
+				toast("Couldn't reach Spotify for a moment", { description: "That may not have gone through. Try again.", tone: "error" });
+		});
 		return false;
 	}
 
