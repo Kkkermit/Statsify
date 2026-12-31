@@ -13,7 +13,7 @@ import { useSettings } from "../settings/store";
 import { useAuth } from "../spotify/auth";
 import type { PlaybackState } from "../spotify/types";
 import type { PlayRequest } from "../spotify/endpoints";
-import { jumpingThroughQueue, liveProgress, setResumeFallback, usePlayer } from "./store";
+import { canControl, liveProgress, setResumeFallback, songAwaited, usePlayer } from "./store";
 
 /** A stop this near either end doesn't count. */
 const EDGE_MS = 20_000;
@@ -113,7 +113,9 @@ useAuth.subscribe((s, prev) => {
 export function stoppedAt(prev: PlaybackState, next: PlaybackState | null): number {
 	const duration = prev.item?.durationMs ?? 0;
 	if (!prev.isPlaying) return prev.progressMs;
-	const switchedAt = next?.item ? next.fetchedAt - (next.isPlaying ? next.progressMs : 0) : (next?.fetchedAt ?? Date.now());
+	// `fetchedAt` is to come for a song shown before Spotify starts it.
+	const at = Math.min(next?.fetchedAt ?? Number.POSITIVE_INFINITY, Date.now());
+	const switchedAt = next?.item && next.isPlaying ? at - next.progressMs : at;
 	const ms = prev.progressMs + Math.max(0, switchedAt - prev.fetchedAt);
 	return Math.min(duration || Number.POSITIVE_INFINITY, Math.max(prev.progressMs, ms));
 }
@@ -140,8 +142,8 @@ setResumeFallback((state) => {
 /** Returns a stop function. */
 export function watchPlayback(): () => void {
 	let lastSaved = 0;
-	/** A song chosen in Up next is shown at once, but starts when the skips reach it. */
-	let jumpedTo: string | null = null;
+	/** A song shown at the press that starts it, which Spotify may not have started yet, or may refuse to. */
+	let awaited: string | null = null;
 	return usePlayer.subscribe((state, prevState) => {
 		const next = state.state;
 		const prev = prevState.state;
@@ -151,9 +153,10 @@ export function watchPlayback(): () => void {
 		const prevUri = prev?.item?.uri ?? null;
 		const nextUri = next?.item?.uri ?? null;
 
-		if (prev?.item && isSong(prevUri) && prevUri !== nextUri) {
+		if (prev?.item && isSong(prevUri) && prevUri !== nextUri && prevUri !== awaited) {
 			r.remember(prevUri, stoppedAt(prev, next), prev.item.durationMs);
 		}
+		if (nextUri !== prevUri) awaited = songAwaited() ? nextUri : null;
 
 		// At most every few seconds, and not while paused: each change is written to storage.
 		if (next?.item && isSong(nextUri)) {
@@ -167,15 +170,12 @@ export function watchPlayback(): () => void {
 		}
 
 		if (!enabled || !next?.item || !isSong(nextUri) || !next.isPlaying) return;
-		// A seek now would move a song the skips pass over.
-		if (jumpingThroughQueue()) {
-			if (nextUri !== prevUri) jumpedTo = nextUri;
-			return;
-		}
-		if (nextUri === prevUri && prev?.isPlaying && nextUri !== jumpedTo) return;
-		jumpedTo = null;
+		// A seek now would move whatever song plays meanwhile.
+		if (songAwaited()) return;
+		if (nextUri === prevUri && prev?.isPlaying && nextUri !== awaited) return;
+		awaited = null;
 		const saved = r.songs[nextUri];
-		if (!saved) return;
+		if (!saved || !canControl(next, "seek")) return;
 		if (liveProgress(next) > FRESH_START_MS || !unfinished(saved.ms, next.item.durationMs)) return;
 		r.forget(nextUri);
 		void usePlayer.getState().seek(saved.ms);

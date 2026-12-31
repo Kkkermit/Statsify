@@ -7,6 +7,7 @@ import { AreaChart, BarList, ColumnChart, Meter, StatTile } from "../components/
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
+import { PlayButton } from "../components/player/PlayButton";
 import { Button, ROUND_OUTLINE } from "../components/ui/Button";
 import { Badge, Select } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "../components/ui/Feedback";
@@ -127,7 +128,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 		// only while no song is missing.
 		const at = start ? tracks.indexOf(start) : -1;
 		const again = at > 0 && all.length === p.trackCount && tracks.findIndex((t) => t.uri === start?.uri) < at;
-		void playContext(p.uri, { offsetUri: start?.uri, offsetPosition: again ? at : undefined });
+		void playContext(p.uri, { offsetUri: start?.uri, offsetPosition: again ? at : undefined, song: start });
 	};
 
 	return (
@@ -180,12 +181,12 @@ function PlaylistView({ id }: { id: string | undefined }) {
 			</header>
 
 			<div className="mb-6 flex flex-wrap items-center gap-3">
-				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} onClick={() => playFrom()} disabled={!p || (!inOrder && !complete)}>
+				<PlayButton size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} onPlay={() => playFrom()} disabled={!p || (!inOrder && !complete)}>
 					Play
-				</Button>
-				<Button size="lg" variant="outline" icon={<Shuffle aria-hidden className="size-5" />} disabled={!p} onClick={() => p && void playContext(p.uri, { shuffle: true })}>
+				</PlayButton>
+				<PlayButton size="lg" variant="outline" icon={<Shuffle aria-hidden className="size-5" />} disabled={!p} onPlay={() => p && void playContext(p.uri, { shuffle: true })}>
 					Shuffle
-				</Button>
+				</PlayButton>
 				{/* On a phone these wrap under Play and Shuffle, their icons in line with the page's edge. */}
 				<div className="flex flex-wrap items-center gap-1 max-sm:-ml-3 max-sm:w-full sm:gap-3">
 					<Button variant="ghost" className={SECONDARY} icon={<ChartColumn aria-hidden className="size-4" />} aria-expanded={showStats} aria-controls="playlist-stats" onClick={() => setShowStats(!showStats)}>

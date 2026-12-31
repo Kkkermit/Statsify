@@ -19,6 +19,7 @@ import { useProgressTick } from "../../player/useProgressTick";
 import { IconButton } from "../ui/Button";
 import { Slider } from "../ui/Controls";
 import { useKeyShortcuts } from "../ui/shortcutKeys";
+import { PressIcon } from "./PressIcon";
 
 interface ControlsProps {
 	size?: "md" | "lg";
@@ -26,16 +27,20 @@ interface ControlsProps {
 	shortcuts?: boolean;
 }
 
+/** Which of the player's own controls started a song that Spotify hasn't named yet. */
+const useWorking = () => usePlayer((s) => (s.starting && !s.starting.song ? s.starting.by : null));
+
 export function PlayPauseButton({ size = "md", shortcuts = true }: ControlsProps) {
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	// The device only: `disallows` refuses pausing while paused, and after a press it's out of date until the
 	// next poll.
 	const allowed = usePlayer((s) => canControl(s.state));
 	const toggle = usePlayer((s) => s.togglePlay);
+	const working = useWorking() === "play";
 	const keys = useKeyShortcuts();
 	return (
-		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} aria-disabled={!allowed || undefined} onClick={() => void toggle()} aria-keyshortcuts={shortcuts ? keys("Space") : undefined}>
-			{playing ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 translate-x-px fill-current" />}
+		<IconButton label={playing ? "Pause" : "Play"} tone="solid" size={size} aria-busy={working || undefined} aria-disabled={!allowed || undefined} onClick={() => void toggle()} aria-keyshortcuts={shortcuts ? keys("Space") : undefined}>
+			<PressIcon working={working}>{playing ? <Pause aria-hidden className="size-5 fill-current" /> : <Play aria-hidden className="size-5 translate-x-px fill-current" />}</PressIcon>
 		</IconButton>
 	);
 }
@@ -55,8 +60,9 @@ export function TransportControls({ size = "md", shortcuts = true }: ControlsPro
 		})),
 	);
 	const p = usePlayer.getState();
-	const working = useKeyShortcuts();
-	const keys = (spec: string) => (shortcuts ? working(spec) : undefined);
+	const working = useWorking();
+	const workingKeys = useKeyShortcuts();
+	const keys = (spec: string) => (shortcuts ? workingKeys(spec) : undefined);
 	const icon = size === "lg" ? "size-6" : "size-5";
 	return (
 		<div className="flex items-center justify-center gap-1 sm:gap-2">
@@ -72,12 +78,16 @@ export function TransportControls({ size = "md", shortcuts = true }: ControlsPro
 			>
 				<Shuffle aria-hidden className={icon} />
 			</IconButton>
-			<IconButton label="Previous" size={size} aria-disabled={!can.previous || undefined} onClick={() => void p.previous()} aria-keyshortcuts={keys("Shift+ArrowLeft")}>
-				<SkipBack aria-hidden className={cn(icon, "fill-current")} />
+			<IconButton label="Previous" size={size} aria-busy={working === "previous" || undefined} aria-disabled={!can.previous || undefined} onClick={() => void p.previous()} aria-keyshortcuts={keys("Shift+ArrowLeft")}>
+				<PressIcon working={working === "previous"}>
+					<SkipBack aria-hidden className={cn(icon, "fill-current")} />
+				</PressIcon>
 			</IconButton>
 			<PlayPauseButton size={size} shortcuts={shortcuts} />
-			<IconButton label="Next" size={size} aria-disabled={!can.next || undefined} onClick={() => void p.next()} aria-keyshortcuts={keys("Shift+ArrowRight")}>
-				<SkipForward aria-hidden className={cn(icon, "fill-current")} />
+			<IconButton label="Next" size={size} aria-busy={working === "next" || undefined} aria-disabled={!can.next || undefined} onClick={() => void p.next()} aria-keyshortcuts={keys("Shift+ArrowRight")}>
+				<PressIcon working={working === "next"}>
+					<SkipForward aria-hidden className={cn(icon, "fill-current")} />
+				</PressIcon>
 			</IconButton>
 			<IconButton
 				// Named for what is on, not for what a press does.

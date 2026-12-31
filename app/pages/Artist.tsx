@@ -14,6 +14,7 @@ import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../components/media/Cards";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
+import { PlayButton } from "../components/player/PlayButton";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { Badge } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
@@ -335,9 +336,9 @@ export default function Artist() {
 			</header>
 
 			<div className="mb-8 flex flex-wrap items-center justify-center gap-3 sm:@md:justify-start">
-				<Button size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} disabled={!a} onClick={() => a && void playContext(a.uri)}>
+				<PlayButton size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} disabled={!a} onPlay={() => a && void playContext(a.uri)}>
 					Play
-				</Button>
+				</PlayButton>
 				{a ? (
 					<>
 						<Button size="lg" variant="ghost" wrap icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(a.uri)}>

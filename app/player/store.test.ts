@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Endpoints from "../spotify/endpoints";
 import type * as Platform from "../lib/platform";
 import type { Device, PlaybackState, Track } from "../spotify/types";
@@ -30,13 +30,13 @@ vi.mock("../lib/platform", async (original) => ({
 const api = await import("../spotify/endpoints");
 const { answeredAgain } = await import("../spotify/again");
 const { SpotifyError } = await import("../spotify/client");
-const { AuthError, useAuth } = await import("../spotify/auth");
+const { AuthError, signOut, useAuth } = await import("../spotify/auth");
 const { useToasts, useAnnouncer } = await import("../lib/notify");
 const { queryClient, queueKey } = await import("../spotify/queries");
 const { liveProgress, shownProgress, usePlayer } = await import("./store");
 const { queuedHere } = await import("./queue");
 
-const track = { id: "abc", uri: "spotify:track:abc", name: "Abc", durationMs: 200_000 } as unknown as Track;
+const track = { id: "abc", uri: "spotify:track:abc", name: "Abc", artists: [{ id: "band", name: "Band" }], durationMs: 200_000 } as unknown as Track;
 const snapshot = (progressMs: number, over: Partial<PlaybackState> = {}): PlaybackState => ({ device: null, isPlaying: true, progressMs, shuffle: false, repeat: "off", item: track, context: null, fetchedAt: Date.now(), ...over });
 const PC: Device = { id: "pc", name: "PC", type: "Computer", isActive: false, isRestricted: false, volumePercent: 50, supportsVolume: true };
 const progress = () => usePlayer.getState().state?.progressMs;
@@ -580,7 +580,8 @@ describe("presses close together", () => {
 		await Promise.all(presses);
 		expect(sent).toEqual(["next", "next", "pause"]);
 		vi.unstubAllGlobals();
-		useAuth.setState({ status: "signed-out", tokens: null });
+		// The limit ends with the session.
+		signOut();
 	});
 
 	it("a device picked is the one the list shows at once, so going straight back is another move", async () => {
@@ -778,12 +779,13 @@ describe("playing from the queue", () => {
 		await Promise.resolve();
 		// It could reach Spotify before the skip still out, which would pass its first song.
 		expect(api.play).not.toHaveBeenCalled();
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(300, { item: song(9) }));
 		skips[0].resolve();
 		await Promise.all([jump, album]);
 		expect(api.next).toHaveBeenCalledTimes(1);
 		expect(api.play).toHaveBeenCalledWith(expect.objectContaining({ contextUri: "spotify:album:a" }));
 		// Of the list, not of the song the skips were heading for.
-		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Playing"));
+		await vi.waitFor(() => expect(useAnnouncer.getState().message).toBe("Playing Queued 9 by Band"));
 	});
 
 	it("moves on from the song chosen: Next, Previous and a seek wait for the skips to reach it", async () => {
@@ -1106,26 +1108,25 @@ describe("playing from the queue", () => {
 		await adding;
 	});
 
-	it("says so when an album is added while another still is, and that it's under way when it takes long", async () => {
-		vi.useFakeTimers();
+	it("says that an album is on its way at once, and so when another is added meanwhile", async () => {
 		const first = later();
 		vi.mocked(api.addToQueue).mockReturnValueOnce(first.promise as never);
 		const added = usePlayer.getState().addToQueue([song(5), song(6)], "The Album");
+		expect(toasts()).toEqual(["Adding “The Album” to the queue"]);
 		await usePlayer.getState().addToQueue([song(7), song(8)], "Another");
-		expect(toasts()).toEqual(["Still adding songs to the queue"]);
-		await vi.advanceTimersByTimeAsync(2_000);
-		expect(toasts()).toContain("Adding “The Album” to the queue");
+		expect(toasts()).toEqual(["Adding “The Album” to the queue", "Still adding songs to the queue"]);
 		first.resolve();
 		await added;
 		expect(api.addToQueue).toHaveBeenCalledTimes(2);
-		expect(toasts()).toContain("Added “The Album” to the queue");
+		expect(toasts()).toEqual(["Still adding songs to the queue", "Added “The Album” to the queue"]);
 	});
 
 	it("says how much of an album it added when Spotify refuses partway", async () => {
 		vi.mocked(api.addToQueue).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new SpotifyError("Service unavailable", 503, "server"));
 		await usePlayer.getState().addToQueue([song(5), song(6), song(7)], "The Album");
 		expect(api.addToQueue).toHaveBeenCalledTimes(2);
-		expect(toasts()).toContain("Added 1 of 3 songs from “The Album” to the queue");
+		// One message with the reason, in place of the one that said it was under way.
+		expect(useToasts.getState().toasts).toMatchObject([{ title: "Added 1 of 3 songs from “The Album” to the queue", description: expect.stringContaining("Spotify had a problem.") }]);
 	});
 
 	it("adds the first 50 songs of a very long album, and says so", async () => {
@@ -1139,7 +1140,7 @@ describe("playing from the queue", () => {
 		const first = later();
 		vi.mocked(api.addToQueue).mockReturnValueOnce(first.promise as never);
 		const adding = usePlayer.getState().addToQueue([song(5), song(6)], "The Album");
-		await vi.advanceTimersByTimeAsync(100);
+		useToasts.setState({ toasts: [] });
 		useAuth.setState({ session: useAuth.getState().session + 1 });
 		await vi.advanceTimersByTimeAsync(2_000);
 		first.resolve();
@@ -1192,6 +1193,7 @@ describe("playing from the queue", () => {
 
 	it("looks at the queue again when Next lands on the same song: another copy of it", async () => {
 		usePlayer.setState({ state: snapshot(4_000) });
+		queryClient.setQueryData(queueKey(), { upcoming: [track, ...upcoming], currentUri: track.uri, full: false });
 		await usePlayer.getState().next();
 		const looks = vi.spyOn(queryClient, "invalidateQueries");
 		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(500));
@@ -1369,5 +1371,549 @@ describe("polling", () => {
 		old.resolve(snapshot(31_000, { device: { ...PC, isActive: true } }));
 		await poll;
 		expect(usePlayer.getState().state?.progressMs).toBe(30_000);
+	});
+});
+
+describe("a press shown before Spotify answers", () => {
+	const song = (n: number) => ({ ...track, id: `s${n}`, uri: `spotify:track:s${n}`, name: `Song ${n}` }) as Track;
+	const upcoming = [song(1), song(2), song(3), song(4)];
+	const playlist = { type: "playlist", uri: "spotify:playlist:p" };
+	const store = () => usePlayer.getState();
+	const playing = () => store().state?.item?.name;
+	const heard = () => useAnnouncer.getState().message;
+	const live = () => liveProgress(store().state);
+	const queueOnHand = (over: object = {}) => queryClient.setQueryData(queueKey(), { upcoming, currentUri: track.uri, full: false, ...over });
+	// What the tests above announce last comes 50 ms later.
+	beforeAll(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+	const look = (item: Track, progressMs = 500) => {
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(progressMs, { item, context: playlist }));
+		return store().refresh();
+	};
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		for (const command of [api.next, api.previous, api.play, api.addToQueue, api.transferPlayback]) vi.mocked(command).mockReset().mockResolvedValue(undefined);
+		vi.mocked(api.getPlaybackState).mockReset().mockResolvedValue(null);
+		useAnnouncer.setState({ message: "" });
+		usePlayer.setState({ state: snapshot(30_000, { context: playlist }) });
+	});
+	afterEach(() => queryClient.clear());
+
+	it("shows the song chosen, held at 0:00 until Spotify takes it, and then says that it plays", async () => {
+		const answer = later();
+		vi.mocked(api.play).mockReturnValueOnce(answer.promise);
+		const press = store().playTracks(upcoming, song(2));
+		expect(store().state).toMatchObject({ item: song(2), isPlaying: true, context: null });
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(live()).toBe(0);
+		expect(heard()).toBe("");
+		answer.resolve();
+		await press;
+		await vi.advanceTimersByTimeAsync(400);
+		expect(live()).toBe(400);
+		expect(heard()).toBe("Playing Song 2 by Band");
+	});
+
+	it.each([
+		["a refusal", refused, "Not available on this device"],
+		["a server error", () => new SpotifyError("Service unavailable", 503, "server"), "Spotify had a problem"],
+		["a lost connection", offline, null],
+		["a rate limit", () => new SpotifyError("Too many requests", 429, "rate_limited", 90_000), "Spotify asked us to slow down"],
+		["no Premium", () => new SpotifyError("Premium required", 403, "premium_required"), null],
+	])("goes back to the song that still plays after %s", async (_, error, title) => {
+		queueOnHand();
+		vi.mocked(api.play).mockRejectedValue(error());
+		vi.mocked(api.next).mockRejectedValue(error());
+		// Up to the minute for the refusal, which is checked against it; no answer for the rest.
+		vi.mocked(api.getPlaybackState).mockImplementation(error === refused ? async () => snapshot(30_000 + Date.now() - start, { context: playlist }) : () => new Promise(() => {}));
+		const start = Date.now();
+		const before = store().state;
+		for (const press of [() => store().next(), () => store().playTracks(upcoming, song(2))]) {
+			useToasts.setState({ toasts: [] });
+			const done = press();
+			expect(playing()).not.toBe("Abc");
+			await done;
+			expect(store().state).toMatchObject({ item: before?.item, context: playlist, isPlaying: true });
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(live()).toBe(30_000 + Date.now() - start);
+			expect(store().starting).toBeNull();
+			expect(toasts()).toEqual(title ? [title] : []);
+			if (!title) expect(store().issue).not.toBeNull();
+		}
+		expect(heard()).toBe("");
+	});
+
+	it("shows nothing again when the first song of all is refused", async () => {
+		usePlayer.setState({ state: null });
+		vi.mocked(api.play).mockRejectedValue(new SpotifyError("Service unavailable", 503, "server"));
+		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+		const press = store().playTracks(upcoming);
+		expect(playing()).toBe("Song 1");
+		await press;
+		expect(store().state).toBeNull();
+	});
+
+	it("of two songs chosen quickly keeps the second, whatever becomes of the first", async () => {
+		const answers = [later(), later()];
+		vi.mocked(api.play).mockReturnValueOnce(answers[0].promise).mockReturnValueOnce(answers[1].promise);
+		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+		const presses = [store().playTracks(upcoming, song(1)), store().playTracks(upcoming, song(3))];
+		expect(playing()).toBe("Song 3");
+		answers[0].reject(new SpotifyError("Service unavailable", 503, "server"));
+		await presses[0];
+		expect(playing()).toBe("Song 3");
+		answers[1].resolve();
+		await presses[1];
+		await vi.advanceTimersByTimeAsync(100);
+		expect(playing()).toBe("Song 3");
+		expect(heard()).toBe("Playing Song 3 by Band");
+	});
+
+	it("goes back to the song Spotify took when only the press after it is refused", async () => {
+		const answers = [later(), later()];
+		vi.mocked(api.play).mockReturnValueOnce(answers[0].promise).mockReturnValueOnce(answers[1].promise);
+		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+		const presses = [store().playTracks(upcoming, song(1)), store().playTracks(upcoming, song(3))];
+		answers[0].resolve();
+		await presses[0];
+		answers[1].reject(new SpotifyError("Service unavailable", 503, "server"));
+		await presses[1];
+		expect(playing()).toBe("Song 1");
+	});
+
+	it("moves on a song with each Next while Up next is in step, and Spotify ends up where it says", async () => {
+		queueOnHand();
+		const answers = [later(), later(), later()];
+		for (const a of answers) vi.mocked(api.next).mockReturnValueOnce(a.promise);
+		const presses = [1, 2, 3].map((n) => {
+			const press = store().next();
+			expect(playing()).toBe(`Song ${n}`);
+			return press;
+		});
+		expect(api.next).toHaveBeenCalledTimes(3);
+		answers.forEach((a) => a.resolve());
+		await Promise.all(presses);
+		// Spotify can still name a song passed over.
+		for (const passed of [track, song(1), song(2)]) {
+			await look(passed, 60_000);
+			expect(playing()).toBe("Song 3");
+		}
+		await look(song(3));
+		expect(playing()).toBe("Song 3");
+		expect(store().starting).toBeNull();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 3 by Band");
+	});
+
+	it("shows and says what Spotify plays when Next went somewhere else than Up next said", async () => {
+		queueOnHand();
+		await store().next();
+		expect(playing()).toBe("Song 1");
+		await look(song(9));
+		expect(playing()).toBe("Song 9");
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 9 by Band");
+	});
+
+	it("shows the song it left again if that's what Spotify still plays seconds later", async () => {
+		queueOnHand();
+		await store().next();
+		await look(track, 31_000);
+		expect(playing()).toBe("Song 1");
+		await vi.advanceTimersByTimeAsync(3_100);
+		await look(track, 34_000);
+		expect(playing()).toBe("Abc");
+	});
+
+	it("leaves it to Spotify to say whether Next started music that was paused", async () => {
+		queueOnHand();
+		usePlayer.setState({ state: snapshot(30_000, { isPlaying: false, context: playlist }) });
+		await store().next();
+		expect(store().state).toMatchObject({ item: song(1), isPlaying: false });
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("");
+		await look(song(1));
+		await vi.advanceTimersByTimeAsync(100);
+		expect(store().state?.isPlaying).toBe(true);
+		expect(heard()).toBe("Playing Song 1 by Band");
+	});
+
+	it.each([
+		["Up next hasn't been asked for", () => queryClient.clear()],
+		["it follows another song", () => queueOnHand({ currentUri: song(9).uri })],
+		["it is over a minute old", () => void vi.setSystemTime(Date.now() + 61_000)],
+		["the song repeats", () => usePlayer.setState({ state: snapshot(30_000, { repeat: "track", context: playlist }) })],
+		["shuffle has been pressed since", () => store().toggleShuffle()],
+		["a list has been played since", () => store().playContext("spotify:album:a")],
+		["a song has been queued since", () => store().addToQueue(song(8))],
+		["the song on show is over", () => usePlayer.setState({ state: snapshot(200_000, { context: playlist }) })],
+	])("doesn't guess where Next goes when %s, and says it is working until a look names the song", async (_, change) => {
+		queueOnHand();
+		await vi.advanceTimersByTimeAsync(10);
+		await change();
+		await store().next();
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toMatchObject({ by: "next" });
+		expect(store().starting?.song).toBeUndefined();
+		await look(song(5));
+		expect(playing()).toBe("Song 5");
+		expect(store().starting).toBeNull();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 5 by Band");
+	});
+
+	it("works until the look after Previous, and on a song that starts over for no longer than that", async () => {
+		usePlayer.setState({ state: snapshot(1_000) });
+		const press = store().previous();
+		expect(store().starting).toMatchObject({ by: "previous" });
+		await press;
+		// Spotify hasn't got there yet.
+		await look(track, 1_500);
+		expect(store().starting).not.toBeNull();
+		await vi.advanceTimersByTimeAsync(1_100);
+		await look(track, 1_100);
+		expect(store().starting).toBeNull();
+		// Said once: the song is the one on show.
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Abc by Band");
+	});
+
+	it("doesn't guess where Next goes from the song a Previous, unseen yet, has left", async () => {
+		queueOnHand();
+		usePlayer.setState({ state: snapshot(1_000, { context: playlist }) });
+		await store().previous();
+		await store().next();
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toMatchObject({ by: "next" });
+		// Back a song and on again: the one that was playing.
+		await look(track, 1_200);
+		await vi.advanceTimersByTimeAsync(1_100);
+		await look(track, 1_100);
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toBeNull();
+
+		// Known again, Next shows its song at once.
+		await store().next();
+		expect(playing()).toBe("Song 1");
+		await store().previous();
+		await store().next();
+		await look(song(1));
+		expect(playing()).toBe("Song 1");
+	});
+
+	it("shows what plays when the first of two quick Nexts is refused", async () => {
+		queueOnHand();
+		const answers = [later(), later()];
+		for (const a of answers) vi.mocked(api.next).mockReturnValueOnce(a.promise);
+		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+		const presses = [store().next(), store().next()];
+		expect(playing()).toBe("Song 2");
+		answers[0].reject(new SpotifyError("Service unavailable", 503, "server"));
+		await presses[0];
+		expect(store().starting).toMatchObject({ by: "next" });
+		expect(store().starting?.song).toBeUndefined();
+		answers[1].resolve();
+		await presses[1];
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("");
+		await look(song(1));
+		expect(playing()).toBe("Song 1");
+		expect(store().starting).toBeNull();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 1 by Band");
+	});
+
+	it("shows the song Previous went back to though Next was answered last", async () => {
+		queueOnHand();
+		const skip = later();
+		vi.mocked(api.next).mockReturnValueOnce(skip.promise);
+		const next = store().next();
+		await store().previous();
+		skip.resolve();
+		await next;
+		await look(track, 1_000);
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toBeNull();
+	});
+
+	it("doesn't guess where Next goes from a queue asked for just after shuffle", async () => {
+		queueOnHand();
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000, { shuffle: true, context: playlist }));
+		await store().toggleShuffle();
+		await vi.advanceTimersByTimeAsync(500);
+		// Still in the list's own order.
+		queueOnHand();
+		await store().next();
+		expect(playing()).toBe("Abc");
+		await vi.advanceTimersByTimeAsync(2_000);
+		await look(song(9));
+		// The answer from before it settled is no better later on.
+		await store().next();
+		expect(playing()).toBe("Song 9");
+		await look(song(5));
+		await vi.advanceTimersByTimeAsync(10);
+		queueOnHand({ currentUri: song(5).uri });
+		await store().next();
+		expect(playing()).toBe("Song 1");
+	});
+
+	it("shows where Next goes just after a list has started, once the queue is that list's", async () => {
+		await store().playTracks([song(5), ...upcoming]);
+		await vi.advanceTimersByTimeAsync(100);
+		queueOnHand({ currentUri: song(5).uri });
+		await store().next();
+		expect(playing()).toBe("Song 1");
+		await store().next();
+		expect(playing()).toBe("Song 2");
+	});
+
+	it("does so once a look has said which song the list started with", async () => {
+		await store().playContext(playlist.uri);
+		await look(song(5));
+		await vi.advanceTimersByTimeAsync(10);
+		queueOnHand({ currentUri: song(5).uri });
+		await store().next();
+		expect(playing()).toBe("Song 1");
+	});
+
+	it.each<[string, Track, string]>([
+		["is still the one from before", song(1), track.uri],
+		["is about the same song, which played before too", track, track.uri],
+	])("doesn't guess where Next goes just after a list has started, while the queue %s", async (_, first, currentUri) => {
+		await store().playTracks([first, song(7)]);
+		await vi.advanceTimersByTimeAsync(100);
+		queueOnHand({ currentUri });
+		await store().next();
+		expect(playing()).toBe(first.name);
+		expect(store().starting).toMatchObject({ by: "next" });
+	});
+
+	it("Play goes ahead while Next, pressed on paused music, waits for a device", async () => {
+		queueOnHand();
+		usePlayer.setState({ state: snapshot(30_000, { isPlaying: false, context: playlist }) });
+		const devices = later<Device[]>();
+		vi.mocked(api.next).mockRejectedValueOnce(new SpotifyError("No active device found", 404, "no_active_device"));
+		vi.mocked(api.getDevices).mockReturnValueOnce(devices.promise);
+		const next = store().next();
+		await vi.advanceTimersByTimeAsync(100);
+		await store().togglePlay();
+		devices.resolve([PC]);
+		await next;
+		expect(api.play).toHaveBeenCalledTimes(1);
+		expect(api.next).toHaveBeenCalledTimes(2);
+	});
+
+	it("goes by Spotify once it has taken back a song that took long to start", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { isPlaying: false, context: playlist }) });
+		const answer = later();
+		vi.mocked(api.play).mockReturnValueOnce(answer.promise);
+		const press = store().playTracks(upcoming, song(2));
+		await vi.advanceTimersByTimeAsync(4_000);
+		vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(30_000, { isPlaying: false, context: playlist }));
+		await store().refresh();
+		expect(playing()).toBe("Abc");
+		answer.resolve();
+		await press;
+		await vi.advanceTimersByTimeAsync(10);
+		await look(song(2));
+		expect(store().state).toMatchObject({ item: song(2), isPlaying: true });
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 2 by Band");
+	});
+
+	it("keeps the first song of all on show while Spotify still says that nothing plays", async () => {
+		usePlayer.setState({ state: null });
+		await store().playTracks(upcoming, song(2));
+		await store().refresh();
+		expect(playing()).toBe("Song 2");
+		await vi.advanceTimersByTimeAsync(3_100);
+		await store().refresh();
+		expect(store().state).toBeNull();
+	});
+
+	it("starts the song that plays again from 0:00, not from where Spotify says a moment longer", async () => {
+		usePlayer.setState({ state: snapshot(60_000, { context: null }) });
+		await store().playTracks([track, song(1)], track);
+		await vi.advanceTimersByTimeAsync(400);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_400));
+		await store().refresh();
+		expect(live()).toBeLessThan(1_000);
+
+		// Refused, Spotify's time is the right one.
+		vi.mocked(api.play).mockRejectedValueOnce(new SpotifyError("Service unavailable", 503, "server"));
+		await store().playTracks([track, song(1)], track);
+		await store().refresh();
+		expect(live()).toBeGreaterThan(60_000);
+	});
+
+	it("shows music started on a phone while a playlist waits for a device here", async () => {
+		const devices = later<Device[]>();
+		vi.mocked(api.play).mockRejectedValueOnce(new SpotifyError("No active device found", 404, "no_active_device"));
+		vi.mocked(api.getDevices).mockReturnValueOnce(devices.promise);
+		const press = store().playContext("spotify:playlist:q");
+		await vi.advanceTimersByTimeAsync(100);
+		await look(song(9));
+		expect(playing()).toBe("Song 9");
+		expect(store().starting).toMatchObject({ by: "list" });
+		devices.resolve([]);
+		await press;
+	});
+
+	it("says which song Play starts: the one on show at once, or with none, the one Spotify then plays", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { isPlaying: false }) });
+		await store().togglePlay();
+		expect(store().starting).toBeNull();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Abc by Band");
+
+		usePlayer.setState({ state: null });
+		const press = store().togglePlay();
+		expect(store().starting).toMatchObject({ by: "play" });
+		await press;
+		await look(song(6));
+		expect(store().starting).toBeNull();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 6 by Band");
+	});
+
+	it("neither shows a song nor works while Spotify allows no skipping (an ad, some podcasts)", async () => {
+		queueOnHand();
+		usePlayer.setState({ state: snapshot(30_000, { disallows: { next: true, previous: true, seek: true } }) });
+		await store().next();
+		await store().previous();
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toBeNull();
+		expect(api.next).not.toHaveBeenCalled();
+	});
+
+	it("lets the song after a podcast be controlled, unless it is refused", async () => {
+		const disallows = { shuffle: true, next: true } as const;
+		usePlayer.setState({ state: snapshot(30_000, { disallows }) });
+		vi.mocked(api.getPlaybackState).mockReturnValue(new Promise(() => {}));
+		vi.mocked(api.play).mockRejectedValueOnce(new SpotifyError("Service unavailable", 503, "server"));
+		const press = store().playTracks(upcoming);
+		expect(store().state?.disallows).toBeUndefined();
+		await press;
+		expect(store().state?.disallows).toEqual(disallows);
+	});
+
+	it("starts a playlist at the song chosen, and leaves shuffle as it is", async () => {
+		usePlayer.setState({ state: snapshot(30_000, { shuffle: true }) });
+		const press = store().playContext("spotify:playlist:q", { offsetUri: song(3).uri, song: song(3) });
+		expect(store().state).toMatchObject({ item: song(3), context: { type: "playlist", uri: "spotify:playlist:q" }, shuffle: true });
+		await press;
+		expect(api.setShuffle).not.toHaveBeenCalled();
+	});
+
+	it("says a whole playlist is starting, as its first song isn't known", async () => {
+		const press = store().playContext("spotify:playlist:q", { shuffle: true });
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toMatchObject({ by: "list" });
+		await press;
+		await look(song(4));
+		await vi.advanceTimersByTimeAsync(100);
+		expect(heard()).toBe("Playing Song 4 by Band");
+		expect(store().starting).toBeNull();
+	});
+
+	it("shows a song chosen during a jump through the queue at once, and Spotify plays it after the skip on its way", async () => {
+		queueOnHand();
+		const skip = later();
+		vi.mocked(api.next).mockReturnValueOnce(skip.promise);
+		const jump = store().playFromQueue(song(3), 2);
+		await vi.advanceTimersByTimeAsync(0);
+		const press = store().playTracks([song(7)]);
+		expect(playing()).toBe("Song 7");
+		skip.resolve();
+		await Promise.all([jump, press]);
+		expect(playing()).toBe("Song 7");
+		expect(api.next).toHaveBeenCalledTimes(1);
+		await look(song(7));
+		expect(playing()).toBe("Song 7");
+	});
+
+	it("Next pressed during a jump goes on from the song the jump reaches", async () => {
+		queueOnHand();
+		const skip = later();
+		vi.mocked(api.next).mockReturnValueOnce(skip.promise);
+		const jump = store().playFromQueue(song(1), 0);
+		await vi.advanceTimersByTimeAsync(0);
+		const press = store().next();
+		expect(playing()).toBe("Song 1");
+		expect(store().starting).toMatchObject({ by: "next" });
+		skip.resolve();
+		await Promise.all([jump, press]);
+		expect(api.next).toHaveBeenCalledTimes(2);
+		await look(song(2));
+		expect(playing()).toBe("Song 2");
+		expect(store().starting).toBeNull();
+	});
+
+	it("keeps the song on show while a device is found for it", async () => {
+		usePlayer.setState({ state: null });
+		const noDevice = new SpotifyError("No active device found", 404, "no_active_device");
+		const devices = later<Device[]>();
+		vi.mocked(api.play).mockRejectedValueOnce(noDevice);
+		vi.mocked(api.getDevices).mockReturnValueOnce(devices.promise);
+		const press = store().playTracks(upcoming);
+		await vi.advanceTimersByTimeAsync(10);
+		// Nothing plays yet.
+		vi.mocked(api.getPlaybackState).mockResolvedValue(null);
+		await store().refresh();
+		expect(playing()).toBe("Song 1");
+		devices.resolve([PC]);
+		await press;
+		expect(api.transferPlayback).toHaveBeenCalledWith("pc", false);
+		expect(playing()).toBe("Song 1");
+	});
+
+	it("shows nothing again when there is no device to play on", async () => {
+		usePlayer.setState({ state: null });
+		vi.mocked(api.play).mockRejectedValue(new SpotifyError("No active device found", 404, "no_active_device"));
+		const press = store().playTracks(upcoming);
+		expect(playing()).toBe("Song 1");
+		await press;
+		expect(store()).toMatchObject({ state: null, issue: "no_device", starting: null });
+	});
+
+	it("goes by what plays when Spotify leaves the press unanswered, and the press shows that it is working", async () => {
+		const answer = later();
+		vi.mocked(api.play).mockReturnValueOnce(answer.promise);
+		const press = store().playTracks(upcoming, song(2));
+		await vi.advanceTimersByTimeAsync(3_100);
+		await look(track, 34_000);
+		expect(playing()).toBe("Abc");
+		expect(store().starting).toMatchObject({ by: "list" });
+		expect(store().starting?.song).toBeUndefined();
+		answer.resolve();
+		await press;
+		await look(song(2));
+		expect(playing()).toBe("Song 2");
+		expect(store().starting).toBeNull();
+	});
+
+	it("shows nothing of a press from before a sign-out", async () => {
+		const answer = later();
+		vi.mocked(api.play).mockReturnValueOnce(answer.promise);
+		const press = store().playTracks(upcoming, song(2));
+		useAuth.setState({ session: useAuth.getState().session + 1 });
+		store().resetAll();
+		answer.reject(offline());
+		await press;
+		expect(store()).toMatchObject({ state: null, starting: null, issue: null });
+		expect(toasts()).toEqual([]);
+	});
+
+	it("says that a song is in the queue at once, and takes that back with the reason if it isn't", async () => {
+		const answer = later();
+		vi.mocked(api.addToQueue).mockReturnValueOnce(answer.promise);
+		const add = store().addToQueue(song(1));
+		expect(toasts()).toEqual(["Added “Song 1” to the queue"]);
+		answer.reject(new SpotifyError("Service unavailable", 503, "server"));
+		await add;
+		expect(useToasts.getState().toasts).toMatchObject([{ title: "“Song 1” wasn't added to the queue", description: expect.stringContaining("Spotify had a problem."), tone: "error" }]);
+		await store().addToQueue(song(2));
+		expect(toasts()[1]).toBe("Added “Song 2” to the queue");
 	});
 });

@@ -115,10 +115,10 @@ export function setLiked(track: Track, liked: boolean): void {
 	if (!sync.running) void run(sync);
 }
 
-/** Whether a song is liked, and a way to change it. Spotify isn't asked while `wanted` is false (a closed menu). */
-export function useLiked(track: Track | null | undefined, wanted = true) {
+/** Whether a song is liked, and a way to change it. Not `wanted` (a closed menu), or not to `ask`, it sends no request. */
+export function useLiked(track: Track | null | undefined, { wanted = true, ask = true } = {}) {
 	const likable = canLike(track);
-	const query = useIsLiked(likable && wanted ? track.uri : null);
+	const query = useIsLiked(likable && wanted ? track.uri : null, ask);
 	const liked = likable && wanted ? query.data : undefined;
 	return {
 		likable,

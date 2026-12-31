@@ -784,6 +784,29 @@ test.describe("the queue beside the page", () => {
 		await expect.poll(() => titles(page, "Up next").then((t) => t.slice(0, album.length))).toEqual(album);
 	});
 
+	test("each press of Next shows the song after at once, and only the last is looked up", async ({ page }) => {
+		const log = await mockSpotify(page);
+		// From a song that isn't on already: the queue then says which list it is from.
+		const order = (await playPlaylist(page)).slice(3);
+		await playRow(page, "Tracks in Playlist 1", 3);
+		await queueButton(page).click();
+		await expect.poll(async () => (await titles(page, "Up next"))[0]).toBe(order[1]);
+		const hearts = () => log.requests.filter((r) => r.path.startsWith("/me/library/contains")).length;
+		const before = hearts();
+		const answer = await holdAnswers(page, apiPath("/me/player/next"));
+		const next = playerBar(page).getByRole("button", { name: "Next", exact: true });
+		for (const song of order.slice(1, 4)) {
+			await next.click();
+			await expect(inPlayer(page, song)).toBeVisible();
+		}
+		await expect(next).not.toHaveAttribute("aria-busy");
+		answer();
+		await expect.poll(() => skips(log)).toBe(3);
+		await expect.poll(async () => (await titles(page, "Up next"))[0]).toBe(order[4]);
+		await expect(inPlayer(page, order[3])).toBeVisible();
+		await expect.poll(() => hearts()).toBe(before + 1);
+	});
+
 	test("a button that brings part of the page beside it into view moves that page, not the whole app", async ({ page }) => {
 		await seedDemo(page, { queueOpen: true });
 		await page.goto("/import");

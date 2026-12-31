@@ -27,6 +27,7 @@ import { useAuth } from "../../spotify/auth";
 import { BUCKET_LABEL, BUCKET_TICK } from "../charts/bucketLabels";
 import { BarList, ColumnChart } from "../charts/Charts";
 import { Artwork } from "../media/Artwork";
+import { PlayButton } from "../player/PlayButton";
 import { Button, IconButton } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { EntityArt } from "./EntityArt";
@@ -155,9 +156,9 @@ function Header({
 				</p>
 				<div className="mt-3 flex flex-wrap gap-2">
 					{play && signedIn ? (
-						<Button size="sm" icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void play()}>
+						<PlayButton size="sm" icon={<Play aria-hidden className="size-4 fill-current" />} onPlay={() => void play()}>
 							Play
-						</Button>
+						</PlayButton>
 					) : null}
 					{songUri && signedIn ? (
 						<IconButton

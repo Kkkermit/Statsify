@@ -2,9 +2,11 @@ import { Play } from "lucide-react";
 import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
+import { usePressed } from "../../player/usePressed";
 import type { CardOptions } from "../../settings/layout";
 import { Artwork } from "../media/Artwork";
 import { CardGrid, CardGridSkeleton, MediaCard } from "../media/Cards";
+import { PressIcon } from "../player/PressIcon";
 import { Skeleton } from "../ui/Feedback";
 
 /** The size of the rows in a `CardView` shown as a list; null in a grid, or outside one. */
@@ -40,6 +42,8 @@ function MediaRow({
 	menu,
 	size,
 }: CardProps & { size: CardOptions["size"] }) {
+	const [pressed, press] = usePressed();
+	const working = pressed !== null;
 	return (
 		<div className="group relative flex min-h-14 items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2 has-[[data-card-link]:focus-visible]:bg-surface-2 has-[[data-card-link]:focus-visible]:outline-2 has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-accent-text sm:px-3">
 			{rank !== undefined ? (
@@ -58,10 +62,13 @@ function MediaRow({
 						type="button"
 						aria-label={`Play ${title}`}
 						data-tip="Play"
-						onClick={onPlay}
-						className="absolute inset-0 z-10 m-auto grid size-8 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+						aria-busy={working || undefined}
+						onClick={() => press("", onPlay)}
+						className="absolute inset-0 z-10 m-auto grid size-8 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-pop transition-opacity group-hover:opacity-100 focus-visible:opacity-100 aria-busy:opacity-100 [@media(hover:none)]:opacity-100"
 					>
-						<Play aria-hidden className="size-3.5 translate-x-px fill-current" />
+						<PressIcon working={working}>
+							<Play aria-hidden className="size-3.5 translate-x-px fill-current" />
+						</PressIcon>
 					</button>
 				) : null}
 			</div>
