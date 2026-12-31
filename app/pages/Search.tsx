@@ -86,7 +86,7 @@ function SearchView() {
 		<Page title={term ? `Search: ${term}` : "Search"}>
 			<PageHeader eyebrow="Find anything" title="Search" description="Your library and playlists, the whole Spotify catalogue, and Statsify's own pages and settings." />
 			<form role="search" onSubmit={(e) => e.preventDefault()} className="mb-8">
-				<label className="flex h-14 items-center gap-3 rounded-full border border-line-strong bg-surface-2 px-5 transition-colors focus-within:border-fg">
+				<label className="flex h-14 items-center gap-3 rounded-full border border-line-strong bg-surface-2 px-5 transition-colors focus-within:border-fg not-focus-within:hover:border-muted">
 					<SearchIcon aria-hidden className="size-5 text-muted" />
 					<input
 						ref={inputRef}
@@ -112,7 +112,7 @@ function SearchView() {
 								// shortcuts.
 								inputRef.current?.focus();
 							}}
-							className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
+							className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-3 hover:text-fg"
 						>
 							<X aria-hidden className="size-5" />
 						</button>

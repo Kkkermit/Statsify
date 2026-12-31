@@ -82,27 +82,30 @@ export function Dialog({
 			}}
 			aria-labelledby={titleId}
 			className={cn(
-				"m-auto w-[min(32rem,calc(100vw-2rem))] animate-pop rounded-2xl border border-line-strong bg-surface p-0 text-fg shadow-pop backdrop:bg-black/60 backdrop:backdrop-blur-sm",
+				"m-auto w-[min(32rem,calc(100vw-2rem))] animate-pop rounded-2xl border border-line-strong bg-surface p-0 text-fg shadow-pop backdrop:animate-fade-in backdrop:bg-black/60 backdrop:backdrop-blur-sm",
 				className,
 			)}
 		>
 			{open ? (
 				// DialogActions counts on the title row being the first child.
-				<div className="p-6">
-					<div className="mb-4 flex items-start justify-between gap-4">
+				<div className="relative p-6">
+					<div className="mb-4 min-h-8 pr-12">
 						{header ? (
-							<div className="min-w-0 flex-1">{header(titleId)}</div>
+							header(titleId)
 						) : (
-							<div className="min-w-0 flex-1">
+							<>
 								<h2 id={titleId} className="text-xl font-bold [overflow-wrap:anywhere]">
 									{title}
 								</h2>
 								{description ? <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{description}</p> : null}
-							</div>
+							</>
 						)}
-						<IconButton label="Close" size="sm" onClick={onClose} aria-keyshortcuts="Escape" className="shrink-0">
-							<X aria-hidden className="size-4" />
-						</IconButton>
+						{/* As tall as the dialog's contents, so that Close stays in its corner while they scroll. */}
+						<div className="pointer-events-none absolute inset-0 z-20 p-6">
+							<IconButton label="Close" size="sm" onClick={onClose} aria-keyshortcuts="Escape" className="pointer-events-auto !sticky top-4 ml-auto !grid bg-surface">
+								<X aria-hidden className="size-4" />
+							</IconButton>
+						</div>
 					</div>
 					{children}
 				</div>

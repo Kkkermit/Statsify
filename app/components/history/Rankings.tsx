@@ -163,36 +163,39 @@ export function Rankings({
 				</p>
 			) : (
 				<>
-					<div
-						aria-hidden
-						className="hidden grid-cols-[2rem_2.75rem_minmax(0,1fr)_5.5rem_6.5rem_7.5rem_7.5rem] gap-3 border-b border-line px-2 pb-2 text-xs font-semibold text-subtle @3xl:grid"
-					>
-						<span className="text-right">#</span>
-						<span />
-						<span>{kind === "track" ? "Song" : kind === "artist" ? "Artist" : "Album"}</span>
-						<span className={cn("text-right", !byTime && !byFirst && !byLast && "text-fg")}>Streams</span>
-						<span className={cn("text-right", byTime && "text-fg")}>Time</span>
-						<span className={cn("text-right", byFirst && "text-fg")}>First listened</span>
-						<span className={cn("text-right", byLast && "text-fg")}>Last listened</span>
+					{/* The header's own box: it stays in view for the rows, not for what's under them. */}
+					<div>
+						<div
+							aria-hidden
+							className="sticky-head -mt-2 hidden grid-cols-[2rem_2.75rem_minmax(0,1fr)_5.5rem_6.5rem_7.5rem_7.5rem] gap-3 border-b border-line px-2 py-2 text-xs font-semibold text-subtle @3xl:grid"
+						>
+							<span className="text-right">#</span>
+							<span />
+							<span>{kind === "track" ? "Song" : kind === "artist" ? "Artist" : "Album"}</span>
+							<span className={cn("text-right", !byTime && !byFirst && !byLast && "text-fg")}>Streams</span>
+							<span className={cn("text-right", byTime && "text-fg")}>Time</span>
+							<span className={cn("text-right", byFirst && "text-fg")}>First listened</span>
+							<span className={cn("text-right", byLast && "text-fg")}>Last listened</span>
+						</div>
+						<ol
+							aria-label={`Your ${label.toLowerCase()}, ${sortLabel.toLowerCase()}`}
+							className="divide-y divide-line"
+						>
+							{visible.map((r, i) => (
+								<RankRow
+									key={r.key}
+									row={r}
+									rank={i + 1}
+									now={now}
+									top={top}
+									byTime={byTime}
+									byFirst={byFirst}
+									byLast={byLast}
+									onOpen={() => openEntity({ ref: r.ref, range, rangeLabel })}
+								/>
+							))}
+						</ol>
 					</div>
-					<ol
-						aria-label={`Your ${label.toLowerCase()}, ${sortLabel.toLowerCase()}`}
-						className="divide-y divide-line"
-					>
-						{visible.map((r, i) => (
-							<RankRow
-								key={r.key}
-								row={r}
-								rank={i + 1}
-								now={now}
-								top={top}
-								byTime={byTime}
-								byFirst={byFirst}
-								byLast={byLast}
-								onOpen={() => openEntity({ ref: r.ref, range, rangeLabel })}
-							/>
-						))}
-					</ol>
 					{rows.length > visible.length ? (
 						<div className="mt-4 flex justify-center">
 							<Button variant="outline" size="sm" onClick={() => setMore({ key: viewKey, shown: shown + 40 })}>
@@ -267,7 +270,7 @@ function RankRow({
 						data-row-button
 						onClick={onOpen}
 						aria-label={`${row.name}${sub ? `, ${sub}` : ""}: ${pluralize(row.streams, "stream")}, ${formatListening(row.ms)}, first listened ${dateCell(row.firstTs, now)}, last listened ${dateCell(row.lastTs, now)}. Show details`}
-						className="block w-full min-w-0 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none"
+						className="block w-full min-w-0 text-left after:absolute @3xl:scroll-mt-14 after:inset-0 after:rounded-lg focus-visible:outline-none"
 					>
 						{/* The space keeps the two lines apart in the button's text. */}
 						<span className="block truncate text-sm font-semibold text-fg">{row.name}</span>{" "}

@@ -348,8 +348,11 @@ test("an Arabic name too long for its row is cut at its end, still in line with 
 				range.setEnd(el.firstChild!, 1);
 				const first = range.getBoundingClientRect();
 				const line = el.getBoundingClientRect();
+				const whole = document.createRange();
+				whole.selectNodeContents(el);
 				return {
-					tooLong: el.scrollWidth > el.clientWidth,
+					// Not `scrollWidth`: a clipped line doesn't count what runs out to its left.
+					tooLong: whole.getBoundingClientRect().width > el.clientWidth,
 					startShows: first.left >= line.left - 1 && first.right <= line.right + 1,
 					align: getComputedStyle(el).textAlign,
 				};
