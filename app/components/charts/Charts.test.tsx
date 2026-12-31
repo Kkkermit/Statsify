@@ -84,6 +84,11 @@ describe("<AreaChart /> by keyboard", () => {
 		expect(status.closest('[role="img"]')).toBeNull();
 	});
 
+	it("counts a single point as one", () => {
+		render(<AreaChart points={points.slice(1, 2)} label="Listening" formatX={() => "Feb"} formatValue={(v) => `${v} h`} />);
+		expect(screen.getByRole("img", { name: /^Listening\. 1 point\. Peak 2 h on Feb\./ })).toBeInTheDocument();
+	});
+
 	it("goes to its first and last point with Home and End, without scrolling the page away", () => {
 		render(<AreaChart points={points} label="Listening" formatX={(t) => `Month ${new Date(t).getUTCMonth() + 1}`} formatValue={(v) => `${v} h`} />);
 		const chart = screen.getByRole("img", { name: /^Listening\./ });
