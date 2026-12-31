@@ -51,8 +51,9 @@ export const sessionScope = (): Scope => scopeOf(useAuth.getState().status);
  */
 export function forgetAnswers(): void {
 	const scope = sessionScope();
-	void queryClient.resetQueries({ queryKey: [scope] });
-	queryClient.removeQueries({ predicate: (q) => !q.isActive() || q.queryKey[0] !== scope });
+	// Not `type: "inactive"`: that also takes what a page shows without asking for it.
+	queryClient.removeQueries({ predicate: (q) => q.getObserversCount() === 0 || q.queryKey[0] !== scope });
+	void queryClient.resetQueries();
 }
 
 /** The cache scope, which keeps demo data and accounts apart, and whether Spotify can be asked at all. */

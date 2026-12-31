@@ -67,6 +67,19 @@ describe("forgetAnswers", () => {
 		await waitFor(() => expect(top.current.data).toEqual(first));
 		queryClient.clear();
 	});
+
+	it("still reaches what a page shows without asking for it, as an artist's page does with Liked Songs", () => {
+		enterDemo();
+		queryClient.setQueryData(["demo", "idle"], "theirs");
+		const shown = new QueryObserver(queryClient, { queryKey: ["demo", "idle"], queryFn: () => "yours", enabled: false });
+		const unsubscribe = shown.subscribe(() => undefined);
+		forgetAnswers();
+		expect(shown.getCurrentResult().data).toBeUndefined();
+		queryClient.setQueryData(["demo", "idle"], "yours");
+		expect(shown.getCurrentResult().data).toBe("yours");
+		unsubscribe();
+		queryClient.clear();
+	});
 });
 
 describe("a page opened from a list", () => {
