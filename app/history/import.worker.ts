@@ -41,6 +41,7 @@ const PRIVATE = "Nothing was imported. What you chose holds personal details, wh
 const NOT_JSON = "Damaged or incomplete file";
 const NO_PLAYS = "No plays in it";
 const NOT_A_ZIP = "Damaged or incomplete zip";
+const AGAIN = " Download it again from the link in Spotify's email.";
 const TOO_LARGE = "File is too large to import";
 const UNFAMILIAR = "Not in a form Statsify can read";
 const PARTLY = "Some of it isn't in a form Statsify can read";
@@ -218,7 +219,7 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 			// A file that couldn't be read may be the right one, cut short.
 			const failed = results.find((r) => r.error) ?? unread[0];
 			const message = failed
-				? `Nothing was imported. ${failed.name}: ${failed.error}.`
+				? `Nothing was imported. ${failed.name}: ${failed.error}.${[NOT_JSON, NOT_A_ZIP].includes(failed.error ?? "") ? AGAIN : ""}`
 				: leftAlone.size
 					? PRIVATE
 					: NOT_FOUND;

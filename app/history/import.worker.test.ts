@@ -204,7 +204,7 @@ describe("import worker", () => {
 	it("says why when nothing could be read", async () => {
 		const posted = await runImport([new File(["not a zip"], "my_spotify_data.zip")]);
 		expect(posted).toEqual([
-			{ type: "error", message: "Nothing was imported. my_spotify_data.zip: Damaged or incomplete zip." },
+			{ type: "error", message: "Nothing was imported. my_spotify_data.zip: Damaged or incomplete zip. Download it again from the link in Spotify's email." },
 		]);
 	});
 
@@ -214,7 +214,7 @@ describe("import worker", () => {
 			const posted = await runImport([new File([contents], "Streaming_History_Audio_2024.json")]);
 			expect(posted.at(-1)).toEqual({
 				type: "error",
-				message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file.",
+				message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file. Download it again from the link in Spotify's email.",
 			});
 		}
 	});
@@ -229,7 +229,7 @@ describe("import worker", () => {
 		const posted = await runImport([new File([bytes], "my_spotify_data.zip")]);
 		expect(posted.at(-1)).toEqual({
 			type: "error",
-			message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file.",
+			message: "Nothing was imported. Streaming_History_Audio_2024.json: Damaged or incomplete file. Download it again from the link in Spotify's email.",
 		});
 	});
 
@@ -434,7 +434,7 @@ describe("an Account data export", () => {
 		const posted = await runImport([zip(zipExport({ "YourLibrary.json": '{"tracks":[' }))]);
 		expect(posted.at(-1)).toEqual({
 			type: "error",
-			message: "Nothing was imported. YourLibrary.json: Damaged or incomplete file.",
+			message: "Nothing was imported. YourLibrary.json: Damaged or incomplete file. Download it again from the link in Spotify's email.",
 		});
 	});
 
