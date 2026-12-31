@@ -50,6 +50,20 @@ export function useClosesOnMove(open: boolean, close: () => void): void {
 }
 
 /**
+ * Closes a cover over the app that isn't a `<dialog>` at Android's Back, which would otherwise leave the page. Esc
+ * comes here too where it's a close request, once the page's own listeners have had it.
+ */
+export function useClosesOnBack(open: boolean, close: () => void): void {
+	const closes = useEffectEvent(close);
+	useEffect(() => {
+		if (!open || !("CloseWatcher" in window)) return;
+		const watcher = new CloseWatcher();
+		watcher.onclose = () => closes();
+		return () => watcher.destroy();
+	}, [open]);
+}
+
+/**
  * The history entry a page was opened at, by a link, Back or Forward. The page's own changes to
  * its address (a tab, a search as it's typed) replace the entry and don't count.
  */

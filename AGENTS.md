@@ -1458,6 +1458,9 @@ through `announce()`; errors are `role="alert"`, progress is `role="status"`.
   (`useClosesOnMove` in `lib/hooks.ts`), so Back closes it, and layers under a dialog leave the keys
   to it (`topDialog()`). A `Menu` hears keys only with focus in it: it closes when focus goes
   elsewhere, and `useRouteFocus` leaves focus in one that's open.
+- **Android's Back** closes a dialog by itself. The two covers that aren't `<dialog>`s, the More sheet and
+  the full-screen player, close at it through `useClosesOnBack` (`lib/hooks.ts`: `CloseWatcher`, no history
+  entries); a new one needs the same.
 - **Tooltips** come from one layer (`components/ui/Tooltips.tsx`, helpers in `tips.ts`) reading
   `data-tip` (never `title`). Give every icon-only or ambiguous control one; don't add one that
   only repeats a visible label. `data-tip-state` adds a toggle's state ("Repeat: off": say it
