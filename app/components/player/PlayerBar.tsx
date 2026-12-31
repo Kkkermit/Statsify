@@ -56,7 +56,8 @@ export function PlayerBar() {
 	const track = usePlayer((s) => s.state?.item ?? null);
 	const playing = usePlayer((s) => Boolean(s.state?.isPlaying));
 	const device = usePlayer((s) => s.state?.device ?? null);
-	const nothing = usePlayer((s) => (s.error ? "Couldn't check your player" : (unnamed(s.state)?.title ?? "Nothing playing")));
+	// Before the first look at the player is answered, "Nothing playing" would be a guess.
+	const nothing = usePlayer((s) => (s.error ? "Couldn't check your player" : (unnamed(s.state)?.title ?? (s.loaded ? "Nothing playing" : "Checking your player"))));
 	const hint = usePlayer((s) => (s.error ? undefined : unnamed(s.state)?.detail));
 	const [devicesOpen, setDevicesOpen] = useState(false);
 	const lyrics = useLyricsToggle();

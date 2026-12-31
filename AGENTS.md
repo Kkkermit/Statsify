@@ -555,8 +555,8 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   songs chosen and so on still waiting, only the last goes out; Next and Previous go out together, and
   volume and repeat wait for nothing but themselves. A new command needs its kind there (`pressed`),
   and a retry on another device takes one turn with the move there. A failed look at the player is
-  kept (`error`), so Now Playing and the queue show it with Try again, and the Overview's card
-  and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
+  kept (`error`), so Now Playing, the Lyrics page, the full-screen player and the queue show it with Try again, and the
+  Overview's card and the player bar say so, rather than "Nothing is playing"; and Play pressed then leaves alone music it finds playing. Controls Spotify stops allowing are `aria-disabled`, not `disabled`, so a focused one
   keeps focus.
 - Spotify's `actions.disallows` becomes `PlaybackState.disallows`; `canControl(state, action)`
   greys out what it would refuse (skipping in an ad, shuffle on a podcast), and a restricted
