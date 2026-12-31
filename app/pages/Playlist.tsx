@@ -123,6 +123,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	// In its own order Spotify plays the playlist itself. Any other order, or a search, plays the songs on screen, so Play
 	// waits until they have all arrived.
 	const inOrder = sort === "position" && !desc && !query;
+	const waits = !inOrder && !complete;
 	const playFrom = (start?: Track) => {
 		if (!p || !inOrder) return void playTracks(tracks, start);
 		// For a song that is in the playlist twice, only its place says which one to go on from. Its place here is Spotify's
@@ -182,7 +183,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 			</header>
 
 			<div className="mb-6 flex flex-wrap items-center gap-3">
-				<PlayButton size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} onPlay={() => playFrom()} disabled={!p || (!inOrder && !complete)}>
+				<PlayButton size="lg" icon={<Play aria-hidden className="size-5 fill-current" />} onPlay={() => playFrom()} disabled={!p || waits} aria-describedby={waits ? "playlist-wait" : undefined}>
 					Play
 				</PlayButton>
 				<PlayButton size="lg" variant="outline" icon={<Shuffle aria-hidden className="size-5" />} disabled={!p} onPlay={() => p && void playContext(p.uri, { shuffle: true })}>
@@ -269,13 +270,16 @@ function PlaylistView({ id }: { id: string | undefined }) {
 							}}
 						/>
 					) : null}
-					<p role="status" className="mb-2 px-2 text-sm text-muted">
-						{!complete
-							? `Loading songs · ${formatNumber(items.progress.loaded)}${items.progress.total ? ` of ${formatNumber(items.progress.total)}` : ""}`
-							: query
-								? `${formatNumber(view.length)} of ${pluralize(all.length, "song")} match “${query}”`
-								: pluralize(all.length, "song")}
-					</p>
+					<div className="mb-2 flex flex-wrap gap-x-2 px-2 text-sm text-muted">
+						<p role="status">
+							{!complete
+								? `Loading songs · ${formatNumber(items.progress.loaded)}${items.progress.total ? ` of ${formatNumber(items.progress.total)}` : ""}`
+								: query
+									? `${formatNumber(view.length)} of ${pluralize(all.length, "song")} match “${query}”`
+									: pluralize(all.length, "song")}
+						</p>
+						{waits ? <p id="playlist-wait">Play works once they're all here.</p> : null}
+					</div>
 					{view.length ? (
 						<TrackList
 							label={`Tracks in ${p?.name ?? "playlist"}`}

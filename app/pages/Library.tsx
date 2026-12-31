@@ -294,6 +294,9 @@ function DeleteFolderButton({ folder, onDone }: { folder: Folder; onDone: () => 
 	);
 }
 
+/** The most songs one request plays (`playTracks`). */
+const PLAYED_AT_ONCE = 100;
+
 function Liked() {
 	const { data, isPending, isError, error, refetch, progress } = useSavedTracks();
 	const playTracks = usePlayer((s) => s.playTracks);
@@ -305,6 +308,9 @@ function Liked() {
 	const filtered = useMemo(() => tracks.filter((t) => matchesTrack(t, query)), [tracks, query]);
 	const addedAt = useMemo(() => new Map(saved.map((s) => [s.track.id, s.addedAt])), [saved]);
 	const songs = useSongListOptions();
+	// Shuffle draws from every song and a search looks through them all, but Play sends the first ones as they are.
+	const enough = useMemo(() => tracks.filter((t) => t.uri && !t.isLocal).length >= PLAYED_AT_ONCE, [tracks]);
+	const canPlay = Boolean(data) || (!query && enough);
 
 	if (isError && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
 	if (!tracks.length)
@@ -325,26 +331,30 @@ function Liked() {
 		<>
 			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
 			<div className="mb-6 flex flex-col gap-3 sm:@md:flex-row sm:@md:items-center sm:@md:justify-between">
-				{/* Until every song has arrived, the search covers those that have, and Play and Shuffle wait. */}
+				{/* Until every song has arrived, the search covers those that have. */}
 				<FilterInput value={q} onChange={setQ} label="Filter liked songs" placeholder={data ? `Search ${pluralize(tracks.length, "liked song")}` : "Search liked songs"} />
 				<div className="flex flex-wrap gap-2">
-					<Button icon={<Play aria-hidden className="size-4 fill-current" />} disabled={!data} onClick={() => void playTracks(filtered)}>
+					<Button icon={<Play aria-hidden className="size-4 fill-current" />} disabled={!canPlay} aria-describedby={canPlay ? undefined : "liked-wait"} onClick={() => void playTracks(filtered)}>
 						Play
 					</Button>
-					<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} disabled={!data} onClick={() => void playTracks(shuffled(filtered))}>
+					<Button variant="outline" icon={<Shuffle aria-hidden className="size-4" />} disabled={!data} aria-describedby={data ? undefined : "liked-wait"} onClick={() => void playTracks(shuffled(filtered))}>
 						Shuffle
 					</Button>
 				</div>
 			</div>
-			<p role="status" className="mb-2 px-2 text-sm text-muted">
-				{!data
-					? `Loading liked songs · ${formatNumber(progress.loaded)}${progress.total ? ` of ${formatNumber(progress.total)}` : ""}`
-					: query
-						? `${formatNumber(filtered.length)} of ${pluralize(tracks.length, "song")}`
-						: total !== null && total > tracks.length
-							? `Your newest ${formatNumber(tracks.length)} of ${formatNumber(total)} songs`
-							: pluralize(tracks.length, "song")}
-			</p>
+			<div className="mb-2 flex flex-wrap gap-x-2 px-2 text-sm text-muted">
+				<p role="status">
+					{!data
+						? `Loading liked songs · ${formatNumber(progress.loaded)}${progress.total ? ` of ${formatNumber(progress.total)}` : ""}`
+						: query
+							? `${formatNumber(filtered.length)} of ${pluralize(tracks.length, "song")}`
+							: total !== null && total > tracks.length
+								? `Your newest ${formatNumber(tracks.length)} of ${formatNumber(total)} songs`
+								: pluralize(tracks.length, "song")}
+				</p>
+				{/* Apart from the status, which would read it out again with every page of songs. */}
+				{data ? null : <p id="liked-wait">{canPlay ? "Shuffle works" : "Play and Shuffle work"} once they're all here.</p>}
+			</div>
 			<TrackList
 				label="Liked songs"
 				tracks={filtered}
