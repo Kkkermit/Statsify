@@ -16,6 +16,14 @@ describe("<Artwork />", () => {
 		expect(img).toHaveAttribute("src", "https://img.test/next.jpg");
 	});
 
+	it("loads a picture that failed once back online", () => {
+		render(<Artwork images={image("https://img.test/lost.jpg")} size={44} alt="Cover" />);
+		fireEvent.error(screen.getByRole("img", { name: "Cover" }));
+		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("DIV");
+		fireEvent.online(window);
+		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("IMG");
+	});
+
 	it("fades a cover in the first time only: one seen before is there at once on the next page", () => {
 		const cover = <Artwork images={image("https://img.test/seen.jpg")} size={44} alt="Cover" />;
 		const first = render(cover);
