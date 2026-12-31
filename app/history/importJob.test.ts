@@ -3,6 +3,7 @@ import { demoAccountData } from "../accountData/demo";
 import { loadAccountData, updateAccountData } from "../accountData/storage";
 import type * as AccountStorage from "../accountData/storage";
 import type { FoundData, Parts } from "../accountData/types";
+import { clearDevlog, getDevlog } from "../lib/devlog";
 import { useToasts } from "../lib/notify";
 import { enterDemo, signOut } from "../spotify/auth";
 import type { Dataset } from "./dataset";
@@ -52,8 +53,8 @@ class FakeWorker {
 	progress(): void {
 		this.tell({ type: "progress", file: "a.json", index: 0, count: 1, plays: 0 });
 	}
-	fail(message: string): void {
-		this.tell({ type: "error", message });
+	fail(message: string, logAs?: string): void {
+		this.tell({ type: "error", message, logAs });
 	}
 	/** The end of an export with these parts besides `plays` plays and `podcasts` episodes; no plays at all when null. */
 	finish(plays: number | null, found: Partial<Parts> | null = null, podcasts = 0): void {
@@ -197,6 +198,17 @@ describe("an import", () => {
 		await done;
 		expect(job()).toMatchObject({ phase: "idle", error: "Damaged.", results: [{ added: 3 }, { added: 4 }] });
 		leave();
+	});
+
+	it("that fails names the file on screen, but not in the developer log", async () => {
+		clearDevlog();
+		const done = startImport([new File(["x"], "Sam Smith data.zip")], "demo", open);
+		(await reading(1)).fail("Nothing was imported. Sam Smith data.zip: Damaged zip.", "Nothing was imported: Damaged zip");
+		await done;
+		expect(useToasts.getState().toasts.at(-1)?.description).toContain("Sam Smith data.zip");
+		const errors = getDevlog().filter((e) => e.kind === "error");
+		expect(errors.map((e) => e.message)).toEqual(["Nothing was imported: Damaged zip", "Nothing was imported: Damaged zip"]);
+		expect(JSON.stringify(getDevlog())).not.toContain("Sam Smith");
 	});
 
 	it("is stopped by deleting the history, files added to it too, and brings nothing back", async () => {

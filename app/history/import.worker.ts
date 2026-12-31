@@ -30,7 +30,8 @@ export type ImportMessage =
 	| { type: "progress"; file: string; index: number; count: number; plays: number }
 	/** `dataset` is null when the files held no plays, `found` when they held nothing else. */
 	| { type: "done"; dataset: Dataset | null; results: FileResult[]; found: FoundData | null }
-	| { type: "error"; message: string };
+	/** `logAs` is the message without the name of the user's file. */
+	| { type: "error"; message: string; logAs?: string };
 
 const post = (msg: ImportMessage, transfer: Transferable[] = []) =>
 	(self as unknown as Worker).postMessage(msg, transfer);
@@ -217,12 +218,14 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 		if (!hasPlays && !hasParts) {
 			// A file that couldn't be read may be the right one, cut short.
 			const failed = results.find((r) => r.error) ?? unread[0];
-			const message = failed
-				? `Nothing was imported. ${failed.name}: ${failed.error}.`
-				: leftAlone.size
-					? PRIVATE
-					: NOT_FOUND;
-			post({ type: "error", message });
+			if (failed) {
+				const { name, error } = failed;
+				post({
+					type: "error",
+					message: `Nothing was imported. ${name}: ${error}.`,
+					logAs: `Nothing was imported: ${error}`,
+				});
+			} else post({ type: "error", message: leftAlone.size ? PRIVATE : NOT_FOUND });
 			return;
 		}
 		const found = hasParts || unread.length || leftAlone.size ? { parts, leftAlone: [...leftAlone], unread } : null;

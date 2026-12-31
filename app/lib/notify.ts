@@ -84,14 +84,14 @@ interface ToastOptions {
 	description?: string;
 	tone?: ToastTone;
 	action?: Toast["action"];
-	/** The title for the developer log, where the words on screen name a device ("Sam's iPhone"). */
+	/** For the developer log, where the words on screen name a device ("Sam's iPhone") or a file. */
 	logAs?: string;
 }
 
 export function toast(title: string, options: ToastOptions = {}): number {
 	const tone = options.tone ?? "info";
-	const logged = options.logAs ?? title;
-	log({ kind: tone === "error" ? "error" : "event", source: "toast", message: options.description ? `${logged}: ${options.description}` : logged });
+	const message = options.logAs ?? (options.description ? `${title}: ${options.description}` : title);
+	log({ kind: tone === "error" ? "error" : "event", source: "toast", message });
 	const action = options.action ?? (tone === "error" ? { label: "Details", run: () => openDevlog("errors") } : undefined);
 	return useToasts.getState().push({ title, description: options.description, tone, action });
 }
