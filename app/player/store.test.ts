@@ -1278,6 +1278,18 @@ describe("polling", () => {
 		expect(api.play).toHaveBeenCalled();
 	});
 
+	it.each([
+		["over the limit", 429, "rate_limited"],
+		["down", 503, "server"],
+	] as const)("doesn't blame the connection once Spotify answers that it's %s", async (_, status, code) => {
+		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(offline());
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().issue).toBe("offline");
+		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(new SpotifyError("Refused", status, code));
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState()).toMatchObject({ issue: null, error: { code } });
+	});
+
 	it("says nothing of a look that failed after a later one was answered", async () => {
 		const first = later<PlaybackState | null>();
 		vi.mocked(api.getPlaybackState).mockReturnValueOnce(first.promise).mockResolvedValueOnce(snapshot(1_000));
