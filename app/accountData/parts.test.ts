@@ -27,6 +27,15 @@ describe("checking the parts", () => {
 		expect(checked.interests!.interests).toHaveLength(5_000);
 	});
 
+	it("lists a Wrapped artist and story once each", () => {
+		const artist = { uri: "spotify:artist:one", ranks: [1] };
+		const story = { day: "2026-06-21", title: "The longest day", text: null };
+		const more = { race: [artist, { ...artist, ranks: [2] }], stories: [story, story, { ...story, title: "Another" }] };
+		const { recaps } = sanitizeParts({ recaps: { wrapped: [{ year: 2026, more }] } });
+		expect(recaps!.wrapped[0].more!.race.map((r) => r.ranks[0])).toEqual([1]);
+		expect(recaps!.wrapped[0].more!.stories.map((s) => s.title)).toEqual(["The longest day", "Another"]);
+	});
+
 	it("refuses a share of more than everything", () => {
 		const share = (value: number) => ({ day: "2026-06-07", kind: "share", about: [{ name: "Mix" }], value });
 		const { recaps } = sanitizeParts({
