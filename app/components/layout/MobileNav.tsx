@@ -12,8 +12,8 @@ import { MobilePins } from "./SidebarPins";
 import { useSection } from "./useSection";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
-/** A press on More within this of the one that opened the sheet is the same double tap. */
-const DOUBLE_TAP_MS = 500;
+/** A press where the tabs were, this soon after More, was meant for the tabs: Sign out now covers them. */
+const TOO_SOON_MS = 500;
 const SLIDE = "transition duration-280 ease-[cubic-bezier(0.25,0.15,0.3,1)]";
 
 /** The phone's tab bar, with a "More" sheet for everything that isn't a tab. */
@@ -39,13 +39,12 @@ export function MobileNav() {
 		moreRef.current?.focus();
 	};
 
-	/** By the second press of a double tap on More, the sheet or its scrim is under the finger. */
 	const openedAt = useRef(0);
-	const ignoreSecondTap = (e: MouseEvent) => {
-		const more = moreRef.current?.getBoundingClientRect();
+	const ignoreHastyTap = (e: MouseEvent) => {
+		const tabs = moreRef.current?.getBoundingClientRect();
 		// A press by keyboard (`detail` 0) has no place.
-		if (!more || !e.detail || e.timeStamp - openedAt.current > DOUBLE_TAP_MS) return;
-		if (e.clientX <= more.left || e.clientX >= more.right || e.clientY <= more.top || e.clientY >= more.bottom) return;
+		if (!tabs || !e.detail || e.timeStamp - openedAt.current > TOO_SOON_MS) return;
+		if (e.clientY <= tabs.top || e.clientY >= tabs.bottom) return;
 		e.preventDefault();
 		e.stopPropagation();
 	};
@@ -128,7 +127,7 @@ export function MobileNav() {
 						<div
 							aria-hidden
 							className={cn("fixed inset-0 z-40 bg-black/50 md:hidden starting:opacity-0", SLIDE, leaving.inert && "opacity-0")}
-							onClickCapture={ignoreSecondTap}
+							onClickCapture={ignoreHastyTap}
 							onClick={dismiss}
 						/>
 						<div
@@ -138,7 +137,7 @@ export function MobileNav() {
 							aria-modal="true"
 							aria-label="More"
 							onKeyDown={trapTab}
-							onClickCapture={ignoreSecondTap}
+							onClickCapture={ignoreHastyTap}
 							// Never taller than the screen: a phone on its side is 320 px high.
 							className={cn(
 								"fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-1rem)] flex-col rounded-t-3xl border-t border-line-strong bg-surface pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden starting:translate-y-full leaving:translate-y-full",
