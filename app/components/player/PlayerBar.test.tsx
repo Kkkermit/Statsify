@@ -56,7 +56,7 @@ function renderBar() {
 }
 
 afterEach(() => {
-	usePlayer.setState({ state: null, error: null });
+	usePlayer.setState({ state: null, loaded: false, error: null });
 	vi.useRealTimers();
 });
 
@@ -81,9 +81,12 @@ describe("PlayerBar", () => {
 		expect(artwork.renders).toBe(renders);
 	});
 
-	it("doesn't say nothing is playing when Spotify wouldn't tell", () => {
-		usePlayer.setState({ state: null, error: new Error("Forbidden") });
+	it("doesn't say nothing is playing before Spotify has said, nor when it wouldn't tell", () => {
+		usePlayer.setState({ state: null, loaded: false });
 		renderBar();
+		expect(screen.queryByText(/Nothing playing/)).not.toBeInTheDocument();
+		expect(screen.getAllByText(/Checking your player/)).toHaveLength(2);
+		act(() => usePlayer.setState({ loaded: true, error: new Error("Forbidden") }));
 		expect(screen.queryByText(/Nothing playing/)).not.toBeInTheDocument();
 		// Laid out twice: for phones and for wider windows.
 		expect(screen.getAllByText(/Couldn't check your player/)).toHaveLength(2);

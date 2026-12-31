@@ -4,7 +4,7 @@ import { LyricsSkeleton } from "../components/lyrics/LyricsSkeleton";
 import { Artwork } from "../components/media/Artwork";
 import { ArtistLinks } from "../components/media/TrackRow";
 import { Button, IconButton } from "../components/ui/Button";
-import { EmptyState, Skeleton } from "../components/ui/Feedback";
+import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
 import { cn } from "../lib/cn";
 import { useDocumentTitle } from "../lib/hooks";
 import { pickImage } from "../lib/images";
@@ -19,8 +19,12 @@ import { openImmersive, useSeeThrough } from "../visuals/fullscreen";
 function NothingPlaying() {
 	const top = useTopTracks("short_term");
 	const playTracks = usePlayer((s) => s.playTracks);
+	const failure = usePlayer((s) => s.error);
+	const refresh = usePlayer((s) => s.refresh);
 	const mystery = usePlayer((s) => unnamed(s.state));
 	const tracks = top.data;
+	// Spotify didn't say what's playing: "Nothing" would be a guess.
+	if (failure) return <ErrorState error={failure} onRetry={() => void refresh()} />;
 	return (
 		<EmptyState
 			icon={<MicVocal />}
