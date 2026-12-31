@@ -55,7 +55,7 @@ export function TrackListSkeleton({ rows = 8, showAlbum = true, density }: { row
 				<div
 					key={i}
 					className={cn(
-						"grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-2 sm:px-3",
+						"grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 @max-3xs:grid-cols-[1.5rem_minmax(0,1fr)_auto] @max-3xs:gap-2 px-2 sm:px-3",
 						density === "compact" ? "h-12" : "h-16",
 						showAlbum && "@2xl:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]",
 					)}
