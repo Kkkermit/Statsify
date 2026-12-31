@@ -41,9 +41,12 @@ export interface ScanApi {
 	cached(): { playlists?: Playlist[]; followed?: Artist[]; top: Partial<Record<TimeRange, Artist[]>> };
 }
 
-/** The clock and the window, which tests replace. Both waits reject when `signal` aborts. */
+/** The clocks and the window, which tests replace. Both waits reject when `signal` aborts. */
 interface ScanEnv {
+	/** The time of day, for what is kept. */
 	now(): number;
+	/** For the time between requests: only moves forward, where the time of day can be set back. */
+	clock(): number;
 	sleep(ms: number, signal: AbortSignal): Promise<void>;
 	isVisible(): boolean;
 	whenVisible(signal: AbortSignal): Promise<void>;
@@ -53,6 +56,7 @@ const aborted = (signal: AbortSignal) => signal.reason ?? new AuthError("Session
 
 export const browserEnv: ScanEnv = {
 	now: () => Date.now(),
+	clock: () => performance.now(),
 	sleep: (ms, signal) =>
 		new Promise((resolve, reject) => {
 			if (signal.aborted) return reject(aborted(signal));
@@ -185,7 +189,8 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 	kept.meta.status = status;
 	await db.putMeta("status", { ...status });
 	let requests = recentRequests(kept, env.now());
-	let lastStart = requests.at(-1) ?? Number.NEGATIVE_INFINITY;
+	const sinceLast = env.now() - (requests.at(-1) ?? Number.NEGATIVE_INFINITY);
+	let lastStart = env.clock() - sinceLast;
 
 	/** Wait for the next request's turn, and count it. */
 	const turn = async () => {
@@ -198,12 +203,12 @@ export async function runScan(ctx: ScanContext): Promise<ScanOutcome> {
 			const now = env.now();
 			requests = requests.filter((t) => t > now - DAY);
 			if (requests.length >= DAILY_REQUESTS) throw new DailyLimit(requests[0] + DAY);
-			const wait = lastStart + ctx.gap * status.slowdown - now;
+			const wait = lastStart + ctx.gap * status.slowdown - env.clock();
 			if (wait > 0) {
 				await env.sleep(wait, signal);
 				continue;
 			}
-			lastStart = now;
+			lastStart = env.clock();
 			requests.push(now);
 			kept.meta.requests = requests;
 			await db.putMeta("requests", requests.slice());
