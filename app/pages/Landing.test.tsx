@@ -7,18 +7,27 @@ import Landing from "./Landing";
 
 afterEach(() => useSettings.setState({ clientId: "" }));
 
+const landing = () =>
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<MemoryRouter>
+				<Landing />
+			</MemoryRouter>
+		</QueryClientProvider>,
+	);
+
 describe("<Landing />", () => {
 	it("says that setting up takes someone with Premium, until it's done", () => {
 		useSettings.setState({ clientId: "0123456789abcdef0123456789abcdef" });
-		render(
-			<QueryClientProvider client={new QueryClient()}>
-				<MemoryRouter>
-					<Landing />
-				</MemoryRouter>
-			</QueryClientProvider>,
-		);
+		landing();
 		expect(screen.queryByText(/someone with Premium/)).toBeNull();
 		act(() => useSettings.setState({ clientId: "" }));
 		expect(screen.getByText(/once someone with Premium sets it up/)).toBeInTheDocument();
+	});
+
+	it("promises a view of the desktop only in the desktop app", () => {
+		landing();
+		expect(screen.getByText(/see-through/)).toHaveTextContent("in the desktop app");
+		expect(screen.queryByText(/shows your desktop/)).toBeNull();
 	});
 });
