@@ -154,7 +154,7 @@ function useSessionBoundary() {
 			void closeImmersive();
 			// They name this session's music, and their buttons would act on the next one's.
 			const { toasts, dismiss } = useToasts.getState();
-			for (const { id } of toasts) dismiss(id);
+			for (const { id, ofApp } of toasts) if (!ofApp) dismiss(id);
 		};
 	}, [status, session]);
 }
