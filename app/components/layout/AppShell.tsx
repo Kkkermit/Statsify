@@ -6,6 +6,7 @@ import { closeAddToPlaylist, openAddToPlaylist, useAddToPlaylist } from "../../l
 import { cn } from "../../lib/cn";
 import { useInterval, usePageVisible } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
+import { toast } from "../../lib/notify";
 import { onTrayAction, setTrayTooltip } from "../../lib/platform";
 import { usePlaybackPolling } from "../../player/polling";
 import { usePreview } from "../../player/preview";
@@ -16,6 +17,7 @@ import { checkReleasesAfterStartup } from "../../releases/startupCheck";
 import { dialogs, fullScreen, preloadLikelyPages, quietly, usePageLoading } from "../../routes";
 import { useAuth } from "../../spotify/auth";
 import { askConsent, closeConsent, useConsent } from "../../spotify/consent";
+import { onRateLimit } from "../../spotify/pace";
 import { useAccountId } from "../../spotify/queries";
 import { AlbumBackdrop } from "../../visuals/AlbumBackdrop";
 import { closeImmersive, openImmersive, rememberedView, useFullscreen } from "../../visuals/fullscreen";
@@ -124,12 +126,25 @@ function useDesktopIntegration() {
 	}, []);
 }
 
+/** Says why nothing new shows while requests wait out a limit of Spotify's. */
+function useRateLimitNotice() {
+	useEffect(
+		() =>
+			onRateLimit((wait) => {
+				if (wait === null || wait < 3) return;
+				toast("Spotify asked Statsify to slow down", { description: `Everything carries on by itself in about ${Math.ceil(wait)} seconds.` });
+			}),
+		[],
+	);
+}
+
 /** Draws nothing, so that the song and polls it follows don't re-render the whole shell. */
 function BackgroundWork() {
 	usePlaybackPolling();
 	useHistorySync();
 	useDesktopIntegration();
 	useResumePlayback();
+	useRateLimitNotice();
 	useEffect(checkReleasesAfterStartup, []);
 	return null;
 }

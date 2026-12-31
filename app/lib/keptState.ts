@@ -23,7 +23,7 @@ import { getLocal, localBehind, removeLocal, setLocal } from "./webStorage";
 export const MARKER_KEY = "ss.kept";
 
 /** Cheap to lose: every other `ss.*` key is kept. */
-const NOT_KEPT = new Set(["ss.art", "ss.accentVars", "ss.auth.pending", MARKER_KEY]);
+const NOT_KEPT = new Set(["ss.art", "ss.accentVars", "ss.auth.pending", "ss.rate-limit", MARKER_KEY]);
 
 /** Keys saved at most this often (ms): the playing song's position changes with every poll. */
 const SAVE_EVERY: Record<string, number> = { "ss.resume": 30_000 };
