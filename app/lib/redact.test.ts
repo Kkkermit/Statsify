@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactData, redactText, redactUrl, sanitize, withoutHome } from "./redact";
+import { compactData, redactText, redactUrl, sanitize } from "./redact";
 
 describe("keeping secrets out", () => {
 	it("masks tokens, codes and verifiers in URLs", () => {
@@ -57,11 +57,11 @@ describe("keeping secrets out", () => {
 	});
 
 	it("shows a home folder as ~, so a shared path doesn't carry the account name", () => {
-		expect(withoutHome("/home/alice/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3")).toBe("~/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3");
-		expect(withoutHome("/Users/Bob Smith/Library/Application Support/x.sqlite3")).toBe("~/Library/Application Support/x.sqlite3");
-		expect(withoutHome("C:\\Users\\carol\\AppData\\Roaming\\x.sqlite3")).toBe("~\\AppData\\Roaming\\x.sqlite3");
-		expect(withoutHome("D:/Users/dave/x")).toBe("~/x");
-		expect(withoutHome("/var/lib/statsify/x")).toBe("/var/lib/statsify/x");
+		expect(redactText("/home/alice/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3")).toBe("~/.local/share/com.kkkermit.spotifystats/listening-history.sqlite3");
+		expect(redactText("/Users/Bob Smith/Library/Application Support/x.sqlite3")).toBe("~/Library/Application Support/x.sqlite3");
+		expect(redactText("C:\\Users\\carol\\AppData\\Roaming\\x.sqlite3")).toBe("~\\AppData\\Roaming\\x.sqlite3");
+		expect(redactText("D:/Users/dave/x")).toBe("~/x");
+		expect(redactText("/var/lib/statsify/x")).toBe("/var/lib/statsify/x");
 	});
 
 	it("stays fast on crafted text", () => {

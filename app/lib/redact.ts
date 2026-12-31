@@ -43,8 +43,8 @@ const NOTHING = /^(?:null|undefined|true|false)?$/;
 
 /** A name, then `=` or `:`, with whatever quotes and backslashes JSON inside JSON puts around them. */
 const PAIR = /(^|[^\w-])([\w-]{1,64})(\\{0,16}["']?\s{0,8}[=:]\s{0,8}(\\{0,16}["'])?)/g;
-/** The same percent-encoded, once or more: a URL inside another one's query. */
-const ENCODED_PAIR = /(%(?:25){0,4}[0-9a-f]{2})([a-z_-][\w-]{0,63}?)((?:%(?:25){0,4}(?:20|22|27|3a|3d)){1,8})/gi;
+/** The characters around names and values, percent-encoded: a URL inside another one's query. */
+const ENCODED = /%(22|23|25|26|27|3a|3d|3f)/gi;
 
 /** Where the text that `pattern` (sticky) takes from `from` on ends. */
 function endOf(pattern: RegExp, text: string, from: number): number {
@@ -84,23 +84,11 @@ function maskPairs(text: string): string {
 	return out + text.slice(done);
 }
 
+/** Undoes one layer of encoding at a time, so that what ends a value further in doesn't end one here. */
 function maskEncodedPairs(text: string): string {
-	let out = "";
-	let done = 0;
-	ENCODED_PAIR.lastIndex = 0;
-	for (let m = ENCODED_PAIR.exec(text); m; m = ENCODED_PAIR.exec(text)) {
-		const from = ENCODED_PAIR.lastIndex;
-		if (!isHidden(m[2])) {
-			// The escapes after this name can come before the next one.
-			ENCODED_PAIR.lastIndex = from - m[3].length;
-			continue;
-		}
-		const end = endOf(/[^%&#\s"'<>]*/y, text, from);
-		out += text.slice(done, from) + MASK;
-		done = end;
-		ENCODED_PAIR.lastIndex = end;
-	}
-	return out + text.slice(done);
+	let out = text;
+	for (let i = 0; i < 5 && /%(?:25)*(?:22|3a|3d)/i.test(out); i++) out = maskPairs(out.replace(ENCODED, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))));
+	return out;
 }
 
 /** A run of text as long as a token: masked if it starts as Spotify's or a JWT does, or looks random. */
@@ -117,9 +105,7 @@ export function redactText(text: string): string {
 	if (!long && !SUSPECT.test(text)) return text;
 	let out = text;
 	if (SUSPECT.test(text)) {
-		out = maskPairs(out);
-		if (/%(?:25)*(?:3d|22|3a)/i.test(out)) out = maskEncodedPairs(out);
-		out = out
+		out = maskEncodedPairs(maskPairs(out))
 			.replace(/\bBearer(?:\s|%20|\+)+[^\s"',;•]+/gi, `Bearer ${MASK}`)
 			.replace(/\bBasic\s+[A-Za-z0-9+/]{24,}={0,2}/g, `Basic ${MASK}`)
 			// A name and password in front of a URL's host.
@@ -172,11 +158,6 @@ export function redactUrl(url: string): string {
 		// Not a URL after all: masked as plain text below.
 	}
 	return redactHead(out, 500);
-}
-
-/** A file path with the user's home folder shown as `~`. */
-export function withoutHome(path: string): string {
-	return path.replace(/^(?:\/home\/|\/Users\/|[a-z]:[\\/]Users[\\/])[^/\\]+/i, "~");
 }
 
 /** Null, undefined and booleans reveal nothing, so fields like `authorization: undefined` stay readable. */
