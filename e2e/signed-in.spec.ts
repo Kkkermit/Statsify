@@ -117,6 +117,7 @@ test.describe("signed in", () => {
 		await page.getByRole("navigation").getByRole("link", { name: "Import history" }).first().click();
 		await expect(page.getByText("Your saved history")).toBeVisible();
 		await page.getByRole("navigation").getByRole("link", { name: "Settings" }).first().click();
+		await page.evaluate(() => localStorage.setItem("ss.art", "{}"));
 		await page.getByRole("button", { name: "Sign out and erase data" }).click();
 		await dialog.getByRole("button", { name: "Erase and sign out" }).click();
 		await expect(page.getByText("You're signed out, and this account's listening history was removed from this device.")).toBeVisible();
@@ -131,6 +132,8 @@ test.describe("signed in", () => {
 				}),
 		);
 		expect(left).toBe(0);
+		// The covers' cache names songs from the history.
+		expect(await page.evaluate(() => localStorage.getItem("ss.art"))).toBeNull();
 	});
 
 	test("playlists you can't access explain Spotify's restriction", async ({ page }) => {

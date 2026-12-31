@@ -718,8 +718,8 @@ again, so a change is never undone by an older download.
 **Answers kept with them**: top songs and artists (good for 3 hours), artists (a day), their albums
 (3 hours), albums (a week), and saved albums and followed artists (always asked for again).
 `kept()` in `queries.ts` answers from the copy, without a request while it's good for that long
-(`GOOD_FOR`); an older one shows while Spotify is asked, and stays with `KeptCopyNotice` when that
-fails, unless it's over two weeks old. A 404 drops it. They have a count of their own
+(`GOOD_FOR`); an older one shows while Spotify is asked, and stays when that fails, unless it's over
+two weeks old: pages say so with `KeptCopyNotice`, the Overview's widgets don't. A 404 drops it. They have a count of their own
 (`LIMITS.answers`, 60), so they never push a playlist out, and go when the playlists go.
 
 `library/shelf.ts` stores the user's own playlist folders and up to four sidebar pins per account,
@@ -1912,8 +1912,8 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 188 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 230 KB in 25 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 26 files) or a playlist as the start page (30 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 265 KB in 43 files |
-| JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
+| Initial JS (gzip)                 | about 188 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 234 KB in 26 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 27 files) or a playlist as the start page (29 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 275 KB in 46 files |
+| JS heap after visiting every page | about 12 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, a section at a time in a deferred render so controls stay responsive    |

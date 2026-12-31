@@ -201,6 +201,13 @@ interface WorkerAnswer {
 	found: FoundData | null;
 }
 
+/** Why nothing was imported. `message` can name the user's file, so the developer log gets `logAs`. */
+export class ImportError extends Error {
+	constructor(message: string, readonly logAs = message) {
+		super(message);
+	}
+}
+
 function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress) => void, signal: AbortSignal): Promise<WorkerAnswer> {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker(new URL("./import.worker.ts", import.meta.url), { type: "module" });
@@ -220,7 +227,7 @@ function runWorker(files: File[], base: Dataset, onProgress: (p: ImportProgress)
 			if (msg.type === "progress") onProgress(msg);
 			else if (msg.type === "error") {
 				finish();
-				reject(new Error(msg.message));
+				reject(new ImportError(msg.message, msg.logAs));
 			} else {
 				finish();
 				resolve({ dataset: msg.dataset, results: msg.results, found: msg.found });
@@ -270,6 +277,7 @@ export async function importFiles(
 	devlog.event("import", `Reading ${files.length === 1 ? "a file" : `${files.length} files`}`, { sizes: files.map((f) => f.size) });
 	const dataset = await Promise.race([saved, stopped]).catch((err: unknown) => {
 		if (job.signal.aborted) devlog.event("import", "The import was cancelled");
+		else if (err instanceof ImportError) devlog.error("import", err.logAs);
 		else devlog.error("import", `The import failed: ${errorMessage(err).title}`, err);
 		throw err;
 	});

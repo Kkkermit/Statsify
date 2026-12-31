@@ -1,9 +1,12 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../components/testUtils";
 import { enterDemo, signOut } from "../spotify/auth";
 import * as endpoints from "../spotify/endpoints";
-import type { Album as AlbumData } from "../spotify/types";
+import { SpotifyError } from "../spotify/spotifyError";
+import type { Album as AlbumData, Track } from "../spotify/types";
 import Album from "./Album";
 import Library from "./Library";
 
@@ -24,6 +27,29 @@ beforeEach(() => enterDemo());
 afterEach(() => {
 	signOut();
 	vi.restoreAllMocks();
+});
+
+it("says a kept album may be out of date when Spotify can't be asked, and tries again", async () => {
+	const song = {
+		id: "s1",
+		uri: "spotify:track:s1",
+		kind: "track",
+		name: "Kept song",
+		durationMs: 200_000,
+		artists: [],
+		album: { ...album, tracks: undefined },
+	} as unknown as Track;
+	const getAlbum = vi.spyOn(endpoints, "getAlbum").mockRejectedValue(new SpotifyError("Failed to fetch", 0, "network"));
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	client.setQueryData(["demo", "album", "a1"], { ...album, tracks: [song] }, { updatedAt: 1 });
+	renderWithProviders(<Album />, { route: "/album/a1", path: "/album/:id", client });
+	expect(await screen.findByText(/may be out of date/)).toBeInTheDocument();
+	expect(screen.getAllByText("Kept song").length).toBeGreaterThan(0);
+
+	getAlbum.mockResolvedValue({ ...album, tracks: [{ ...song, name: "New song" }] });
+	await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+	expect((await screen.findAllByText("New song")).length).toBeGreaterThan(0);
+	expect(screen.queryByText(/may be out of date/)).toBeNull();
 });
 
 describe("an album Spotify names no artist for", () => {

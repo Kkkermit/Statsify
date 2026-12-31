@@ -264,9 +264,9 @@ once Spotify is back.
 
 ### Stats or playlists look out of date
 
-Statsify keeps Spotify's answers for a few minutes, and checks kept playlists with Spotify each time
-you open one. **Settings → Data & about → Clear cache** fetches everything again (your history is
-kept).
+Statsify checks playlists with Spotify each time you open one. Your top songs and artists, and an
+artist's albums, can be up to three hours old, an artist's details a day and an album a week.
+**Settings → Data & about → Clear cache** fetches everything again (your history is kept).
 
 ## Still stuck?
 

@@ -22,9 +22,9 @@ let failed: { name: string; error: unknown }[] = [];
 const names = () => gone.map((g) => g.name);
 const turnOf = (name: string) => gone.find((g) => g.name === name)?.turn as Turn;
 
-function ask(name: string, urgency: Urgency, signal?: AbortSignal) {
+function ask(name: string, urgency: Urgency, signal?: AbortSignal, pressed?: boolean) {
 	const session = currentSession();
-	void takeTurn(urgency, session, signal).then(
+	void takeTurn(urgency, session, signal, pressed).then(
 		// As the client does: a turn that comes after its session has ended sends nothing.
 		(turn) => session === currentSession() && gone.push({ name, at: performance.now(), turn }),
 		(error: unknown) => failed.push({ name, error }),
@@ -206,6 +206,21 @@ describe("Spotify refusing requests (429)", () => {
 		await pass(0);
 		turnOf("picture").refused(limited(5));
 		expect(heard).toEqual([]);
+	});
+
+	it.each([
+		["a page is opened", "page", false],
+		["something is pressed", "now", true],
+	] as const)("says how much of a wait only pictures had met is left once %s", async (_, urgency, pressed) => {
+		ask("picture", "background");
+		await pass(0);
+		turnOf("picture").refused(limited(20));
+		await pass(5_000);
+		ask("a look at the player", "now");
+		expect(heard).toEqual([]);
+		ask("first", urgency, undefined, pressed);
+		ask("second", urgency, undefined, pressed);
+		expect(heard).toEqual([15]);
 	});
 });
 

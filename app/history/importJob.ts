@@ -15,6 +15,7 @@ import {
 	HISTORY_DELETED,
 	historySession,
 	IMPORT_CANCELLED,
+	ImportError,
 	importFiles,
 	StaleSessionError,
 	useHistory,
@@ -219,6 +220,7 @@ export async function startImport(files: File[], owner: string, openImport: () =
 	const results: FileResult[] = [];
 	let found: FoundData | null = null;
 	let error: string | null = null;
+	let logAs: string | undefined;
 	/** In the whole history; null until something has been read. */
 	let plays: number | null = null;
 	let cancelled = false;
@@ -242,7 +244,10 @@ export async function startImport(files: File[], owner: string, openImport: () =
 			cancelled = message === IMPORT_CANCELLED;
 			if (cancelled) run.next = [];
 			// "History deleted" says it all.
-			else if (message !== HISTORY_DELETED) error = message;
+			else if (message !== HISTORY_DELETED) {
+				error = message;
+				logAs = err instanceof ImportError ? err.logAs : undefined;
+			}
 		}
 	}
 	// The next account may have started its own meanwhile.
@@ -262,6 +267,6 @@ export async function startImport(files: File[], owner: string, openImport: () =
 		toast("Import cancelled", {
 			description: read ? "What had been read is in your history." : "Your history wasn't changed.",
 		});
-	if (error && !watched) toast("Couldn't import your history", { tone: "error", description: error });
+	if (error && !watched) toast("Couldn't import your history", { tone: "error", description: error, logAs });
 	if (read && !cancelled) sayDone(results, plays ?? 0, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
 }

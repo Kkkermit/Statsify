@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { Link, useParams } from "react-router";
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
+import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui/Feedback";
@@ -106,6 +107,7 @@ export default function Album() {
 					</>
 				) : null}
 			</div>
+			{album.isError ? <KeptCopyNotice error={album.error} onRetry={() => void album.refetch()} /> : null}
 			{album.isPending ? (
 				<TrackListSkeleton rows={8} showAlbum={false} density={songs.density} />
 			) : !al?.tracks.length ? (
