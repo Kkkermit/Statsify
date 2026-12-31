@@ -198,3 +198,18 @@ it("says it's opening what was kept only once that takes a while", async () => {
 	expect(screen.queryByRole("status", opening)).toBeNull();
 	expect(await screen.findByRole("status", opening)).toBeInTheDocument();
 });
+
+it("says how many files gave nothing, rather than counting them as read", async () => {
+	await openAfterImport({});
+	act(() =>
+		useImportJob.setState({
+			results: [
+				{ ...emptyResult("Streaming_History_Audio_2023.json"), kind: "extended", added: 1200 },
+				emptyResult("Streaming_History_Audio_2024.json", "Damaged or incomplete file"),
+			],
+		}),
+	);
+	expect(await screen.findByText("1,200 new plays from 1 file.", { exact: false })).toHaveTextContent(
+		"1,200 new plays from 1 file. Nothing could be read from 1 other file: the list says why.",
+	);
+});

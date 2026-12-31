@@ -29,7 +29,8 @@ page. They're read on this device; nothing is uploaded. Your plays are added str
 - **Carry on meanwhile:** you can open other pages while a long history is read, or drop more files on
   the page: they're read next.
 - **Import complete** lists, for each file, the new plays, podcast plays, plays you already had, and
-  entries skipped because they had no song or episode (ads, for example).
+  entries skipped because they had no song or episode (ads, for example). It also counts the files
+  nothing could be read from, and says why beside each: download a damaged one again and add it.
 
 Importing waits until Spotify has said which account you're signed in to, because the history is kept
 per account. The page says so while it checks, and offers **Try again** if Spotify can't be reached.
