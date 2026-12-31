@@ -2,6 +2,7 @@ import { LogIn, LogOut, MoreHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { cn } from "../../lib/cn";
+import { useClosesOnBack } from "../../lib/hooks";
 import { useNavPrefs } from "../../settings/layout";
 import { signOut, useAuth } from "../../spotify/auth";
 import { useSignIn } from "../../spotify/useSignIn";
@@ -38,6 +39,7 @@ export function MobileNav() {
 		setOpenOn(null);
 		moreRef.current?.focus();
 	};
+	useClosesOnBack(open, dismiss);
 
 	const openedAt = useRef(0);
 	const ignoreHastyTap = (e: MouseEvent) => {

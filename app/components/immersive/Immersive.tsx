@@ -2,7 +2,7 @@ import { Disc3, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { errorMessage } from "../../lib/errors";
-import { isTypingTarget, useClosesOnMove } from "../../lib/hooks";
+import { isTypingTarget, useClosesOnBack, useClosesOnMove } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
 import { IS_DESKTOP, IS_MAC } from "../../lib/platform";
 import { useLyrics, useShowWords } from "../../lyrics/useLyrics";
@@ -128,6 +128,7 @@ export default function Immersive() {
 
 	// An artist's or the album's page would open unseen behind the player.
 	useClosesOnMove(true, () => void closeImmersive());
+	useClosesOnBack(true, () => void closeImmersive());
 
 	useEffect(() => {
 		rootRef.current?.focus({ preventScroll: true });

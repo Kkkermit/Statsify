@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { box, fullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, toastSaying, trackErrors, visit } from "./helpers";
+import { box, fullScreenPlayer, openFullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, toastSaying, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Focus, keys and clicks at awkward moments: held, doubled, or pressed as something opens or closes. */
@@ -485,5 +485,30 @@ test.describe("a phone turned mid-task", () => {
 		await expect(page.getByRole("main")).toBeFocused();
 		await page.setViewportSize(upright);
 		await expect(page.getByRole("button", { name: "More", exact: true })).toHaveAttribute("aria-expanded", "false");
+	});
+
+	test("Android's Back closes the More sheet and the full-screen player, and stays on the page", async ({ page }) => {
+		// Back is a close request to the browser, as Esc is once the page has done nothing with it: here it never hears it.
+		await page.addInitScript(() =>
+			window.addEventListener("keydown", (e) => e.key === "Escape" && e.stopImmediatePropagation(), true),
+		);
+		const back = () => page.keyboard.press("Escape");
+		await page.setViewportSize(upright);
+		await seedDemo(page);
+		await visit(page, "/top/tracks");
+		const entries = () => page.evaluate(() => history.length);
+		const before = await entries();
+		const more = page.getByRole("button", { name: "More", exact: true });
+		await more.click();
+		await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
+		await back();
+		await expect(page.getByRole("dialog", { name: "More" })).toHaveCount(0);
+		await expect(more).toBeFocused();
+
+		await openFullScreenPlayer(page);
+		await back();
+		await expect(fullScreenPlayer(page)).toHaveCount(0);
+		await expect(page).toHaveURL(/\/top\/tracks$/);
+		expect(await entries()).toBe(before);
 	});
 });
