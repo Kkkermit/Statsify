@@ -19,6 +19,7 @@ import { genreBreakdown } from "../../analytics/topLists";
 import { cn } from "../../lib/cn";
 import { formatAverage, formatDate, formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { useArtistGenres, useLinkNames } from "../../media/art";
+import { useNearScreen } from "../../media/nearScreen";
 import { useTopArtists } from "../../spotify/queries";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList, Meter, StatTile } from "../charts/Charts";
@@ -133,7 +134,8 @@ function Genres({ recap }: { recap: Wrapped }) {
 		() => (top.isPending ? [] : links.filter((uri) => !atHand.has(uri)).map((uri) => ({ name: uri, uri }))),
 		[links, atHand, top.isPending],
 	);
-	const { known, pending } = useArtistGenres(missing);
+	const { ref, near } = useNearScreen(missing.length > 0);
+	const { known, pending } = useArtistGenres(missing, undefined, near);
 	const genres = genreBreakdown(
 		links.map((uri) => ({ genres: atHand.get(uri) ?? known.get(uri) ?? [] })),
 		5,
@@ -142,25 +144,27 @@ function Genres({ recap }: { recap: Wrapped }) {
 	const artists = links.length === 1 ? "top artist" : `top ${links.length} artists`;
 	return (
 		<ChartFrame title="Top genres" description={`Those of your ${artists} of ${recap.year}`}>
-			{genres.length ? (
-				<BarList
-					label="Top genres"
-					items={genres.map((g) => ({
-						key: g.name,
-						label: g.name,
-						sublabel: pluralize(g.count, "artist"),
-						value: g.weight,
-						display: formatPercent(g.weight),
-						href: genreLink("long_term", g.name),
-					}))}
-				/>
-			) : waiting ? (
-				<SkeletonRows rows={5} />
-			) : (
-				<EmptyState icon={<Tags />} title="No genre data" className="!py-6">
-					Your export has only codes for the year's genres, and Spotify didn't return any for these artists.
-				</EmptyState>
-			)}
+			<div ref={ref}>
+				{genres.length ? (
+					<BarList
+						label="Top genres"
+						items={genres.map((g) => ({
+							key: g.name,
+							label: g.name,
+							sublabel: pluralize(g.count, "artist"),
+							value: g.weight,
+							display: formatPercent(g.weight),
+							href: genreLink("long_term", g.name),
+						}))}
+					/>
+				) : waiting ? (
+					<SkeletonRows rows={5} />
+				) : (
+					<EmptyState icon={<Tags />} title="No genre data" className="!py-6">
+						Your export has only codes for the year's genres, and Spotify didn't return any for these artists.
+					</EmptyState>
+				)}
+			</div>
 		</ChartFrame>
 	);
 }
@@ -176,7 +180,9 @@ function Race({ race: artists, data }: { race: WrappedMore["race"]; data: Export
 	const entries = race.map((r) =>
 		withName({ name: null, artist: null, uri: r.uri, streams: null, ms: null }, data.names),
 	);
-	const found = useLinkNames(entries.flatMap((e) => (e.name === null && e.uri ? e.uri : [])));
+	const nameless = entries.flatMap((e) => (e.name === null && e.uri ? e.uri : []));
+	const { ref, near } = useNearScreen(nameless.length > 0);
+	const found = useLinkNames(nameless, near);
 	// Wrapped comes out before December is over.
 	const last = Math.max(...race.map((r) => r.ranks.findLastIndex((n) => n !== null)));
 	const months = MONTHS.map((_, m) => m).slice(0, last + 1);
@@ -190,7 +196,7 @@ function Race({ race: artists, data }: { race: WrappedMore["race"]; data: Export
 				rows: race.map((r, i) => [names[i] ?? "Unknown artist", ...months.map((m) => r.ranks[m] ?? "–")]),
 			}}
 		>
-			<ol aria-label="Top artists by month" className="@container grid grid-cols-1 gap-4">
+			<ol ref={ref} aria-label="Top artists by month" className="@container grid grid-cols-1 gap-4">
 				{race.map(({ uri, ranks }, i) => {
 					const name = names[i];
 					return (

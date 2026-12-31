@@ -302,6 +302,15 @@ describe("a long wait, or a used-up quota", () => {
 		}
 	});
 
+	it("ends when the computer's clock is set back", async () => {
+		await refuse(limited(7_200));
+		vi.setSystemTime(Date.now() - 86_400_000);
+		ask("after", "page");
+		// The one still out no longer counts.
+		await pass(5_000);
+		expect(names()).toContain("after");
+	});
+
 	it("ends with the session", async () => {
 		await refuse(limited(7_200));
 		expect(localStorage.getItem(KEY)).not.toBeNull();

@@ -309,7 +309,7 @@ const TOKEN_TIMEOUT_MS = 20_000;
 /** `data` is `{}` when no JSON came back. */
 async function requestToken(params: Record<string, string>, offlineMessage: string): Promise<{ response: Response; data: Record<string, unknown> }> {
 	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
+	const timer = setTimeout(() => controller.abort(new DOMException("Spotify didn't answer in time.", "TimeoutError")), TOKEN_TIMEOUT_MS);
 	try {
 		let response: Response;
 		try {
