@@ -147,10 +147,11 @@ export function restartIfLoading(key: readonly unknown[]): void {
 /** Kept lists are downloaded again after this long even when unchanged: covers and names change too. */
 const REDOWNLOAD_AFTER = 7 * 86_400_000;
 
-/** Shows what this device kept until Spotify answers. Not after an error: a deleted playlist mustn't come back. */
+/** Shows what this device kept until Spotify answers, or while it can't be asked. A deleted playlist doesn't come back. */
 export function showKept<T>(client: QueryClient, key: readonly unknown[], data: T, savedAt: number) {
 	const state = client.getQueryState(key);
-	if (state?.data === undefined && state?.status !== "error") client.setQueryData(key, data, { updatedAt: savedAt });
+	const gone = state?.error instanceof SpotifyError && state.error.status === 404;
+	if (state?.data === undefined && !gone) client.setQueryData(key, data, { updatedAt: savedAt });
 }
 
 const HOUR = 3_600_000;
