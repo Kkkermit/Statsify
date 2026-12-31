@@ -93,6 +93,16 @@ Common slips are a missing `/callback`, `https` instead of `http`, and `localhos
 When Spotify's page shows an error, it can't send you back to the app. In Statsify, choose **Wrong
 Client ID?** to stop waiting, then fix the Client ID or the redirect URI as above.
 
+### "Could not open the sign-in listener on 127.0.0.1:43821."
+
+The desktop app waits for Spotify's answer at that address, and another app has it: often a second copy of
+Statsify, open for another user of the computer. Close it, or restart the computer, then sign in again.
+
+### "Sign-in timed out. Please try again."
+
+The desktop app waits five minutes for you to approve access in your browser. Sign in again. If Spotify's
+page showed an error, fix the Client ID or the Redirect URI first, as above.
+
 ### "Spotify sign-in was cancelled."
 
 Access wasn't approved on Spotify's page. Sign in again when you're ready.
@@ -101,6 +111,11 @@ Access wasn't approved on Spotify's page. Sign in again when you're ready.
 
 Spotify's sign-in service failed or couldn't be reached; your Client ID is fine. Try again in a
 moment.
+
+### "Spotify didn't accept this sign-in."
+
+The link back from Spotify's page was already used, or took too long. Sign in again. If it goes on, check
+the Client ID and the Redirect URI, as above.
 
 ### "This sign-in link is invalid or has expired."
 
