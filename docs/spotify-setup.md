@@ -71,6 +71,12 @@ you use it you'll be asked to **Sign in again** once and approve it. That covers
 once; nothing else changes and your stats stay as they are. The desktop app carries on as it is until
 you've approved it in your browser, and **Cancel** leaves you where you were.
 
+## The page you asked for
+
+Opening a link to a page of Statsify while signed out shows the start screen first, and signing in then
+opens that page. The same goes for the page you were on when Spotify ended your session. After signing
+out yourself, you start afresh.
+
 ## Several tabs
 
 In a browser, every Statsify tab shares one sign-in. Signing out in one signs out all of them, and

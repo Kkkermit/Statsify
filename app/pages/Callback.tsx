@@ -5,7 +5,7 @@ import { ButtonLink } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Feedback";
 import { useDocumentTitle } from "../lib/hooks";
 import { resolveStartPath, START_STATE } from "../settings/startPage";
-import { AuthError, completeLogin, mayBeClientId, useAuth } from "../spotify/auth";
+import { AuthError, completeLogin, mayBeClientId, pageAfterSignIn, useAuth } from "../spotify/auth";
 
 // The authorisation code works once, and React's StrictMode runs effects twice.
 let handledUrl: string | null = null;
@@ -17,6 +17,8 @@ export default function Callback() {
 	const navigate = useNavigate();
 	const [error, setError] = useState<{ message: string; clientId: boolean; spent: boolean } | null>(null);
 	const signedIn = useAuth((s) => s.status === "signed-in");
+	const [asked] = useState(pageAfterSignIn);
+	const back = { from: asked };
 
 	useEffect(() => {
 		const url = window.location.href;
@@ -27,12 +29,12 @@ export default function Callback() {
 		let active = true;
 		inflight
 			// Not "/": reached by navigating, that opens the Overview, not the start page.
-			?.then(() => active && navigate(resolveStartPath(), { replace: true, state: START_STATE }))
+			?.then(() => active && (asked ? navigate(asked, { replace: true }) : navigate(resolveStartPath(), { replace: true, state: START_STATE })))
 			.catch((err: unknown) => active && setError({ message: err instanceof Error ? err.message : String(err), clientId: mayBeClientId(err), spent: err instanceof AuthError && err.code === "state_mismatch" }));
 		return () => {
 			active = false;
 		};
-	}, [navigate]);
+	}, [navigate, asked]);
 
 	return (
 		<main id="main" className="grid min-h-dvh place-items-center px-6">
@@ -55,9 +57,9 @@ export default function Callback() {
 							{signedIn ? " You're still signed in as before." : null}
 						</p>
 						<div className="flex flex-wrap justify-center gap-3">
-							<ButtonLink to="/">{signedIn ? "Open Statsify" : "Back to start"}</ButtonLink>
+							<ButtonLink to="/" state={back}>{signedIn ? "Open Statsify" : "Back to start"}</ButtonLink>
 							{error.clientId ? (
-								<ButtonLink to="/setup" state={{ editClientId: true }} variant="outline">
+								<ButtonLink to="/setup" state={{ editClientId: true, ...back }} variant="outline">
 									Check your Client ID
 								</ButtonLink>
 							) : null}

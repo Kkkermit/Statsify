@@ -13,6 +13,7 @@ import { useArrivalFocus, useDocumentTitle } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
 import { useSettings } from "../settings/store";
+import { useAskedPage } from "../spotify/askedPage";
 import { beginLogin, useAuth } from "../spotify/auth";
 
 function CopyField({ value, label }: { value: string; label: string }) {
@@ -38,6 +39,7 @@ export default function Setup() {
 	const signingIn = useAuth((s) => s.signingIn);
 	const navigate = useNavigate();
 	const location = useLocation();
+	const asked = useAskedPage();
 	const [value, setValue] = useState(saved);
 	const [touched, setTouched] = useState(false);
 	const fieldRef = useRef<HTMLInputElement>(null);
@@ -62,8 +64,8 @@ export default function Setup() {
 	}, [editRequested]);
 
 	const signIn = () =>
-		beginLogin()
-			.then((signedIn) => signedIn && navigate("/", { replace: true }))
+		beginLogin(asked)
+			.then((signedIn) => signedIn && navigate(asked ?? "/", { replace: true }))
 			.catch(() => undefined);
 
 	/** Also for "Try again": back from Spotify's INVALID_CLIENT, people paste the right ID and press either button. */
@@ -142,7 +144,7 @@ export default function Setup() {
 			<TitleBar />
 			<div className="flex-1 overflow-y-auto">
 				<main id="main" tabIndex={-1} className="mx-auto max-w-2xl animate-rise px-5 py-10 outline-none sm:px-8 sm:py-14">
-					<Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
+					<Link to="/" state={{ from: asked }} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
 						<ArrowLeft aria-hidden className="size-4" /> Back
 					</Link>
 					<div className="mt-6 flex items-center gap-4">

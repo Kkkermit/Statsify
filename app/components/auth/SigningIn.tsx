@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { cn } from "../../lib/cn";
 import { maskClientId } from "../../lib/env";
+import { useAskedPage } from "../../spotify/askedPage";
 import { cancelLogin, clientId, useAuth } from "../../spotify/auth";
 import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
@@ -14,11 +15,12 @@ import { CopyButton } from "../ui/CopyButton";
 export function SigningIn({ className, onChangeClientId, inDialog }: { className?: string; onChangeClientId?: () => void; inDialog?: boolean }) {
 	const manualUrl = useAuth((s) => s.manualUrl);
 	const navigate = useNavigate();
+	const asked = useAskedPage();
 	const id = clientId();
 	const changeClientId = () => {
 		cancelLogin();
 		if (onChangeClientId) onChangeClientId();
-		else navigate("/setup", { state: { editClientId: true } });
+		else navigate("/setup", { state: { editClientId: true, from: asked } });
 	};
 	// Takes the place of the button that started the sign-in, and its focus, which would fall back to the page's top.
 	const ref = useRef<HTMLDivElement>(null);
