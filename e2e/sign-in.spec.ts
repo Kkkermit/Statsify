@@ -1,6 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import { argsOf, fakeDesktop, finishSignIn, openedUrls } from "./fake-desktop";
-import { box, holdAnswers, noSeriousA11y, overviewHeading, seedLayout, seedStorage, storedJson, trackErrors } from "./helpers";
+import {
+	box,
+	enterDemo,
+	historyFile,
+	holdAnswers,
+	noSeriousA11y,
+	overviewHeading,
+	playerBar,
+	seedLayout,
+	seedStorage,
+	storedJson,
+	toastSaying,
+	trackErrors,
+} from "./helpers";
 import { CLIENT_ID, mockSpotify } from "./mock-spotify";
 import { html, json } from "./respond";
 
@@ -396,6 +409,119 @@ test.describe("waiting for Spotify", () => {
 		await finishSignIn(desktop);
 		await expect(overviewHeading(page)).toBeVisible();
 		expect(await page.evaluate(() => localStorage.getItem("ss.auth.pending"))).toBeNull();
+	});
+
+	test("desktop: signing in again leaves the page as it is, whether cancelled, refused or completed", async ({
+		page,
+		baseURL,
+	}) => {
+		const desktop = await fakeDesktop(page);
+		await mockSpotify(page, { scope: "user-library-read user-top-read playlist-modify-private" });
+		await page.goto("/playlist/playlist1?from=here");
+		const heading = page.locator("h1", { hasText: "Playlist 2" });
+		await expect(heading).toBeVisible();
+		await heading.evaluate((h1) => (h1.dataset.asItWas = "true"));
+		const heart = playerBar(page).getByRole("button", { name: "Like", exact: true });
+		await expect(heart).not.toHaveAttribute("aria-busy", "true");
+		const again = async () => {
+			await heart.click();
+			const dialog = page.getByRole("dialog", { name: "Allow Statsify to like songs" });
+			await dialog.getByRole("button", { name: "Sign in again" }).click();
+		};
+		const wait = page.getByRole("dialog", { name: "Sign in with Spotify" });
+		const untouched = async () => {
+			await expect(page).toHaveURL(`${baseURL}/playlist/playlist1?from=here`);
+			await expect(page.locator("h1[data-as-it-was]")).toBeVisible();
+		};
+
+		await again();
+		await expect(wait.getByRole("status")).toBeFocused();
+		await noSeriousA11y(page, "signing in again");
+		await untouched();
+		await wait.getByRole("button", { name: "Cancel" }).click();
+		await expect(wait).toBeHidden();
+		await expect(heart).toBeFocused();
+		await untouched();
+
+		await again();
+		await expect(wait).toBeVisible();
+		// Cancelled any sooner, the browser never opens.
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(2);
+		await page.keyboard.press("Escape");
+		await expect(wait).toBeHidden();
+		await expect.poll(() => argsOf(desktop, "oauth_cancel")).toHaveLength(2);
+
+		await again();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(3);
+		const state = new URL((await openedUrls(desktop))[2]).searchParams.get("state");
+		await desktop.emit("oauth-callback", {
+			url: `http://127.0.0.1:43821/callback?error=access_denied&state=${state}`,
+		});
+		const failed = page.getByRole("dialog", { name: "Sign-in didn't finish" });
+		await expect(failed.getByRole("alert")).toContainText("Spotify sign-in was cancelled.");
+		await untouched();
+		await failed.getByRole("button", { name: "Try again" }).click();
+		await expect(wait).toBeVisible();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(4);
+		await finishSignIn(desktop);
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		await expect.poll(async () => (await storedJson(page, "ss.auth")).accessToken).not.toBe("access-0");
+		await expect(page).toHaveURL(`${baseURL}/playlist/playlist1?from=here`);
+		await expect(heading).toBeVisible();
+		await expect(page.getByRole("button", { name: "More options for Track 102" })).toBeVisible();
+	});
+
+	test("desktop: an import goes on, and says how it ended, while signing in again waits", async ({ page }) => {
+		const desktop = await fakeDesktop(page, { faults: { history_apply: { delayMs: 3_000 } } });
+		await mockSpotify(page, { scope: "user-library-read user-top-read playlist-modify-private" });
+		await page.goto("/import");
+		await expect.poll(() => argsOf(desktop, "history_load")).toHaveLength(1);
+		await page.locator('input[type="file"]').setInputFiles(historyFile(40));
+		const heart = playerBar(page).getByRole("button", { name: "Like", exact: true });
+		await heart.click();
+		await page.getByRole("button", { name: "Sign in again" }).click();
+		const wait = page.getByRole("dialog", { name: "Sign in with Spotify" });
+		await expect(wait).toBeVisible();
+		await expect(toastSaying(page, /^Imported 40 plays/)).toBeVisible({ timeout: 15_000 });
+		await wait.getByRole("button", { name: "Cancel" }).click();
+		await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+	});
+
+	test("desktop: signing in from the demo waits over it, and Cancel stays in it", async ({ page, baseURL }) => {
+		const desktop = await fakeDesktop(page);
+		await answerSignIn(page);
+		await seedClientId(page);
+		await enterDemo(page, "/insights");
+		await page.getByRole("button", { name: "Use my Spotify" }).click();
+		const wait = page.getByRole("dialog", { name: "Sign in with Spotify" });
+		await wait.getByRole("button", { name: "Cancel" }).click();
+		await expect(wait).toBeHidden();
+		await expect(page).toHaveURL(`${baseURL}/insights`);
+		await expect(page.getByRole("button", { name: "Use my Spotify" })).toBeFocused();
+
+		await page.getByRole("button", { name: "Use my Spotify" }).click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(2);
+		await finishSignIn(desktop);
+		// An account has none of the demo's playlists, albums and artists.
+		await expect(page).toHaveURL(`${baseURL}/`);
+		await expect(page.getByText("New User")).toBeVisible();
+	});
+
+	test("desktop: a session that expires while signing in again leaves that sign-in to be completed", async ({ page }) => {
+		const desktop = await fakeDesktop(page);
+		await mockSpotify(page, { scope: "user-library-read", refresh: "revoked" });
+		await page.goto("/library");
+		await playerBar(page).getByRole("button", { name: "Like", exact: true }).click();
+		await page.getByRole("button", { name: "Sign in again" }).click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(1);
+		await page.route("https://api.spotify.com/v1/**", (route) => json(route, { error: { status: 401 } }, 401), {
+			times: 1,
+		});
+		const waiting = page.getByRole("status").filter({ hasText: "Finish signing in" });
+		await expect(page.getByRole("heading", { level: 1, name: /by the numbers/i })).toBeVisible({ timeout: 15_000 });
+		await expect(waiting).toBeVisible();
+		await finishSignIn(desktop);
+		await expect(page.getByRole("link", { name: "Library" }).first()).toBeVisible();
 	});
 
 	test("opening the demo while Spotify's page is still loading stays in the demo", async ({ page, baseURL }) => {

@@ -46,9 +46,10 @@ export function useDevlogWatchers(): void {
 			}),
 			useAuth.subscribe((s, p) => {
 				if (s.error && s.error !== p.error) devlog.error("session", s.error);
+				if (s.signingIn !== p.signingIn) devlog.event("session", s.signingIn ? "Waiting for the browser to sign in" : "No longer waiting for the browser");
 				if (s.status === p.status && s.session === p.session) return;
 				// The log holds the account's data, which whoever uses this device next mustn't be able to read.
-				if (p.status === "signed-in" && (s.status === "signed-out" || s.status === "demo" || (s.status === "signed-in" && s.session !== p.session))) {
+				if (p.status === "signed-in" && (s.status === "signed-out" || s.status === "demo" || (s.status === "signed-in" && s.session !== p.session && !p.signingIn))) {
 					clearDevlog(outlastsSession);
 					devlog.event("session", `${p.status} → ${s.status} (earlier entries cleared: they held that account's data)`);
 				} else devlog.event("session", `${p.status} → ${s.status}`);

@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { announce } from "../../lib/notify";
+import { cancelLogin, useAuth } from "../../spotify/auth";
 import { closeConsent, useConsent, type ConsentFeature } from "../../spotify/consent";
 import { useSignIn } from "../../spotify/useSignIn";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions } from "../ui/Dialog";
+import { SignInProblem } from "./ClientIdHelp";
+import { SigningIn } from "./SigningIn";
 
 const COPY: Record<ConsentFeature, { title: string; description: string; could: string }> = {
 	playlists: {
@@ -31,10 +35,32 @@ const COPY: Record<ConsentFeature, { title: string; description: string; could: 
 	},
 };
 
-/** For features whose permission was added after the current sign-in. Opened through `ensureScopes` or `askConsent`. */
+/**
+ * For features whose permission was added after the current sign-in, opened through `ensureScopes` or `askConsent`. On
+ * the desktop it also shows any sign-in begun inside the app: the wait for the browser, and why it failed.
+ */
 export function ConsentDialog() {
 	const feature = useConsent((s) => s.feature);
+	const signingIn = useAuth((s) => s.signingIn);
+	const failed = useAuth((s) => s.error !== null);
 	const signIn = useSignIn();
+	// A failure is shown here only if the wait was.
+	const [waited, setWaited] = useState(false);
+	const showsSignIn = signingIn || (waited && failed);
+	if (showsSignIn !== waited) setWaited(showsSignIn);
+
+	if (showsSignIn) {
+		return (
+			<Dialog
+				open
+				onClose={signingIn ? cancelLogin : () => useAuth.getState().setError(null)}
+				title={signingIn ? "Sign in with Spotify" : "Sign-in didn't finish"}
+				description={signingIn ? "Until you've signed in, everything here stays as it is." : "Everything here is as it was."}
+			>
+				{signingIn ? <SigningIn inDialog /> : <SignInProblem onRetry={signIn} inDialog />}
+			</Dialog>
+		);
+	}
 	const copy = feature ? COPY[feature] : COPY.playlists;
 	return (
 		<Dialog open={feature !== null} onClose={closeConsent} title={copy.title} description={copy.description}>

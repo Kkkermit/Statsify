@@ -57,8 +57,7 @@ function useRiseOnScroll() {
 export default function Landing() {
 	useDocumentTitle("Welcome");
 	const navigate = useNavigate();
-	const status = useAuth((s) => s.status);
-	const signingIn = status === "signing-in";
+	const signingIn = useAuth((s) => s.signingIn);
 	const connectRef = useRef<HTMLButtonElement>(null);
 	const wasSigningIn = useRef(false);
 	const featuresRef = useRiseOnScroll();

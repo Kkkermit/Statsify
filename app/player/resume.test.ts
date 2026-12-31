@@ -233,7 +233,7 @@ describe("across sessions", () => {
 	it("never carries the demo's fictional songs into a real account", () => {
 		useAuth.setState({ status: "demo" });
 		remembered();
-		useAuth.setState({ status: "signing-in" });
+		useAuth.setState({ status: "signed-in" });
 		forgotten();
 	});
 

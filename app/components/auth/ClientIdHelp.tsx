@@ -47,10 +47,10 @@ function RedirectHint() {
  * Why the last sign-in didn't work. One that went to Spotify and never came back gets the same help: Spotify shows a
  * wrong Client ID on its own page.
  */
-export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry: () => void; onCheckClientId?: () => void; className?: string }) {
+export function SignInProblem({ onRetry, onCheckClientId, className, inDialog }: { onRetry: () => void; onCheckClientId?: () => void; className?: string; inDialog?: boolean }) {
 	const error = useAuth((s) => s.error);
 	const signInFailed = useAuth((s) => s.signInFailed);
-	const signingIn = useAuth((s) => s.status === "signing-in");
+	const signingIn = useAuth((s) => s.signingIn);
 	const navigate = useNavigate();
 	const [abandoned, setAbandoned] = useState(hasAbandonedSignIn);
 	useEffect(() => {
@@ -70,6 +70,10 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 		// In braces: newer Chromiums return a promise, which React would take for a clean-up.
 		ref.current?.scrollIntoView({ block: "nearest" });
 	}, [error, abandoned, signingIn]);
+	// There it takes the place of `SigningIn`, which had the focus.
+	useEffect(() => {
+		if (inDialog && document.activeElement === document.body) ref.current?.focus();
+	}, [inDialog]);
 
 	const actions = (
 		<div className="mt-3 flex flex-wrap gap-2">
@@ -90,7 +94,7 @@ export function SignInProblem({ onRetry, onCheckClientId, className }: { onRetry
 	if (signingIn) return null;
 	if (error) {
 		return (
-			<div ref={ref} role="alert" className={cn("w-full max-w-lg scroll-my-6", className)}>
+			<div ref={ref} tabIndex={inDialog ? -1 : undefined} role="alert" className={cn("w-full scroll-my-6 outline-none", !inDialog && "max-w-lg", className)}>
 				<Notice tone="warning" className="text-left">
 					<p>{error}</p>
 					{signInFailed ? (

@@ -224,9 +224,11 @@ function PreviewOnDemand() {
 	return code ? <code.PreviewDock /> : null;
 }
 
-/** The "Sign in again" prompt. */
+/** The "Sign in again" prompt, and the wait for the browser (desktop). */
 function ConsentOnDemand() {
-	const open = useConsent((s) => s.feature !== null);
+	const asked = useConsent((s) => s.feature !== null);
+	const signingIn = useAuth((s) => s.signingIn);
+	const open = asked || signingIn;
 	const code = useOnDemand(dialogs.consent, open, () => {
 		const feature = useConsent.getState().feature;
 		closeConsent();

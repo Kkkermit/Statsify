@@ -18,7 +18,7 @@ const text = () => JSON.stringify(getDevlog());
 const IDLE = { isPlaying: false, progressMs: 0, fetchedAt: 0, item: null, context: null, shuffle: false, repeat: "off", disallows: [] } as unknown as NonNullable<ReturnType<typeof usePlayer.getState>["state"]>;
 
 afterEach(() => {
-	useAuth.setState({ status: "signed-out", tokens: null, error: null });
+	useAuth.setState({ status: "signed-out", signingIn: false, tokens: null, error: null });
 	clearDevlog();
 });
 
@@ -52,12 +52,12 @@ describe("the developer log across sessions", () => {
 
 	it("follows a sign-in that fails before anyone is signed in", () => {
 		renderHook(() => useDevlogWatchers(), { wrapper });
-		act(() => useAuth.setState({ status: "signing-in" }));
-		act(() => useAuth.setState({ status: "signed-out", error: "Spotify couldn't complete sign-in. Please try again." }));
+		act(() => useAuth.setState({ signingIn: true }));
+		act(() => useAuth.setState({ signingIn: false, error: "Spotify couldn't complete sign-in. Please try again." }));
 		expect(getDevlog().filter((e) => e.source === "session").map((e) => [e.kind, e.message])).toEqual([
-			["event", "signed-out → signing-in"],
+			["event", "Waiting for the browser to sign in"],
 			["error", "Spotify couldn't complete sign-in. Please try again."],
-			["event", "signing-in → signed-out"],
+			["event", "No longer waiting for the browser"],
 		]);
 	});
 
@@ -74,8 +74,8 @@ describe("the developer log across sessions", () => {
 		signedIn();
 		renderHook(() => useDevlogWatchers(), { wrapper });
 		log({ kind: "info", source: "test", message: "kept entry" });
-		act(() => useAuth.setState({ status: "signing-in" }));
-		act(() => signedIn());
+		act(() => useAuth.setState({ signingIn: true }));
+		act(() => useAuth.setState({ signingIn: false, session: useAuth.getState().session + 1 }));
 		expect(text()).toContain("kept entry");
 	});
 });
