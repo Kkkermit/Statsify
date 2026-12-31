@@ -447,7 +447,7 @@ describe("lists kept on this device", () => {
 	});
 
 	describe("of what hardly changes", () => {
-		/** Answers the paths in `answers`; one that is null isn't there, one that is an Error can't be reached. A promise is waited for. */
+		/** Answers the paths in `answers`; one that is null isn't there, "refused" is a long rate limit. A promise is waited for. */
 		function fakeSpotify(answers: Record<string, unknown>) {
 			const asked: string[] = [];
 			vi.stubGlobal(
@@ -456,7 +456,7 @@ describe("lists kept on this device", () => {
 					const path = new URL(String(input)).pathname.replace("/v1", "");
 					asked.push(path);
 					const answer = await answers[path];
-					if (answer instanceof Error) throw answer;
+					if (answer === "refused") return new Response("", { status: 429, headers: { "Retry-After": "3600" } });
 					if (answer === null) return new Response(JSON.stringify({ error: { status: 404, message: "Not found" } }), { status: 404 });
 					return new Response(JSON.stringify(answer), { status: 200 });
 				}),
@@ -514,7 +514,7 @@ describe("lists kept on this device", () => {
 			await waitFor(() => expect(again.result.current.data?.[0].name).toBe("Old Pines"));
 		});
 
-		it("still shows them, with the error, when Spotify can't be reached, unless they are weeks old", async () => {
+		it("still shows them, with the error, when Spotify can't be asked, unless they are weeks old", async () => {
 			signedInAs("me");
 			const answers: Record<string, unknown> = { "/me/albums": { items: [{ added_at: "2024-01-01T00:00:00Z", album: { id: "al", name: "Tides", images: [], artists: [] } }], total: 1, next: null } };
 			fakeSpotify(answers);
@@ -522,18 +522,18 @@ describe("lists kept on this device", () => {
 			await kept("saved-albums");
 
 			await restart();
-			answers["/me/albums"] = new TypeError("Failed to fetch");
-			const offline = renderHook(() => useSavedAlbums(), { wrapper });
-			await waitFor(() => expect(offline.result.current.isError).toBe(true), { timeout: 15_000 });
-			expect(offline.result.current.data?.[0].album.name).toBe("Tides");
-			offline.unmount();
+			answers["/me/albums"] = "refused";
+			const refused = renderHook(() => useSavedAlbums(), { wrapper });
+			await waitFor(() => expect(refused.result.current.isError).toBe(true));
+			expect(refused.result.current.data?.[0].album.name).toBe("Tides");
+			refused.unmount();
 
 			await ageBy("saved-albums", 15 * 24 * HOUR);
 			await restart();
 			const old = renderHook(() => useSavedAlbums(), { wrapper });
-			await waitFor(() => expect(old.result.current.isError).toBe(true), { timeout: 15_000 });
+			await waitFor(() => expect(old.result.current.isError).toBe(true));
 			expect(old.result.current.data).toBeUndefined();
-		}, 30_000);
+		});
 
 		it("forgets an album Spotify no longer has", async () => {
 			signedInAs("me");
