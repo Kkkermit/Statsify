@@ -40,7 +40,7 @@ export function FilterInput({
 				onChange={(e) => onChange(e.target.value)}
 				placeholder={placeholder}
 				data-autofocus={focusOnOpen || undefined}
-				className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+				className="min-w-0 flex-1 bg-transparent text-sm text-ellipsis text-fg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
 			/>
 			{value ? (
 				<button
