@@ -10,14 +10,11 @@ import type { Playlist, PlaylistItem, Track } from "../spotify/types";
 import {
 	addablePlaylists,
 	addToPlaylist,
-	canAddToPlaylist,
-	closeAddToPlaylist,
 	createPlaylistWith,
 	knownToContain,
-	openAddToPlaylist,
 	PartlyCreatedError,
-	useAddToPlaylist,
 } from "./addToPlaylist";
+import { canAddToPlaylist, closeAddToPlaylist, openAddToPlaylist, useAddToPlaylist } from "./addToPlaylistStore";
 import { clearLibraryCache, readList, saveList } from "./cache";
 
 const playlist = (id: string, owner: string, extra: Partial<Playlist> = {}): Playlist => ({

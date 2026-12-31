@@ -1,39 +1,16 @@
 /** Adding a song to a playlist. Statsify only appends: it never removes, moves or renames anything in one. */
-import { create } from "zustand";
-import { currentSession, PLAYLIST_SCOPE, PUBLIC_PLAYLIST_SCOPE, useAuth } from "../spotify/auth";
-import { ensureScopes } from "../spotify/consent";
+import { currentSession, useAuth } from "../spotify/auth";
 import * as api from "../spotify/endpoints";
 import { cacheAccount, queryClient, restartIfLoading, sessionScope } from "../spotify/queries";
 import type { Playlist, PlaylistItem, Track, User } from "../spotify/types";
 import { updateList } from "./keptLists";
-
-/** Which one a playlist needs depends on whether it's public, so both are asked for before the dialog opens. */
-const ADD_SCOPES = [PLAYLIST_SCOPE, PUBLIC_PLAYLIST_SCOPE];
-
-/** Songs and podcast episodes: local files have no Spotify URI to add. */
-export const canAddToPlaylist = (track: Track | null | undefined): track is Track =>
-	Boolean(track && !track.isLocal && /^spotify:(track|episode):[A-Za-z0-9]+$/.test(track.uri));
-
-/** The song the dialog is open for. */
-export const useAddToPlaylist = create<{ track: Track | null }>(() => ({ track: null }));
-
-export function openAddToPlaylist(track: Track): void {
-	if (!canAddToPlaylist(track) || !ensureScopes(ADD_SCOPES, "add")) return;
-	useAddToPlaylist.setState({ track });
-}
-
-export function closeAddToPlaylist(): void {
-	useAddToPlaylist.setState({ track: null });
-}
 
 const songIn = (playlistId: string, uri: string) => `${playlistId} ${uri}`;
 /** Songs added since the session began: a playlist whose songs aren't loaded can't say it has them. */
 const addedSongs = new Set<string>();
 
 useAuth.subscribe((state, previous) => {
-	if (state.status === previous.status && state.session === previous.session) return;
-	closeAddToPlaylist();
-	addedSongs.clear();
+	if (state.status !== previous.status || state.session !== previous.session) addedSongs.clear();
 });
 
 const onTheirWay = new Map<string, Promise<unknown>>();

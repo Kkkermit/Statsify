@@ -10,12 +10,11 @@ import { matchesText } from "../../lib/search";
 import {
 	addablePlaylists,
 	addToPlaylist,
-	closeAddToPlaylist,
 	createPlaylistWith,
 	knownToContain,
 	PartlyCreatedError,
-	useAddToPlaylist,
 } from "../../library/addToPlaylist";
+import { closeAddToPlaylist, useAddToPlaylist } from "../../library/addToPlaylistStore";
 import { currentSession } from "../../spotify/auth";
 import { askConsent, isMissingScope } from "../../spotify/consent";
 import { getMe } from "../../spotify/endpoints";

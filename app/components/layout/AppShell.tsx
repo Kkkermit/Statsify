@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, type MouseEv
 import { Outlet } from "react-router";
 import { useHistory } from "../../history/store";
 import { syncRecentPlays } from "../../history/sync";
-import { closeAddToPlaylist, openAddToPlaylist, useAddToPlaylist } from "../../library/addToPlaylist";
+import { closeAddToPlaylist, openAddToPlaylist, useAddToPlaylist } from "../../library/addToPlaylistStore";
 import { cn } from "../../lib/cn";
 import { useInterval, usePageVisible } from "../../lib/hooks";
 import { couldNotOpen, useOnDemand } from "../../lib/onDemand";
