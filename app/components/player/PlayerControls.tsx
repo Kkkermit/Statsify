@@ -121,6 +121,7 @@ export function ProgressBar({ className }: { className?: string }) {
 					setDrag(null);
 					if (!drag || drag.uri === usePlayer.getState().state?.item?.uri) void seek(v);
 				}}
+				onCancel={() => setDrag(null)}
 			/>
 			<span className="w-10">{formatDuration(duration)}</span>
 		</div>
@@ -169,6 +170,7 @@ export function VolumeControl({ className }: { className?: string }) {
 				valueText={supported ? `${volume}%` : "Volume control not available on this device"}
 				onChange={(v) => setLocal({ volume: v })}
 				onCommit={change}
+				onCancel={() => setLocal(null)}
 			/>
 		</div>
 	);

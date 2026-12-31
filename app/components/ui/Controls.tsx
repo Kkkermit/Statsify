@@ -206,10 +206,13 @@ export function Slider({
 	disabled,
 	showThumb,
 	onCommit,
+	onCancel,
 }: {
 	value: number;
 	onChange: (value: number) => void;
 	onCommit?: (value: number) => void;
+	/** Ends a drag that counts for nothing. Without it, `onChange` gets the value from before the drag. */
+	onCancel?: () => void;
 	min?: number;
 	max?: number;
 	step?: number;
@@ -227,6 +230,7 @@ export function Slider({
 	// Changed since the last commit, and a value key held down.
 	const moved = useRef(false);
 	const keyHeld = useRef(false);
+	const before = useRef(value);
 	const commitRef = useRef(onCommit);
 	useEffect(() => {
 		commitRef.current = onCommit;
@@ -267,8 +271,17 @@ export function Slider({
 				moved.current = true;
 				onChange(Number(e.target.value));
 			}}
+			onPointerDown={() => {
+				before.current = value;
+			}}
 			onPointerUp={commit}
-			onPointerCancel={commit}
+			// A finger that scrolls the page from here: the browser has already moved the thumb to it.
+			onPointerCancel={() => {
+				if (!moved.current) return;
+				moved.current = false;
+				if (onCancel) onCancel();
+				else onChange(before.current);
+			}}
 			onKeyDown={(e) => {
 				if (COMMIT_KEYS.has(e.key)) keyHeld.current = true;
 			}}
