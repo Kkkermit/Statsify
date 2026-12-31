@@ -241,6 +241,17 @@ test("the Overview's stand-in for a missing profile picture has its icon in the 
 	expect(Math.abs(circle.y + circle.height / 2 - (icon.y + icon.height / 2))).toBeLessThan(1);
 });
 
+test("the lyrics page with nothing playing keeps its picture whole on a phone on its side", async ({ page }) => {
+	await page.setViewportSize({ width: 667, height: 375 });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/lyrics");
+	const nothing = page.locator("#main div:has(> h3)").filter({ hasText: "Nothing is playing" });
+	const picture = await box(nothing.locator("div:has(> svg)"));
+	expect(Math.abs(picture.width - picture.height)).toBeLessThan(1);
+	// Nothing of it is out of reach above where it scrolls to.
+	expect(picture.y).toBeGreaterThan((await box(page.getByRole("heading", { level: 1 }))).y);
+});
+
 test("cards with a title keep the same padding from page to page", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	const inset = async (path: string, card: Locator) => {
