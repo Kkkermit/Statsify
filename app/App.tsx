@@ -22,7 +22,7 @@ import { useApplySettings, useZoomShortcuts } from "./settings/apply";
 import { StartRoute } from "./settings/startRoute";
 import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
-import { queryClient } from "./spotify/queries";
+import { forgetAnswers, queryClient } from "./spotify/queries";
 import { checkForUpdatesLater } from "./updates/later";
 
 const Landing = lazy(pages.landing);
@@ -140,7 +140,7 @@ function useSessionBoundary() {
 	}, []);
 	useEffect(() => {
 		return () => {
-			queryClient.clear();
+			forgetAnswers();
 			useHistory.getState().reset();
 			resetSyncStatus();
 			usePlayer.getState().resetAll();

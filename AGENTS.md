@@ -210,8 +210,9 @@ error boundary. `App.tsx` sets up TanStack Query, the router (`BrowserRouter`: n
 Router's data router, which would add 18 KB to start-up), the tooltip layer, the right-click menu
 and the developer-log panel. Routes
 other than `/setup` and `/callback` sit behind a session guard (signed-out users see the landing
-page). A **session boundary** clears the query cache, history, sync status and player, and closes
-the details sheet, a 30-second preview, the full-screen player and any toasts, whenever the session changes
+page). A **session boundary** clears the query cache (what is still on screen, after a sign-in as someone else
+in another tab, is asked for again: `forgetAnswers`), history, sync status and player, and closes the details
+sheet, a 30-second preview, the full-screen player and any toasts, whenever the session changes
 (status, or `session` in the auth store), and clears the playlists kept on this device when a
 sign-in ends, so one account's data never leaks into another's (or into the demo).
 Modules that start-up doesn't load follow the auth store themselves instead (the history pictures
