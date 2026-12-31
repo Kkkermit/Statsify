@@ -115,6 +115,17 @@ test.describe("kept playlists", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("songs added in Spotify that then fail to load aren't called unavailable", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
+		log.editPlaylist("playlist1", (ids) => ids.push(1, 2, 3));
+		await page.route(apiPath("/playlists/playlist1/items"), (route) => webApiError(route, 500, "Server error"));
+		await page.reload();
+		await expect(page.getByRole("main").getByText("63 tracks", { exact: true })).toBeVisible();
+		await expect(page.getByRole("main").getByText(/may be out of date/)).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole("main").getByText(/unavailable/)).toHaveCount(0);
+	});
+
 	test("a playlist deleted in Spotify says so, and its copy goes", async ({ page }) => {
 		const log = await mockSpotify(page);
 		await openAndKeep(page, "/playlist/playlist1", "playlist:playlist1");
