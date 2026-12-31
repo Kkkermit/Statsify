@@ -152,6 +152,31 @@ describe("Spotify refusing requests (429)", () => {
 		expect(heard.at(-1)).toBeNull();
 	});
 
+	it("lets a press go as soon as the wait is over, whatever a page still waits for", async () => {
+		askMany(3, "page");
+		await pass(0);
+		turnOf("page0").refused(limited(1));
+		turnOf("page0").over();
+		// The other two, sent before the refusal, stay unanswered.
+		ask("pause", "now");
+		await pass(1_000);
+		expect(names()).toContain("pause");
+		turnOf("pause").refused(limited(1));
+		turnOf("pause").over();
+		ask("cover", "page");
+		await pass(1_000);
+		expect(names()).toContain("cover");
+		ask("play", "now");
+		ask("next", "now");
+		await pass(0);
+		expect(names()).toContain("play");
+		// Presses find out one at a time.
+		expect(names()).not.toContain("next");
+		turnOf("play").accepted();
+		turnOf("play").over();
+		expect(rateLimited()).toBe(false);
+	});
+
 	it("waits longer each time it doesn't say how long, counting requests refused together once", async () => {
 		const waits: number[] = [];
 		askMany(3, "page");
