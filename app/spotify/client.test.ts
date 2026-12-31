@@ -56,6 +56,25 @@ describe("API client", () => {
 		await expect(spotify("/me")).resolves.toEqual({ ok: true });
 	});
 
+	it("gives up on what Spotify goes on refusing while it accepts everything else", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn();
+			const fetchMock = vi.fn(async (url: string) => (url.includes("/me/top/") ? new Response("", { status: 429, headers: { "Retry-After": "1" } }) : json({ ok: true })));
+			vi.stubGlobal("fetch", fetchMock);
+			const failed = vi.fn();
+			spotify("/me/top/artists").catch(failed);
+			for (let s = 0; s < 60; s++) {
+				if (s % 5 === 0) void spotify("/me/player", { urgency: "now" });
+				await vi.advanceTimersByTimeAsync(1_000);
+			}
+			expect(failed).toHaveBeenCalledWith(expect.objectContaining({ code: "rate_limited" }));
+			expect(fetchMock.mock.calls.filter(([url]) => url.includes("/me/top/"))).toHaveLength(6);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("fails at once instead of retrying early when Retry-After is long", async () => {
 		signIn();
 		const fetchMock = vi.fn(async () => json({ error: { status: 429, message: "API rate limit exceeded" } }, { status: 429, headers: { "Retry-After": "3600" } }));
