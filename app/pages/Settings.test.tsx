@@ -1,12 +1,15 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { settingHash, settingsIndex } from "../components/settings/settingsIndex";
+import { LikeButton } from "../components/library/LibraryActions";
 import { renderWithProviders } from "../components/testUtils";
 import type * as Platform from "../lib/platform";
 import { useShelfStore } from "../library/shelf";
 import { HOME, setStart } from "../settings/start";
 import { enterDemo, signOut } from "../spotify/auth";
+import { getSavedTracks } from "../spotify/endpoints";
+import { queryClient } from "../spotify/queries";
 import Settings from "./Settings";
 
 /** The build the page thinks it's in. */
@@ -126,5 +129,22 @@ describe("Settings", () => {
 		renderWithProviders(<Settings />);
 		expect(screen.getByRole("switch", { name: "Keep running in the menu bar" })).toHaveAccessibleDescription(/the Dock icon or the menu bar icon brings it back/);
 		expect(screen.queryByRole("switch", { name: "Keep running in the tray" })).not.toBeInTheDocument();
+	});
+
+	it("clears the cache without unhooking what is on screen: the player bar's heart still unlikes a liked song", async () => {
+		const user = userEvent.setup();
+		const { items } = await getSavedTracks();
+		renderWithProviders(
+			<>
+				<Settings />
+				<LikeButton track={items[0].track} />
+			</>,
+			{ client: queryClient },
+		);
+		const heart = screen.getByRole("button", { name: "Like" });
+		await waitFor(() => expect(heart).toHaveAttribute("aria-pressed", "true"));
+		await user.click(screen.getByRole("button", { name: "Clear cache" }));
+		await user.click(heart);
+		await waitFor(() => expect(heart).toHaveAttribute("aria-pressed", "false"));
 	});
 });
