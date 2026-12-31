@@ -1,13 +1,38 @@
 /**
- * Playlists, Liked Songs and the list of playlists as last downloaded, kept in IndexedDB so they open at
- * once while the loaders in `spotify/queries.ts` ask Spotify whether they changed. Only one account's at
+ * Playlists, Liked Songs, top lists, saved albums and so on as last downloaded, kept in IndexedDB so they
+ * open at once while the loaders in `spotify/queries.ts` ask Spotify for them again. Only one account's at
  * a time. Best-effort: without storage, or with a malformed list (which is dropped), lists load from Spotify.
  */
 import { openDB, type IDBPDatabase } from "idb";
+import { database } from "../lib/database";
+import { devlog } from "../lib/devlog";
 import { isStorageFull } from "../lib/storage";
-import type { Playlist, PlaylistItem } from "../spotify/types";
+import type { Album, AlbumRef, Artist, Playlist, PlaylistItem, SavedAlbum, TimeRange, Track } from "../spotify/types";
 import { LIBRARY_DB } from "./keptLists";
-import { isCount, isPlaylist, isText, Malformed, optional, packPlaylists, packSongs, playlistFields, unpackPlaylists, unpackSongs } from "./packedLists";
+import {
+	isCount,
+	isPlaylist,
+	isText,
+	Malformed,
+	optional,
+	packAlbum,
+	packAlbums,
+	packArtist,
+	packArtists,
+	packPlaylists,
+	packSavedAlbums,
+	packSongs,
+	packTracks,
+	playlistFields,
+	unpackAlbum,
+	unpackAlbums,
+	unpackArtist,
+	unpackArtists,
+	unpackPlaylists,
+	unpackSavedAlbums,
+	unpackSongs,
+	unpackTracks,
+} from "./packedLists";
 
 /** The lists' rows, a record for each: large, so read only to open the list. */
 const LISTS = "lists";
@@ -15,13 +40,52 @@ const LISTS = "lists";
 const INDEX = "index";
 
 export const LIMITS = {
+	/** Playlists, Liked Songs and the list of playlists. */
 	lists: 25,
+	/** Everything else, which is small: apart, so that a tour of albums doesn't push out the playlists. */
+	answers: 60,
 	/** In characters of stored JSON: about as many bytes for Latin text. */
 	size: 20_000_000,
 };
 
-export type ListId = "playlists" | "liked" | `playlist:${string}`;
-type ItemsOf<L extends ListId> = L extends "playlists" ? Playlist[] : PlaylistItem[];
+/** What each kind holds, by the part of its id before the colon. */
+interface Kinds {
+	playlists: Playlist[];
+	liked: PlaylistItem[];
+	playlist: PlaylistItem[];
+	"top-tracks": Track[];
+	"top-artists": Artist[];
+	"saved-albums": SavedAlbum[];
+	followed: Artist[];
+	artist: Artist;
+	"artist-albums": AlbumRef[];
+	album: Album;
+}
+
+/** `name` is for the developer log. */
+const FORMATS: { [K in keyof Kinds]: { name: string; pack: (items: Kinds[K]) => string; unpack: (rows: string) => Kinds[K] } } = {
+	playlists: { name: "your playlists", pack: packPlaylists, unpack: unpackPlaylists },
+	liked: { name: "Liked Songs", pack: packSongs, unpack: unpackSongs },
+	playlist: { name: "a playlist", pack: packSongs, unpack: unpackSongs },
+	"top-tracks": { name: "top songs", pack: packTracks, unpack: unpackTracks },
+	"top-artists": { name: "top artists", pack: packArtists, unpack: unpackArtists },
+	"saved-albums": { name: "saved albums", pack: packSavedAlbums, unpack: unpackSavedAlbums },
+	followed: { name: "followed artists", pack: packArtists, unpack: unpackArtists },
+	artist: { name: "an artist", pack: packArtist, unpack: unpackArtist },
+	"artist-albums": { name: "an artist's albums", pack: packAlbums, unpack: unpackAlbums },
+	album: { name: "an album", pack: packAlbum, unpack: unpackAlbum },
+};
+const LONG_LISTS: ReadonlySet<string> = new Set<keyof Kinds>(["playlists", "liked", "playlist"]);
+const kindOf = (list: string) => list.split(":", 1)[0];
+
+export type AnswerId =
+	| `top-tracks:${TimeRange}`
+	| `top-artists:${TimeRange}`
+	| "saved-albums"
+	| "followed"
+	| `${"artist" | "artist-albums" | "album"}:${string}`;
+export type ListId = "playlists" | "liked" | `playlist:${string}` | AnswerId;
+export type ItemsOf<L extends ListId> = Kinds[(L extends `${infer K}:${string}` ? K : L) & keyof Kinds];
 
 interface CachedList<T> {
 	/** A playlist's snapshot id, or null when it must be checked with Spotify all the same. */
@@ -50,31 +114,10 @@ interface ListRecord {
 
 type Key = [account: string, list: ListId];
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
+const { open: db, close } = database(LIBRARY_DB, { [LISTS]: undefined, [INDEX]: undefined });
 /** The account `claim` has made the only one with lists stored. */
 let owner: string | null = null;
 let queue: Promise<unknown> = Promise.resolve();
-
-function db(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(LIBRARY_DB, 1, {
-		upgrade(d) {
-			if (!d.objectStoreNames.contains(LISTS)) d.createObjectStore(LISTS);
-			if (!d.objectStoreNames.contains(INDEX)) d.createObjectStore(INDEX);
-		},
-		// A newer version of the app opened in another tab needs this connection closed to upgrade.
-		blocking() {
-			void dbPromise?.then((d) => d.close());
-			dbPromise = null;
-		},
-		terminated() {
-			dbPromise = null;
-		},
-	}).catch((err: unknown) => {
-		dbPromise = null;
-		throw err;
-	});
-	return dbPromise;
-}
 
 /** One write at a time: `updateList` reads a list before writing it. */
 function serially<T>(task: () => Promise<T>): Promise<T> {
@@ -134,11 +177,13 @@ function isIndexRecord(v: unknown): v is IndexRecord {
 	);
 }
 
-const pack = <L extends ListId>(list: L, items: ItemsOf<L>): string =>
-	list === "playlists" ? packPlaylists(items as Playlist[]) : packSongs(items as PlaylistItem[]);
+interface Format<L extends ListId> {
+	name: string;
+	pack: (items: ItemsOf<L>) => string;
+	unpack: (rows: string) => ItemsOf<L>;
+}
 
-const unpack = <L extends ListId>(list: L, rows: string) =>
-	(list === "playlists" ? unpackPlaylists(rows) : unpackSongs(rows)) as ItemsOf<L>;
+const formatOf = <L extends ListId>(list: L) => FORMATS[kindOf(list) as keyof Kinds] as unknown as Format<L>;
 
 async function remove(d: IDBPDatabase, key: Key): Promise<void> {
 	const tx = d.transaction([LISTS, INDEX], "readwrite");
@@ -166,13 +211,14 @@ async function readEntry<L extends ListId>(
 			!(record.playlist === null || isPlaylist(record.playlist))
 		)
 			return "malformed";
-		return {
+		const entry: CachedList<ItemsOf<L>> = {
 			version: index.version,
 			savedAt: index.savedAt,
 			total: index.total,
-			items: unpack(list, record.rows),
+			items: formatOf(list).unpack(record.rows),
 			playlist: record.playlist,
 		};
+		return entry;
 	} catch (err) {
 		if (err instanceof Malformed || err instanceof SyntaxError) return "malformed";
 		throw err;
@@ -191,10 +237,14 @@ export async function readList<L extends ListId>(
 		await claim(d, account);
 		const key: Key = [account, list];
 		const entry = await readEntry(d, key, list);
+		// Which playlist it is stays out of it: the request that follows names it.
+		const { name: what } = formatOf(list);
 		if (entry === "malformed") {
+			devlog.warn("library", `The kept copy of ${what} was damaged: downloading it again`);
 			await serially(() => remove(d, key).catch(() => undefined));
 			return undefined;
 		}
+		devlog.event("library", entry ? `Opened ${what} from this device` : `No copy of ${what} on this device yet`, entry && { savedAt: new Date(entry.savedAt), items: Array.isArray(entry.items) ? entry.items.length : 1 });
 		if (entry) void serially(() => touch(d, key));
 		return entry;
 	} catch {
@@ -220,7 +270,7 @@ async function put<L extends ListId>(
 	list: L,
 	entry: Omit<CachedList<ItemsOf<L>>, "savedAt"> & { savedAt?: number },
 ) {
-	const rows = pack(list, entry.items);
+	const rows = formatOf(list).pack(entry.items);
 	// It would crowd out all the others.
 	if (rows.length > LIMITS.size / 2) return remove(d, key);
 	const now = Date.now();
@@ -315,12 +365,15 @@ async function prune(d: IDBPDatabase, keep: Key): Promise<void> {
 		return isIndexRecord(record) ? [{ key, record }] : [];
 	});
 	const drop = [...listKeys, ...keys].filter((key) => !indexed.some((e) => same(e.key, key)));
+	const groupOf = (key: IDBValidKey) => (LONG_LISTS.has(kindOf(String((key as Key)[1]))) ? "lists" : "answers");
+	const count = { lists: 0, answers: 0 };
+	for (const e of indexed) count[groupOf(e.key)]++;
 	let size = indexed.reduce((n, e) => n + e.record.size, 0);
-	let count = indexed.length;
 	for (const e of indexed.filter((e) => !same(e.key, keep)).sort((x, y) => x.record.usedAt - y.record.usedAt)) {
-		if (count <= LIMITS.lists && size <= LIMITS.size) break;
+		const group = groupOf(e.key);
+		if (count[group] <= LIMITS[group] && size <= LIMITS.size) continue;
 		drop.push(e.key);
-		count--;
+		count[group]--;
 		size -= e.record.size;
 	}
 	if (!drop.length) return;
@@ -354,8 +407,6 @@ export function clearLibraryCache(): Promise<void> {
 /** For tests: the next use opens the database afresh, as a new page would. */
 export async function closeLibraryCacheForTests(): Promise<void> {
 	await queue;
-	const open = dbPromise;
-	dbPromise = null;
 	owner = null;
-	(await open?.catch(() => null))?.close();
+	await close();
 }

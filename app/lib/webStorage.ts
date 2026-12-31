@@ -4,6 +4,7 @@
  * sign-in, or the settings the desktop app put back (`keptState.ts`). The app's own code uses
  * `appStorage` (`storage.ts`) instead.
  */
+import { devlog } from "./devlog";
 
 /** What localStorage refused; null for a removal. */
 const refused = new Map<string, string | null>();
@@ -23,7 +24,8 @@ export function setLocal(key: string, value: string): boolean {
 		localStorage.setItem(key, value);
 		refused.delete(key);
 		return true;
-	} catch {
+	} catch (err) {
+		if (!refused.has(key)) devlog.warn("storage", `Couldn't save ${key} (${value.length} characters): it lasts until the app closes`, err);
 		refused.set(key, value);
 		return false;
 	}

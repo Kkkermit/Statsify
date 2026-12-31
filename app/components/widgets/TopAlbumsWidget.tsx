@@ -25,7 +25,7 @@ export function TopAlbumsWidget({ widget, options }: WidgetProps) {
 				<div className="card p-2">
 					<SkeletonRows rows={rows} />
 				</div>
-			) : tracks.isError ? (
+			) : !tracks.data ? (
 				<ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />
 			) : !albums.length ? (
 				<EmptyState icon={<Disc3 />} title="No top albums yet" className="card !py-8">

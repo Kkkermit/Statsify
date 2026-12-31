@@ -208,7 +208,12 @@ self.onmessage = async (event: MessageEvent<ImportRequest>) => {
 
 		const parts = reader.finish(linkedSongs(builder.ds));
 		const hasParts = Object.keys(parts).length > 0;
-		const hasPlays = builder.netAdded !== 0 || builder.replaced !== 0 || results.some((r) => r.kind !== "unknown");
+		builder.fillIn([...(parts.library?.songs ?? []), ...(parts.playlists?.songs ?? [])]);
+		const hasPlays =
+			builder.netAdded !== 0 ||
+			builder.replaced !== 0 ||
+			builder.filledIn !== 0 ||
+			results.some((r) => r.kind !== "unknown");
 		if (!hasPlays && !hasParts) {
 			// A file that couldn't be read may be the right one, cut short.
 			const failed = results.find((r) => r.error) ?? unread[0];

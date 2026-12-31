@@ -1,0 +1,3 @@
+# The same line endings on every system: Git on Windows would otherwise check files out with \r\n, which
+# Prettier refuses and shell scripts can't run with.
+* text=auto eol=lf

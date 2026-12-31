@@ -48,6 +48,25 @@ describe("a time zone that changes while the app runs", () => {
 	});
 });
 
+describe("where the usual calendar isn't the Gregorian one", () => {
+	it.each(["th-TH", "fa-IR"])("dates by the months and years that periods and charts count in (%s)", async (locale) => {
+		const Real = Intl.DateTimeFormat;
+		vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (_, options) {
+			return new Real(locale, options);
+		} as typeof Intl.DateTimeFormat);
+		vi.resetModules();
+		const format = await import("./format");
+		const { monthTick } = await import("../components/charts/bucketLabels");
+		const [from, to] = [new Date(2024, 3, 1), new Date(2024, 4, 1)];
+		const april = new Real(locale, { month: "long", calendar: "gregory" }).format(from);
+		const [year, short] = [2024, 24].map((n) => new Intl.NumberFormat(locale, { useGrouping: false }).format(n));
+		expect(format.formatDate(from, { month: "long", year: "numeric" })).toContain(april);
+		expect(format.formatDate(from)).toContain(year);
+		expect(monthTick(from)).toContain(`’${short}`);
+		expect(format.formatPeriod({ from: from.getTime(), to: to.getTime() }, "")).toBe(format.formatDate(from, { month: "long", year: "numeric" }));
+	});
+});
+
 describe("period names", () => {
 	it("names whole months and years the way people say them", () => {
 		expect(formatPeriod({ from: local(2026, 2, 1), to: local(2026, 3, 1) }, "Custom")).toMatch(/March.*2026/);
@@ -148,6 +167,7 @@ describe("times from outside", () => {
 
 	it("shows nothing for a time that isn't one, rather than throwing", () => {
 		expect(formatDate(Number.NaN)).toBe("");
+		expect(formatDate(1e308)).toBe("");
 		expect(formatDate(new Date("not a date"))).toBe("");
 		expect(formatRelative(Number.NaN, now)).toBe("");
 		expect(formatAgo(Number.NaN, now)).toBe("");

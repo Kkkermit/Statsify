@@ -54,7 +54,7 @@ npm run dev               # web app on http://127.0.0.1:5173 (never "localhost":
 npm run desktop:dev       # desktop app with hot reload (runs the dev server itself)
 npm run desktop:build     # desktop installers for this OS
 npm run typecheck         # tsc -b (app, node and site configs)
-npm run lint              # eslint .
+npm run lint              # eslint . (cached: after the first time, only changed files)
 npm test                  # vitest run (unit + component)
 npm run build             # typecheck + vite build -> dist/
 npm run preview           # serve dist/ on http://127.0.0.1:4173
@@ -97,7 +97,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | (root)        | `main.tsx` (installs the developer log, mounts the app), `App.tsx` (router, providers, session boundary), `routes.ts` (the page loaders and prefetching), `vite-env.d.ts`                                                                                                                                                                                                                                                  |
 | `spotify/`    | Sign-in (PKCE helpers, token lifecycle), the Web API client, one function per endpoint, normalisers from raw JSON to domain types, TanStack Query hooks, domain types; `demo/` holds the mock API and fictional catalogue for demo mode                                                                                                                                                                                    |
 | `history/`    | The listening-history dataset (columnar typed arrays), export parsers and the import Web Worker, "recently played" sync, storage (IndexedDB on web, SQLite via Rust on desktop), save diffs, CSV export, the generated demo history                                                                                                                                                                                        |
-| `accountData/` | What else Spotify's "Account data" export holds, kept only if the user says so: the parts (`types.ts`), their checks, limits and merging (`parts.ts`), reading them from the files (`files.ts`, `reader.ts`, in the import worker), storage and the store, the demo's fictional export |
+| `accountData/` | What else Spotify's "Account data" export holds, kept only if the user says so: the parts (`types.ts`), their checks, limits and merging (`parts.ts`), reading them from the files (`files.ts`, `reader.ts`, `recaps.ts` for Wrapped and Sound Capsule, in the import worker), what they say (`insights.ts`, `adInterests.ts`), storage and the store, the demo's fictional export |
 | `analytics/`  | Pure functions over the dataset and top lists: totals, streaks, heatmaps, rankings, streams over a period, per-song/artist/album details, This week and On this day                                                                                                                                                                                                                                                        |
 | `player/`     | The playback store (Spotify Connect via the Web API), polling boost, starting Spotify hidden (desktop), resume-where-you-stopped, 30-second previews, the optional Web Playback SDK                                                                                                                                                                                                                                        |
 | `lyrics/`     | LRCLIB lookup, IndexedDB cache, LRC and Lyricsfile parsers, the word/line timeline, the animation-frame clock, demo lyrics                                                                                                                                                                                                                                                                                                 |
@@ -105,9 +105,9 @@ index.html           entry page; its inline script applies the saved theme befor
 | `settings/`   | The persisted settings store (validated and migrated), applying settings to `<html>`, the accent-colour token engine, per-playlist sort preferences; the layout (`layout.ts`: the store, the Overview's widgets and their options; `start.ts` the start page, which `startRoute.ts` and `startPage.ts` open, `pageOptions.ts` the other parts) and the colours (`colors.ts`, the tint maths in `tint.ts`)                                                                                                                       |
 | `library/`    | Your own playlist folders and sidebar pins (kept locally per account); liking songs (`liked.ts`) and adding them to playlists (`addToPlaylist.ts`) in your Spotify library                                                                                                                                                                                                                                                 |
 | `releases/`   | New releases: the artists to check and their ranking, the paced scan, what counts as new, its IndexedDB store and seen state, the page's and widget's view (`useReleases`), the badge's count and the start-up trigger                                                                                                                                                                                                     |
-| `media/`      | Artwork for history items (one track lookup at a time, cached)                                                                                                                                                                                                                                                                                                                                                             |
+| `media/`      | Artwork and names for history items: from answers already here, else looked up near the screen, cached                                                                                                                                                                                                                                                                                                                     |
 | `updates/`    | New versions of the desktop app: when to check, what is offered (`offer.ts`, the small part start-up holds), downloading and installing (`updates.ts`), checking the shell's answer (`release.ts`) |
-| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log and its masking (`redact`), checks for untrusted values (`validate`), safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
+| `lib/`        | Small shared modules: runtime config (`env`), the Tauri bridge (`platform`), the developer log and its masking (`redact`), checks for untrusted values (`validate`), safe `localStorage` wrappers (`storage`: `appStorage`, `writeJSON`; `webStorage` holds for the session what localStorage refused) and the desktop copy of what they hold (`keptState`), IndexedDB connections (`database`), formatting, hooks, toasts and announcements, error messages, image sizing, search matching, the clipboard, state that Back brings back (`backState`), or that a page's address holds (`addressState`), `cn`                                                                                                                                                                              |
 | `pages/`      | One lazy-loaded component per route (Overview, Top, Streams, Recent, Insights, Library, New releases, Playlist, Artist, Album, Search, Now playing, Lyrics, Import, Settings, Updates, Setup, Callback, Landing, errors)                                                                                                                                                                                                            |
 | `components/` | `ui/` (design-system primitives: buttons, controls, dialog, menu, tooltips, layout, loading/empty/error states), `layout/` (app shell, sidebar, top bar, title bar (its Mac form too), the Mac close button (`useMacWindowClose`), mobile nav, overlays, `nav.ts`), `charts/`, `media/` (artwork, cards, track lists), `pageOptions/` (View options, card pages as lists, a header's ⋯ menu with "Open Statsify here"), `player/`, `lyrics/`, `history/` (rankings, all time, detail sheet), `insights/` (the Insights page sections and their data), `accountData/` (choosing what to keep of an export, and what was kept), `library/` (folder dialogs, playlist card menu, instant playlists, the heart, "Add to playlist"), `releases/` (the New releases cards, status, widget and badge), `customise/` (customise mode, its bar and edit frames, reordering lists and drags), `widgets/` (the Overview's widgets, their registry and frame, the gallery), `immersive/`, `devlog/` (panel, right-click menu), `settings/` (setting groups, theme and accent pickers, account), `auth/` (signing in, the "sign in again" prompt), `brand/` |
 | `styles/`     | `index.css`: Tailwind import, design tokens per theme, component classes, keyframes, reduced-motion rules                                                                                                                                                                                                                                                                                                                  |
@@ -155,7 +155,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
     `fake-history.ts` is its history database, kept in the test (outside the page) and answered in the
     SSH1 load format, so it survives reloads. `fake-connect.ts` has Spotify Connect devices that come
     online.
-  - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too.
+  - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too:
+    one in the shapes of 2024 and one as they came at the end of 2026 (`newerAccountDataFiles`).
 - `scripts/setupTests.ts`: Vitest set-up (jest-dom matchers, fake IndexedDB, jsdom polyfills for
   `matchMedia`, observers, `<dialog>`, scrolling). `scripts/filenames.test.ts`: fails if two paths
   differ only by case (they would clash on Windows and macOS). `scripts/xdg-open.test.ts` runs the
@@ -163,8 +164,9 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   Mac window entry is the base one plus exactly the Mac keys, and its capability is macOS-only.
   `scripts/links.test.ts`: every link and anchor between the Markdown files leads somewhere, and so
   do the links to them from the app, the website, the issue templates and the workflows.
+  `scripts/csp.test.ts`: the policies the two builds write allow their inline script.
   `scripts/set-version.mjs`: sets or checks the version in `package.json`, `package-lock.json`,
-  `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm run version:set`).
+  `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm run version:set`), all of them or none.
   `scripts/update-manifest.ts`: writes a release's `latest.json` and checks its signatures (see
   [Updates](#updates)).
 - `site/`: the project's website, published by `pages.yml` at https://kkkermit.github.io/Statsify/.
@@ -293,7 +295,8 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   other async work, which reads it with `currentSession()`) that started before a sign-out or
   account switch. A rejected refresh (400/401) signs the user out with a message, unless another
   tab has already refreshed the same sign-in (Spotify rotates refresh tokens), or is doing so (a Web
-  Lock, `ss.auth-refresh`, says until when to wait, 20 s at most): then its tokens are used. A refresh that can't reach Spotify, or that Spotify fails (5xx), keeps the sign-in. On
+  Lock, `ss.auth-refresh`, says until when to wait, 20 s at most): then its tokens are used. A refresh that can't reach Spotify, or that Spotify fails (5xx, 429), keeps the sign-in: the
+  old token is used until it expires, and Spotify is asked again every few seconds at most, not once per request. On
   desktop the tokens are also kept outside the WebView (see **Saved state** under Desktop shell).
 - **Tabs follow each other** (`followStoredSession`, on `storage` events for `ss.auth` and
   `ss.demo`): a sign-out, a sign-in as someone else or the demo in one tab becomes a new session in
@@ -307,9 +310,9 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   lost on a dropped connection would otherwise stall every request waiting for it), and typed error
   codes (`premium_required`, `no_active_device`, `rate_limited`, `restricted`, `bad_request`, ...)
   that `lib/errors.ts` turns into plain words (Spotify's own wording stays in the developer log).
-  A 429's `Retry-After` (seconds or a date) of up to 30 s holds **every** request of the session
-  until it has passed, since Spotify limits the app as a whole; a longer one fails at once
-  (`retryAfter`), and from a minute up the message says how long. A request belongs to the session it started in (`RequestOptions.session`,
+  A token Spotify refuses is renewed once for all the requests refused with it, and one just renewed
+  isn't renewed again within a minute. Retries wait a random part more, so they don't all come back
+  at once. A request belongs to the session it started in (`RequestOptions.session`,
   by default `currentSession()`): its retries, and the pages and batches that share it, never go out
   after a sign-out or account switch (they fail as `AuthError("cancelled")`, which the UI ignores).
   A GET answered with text where JSON belongs (a Wi-Fi sign-in page, JSON cut off) is retried and
@@ -318,6 +321,20 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   `endpoints.ts`), adding them in order as they arrive so long lists render as they load; one page
   failing stops the rest, and a list cut short is never returned as whole. In demo mode every call
   is answered by `spotify/demo/api.ts` instead.
+- **Pacing** (`spotify/pace.ts`): every request takes a turn before it goes out, by its `urgency`:
+  `now` (player commands and polls: always goes), `page` (the default: what the page on screen shows),
+  `bulk` (the rest of a long list) and `background` (pictures, New releases). Each kind but `now` goes only while
+  fewer than its share of requests went out in the last 30 s and are unanswered (`ROOM`), so there's
+  always room for what people wait for; the last quarter of `bulk`'s and `background`'s is spread
+  evenly. A turn waited for is given up with its `signal`.
+  - **A 429** holds every request of the session, since Spotify limits the app as a whole: for its
+    `Retry-After` (seconds or a date), or 1 s, 2 s, 4 s... when it can't be read (CORS). Then one
+    request finds out whether it's over before the others follow, and for ten minutes far fewer go
+    (`careful` in `ROOM`: 60 of a long list's in 30 s instead of 160). From 3 s up a toast says so (`useRateLimitNotice` in `AppShell.tsx`).
+  - **Past 30 s**, or when the quota is used up, requests fail at once (`retryAfter`; from a minute up
+    the message says how long) and one goes out every five minutes at most. That is kept in
+    `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again.
+  - `onRateLimit(null)` says it's over: the queries and picture look-ups it refused load by themselves.
 - `spotify/endpoints.ts` has one function per endpoint and returns **domain types** via
   `spotify/normalize.ts`, which tolerates missing fields and both pre- and post-2026 response
   shapes. Components never read raw Spotify JSON.
@@ -329,7 +346,8 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   being offline (`networkMode: "always"`: the demo needs no network, and a real request fails as
   "You're offline" instead of waiting), and failed ones load again on reconnect. The online state
   starts from `navigator.onLine` (TanStack assumes online and only follows events afterwards, so
-  a PC still connecting after boot never reloaded what failed).
+  a PC still connecting after boot never reloaded what failed). What hardly changes is kept between
+  starts too (`kept` and `GOOD_FOR`, below).
 
 ### Demo mode
 
@@ -398,7 +416,8 @@ on desktop and never touches the SQLite database. Any new endpoint the UI uses n
 - **Sync** (`history/sync.ts`): Spotify only shares the last 50 plays, so `AppShell` saves
   "recently played" on start-up, when the window becomes visible, every 10 minutes (also hidden or
   in the tray) and 45 s after each song change. Each answer also refreshes the lists on screen
-  (`showRecentlyPlayed`).
+  (`showRecentlyPlayed`), and the page and the sync asking at the same moment share one
+  (`askRecentlyPlayed`).
 
 ### What else an Account data export holds
 
@@ -413,9 +432,14 @@ at start-up.
   interactivity, whose shapes nobody has written down, are searched for text under likely keys and
   the time beside it. What doesn't fit, a file's one list too, is reported (`FoundData.unread`),
   never guessed at.
+- **Links and albums**: the plays of Account data have neither, so the import takes them from the
+  export's own library and playlists (`fillIn` in `history/datasetBuilder.ts`), whichever parts are
+  kept, and songs get their covers without a search. They can be another release's: the first
+  extended-history play of a song says which it was.
 - **Private files are never opened**, not even to look at (`privateKind`, by name, in doubt too):
   payments, addresses and family plans, identity, messages, support, location, Spotify for Artists.
-  Of `Userdata.json` only the day the account was made is taken, of `Follow.json` only counts.
+  Of `Userdata.json` and `UserAttributes.json` only the day the account was made is taken, of
+  `Follow.json` only counts.
 - **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
   and gives back the same when run again. `mergePart` puts a later import into what is kept.
 - **Where it shows**, and only where its part is kept (without any, the tab's code isn't fetched):
@@ -429,8 +453,13 @@ at start-up.
   itself miss most of what happens on other devices: with an import over a month old, "the past
   year" is the year to its end. A saved song is matched by link, then by name whatever the release
   adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by the
-  history, else by `useLinkNames` (`media/art.ts`), for the rows on screen. Copy says what a thing
+  history, else by `useLinkNames` (`media/art.ts`), which names songs, artists and albums. Copy says what a thing
   is, not what Spotify calls its file ("Marquee", "inferences").
+- **Codes never show.** Recent Wrapped files give genres as `spotify:concept:` codes that nothing
+  public can name: `label` in `parts.ts` drops them, and the tab shows the genres of that year's top 20
+  artists, saying so (`useArtistGenres`). `adInterests.ts` puts Spotify's advertising names
+  ("Interest | Music | Rock | Rock(1P)") in words under a few headings and only counts those that
+  are codes. The widest and freshest figures come first on the tab: Sound Capsule, then Wrapped.
 - **Storage** (`accountData/storage.ts`): IndexedDB (`ss.account-data`) in the browser and for the
   demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
   first save **without** raising `SCHEMA_VERSION`, since older versions refuse a file with a newer
@@ -651,10 +680,22 @@ there's no transform at all, so grids cost no extra compositing layers. Wrap new
 
 ### Artwork, library shelf
 
-`media/art.ts` fills in covers and artist photos for history items: Development Mode has no batch
-lookups, so it fetches one `/tracks/{id}` (then `/artists/{id}`) at a time, only for rows on
-screen, three requests at once, cached in `ss.art` (capped; misses retried after a week). Songs on
-one album share its cover, and one look-up (`albumCover` in `analytics/entities.ts`).
+`media/art.ts` fills in covers, artist photos and names for history items. Development Mode has no
+batch look-ups, so each costs a request, and it makes as few as it can:
+
+- **Only near the screen** (`media/nearScreen.ts`, one shared IntersectionObserver, 300 px ahead):
+  `useArtNearScreen(subject)` gives `{ images, ref }`; put the `ref` on the row's `Artwork`
+  (`EntityArt` does). For names and genres, `useNearScreen(true)` gives `{ ref, near }` for the list's
+  element, and `near` goes to `useLinkNames(uris, near)` or `useArtistGenres(artists, seed, near)`.
+  A row scrolled past before its turn is dropped from the queue.
+- **From answers already here** first (`media/answers.ts`): the top lists, albums, playlists and
+  artists in TanStack Query's cache. A long list of rows asks for the top songs or artists of the past
+  year before looking them up one by one (`LONG_LIST`).
+- Then one `/tracks/{id}`, `/artists/{id}` or `/albums/{id}` each, at `background` urgency. Songs on one
+  album share its cover, and one look-up (`albumCover` in `analytics/entities.ts`).
+- Kept in `ss.art` (`media/artCache.ts`): 2,500 songs, 1,500 artists and 500 albums, about a quarter of
+  localStorage and 12 ms to write when full. Misses are tried again after a week.
+
 An artist's page takes your most played songs' and albums' covers from the artist's releases, which
 it loads anyway, and looks up only an album those don't list (`components/history/MostPlayed.tsx`).
 Its other songs (`spotify/artistSongs.ts`) are those you've liked, from the copy of Liked Songs on
@@ -674,6 +715,12 @@ damaged list is dropped and downloaded again. A 404 drops the playlist; offline,
 shows with a note that it may be out of date (`KeptCopyNotice`). Adding a song, making a
 playlist and liking update the kept copies, and a download that overlaps such a change starts
 again, so a change is never undone by an older download.
+**Answers kept with them**: top songs and artists (good for 3 hours), artists (a day), their albums
+(3 hours), albums (a week), and saved albums and followed artists (always asked for again).
+`kept()` in `queries.ts` answers from the copy, without a request while it's good for that long
+(`GOOD_FOR`); an older one shows while Spotify is asked, and stays with `KeptCopyNotice` when that
+fails, unless it's over two weeks old. A 404 drops it. They have a count of their own
+(`LIMITS.answers`, 60), so they never push a playlist out, and go when the playlists go.
 
 `library/shelf.ts` stores the user's own playlist folders and up to four sidebar pins per account,
 because the API doesn't expose Spotify's folders. Pins reorder by dragging (pointer events in
@@ -1003,17 +1050,37 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
 
 ### Developer log
 
-`lib/devlog.ts` records errors (uncaught, rejections, `console.error/warn`), console output,
-every `fetch` (method, endpoint, status, timing, bodies), desktop IPC calls (through
-`lib/platform.ts`'s `invoke`, with big payloads summarised), navigation and app events. It lives in
-memory only (capped at 1,500 entries and a size budget) and is exported only when the user
-chooses. **Secrets are masked before recording** (`lib/redact.ts`): access/refresh tokens, authorisation codes,
-`state`, PKCE verifiers, client secrets, cookies and Authorization headers, in URLs, bodies and
-nested data; the System tab masks the address the same way and shows the home folder as `~`.
-A signed-in session ending (sign-out, expiry, demo) clears the log, since it holds that
-account's API answers. Right-click (or Ctrl + Shift + L) opens it; on desktop, F12 opens the
-WebView inspector (`open_devtools`). The panel's code loads when it first opens, and it follows
-the log only while open (`DevlogLayer` keeps the shortcuts).
+`lib/devlog.ts` holds the entries: errors, console output, every `fetch` (method, endpoint, status,
+timing, bodies), desktop commands, pages and app events. They live in memory only and are exported
+only when the user chooses. `lib/devlogCapture.ts` feeds it from start-up: uncaught errors and
+rejections, the console, `fetch`, commands (through `lib/platform.ts`'s `invoke`, big payloads
+summarised) and slowness (the page not answering for 250 ms, the app's own files taking 1.5 s).
+`useDevlogWatchers` (mounted in `App.tsx`, so signed out too) adds the session, pages, playback and
+settings.
+
+- **Adding to it:** `devlog.error/warn/info/event(source, message, data?)`, or `logCall()` for what takes
+  time: it shows as waiting until the function it returns is called. The same entry again right after
+  the last one counts up (`count`, `last`) instead of taking a line. Log an app event once per thing the
+  user would recognise, with counts and sizes: never plays, what an export holds, file names, or the
+  names of people and devices (`toast`'s `logAs` gives such a toast other words).
+- **Limits:** 1,500 entries and 6 million characters. The oldest go first, but the newest 300 problems
+  outlive the calls around them.
+- **Masked before recording** (`lib/redact.ts`), in URLs, headers, bodies, messages, stack traces and
+  odd-shaped data: tokens and whatever looks like one, codes, `state`, verifiers, secrets, cookies,
+  Authorization headers, e-mail addresses, account names and ids, device names, home folders. Its
+  patterns are linear-time, as what they read can be hostile.
+- **A signed-in session ending** (sign-out, expiry, demo) clears what holds that account's answers; the
+  sign-in itself, start-up, connection and storage entries stay, so a failed sign-in can be looked into.
+  `devlogEpoch()` counts clears: whatever keeps entries (the panel while it's held) drops them when it
+  changes, and a call that ends after a clear isn't recorded.
+- **The panel** (`components/devlog/`) loads when it first opens and follows the log only while open, at
+  most five times a second (`DevlogLayer` keeps the shortcuts). `entries.ts` is its pure part: the
+  words for a status, the tries of one request, the filter, the text to copy. `LogRow.tsx` is a row and its
+  details, `systemInfo.ts` the System tab. Paused, scrolled down or with an entry open, the list holds
+  still and says how many are new. Its rows are one tab stop, with the arrow keys, Home and End.
+
+Right-click (or Ctrl + Shift + L) opens it; on desktop, F12 opens the WebView inspector
+(`open_devtools`).
 
 ### Updates
 
@@ -1034,8 +1101,8 @@ installed until the user says so.
   opening `/updates` checks too, while no newer version is known. A failed check is said on that page
   only. A version is offered in a toast once (`ss.updates`: `offered`, `skipped`, `ran`) and by the top
   bar's link until it's installed or skipped.
-- **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), then
-  the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
+- **Installing:** the app waits for plays and settings still being saved (30 s and 5 s at most), and
+  doesn't update while an import still runs. Then the shell replaces the app and restarts it. There is a whole app on the disk at every moment: the shell
   replaces the AppImage itself (`replace_appimage`), since Tauri's updater moves the old one away before
   it writes the new one. Cancel counts at any moment before that, also before the
   shell has started the download. `/updates` opens signed out too, since a new version may be what
@@ -1117,7 +1184,7 @@ the app abruptly when it shuts down or the installer updates it (tao answers `WM
 `process::exit`). The WebView could then lose its latest writes (a refresh token Spotify had
 already replaced: signed out at the next start) or all of its storage (no settings, no Client ID,
 no sign-in, while the history in SQLite was fine). So every write to a kept `ss.*` key
-(everything but `NOT_KEPT`: the artwork and colour caches and a sign-in in progress; the layout,
+(everything but `NOT_KEPT`: the artwork and colour caches, a rate limit and a sign-in in progress; the layout,
 the colours and New releases' last look are kept, `KEPT_KEYS` in `lib/olderVersions.testdata.ts`)
 also goes to
 the shell at once (`ss.resume` at most every 30 s; everything when the window hides), removals as
@@ -1199,9 +1266,9 @@ The code works around these; don't "fix" code that looks odd without checking th
   answers 404 `NO_ACTIVE_DEVICE`; restricted devices answer 403. Spotify reports the playback
   position only when polled, so the UI interpolates, and the lyrics clock smooths.
 - **Rate limits:** 429 with `Retry-After`. All Client IDs of one developer also share a quota: once
-  it's used up, the 429's `reason` is `QUOTA_EXCEEDED` and the wait can be most of a day. After any
-  long wait `spotify/client.ts` answers every request with that refusal and asks Spotify again
-  every five minutes, rather than spend the next quota on retries.
+  it's used up, the 429's `reason` is `QUOTA_EXCEEDED` and the wait can be most of a day. The limit
+  counts the last 30 seconds and isn't published, so the numbers in `spotify/pace.ts` are a guess:
+  only a 10,000-song list comes near them, and they fall as soon as Spotify refuses a request.
 - **Previews:** `preview_url` was deprecated for new apps (November 2024); the embed player is
   the fallback.
 - **No lyrics in the public API** (the private endpoint would need users' cookies): LRCLIB.
@@ -1226,8 +1293,9 @@ The code works around these; don't "fix" code that looks odd without checking th
   version, so going back to one would reset it (`lib/storeVersions.test.ts` pins them). Change
   shapes compatibly instead (the store's `merge` validates every field), and give every store
   `migrate: anyVersion`, so a store saved under any version is kept. What each release stored is
-  in `lib/olderVersions.testdata.ts`. IndexedDB:
-  `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists kept on this device),
+  in `lib/olderVersions.testdata.ts`. IndexedDB, opened through `database()` (`lib/database.ts`),
+  which opens it again after the browser closed it:
+  `spotify-stats` (history), `ss.lyrics` (lyrics), `ss.library` (playlists and other answers kept on this device),
   `ss.releases` (New releases), `ss.account-data` (what was kept of a data export).
 - Rust: snake_case; commands named `<area>_<verb>` (`history_load`, `oauth_listen`).
 - File names must not differ only by case (checked by `scripts/filenames.test.ts`).
@@ -1287,6 +1355,18 @@ The code works around these; don't "fix" code that looks odd without checking th
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
   the page's edges at every width; keep them in step.
+- **Scrolling stays off the main thread.** `<main>` has `will-change-scroll`, a layer of its own, and the
+  opaque canvas behind it where nothing shows through (Windows draws sharp text only there). Don't put
+  what makes each frame repaint or restyle on a scrolling page: `backdrop-blur` on repeated items,
+  `transition-all` or a transition of `height`, `width` or `top`, a `:has()` on `<html>` or the shell (each
+  row a list adds would restyle the page; set an attribute instead, like `data-in-app`). `truncate` clips
+  (`overflow: clip`) rather than making each name a scroll container, so `scrollWidth` leaves out what runs
+  out to the left (Arabic, Hebrew).
+- Controls that stand side by side are equally tall: `Segmented`, `Select` and `FilterInput` of one `size`
+  (`sm` or `md`), with a `Button` (`md`) or a `ROUND_OUTLINE` button (`ui/Button.tsx`) beside `md`. A filter
+  is a `FilterInput`, with its own clear button. `hover:` never lights up a disabled control
+  (`@custom-variant hover` in `index.css`). A long table's header takes `sticky-head` (it scrolls away on
+  glass and album waves), and what can be focused in its rows `scroll-mt-14`, so it never hides under it.
 - Filters compare with `matchesText` (`lib/search.ts`), so accents needn't be typed.
 - Rows that scroll sideways with a hidden scrollbar (segmented controls, chip rows) use
   `useScrollMore` (`lib/hooks.ts`): it fades the edge that hides more and keeps the chosen
@@ -1427,6 +1507,9 @@ modules that need context are welcome.
     and desktop, the desktop wait, expired and revoked tokens.
   - `network.spec.ts`: 429 short and long, 5xx, offline and back, a Wi-Fi sign-in page answering instead of
     Spotify, and the words each is told in.
+  - `requests.spec.ts`: how many requests go out and when: a 429 on everything waited out together, one of
+    unknown length, a long one outliving a reload; pictures only near the screen and from answers already
+    here; top lists kept for the next start.
   - `two-tabs.spec.ts`: tabs sharing storage: imports, folders, settings, token refreshes, sign-outs and a
     sign-in as someone else in the other tab.
   - `loading.spec.ts`: a page's code or answers still on their way: slow and failed code, prefetching on
@@ -1502,11 +1585,15 @@ modules that need context are welcome.
     `restartAfter` changes storage from a page of the same origin that runs no app code, as a real
     restart would (a page still running writes back as it unloads).
   - `updates.spec.ts`: new versions on the fake desktop (`release`, `endDownload`): offered once, the
-    download cancelled, refused or cut short, saving before installing, skipped versions, copies that
-    can't replace themselves, signed out, the check's timing, and none of it in the demo or on the web.
+    download cancelled, refused or cut short, saving before installing, an import still running, skipped
+    versions, copies that can't replace themselves, signed out, the check's timing, and none of it in the demo or on the web.
   - `lyrics.spec.ts`, `fullscreen.spec.ts`, `streams.spec.ts`, `devlog.spec.ts`: lyrics in time with the
     song and every lyrics state; the full-screen player, its views' code and the album colours behind the
     app; Streams' ranges and its database round trip; the right-click menu and the developer log.
+  - `controls.spec.ts`: controls several pages share: side by side equally tall, a segmented control's pill
+    on its option (in Windows' contrast themes too), filters cleared with the cursor kept, nothing disabled
+    lighting up, scrollbars at 3:1 in every theme, 24 px sliders, a long table's header and a dialog's
+    Close staying in view, a chart's table scrolled from the keyboard.
   - `covers.spec.ts`: covers leaning toward the pointer, still with reduced motion and in
     performance mode, links under them still working, no sideways scroll.
   - `backgrounds.spec.ts`: a see-through window is the same glass everywhere (pages outside the
@@ -1559,8 +1646,9 @@ modules that need context are welcome.
     full store, and adds and likes reaching the kept copies.
   - `account-insights.spec.ts`: what was kept of an export where it shows, in the demo: Insights'
     Spotify data tab (its address, sections, years, long lists, layout, room beside the queue), the
-    searches on the Search page at every size and the line on an artist's page; with nothing kept, no
-    tab and none of its code.
+    searches on the Search page at every size and the line on an artist's page; an export of late 2026
+    imported and shown in words, never codes, at every size; with nothing kept, no tab and none of its
+    code.
   - `customise.spec.ts`: customise mode on the Overview (Done, Esc, also in F11 on the Windows app,
     Cancel and leaving by another page; dragging in reading order, Alt + arrows and the menus;
     removing, adding and Reset with Undo), the layout kept after a reload and in a second tab,
@@ -1823,13 +1911,14 @@ Linux; check again when you touch these paths):
 
 | What                              | Budget                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Initial JS (gzip)                 | about 188 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 226 KB in 25 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 26 files) or a playlist as the start page (30 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 262 KB in 44 files |
+| Initial JS (gzip)                 | about 188 KB for the landing page in 9 files: the start-up code is one file (`codeSplitting`'s `$initial` group in `vite.config.ts`), so a slow connection isn't one round trip per sliver; pages, dialogs, the list virtualiser and the kept playlists load on demand, prefetched on hover and once when idle. Opening the Overview takes about 230 KB in 25 files with its page and the full-screen player; the same with album colours or the daily releases check on, and a kilobyte more with a tint (`tint.ts`, 26 files) or a playlist as the start page (30 files), whose page options come as one file (the `pageOptions` group). An e2e test fails above 240 KB or 30 files for each, or if start-up fetches customise mode, the extra widgets, New releases' code, View options or the lyrics view. An Overview with every widget: about 265 KB in 43 files |
 | JS heap after visiting every page | about 11 MB after garbage collection, browsing inside the app with every widget on the Overview and New releases (1.3.0: 9.3 MB; an e2e test fails above 30 MB) |
 | Playing, window hidden            | nothing every second: progress clocks pause while hidden, so only the 30 s poll renders: 23 updates in ten minutes, as in 1.3.0, with album colours, the daily releases check and every widget (an e2e test fails at 40); nothing on `<html>` changes, and Spotify is asked only for the player and the history sync (about 22 requests), never for an artist's releases |
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, a section at a time in a deferred render so controls stay responsive    |
-| 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept  |
+| 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept; all of them in about 35 s (200 requests, at most 160 in 30 s) |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
+| Network in use                    | touring every page, 2.5 s each: about 47 requests, at most 8 in a second and 23 in 30 s; opening the Overview: 6 to 8. A second start asks nothing for the top artists, an artist or an album still fresh |
 | Network while idle                | one player poll every 5 s visible, 30 s hidden; the queue every 30 s while it shows and music plays; history sync every 10 min; New releases at most one request a second while visible, 600 a day |
 | Desktop release binary            | about 6 MB on Linux with Tauri 2.13 (LTO, `opt-level = "s"`, stripped)               |
 | Idle CPU                          | effectively zero once the UI settles: 50 to 70 ms of main-thread work in 30 quiet seconds on the default Overview (1.3.0 the same), 70 to 100 ms with every widget (an e2e test fails at 0.3 s, waves off); WebGL waves at most 24 fps, paused when hidden |

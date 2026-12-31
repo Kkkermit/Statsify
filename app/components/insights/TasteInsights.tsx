@@ -8,6 +8,7 @@ import type { Track } from "../../spotify/types";
 import { Artwork } from "../media/Artwork";
 import { TrackList } from "../media/TrackList";
 import { ChartFrameSkeleton } from "../charts/ChartFrame";
+import { KeptCopyNotice } from "../library/KeptCopyNotice";
 import { EmptyState, ErrorState, Notice } from "../ui/Feedback";
 import { Section } from "../ui/Layout";
 
@@ -96,8 +97,9 @@ export function TasteInsights() {
 
 	const queries = [short, medium, long, aShort, aMedium, aLong];
 	const failed = queries.find((q) => q.isError);
-	if (failed)
-		return <ErrorState error={failed.error} onRetry={() => queries.forEach((q) => q.isError && void q.refetch())} />;
+	const retry = () => queries.forEach((q) => q.isError && void q.refetch());
+	if (failed && (!shift || !artistShift))
+		return <ErrorState error={failed.error} onRetry={retry} />;
 	if (!shift || !artistShift) {
 		return (
 			<div role="status" aria-label="Loading" className={SONG_CARDS}>
@@ -118,6 +120,7 @@ export function TasteInsights() {
 
 	return (
 		<>
+			{failed ? <KeptCopyNotice error={failed.error} onRetry={retry} /> : null}
 			<Section
 				id="shift"
 				title="How your taste is shifting"

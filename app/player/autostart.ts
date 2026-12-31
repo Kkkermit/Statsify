@@ -62,7 +62,7 @@ async function attempt(isCancelled: () => boolean): Promise<AutostartOutcome> {
 		if (isCancelled()) return { error: "cancelled" };
 		const device = devices.find(isComputer);
 		if (device) {
-			devlog.info("autostart", `Spotify is online: ${device.name}`);
+			devlog.info("autostart", `Spotify is online (${device.type})`);
 			// If it goes away later, the next Play may start it again at once.
 			lastLaunchAt = 0;
 			return { device };

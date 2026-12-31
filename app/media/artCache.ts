@@ -19,17 +19,33 @@ interface ArtistEntry {
 	at: number;
 }
 
+interface AlbumEntry {
+	img: string[];
+	/** "" when Spotify has none. */
+	name: string;
+	artists: [id: string, name: string][];
+	at: number;
+}
+
 interface ArtCache {
 	v: 1;
 	tracks: Record<string, TrackEntry>;
 	artists: Record<string, ArtistEntry>;
+	/** Only those known by their own link. Older versions leave them out when they save. */
+	albums: Record<string, AlbumEntry>;
 	/** Artist ids by `nameKey`. */
 	names: Record<string, string>;
 }
 
 const KEY = "ss.art";
-const MAX_TRACKS = 5_000;
-const MAX_ARTISTS = 3_000;
+/**
+ * About a quarter of localStorage when full, which the sign-in and the settings share, and 12 ms to write
+ * (measured in Chromium).
+ */
+const MAX_TRACKS = 2_500;
+const MAX_ARTISTS = 1_500;
+const MAX_ALBUMS = 500;
+const MAX_NAMES = 4_000;
 
 export const nameKey = (s: string) => s.trim().toLowerCase();
 
@@ -37,7 +53,7 @@ export const nameKey = (s: string) => s.trim().toLowerCase();
 const table = <T>(entries: [string, T][] = []): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(entries));
 
 export function emptyArt(): ArtCache {
-	return { v: 1, tracks: table(), artists: table(), names: table() };
+	return { v: 1, tracks: table(), artists: table(), albums: table(), names: table() };
 }
 
 type Loose = Record<string, unknown>;
@@ -50,6 +66,8 @@ const objectsIn = (value: unknown, max: number): [string, Loose][] =>
 		: [];
 const isText = (v: unknown, max = 1000): v is string => typeof v === "string" && v.length <= max;
 const links = (v: unknown): string[] | null => (Array.isArray(v) && v.length <= 4 && v.every((u) => isText(u, 2000) && u.startsWith("https://")) ? (v as string[]) : null);
+const artistPairs = (v: unknown): [string, string][] | null =>
+	Array.isArray(v) ? v.filter((a): a is [string, string] => Array.isArray(a) && a.length === 2 && isText(a[0], 64) && isText(a[1])).slice(0, 20) : null;
 const time = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** The well-formed entries of what storage holds. */
@@ -65,8 +83,8 @@ export function readArt(): ArtCache {
 	for (const [id, e] of objectsIn(raw.tracks, MAX_TRACKS * 2)) {
 		const img = links(e.img);
 		const at = time(e.at);
-		if (!img || at === null || !Array.isArray(e.artists)) continue;
-		const artists = e.artists.filter((a): a is [string, string] => Array.isArray(a) && a.length === 2 && isText(a[0], 64) && isText(a[1])).slice(0, 20);
+		const artists = artistPairs(e.artists);
+		if (!img || at === null || !artists) continue;
 		cache.tracks[id] = { img, artists, ...(isText(e.album, 64) ? { album: e.album } : {}), ...(isText(e.name) ? { name: e.name } : {}), at };
 	}
 	for (const [id, e] of objectsIn(raw.artists, MAX_ARTISTS * 2)) {
@@ -76,8 +94,14 @@ export function readArt(): ArtCache {
 		const genres = Array.isArray(e.genres) ? e.genres.filter((g): g is string => isText(g, 60)).slice(0, 12) : undefined;
 		cache.artists[id] = { img, ...(genres ? { genres } : {}), ...(isText(e.name) ? { name: e.name } : {}), at };
 	}
+	for (const [id, e] of objectsIn(raw.albums, MAX_ALBUMS * 2)) {
+		const img = links(e.img);
+		const at = time(e.at);
+		const artists = artistPairs(e.artists);
+		if (img && at !== null && artists && isText(e.name)) cache.albums[id] = { img, name: e.name, artists, at };
+	}
 	if (raw.names && typeof raw.names === "object") {
-		for (const [name, id] of Object.entries(raw.names as Loose).slice(0, MAX_ARTISTS * 4)) if (isText(id, 64)) cache.names[name] = id;
+		for (const [name, id] of Object.entries(raw.names as Loose).slice(0, MAX_NAMES * 2)) if (isText(id, 64)) cache.names[name] = id;
 	}
 	return cache;
 }
@@ -93,6 +117,9 @@ function trim<T extends { at: number }>(record: Record<string, T>, max: number):
 export function writeArt(cache: ArtCache): void {
 	cache.tracks = trim(cache.tracks, MAX_TRACKS);
 	cache.artists = trim(cache.artists, MAX_ARTISTS);
+	cache.albums = trim(cache.albums, MAX_ALBUMS);
+	const names = Object.entries(cache.names);
+	if (names.length > MAX_NAMES) cache.names = table(names.slice(-MAX_NAMES));
 	try {
 		localStorage.setItem(KEY, JSON.stringify(cache));
 	} catch {

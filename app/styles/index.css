@@ -15,6 +15,16 @@
 /* `sideways:` a short window with room for two columns: a phone on its side. */
 @custom-variant sideways (@media (max-height: 30rem) and (min-width: 30rem));
 
+/* A control that can't be used doesn't light up under the pointer. `:where` keeps the usual weight, so what wins
+   over a hover still does. */
+@custom-variant hover {
+	@media (hover: hover) {
+		&:hover:where(:not(:disabled, [aria-disabled="true"])) {
+			@slot;
+		}
+	}
+}
+
 /* An element on its way out (components/ui/Presence.tsx). */
 @custom-variant leaving (&[inert]);
 
@@ -316,7 +326,8 @@
 		text-rendering: optimizeLegibility;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
-		scrollbar-gutter: stable;
+		/* What a finger presses, in the theme's own tone rather than the browser's grey or blue. */
+		-webkit-tap-highlight-color: color-mix(in srgb, var(--text) 9%, transparent);
 	}
 
 	html,
@@ -329,7 +340,7 @@
 	}
 
 	/* Pages outside the app shell (landing, set-up, sign-in) have only the body to be their glass. */
-	html[data-transparent="true"]:not(:has([data-shell])) body {
+	html[data-transparent="true"]:not([data-in-app]) body {
 		background: var(--canvas);
 	}
 
@@ -383,24 +394,49 @@
 	/* Each line follows its own text's direction, so an Arabic or Hebrew name is cut at its end, not its start. */
 	.truncate {
 		unicode-bidi: plaintext;
+		/* As `overflow: hidden` gives it in a flex row; `clip` (below) doesn't. */
+		min-width: 0;
 	}
 
 	* {
 		scrollbar-width: thin;
-		scrollbar-color: var(--surface-3) transparent;
+		/* As a slider's track, 3:1 on every surface: the surfaces' own shades all but vanish on Light and OLED. */
+		scrollbar-color: var(--track) transparent;
 	}
 	*::-webkit-scrollbar {
 		width: 10px;
 		height: 10px;
 	}
 	*::-webkit-scrollbar-thumb {
-		background: var(--surface-3);
+		background: var(--track);
 		border-radius: 999px;
 		border: 3px solid transparent;
 		background-clip: content-box;
 	}
 	*::-webkit-scrollbar-thumb:hover {
-		background-color: var(--border-strong);
+		background-color: var(--text-muted);
+	}
+}
+
+/*
+ * A cut-off line is clipped, not a scroller: `hidden` makes each of a page's hundreds of names a scroll container,
+ * which the browser may give a layer of its own. Browsers without `clip` keep Tailwind's `hidden`.
+ */
+@layer utilities {
+	.truncate {
+		overflow: clip;
+	}
+}
+
+/* Drawn by the pill behind it (`.segmented` below). */
+@supports (anchor-scope: --chosen) {
+	@media not (forced-colors: active) {
+		@layer utilities {
+			.segmented > [aria-checked="true"] {
+				background: transparent;
+				box-shadow: none;
+			}
+		}
 	}
 }
 
@@ -439,6 +475,50 @@
 		backdrop-filter: blur(var(--glass-blur));
 	}
 
+	/* A long table's header stays in view as the page scrolls. Not on glass: rows would show through it, and an
+	   opaque band would stand out from its card. */
+	.sticky-head {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: var(--surface-1);
+	}
+	:is([data-transparent="true"], [data-backdrop="album"]) .sticky-head {
+		position: static;
+		background: none;
+	}
+
+	/*
+	 * A Segmented's chosen option: its pill slides from one option to the next where the browser can tie it to
+	 * the option (Chromium, Safari 26). Elsewhere, and in Windows' contrast themes, the option draws its own.
+	 */
+	@supports (anchor-scope: --chosen) {
+		@media not (forced-colors: active) {
+			.segmented {
+				anchor-scope: --chosen;
+			}
+			.segmented > [aria-checked="true"] {
+				anchor-name: --chosen;
+			}
+			.segmented::before {
+				content: "";
+				position: absolute;
+				z-index: -1;
+				position-anchor: --chosen;
+				top: anchor(top);
+				left: anchor(left);
+				width: anchor-size(width);
+				height: anchor-size(height);
+				border-radius: 999px;
+				background: var(--text);
+				box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+				transition:
+					left 260ms var(--ease-out-expo),
+					width 260ms var(--ease-out-expo);
+			}
+		}
+	}
+
 	/* Loaders fade in once a wait is long enough to notice. A transition, because reduced motion takes away
 	   an animation's delay (below). */
 	.loader {
@@ -475,10 +555,12 @@
 		@apply sr-only;
 	}
 
+	/* 24 px to press (WCAG 2.5.8) in the room of 20. */
 	.range {
 		-webkit-appearance: none;
 		appearance: none;
-		height: 1.25rem;
+		height: 1.5rem;
+		margin-block: -2px;
 		background: transparent;
 		cursor: pointer;
 		--fill: 0%;
@@ -517,6 +599,12 @@
 	}
 	.range:active::-webkit-slider-thumb {
 		transform: scale(1.15);
+	}
+	/* Nothing hovers on a touch screen, so the thumb is there to see and to grab. */
+	@media (hover: none) {
+		.range:not(:disabled)::-webkit-slider-thumb {
+			opacity: 1;
+		}
 	}
 	.range::-moz-range-track {
 		height: 4px;
@@ -780,14 +868,10 @@
 html[data-backdrop="album"] body {
 	background: transparent;
 }
-/* The app shell scrolls inside <main>: the page's own gutter would be a strip down its right edge. */
-html:has(#main) {
-	scrollbar-gutter: auto;
-}
-/* A 30-second preview floats over the page's end: room for the dock at its tallest (Spotify's player). */
-[data-shell]:has([data-preview]) #main {
-	padding-bottom: 7.5rem;
-	scroll-padding-bottom: min(11rem, 50%);
+/* `will-change-scroll` moves the page without painting it again on ordinary screens too. There, Windows draws
+   text sharp to the subpixel only on a layer it knows is opaque: the app's own canvas, where nothing shows through. */
+html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
+	background: var(--bg);
 }
 
 /* From 50 % see-through, a soft shadow keeps text readable over busy windows. */
@@ -854,7 +938,8 @@ html:has(#main) {
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
-	*::after {
+	*::after,
+	*::backdrop {
 		animation-duration: 1ms !important;
 		animation-delay: -1ms !important;
 		animation-iteration-count: 1 !important;
@@ -864,7 +949,8 @@ html:has(#main) {
 }
 [data-motion="reduced"] *,
 [data-motion="reduced"] *::before,
-[data-motion="reduced"] *::after {
+[data-motion="reduced"] *::after,
+[data-motion="reduced"] *::backdrop {
 	animation-duration: 1ms !important;
 	animation-delay: -1ms !important;
 	animation-iteration-count: 1 !important;

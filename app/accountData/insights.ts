@@ -1,4 +1,6 @@
 /** What the kept parts of an export say, on their own and next to the listening history. */
+import { entityRows, type EntityKind, type EntityRow } from "../analytics/entities";
+import type { Range } from "../analytics/history";
 import { FLAG, hasImportedHistory, rangeIndices, songKey, type Dataset } from "../history/dataset";
 import { formatDate } from "../lib/format";
 import { compareNames, foldText } from "../lib/search";
@@ -11,6 +13,7 @@ import type {
 	SavedSong,
 	SearchesPart,
 	TastePart,
+	Wrapped,
 } from "./types";
 
 type Kept = Partial<Parts>;
@@ -40,6 +43,17 @@ export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
 		to: now - to > RECENT ? to : null,
 		full: ds.sources.some((s) => s.kind === "extended" || s.kind === "demo"),
 	};
+}
+
+/**
+ * When the export with the recaps was made, as near as can be told: nothing in it says, and it takes days to
+ * arrive. The last play or search in it is close, if it's from the latest recap (`since`) or after.
+ */
+export function madeAt(importedAt: number, since: number, ds: Dataset | null, searches?: SearchesPart): number {
+	const play = ds ? ds.ts[ds.flags.findLastIndex((flags) => !(flags & FLAG.estimated))] : undefined;
+	const last = Math.max(play ?? 0, searches?.searches[0]?.at ?? 0);
+	// A day more: nobody listens to the last minute of a week.
+	return last >= since ? Math.min(importedAt, last + DAY) : importedAt;
 }
 
 export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
@@ -184,6 +198,23 @@ export function playlistInsights(part: PlaylistsPart, limit: number): PlaylistIn
 
 const searchKey = (query: string) => foldText(query).trim().replace(/\s+/g, " ");
 
+/** Between two keys, or two looks at what a word brings up. */
+const STILL_TYPING = 30_000;
+
+/**
+ * Oldest first, without the unfinished: Spotify notes "daf" and "daft p" on the way to "daft punk". Only the last
+ * counts, unless something was opened on the way.
+ */
+function finished(searches: readonly PastSearch[]): PastSearch[] {
+	const inOrder = [...searches].reverse().sort((a, b) => a.at - b.at);
+	return inOrder.filter((s, i) => {
+		const next = inOrder.at(i + 1);
+		if (!next || s.opened.length || next.at - s.at > STILL_TYPING) return true;
+		const [typed, then] = [searchKey(s.query), searchKey(next.query)];
+		return typed === then || !then.startsWith(typed);
+	});
+}
+
 interface SearchTerm {
 	/** As it was typed the last time. */
 	text: string;
@@ -193,7 +224,7 @@ interface SearchTerm {
 /** What was searched for most, the latest first among equals. Single letters, which the Search page ignores, don't count. */
 export function searchTerms(searches: readonly PastSearch[], limit: number): SearchTerm[] {
 	const terms = new Map<string, SearchTerm>();
-	for (const { query } of searches) {
+	for (const { query } of finished(searches).reverse()) {
 		const key = searchKey(query);
 		if (key.length < 2) continue;
 		const term = terms.get(key);
@@ -215,7 +246,8 @@ interface SearchInsights {
 	terms: SearchTerm[];
 }
 
-export function searchInsights({ searches }: SearchesPart, limit: number): SearchInsights | null {
+export function searchInsights(part: SearchesPart, limit: number): SearchInsights | null {
+	const searches = finished(part.searches);
 	if (!searches.length) return null;
 	const hours = Array<number>(24).fill(0);
 	let opened = 0;
@@ -238,12 +270,12 @@ export function searchInsights({ searches }: SearchesPart, limit: number): Searc
 	};
 }
 
-/** Listening in a calendar year, and `from` when the history starts, if that's after its January. */
+/** Listening in a calendar year, and `from` when the history starts, if that's after its January. Null for less than half. */
 export function yearInHistory(ds: Dataset | null, year: number): { ms: number; from: number | null } | null {
 	if (!ds?.ts.length) return null;
 	const start = new Date(year, 0, 1).getTime();
 	const [s, e] = rangeIndices(ds, start, new Date(year + 1, 0, 1).getTime());
-	if (s === e) return null;
+	if (s === e || ds.ts[0] >= new Date(year, 6, 1).getTime()) return null;
 	let ms = 0;
 	for (let i = s; i < e; i++) ms += ds.ms[i];
 	return { ms, from: ds.ts[0] >= new Date(year, 1, 1).getTime() ? ds.ts[0] : null };
@@ -254,12 +286,13 @@ interface LinkName {
 	artist: string | null;
 }
 
-/** Names, from the history and the other parts, for the songs and artists the recaps give only a link for. */
+/** Names, from the history and the other parts, for what the recaps give only a link for. */
 export function recapNames(ds: Dataset | null, { recaps, library, playlists }: Kept): Map<string, LinkName> {
-	const entries = [...(recaps?.wrapped ?? []), ...(recaps?.months ?? [])].flatMap((r) => [
-		...r.topSongs,
-		...r.topArtists,
-	]);
+	const years = recaps?.wrapped ?? [];
+	const entries = [
+		...[...years, ...(recaps?.months ?? []), ...(recaps?.weeks ?? [])].flatMap((r) => [...r.topSongs, ...r.topArtists]),
+		...years.flatMap((w) => [...w.topAlbums, ...(w.more?.race ?? []).map((a) => unnamed(a.uri))]),
+	];
 	const wanted = new Set(entries.flatMap((e) => (e.name === null && e.uri ? e.uri : [])));
 	const names = new Map<string, LinkName>();
 	if (!wanted.size) return names;
@@ -268,9 +301,56 @@ export function recapNames(ds: Dataset | null, { recaps, library, playlists }: K
 	};
 	ds?.tracks.forEach((t) => note(t.u, t.n, ds.artists[t.a]));
 	for (const s of [...(library?.songs ?? []), ...(playlists?.songs ?? [])]) note(s.uri, s.name, s.artist);
-	for (const a of library?.artists ?? []) note(a.uri, a.name, null);
+	for (const a of [...(library?.artists ?? []), ...(library?.albums ?? [])]) note(a.uri, a.name, a.by);
 	for (const e of entries) note(e.uri, e.name, e.artist);
 	return names;
+}
+
+const unnamed = (uri: string): RecapEntry => ({ name: null, artist: null, uri, streams: null, ms: null });
+
+/** What Wrapped's genres can be told from when it holds only codes for them: links of the year's artists, most played first. */
+export function wrappedArtists({ more, topArtists }: Wrapped, limit: number): string[] {
+	const links = more?.artists.length ? more.artists : topArtists.flatMap((a) => a.uri ?? []);
+	return links.slice(0, limit);
+}
+
+export type KnownName = Pick<EntityRow, "ref" | "uri" | "image" | "name" | "artist">;
+/** The first of `kinds` the history knows `name` as. */
+export type NameFinder = (
+	name: string,
+	kinds: readonly EntityKind[],
+	range: Range,
+	artist?: string | null,
+) => KnownName | null;
+
+/**
+ * Finds what Sound Capsule gives a name alone for among what was played in `range`, or else ever: of those
+ * that share a name, the one listened to the longest, or `artist`'s.
+ */
+export function nameFinder(ds: Dataset | null): NameFinder {
+	const known = new Map<string, Map<string, EntityRow>>();
+	const keyOf = (name: string, artist?: string | null) =>
+		artist ? `${foldText(name)}\u0001${foldText(artist)}` : foldText(name);
+	const named = (kind: EntityKind, range: Range) => {
+		const key = `${kind} ${range.from ?? ""}-${range.to ?? ""}`;
+		let rows = known.get(key);
+		if (!rows) {
+			known.set(key, (rows = new Map()));
+			for (const row of ds ? entityRows(ds, kind, range) : []) {
+				for (const key of [keyOf(row.name), keyOf(row.name, row.artist)])
+					if (row.ms > (rows.get(key)?.ms ?? -1)) rows.set(key, row);
+			}
+		}
+		return rows;
+	};
+	return (name, kinds, range, artist) => {
+		for (const time of [range, {}])
+			for (const kind of kinds) {
+				const row = named(kind, time).get(keyOf(name, artist));
+				if (row) return row;
+			}
+		return null;
+	};
 }
 
 export function withName(entry: RecapEntry, names: ReadonlyMap<string, LinkName>): RecapEntry {
@@ -296,8 +376,10 @@ interface AudienceGroup {
 
 const groupId = (group: string): GroupId | null => GROUPS.find((g) => g.match.test(group.toLowerCase()))?.id ?? null;
 
-/** Artists by the group they have the user in: the closest group first, artists by name. */
-export function audienceGroups({ audiences }: TastePart): AudienceGroup[] {
+/** Artists by the group they have the user in: the closest group first, and the artists the user played most. */
+export function audienceGroups({ audiences }: TastePart, ds: Dataset | null): AudienceGroup[] {
+	const ms = new Map((ds ? entityRows(ds, "artist") : []).map((r) => [foldText(r.name), r.ms]));
+	const listened = (artist: string) => ms.get(foldText(artist)) ?? 0;
 	const groups = new Map<string, AudienceGroup>();
 	for (const { artist, group } of audiences) {
 		const id = groupId(group);
@@ -307,7 +389,8 @@ export function audienceGroups({ audiences }: TastePart): AudienceGroup[] {
 		else groups.set(key, { id, name: group, artists: [artist] });
 	}
 	const rank = (g: AudienceGroup) => (g.id ? GROUPS.findIndex((x) => x.id === g.id) : GROUPS.length);
-	for (const g of groups.values()) g.artists = [...new Set(g.artists)].sort(compareNames);
+	for (const g of groups.values())
+		g.artists = [...new Set(g.artists)].sort((a, b) => listened(b) - listened(a) || compareNames(a, b));
 	return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }
 

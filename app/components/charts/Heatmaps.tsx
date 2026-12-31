@@ -7,7 +7,7 @@ import type { CalendarDays, HeatmapDetail } from "../../analytics/history";
 import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
 import { formatDate, formatListening, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
-import { Segmented } from "../ui/Controls";
+import { Segmented, Select } from "../ui/Controls";
 import { leaveUnlessTouch } from "./pointer";
 
 /** Faintest to strongest. Cells with no listening are drawn hollow instead. */
@@ -424,20 +424,12 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 							options={years.map((y) => ({ value: String(y), label: String(y) }))}
 						/>
 					) : (
-						<label className="inline-flex items-center gap-2 text-sm text-muted">
-							Year
-							<select
-								value={String(year)}
-								onChange={(e) => setYear(Number(e.target.value))}
-								className="h-9 rounded-full border border-line bg-surface-2 px-3 text-sm font-semibold text-fg [color-scheme:dark] [[data-scheme=light]_&]:[color-scheme:light]"
-							>
-								{years.map((y) => (
-									<option key={y} value={y}>
-										{y}
-									</option>
-								))}
-							</select>
-						</label>
+						<Select
+							label="Year"
+							value={String(year)}
+							onChange={(v) => setYear(Number(v))}
+							options={years.map((y) => ({ value: String(y), label: String(y) }))}
+						/>
 					)
 				) : null}
 			</div>

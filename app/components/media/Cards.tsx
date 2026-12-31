@@ -43,7 +43,7 @@ export function MediaCard({
 					<Artwork images={images} size={200} round={round} priority={priority} className={cn("aspect-square w-full shadow-card", round ? "rounded-full" : "rounded-xl")} />
 				</TiltSurface>
 				{rank !== undefined ? (
-					<span className="absolute top-2 left-2 grid min-w-7 place-items-center rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-white tabular-nums backdrop-blur-sm">
+					<span className="absolute top-2 left-2 grid min-w-7 place-items-center rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
 						{rank}
 					</span>
 				) : null}

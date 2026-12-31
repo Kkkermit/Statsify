@@ -19,6 +19,7 @@ import { useScrollMore } from "../lib/hooks";
 import { shuffled } from "../lib/shuffle";
 import { usePlayer } from "../player/store";
 import { AllTime } from "../components/history/AllTime";
+import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { genreLink } from "../components/widgets/period";
 import { useSettings, type DefaultRange } from "../settings/store";
 import { useCardOptions, useSongListOptions } from "../settings/pageOptions";
@@ -120,12 +121,13 @@ function TopTracks({ range }: { range: TimeRange }) {
 			</>
 		);
 	}
-	if (tracks.isError) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
+	if (!tracks.data) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
 	const list = tracks.data;
 	if (!list.length) return <EmptyState icon={<Music2 />} title="Not enough listening yet">Spotify needs a little more listening history in this time range. Try a longer range.</EmptyState>;
 
 	return (
 		<>
+			{tracks.isError ? <KeptCopyNotice error={tracks.error} onRetry={() => void tracks.refetch()} /> : null}
 			<div className="mb-6 flex flex-wrap items-center gap-3">
 				<Button icon={<Play aria-hidden className="size-4 fill-current" />} onClick={() => void playTracks(list)}>
 					Play all
@@ -161,12 +163,13 @@ function TopArtists({ range }: { range: TimeRange }) {
 	// Set by the links on a genre, wherever one is named.
 	const [genre, setGenre] = useAddressState<string>("genre", "", () => true);
 	if (artists.isPending) return <CardViewSkeleton options={cards} round />;
-	if (artists.isError) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
+	if (!artists.data) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
 	const list = artists.data;
 	if (!list.length) return <EmptyState icon={<Mic2 />} title="No top artists yet">Listen a bit more and check back, or pick a longer time range.</EmptyState>;
 	const shown = genre ? list.filter((a) => a.genres.includes(genre)) : list;
 	return (
 		<>
+			{artists.isError ? <KeptCopyNotice error={artists.error} onRetry={() => void artists.refetch()} /> : null}
 			{genre ? (
 				<div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
 					<p className="text-sm text-muted [overflow-wrap:anywhere]">
@@ -212,10 +215,11 @@ function TopAlbums({ range }: { range: TimeRange }) {
 	const albums = useMemo(() => (tracks.data ? topAlbumsFromTracks(tracks.data) : []), [tracks.data]);
 	const cards = useCardOptions("top");
 	if (tracks.isPending) return <CardViewSkeleton options={cards} />;
-	if (tracks.isError) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
+	if (!tracks.data) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
 	if (!albums.length) return <EmptyState icon={<Disc3 />} title="No top albums yet">Albums are ranked from your top tracks. Listen a bit more, or pick a longer time range.</EmptyState>;
 	return (
 		<>
+			{tracks.isError ? <KeptCopyNotice error={tracks.error} onRetry={() => void tracks.refetch()} /> : null}
 			<Notice className="mb-6">Spotify has no “top albums” list, so these are ranked from your top 50 tracks: albums with more, higher-ranked tracks come first.</Notice>
 			<CardView options={cards}>
 				{albums.map((a, i) => (
@@ -251,8 +255,8 @@ function TopGenres({ range }: { range: TimeRange }) {
 			</div>
 		);
 	}
-	if (artists.isError) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
-	if (tracks.isError) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
+	if (!artists.data) return <ErrorState error={artists.error} onRetry={() => void artists.refetch()} />;
+	if (!tracks.data) return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
 	// One explanation rather than a page of zeros.
 	if (!artists.data.length && !tracks.data.length) {
 		return (
@@ -263,47 +267,51 @@ function TopGenres({ range }: { range: TimeRange }) {
 		);
 	}
 
+	const stale = [artists, tracks].find((q) => q.isError);
 	return (
-		<div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
-			<ChartFrame
-				title="Genres"
-				description="Weighted by how high each artist ranks"
-				table={genres.length ? { columns: ["Genre", "Share"], rows: genres.map((g) => [g.name, formatPercent(g.weight)]) } : undefined}
-			>
-				{genres.length ? (
-					<BarList label="Top genres" items={genres.map((g) => ({ key: g.name, label: g.name, value: g.weight, display: formatPercent(g.weight), sublabel: `${g.count} of your top artists`, href: genreLink(range, g.name) }))} />
-				) : (
-					<EmptyState icon={<Tags />} title="No genre data">
-						Spotify didn't return genres for your top artists. This happens for some apps since Spotify's 2026 API changes.
-					</EmptyState>
-				)}
-			</ChartFrame>
-			<div className="grid grid-cols-1 content-start gap-6">
-				<ChartFrame title="Release decades" description="When your top tracks were released" table={eras.length ? { columns: ["Decade", "Tracks"], rows: eras.map((d) => [d.label, d.count]) } : undefined}>
-					{eras.length ? (
-						<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "track")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
+		<>
+			{stale ? <KeptCopyNotice error={stale.error} onRetry={() => void Promise.all([artists.refetch(), tracks.refetch()])} /> : null}
+			<div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
+				<ChartFrame
+					title="Genres"
+					description="Weighted by how high each artist ranks"
+					table={genres.length ? { columns: ["Genre", "Share"], rows: genres.map((g) => [g.name, formatPercent(g.weight)]) } : undefined}
+				>
+					{genres.length ? (
+						<BarList label="Top genres" items={genres.map((g) => ({ key: g.name, label: g.name, value: g.weight, display: formatPercent(g.weight), sublabel: `${g.count} of your top artists`, href: genreLink(range, g.name) }))} />
 					) : (
-						<p className="text-sm text-muted">No release dates available.</p>
+						<EmptyState icon={<Tags />} title="No genre data">
+							Spotify didn't return genres for your top artists. This happens for some apps since Spotify's 2026 API changes.
+						</EmptyState>
 					)}
 				</ChartFrame>
-				{stats?.count ? (
-					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-						<StatTile label="Average release year" value={stats.avgReleaseYear ?? "–"} />
-						<StatTile label="Average track length" value={formatDuration(stats.avgDurationMs)} />
-						<div className="card p-5 sm:col-span-2">
-							<div className="space-y-5">
-								<Meter label="Explicit tracks" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
-								<Meter label="Artist variety" value={stats.diversity} valueText={`${pluralize(stats.uniqueArtists, "artist")} in ${pluralize(stats.count, "track")}`} />
-								{stats.avgPopularity != null ? (
-									<Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} />
-								) : (
-									<p className="text-sm text-subtle">Mainstream score unavailable: Spotify stopped sharing popularity with development apps in 2026.</p>
-								)}
+				<div className="grid grid-cols-1 content-start gap-6">
+					<ChartFrame title="Release decades" description="When your top tracks were released" table={eras.length ? { columns: ["Decade", "Tracks"], rows: eras.map((d) => [d.label, d.count]) } : undefined}>
+						{eras.length ? (
+							<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "track")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
+						) : (
+							<p className="text-sm text-muted">No release dates available.</p>
+						)}
+					</ChartFrame>
+					{stats?.count ? (
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+							<StatTile label="Average release year" value={stats.avgReleaseYear ?? "–"} />
+							<StatTile label="Average track length" value={formatDuration(stats.avgDurationMs)} />
+							<div className="card p-5 sm:col-span-2">
+								<div className="space-y-5">
+									<Meter label="Explicit tracks" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
+									<Meter label="Artist variety" value={stats.diversity} valueText={`${pluralize(stats.uniqueArtists, "artist")} in ${pluralize(stats.count, "track")}`} />
+									{stats.avgPopularity != null ? (
+										<Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} />
+									) : (
+										<p className="text-sm text-subtle">Mainstream score unavailable: Spotify stopped sharing popularity with development apps in 2026.</p>
+									)}
+								</div>
 							</div>
 						</div>
-					</div>
-				) : null}
+					) : null}
+				</div>
 			</div>
-		</div>
+		</>
 	);
 }

@@ -23,9 +23,10 @@ const isMacDouble = (path: string) => /(^|[\\/])(__MACOSX[\\/]|\._)/.test(path);
 
 // Whole words of other languages too: a renamed or translated file is left alone when in doubt.
 const PRIVATE: readonly [PrivateKind, RegExp][] = [
-	["creator", /forartists|creator/],
+	// "S4XProfile": Spotify for Artists and its like.
+	["creator", /forartists|creator|^sxprofile/],
 	["support", /customer|support|helpcent|ticket|kundendienst|kundenservice/],
-	["messages", /messag|chat|inbox|conversation|nachricht|mensaje|mensagen/],
+	["messages", /messag|chat|inbox|conversation|agentgateway|nachricht|mensaje|mensagen/],
 	["location", /location|coordinates|standort|ubicacion|localisation|localizacao|posizione/],
 	[
 		"payments",
@@ -40,7 +41,7 @@ const FILES: readonly [PartFile, RegExp][] = [
 	["playlists", /^(copyof)?(my|your)?playlists?(copy)?$/],
 	["searches", /search(quer|histor)|^search(es)?$/],
 	["follow", /^follow/],
-	["user", /^userdata/],
+	["user", /^user(data|attribute)/],
 	["inferences", /inference/],
 	["marquee", /marquee/],
 	["capsule", /soundcapsule/],
@@ -78,7 +79,7 @@ export const LIBRARY_LISTS = ["tracks", "albums", "shows", "episodes", "bannedTr
 /** For a file whose name doesn't say: only shapes nothing else has. */
 export function partFileByShape(json: unknown): PartFile | null {
 	if (Array.isArray(json)) {
-		const x: unknown = json.find((v) => isObj(v));
+		const x: unknown = json.find((v) => isObj(v) && hasContent(v, 1));
 		if (!isObj(x)) return null;
 		if ("searchQuery" in x && "searchTime" in x) return "searches";
 		return "artistName" in x && "segment" in x ? "marquee" : null;
@@ -89,8 +90,8 @@ export function partFileByShape(json: unknown): PartFile | null {
 	if (LIBRARY_LISTS.filter((k) => Array.isArray(json[k])).length >= 3) return "library";
 	if ("dismissingUsersCount" in json || ("userIsFollowing" in json && "userIsFollowedBy" in json)) return "follow";
 	if ("yearlyMetrics" in json && ("topTracks" in json || "topArtists" in json)) return "wrapped";
-	const month: unknown = Array.isArray(json.stats) ? json.stats[0] : null;
-	return isObj(month) && "date" in month && "topTracks" in month ? "capsule" : null;
+	const recap: unknown = Array.isArray(json.stats) ? json.stats.find((v) => isObj(v) && "date" in v) : null;
+	return isObj(recap) && "topTracks" in recap ? "capsule" : null;
 }
 
 /** Whether there's anything in a file: exports have some that are only empty lists. */

@@ -3,12 +3,13 @@
  * part goes by the keys it is known to have had, and what doesn't fit is left out, not guessed at.
  */
 import { baseName } from "../history/parse";
-import { ISO_DAY, isObj, link, num, parseTime, rows, str } from "./fields";
+import { adInterest } from "./adInterests";
+import { isObj, link, num, parseTime, rows, str } from "./fields";
 import { LIBRARY_LISTS, type PartFile } from "./files";
-import { findTexts, interestName, PROMPT_KEYS, readPodcasts, TASTE_KEYS, VOICE_KEYS } from "./freeText";
-import { CAPS, sanitizeParts, text, uri, type Obj } from "./parts";
+import { findTexts, PROMPT_KEYS, readPodcasts, TASTE_KEYS, VOICE_KEYS } from "./freeText";
+import { CAPS, sanitizeParts, text, uri } from "./parts";
+import { Recaps, type Reading } from "./recaps";
 import type {
-	CapsuleMonth,
 	DatedText,
 	ExportedPlaylist,
 	LibraryPart,
@@ -16,10 +17,8 @@ import type {
 	PastSearch,
 	PodcastsPart,
 	ProfilePart,
-	RecapEntry,
 	SavedItem,
 	SavedSong,
-	Wrapped,
 } from "./types";
 
 class Unique<T> {
@@ -64,9 +63,6 @@ function readItem(x: unknown, names: string[], by: string[]): SavedItem | null {
 	const name = str(x, ...names);
 	return name ? { name, by: str(x, ...by), uri: link(x) } : null;
 }
-
-/** Whether anything in a file was recognised, or only some of its lists. */
-type Reading = boolean | "partly";
 
 class Library {
 	private readonly songs = new Unique<SavedSong>();
@@ -123,14 +119,40 @@ class Library {
 	}
 }
 
+interface PlaylistFile {
+	/** Its place among the export's: 2 for "Playlist2.json". */
+	place: number;
+	lists: ExportedPlaylist[];
+}
+
+/** Spotify starts a new file part-way through a playlist, which then goes on, by the same name and date, in the next. */
+function joinFiles(files: PlaylistFile[]): ExportedPlaylist[] {
+	const all: ExportedPlaylist[] = [];
+	for (const { lists } of files.sort((a, b) => a.place - b.place)) {
+		const [last, next] = [all.at(-1), lists[0]];
+		const goesOn = last && next.name === last.name && next.changedAt === last.changedAt;
+		// The same songs again are the same file chosen twice.
+		if (goesOn && next.songs.join() !== last.songs.join()) {
+			all[all.length - 1] = {
+				...last,
+				followers: last.followers ?? next.followers,
+				songs: [...last.songs, ...next.songs],
+				others: last.others + next.others,
+			};
+			all.push(...lists.slice(1));
+		} else all.push(...lists);
+	}
+	return all;
+}
+
 /** A playlist that two exports have is kept from the later one. */
 class Playlists {
 	private readonly songs = new Unique<SavedSong>();
-	private readonly bySource = new Map<string | number, ExportedPlaylist[]>();
+	private readonly bySource = new Map<string | number, PlaylistFile[]>();
 	private entries = 0;
 	private lists = 0;
 
-	read(json: unknown, source: string | number): boolean {
+	read(json: unknown, name: string, source: string | number): boolean {
 		const lists: ExportedPlaylist[] = [];
 		let filled = false;
 		for (const p of rows(json, "playlists")) {
@@ -163,13 +185,14 @@ class Playlists {
 		}
 		// Songs written some other way would make every playlist look empty.
 		if (!lists.length || (filled && !lists.some((p) => p.songs.length || p.others))) return false;
-		this.bySource.set(source, [...(this.bySource.get(source) ?? []), ...lists]);
+		const file = { place: Number(/\d{1,6}/.exec(baseName(name))?.[0] ?? 0), lists };
+		this.bySource.set(source, [...(this.bySource.get(source) ?? []), file]);
 		return true;
 	}
 
 	finish(): Parts["playlists"] {
 		const latest = (lists: ExportedPlaylist[]) => lists.reduce((n, p) => Math.max(n, p.changedAt ?? 0), 0);
-		const exports = [...this.bySource.values()].sort((a, b) => latest(b) - latest(a));
+		const exports = [...this.bySource.values()].map(joinFiles).sort((a, b) => latest(b) - latest(a));
 		const lists: ExportedPlaylist[] = [];
 		const taken = new Set<string>();
 		const same = new Set<string>();
@@ -215,117 +238,6 @@ export function settledSearches(all: PastSearch[]): PastSearch[] {
 	return settled.reverse();
 }
 
-type EntryKind = "song" | "artist" | "genre";
-const ENTRY_NAMES: Record<EntryKind, string[]> = {
-	song: ["trackName", "track", "name", "title"],
-	artist: ["artistName", "artist", "name"],
-	genre: ["genre", "genreName", "name"],
-};
-
-function readEntry(x: unknown, kind: EntryKind): RecapEntry | null {
-	if (!isObj(x)) {
-		const alone = uri(x);
-		const name = alone ? null : text(x);
-		return alone || name ? { name, artist: null, uri: alone, streams: null, ms: null } : null;
-	}
-	const seconds = num(x, "secondsPlayed", "seconds_played");
-	const e: RecapEntry = {
-		name: str(x, ...ENTRY_NAMES[kind]),
-		artist: kind === "song" ? str(x, "artistName", "artist") : null,
-		uri: link(x, `${kind === "song" ? "track" : "artist"}Uri`, `${kind === "song" ? "track" : "artist"}URI`),
-		streams: num(x, "streamCount", "streamcount", "count", "playCount", "streams"),
-		ms: num(x, "msPlayed", "ms_played", "milliseconds") ?? (seconds === null ? null : seconds * 1000),
-	};
-	return e.name || e.uri ? e : null;
-}
-const readEntries = (v: unknown, kind: EntryKind, ...keys: string[]): RecapEntry[] =>
-	rows(v, ...keys)
-		.slice(0, CAPS.top)
-		.flatMap((x) => readEntry(x, kind) ?? []);
-
-/** How much a recap says: the fuller of two for one year or month is kept. */
-const said = (r: { topSongs: unknown[]; topArtists: unknown[]; topGenres: unknown[]; ms: number | null }) =>
-	r.topSongs.length + r.topArtists.length + r.topGenres.length + (r.ms === null ? 0 : 1);
-
-class Recaps {
-	private readonly wrapped = new Map<number, Wrapped>();
-	private readonly months = new Map<string, CapsuleMonth>();
-
-	/** Wrapped2024.json: the year is in its name, or in the day with the most listening. */
-	readWrapped(name: string, json: unknown): boolean {
-		if (!isObj(json)) return false;
-		const part = (v: unknown): Obj => (isObj(v) ? v : {});
-		const [artists, tracks, genres] = [part(json.topArtists), part(json.topTracks), part(json.topGenres)];
-		const metrics = part(json.yearlyMetrics);
-		const day = ISO_DAY.exec(str(metrics, "mostListenedDay", "topDay") ?? "");
-		const year = /20\d\d/.exec(baseName(name))?.[0] ?? day?.[1] ?? num(json, "year");
-		if (!year || Number(year) < 2015 || Number(year) > 2100) return false;
-		const minutes = num(metrics, "mostListenedDayMinutes");
-		const total = num(metrics, "totalMinutesListened", "minutesListened");
-		const w: Wrapped = {
-			year: Number(year),
-			ms: num(metrics, "totalMsListened", "msListened") ?? (total === null ? null : total * 60_000),
-			topSongs: readEntries(json.topTracks, "song", "topTracks"),
-			topArtists: readEntries(json.topArtists, "artist", "topArtists"),
-			topGenres: readEntries(json.topGenres, "genre", "topGenres").flatMap((g) => g.name ?? []),
-			songs: num(tracks, "distinctTracksPlayed", "numUniqueTracks"),
-			artists: num(artists, "numUniqueArtists", "distinctArtistsPlayed"),
-			genres: num(genres, "totalNumGenres", "numGenres"),
-			topDay: day ? { day: day[0], ms: minutes === null ? null : minutes * 60_000 } : null,
-		};
-		if (!said(w) && w.songs === null && w.artists === null && w.genres === null && !w.topDay) return false;
-		const before = this.wrapped.get(w.year);
-		if (!before || said(w) > said(before)) this.wrapped.set(w.year, w);
-		return true;
-	}
-
-	readCapsule(json: unknown): boolean {
-		const dates = new Map<string, string>();
-		const months: CapsuleMonth[] = [];
-		for (const x of rows(json, "stats")) {
-			if (!isObj(x)) continue;
-			const date = str(x, "date", "month") ?? "";
-			const month = /^\d{4}-\d\d/.exec(date)?.[0];
-			if (!month) continue;
-			// Two in a month are weeks or days, whose figures aren't the month's.
-			if ((dates.get(month) ?? date) !== date) return false;
-			dates.set(month, date);
-			const seconds = num(x, "secondsPlayed", "seconds_played");
-			const m: CapsuleMonth = {
-				month,
-				streams: num(x, "streamCount", "streamcount", "streams"),
-				ms: num(x, "msPlayed") ?? (seconds === null ? null : seconds * 1000),
-				topSongs: readEntries(x.topTracks ?? x.topSongs, "song"),
-				topArtists: readEntries(x.topArtists, "artist"),
-				topGenres: readEntries(x.topGenres, "genre"),
-			};
-			if (said(m) || m.streams !== null) months.push(m);
-		}
-		for (const m of months) {
-			const before = this.months.get(m.month);
-			if (!before || said(m) > said(before)) putAt(this.months, m.month, m);
-		}
-		return months.length > 0;
-	}
-
-	/** The entries that are a link alone, by it. */
-	unnamed(): Map<string, RecapEntry[]> {
-		const out = new Map<string, RecapEntry[]>();
-		for (const r of [...this.wrapped.values(), ...this.months.values()])
-			for (const e of [...r.topSongs, ...r.topArtists])
-				if (e.uri && !e.name) {
-					const same = out.get(e.uri);
-					if (same) same.push(e);
-					else out.set(e.uri, [e]);
-				}
-		return out;
-	}
-
-	finish(): Parts["recaps"] {
-		return { wrapped: [...this.wrapped.values()], months: [...this.months.values()] };
-	}
-}
-
 export class PartsReader {
 	private readonly library = new Library();
 	private readonly playlists = new Playlists();
@@ -335,6 +247,7 @@ export class PartsReader {
 	private readonly notes = new Map<string, DatedText>();
 	private readonly audiences = new Map<string, string>();
 	private readonly interests = new Map<string, string>();
+	private readonly codes = new Set<string>();
 	private readonly requests: Parts["requests"]["requests"] = [];
 	private readonly podcasts: PodcastsPart = { ratings: [], comments: [] };
 
@@ -344,7 +257,7 @@ export class PartsReader {
 			case "library":
 				return this.library.read(json);
 			case "playlists":
-				return this.playlists.read(json, source);
+				return this.playlists.read(json, name, source);
 			case "wrapped":
 				return this.recaps.readWrapped(name, json);
 			case "capsule":
@@ -414,7 +327,7 @@ export class PartsReader {
 		return Object.values(now).some((v) => v !== null);
 	}
 
-	/** Only the day the account was made: the rest of the file is the person's name, address, birthday... */
+	/** Only the day the account was made: the rest of the file is the person's name, email, birthday... */
 	private readUser(json: unknown): boolean {
 		const user = Array.isArray(json) ? json[0] : json;
 		if (!isObj(user)) return false;
@@ -424,15 +337,13 @@ export class PartsReader {
 	}
 
 	private readInferences(json: unknown): boolean {
-		let found = false;
 		for (const x of rows(json, "inferences")) {
-			const name = interestName(isObj(x) ? str(x, "name", "inference", "segment") : x);
-			if (!name) continue;
-			found = true;
-			const key = name.toLowerCase();
-			if (!this.interests.has(key)) putAt(this.interests, key, name);
+			const name = isObj(x) ? str(x, "name", "inference", "segment") : text(x);
+			if (!name || this.codes.has(name) || this.interests.has(name.toLowerCase())) continue;
+			if (adInterest(name)) putAt(this.interests, name.toLowerCase(), name);
+			else if (this.codes.size < CAPS.items) this.codes.add(name);
 		}
-		return found;
+		return this.interests.size + this.codes.size > 0;
 	}
 
 	private readMarquee(json: unknown): boolean {
@@ -453,9 +364,9 @@ export class PartsReader {
 		const library = this.library.finish();
 		const playlists = this.playlists.finish();
 		const unnamed = this.recaps.unnamed();
-		const artists = library.artists.map((a) => ({ name: a.name, artist: null, uri: a.uri }));
+		const items = [...library.artists, ...library.albums].map((a) => ({ name: a.name, artist: a.by, uri: a.uri }));
 		if (unnamed.size)
-			for (const known of [artists, library.songs, playlists.songs, history])
+			for (const known of [items, library.songs, playlists.songs, history])
 				for (const s of known)
 					for (const e of (s.uri && unnamed.get(s.uri)) || []) {
 						e.name ??= s.name;
@@ -476,7 +387,7 @@ export class PartsReader {
 				ratings: once(this.podcasts.ratings, (r) => `${r.at}|${r.show}`),
 				comments: once(this.podcasts.comments, (c) => `${c.at}|${c.text}`),
 			},
-			interests: { interests: [...this.interests.values()] },
+			interests: { interests: [...this.interests.values()], codes: this.codes.size },
 		});
 	}
 }

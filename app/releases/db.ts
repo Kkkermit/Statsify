@@ -2,7 +2,8 @@
  * What New releases keeps between visits, one account at a time: opening it for another empties it, and
  * `clearLibraryCache` deletes it. The demo keeps everything in memory. A failed write is only work done again.
  */
-import { openDB, type IDBPDatabase } from "idb";
+import type { IDBPDatabase } from "idb";
+import { database } from "../lib/database";
 import { isItemId } from "../settings/layout";
 import { currentSession } from "../spotify/auth";
 import type { Artist, ArtistRef, Playlist, SpotifyImage } from "../spotify/types";
@@ -175,28 +176,7 @@ export function sanitizeMeta(raw: Partial<Record<keyof Meta, unknown>>): Partial
 	return meta;
 }
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
-
-function open(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(DB_NAME, 1, {
-		upgrade(d) {
-			for (const store of [ARTISTS, PLAYLISTS, META])
-				if (!d.objectStoreNames.contains(store)) d.createObjectStore(store);
-		},
-		// Deleting the database (a sign-in ending, in this tab or another) waits for this connection.
-		blocking() {
-			void dbPromise?.then((d) => d.close());
-			dbPromise = null;
-		},
-		terminated() {
-			dbPromise = null;
-		},
-	}).catch((err: unknown) => {
-		dbPromise = null;
-		throw err;
-	});
-	return dbPromise;
-}
+const { open, close } = database(DB_NAME, { [ARTISTS]: undefined, [PLAYLISTS]: undefined, [META]: undefined });
 
 const META_KEYS: (keyof Meta)[] = ["requests", "ranked", "status"];
 
@@ -275,8 +255,4 @@ export async function openReleasesDb(account: string, session: number): Promise<
 	}
 }
 
-export async function closeReleasesDbForTests(): Promise<void> {
-	const d = dbPromise;
-	dbPromise = null;
-	(await d?.catch(() => null))?.close();
-}
+export const closeReleasesDbForTests = close;

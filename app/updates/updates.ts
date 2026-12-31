@@ -6,7 +6,7 @@
 import { create } from "zustand";
 import { historySettled } from "../history/store";
 import { flushKept } from "../lib/keptState";
-import { toast } from "../lib/notify";
+import { toast, useToasts } from "../lib/notify";
 import { appInfo, invokeDesktop } from "../lib/platform";
 import { sleep } from "../lib/sleep";
 import { readJSON, writeJSON } from "../lib/storage";
@@ -130,6 +130,8 @@ export async function installUpdate(): Promise<void> {
 		orCancelled();
 		useUpdates.setState({ busy: "installing" });
 		await Promise.all([atMost(SAVING_MS.history, historySettled()), atMost(SAVING_MS.settings, flushKept())]);
+		const { useImportJob } = await import("../history/importJob");
+		if (useImportJob.getState().phase !== "idle") throw "Your export is still being imported. Update once that's done.";
 		// The app closes once this has worked, so what it returns no longer matters.
 		await invokeDesktop("update_install");
 	} catch (err) {
@@ -149,6 +151,12 @@ export function skipUpdate(skip: boolean): void {
 	offer();
 }
 
+/** The toast leading to the Updates page. */
+let news = 0;
+
+/** The Updates page is open: what the toast leads to is on screen. */
+export const closeNews = () => useToasts.getState().dismiss(news);
+
 async function checkIfDue(open: () => void): Promise<void> {
 	// The demo is the app without a network.
 	if (!useSettings.getState().checkForUpdates || useAuth.getState().status === "demo") return;
@@ -162,7 +170,7 @@ async function checkIfDue(open: () => void): Promise<void> {
 	if (!version || memory().offered === version) return;
 	remember({ offered: version });
 	if (onUpdatesPage()) return;
-	toast(`Statsify ${version} is out`, {
+	news = toast(`Statsify ${version} is out`, {
 		description: "Update when it suits you.",
 		action: { label: "See what's new", run: open },
 	});
@@ -173,7 +181,7 @@ async function sayIfUpdated(open: () => void): Promise<void> {
 	const { ran } = memory();
 	if (!now || now === ran) return;
 	remember({ ran: now });
-	if (ran) toast(`Statsify is now ${now}`, { tone: "success", action: { label: "See what's new", run: open } });
+	if (ran) news = toast(`Statsify is now ${now}`, { tone: "success", action: { label: "See what's new", run: open } });
 }
 
 /** Check now and every few hours, while the setting is on. `open` leads to the Updates page. Returns the function that stops it. */

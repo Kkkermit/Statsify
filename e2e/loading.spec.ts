@@ -70,10 +70,7 @@ for (const motion of ["full", "reduced"]) {
 }
 
 test("the first page shows as its code arrives, not once its loader has had 300 ms", async ({ page }) => {
-	await page.route(/\/assets\/Settings-[\w-]+\.js$/, async (route) => {
-		await page.waitForTimeout(150);
-		await route.fallback();
-	});
+	const arrive = await holdAnswers(page, /\/assets\/Settings-[\w-]+\.js$/);
 	await page.clock.install();
 	await seedDemo(page);
 	await page.goto("/settings");
@@ -88,6 +85,7 @@ test("the first page shows as its code arrives, not once its loader has had 300 
 			if (tries > 20 || !String(err).includes("past")) throw err;
 		}
 	}
+	arrive();
 	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 

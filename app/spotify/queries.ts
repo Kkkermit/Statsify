@@ -1,9 +1,11 @@
-import { onlineManager, QueryClient, skipToken, useQuery, useQueryClient, type QueryFunctionContext } from "@tanstack/react-query";
+import { onlineManager, QueryClient, queryOptions, skipToken, useQuery, useQueryClient, type QueryFunctionContext } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import type { AnswerId, ItemsOf } from "../library/cache";
 import { forgetList, keepOnlyAccount, readList, saveList } from "../library/keptLists";
-import { currentSession, rememberAccount, useAuth } from "./auth";
+import { assertSession, currentSession, rememberAccount, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import * as api from "./endpoints";
+import { onRateLimit } from "./pace";
 import type { Album, AlbumRef, Artist, Playlist, PlaylistItem, RecentPlay, SavedAlbum, SavedTrack, SearchResults, TimeRange, Track, User } from "./types";
 
 export const queryClient = new QueryClient({
@@ -28,6 +30,13 @@ export const queryClient = new QueryClient({
 // TanStack Query assumes it starts online: an app started without a network (a PC still connecting
 // after it boots) would never hear it come back.
 if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManager.setOnline(false);
+
+// What Spotify refused loads by itself once it accepts requests again.
+onRateLimit((wait) => {
+	if (wait !== null) return;
+	const refused = (error: unknown) => error instanceof SpotifyError && error.code === "rate_limited";
+	void queryClient.refetchQueries({ type: "active", predicate: ({ state }) => refused(state.error) });
+});
 
 type Scope = "demo" | "user" | "anon";
 
@@ -62,19 +71,43 @@ export function useAccountId(): string | undefined {
 	return me?.id ?? remembered;
 }
 
+const topTracks = (scope: Scope, range: TimeRange) => queryOptions(kept(scope, `top-tracks:${range}`, () => api.getTopTracks(range), GOOD_FOR.topLists));
+const topArtists = (scope: Scope, range: TimeRange) => queryOptions(kept(scope, `top-artists:${range}`, () => api.getTopArtists(range), GOOD_FOR.topLists));
+
 export function useTopTracks(range: TimeRange) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "top-tracks", range], queryFn: () => api.getTopTracks(range), enabled });
+	return useQuery({ ...topTracks(scope, range), enabled });
 }
 
 export function useTopArtists(range: TimeRange) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "top-artists", range], queryFn: () => api.getTopArtists(range), enabled });
+	return useQuery({ ...topArtists(scope, range), enabled });
+}
+
+/** For code outside React. */
+export const fetchTopTracks = (range: TimeRange) => queryClient.fetchQuery(topTracks(sessionScope(), range));
+export const fetchTopArtists = (range: TimeRange) => queryClient.fetchQuery(topArtists(sessionScope(), range));
+
+type RecentAsker = "page" | "sync";
+let recentAsked: { by: RecentAsker; session: number; at: number; plays: Promise<RecentPlay[]> } | null = null;
+
+/** Recently played. The page and the history sync, which both ask as the app starts, share that answer. */
+export function askRecentlyPlayed(by: RecentAsker): Promise<RecentPlay[]> {
+	const last = recentAsked;
+	recentAsked = null;
+	if (last && last.by !== by && last.session === currentSession() && performance.now() - last.at < 5_000) return last.plays;
+	const asked = { by, session: currentSession(), at: performance.now(), plays: api.getRecentlyPlayed() };
+	recentAsked = asked;
+	// A failure isn't shared: the other one tries for itself.
+	asked.plays.catch(() => {
+		if (recentAsked === asked) recentAsked = null;
+	});
+	return asked.plays;
 }
 
 export function useRecentlyPlayed() {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "recent"], queryFn: () => api.getRecentlyPlayed(), enabled, staleTime: 60_000 });
+	return useQuery({ queryKey: [scope, "recent"], queryFn: () => askRecentlyPlayed("page"), enabled, staleTime: 60_000 });
 }
 
 /** Shows `plays`, just fetched to be saved, wherever recently played is on screen. */
@@ -107,6 +140,51 @@ const REDOWNLOAD_AFTER = 7 * 86_400_000;
 export function showKept<T>(client: QueryClient, key: readonly unknown[], data: T, savedAt: number) {
 	const state = client.getQueryState(key);
 	if (state?.data === undefined && state?.status !== "error") client.setQueryData(key, data, { updatedAt: savedAt });
+}
+
+const HOUR = 3_600_000;
+/** How long what this device kept does without asking Spotify again. */
+const GOOD_FOR = {
+	/** Spotify works them out about once a day. */
+	topLists: 3 * HOUR,
+	/** Its photo and genres. */
+	artist: 24 * HOUR,
+	/** Their releases. */
+	artistAlbums: 3 * HOUR,
+	/** Its songs, which hardly ever change. */
+	album: 7 * 24 * HOUR,
+	/** Saved albums and followed artists, changed in Spotify's own apps: shown at once, and always asked for. */
+	library: 0,
+};
+/** Too old to show, even while Spotify answers. */
+const KEPT_FOR = 14 * 24 * HOUR;
+
+/**
+ * A query whose answer is kept on this device (the demo's isn't): the next start shows it at once, and it
+ * stays, with the error beside it, when Spotify can't be asked. `goodFor`: how long it does without asking.
+ */
+function kept<L extends AnswerId>(scope: Scope, list: L, ask: () => Promise<ItemsOf<L>>, goodFor: number) {
+	const queryKey = [scope, ...list.split(":")];
+	const queryFn = async ({ client }: QueryFunctionContext): Promise<ItemsOf<L>> => {
+		const session = currentSession();
+		const account = cacheAccount(scope, client);
+		const copy = account ? await readList(account, list) : undefined;
+		// Asked after it, this would be another account's.
+		assertSession(session);
+		const age = copy ? Date.now() - copy.savedAt : Number.POSITIVE_INFINITY;
+		if (copy && age >= 0 && age < goodFor) return copy.items;
+		if (copy && age < KEPT_FOR) showKept(client, queryKey, copy.items, copy.savedAt);
+		try {
+			const items = await ask();
+			const owner = cacheAccount(scope, client);
+			if (owner && currentSession() === session) void saveList(owner, list, { version: null, total: null, items, playlist: null });
+			return items;
+		} catch (err) {
+			if (account && err instanceof SpotifyError && err.status === 404) void forgetList(account, list);
+			throw err;
+		}
+	};
+	return { queryKey, queryFn };
 }
 
 async function playlistMeta(scope: Scope, id: string, client: QueryClient): Promise<Playlist> {
@@ -257,12 +335,12 @@ export function useIsLiked(uri: string | null) {
 
 export function useSavedAlbums() {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "saved-albums"], queryFn: api.getSavedAlbums, enabled });
+	return useQuery({ ...kept(scope, "saved-albums", api.getSavedAlbums, GOOD_FOR.library), enabled });
 }
 
 export function useFollowedArtists() {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "followed"], queryFn: api.getFollowedArtists, enabled });
+	return useQuery({ ...kept(scope, "followed", api.getFollowedArtists, GOOD_FOR.library), enabled });
 }
 
 /** The answers in the cache for every query whose key starts with `name` (top artists: each period's). */
@@ -272,9 +350,10 @@ const cached = <T>(client: QueryClient, scope: Scope, name: string): T[] =>
 export function useArtist(id: string | undefined) {
 	const { scope, enabled } = useSession();
 	const client = useQueryClient();
+	const query = kept(scope, `artist:${id}`, () => api.getArtist(id as string), GOOD_FOR.artist);
 	return useQuery<Artist>({
-		queryKey: [scope, "artist", id],
-		queryFn: id ? () => api.getArtist(id) : skipToken,
+		...query,
+		queryFn: id ? query.queryFn : skipToken,
 		enabled,
 		placeholderData: () =>
 			[
@@ -287,7 +366,8 @@ export function useArtist(id: string | undefined) {
 
 export function useArtistAlbums(id: string | undefined) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "artist-albums", id], queryFn: id ? () => api.getArtistAlbums(id) : skipToken, enabled });
+	const query = kept(scope, `artist-albums:${id}`, () => api.getArtistAlbums(id as string), GOOD_FOR.artistAlbums);
+	return useQuery({ ...query, queryFn: id ? query.queryFn : skipToken, enabled });
 }
 
 /** The songs of a playlist or album in their own order, if they're already loaded. */
@@ -318,7 +398,8 @@ export function useListedAlbum(id: string | undefined): AlbumRef | undefined {
 
 export function useAlbum(id: string | undefined) {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "album", id], queryFn: id ? () => api.getAlbum(id) : skipToken, enabled });
+	const query = kept(scope, `album:${id}`, () => api.getAlbum(id as string), GOOD_FOR.album);
+	return useQuery({ ...query, queryFn: id ? query.queryFn : skipToken, enabled });
 }
 
 export function useSearch(q: string) {

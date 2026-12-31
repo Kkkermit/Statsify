@@ -81,7 +81,8 @@ Out of scope:
   Policy; the web build ships a CSP that allows its one inline script by hash, and refuses to run
   inside another site's frame (clickjacking). If you host the web build, also send
   `Content-Security-Policy: frame-ancestors 'none'` as a response header if your host allows it.
-- The developer log masks tokens, authorisation codes, PKCE verifiers and Authorization headers
-  before anything is recorded, and is emptied when a signed-in session ends.
+- The developer log masks tokens, authorisation codes, PKCE verifiers, cookies, Authorization headers,
+  e-mail addresses, the names of accounts and devices, and home folders before anything is recorded.
+  What it holds about an account goes when its signed-in session ends.
 
 More detail is in [AGENTS.md](AGENTS.md#security-and-privacy).

@@ -73,8 +73,9 @@ describe("<Dialog />", () => {
 				<p>Sure?</p>
 			</Dialog>,
 		);
-		expect(screen.getByRole("button", { name: "Close" })).toHaveClass("shrink-0");
-		expect(screen.getByRole("heading").parentElement).toHaveClass("min-w-0");
+		// Close has a corner of its own, which the title's box leaves free.
+		expect(screen.getByRole("heading").parentElement).toHaveClass("pr-12");
+		expect(screen.getByRole("button", { name: "Close" }).parentElement).toHaveClass("absolute", "inset-0");
 	});
 });
 

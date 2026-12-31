@@ -43,3 +43,32 @@ describe("a poll that answers late", () => {
 		expect(usePlayer.getState().state).toBeNull();
 	});
 });
+
+describe("routine polls while Spotify can't be reached", () => {
+	it("come further apart, up to half a minute, and at the usual pace once it answers", async () => {
+		const { SpotifyError } = await import("../spotify/client");
+		vi.useFakeTimers();
+		try {
+			usePlayer.getState().resetAll();
+			const look = vi.mocked(ep.getPlaybackState);
+			look.mockReset();
+			look.mockRejectedValue(new SpotifyError("Bad gateway", 502, "server"));
+			const pollFor = async (ms: number) => {
+				const before = look.mock.calls.length;
+				for (let t = 0; t < ms; t += 5_000) {
+					await usePlayer.getState().poll();
+					await vi.advanceTimersByTimeAsync(5_000);
+				}
+				return look.mock.calls.length - before;
+			};
+			expect(await pollFor(300_000)).toBeLessThan(16);
+			// What a press asks for isn't held back.
+			look.mockResolvedValue(null);
+			await usePlayer.getState().refresh();
+			expect(await pollFor(60_000)).toBe(12);
+		} finally {
+			vi.useRealTimers();
+			usePlayer.getState().resetAll();
+		}
+	});
+});

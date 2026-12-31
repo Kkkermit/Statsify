@@ -5,13 +5,14 @@ import { TitleBar } from "../components/layout/TitleBar";
 import { Button } from "../components/ui/Button";
 import { Notice } from "../components/ui/Feedback";
 import { Page, PageHeader, Section } from "../components/ui/Layout";
+import { partsOnOffer, useImportJob } from "../history/importJob";
 import { REPO_URL } from "../lib/env";
 import { formatAgo, formatDate } from "../lib/format";
 import { useArrivalFocus, useDocumentTitle } from "../lib/hooks";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { useAuth } from "../spotify/auth";
 import { releaseUrl, type AppRelease } from "../updates/release";
-import { cancelDownload, checkForUpdate, installUpdate, skipUpdate, useUpdates } from "../updates/updates";
+import { cancelDownload, checkForUpdate, closeNews, installUpdate, skipUpdate, useUpdates } from "../updates/updates";
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
@@ -69,6 +70,7 @@ function GetUpdate({ release }: { release: AppRelease }) {
 	const busy = useUpdates((s) => s.busy);
 	const failed = useUpdates((s) => s.error !== null);
 	const skipped = useUpdates((s) => s.skipped === release.version);
+	const undecided = useImportJob((s) => partsOnOffer(s.found).length > 0);
 	if (busy === "downloading") {
 		return (
 			<div className="space-y-4">
@@ -94,6 +96,14 @@ function GetUpdate({ release }: { release: AppRelease }) {
 					This copy can't replace itself. Download {version} and install it the way you installed this one: your history
 					and settings stay.
 				</p>
+			) : null}
+			{method === "install" && undecided ? (
+				<Notice className="max-w-2xl">
+					You haven't chosen what to keep of your export yet, and Statsify forgets it as it restarts.{" "}
+					<Link to="/import" className="font-semibold text-accent-text underline underline-offset-2">
+						Choose now
+					</Link>
+				</Notice>
 			) : null}
 			<div className="flex flex-wrap gap-2">
 				{method === "install" ? (
@@ -192,6 +202,7 @@ function DesktopUpdates({ header }: { header: (texts: ReturnType<typeof useTexts
 	const { release, busy, error } = useUpdates();
 	const texts = useTexts();
 	useEffect(() => {
+		closeNews();
 		if (!useUpdates.getState().release?.newer) void checkForUpdate();
 	}, []);
 	// Starting, cancelling and installing take away the button that was pressed.

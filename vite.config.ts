@@ -11,9 +11,10 @@ function webCsp(): Plugin {
 		apply: "build",
 		transformIndexHtml(html) {
 			if (process.env.TAURI_ENV_PLATFORM) return html;
+			// Browsers hash a script with its lines ended by \n, however the file ends them (Git on Windows: \r\n).
 			const hashes = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
 				.filter((m) => !/\bsrc\s*=/i.test(m[1]))
-				.map((m) => `'sha256-${createHash("sha256").update(m[2]).digest("base64")}'`);
+				.map((m) => `'sha256-${createHash("sha256").update(m[2].replace(/\r\n?/g, "\n")).digest("base64")}'`);
 			const policy = [
 				"default-src 'self'",
 				`script-src 'self' ${hashes.join(" ")} https://sdk.scdn.co`,
@@ -57,6 +58,8 @@ export default defineConfig({
 	build: {
 		// The oldest browsers Tailwind 4 supports.
 		target: ["es2022", "chrome111", "safari16"],
+		// Inside the stylesheet, a small font file would hold up the first paint for characters few pages show.
+		assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
 		rolldownOptions: {
 			output: {
 				codeSplitting: {
@@ -68,6 +71,8 @@ export default defineConfig({
 						// The rest of the start-up code in one file rather than a dozen small ones, each a
 						// round trip on a slow connection without HTTP/2.
 						{ name: "app", tags: ["$initial"] },
+						// Every page has the first, and the pages that show what's kept the second.
+						{ name: "Feedback", test: /app[\\/]components[\\/](ui[\\/]Feedback|library[\\/]KeptCopyNotice)\.tsx$/ },
 						// Shared by half the pages, in slivers of a kilobyte or less.
 						{
 							name: "pageOptions",

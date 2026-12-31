@@ -6,6 +6,7 @@ import type { ExportedPlaylist } from "../../accountData/types";
 import { cn } from "../../lib/cn";
 import { formatAgo, formatDate, formatNumber, pluralize } from "../../lib/format";
 import { useMyPlaylists } from "../../spotify/queries";
+import type { Playlist } from "../../spotify/types";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList } from "../charts/Charts";
 import { ImportPrompt } from "../history/ImportPrompt";
@@ -13,6 +14,7 @@ import { MoreRows } from "../history/MoreRows";
 import { openEntity } from "../history/sheetStore";
 import { LinkArt, SongRows, type SongRow } from "../history/SongRows";
 import { InstantPlaylist } from "../library/InstantPlaylist";
+import { Artwork } from "../media/Artwork";
 import { Section } from "../ui/Layout";
 import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
@@ -122,11 +124,14 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 	// The export has no links to playlists: one is found by its name, unless two share it.
 	const mine = useMyPlaylists().data;
 	const pages = useMemo(() => {
-		const byName = new Map<string, string | null>();
-		for (const p of mine ?? []) byName.set(p.name, byName.has(p.name) ? null : p.id);
+		const byName = new Map<string, Playlist | null>();
+		for (const p of mine ?? []) byName.set(p.name, byName.has(p.name) ? null : p);
 		return (name: string) => {
-			const id = byName.get(name);
-			return id ? `/playlist/${id}` : undefined;
+			const found = byName.get(name);
+			return {
+				href: found ? `/playlist/${found.id}` : undefined,
+				leading: <Artwork images={found?.images} size={40} className="size-10 rounded-md" />,
+			};
 		};
 	}, [mine]);
 	if (!playlists) return null;
@@ -158,7 +163,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 								label: l.name,
 								sublabel: inPlaylist(l),
 								display: formatAgo(l.changedAt ?? now, now),
-								href: pages(l.name),
+								...pages(l.name),
 							}))}
 						/>
 					</ChartFrame>
@@ -172,7 +177,7 @@ export function PlaylistsSection({ data: { playlists, now } }: { data: ExportIns
 								label: l.name,
 								value: l.songs.length + l.others,
 								display: inPlaylist(l),
-								href: pages(l.name),
+								...pages(l.name),
 							}))}
 						/>
 					</ChartFrame>

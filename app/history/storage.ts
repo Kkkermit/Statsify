@@ -2,7 +2,7 @@
  * Where listening history is kept: IndexedDB, one record per account, in the browser and for the demo;
  * the SQLite database (`sqlite.ts`) on the desktop.
  */
-import { openDB, type IDBPDatabase } from "idb";
+import { database } from "../lib/database";
 import { IS_DESKTOP } from "../lib/env";
 import { storageError } from "../lib/storage";
 import { isValidDataset, sanitizePodcasts, type Dataset } from "./dataset";
@@ -12,19 +12,7 @@ import type { StorageInfo } from "./sqlite";
 const DB_NAME = "spotify-stats";
 const STORE = "datasets";
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
-
-function db(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(DB_NAME, 1, {
-		upgrade(database) {
-			if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE, { keyPath: "owner" });
-		},
-	}).catch((err: unknown) => {
-		dbPromise = null;
-		throw err;
-	});
-	return dbPromise;
-}
+const { open: db } = database(DB_NAME, { [STORE]: { keyPath: "owner" } });
 
 async function idbLoad(owner: string): Promise<Dataset | null> {
 	const ds = ((await (await db()).get(STORE, owner)) as Dataset | undefined) ?? null;

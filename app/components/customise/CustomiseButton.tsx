@@ -25,13 +25,14 @@ export function CustomiseEndsElsewhere() {
 	return null;
 }
 
-export function CustomiseButton({ page }: { page: CustomisePage }) {
+/** `md` where it stands beside a Segmented. */
+export function CustomiseButton({ page, size = "sm" }: { page: CustomisePage; size?: "sm" | "md" }) {
 	const active = useCustomising(page);
 	const { pathname } = useLocation();
 	return (
 		<Button
 			variant="outline"
-			size="sm"
+			size={size}
 			aria-pressed={active}
 			data-customise={page}
 			onPointerEnter={prefetch}

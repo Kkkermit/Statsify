@@ -5,6 +5,7 @@ import { AppShell } from "./components/layout/AppShell";
 import { useMacWindowClose } from "./components/layout/useMacWindowClose";
 import { ContextMenu } from "./components/devlog/ContextMenu";
 import { DevlogLayer } from "./components/devlog/DevlogLayer";
+import { useDevlogWatchers } from "./components/devlog/useDevlogWatchers";
 import { TooltipLayer } from "./components/ui/Tooltips";
 import { RouteErrorBoundary } from "./pages/ErrorPage";
 import { useEntitySheet } from "./components/history/sheetStore";
@@ -63,8 +64,15 @@ function UpdateChecks() {
 	return null;
 }
 
+/** Signed in or not: a sign-in that fails is what most needs a log. */
+function DevlogWatchers() {
+	useDevlogWatchers();
+	return null;
+}
+
 const router = (
 	<BrowserRouter>
+		<DevlogWatchers />
 		<UpdateChecks />
 		<RouteErrorBoundary fullScreen>
 			<Routes>

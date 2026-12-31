@@ -372,22 +372,25 @@ function Albums() {
 	const playContext = usePlayer((s) => s.playContext);
 	const cards = useCardOptions("library");
 	if (isPending) return <CardViewSkeleton options={cards} />;
-	if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />;
-	if (!data?.length) return <EmptyState icon={<Disc3 />} title="No saved albums">Albums you save in Spotify will appear here.</EmptyState>;
+	if (!data) return <ErrorState error={error} onRetry={() => void refetch()} />;
+	if (!data.length) return <EmptyState icon={<Disc3 />} title="No saved albums">Albums you save in Spotify will appear here.</EmptyState>;
 	return (
-		<CardView options={cards}>
-			{data.map(({ album }, i) => (
-				<CardItem
-					key={album.id}
-					to={`/album/${album.id}`}
-					images={album.images}
-					title={album.name}
-					priority={i < 8}
-					subtitle={<AlbumFacts artists={album.artists} year={album.releaseYear} />}
-					onPlay={() => void playContext(album.uri)}
-				/>
-			))}
-		</CardView>
+		<>
+			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
+			<CardView options={cards}>
+				{data.map(({ album }, i) => (
+					<CardItem
+						key={album.id}
+						to={`/album/${album.id}`}
+						images={album.images}
+						title={album.name}
+						priority={i < 8}
+						subtitle={<AlbumFacts artists={album.artists} year={album.releaseYear} />}
+						onPlay={() => void playContext(album.uri)}
+					/>
+				))}
+			</CardView>
+		</>
 	);
 }
 
@@ -396,13 +399,16 @@ function Artists() {
 	const playContext = usePlayer((s) => s.playContext);
 	const cards = useCardOptions("library");
 	if (isPending) return <CardViewSkeleton options={cards} round />;
-	if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />;
-	if (!data?.length) return <EmptyState icon={<Mic2 />} title="Not following any artists">Follow artists in Spotify to see them here.</EmptyState>;
+	if (!data) return <ErrorState error={error} onRetry={() => void refetch()} />;
+	if (!data.length) return <EmptyState icon={<Mic2 />} title="Not following any artists">Follow artists in Spotify to see them here.</EmptyState>;
 	return (
-		<CardView options={cards}>
-			{data.map((a, i) => (
-				<CardItem key={a.id} to={`/artist/${a.id}`} images={a.images} title={a.name} round priority={i < 8} subtitle={a.genres[0] ?? "Artist"} onPlay={() => void playContext(a.uri)} />
-			))}
-		</CardView>
+		<>
+			{isError ? <KeptCopyNotice error={error} onRetry={() => void refetch()} /> : null}
+			<CardView options={cards}>
+				{data.map((a, i) => (
+					<CardItem key={a.id} to={`/artist/${a.id}`} images={a.images} title={a.name} round priority={i < 8} subtitle={a.genres[0] ?? "Artist"} onPlay={() => void playContext(a.uri)} />
+				))}
+			</CardView>
+		</>
 	);
 }

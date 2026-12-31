@@ -1,7 +1,7 @@
 import { albumCover, type EntityRow } from "../../analytics/entities";
 import { useHistory } from "../../history/store";
 import { cn } from "../../lib/cn";
-import { useArt } from "../../media/art";
+import { useArtNearScreen } from "../../media/art";
 import { Artwork } from "../media/Artwork";
 
 /** Apart from the details sheet, whose code the pages that list rows would otherwise bring along. */
@@ -15,12 +15,12 @@ export function EntityArt({
 	className?: string;
 }) {
 	const ds = useHistory((s) => s.dataset);
-	const images = useArt(
+	const { images, ref } = useArtNearScreen(
 		row.ref.kind === "artist"
 			? { kind: "artist", name: row.name, uri: row.uri }
 			: { kind: row.ref.kind, uri: row.uri, image: row.image, album: ds && albumCover(ds, row) },
 	);
 	// Artists are round, whatever corners are asked for.
 	const classes = row.ref.kind === "artist" ? className.replace(/\brounded-\S+/g, "") : className;
-	return <Artwork images={images} size={size} round={row.ref.kind === "artist"} className={cn("shrink-0", classes)} />;
+	return <Artwork ref={ref} images={images} size={size} round={row.ref.kind === "artist"} className={cn("shrink-0", classes)} />;
 }

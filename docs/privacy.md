@@ -26,7 +26,8 @@ Nothing else. There are no usage statistics and no crash reports.
 The web version keeps everything in your browser.
 
 Your data export holds more than plays. [What Statsify never opens](importing.md#what-statsify-never-opens)
-lists the files it leaves alone, and of the rest it keeps only what you choose.
+lists the files it leaves alone, and of the rest it keeps only what you choose. The songs in your
+history also get their links and albums from the library and playlists in the file, to show covers.
 
 ## Permissions
 
@@ -47,6 +48,7 @@ Statsify asks Spotify only for what its features use:
   if Spotify can't be reached it says so and keeps you signed in, so nothing is left behind that you
   think is gone. Your settings, Client ID, folders and pins stay.
 - **Only the history:** **Import history → Delete history** removes the imported and saved plays.
+  Statsify then goes on saving new ones, starting with the last 50 that Spotify lists.
 - **Only what you kept of your export:** **Import history → Kept from your export** removes any part, or
   all of them.
 - **The files themselves:** when you [uninstall Statsify](install.md#uninstalling), the Windows

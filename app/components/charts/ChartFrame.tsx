@@ -63,10 +63,11 @@ export function ChartFrameSkeleton({ className }: { className?: string }) {
 
 function DataTable({ table, caption }: { table: TableData; caption: string }) {
 	return (
-		<div className="max-h-80 overflow-auto rounded-lg border border-line">
+		// It scrolls and holds nothing to press: focusable, or the keyboard couldn't scroll it.
+		<div role="region" aria-label={`${caption}, as a table`} tabIndex={0} className="max-h-80 overflow-auto rounded-lg border border-line">
 			<table className="w-full text-left text-sm">
 				<caption className="sr-only">{caption}</caption>
-				<thead className="sticky top-0 bg-surface-2">
+				<thead className="sticky top-0 bg-surface-2 shadow-[0_1px_0_var(--border)]">
 					<tr>
 						{table.columns.map((c, i) => (
 							<th key={c} scope="col" className={cn("px-3 py-2 font-semibold text-muted", i > 0 && "text-right")}>

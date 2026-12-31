@@ -2,7 +2,8 @@
  * Lyrics kept in IndexedDB, so a song is looked up once rather than on every play. Where storage
  * fails, the app just asks LRCLIB again.
  */
-import { openDB, type IDBPDatabase } from "idb";
+import type { IDBPDatabase } from "idb";
+import { database } from "../lib/database";
 import { LIMITS, type LyricsRecord } from "./types";
 
 const DB_NAME = "ss.lyrics";
@@ -19,20 +20,8 @@ interface Entry {
 	record: LyricsRecord | null;
 }
 
-let dbPromise: Promise<IDBPDatabase> | null = null;
+const { open: db } = database(DB_NAME, { [STORE]: undefined });
 let writes = 0;
-
-function db(): Promise<IDBPDatabase> {
-	dbPromise ??= openDB(DB_NAME, 1, {
-		upgrade(d) {
-			if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
-		},
-	}).catch((err: unknown) => {
-		dbPromise = null;
-		throw err;
-	});
-	return dbPromise;
-}
 
 const optionalText = (v: unknown, max: number) => v === null || (typeof v === "string" && v.length <= max);
 

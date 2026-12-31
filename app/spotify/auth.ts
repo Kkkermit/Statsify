@@ -309,7 +309,7 @@ const TOKEN_TIMEOUT_MS = 20_000;
 /** `data` is `{}` when no JSON came back. */
 async function requestToken(params: Record<string, string>, offlineMessage: string): Promise<{ response: Response; data: Record<string, unknown> }> {
 	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
+	const timer = setTimeout(() => controller.abort(new DOMException("Spotify didn't answer in time.", "TimeoutError")), TOKEN_TIMEOUT_MS);
 	try {
 		let response: Response;
 		try {
@@ -454,8 +454,15 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 			throw new AuthError("Session expired", "expired");
 		}
 		// 5xx or 429: the sign-in still stands.
-		throw new AuthError(`Spotify couldn't renew your sign-in just now (${response.status}).`, "unavailable");
+		const error = new AuthError(`Spotify couldn't renew your sign-in just now (${response.status}).`, "unavailable");
+		const failures = refreshPause?.epoch === epoch ? refreshPause.failures + 1 : 1;
+		const asked = Number(response.headers.get("Retry-After")) || 0;
+		const growing = Math.min(SHORT_PAUSE_S, 0.4 * 2 ** failures) * (0.8 + Math.random() * 0.2);
+		const seconds = Math.min(MAX_REFRESH_PAUSE_S, Math.max(asked, growing));
+		refreshPause = { epoch, error, failures, until: performance.now() + seconds * 1000 };
+		throw error;
 	}
+	refreshPause = null;
 	const next: Tokens = {
 		accessToken: data.access_token,
 		// Spotify doesn't always rotate it.
@@ -474,11 +481,31 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 	return next.accessToken;
 }
 
+const MAX_REFRESH_PAUSE_S = 60;
+/** Requests wait out a pause this short, so that Try again does something, and share what comes after it. */
+const SHORT_PAUSE_S = 5;
+/** After Spotify failed to refresh the tokens (5xx, 429): when to ask again, and what requests get in a long wait. */
+let refreshPause: { epoch: number; error: AuthError; failures: number; until: number } | null = null;
+
+async function refreshAfter(pauseMs: number, tokens: Tokens, epoch: number): Promise<string> {
+	await sleep(pauseMs);
+	assertSession(epoch);
+	// Another tab may have refreshed them meanwhile.
+	const latest = useAuth.getState().tokens ?? tokens;
+	return latest !== tokens && usable(latest) ? latest.accessToken : refresh(latest, epoch);
+}
+
 /** A valid access token, refreshed a minute before expiry. Concurrent callers share one refresh. */
 export async function getAccessToken(forceRefresh = false): Promise<string> {
 	const tokens = useAuth.getState().tokens;
 	if (!tokens) throw new AuthError("Not signed in", "expired");
 	if (!forceRefresh && usable(tokens)) return tokens.accessToken;
+	/** When it couldn't be refreshed: the token does until it expires, unless Spotify has refused it. */
+	const lastMinute = (error: unknown) => {
+		const unanswered = error instanceof AuthError && (error.code === "network" || error.code === "unavailable");
+		if (unanswered && !forceRefresh && tokens.expiresAt > Date.now()) return tokens.accessToken;
+		throw error;
+	};
 	if (!keptRead()) {
 		await whenKeptRead(KEPT_WAIT_MS);
 		const newer = replacedElsewhere(tokens);
@@ -496,12 +523,18 @@ export async function getAccessToken(forceRefresh = false): Promise<string> {
 	}
 	if (!refreshing || refreshing.epoch !== sessionEpoch) {
 		const epoch = sessionEpoch;
-		const promise = refresh(tokens, epoch).finally(() => {
+		const pauseMs = refreshPause?.epoch === epoch ? refreshPause.until - performance.now() : 0;
+		if (refreshPause && pauseMs > 0) {
+			if (!forceRefresh && tokens.expiresAt > Date.now()) return tokens.accessToken;
+			if (pauseMs > SHORT_PAUSE_S * 1000) throw refreshPause.error;
+		}
+		const asking = pauseMs > 0 ? refreshAfter(pauseMs, tokens, epoch) : refresh(tokens, epoch);
+		const promise = asking.finally(() => {
 			if (refreshing?.promise === promise) refreshing = null;
 		});
 		refreshing = { epoch, promise };
 	}
-	return refreshing.promise;
+	return refreshing.promise.catch(lastMinute);
 }
 
 /** Notes the current sign-in's account, from `/me` answered in `session`. */

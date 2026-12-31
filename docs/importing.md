@@ -37,15 +37,16 @@ per account. The page says so while it checks, and offers **Try again** if Spoti
 ## The rest of your export
 
 **Account data** holds more than plays. After an import, **Also in your export** lists what it found,
-and you tick what to keep. Nothing is kept unless you choose **Keep**, and Statsify works the same
-without it.
+and you tick what to keep. Nothing of it is kept unless you choose **Keep**, and Statsify works the same
+without it. The one thing every import takes from your library and playlists is the link and album of
+songs you've played, so your history has covers.
 
 | Part                           | What it adds                                                              |
 | ------------------------------ | ------------------------------------------------------------------------- |
 | **Saved library**              | Songs you saved but never played, and the songs and artists you've hidden |
 | **Playlists**                  | How your playlists overlap, and which you've left alone                   |
 | **Searches**                   | What you look for most and when, and past searches on the **Search** page |
-| **Wrapped & Sound Capsule**    | Spotify's own yearly and monthly recaps                                   |
+| **Wrapped & Sound Capsule**    | Spotify's own look at your years, months and weeks                        |
 | **Taste profile**              | How Spotify describes your taste, and whose listener it counts you as     |
 | **Join date & followers**      | How long you've been on Spotify, and how many follow you                  |
 | **Prompts & voice requests**   | What you've asked Spotify for in words                                    |
@@ -64,8 +65,18 @@ you searched for them and whose listener Spotify counts you as, and the Overview
   and the month your history starts. If your last import is more than a month old, it also says when
   it ends: import a newer export to bring it up to date. You can play those songs from there, or save
   them as a private playlist.
+- **Sound Capsule** shows your last weeks and months: minutes, top songs and artists, and the
+  highlights Spotify picked out, such as a song on repeat. Choose a week or a month to see what was at
+  its top.
 - **Wrapped** shows Spotify's minutes for the year next to those in your history. Yours are often
-  higher: Wrapped stops counting weeks before the year ends.
+  higher: Wrapped stops counting weeks before the year ends. Newer exports give Wrapped's genres only
+  as codes, so Statsify shows the genres of your top 20 artists of that year instead.
+- **Ad interests** are put in words and sorted into groups. The rest are codes that only Spotify can
+  read, and Statsify says how many there are.
+
+If you imported your export with a Statsify older than 2.0, import the same file again: it now reads
+Sound Capsule by the week, its highlights and more of Wrapped, and gives your songs their covers. Your
+plays aren't counted twice.
 
 ### What Statsify never opens
 
@@ -109,4 +120,5 @@ data export fills the gaps: an exported play replaces the saved one.
   played a song: when, for how long, the album, device and country, and whether you skipped it.
   **Streams → Export CSV** saves the period on screen. Podcasts and audiobooks aren't included.
 - **Delete:** **Import history → Delete history** removes the imported and saved plays from this
-  device, and stops an import still running. To delete everything at once, see [Deleting your data](privacy.md#deleting-your-data).
+  device, and stops an import still running. The last 50 plays, which Spotify still lists, are saved
+  again. To delete everything at once, see [Deleting your data](privacy.md#deleting-your-data).

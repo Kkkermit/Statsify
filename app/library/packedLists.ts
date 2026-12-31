@@ -1,5 +1,5 @@
 /** The compact JSON the kept lists are stored as (`cache.ts`), and the checks on reading it back. */
-import type { AlbumRef, ArtistRef, Playlist, PlaylistItem, SpotifyImage, Track } from "../spotify/types";
+import type { Album, AlbumRef, Artist, ArtistRef, Playlist, PlaylistItem, SavedAlbum, SpotifyImage, Track } from "../spotify/types";
 
 export const isText = (v: unknown): v is string => typeof v === "string";
 export const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
@@ -244,4 +244,81 @@ export const packPlaylists = (playlists: Playlist[]): string => JSON.stringify(p
 export function unpackPlaylists(json: string): Playlist[] {
 	const playlists = JSON.parse(json) as unknown;
 	return check(Array.isArray(playlists) && playlists.every(isPlaylist), playlists as Playlist[]);
+}
+
+export const packTracks = (tracks: Track[]): string => packSongs(tracks.map((track) => ({ addedAt: null, track })));
+export const unpackTracks = (json: string): Track[] => unpackSongs(json).map((i) => i.track);
+
+const isArtistRef = (v: unknown): v is ArtistRef => {
+	const a = v as Partial<ArtistRef> | null;
+	return Boolean(a && isText(a.id) && isText(a.name) && isText(a.uri));
+};
+
+function isAlbumRef(v: unknown): v is AlbumRef {
+	const a = v as Partial<AlbumRef> | null;
+	return Boolean(
+		isArtistRef(v) &&
+		isText(a?.albumType) &&
+		optional(a.releaseDate, isText) &&
+		optional(a.releaseYear, isNumber) &&
+		Array.isArray(a.images) &&
+		a.images.every(isImage) &&
+		Array.isArray(a.artists) &&
+		a.artists.every(isArtistRef),
+	);
+}
+
+const albumFields = (a: AlbumRef): AlbumRef => ({
+	id: a.id,
+	name: a.name,
+	uri: a.uri,
+	images: a.images,
+	albumType: a.albumType,
+	releaseDate: a.releaseDate,
+	releaseYear: a.releaseYear,
+	artists: a.artists,
+});
+
+function isArtist(v: unknown): v is Artist {
+	const a = v as Partial<Artist> | null;
+	return Boolean(
+		isArtistRef(v) &&
+		Array.isArray(a?.images) &&
+		a.images.every(isImage) &&
+		Array.isArray(a.genres) &&
+		a.genres.every(isText) &&
+		optional(a.followers, isNumber),
+	);
+}
+
+const listOf = <T>(json: string, is: (v: unknown) => v is T): T[] => {
+	const list = JSON.parse(json) as unknown;
+	return check(Array.isArray(list) && list.every(is), list as T[]);
+};
+
+export const packArtists = (artists: Artist[]): string => JSON.stringify(artists);
+export const unpackArtists = (json: string): Artist[] => listOf(json, isArtist);
+export const packArtist = (artist: Artist): string => packArtists([artist]);
+export const unpackArtist = (json: string): Artist => {
+	const [artist] = unpackArtists(json);
+	return check(artist !== undefined, artist);
+};
+
+export const packAlbums = (albums: AlbumRef[]): string => JSON.stringify(albums.map(albumFields));
+export const unpackAlbums = (json: string): AlbumRef[] => listOf(json, isAlbumRef);
+
+export const packSavedAlbums = (saved: SavedAlbum[]): string =>
+	JSON.stringify(saved.map(({ addedAt, album }) => ({ addedAt, album: albumFields(album) })));
+export const unpackSavedAlbums = (json: string): SavedAlbum[] =>
+	listOf(json, (v): v is SavedAlbum => {
+		const s = v as Partial<SavedAlbum> | null;
+		return Boolean(s && isText(s.addedAt) && isAlbumRef(s.album));
+	});
+
+export const packAlbum = (album: Album): string =>
+	JSON.stringify({ album: albumFields(album), label: album.label, songs: packTracks(album.tracks) });
+export function unpackAlbum(json: string): Album {
+	const { album, label, songs } = (JSON.parse(json) ?? {}) as { album?: unknown; label?: unknown; songs?: unknown };
+	check(isAlbumRef(album) && optional(label, isText) && isText(songs), null);
+	return { ...(album as AlbumRef), label: label as string | null, tracks: unpackTracks(songs as string) };
 }

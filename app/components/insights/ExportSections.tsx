@@ -1,20 +1,16 @@
-/** The sections of Insights' Spotify data tab that aren't in ExportRecaps or ExportSaved. */
-import { CalendarHeart, ExternalLink, Heart, ListMusic, MousePointerClick, Search, Star, Users } from "lucide-react";
+/** The figures at the top of Insights' Spotify data tab, the searches and what else an export holds. */
+import { CalendarHeart, Heart, ListMusic, MousePointerClick, Search, Star, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import type { GroupId } from "../../accountData/insights";
-import type { DatedText } from "../../accountData/types";
 import { cn } from "../../lib/cn";
-import { SPOTIFY_DATA_REQUEST_URL } from "../../lib/env";
 import { formatAverage, formatDate, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
-import { openExternal } from "../../lib/platform";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList, ColumnChart, StatTile } from "../charts/Charts";
 import { MoreRows } from "../history/MoreRows";
-import { Button } from "../ui/Button";
 import { Section } from "../ui/Layout";
 import { CardRow } from "./CardRow";
 import type { ExportInsightsData } from "./exportInsightsData";
 import { monthName, searchFor, songKeyOf, tileGrid, useOpen } from "./exportShared";
+import { Texts } from "./ExportTexts";
 
 /** The export gives days, as midnight in UTC. */
 const formatDay = (t: number, options: Intl.DateTimeFormatOptions) => formatDate(t, { ...options, timeZone: "UTC" });
@@ -161,85 +157,6 @@ export function SearchesSection({ data: { searches } }: { data: ExportInsightsDa
 	);
 }
 
-/** Spotify's groups of an artist's listeners. */
-const GROUP: Record<GroupId, { title: string; about: string }> = {
-	super: { title: "Super listener", about: "You play them often, and by choice" },
-	moderate: { title: "Moderate listener", about: "You play them now and then" },
-	light: { title: "Light listener", about: "You've only played them a little lately" },
-	previous: { title: "Used to listen", about: "You played them before, but not in the last month" },
-};
-
-export function TasteSection({ data: { parts, audiences } }: { data: ExportInsightsData }) {
-	const open = useOpen();
-	const notes = parts.taste?.notes ?? [];
-	if (!notes.length && !audiences.length) return null;
-	return (
-		<Section
-			id="taste"
-			title="How Spotify sees you"
-			description={
-				audiences.length
-					? "Spotify sorts every artist's listeners by how much they play them. These are the groups you were in when it made your export."
-					: undefined
-			}
-		>
-			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
-				{audiences.map((g, i) => {
-					const words = g.id ? GROUP[g.id] : { title: g.name, about: null };
-					return (
-						<ChartFrame
-							key={words.title}
-							title={words.title}
-							description={[pluralize(g.artists.length, "artist"), words.about].filter(Boolean).join(". ")}
-							className={audiences.length % 2 && i === audiences.length - 1 ? "@2xl:col-span-2" : undefined}
-						>
-							<MoreRows count={g.artists.length} first={12} step={48} what={`artists: ${words.title.toLowerCase()}`}>
-								{(shown) => (
-									<ul aria-label={words.title} className="flex flex-wrap gap-2">
-										{g.artists.slice(0, shown).map((name) => (
-											<li key={name} className="max-w-full">
-												<button
-													type="button"
-													onClick={() => open.artist({ name, uri: null })}
-													className="block h-8 max-w-full truncate rounded-full border border-line-strong px-3 text-sm font-semibold transition-colors hover:border-fg hover:bg-surface-2"
-												>
-													{name}
-												</button>
-											</li>
-										))}
-									</ul>
-								)}
-							</MoreRows>
-						</ChartFrame>
-					);
-				})}
-				{notes.length ? (
-					<ChartFrame title="Spotify's notes on your taste" className="@2xl:col-span-2">
-						<Texts items={notes.map((n) => ({ ...n, meta: null }))} />
-					</ChartFrame>
-				) : null}
-			</div>
-		</Section>
-	);
-}
-
-function Texts({ items, label }: { items: (DatedText & { meta: string | null })[]; label?: string }) {
-	return (
-		<ul aria-label={label} className="grid grid-cols-1 gap-4">
-			{items.map((t, i) => (
-				<li key={i}>
-					<p className="max-w-3xl text-sm leading-relaxed break-words text-fg">{t.text}</p>
-					{t.meta || t.at !== null ? (
-						<p className="mt-0.5 text-xs break-words text-muted">
-							{[t.meta, t.at === null ? null : formatDate(t.at)].filter(Boolean).join(" · ")}
-						</p>
-					) : null}
-				</li>
-			))}
-		</ul>
-	);
-}
-
 function Stars({ stars }: { stars: number }) {
 	return (
 		<span className="flex shrink-0 gap-0.5">
@@ -348,42 +265,6 @@ export function MoreSection({ data: { parts } }: { data: ExportInsightsData }) {
 					</ChartFrame>
 				) : null}
 			</CardRow>
-		</Section>
-	);
-}
-
-export function InterestsSection({ data: { interests } }: { data: ExportInsightsData }) {
-	if (!interests.length) return null;
-	return (
-		<Section
-			id="ad-interests"
-			title="Ad interests"
-			description="What Spotify thinks interests you, used to choose the ads you get"
-			action={
-				<Button
-					variant="outline"
-					size="sm"
-					wrap
-					icon={<ExternalLink aria-hidden className="size-4" />}
-					onClick={() => void openExternal(SPOTIFY_DATA_REQUEST_URL)}
-				>
-					Spotify privacy settings
-				</Button>
-			}
-		>
-			<div className="card p-5 sm:p-6">
-				<MoreRows count={interests.length} first={24} step={100} what="ad interests">
-					{(shown) => (
-						<ul aria-label="Ad interests" className="flex flex-wrap gap-2">
-							{interests.slice(0, shown).map((name) => (
-								<li key={name} className="max-w-full rounded-full bg-surface-2 px-3 py-1.5 text-sm break-words text-fg">
-									{name}
-								</li>
-							))}
-						</ul>
-					)}
-				</MoreRows>
-			</div>
 		</Section>
 	);
 }

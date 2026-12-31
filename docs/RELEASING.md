@@ -22,8 +22,8 @@ Statsify follows [Semantic Versioning](https://semver.org/):
   working. A new history schema that upgrades itself counts here, even though older versions then
   refuse the file (they never damage a newer schema; see [DATABASE.md](DATABASE.md)): going back
   to an older version needs a backup from before the upgrade.
-- **Major** (`2.0.0`): a change people must act on when they upgrade, such as data that doesn't
-  carry over or a system that's no longer supported.
+- **Major** (`2.0.0`): a milestone, or a change people must act on when they upgrade, such as data
+  that doesn't carry over or a system that's no longer supported.
 - **Pre-release** (`1.3.0-beta.1`, `1.3.0-rc.1`): for testing before a release. Marked as a
   pre-release on GitHub, so it never becomes "latest" and
   the app doesn't offer it.

@@ -167,7 +167,6 @@ export default function Releases() {
 					<>
 						<Button
 							variant="outline"
-							size="sm"
 							icon={<RefreshCw aria-hidden className="size-4" />}
 							disabled={!account}
 							// Not `disabled` while checking, which would take focus off the button.
@@ -191,6 +190,7 @@ export default function Releases() {
 						options={KINDS}
 					/>
 					<Select
+						size="md"
 						label="Period"
 						value={String(days) as `${Days}`}
 						onChange={(value) => setReleasesPrefs({ days: Number(value) as Days })}

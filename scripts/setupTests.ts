@@ -38,8 +38,17 @@ class NoopObserver {
 		return [];
 	}
 }
+/** Nothing is laid out here, so everything counts as in view. */
+class InViewObserver extends NoopObserver {
+	constructor(private readonly report: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+		super();
+	}
+	override observe(target?: Element) {
+		if (target) queueMicrotask(() => this.report([{ target, isIntersecting: true }]));
+	}
+}
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-(globalThis as any).IntersectionObserver ??= NoopObserver;
+(globalThis as any).IntersectionObserver ??= InViewObserver;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (globalThis as any).ResizeObserver ??= NoopObserver;
 

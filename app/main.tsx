@@ -1,7 +1,8 @@
 import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { installDevlog } from "./lib/devlog";
+import { devlog } from "./lib/devlog";
+import { installDevlog } from "./lib/devlogCapture";
 import { onLateRestore, putBackRestored, restoreKeptState } from "./lib/keptState";
 import { rehydrateStores } from "./lib/storage";
 import { dropStrayClicks } from "./lib/strayClicks";
@@ -30,6 +31,7 @@ if (framed()) {
 } else {
 	// First, so the developer log sees everything.
 	installDevlog();
+	devlog.event("app", `Statsify ${__APP_VERSION__} started`);
 	dropStrayClicks();
 	const { pathname, search, hash } = location;
 	// The start page's code, if this address opens it rather than the Overview.
@@ -60,7 +62,9 @@ async function start() {
 	// reads them, or as soon as the saved copy answers if it is slow.
 	try {
 		onLateRestore(() => void takeNewSession());
-		if ((await restoreKeptState()).length > 0) {
+		const restored = await restoreKeptState();
+		if (restored.length > 0) {
+			devlog.warn("storage", "The app's storage was behind its saved copy, which was put back", { keys: restored });
 			if (storedSessionContinues()) {
 				await rehydrateStores();
 				takeStoredSession();

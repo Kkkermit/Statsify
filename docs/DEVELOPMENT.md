@@ -62,7 +62,7 @@ the same commit.
 | `npm run desktop:build`             | Desktop installers for your system                                         |
 | `npm run build` / `npm run preview` | Production web build in `dist/`, and serving it on `http://127.0.0.1:4173` |
 | `npm run typecheck`                 | TypeScript (`tsc -b`)                                                      |
-| `npm run lint`                      | ESLint                                                                     |
+| `npm run lint`                      | ESLint (after the first time, only the files that changed)                 |
 | `npx prettier --write <files>`      | Formats the files you add (`npm run format` does the TypeScript and docs)  |
 | `npm test` / `npm run test:watch`   | Unit and component tests (Vitest)                                          |
 | `npm run test:coverage`             | Unit tests with a coverage report in `coverage/`                           |
@@ -228,7 +228,8 @@ taken, stop whatever uses it rather than picking another port.
 
 ## Test it
 
-Run `npm run check` (types, lint, unit tests, build) before every push, and `npm run e2e` when the
+As you go, `npm run typecheck`, `npm run lint` and the unit tests of the folder you're in take a few
+seconds. Run `npm run check` (types, lint, unit tests, build) before every push, and `npm run e2e` when the
 change can affect what you see. CI runs both, plus the Rust checks.
 
 ### Unit and component tests (Vitest)
@@ -307,8 +308,9 @@ checks above cover it. Elsewhere, `rustup target add x86_64-pc-windows-msvc` and
 
 - **Developer log:** right-click anywhere → **Developer log** (or <kbd>Ctrl</kbd> <kbd>Shift</kbd>
   <kbd>L</kbd>). It records errors, console output, every API call with its timing and data,
-  desktop commands, navigation and system details, with tokens masked. Export it as JSON to attach
-  to an issue.
+  desktop commands, app events and system details, with secrets and names masked. Export it as JSON to
+  attach to an issue. To log something from the code, use `devlog` in `app/lib/devlog.ts`
+  ([how](../AGENTS.md#developer-log)).
 - **Browser devtools:** in the web app as usual. In the desktop app, <kbd>F12</kbd> (or **Developer
   tools** in the right-click menu) opens the WebView's inspector, in release builds too.
 - **Rust output:** `npm run desktop:dev` prints the Rust side's errors and panics in its terminal.

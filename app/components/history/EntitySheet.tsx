@@ -118,7 +118,7 @@ function Header({
 			? () => playContext(`spotify:${ref.kind}:${id}`)
 			: null;
 	const pill =
-		"inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold text-fg transition-colors hover:bg-surface-2";
+		"inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold text-fg transition-colors hover:border-fg hover:bg-surface-2";
 	return (
 		<div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
 			<Artwork
@@ -163,7 +163,7 @@ function Header({
 						<IconButton
 							label="Add to queue"
 							size="sm"
-							className="border border-line-strong"
+							className="!size-9 border border-line-strong"
 							onClick={() => void addToQueue({ uri: songUri, name: row.name })}
 						>
 							<ListPlus aria-hidden className="size-4" />

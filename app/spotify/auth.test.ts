@@ -181,6 +181,65 @@ describe("sign-in and tokens", () => {
 		expect(localStorage.getItem("ss.auth")).toContain("refresh-1");
 	});
 
+	it("uses the token for its last minute when it can't be renewed yet, unless Spotify has refused it", async () => {
+		signIn(30_000);
+		vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+		await expect(getAccessToken()).resolves.toBe("access-1");
+		await expect(getAccessToken(true)).rejects.toMatchObject({ code: "network" });
+	});
+
+	it("asks a failing accounts service less and less often, not once for every request", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn(-60_000);
+			const fetchMock = vi.fn(async () => json({ error: "server_error" }, { status: 503 }));
+			vi.stubGlobal("fetch", fetchMock);
+			const refused: Promise<void>[] = [];
+			for (let t = 0; t < 60_000; t += 250) {
+				refused.push(expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" }));
+				await vi.advanceTimersByTimeAsync(250);
+			}
+			// Every 4 seconds or so, once it has gone on for a while.
+			expect(fetchMock.mock.calls.length).toBeLessThan(20);
+			// None still waits: the last answer was for all of them.
+			await vi.advanceTimersByTimeAsync(5_000);
+			await Promise.all(refused);
+			fetchMock.mockImplementation(async () => json({ access_token: "fresh", expires_in: 3600 }));
+			// Try again, pressed before it's time to ask, waits for that instead of failing at once.
+			const again = expect(getAccessToken()).resolves.toBe("fresh");
+			await vi.advanceTimersByTimeAsync(5_000);
+			await again;
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("waits as long as the accounts service asks after a 429, and never holds up the next sign-in", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn(-60_000);
+			const fetchMock = vi.fn(async () => json({}, { status: 429, headers: { "Retry-After": "20" } }));
+			vi.stubGlobal("fetch", fetchMock);
+			await expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" });
+			await vi.advanceTimersByTimeAsync(14_000);
+			await expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" });
+			// Nearly over, it's waited out.
+			await vi.advanceTimersByTimeAsync(4_000);
+			const last = expect(getAccessToken()).rejects.toMatchObject({ code: "unavailable" });
+			await vi.advanceTimersByTimeAsync(1_900);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(200);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			await last;
+			signOut();
+			signIn(-60_000);
+			fetchMock.mockImplementation(async () => json({ access_token: "fresh", expires_in: 3600 }));
+			await expect(getAccessToken()).resolves.toBe("fresh");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("remembers which account the sign-in is, through refreshes, but not from an earlier session's answer", async () => {
 		signIn(-60_000);
 		rememberAccount("someone-else", currentSession() - 1);

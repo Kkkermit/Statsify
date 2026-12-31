@@ -14,7 +14,7 @@ import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
 import { SPOTIFY_DASHBOARD_URL } from "../lib/env";
 import { errorMessage } from "../lib/errors";
-import { greeting } from "../lib/format";
+import { formatDate, greeting } from "../lib/format";
 import { useDailyNow, useNow } from "../lib/hooks";
 import { announce, toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
@@ -138,7 +138,7 @@ export default function Overview() {
 	return (
 		<Page title="Overview">
 			<PageHeader
-				eyebrow={new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(now)}
+				eyebrow={formatDate(now, { weekday: "long", day: "numeric", month: "long" })}
 				title={
 					<span className="flex items-center gap-4">
 						<Artwork images={me?.images} size={64} round className="size-16 max-sm:hidden" />
