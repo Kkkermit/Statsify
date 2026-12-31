@@ -26,7 +26,7 @@ const SHORTCUTS: { keys: string[]; what: string; withoutSingle?: string[] | null
 	{ keys: ["/", " or ", MOD, "K"], what: "Search", withoutSingle: [MOD, "K"] },
 	{
 		keys: ["G", "then O / T / R / I / L / N / S"],
-		what: "Go to Overview, Top, Recent, Insights, Library, New releases, Settings",
+		what: "Go to Overview, Top charts, Recently played, Insights, Library, New releases, Settings",
 		withoutSingle: null,
 	},
 	{ keys: ["?"], what: "Show this list", withoutSingle: null },
