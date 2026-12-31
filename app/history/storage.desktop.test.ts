@@ -173,6 +173,19 @@ describe("decodeHistory", () => {
 		const blob = encode(build(emptyDataset("me"), [{ at: T0, n: 1 }]));
 		expect(() => decodeHistory(blob.subarray(0, blob.length - 1), "me")).toThrow();
 	});
+
+	it("refuses a history whose plays are of songs it doesn't have, and never saves over it", async () => {
+		const ds = build(emptyDataset("torn"), [{ at: T0, n: 1 }, { at: T0 + 1, n: 2 }]);
+		ds.track[1] = ds.tracks.length;
+		expect(() => decodeHistory(encode(ds), "torn")).toThrow("inconsistent");
+		respond = (cmd) => (cmd === "history_load" ? encode(ds).buffer : undefined);
+		useHistory.getState().reset();
+		await useHistory.getState().load("torn");
+		expect(useHistory.getState()).toMatchObject({ dataset: null, storageError: expect.stringContaining("inconsistent") });
+		await expect(mutate("torn", (b) => build(b, [{ at: T0, n: 1 }]))).rejects.toThrow(/can't be saved/);
+		expect(calls.filter((c) => c.cmd === "history_apply")).toHaveLength(0);
+		useHistory.getState().reset();
+	});
 });
 
 describe("saving to the database", () => {
