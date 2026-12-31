@@ -156,6 +156,11 @@ describe("the Spotify data tab", () => {
 		expect(document.body).not.toHaveTextContent(/spotify:|concept|NaN|Invalid|1970|null|undefined|never-to-be-seen/);
 	});
 
+	it("says what Wrapped's longest run counts", async () => {
+		show({ recaps: partsOf(newerAccountDataFiles()).recaps });
+		expect(await screen.findByText("Longest run: 96 days")).toBeInTheDocument();
+	});
+
 	it("says so when Spotify has no genres for them either", async () => {
 		const { getArtist, getTopArtists } = await import("../../spotify/endpoints");
 		vi.mocked(getTopArtists).mockResolvedValue([]);
