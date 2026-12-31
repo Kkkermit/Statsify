@@ -17,18 +17,24 @@ const PROMPTS = [
 	"Instrumentals for writing, 90 minutes",
 	"What people danced to in 1998",
 ];
+/** As Spotify writes them. */
 const INTERESTS = [
-	"Coffee drinkers",
-	"Commuters",
-	"Concert goers",
-	"Cooking",
-	"Early risers",
-	"Home and garden",
-	"Hiking and outdoors",
-	"Indie pop listeners",
-	"Podcast listeners",
-	"Travel: city breaks",
+	"Interest | Food & Drink | Cooking | Cooking(1P)",
+	"Interest | Hobbies | Hiking | Hiking and Outdoors(1P)",
+	"Interest | Travel | City Breaks | City Breaks(1P)",
+	"Interest | Music | Dream Pop | Dream Pop(1P)",
+	"Interest | Music | Indie | Indie Pop(1P)",
+	"Purchase Intent* | Home | Home and Garden | Home and Garden(1P)",
+	"Purchase Intent* | Electronics | Headphones | Headphones(1P)",
+	"1P_Event_Affinity_Harbour Lights Festival",
+	"Custom Audience Example Coffee Company Business",
+	"1P_Custom_Commuters_UK",
+	"1P_Custom_Early_Risers_UK_21Aug2023",
+	"1P_Custom_Podcast_Listeners",
 ];
+/** `YYYY-MM-DD` by the clock here. */
+const dayId = (d: Date) =>
+	[d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 
 export function demoAccountData(): AccountData {
 	const now = Date.now();
@@ -85,7 +91,7 @@ export function demoAccountData(): AccountData {
 		const from = (4 + i * 3) % 20;
 		const streams = Math.round(620 + 260 * Math.sin(i / 1.7) + rng() * 120);
 		return {
-			month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+			month: dayId(d).slice(0, 7),
 			streams,
 			ms: streams * 198_000,
 			topSongs: recap(ranked.slice(from, from + 5).map(song), 34),
@@ -97,6 +103,50 @@ export function demoAccountData(): AccountData {
 		};
 	});
 	const year = month.getMonth() === 11 ? month.getFullYear() : month.getFullYear() - 1;
+
+	const importedAt = now - 2 * DAY;
+	/** The days of the week `ago` weeks before the import's. */
+	const dayOfWeek = (ago: number, day: number) => {
+		const d = new Date(importedAt);
+		return dayId(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) - ago * 7 + day));
+	};
+	const weeks = Array.from({ length: 5 }, (_, i) => {
+		const from = (i * 4) % 20;
+		const streams = Math.round((i ? 150 : 60) + 50 * Math.cos(i) + rng() * 20);
+		return {
+			week: dayOfWeek(i, 0),
+			ms: streams * 198_000,
+			topSongs: recap(ranked.slice(from, from + 8).map(song), 14),
+			topArtists: recap(artists.slice(from % 9, (from % 9) + 8), 31),
+		};
+	});
+	/** Two neighbours swap places every third month. There's no December: Wrapped comes out before it's over. */
+	const places = artists.slice(0, 5).map((): number[] => []);
+	const order = places.map((_, i) => i);
+	for (let m = 0; m < 11; m++) {
+		const at = Math.floor(m / 3);
+		if (m % 3 === 2) [order[at], order[at + 1]] = [order[at + 1], order[at]];
+		order.forEach((artist, place) => places[artist].push(place + 1));
+	}
+	const names = {
+		songs: ranked.map((id) => song(id).name),
+		albums: ranked.map((id) => song(id).album as string),
+		artists: artists.map((a) => a.name as string),
+	};
+	const about = (all: string[], ...ms: (number | null)[]) =>
+		all.slice(0, ms.length).map((name, i) => ({ name, ms: ms[i] }));
+	const MIN = 60_000;
+	const moments = [
+		{ kind: "time", of: "album", about: about([...new Set(names.albums)].slice(1), 131 * MIN, 88 * MIN, 45 * MIN) },
+		{ kind: "repeat", about: about(names.songs.slice(3), null), value: 19 },
+		{ kind: "milestone", about: about(names.artists, null, null, null), value: 1_840 * MIN },
+		{ kind: "streak", about: about(names.artists.slice(2), null), value: 7 },
+		{ kind: "share", about: about([cat.playlists[0].meta.name], null), value: 41 },
+		{ kind: "early", about: about(names.songs.slice(8), null), value: 3_204, country: "GB" },
+		{ kind: "pair", about: about(names.artists.slice(4), null, null) },
+		{ kind: "standout", about: about(names.artists.slice(1), null), value: 96 * MIN, usual: 7 * MIN, country: "GB" },
+		{ kind: "time", of: "mood", about: about(["dreamy", "late night"], 402 * MIN, 310 * MIN) },
+	].map((m, i) => ({ ...m, day: dayOfWeek(1 + Math.floor(i / 2), 6) }));
 
 	const data = {
 		version: 1,
@@ -128,7 +178,40 @@ export function demoAccountData(): AccountData {
 						ms: 24_310 * 60_000,
 						topSongs: recap(ranked.slice(0, 10).map(song), 96),
 						topArtists: recap(artists.slice(0, 5), 410),
-						topGenres: genres.slice(0, 5),
+						topAlbums: [...new Set(ranked.map((id) => byId.get(id).album.uri as string))].slice(0, 5).map((uri) => {
+							const album = cat.albums.find((a) => a.uri === uri);
+							return { name: album.name, artist: album.artists[0].name, uri };
+						}),
+						// Wrapped has had only codes since 2025, which the reader leaves out.
+						topGenres: [],
+						more: {
+							artists: artists.slice(0, 20).map((a) => a.uri),
+							albumsFinished: 34,
+							fanShare: 0.004,
+							daysListened: 341,
+							streak: 96,
+							artistsDiscovered: 27,
+							age: { age: 34, era: "late 2000s" },
+							club: { name: "Night Bus Collective", role: "Scout" },
+							moods: { night: 38, chill: 46, party: 17, happy: 29, explicit: 4 },
+							tempo: 112,
+							race: artists.slice(0, 5).map((a, i) => ({
+								uri: a.uri,
+								ranks: places[i],
+							})),
+							stories: [
+								{
+									day: `${year}-02-14`,
+									title: "The day one song got you home",
+									text: `${names.songs[0]} came round 23 times between lunch and midnight, with ${names.artists[1]} keeping it company.`,
+								},
+								{
+									day: `${year}-06-21`,
+									title: "The longest day, soundtracked",
+									text: "Your biggest day of the year: 402 minutes, from a quiet breakfast to a loud bus ride.",
+								},
+							],
+						},
 						songs: 598,
 						artists: 60,
 						genres: 18,
@@ -148,6 +231,8 @@ export function demoAccountData(): AccountData {
 					},
 				],
 				months,
+				weeks,
+				moments,
 			},
 			taste: {
 				notes: [
@@ -156,14 +241,12 @@ export function demoAccountData(): AccountData {
 						at: now - 12 * DAY,
 					},
 				],
-				audiences: artists
-					.slice(0, 24)
-					.map((a, i) => ({
-						artist: a.name,
-						group: ["Super Listeners", "Moderate Listeners", "Light Listeners", "Previously Active Listeners"][
-							Math.min(3, Math.floor(i / 6))
-						],
-					})),
+				audiences: artists.slice(0, 24).map((a, i) => ({
+					artist: a.name,
+					group: ["Super Listeners", "Moderate Listeners", "Light Listeners", "Previously Active Listeners"][
+						Math.min(3, Math.floor(i / 6))
+					],
+				})),
 			},
 			profile: { joinedAt: Date.UTC(2014, 2, 12), followers: 128, following: 41, blocked: 1 },
 			requests: {
@@ -187,9 +270,9 @@ export function demoAccountData(): AccountData {
 					},
 				],
 			},
-			interests: { interests: INTERESTS },
+			interests: { interests: INTERESTS, codes: 14 },
 		},
-		importedAt: Object.fromEntries(PART_IDS.map((id) => [id, now - 2 * DAY])),
+		importedAt: Object.fromEntries(PART_IDS.map((id) => [id, importedAt])),
 	};
 	return sanitizeAccountData(data, "demo")!;
 }

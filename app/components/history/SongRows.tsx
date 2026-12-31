@@ -6,9 +6,11 @@ import { trackIdOf, useArt } from "../../media/art";
 import { usePlayer } from "../../player/store";
 import { Artwork } from "../media/Artwork";
 
-/** The cover of a song, or with `artist` that artist's photo. */
-export function LinkArt({ uri, artist }: { uri: string | null; artist?: string }) {
-	const images = useArt(artist === undefined ? { kind: "track", uri } : { kind: "artist", name: artist, uri });
+/** The cover of a song or an album, or with `artist` that artist's photo. */
+export function LinkArt({ uri, artist, album }: { uri: string | null; artist?: string; album?: boolean }) {
+	const images = useArt(
+		artist === undefined ? { kind: album ? "album" : "track", uri } : { kind: "artist", name: artist, uri },
+	);
 	const round = artist !== undefined;
 	return <Artwork images={images} size={40} round={round} className={round ? "size-10" : "size-10 rounded-md"} />;
 }

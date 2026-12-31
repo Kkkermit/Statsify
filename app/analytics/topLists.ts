@@ -40,7 +40,7 @@ export interface Weighted {
 }
 
 /** Genres weighted by artist rank (rank 1 counts most). Empty if Spotify returns no genres. */
-export function genreBreakdown(artists: Artist[], limit = 12): Weighted[] {
+export function genreBreakdown(artists: Pick<Artist, "genres">[], limit = 12): Weighted[] {
 	const map = new Map<string, Weighted>();
 	artists.forEach((a, i) => {
 		const w = 1 / Math.sqrt(i + 1);

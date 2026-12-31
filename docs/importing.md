@@ -45,7 +45,7 @@ without it.
 | **Saved library**              | Songs you saved but never played, and the songs and artists you've hidden |
 | **Playlists**                  | How your playlists overlap, and which you've left alone                   |
 | **Searches**                   | What you look for most and when, and past searches on the **Search** page |
-| **Wrapped & Sound Capsule**    | Spotify's own yearly and monthly recaps                                   |
+| **Wrapped & Sound Capsule**    | Spotify's own look at your years, months and weeks                        |
 | **Taste profile**              | How Spotify describes your taste, and whose listener it counts you as     |
 | **Join date & followers**      | How long you've been on Spotify, and how many follow you                  |
 | **Prompts & voice requests**   | What you've asked Spotify for in words                                    |

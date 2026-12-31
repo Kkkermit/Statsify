@@ -97,7 +97,13 @@ function item(x: Obj): SavedItem | null {
 	return name ? { name, by: text(x.by), uri: uri(x.uri) } : null;
 }
 function entry(x: Obj): RecapEntry | null {
-	const e = { name: label(x.name), artist: text(x.artist), uri: uri(x.uri), streams: count(x.streams), ms: count(x.ms) };
+	const e = {
+		name: label(x.name),
+		artist: text(x.artist),
+		uri: uri(x.uri),
+		streams: count(x.streams),
+		ms: count(x.ms),
+	};
 	return e.name || e.uri ? e : null;
 }
 const top = (v: unknown) => list(v, entry, CAPS.top);
