@@ -35,7 +35,7 @@ or minutes, first or last listened, or name.
 ## Recently played
 
 **Last 50** is what Spotify shares. **Saved log** shows the latest 300 plays in your listening
-history.
+history; **Streams** lists them all.
 
 ## Insights
 
