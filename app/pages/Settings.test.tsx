@@ -187,13 +187,14 @@ describe("Settings", () => {
 		useAuth.setState({ status: "signed-in" });
 		let fail: (reason: Error) => void = () => undefined;
 		useHistory.setState({ owner: "me" });
-		vi.spyOn(useHistory.getState(), "clear").mockReturnValue(new Promise((_, reject) => (fail = reject)));
+		const clear = vi.spyOn(useHistory.getState(), "clear").mockReturnValue(new Promise((_, reject) => (fail = reject)));
 		renderWithProviders(<Settings />);
 		await user.click(screen.getByRole("button", { name: "Sign out and erase data" }));
 		const dialog = screen.getByRole("dialog", { name: "Sign out and erase local data?" });
 		await user.click(within(dialog).getByRole("button", { name: "Erase and sign out" }));
 		expect(within(dialog).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
 		await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
+		await waitFor(() => expect(clear).toHaveBeenCalled());
 		await act(async () => fail(new Error("The database is locked.")));
 		await waitFor(() =>
 			expect(useToasts.getState().toasts).toMatchObject([
