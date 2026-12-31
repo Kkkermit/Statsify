@@ -568,7 +568,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* A setting that a link led to (useLinkedSetting.ts), marked until focus moves on. */
+	/* What a link led to on its page (landing.ts), marked until focus moves on. A card's name brings the card's edge. */
+	[data-found] {
+		scroll-margin-top: 1.5rem;
+	}
 	[data-found]:focus {
 		width: fit-content;
 		border-radius: 0.25rem;

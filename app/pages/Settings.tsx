@@ -5,8 +5,10 @@ import { ColourSettings } from "../components/settings/ColourSettings";
 import { LayoutSettings } from "../components/settings/LayoutSettings";
 import { SettingRow, SettingsGroup, SliderSetting } from "../components/settings/SettingsLayout";
 import { ThemePicker } from "../components/settings/ThemePicker";
+import { settingHash } from "../components/settings/settingsIndex";
 import { useLinkedSetting } from "../components/settings/useLinkedSetting";
 import { Segmented, Slider, Switch } from "../components/ui/Controls";
+import { JumpLinks } from "../components/ui/JumpLinks";
 import { Page, PageHeader } from "../components/ui/Layout";
 import { cn } from "../lib/cn";
 import { IS_DESKTOP, IS_MAC, windowMaterialsAvailable } from "../lib/platform";
@@ -14,6 +16,11 @@ import { clampScale, LYRICS_OFFSET_LIMIT_MS, UI_SCALE, useSettings, type Default
 import { TIME_RANGES } from "../spotify/types";
 
 const RANGE_OPTIONS: { value: DefaultRange; label: string }[] = [...TIME_RANGES.map((r) => ({ value: r.value, label: r.short })), { value: "all_time", label: "All time" }];
+
+const GROUPS = ["Appearance", "Motion & performance", "Stats & playback", "Lyrics", "Keyboard", "Layout", "Account", "Data & about"].map((title) => ({
+	id: settingHash(title),
+	title,
+}));
 
 function lyricsTimingLabel(ms: number): string {
 	if (ms === 0) return "In time";
@@ -27,6 +34,7 @@ export default function Settings() {
 	return (
 		<Page title="Settings">
 			<PageHeader title="Settings" description="Changes apply instantly and are saved on this device." />
+			<JumpLinks links={GROUPS} className="mb-6" />
 			<div className="grid grid-cols-1 gap-6 @5xl:grid-cols-2">
 				<SettingsGroup title="Appearance" description="Themes, colours and transparency, your way.">
 					<ThemePicker />
