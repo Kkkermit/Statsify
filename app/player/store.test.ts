@@ -1216,6 +1216,20 @@ describe("polling", () => {
 		expect(api.getPlaybackState).toHaveBeenCalledTimes(2);
 	});
 
+	it.each([
+		["can't be reached", offline()],
+		["fails", new SpotifyError("Service unavailable", 503, "server")],
+		["refuses to say", new SpotifyError("User not registered", 403, "forbidden")],
+	])("looks less and less often while Spotify %s", async (_, failure) => {
+		vi.useFakeTimers();
+		vi.mocked(api.getPlaybackState).mockRejectedValue(failure);
+		for (let s = 0; s < 65; s += 5) {
+			await usePlayer.getState().poll();
+			await vi.advanceTimersByTimeAsync(5_000);
+		}
+		expect(api.getPlaybackState).toHaveBeenCalledTimes(4);
+	});
+
 	it("has what else failed loaded again by the first look answered after one that failed", async () => {
 		vi.mocked(api.getPlaybackState).mockRejectedValueOnce(offline()).mockResolvedValue(snapshot(1_000));
 		await usePlayer.getState().refresh();
