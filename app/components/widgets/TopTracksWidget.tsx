@@ -11,7 +11,6 @@ export function TopTracksWidget({ widget, options }: WidgetProps) {
 	const { range = "short_term", rows = 6 } = options;
 	const tracks = useTopTracks(range);
 	const playTracks = usePlayer((s) => s.playTracks);
-	const topTracks = tracks.data ?? [];
 	const title = `Top tracks ${PERIOD[range].title}`;
 	return (
 		<Section
@@ -22,18 +21,18 @@ export function TopTracksWidget({ widget, options }: WidgetProps) {
 		>
 			{tracks.isPending ? (
 				<TrackListSkeleton rows={rows} showAlbum={false} />
-			) : tracks.isError ? (
+			) : !tracks.data ? (
 				<ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />
-			) : !topTracks.length ? (
+			) : !tracks.data.length ? (
 				<EmptyState icon={<Music2 />} title="Not enough listening yet" className="!py-8">
 					Spotify builds your top tracks from a few days of listening. Play some music and check back.
 				</EmptyState>
 			) : (
 				<TrackList
 					label={title}
-					tracks={topTracks.slice(0, rows)}
+					tracks={tracks.data.slice(0, rows)}
 					showAlbum={false}
-					onPlay={(t) => void playTracks(topTracks, t)}
+					onPlay={(t) => void playTracks(tracks.data, t)}
 				/>
 			)}
 		</Section>

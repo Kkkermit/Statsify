@@ -11,9 +11,9 @@ import { StatTile } from "../charts/Charts";
 import { genreLink } from "./period";
 import type { WidgetProps } from "./registry";
 
-function tileStatus(query: { isPending: boolean; isError: boolean }, ready: string | undefined): string | undefined {
-	if (query.isError) return "Couldn't load right now";
+function tileStatus(query: { isPending: boolean; data: unknown }, ready: string | undefined): string | undefined {
 	if (query.isPending) return "Loading…";
+	if (!query.data) return "Couldn't load right now";
 	return ready;
 }
 

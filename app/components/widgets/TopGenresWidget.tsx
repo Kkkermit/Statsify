@@ -23,9 +23,9 @@ export function TopGenresWidget({ widget, options }: WidgetProps) {
 			<div className="card p-5">
 				{artists.isPending ? (
 					<SkeletonRows rows={4} />
-				) : artists.isError ? (
+				) : !artists.data ? (
 					<ErrorState error={artists.error} onRetry={() => void artists.refetch()} />
-				) : !artists.data?.length ? (
+				) : !artists.data.length ? (
 					<EmptyState icon={<Tags />} title="Not enough listening yet" className="!py-6">
 						Genres come from your top artists, which Spotify builds from a few days of listening.
 					</EmptyState>
