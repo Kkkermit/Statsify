@@ -349,6 +349,17 @@ test.describe("lyrics", () => {
 		expect((await box(header)).height).toBeLessThanOrEqual(72);
 	});
 
+	test("at 400 % zoom the page scrolls: the song has its name, and a line reached with the keyboard is whole in view", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 256 });
+		await mockSpotify(page, { lyrics: "line" });
+		await page.goto("/lyrics");
+		await expect(activeLine(page)).toHaveText("Sing it from the top");
+		expect((await box(page.getByRole("heading", { level: 1, name: "Track 1" }))).width).toBeGreaterThanOrEqual(160);
+		const line = page.getByRole("button", { name: "And a third to follow" });
+		await line.focus();
+		await expect(line).toBeInViewport({ ratio: 0.99 });
+	});
+
 	test("on a phone a lyrics note sits in the middle of the space, as Nothing is playing does", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await mockSpotify(page, { lyrics: "instrumental" });
