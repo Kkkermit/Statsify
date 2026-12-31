@@ -46,9 +46,11 @@ Statsify asks Spotify only for what its features use:
 
 - **Everything from your account on this device:** **Settings → Account → Sign out and erase data**,
   then **Erase and sign out**. It deletes your history and what you kept of your export, with the
-  copies listed above, then signs you out. It only erases once the history has loaded;
-  if Spotify can't be reached it says so and keeps you signed in, so nothing is left behind that you
-  think is gone. Your settings, Client ID, folders and pins stay.
+  copies listed above and where songs stopped, then signs you out. It only erases once the history has
+  loaded; if Spotify can't be reached it says so and keeps you signed in, so nothing is left behind that
+  you think is gone. Your settings, layout, Client ID, folders, pins, lyrics timing, how you sort each
+  playlist and when you last looked at New releases stay, and so does the history of any other account
+  you've signed in with here.
 - **Only the history:** **Import history → Delete history** removes the imported and saved plays.
   Statsify then goes on saving new ones, starting with the last 50 that Spotify lists.
 - **Only what you kept of your export:** **Import history → Kept from your export** removes any part, or

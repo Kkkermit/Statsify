@@ -68,7 +68,8 @@ kept. Versions up to 1.5.0 don't have this: download the new one and install it 
 
 ## How do I uninstall it and delete my data?
 
-In Statsify, **Settings → Account → Sign out and erase data** deletes your history from this computer.
-Then remove the app like any other. The Windows installer's uninstaller can also delete the app's
-data. Neither touches your Spotify account. [Deleting your data](privacy.md#deleting-your-data) says
-what each one removes, and how to take away Statsify's access to Spotify.
+In Statsify, **Settings → Account → Sign out and erase data** deletes your history from this computer;
+your settings, folders and pins stay. Then remove the app like any other. The Windows installer's
+uninstaller can also delete the app's data. Neither touches your Spotify account.
+[Deleting your data](privacy.md#deleting-your-data) says what each one removes, and how to take away
+Statsify's access to Spotify.
