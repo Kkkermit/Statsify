@@ -27,6 +27,18 @@ describe("checking the parts", () => {
 		expect(checked.interests!.interests).toHaveLength(5_000);
 	});
 
+	it("refuses a share of more than everything", () => {
+		const share = (value: number) => ({ day: "2026-06-07", kind: "share", about: [{ name: "Mix" }], value });
+		const { recaps } = sanitizeParts({
+			recaps: {
+				wrapped: [{ year: 2025, more: { moods: { night: 5_000, chill: 100 } } }],
+				moments: [share(101), { ...share(42), day: "2026-06-14" }],
+			},
+		});
+		expect(recaps!.wrapped[0].more!.moods).toMatchObject({ night: null, chill: 100 });
+		expect(recaps!.moments.map((m) => m.value)).toEqual([42, null]);
+	});
+
 	it("cuts long text between characters", () => {
 		expect(text(`${"a".repeat(CAPS.short - 1)}😀`)).toBe("a".repeat(CAPS.short - 1));
 	});
@@ -68,9 +80,53 @@ describe("a second import", () => {
 		}
 	});
 
+	it("adds weeks and highlights to months, and takes the later look at a week that was still going", () => {
+		const entry = (name: string) => ({ name, artist: null, uri: null, streams: 3, ms: 1 });
+		const week = (day: string, ms: number) => ({ week: day, ms, topSongs: [entry(`Song of ${day}`)] });
+		const moment = (day: string) => ({ day, kind: "repeat", about: [{ name: "Tern", ms: null }], value: 9 });
+		const recaps = (over: object) => sanitizeParts({ recaps: over });
+		const older = recaps({
+			months: [{ month: "2026-05", ms: 5, topArtists: [entry("Mara Vale")] }],
+			weeks: [week("2026-06-08", 200), week("2026-06-01", 900)],
+			moments: [moment("2026-06-07")],
+		});
+		const newer = recaps({
+			weeks: [week("2026-06-15", 100), week("2026-06-08", 800)],
+			moments: [moment("2026-06-14")],
+		});
+		for (const kept of [merge(older, newer), merge(newer, older)]) {
+			expect(kept.recaps!.weeks.map((w) => [w.week, w.ms])).toEqual([
+				["2026-06-15", 100],
+				["2026-06-08", 800],
+				["2026-06-01", 900],
+			]);
+			expect(kept.recaps!.months.map((m) => m.month)).toEqual(["2026-05"]);
+			expect(kept.recaps!.moments.map((m) => m.day)).toEqual(["2026-06-14", "2026-06-07"]);
+			expect(merge(kept, newer)).toEqual(kept);
+		}
+	});
+
+	it("keeps the fuller recap of a month or a year, whichever export comes second", () => {
+		const entry = (name: string) => ({ name, artist: null, uri: null, streams: 3, ms: 1 });
+		const recaps = (over: object) => sanitizeParts({ recaps: over });
+		const full = recaps({
+			months: [{ month: "2026-05", ms: 9, streams: 420, topSongs: [entry("Tern")], topGenres: [entry("dream pop")] }],
+			wrapped: [{ year: 2025, ms: 9, topSongs: [entry("Tern")], more: { daysListened: 300 } }],
+		});
+		const partial = recaps({
+			months: [{ month: "2026-05", ms: 9, topSongs: [entry("Tern")] }],
+			wrapped: [{ year: 2025, ms: 9, topSongs: [entry("Tern")] }],
+		});
+		expect(merge(full, partial)).toEqual(full);
+		expect(merge(partial, full)).toEqual(full);
+	});
+
 	it("replaces what says how things are now", () => {
-		const kept = merge({ interests: { interests: ["Old"] } }, { interests: { interests: ["New"] } });
-		expect(kept.interests!.interests).toEqual(["New"]);
+		const kept = merge(
+			{ interests: { interests: ["Old"], codes: 9 } },
+			{ interests: { interests: ["New"], codes: 2 } },
+		);
+		expect(kept.interests).toEqual({ interests: ["New"], codes: 2 });
 	});
 
 	it("keeps what the second one doesn't say", () => {

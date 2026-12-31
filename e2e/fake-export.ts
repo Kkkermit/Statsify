@@ -237,6 +237,168 @@ export function accountDataFiles(): Files {
 	};
 }
 
+/** An id that is only a code, as Spotify writes a genre since 2025. */
+const code = (n: number) => `spotify:concept:${String(n).padStart(22, "0")}`;
+const highlight = (date: string, highlightType: string, key: string, about: object) => ({
+	date,
+	highlightType,
+	[`${key}Highlight`]: about,
+});
+
+/**
+ * "Account data" as it has come since late 2026: Sound Capsule by the week, with highlights, a Wrapped with links and
+ * codes, a playlist that goes on in the next file, and files with nothing in them.
+ */
+export function newerAccountDataFiles(): Files {
+	const files = accountDataFiles();
+	const user = files["Userdata.json"];
+	for (const gone of ["Userdata", "Wrapped2024", "TasteProfile", "Prompts", "VoiceInput"]) delete files[`${gone}.json`];
+	const drives = { name: "Long drives", lastModifiedDate: "2026-08-15", collaborators: [], description: "" };
+	const week = (date: string, i: number) => ({
+		date,
+		streamCount: 0,
+		secondsPlayed: 90_000 - i * 9_000,
+		topTracks: range(8, (n) => ({ name: exportSong(n + i).name, streamCount: 20 - n, secondsPlayed: 4_000 - n * 100 })),
+		topArtists: range(8, (n) => ({
+			name: `The Example Band ${(n + i) % 7}`,
+			streamCount: 40 - n,
+			secondsPlayed: 9_000 - n * 100,
+		})),
+		topGenres: [],
+	});
+	return {
+		...files,
+		"UserAttributes.json": user,
+		"Playlist1.json": {
+			playlists: [
+				{ name: "Quiet corner", lastModifiedDate: "2026-02-02", items: range(3, inPlaylist), numberOfFollowers: 0 },
+				{ ...drives, items: range(20, inPlaylist), numberOfFollowers: 2 },
+			],
+		},
+		"Playlist2.json": {
+			playlists: [{ ...drives, items: range(15, (n) => inPlaylist(n + 20)), numberOfFollowers: 2 }],
+		},
+		"Inferences.json": {
+			inferences: [
+				"Interest | Food & Drink | Cooking | Cooking(1P)",
+				"Interest | Music | Dream Pop | Dream Pop(1P)",
+				"Purchase Intent* | Home | Home and Garden | Home and Garden(1P)",
+				"1P_Event_Affinity_Harbour Lights Festival",
+				"Custom Audience Example Coffee Company Business",
+				"1P_Custom_Commuters_UK",
+				"8f14e45fceea167a5a36dedd4bea2543",
+				"a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+			],
+		},
+		"YourSoundCapsule.json": {
+			stats: ["2026-12-14", "2026-12-07", "2026-11-30"].map(week),
+			highlights: [
+				highlight("2026-12-13", "TIME_WELL_SPENT", "timeWellSpent", {
+					dimension: "album",
+					items: [
+						{ entity: "Quiet Streets 1", secondsPlayed: 7_860 },
+						{ entity: "Quiet Streets 2", secondsPlayed: 2_700 },
+					],
+				}),
+				highlight("2026-12-13", "ON_REPEAT", "onRepeat", { entity: "Paper Lantern 3", streamCount: 19 }),
+				highlight("2026-12-06", "MILESTONE", "multiEntityMilestone", {
+					entities: range(4, (n) => `The Example Band ${n}`),
+					milestoneListeningSeconds: 108_000,
+				}),
+				highlight("2026-12-06", "PROPORTION_LISTENING_ENTITY", "proportionListening", {
+					entity: "Long drives",
+					listeningPercentage: 41.6,
+				}),
+				highlight("2026-11-29", "FIRST_TO_DISCOVER", "firstToDiscover", {
+					entity: "Paper Lantern 9",
+					country: "GB",
+					position: 3204,
+				}),
+				highlight("2026-11-29", "STREAKS", "streaks", { entity: "The Example Band 2", dayStreaks: 7 }),
+				highlight("2026-11-22", "UNLIKE_COMBINATION", "unlikeCombination", {
+					firstEntity: "The Example Band 1",
+					secondEntity: "The Example Band 6",
+				}),
+				highlight("2026-11-22", "YOU_STAND_OUT", "youStandOut", {
+					entity: "The Example Band 1",
+					country: "GB",
+					secondsPlayed: 5_760,
+					marketAvgSecondsPlayed: 431.5,
+				}),
+				highlight("2026-11-01", "MONTHLY_RECAP", "monthlyRecap", {
+					totalSecondsPlayed: 390_000,
+					topTracks: range(10, (n) => exportSong(n).name),
+					topArtists: range(7, (n) => `The Example Band ${n}`),
+				}),
+			],
+		},
+		"Wrapped2026.json": {
+			topArtists: {
+				topArtistUris: range(5, (n) => id("artist", n)),
+				numUniqueArtists: 912,
+				topNPercentileFan: 0.004,
+				topArtistMsPlayed: 86_400_000,
+			},
+			topPodcasts: { topPodcastsUri: [], totalPodcastMilliseconds: 0 },
+			topTracks: {
+				topTracks: range(5, (n) => ({ trackUri: exportSong(n).uri, count: 90 - n, msPlayed: 18_000_000 - n })),
+				numUniqueTracks: 2_310,
+			},
+			yearlyMetrics: { totalMsListened: 3_600_000_000 },
+			topAlbums: { topAlbums: range(5, (n) => id("album", n)), numCompletedAlbums: 34, topAlbumTimePlayed: 9_000_000 },
+			topGenres: { topGenres: range(5, code), totalNumGenres: 118 },
+			clubs: {
+				userClub: "NIGHT_BUS_COLLECTIVE",
+				percentInClub: 4.2,
+				role: "SCOUT",
+				artists: range(6, (n) => id("artist", n)),
+			},
+			listeningAge: { listeningAge: 34, windowStartYear: 2008, decadePhase: "late" },
+			party: {
+				topArtistUris: range(7, (n) => id("artist", n)),
+				numListenedAlbums: 34,
+				weightedMsAvgTempo: 112.4,
+				percentListenedExplicit: 4.1,
+				percentListenedNight: 38.2,
+				percentHappyTracks: 29.4,
+				percentChillTracks: 46.3,
+				percentPartyTracks: 17.8,
+				totalNumListeningDays: 341,
+				streakNumListeningDays: 96,
+				numArtistsDiscovered: 270,
+			},
+			topArtistRace: {
+				topArtists: range(3, (n) => ({
+					artistUri: id("artist", n),
+					monthsStats: ["JANUARY", "FEBRUARY", "MARCH"].map((month, m) => ({
+						rank: ((n + m) % 3) + 1,
+						month,
+						trailSize: "SMALL",
+					})),
+				})),
+			},
+			archiveReports: {
+				archiveReports: [
+					{
+						columnQualifier: "20260621",
+						minutesListened: 402,
+						reason: "BIGGEST_DAY",
+						title: "The longest day, soundtracked",
+						description: "From a quiet breakfast to a loud bus ride.",
+						filedUnderTags: "",
+					},
+				],
+			},
+		},
+		// The only one, and with a time that is no time.
+		"UserPrompts.json": { created_timestamp: "1970-01-01T00:00:00Z", message: "Slow songs for a long train ride" },
+		"AgentGateway.json": { conversations: [] },
+		"S4XProfile.json": { account: { email: SECRET, fullName: SECRET }, teams: [] },
+		"AdsIdentitySecondPartyIdentifiers.json": { id: SECRET },
+		"iDJAudio.json": { filesMetadata: [] },
+	};
+}
+
 /** "Extended streaming history": `plays` plays, one every five minutes. */
 function extendedHistoryFiles(plays = 60): Files {
 	return {
@@ -279,6 +441,7 @@ export function zipExport(files: Files, folder = "Spotify Account Data"): Uint8A
 }
 
 export const accountDataZip = () => zipExport(accountDataFiles());
+export const newerAccountDataZip = () => zipExport(newerAccountDataFiles());
 export const extendedHistoryZip = (plays?: number) =>
 	zipExport(extendedHistoryFiles(plays), "Spotify Extended Streaming History");
 /** Both exports in one zip. */

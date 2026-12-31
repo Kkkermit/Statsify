@@ -6,23 +6,24 @@ import {
 	exportSong,
 	extendedHistoryZip,
 	fullExportZip,
+	newerAccountDataZip,
 	PRIVATE_FILES,
 	SECRET,
 	zipExport,
 } from "../../e2e/fake-export";
 import { PART_IDS } from "../accountData/types";
-import { emptyDataset } from "./dataset";
+import { emptyDataset, type Dataset } from "./dataset";
 import type { ImportMessage } from "./import.worker";
 import { LIMITS } from "./importLimits";
 import { baseName } from "./parse";
 import * as zipReader from "./zip";
 
 /** Runs the worker's message handler in this thread and returns everything it posted. */
-async function runImport(files: File[]): Promise<ImportMessage[]> {
+async function runImport(files: File[], base = emptyDataset("me")): Promise<ImportMessage[]> {
 	const posted: ImportMessage[] = [];
 	vi.spyOn(window, "postMessage").mockImplementation((msg: unknown) => posted.push(msg as ImportMessage));
 	await import("./import.worker");
-	await self.onmessage?.call(window, new MessageEvent("message", { data: { files, base: emptyDataset("me") } }));
+	await self.onmessage?.call(window, new MessageEvent("message", { data: { files, base } }));
 	return posted;
 }
 
@@ -271,8 +272,8 @@ describe("an Account data export", () => {
 	const without = (...names: string[]) =>
 		Object.fromEntries(Object.entries(accountDataFiles()).filter(([name]) => !names.includes(name)));
 	const zip = (bytes: Uint8Array<ArrayBuffer>, name = "my_spotify_data.zip") => new File([bytes], name);
-	async function importDone(files: File[]) {
-		const done = (await runImport(files)).at(-1);
+	async function importDone(files: File[], base?: Dataset) {
+		const done = (await runImport(files, base)).at(-1);
 		if (done?.type !== "done") throw new Error(`expected done, got ${JSON.stringify(done)}`);
 		return done;
 	}
@@ -298,6 +299,25 @@ describe("an Account data export", () => {
 		expect(Object.keys(done.found.parts).sort()).toEqual([...PART_IDS].sort());
 		expect([...done.found.leftAlone].sort()).toEqual(PRIVATE_KINDS);
 		expect(done.found.unread).toEqual([]);
+	});
+
+	it("reads every file of an export of late 2026, and gives its songs the links the library has", async () => {
+		const done = await importDone([zip(newerAccountDataZip())]);
+		expect(done.found!.unread).toEqual([]);
+		expect(done.found!.parts.recaps!.weeks).toHaveLength(3);
+		expect(done.dataset!.tracks.map((t) => t.u)).toEqual([exportSong(1).uri, exportSong(2).uri]);
+		expect(JSON.stringify(done)).not.toContain(SECRET);
+	});
+
+	it("keeps the links for songs the history has, when the export has no plays", async () => {
+		const plays = await importDone([zip(zipExport({ [PLAYS[0]]: accountDataFiles()[PLAYS[0]] }))]);
+		expect(plays.dataset!.tracks[0].u).toBeNull();
+		const rest = [zip(zipExport(without(...PLAYS)))];
+		const done = await importDone(rest, plays.dataset!);
+		expect(done.dataset!.ts).toHaveLength(2);
+		expect(done.dataset!.tracks[0].u).toBe(exportSong(1).uri);
+		// Nothing left to add.
+		expect((await importDone(rest, done.dataset!)).dataset).toBeNull();
 	});
 
 	it("never opens a private file, in a zip or on its own", async () => {

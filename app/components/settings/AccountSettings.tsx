@@ -259,7 +259,7 @@ export function AboutSettings() {
 				</div>
 			</SettingRow>
 			<div className="pt-4">
-				<Notice>Statsify is open source and not affiliated with Spotify AB. It talks only to Spotify and, for lyrics, to LRCLIB, which gets a song's title, artist, album and length. Everything else stays on this device.</Notice>
+				<Notice>Statsify is open source and not affiliated with Spotify AB. It talks only to Spotify{IS_DESKTOP ? ", to GitHub to ask for new versions," : ""} and to LRCLIB for lyrics, which gets a song's title, artist, album and length. Everything else stays on this device.</Notice>
 			</div>
 		</SettingsGroup>
 	);

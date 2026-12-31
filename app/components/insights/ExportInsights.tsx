@@ -8,20 +8,22 @@ import { useDailyNow } from "../../lib/hooks";
 import { CustomisableSections, type SectionDef } from "../customise/CustomisableSections";
 import { HistorySkeleton } from "../history/HistorySkeleton";
 import { exportInsights } from "./exportInsightsData";
-import { SoundCapsuleSection, WrappedSection } from "./ExportRecaps";
+import { SoundCapsuleSection } from "./ExportCapsule";
 import { NotPlayedSection, PlaylistsSection } from "./ExportSaved";
-import { InterestsSection, KeptSummary, MoreSection, SearchesSection, TasteSection } from "./ExportSections";
+import { KeptSummary, MoreSection, SearchesSection } from "./ExportSections";
+import { InterestsSection, TasteSection } from "./ExportTaste";
+import { WrappedSection } from "./ExportWrapped";
 
 /** The sections after the summary, in their default order. Saved layouts keep the ids. */
 const EXPORT_SECTIONS = [
-	"wrapped",
 	"sound-capsule",
+	"wrapped",
 	"not-played",
-	"playlists",
 	"searches",
+	"playlists",
 	"taste",
-	"more",
 	"ad-interests",
+	"more",
 ];
 
 /** Insights' Spotify data tab. */
@@ -40,7 +42,7 @@ export function ExportInsights({ data, ds }: { data: AccountData; ds: Dataset | 
 		{
 			id: "sound-capsule",
 			title: "Sound Capsule",
-			any: shown.months.length,
+			any: shown.weeks.length || shown.months.length || shown.moments.length,
 			content: <SoundCapsuleSection data={shown} />,
 		},
 		{
@@ -76,7 +78,7 @@ export function ExportInsights({ data, ds }: { data: AccountData; ds: Dataset | 
 		{
 			id: "ad-interests",
 			title: "Ad interests",
-			any: shown.interests.length,
+			any: shown.interests.groups.length || shown.interests.codes,
 			content: <InterestsSection data={shown} />,
 		},
 	];
@@ -89,6 +91,11 @@ export function ExportInsights({ data, ds }: { data: AccountData; ds: Dataset | 
 				<Link to="/import" className="font-semibold text-fg underline underline-offset-2 hover:text-accent-text">
 					See or remove what's kept
 				</Link>
+				{shown.readBefore ? (
+					<span className="mt-1 block">
+						Statsify reads more of an export now. Import yours again to add covers, highlights and the rest of Wrapped.
+					</span>
+				) : null}
 			</p>
 			<KeptSummary data={shown} />
 			<CustomisableSections page="spotify-data" defaults={EXPORT_SECTIONS} sections={all.filter((s) => s.any)} />

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountDataFiles, accountDataZip, zipExport } from "./fake-export";
+import { accountDataFiles, accountDataZip, newerAccountDataZip, zipExport } from "./fake-export";
 import {
 	box,
 	chunkOf,
@@ -19,14 +19,14 @@ import { mockSpotify } from "./mock-spotify";
 /** What was kept from a Spotify export, where it shows. The demo has every part. */
 
 const SECTIONS = [
-	/^Wrapped \d{4}$/,
 	"Sound Capsule",
+	/^Wrapped \d{4}$/,
 	"Saved but not played",
-	"Your playlists",
 	"Your searches",
+	"Your playlists",
 	"How Spotify sees you",
-	"Also in your export",
 	"Ad interests",
+	"Also in your export",
 ];
 
 const tab = (page: Page) => page.getByRole("radio", { name: "Spotify data" });
@@ -37,7 +37,7 @@ const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
 async function openTab(page: Page, settings: Record<string, unknown> = {}) {
 	await seedDemo(page, settings);
 	await page.goto("/insights?tab=export");
-	await expect(h2s(page).last()).toHaveText("Ad interests");
+	await expect(h2s(page).last()).toHaveText("Also in your export");
 	await settled(page);
 }
 
@@ -71,6 +71,8 @@ test("Wrapped: another year, with songs Spotify gave only links for named", asyn
 	await wrapped.getByRole("radio", { name: before }).click();
 	await expect(page.getByRole("heading", { name: `Wrapped ${before}` })).toBeVisible();
 	await expect(wrapped).toContainText(`minutes for ${before}. Wrapped stops counting weeks before the year ends.`);
+	// The latest has only codes for its genres: its artists' are shown by name.
+	await expect(wrapped.getByRole("list", { name: "Top genres" }).getByRole("listitem")).toHaveCount(5);
 	for (const name of ["Top songs", "Top artists"]) {
 		const list = wrapped.getByRole("list", { name: new RegExp(`^${name}`) });
 		await expect(list.getByRole("listitem")).toHaveCount(5);
@@ -82,6 +84,49 @@ test("Wrapped: another year, with songs Spotify gave only links for named", asyn
 		.first()
 		.click();
 	await expect(page.getByRole("dialog")).toContainText("First listened");
+});
+
+test("Sound Capsule: a week, a month and a highlight lead to what was played then", async ({ page }) => {
+	const errors = trackErrors(page);
+	await openTab(page);
+	const capsule = region(page, "Sound Capsule");
+	const songs = capsule.getByRole("list", { name: "Top songs" });
+	const before = await songs.textContent();
+	const week = capsule.getByRole("combobox", { name: "Week" });
+	await expect(week.getByRole("option").first()).toContainText("so far");
+	await week.selectOption({ index: 3 });
+	await expect(songs).not.toHaveText(before!);
+	await capsule.getByRole("list", { name: "Highlights" }).getByRole("button").first().click();
+	await expect(page.getByRole("dialog")).toContainText("First listened");
+	await page.keyboard.press("Escape");
+	const months = capsule.getByRole("radio", { name: "Months" });
+	await months.click();
+	await expect(capsule.getByRole("region", { name: "Minutes per month" })).toBeVisible();
+	await expect(capsule.getByRole("list", { name: "Top genres" }).getByRole("listitem")).toHaveCount(5);
+	expect(errors).toEqual([]);
+});
+
+test("an export of late 2026 is read whole and shown in words, never codes [all sizes]", async ({ page }) => {
+	const errors = trackErrors(page);
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	await page.locator('input[type="file"]').setInputFiles(zipFile(newerAccountDataZip()));
+	const offer = region(page, "Also in your export");
+	await expect(offer).toContainText("Wrapped 2026, 1 month, 3 weeks, 8 highlights");
+	await expect(page.getByText(/couldn't be read/)).toHaveCount(0);
+	await noSeriousA11y(page, "what an import found");
+	await offer.getByRole("button", { name: /^Keep all \d parts$/ }).click();
+	await page.getByRole("link", { name: "See it in Insights" }).first().click();
+	await expect(h2s(page).first()).toHaveText("Sound Capsule");
+	await settled(page);
+	const main = page.getByRole("main");
+	await expect(main).toContainText("Night Bus Collective");
+	await expect(region(page, "Ad interests")).toContainText("Harbour Lights Festival");
+	await expect(main).not.toContainText(/spotify:|concept|NaN|Invalid|undefined|\(1P\)|_/);
+	expect(await sidewaysScroll(page)).toBe(0);
+	await noSeriousA11y(page, "the Spotify data tab");
+	expect(errors).toEqual([]);
 });
 
 test("what was saved and never played can be played and saved, and more of it shown by keyboard", async ({ page }) => {
@@ -120,7 +165,7 @@ test("a term searched for goes to its results, and an artist to their stats", as
 test("the tab's sections can be laid out, and stay so", async ({ page }) => {
 	await openTab(page);
 	await startCustomising(page);
-	await page.getByRole("button", { name: "Options for Ad interests" }).click();
+	await page.getByRole("button", { name: "Options for Also in your export" }).click();
 	await page.getByRole("menuitem", { name: "Hide" }).click();
 	await noSeriousA11y(page, "customising the Spotify data tab");
 	await customiseBar(page).getByRole("button", { name: "Done" }).click();
@@ -151,7 +196,7 @@ test("what is kept on the Import page shows on the tab, and goes when it is remo
 	for (const name of ["Saved library", "Wrapped & Sound Capsule"]) await offer.getByRole("checkbox", { name }).check();
 	await offer.getByRole("button", { name: "Keep 2 parts" }).click();
 	await region(page, "Kept 2 parts of your export").getByRole("link", { name: "See it in Insights" }).click();
-	await expect(h2s(page)).toHaveText(["Wrapped 2024", "Sound Capsule", "Saved but not played", "Also in your export"]);
+	await expect(h2s(page)).toHaveText(["Sound Capsule", "Wrapped 2024", "Saved but not played", "Also in your export"]);
 	// Account data holds only a year of plays, too few to say "never".
 	await expect(region(page, "Not played in March 2024")).toContainText("38 of 40 songs");
 	await expect(page.getByRole("main")).not.toContainText("Never played");
