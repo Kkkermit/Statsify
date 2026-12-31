@@ -538,7 +538,8 @@ the details sheet (`openEntity`), and so does a song's title in a list of Spotif
 where its artists and album open their pages and its number plays it (on touch, where nothing hovers, its
 cover too, with a play mark in its corner), as does Play, first in its ⋯ menu. An album's card or row opens the
 album, and its artists' names (`ArtistNames`) open theirs. A date leads to that day on
-Streams (`playsLink`), and a tile or record to what it names (`lead`, `ui/Lead.tsx`: the whole card
+Streams (`playsLink`), a listening time or a number of streams to the plays it adds up
+there (`playsLead`), and a tile or record to what it names (`lead`, `ui/Lead.tsx`: the whole card
 presses its words, and a chevron tells it from one that only shows a figure). The sheet leads back to
 the music: play, queue, the pages and the days.
 
@@ -558,7 +559,8 @@ out). A column chart labels only as many columns as fit on one line each (`label
 (`max` to set another scale), draws a track only for shares of a whole (`max={1}`, as `Meter` does),
 since a full track reads as 100 %, and takes `ranked={false}` for lists that aren't rankings. The
 heatmaps keep the cell the arrow keys reach in view, and the calendar opens on its latest weeks
-where it scrolls sideways.
+where it scrolls sideways. A `StatTile` sizes its words by its own width (it is a container), since
+two share a row from a 320 px phone up.
 
 ### Player
 

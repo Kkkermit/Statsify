@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { emptyDataset } from "../history/dataset";
 import { DatasetBuilder } from "../history/datasetBuilder";
-import { bucketFor, fromDateInput, playsInWindow, previousWindow, resolveWindow, streamSeries, toDateInput, windowTotals } from "./streams";
+import { toDateInput } from "../lib/format";
+import { bucketFor, fromDateInput, playsInWindow, previousWindow, resolveWindow, streamSeries, windowTotals } from "./streams";
 
 const H = 3_600_000;
 const D = 24 * H;

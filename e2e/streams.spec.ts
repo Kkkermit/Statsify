@@ -4,7 +4,7 @@ import { mockSpotify } from "./mock-spotify";
 
 /** The figure on one of the Totals tiles. */
 const figure = (page: Page, label: string) =>
-	page.getByRole("region", { name: "Totals" }).locator("div.card").filter({ hasText: label }).locator("p.text-3xl");
+	page.getByRole("region", { name: "Totals" }).locator("div.card").filter({ hasText: label }).locator("p").nth(1);
 
 test.describe("streams (demo history)", () => {
 	test("every range shows totals and a chart with the right buckets [all sizes]", async ({ page }) => {

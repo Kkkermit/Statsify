@@ -50,6 +50,24 @@ test("Top charts opens on the period it was linked with, and keeps it from chart
 	await expect(page.getByRole("region", { name: "Top tracks this month" }).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/top/tracks?range=short_term");
 });
 
+test("listening time and streams lead to Streams, where they are the same", async ({ page }) => {
+	await seedDemo(page);
+	for (const [path, region] of [
+		["/", "Key stats"],
+		["/insights", "Summary"],
+		["/top/genres?range=all_time", "All-time summary"],
+	]) {
+		await page.goto(path);
+		const tile = (label: string) => page.getByRole("region", { name: region }).locator(".card").filter({ hasText: label });
+		const time = tile("Listening time").getByRole("link", { name: /: every play/ });
+		const words = (await time.innerText()).trim();
+		await expect(tile("Streams").getByRole("link", { name: /: every play/ })).toHaveAttribute("href", (await time.getAttribute("href"))!);
+		await time.click();
+		await expect(page).toHaveURL(/\/streams\?range=/);
+		await expect(page.getByRole("region", { name: "Totals" })).toContainText(`Listening time${words}`);
+	}
+});
+
 test("records, streaks and years on Insights lead to the days, the song and the year they're about", async ({ page }) => {
 	await seedDemo(page);
 	await page.goto("/insights");

@@ -30,7 +30,8 @@ a few seconds to fill in.
 How much you listened in the last 24 hours, week, month, 6 months, year, all time or any dates, with
 every play listed. The past week starts at this time of day seven days ago, and the past month and
 year likewise; dates you pick are whole days. Rank songs, artists or albums by streams or listening
-time (the most or the least first), first or last listened, or name.
+time (the most or the least first), first or last listened, or name. **Listening time** and
+**Streams** on the Overview, Insights and All time lead here, to the plays they add up.
 
 ## Recently played
 

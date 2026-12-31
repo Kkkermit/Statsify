@@ -1,12 +1,11 @@
 import { CircleCheck, CircleMinus, Download } from "lucide-react";
 import { useMemo } from "react";
 import { STREAM_MS } from "../../analytics/history";
-import { toDateInput } from "../../analytics/streams";
 import { downloadCsv, toCsv } from "../../history/csv";
 import { FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../../history/dataset";
 import { sourceSummary } from "../../history/parse";
 import { datasetBytes } from "../../history/storage";
-import { formatDate, formatListening, formatNumber, formatRelative, pluralize } from "../../lib/format";
+import { formatDate, formatListening, formatNumber, formatRelative, pluralize, toDateInput } from "../../lib/format";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Controls";
 import { DeleteHistory } from "./DeleteHistory";

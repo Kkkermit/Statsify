@@ -7,7 +7,7 @@ import { openEntity } from "../history/sheetStore";
 import { formatCompact, formatListening, formatNumber, pluralize } from "../../lib/format";
 import { useMyPlaylists, useRecentlyPlayed, useTopArtists } from "../../spotify/queries";
 import { StatTile } from "../charts/Charts";
-import { FIGURE } from "../charts/figures";
+import { FIGURE, playsLead } from "../charts/figures";
 import { genreLink } from "./period";
 import type { WidgetProps } from "./registry";
 
@@ -35,7 +35,8 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 		const prev = summary(dataset, { from: startOfLastDays(day, 60), to: Math.min(range.from, daysEarlier(latest, 30) + 1) }, day);
 		const top = topArtists(dataset, range, "ms", 1)[0];
 		const all = summary(dataset, {}, day);
-		return { range, cur, prev, top, topArtist: top ? dataset.artists.indexOf(top.name) : -1, all };
+		const plays = cur.plays ? playsLead(range.from, day, "in these 30 days") : null;
+		return { range, cur, prev, plays, top, topArtist: top ? dataset.artists.indexOf(top.name) : -1, all };
 	}, [dataset, day]);
 	const recentStats = useMemo(() => (recent.data ? recentSummary(recent.data) : null), [recent.data]);
 	const topGenre = useMemo(() => (artists.data ? genreBreakdown(artists.data)[0] : undefined), [artists.data]);
@@ -44,24 +45,26 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 		// By the page's room: a larger interface size scales the content, and an artist's name needs more than a
 		// quarter of a narrow window.
 		<section aria-label="Key stats" className="@container">
-			<div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @4xl:grid-cols-4">
+			<div className="grid grid-cols-2 gap-3 @sm:gap-4 @4xl:grid-cols-4">
 				{history ? (
 					<>
 						<StatTile
 							{...FIGURE.time}
-							label={`${FIGURE.time.label} · 30 days`}
+							period="30 days"
 							value={formatListening(history.cur.totalMs)}
 							delta={delta(history.cur.totalMs, history.prev.totalMs)}
+							lead={history.plays}
 						/>
 						<StatTile
 							{...FIGURE.streams}
-							label={`${FIGURE.streams.label} · 30 days`}
+							period="30 days"
 							value={formatCompact(history.cur.streams)}
 							delta={delta(history.cur.streams, history.prev.streams)}
+							lead={history.plays}
 						/>
 						<StatTile
 							{...FIGURE.topArtist}
-							label={`${FIGURE.topArtist.label} · 30 days`}
+							period="30 days"
 							value={history.top?.name ?? "–"}
 							sub={history.top ? `${formatListening(history.top.ms)} in your history` : undefined}
 							lead={
@@ -91,14 +94,14 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 						/>
 						<StatTile
 							{...FIGURE.topArtist}
-							label={`${FIGURE.topArtist.label} · 4 weeks`}
+							period="4 weeks"
 							value={artists.data?.[0]?.name ?? "–"}
 							sub={tileStatus(artists, artists.data?.length ? "Ranked by Spotify" : "Not enough listening yet")}
 							lead={artists.data?.length ? { to: `/artist/${artists.data[0].id}`, hint: "the artist's page" } : null}
 						/>
 						<StatTile
 							{...FIGURE.topGenre}
-							label={`${FIGURE.topGenre.label} · 4 weeks`}
+							period="4 weeks"
 							value={topGenre?.name ?? "–"}
 							sub={tileStatus(
 								artists,

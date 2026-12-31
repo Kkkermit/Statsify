@@ -19,7 +19,7 @@ export function HistorySkeleton({ label = "Loading your history" }: { label?: st
 					be busy. New plays are saved as soon as it opens.
 				</p>
 			) : null}
-			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
+			<div className="grid grid-cols-2 gap-3 xs:gap-4 @3xl:grid-cols-4">
 				{Array.from({ length: 4 }, (_, i) => (
 					<StatTileSkeleton key={i} />
 				))}
