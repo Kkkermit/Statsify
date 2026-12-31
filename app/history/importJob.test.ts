@@ -123,6 +123,37 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+describe("asking the browser to keep the history", () => {
+	it("is done once after an import, however many files it had, and never for the demo", async () => {
+		const persist = vi.fn(() => Promise.resolve(true));
+		vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { storage: { persist } }));
+		await importParts(null);
+		expect(persist).not.toHaveBeenCalled();
+
+		useHistory.getState().reset();
+		FakeWorker.started = [];
+		await useHistory.getState().load("keeper");
+		const done = startImport(FILES, "keeper", open);
+		await reading(1);
+		void startImport(FILES, "keeper", open);
+		FakeWorker.started[0].finish(2);
+		(await reading(2)).finish(4);
+		expect(persist).not.toHaveBeenCalled();
+		await done;
+		expect(persist).toHaveBeenCalledTimes(1);
+	});
+
+	it("isn't done when nothing was read", async () => {
+		const persist = vi.fn(() => Promise.resolve(true));
+		vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { storage: { persist } }));
+		await useHistory.getState().load("nobody");
+		const done = startImport(FILES, "nobody", open);
+		(await reading(1)).fail("Not a Spotify export.");
+		await done;
+		expect(persist).not.toHaveBeenCalled();
+	});
+});
+
 describe("an import", () => {
 	it("being saved as its account signs out says nothing to the next one, whose own import starts", async () => {
 		await useHistory.getState().load("first");

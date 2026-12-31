@@ -7,6 +7,8 @@ import { joinOffers, partSize } from "../accountData/parts";
 import { keepParts } from "../accountData/store";
 import { PART_IDS, type FoundData, type PartId } from "../accountData/types";
 import { someParts } from "../components/accountData/partText";
+import { devlog } from "../lib/devlog";
+import { IS_DESKTOP } from "../lib/env";
 import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
 import { currentSession, useAuth } from "../spotify/auth";
@@ -178,6 +180,13 @@ export async function deleteHistory(): Promise<void> {
 	forgetImport();
 }
 
+/** A browser may clear a site's data when it runs short of room, unless it's asked not to. Some ask the user first. */
+async function askToKeep(owner: string): Promise<void> {
+	if (IS_DESKTOP || owner === "demo") return;
+	const agreed = await navigator.storage?.persist?.().catch(() => false);
+	devlog.event("import", `The browser ${agreed ? "will" : "won't promise to"} keep the history when it runs short of room`);
+}
+
 /** What the files of one import held, those added while it ran included. */
 const withMore = (before: FoundData | null, more: FoundData | null): FoundData | null =>
 	before && more
@@ -261,5 +270,6 @@ export async function startImport(files: File[], owner: string, openImport: () =
 			description: read ? "What had been read is in your history." : "Your history wasn't changed.",
 		});
 	if (error && !watched) toast("Couldn't import your history", { tone: "error", description: error, logAs });
+	if (plays) void askToKeep(owner);
 	if (read && !cancelled) sayDone(results, plays ?? 0, partsOnOffer(found), partsOnOffer(all).length > 0, openImport);
 }
