@@ -31,6 +31,11 @@ export function usePlaybackPolling(): void {
 		else void usePlayer.getState().poll();
 		started.current = true;
 	}, [visible]);
+	useEffect(() => {
+		const again = () => void usePlayer.getState().refresh();
+		window.addEventListener("online", again);
+		return () => window.removeEventListener("online", again);
+	}, []);
 	useInterval(() => void usePlayer.getState().poll(), !visible ? 30_000 : boosted && playing ? 3_000 : 5_000);
 	useEffect(() => {
 		let timer = 0;

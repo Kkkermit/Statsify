@@ -1,7 +1,7 @@
 /** Saves the plays Spotify lists as "recently played", so a history builds up without an export. */
 import { create } from "zustand";
 import { getRecentlyPlayed } from "../spotify/endpoints";
-import { showRecentlyPlayed } from "../spotify/queries";
+import { recentlyAsked, showRecentlyPlayed } from "../spotify/queries";
 import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
 import { FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
@@ -81,7 +81,7 @@ async function runSync(owner: string, session: number): Promise<number> {
 	useSyncStatus.setState({ syncing: true });
 	let saving = false;
 	try {
-		const plays = await getRecentlyPlayed();
+		const plays = await (recentlyAsked() ?? getRecentlyPlayed());
 		if (historySession() === session) showRecentlyPlayed(plays);
 		let added = 0;
 		saving = true;
