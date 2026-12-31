@@ -58,6 +58,12 @@ interface Refusal {
 	until: number;
 }
 
+/** Not for longer than it was given: the computer's clock can have been set back since. */
+function stands(until: number): boolean {
+	const left = until - Date.now();
+	return left > 0 && left <= ASK_AGAIN_S * 1000;
+}
+
 interface Waiting {
 	go: () => void;
 	fail: (error: unknown) => void;
@@ -135,7 +141,7 @@ export function takeTurn(urgency: Urgency, session: number, signal?: AbortSignal
 	return new Promise((resolve, reject) => {
 		signal?.throwIfAborted();
 		const p = paceOf(session);
-		if (p.refusal && p.refusal.until > Date.now()) throw p.refusal.error;
+		if (p.refusal && stands(p.refusal.until)) throw p.refusal.error;
 		const drop = () => {
 			p.waiting[urgency] = p.waiting[urgency].filter((w) => w !== waiting);
 			reject(signal?.reason);
@@ -272,8 +278,7 @@ function storedRefusal(): Refusal | null {
 	const stored = readJSON<Record<string, unknown> | null>(REFUSAL_KEY, null);
 	if (!stored || typeof stored !== "object") return null;
 	const { login, until, retryAfter, reason } = stored;
-	const left = typeof until === "number" ? until - Date.now() : 0;
-	if (typeof login !== "string" || login !== signInId() || !(left > 0 && left <= ASK_AGAIN_S * 1000)) {
+	if (typeof login !== "string" || login !== signInId() || typeof until !== "number" || !stands(until)) {
 		removeKey(REFUSAL_KEY);
 		return null;
 	}
@@ -285,7 +290,7 @@ function storedRefusal(): Refusal | null {
 		seconds,
 		reason === QUOTA_EXCEEDED ? QUOTA_EXCEEDED : null,
 	);
-	return { error, until: until as number };
+	return { error, until };
 }
 
 // Signing in again asks Spotify afresh.

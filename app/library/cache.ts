@@ -62,17 +62,18 @@ interface Kinds {
 	album: Album;
 }
 
-const FORMATS: { [K in keyof Kinds]: { pack: (items: Kinds[K]) => string; unpack: (rows: string) => Kinds[K] } } = {
-	playlists: { pack: packPlaylists, unpack: unpackPlaylists },
-	liked: { pack: packSongs, unpack: unpackSongs },
-	playlist: { pack: packSongs, unpack: unpackSongs },
-	"top-tracks": { pack: packTracks, unpack: unpackTracks },
-	"top-artists": { pack: packArtists, unpack: unpackArtists },
-	"saved-albums": { pack: packSavedAlbums, unpack: unpackSavedAlbums },
-	followed: { pack: packArtists, unpack: unpackArtists },
-	artist: { pack: packArtist, unpack: unpackArtist },
-	"artist-albums": { pack: packAlbums, unpack: unpackAlbums },
-	album: { pack: packAlbum, unpack: unpackAlbum },
+/** `name` is for the developer log. */
+const FORMATS: { [K in keyof Kinds]: { name: string; pack: (items: Kinds[K]) => string; unpack: (rows: string) => Kinds[K] } } = {
+	playlists: { name: "your playlists", pack: packPlaylists, unpack: unpackPlaylists },
+	liked: { name: "Liked Songs", pack: packSongs, unpack: unpackSongs },
+	playlist: { name: "a playlist", pack: packSongs, unpack: unpackSongs },
+	"top-tracks": { name: "top songs", pack: packTracks, unpack: unpackTracks },
+	"top-artists": { name: "top artists", pack: packArtists, unpack: unpackArtists },
+	"saved-albums": { name: "saved albums", pack: packSavedAlbums, unpack: unpackSavedAlbums },
+	followed: { name: "followed artists", pack: packArtists, unpack: unpackArtists },
+	artist: { name: "an artist", pack: packArtist, unpack: unpackArtist },
+	"artist-albums": { name: "an artist's albums", pack: packAlbums, unpack: unpackAlbums },
+	album: { name: "an album", pack: packAlbum, unpack: unpackAlbum },
 };
 const LONG_LISTS: ReadonlySet<string> = new Set<keyof Kinds>(["playlists", "liked", "playlist"]);
 const kindOf = (list: string) => list.split(":", 1)[0];
@@ -177,6 +178,7 @@ function isIndexRecord(v: unknown): v is IndexRecord {
 }
 
 interface Format<L extends ListId> {
+	name: string;
 	pack: (items: ItemsOf<L>) => string;
 	unpack: (rows: string) => ItemsOf<L>;
 }
@@ -236,13 +238,13 @@ export async function readList<L extends ListId>(
 		const key: Key = [account, list];
 		const entry = await readEntry(d, key, list);
 		// Which playlist it is stays out of it: the request that follows names it.
-		const what = list.startsWith("playlist:") ? "a playlist" : list === "liked" ? "Liked Songs" : "your playlists";
+		const { name: what } = formatOf(list);
 		if (entry === "malformed") {
 			devlog.warn("library", `The kept copy of ${what} was damaged: downloading it again`);
 			await serially(() => remove(d, key).catch(() => undefined));
 			return undefined;
 		}
-		devlog.event("library", entry ? `Opened ${what} from this device` : `No copy of ${what} on this device yet`, entry && { savedAt: new Date(entry.savedAt), items: entry.items.length });
+		devlog.event("library", entry ? `Opened ${what} from this device` : `No copy of ${what} on this device yet`, entry && { savedAt: new Date(entry.savedAt), items: Array.isArray(entry.items) ? entry.items.length : 1 });
 		if (entry) void serially(() => touch(d, key));
 		return entry;
 	} catch {
