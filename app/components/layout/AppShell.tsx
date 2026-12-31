@@ -262,7 +262,7 @@ function Frame({ immersive, children }: { immersive: boolean; children: ReactNod
 	return (
 		<div
 			className={cn(
-				"relative isolate flex h-dvh flex-col overflow-hidden [--player-h:calc(8.5rem_+_env(safe-area-inset-bottom))] md:[--player-h:calc(5.5rem_+_env(safe-area-inset-bottom))]",
+				"relative isolate flex h-dvh flex-col overflow-hidden [--player-h:calc(8.5rem_+_env(safe-area-inset-bottom))] md:[--player-h:calc(5.5rem_+_env(safe-area-inset-bottom))] low:[--player-h:calc(3rem_+_env(safe-area-inset-bottom))]!",
 				beside ? "[--queue-w:20rem]" : "[--queue-w:0rem]",
 			)}
 		>

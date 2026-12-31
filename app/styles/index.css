@@ -12,6 +12,8 @@
 
 /* A phone on its side, or a laptop at 200 % zoom. */
 @custom-variant short (@media (max-height: 30rem));
+/* `low:` a small screen at 400 % zoom, where the bars would leave the page next to nothing. */
+@custom-variant low (@media (max-height: 19.99rem));
 /* `snug:` too low for every main link at full height: most laptops, and the desktop app's own size. */
 @custom-variant snug (@media (max-height: 56rem));
 /* `sideways:` a short window with room for two columns: a phone on its side. */

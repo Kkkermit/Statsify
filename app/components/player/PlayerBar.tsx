@@ -64,11 +64,12 @@ export function PlayerBar() {
 	const keys = useKeyShortcuts();
 
 	return (
-		<section id="player" aria-label="Player" className="chrome relative z-30 border-t border-line md:pb-[env(safe-area-inset-bottom)]">
+		<section id="player" aria-label="Player" className="chrome relative z-30 border-t border-line md:pb-[env(safe-area-inset-bottom)] low:pb-[env(safe-area-inset-bottom)]">
 			<IssueBanner onDevices={() => setDevicesOpen(true)} />
 			{/* With the interface at its largest a phone is this narrow: the name has the room, and Now playing leads to both. */}
-			<div className="@container md:hidden">
-				<div className="flex items-center gap-3 px-3 py-2">
+			{/* In a `low:` window it's the one bar at the bottom, with room for More at its end (MobileNav). */}
+			<div className="@container low:pr-14 md:hidden">
+				<div className="flex items-center gap-3 px-3 py-2 low:py-0.5">
 					<Link to="/now-playing" className="flex min-w-0 flex-1 items-center gap-3">
 						<Artwork images={track?.album.images} size={44} className="size-11" />
 						<div className="min-w-0">
@@ -88,12 +89,12 @@ export function PlayerBar() {
 				</div>
 			</div>
 
-			<div className="hidden h-[5.5rem] grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 md:grid lg:px-5">
+			<div className="hidden h-[5.5rem] low:h-12 grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 md:grid lg:px-5">
 				<div className="flex min-w-0 items-center gap-3">
 					{track ? (
 						<>
 							<Link to="/now-playing" aria-label="Open now playing" className="shrink-0 transition-transform hover:scale-105">
-								<Artwork images={track.album.images} size={56} className="size-14 shadow-card" />
+								<Artwork images={track.album.images} size={56} className="size-14 low:size-9 shadow-card" />
 							</Link>
 							<div className="min-w-0">
 								<p className="flex items-center gap-2 truncate text-sm font-semibold">
@@ -103,7 +104,7 @@ export function PlayerBar() {
 										{track.name}
 									</Link>
 								</p>
-								<p className="mt-2 truncate text-xs text-muted">
+								<p className="mt-2 truncate text-xs text-muted low:mt-0">
 									<ArtistLinks track={track} />
 								</p>
 							</div>
@@ -114,7 +115,7 @@ export function PlayerBar() {
 					)}
 				</div>
 
-				<div className="flex min-w-0 flex-col items-center gap-1.5">
+				<div className="flex min-w-0 flex-col items-center gap-1.5 low:flex-row low:gap-4">
 					<TransportControls />
 					<ProgressBar className="max-w-xl" />
 				</div>

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, enterDemo, fullScreenPlayer, openFullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, seedStorage, toastSaying, visit } from "./helpers";
+import { box, enterDemo, fullScreenPlayer, openFullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, seedStorage, sidewaysScroll, toastSaying, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { brightest } from "./pixels";
 
@@ -94,6 +94,65 @@ test.describe("top bar", () => {
 			await expect(page.getByRole("navigation", { name: "Main" }).getByText(name, { exact: true })).toBeInViewport({
 				ratio: 1,
 			});
+	});
+
+	for (const [width, height, zoom] of [
+		[320, 256, "a 1280 x 1024 screen at 400 %"],
+		[342, 192, "a 1366 x 768 one at 400 %"],
+		[640, 270, "a 2560 x 1080 one at 400 %"],
+		[800, 240, "a wide, low window"],
+	] as const)
+		test(`${zoom} leaves at least half to the page, with every control in reach`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await seedDemo(page, { motion: "reduced" });
+			await visit(page, "/top/tracks");
+			const main = page.getByRole("main");
+			expect((await box(main)).height).toBeGreaterThanOrEqual(height / 2);
+			expect(await sidewaysScroll(page)).toBe(0);
+
+			// By touch: the player's controls, and the way to every page.
+			const player = playerBar(page);
+			await expect(player.getByRole("button", { name: /^(Play|Pause)$/ })).toBeInViewport({ ratio: 1 });
+			await expect(player.getByRole("link", { name: /open (now playing|player)/i })).toBeInViewport({ ratio: 1 });
+			const nav = page.getByRole("navigation", { name: "Main" });
+			if (width < 768) {
+				await nav.getByRole("button", { name: "More", exact: true }).click();
+				const sheet = page.getByRole("dialog", { name: "More" });
+				for (const name of ["Overview", "Top charts", "Library", "Search", "Settings"])
+					await expect(sheet.getByRole("link", { name, exact: true })).toHaveCount(1);
+				await sheet.getByRole("button", { name: "Leave demo" }).scrollIntoViewIfNeeded();
+				await expect(sheet.getByRole("button", { name: "Leave demo" })).toBeInViewport({ ratio: 1 });
+				await sheet.getByRole("button", { name: "Close" }).click();
+				await expect(sheet).toHaveCount(0);
+			}
+
+			// By keyboard: the top bar's search and menu.
+			await page.getByRole("link", { name: "Skip to content" }).focus();
+			const search = page.locator("#global-search");
+			const account = page.getByRole("button", { name: "Account", exact: true });
+			await expect(async () => {
+				await page.keyboard.press("Tab");
+				await expect(search).toBeFocused({ timeout: 50 });
+			}).toPass();
+			await expect(search).toBeInViewport({ ratio: 1 });
+			await expect(async () => {
+				await page.keyboard.press("Tab");
+				await expect(account).toBeFocused({ timeout: 50 });
+			}).toPass();
+			await page.keyboard.press("Enter");
+			await expect(page.getByRole("menuitem", { name: "Leave demo" })).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect(account).toBeInViewport({ ratio: 1 });
+		});
+
+	test("a phone on its side keeps both bars", async ({ page }) => {
+		await page.setViewportSize({ width: 667, height: 375 });
+		await seedDemo(page);
+		await visit(page);
+		expect((await box(page.getByRole("main"))).y).toBeGreaterThanOrEqual(47);
+		const nav = page.getByRole("navigation", { name: "Main" });
+		await expect(nav.getByRole("link", { name: "Overview" })).toBeInViewport({ ratio: 1 });
+		expect((await box(playerBar(page))).height).toBeGreaterThan(55);
 	});
 
 	test("pages scroll under nothing: the top bar sits above the scrolling area [all sizes]", async ({ page }) => {
