@@ -43,9 +43,14 @@ test("Up next on a phone gives the titles the room of the card's sides, its song
 	const cell = await box(row.getByRole("cell").first());
 	const title = await box(row.getByRole("cell").nth(1));
 	const heading = await box(card.getByRole("heading", { name: "Up next" }));
-	// At 120 px most titles are cut to six letters.
-	expect(title.width).toBeGreaterThanOrEqual(135);
+	// Cover included: at 140 px most titles are cut to eight letters.
+	expect(title.width).toBeGreaterThanOrEqual(160);
 	expect(Math.abs(cell.x - heading.x)).toBeLessThanOrEqual(1);
+	await page.getByRole("main").getByRole("button", { name: "Queue" }).click();
+	const queued = page.getByRole("dialog", { name: "Queue" }).getByRole("table", { name: "Up next" }).getByRole("row").first();
+	await expect(queued).toBeVisible();
+	// Its scrollbar takes 11 px of the row here.
+	expect((await box(queued.getByRole("cell").nth(1))).width).toBeGreaterThanOrEqual(149);
 });
 
 test("Now Playing shows the song's name and heart without scrolling on a laptop screen", async ({ page }) => {
