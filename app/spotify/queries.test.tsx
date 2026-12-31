@@ -8,7 +8,8 @@ import { clearLibraryCache, closeLibraryCacheForTests, readList } from "../libra
 import { currentSession, enterDemo, signOut, useAuth } from "./auth";
 import { SpotifyError } from "./client";
 import { getArtistAlbums, getMyPlaylists, getTopArtists } from "./endpoints";
-import { likedKey, queryClient, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedTracks } from "./queries";
+import { askRecentlyPlayed, likedKey, queryClient, useAlbum, useArtist, useListedAlbum, useMe, usePlaylist, usePlaylistItems, useSavedAlbums, useSavedTracks, useTopArtists } from "./queries";
+import { takeTurn } from "./pace";
 import type { Playlist } from "./types";
 
 afterEach(() => signOut());
@@ -445,6 +446,121 @@ describe("lists kept on this device", () => {
 		view.unmount();
 	});
 
+	describe("of what hardly changes", () => {
+		/** Answers the paths in `answers`; one that is null isn't there, one that is an Error can't be reached. A promise is waited for. */
+		function fakeSpotify(answers: Record<string, unknown>) {
+			const asked: string[] = [];
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (input: RequestInfo | URL) => {
+					const path = new URL(String(input)).pathname.replace("/v1", "");
+					asked.push(path);
+					const answer = await answers[path];
+					if (answer instanceof Error) throw answer;
+					if (answer === null) return new Response(JSON.stringify({ error: { status: 404, message: "Not found" } }), { status: 404 });
+					return new Response(JSON.stringify(answer), { status: 200 });
+				}),
+			);
+			return asked;
+		}
+		const artist = (name: string) => ({ id: name, name, uri: `spotify:artist:${name}`, images: [], genres: [] });
+		const topPath = "/me/top/artists";
+		const kept = async (list: Parameters<typeof readList>[1]) => waitFor(async () => expect(await readList("me", list)).toBeDefined());
+		/** As if it had been kept that long ago. */
+		const ageBy = async (list: string, ms: number) => {
+			const { openDB } = await import("idb");
+			const d = await openDB("ss.library", 1);
+			const index = (await d.get("index", ["me", list])) as { savedAt: number };
+			await d.put("index", { ...index, savedAt: index.savedAt - ms }, ["me", list]);
+			d.close();
+		};
+		const HOUR = 3_600_000;
+
+		it("shows your top artists at the next start without asking for them again", async () => {
+			signedInAs("me");
+			const asked = fakeSpotify({ [topPath]: { items: [artist("Mara")] } });
+			const first = renderHook(() => useTopArtists("short_term"), { wrapper });
+			await waitFor(() => expect(first.result.current.data).toHaveLength(1));
+			first.unmount();
+			await kept("top-artists:short_term");
+
+			await restart();
+			asked.length = 0;
+			const again = renderHook(() => useTopArtists("short_term"), { wrapper });
+			await waitFor(() => expect(again.result.current.isFetched).toBe(true));
+			expect(again.result.current.data?.[0].name).toBe("Mara");
+			expect(asked).toEqual([]);
+			// Another period is another list.
+			const longer = renderHook(() => useTopArtists("long_term"), { wrapper });
+			await waitFor(() => expect(longer.result.current.isSuccess).toBe(true));
+			expect(asked).toEqual([topPath]);
+		});
+
+		it("shows an older copy while it asks for them, and takes the answer", async () => {
+			signedInAs("me");
+			const answers: Record<string, unknown> = { [topPath]: { items: [artist("Mara")] } };
+			fakeSpotify(answers);
+			renderHook(() => useTopArtists("short_term"), { wrapper }).unmount();
+			await kept("top-artists:short_term");
+			await ageBy("top-artists:short_term", 4 * HOUR);
+
+			await restart();
+			let answer: (body: unknown) => void = () => undefined;
+			answers[topPath] = new Promise((resolve) => (answer = resolve));
+			const again = renderHook(() => useTopArtists("short_term"), { wrapper });
+			await waitFor(() => expect(again.result.current.data?.[0].name).toBe("Mara"));
+			expect(again.result.current.isFetching).toBe(true);
+			answer({ items: [artist("Old Pines"), artist("Mara")] });
+			await waitFor(() => expect(again.result.current.data?.[0].name).toBe("Old Pines"));
+		});
+
+		it("still shows them, with the error, when Spotify can't be reached, unless they are weeks old", async () => {
+			signedInAs("me");
+			const answers: Record<string, unknown> = { "/me/albums": { items: [{ added_at: "2024-01-01T00:00:00Z", album: { id: "al", name: "Tides", images: [], artists: [] } }], total: 1, next: null } };
+			fakeSpotify(answers);
+			renderHook(() => useSavedAlbums(), { wrapper }).unmount();
+			await kept("saved-albums");
+
+			await restart();
+			answers["/me/albums"] = new TypeError("Failed to fetch");
+			const offline = renderHook(() => useSavedAlbums(), { wrapper });
+			await waitFor(() => expect(offline.result.current.isError).toBe(true), { timeout: 15_000 });
+			expect(offline.result.current.data?.[0].album.name).toBe("Tides");
+			offline.unmount();
+
+			await ageBy("saved-albums", 15 * 24 * HOUR);
+			await restart();
+			const old = renderHook(() => useSavedAlbums(), { wrapper });
+			await waitFor(() => expect(old.result.current.isError).toBe(true), { timeout: 15_000 });
+			expect(old.result.current.data).toBeUndefined();
+		}, 30_000);
+
+		it("forgets an album Spotify no longer has", async () => {
+			signedInAs("me");
+			const answers: Record<string, unknown> = { "/albums/al": { id: "al", name: "Tides", images: [], artists: [], tracks: { items: [], total: 0 } } };
+			fakeSpotify(answers);
+			renderHook(() => useAlbum("al"), { wrapper }).unmount();
+			await kept("album:al");
+			await ageBy("album:al", 8 * 24 * HOUR);
+			await restart();
+			answers["/albums/al"] = null;
+			const gone = renderHook(() => useAlbum("al"), { wrapper });
+			await waitFor(() => expect(gone.result.current.isError).toBe(true));
+			await waitFor(async () => expect(await readList("me", "album:al")).toBeUndefined());
+		});
+
+		it("asks nothing for a session that ended while the kept copy was read", async () => {
+			signedInAs("me");
+			const asked = fakeSpotify({ [topPath]: { items: [artist("Mara")] } });
+			const view = renderHook(() => useTopArtists("short_term"), { wrapper });
+			view.unmount();
+			signOut();
+			signedInAs("someone else");
+			await new Promise((r) => setTimeout(r, 50));
+			expect(asked).toEqual([]);
+		});
+	});
+
 	it("keeps nothing of the demo", async () => {
 		enterDemo();
 		const view = renderHook(() => useSavedTracks(), { wrapper });
@@ -454,5 +570,56 @@ describe("lists kept on this device", () => {
 		const d = await openDB("ss.library", 1, { upgrade: (db) => ["lists", "index"].forEach((s) => db.objectStoreNames.contains(s) || db.createObjectStore(s)) });
 		expect(await d.count("lists")).toBe(0);
 		d.close();
+	});
+});
+
+describe("recently played, which the page and the history sync both ask for as the app starts", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("is asked for once by the two of them, and again by either later", async () => {
+		signedInAs("me");
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }));
+		vi.stubGlobal("fetch", fetchMock);
+		await Promise.all([askRecentlyPlayed("sync"), askRecentlyPlayed("page")]);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		// "Save new plays now" gets new plays.
+		await askRecentlyPlayed("sync");
+		await askRecentlyPlayed("sync");
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+	});
+
+	it("isn't shared with the next session", async () => {
+		signedInAs("me");
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }));
+		vi.stubGlobal("fetch", fetchMock);
+		await askRecentlyPlayed("page");
+		signOut();
+		signedInAs("someone else");
+		await askRecentlyPlayed("sync");
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("what a rate limit kept from loading", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		queryClient.clear();
+	});
+
+	it("loads by itself once Spotify accepts requests again", async () => {
+		signedInAs("me");
+		const refusal = new SpotifyError("API rate limit exceeded", 429, "rate_limited", 0);
+		const queryFn = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue("loaded");
+		const observer = new QueryObserver(queryClient, { queryKey: ["user", "limited"], queryFn });
+		const unsubscribe = observer.subscribe(() => undefined);
+		await waitFor(() => expect(observer.getCurrentResult().status).toBe("error"));
+		const refused = await takeTurn("now", currentSession());
+		refused.refused(refusal);
+		refused.over();
+		const accepted = await takeTurn("now", currentSession());
+		accepted.accepted();
+		accepted.over();
+		await waitFor(() => expect(observer.getCurrentResult().data).toBe("loaded"));
+		unsubscribe();
 	});
 });
