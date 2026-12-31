@@ -335,7 +335,8 @@ boundary above), and the kept playlists' cache is fetched only when there is som
     (`careful` in `ROOM`: 60 of a long list's in 30 s instead of 160). From 3 s up a toast says so (`useRateLimitNotice` in `AppShell.tsx`).
   - **Past 30 s**, or when the quota is used up, requests fail at once (`retryAfter`; from a minute up
     the message says how long) and one goes out every five minutes at most. That is kept in
-    `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again.
+    `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again (once
+    the five minutes are over, one request finds out before the others go).
   - `onRateLimit(null)` says it's over: the queries and picture look-ups it refused load by themselves.
 - `spotify/endpoints.ts` has one function per endpoint and returns **domain types** via
   `spotify/normalize.ts`, which tolerates missing fields and both pre- and post-2026 response
