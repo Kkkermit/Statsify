@@ -5,9 +5,8 @@ import { formatCompact, formatListening, shortListeningFormat, WEEKDAYS_SHORT } 
 import { useNow } from "../../lib/hooks";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart, StatTile, StatTileSkeleton } from "../charts/Charts";
-import { FIGURE } from "../charts/figures";
+import { FIGURE, playsLead } from "../charts/figures";
 import { openEntity } from "../history/sheetStore";
-import { playsLink } from "../history/playsLink";
 import { Section } from "../ui/Layout";
 import { HistoryGate } from "./HistoryGate";
 import type { WidgetProps } from "./registry";
@@ -21,6 +20,7 @@ function Week() {
 	const last = dataset?.ts.length ? dataset.ts[dataset.ts.length - 1] : 0;
 	const week = useMemo(() => (dataset ? thisWeek(dataset, Math.max(clock, last)) : null), [dataset, clock, last]);
 	if (!week) return null;
+	const plays = week.streams ? playsLead(week.from, clock, "this week") : null;
 	const today = week.days.filter((ms) => ms !== null).length - 1;
 	const days = week.days.map((ms, i) => ({
 		key: WEEKDAYS_SHORT[i],
@@ -31,20 +31,22 @@ function Week() {
 	}));
 	return (
 		<div className="grid grid-cols-1 gap-4">
-			<div className="grid grid-cols-1 gap-4 @lg:grid-cols-3">
+			<div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @lg:gap-4">
 				<StatTile
 					{...FIGURE.time}
 					value={formatListening(week.ms)}
 					delta={versus(week.ms, week.previous.ms)}
+					lead={plays}
 				/>
 				<StatTile
 					{...FIGURE.streams}
 					value={formatCompact(week.streams)}
 					delta={versus(week.streams, week.previous.streams)}
-					lead={week.streams ? { to: playsLink(week.from, clock), hint: "every play this week" } : null}
+					lead={plays}
 				/>
 				<StatTile
 					{...FIGURE.topArtist}
+					className="col-span-2 @lg:col-span-1"
 					value={week.topArtist?.name ?? "–"}
 					sub={week.topArtist ? formatListening(week.topArtist.ms) : "Nothing played yet"}
 					lead={
@@ -88,10 +90,10 @@ export function ThisWeekWidget({ widget }: WidgetProps) {
 				<HistoryGate
 					prompt="This week comes from your listening history. Import your Spotify data export, or keep Statsify running: it saves new plays as you listen."
 					skeleton={
-						<div className="grid grid-cols-1 gap-4 @lg:grid-cols-3">
+						<div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @lg:gap-4">
 							<StatTileSkeleton />
 							<StatTileSkeleton />
-							<StatTileSkeleton />
+							<StatTileSkeleton className="col-span-2 @lg:col-span-1" />
 						</div>
 					}
 				>

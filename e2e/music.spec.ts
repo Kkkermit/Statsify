@@ -447,19 +447,21 @@ test("a song with a long name keeps the full-screen player's controls on a lapto
 	}
 });
 
-test("on a phone the Overview's Now Playing card centres the song under its centred cover", async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
+test("on a phone the Overview's Now Playing card has the song and its heart beside a small cover", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
 	await enterDemo(page, "/");
-	const cover = page.locator("#main").getByRole("link", { name: "Open now playing" });
-	await expect(cover).toBeVisible();
-	const centres = await cover.evaluate((link) => {
-		const card = link.parentElement!;
-		const c = link.getBoundingClientRect();
-		const name = card.querySelector("h2")!.getBoundingClientRect();
-		const heart = card.querySelector("h2")!.nextElementSibling!.getBoundingClientRect();
-		return { cover: c.x + c.width / 2, line: (name.left + heart.right) / 2 };
-	});
-	expect(Math.abs(centres.line - centres.cover)).toBeLessThanOrEqual(4);
+	const open = { name: "Open now playing" };
+	const card = page.getByRole("main").locator(".card").filter({ has: page.getByRole("link", open) });
+	const [cover, name, heart] = await Promise.all([
+		box(card.getByRole("link", open)),
+		box(card.getByRole("heading", { level: 2 })),
+		box(card.getByRole("button", { name: "Like", exact: true })),
+	]);
+	expect(cover.height).toBeLessThan(100);
+	expect(name.x).toBeGreaterThan(cover.x + cover.width);
+	expect(name.y).toBeGreaterThanOrEqual(cover.y);
+	expect(heart.y + heart.height).toBeLessThanOrEqual(cover.y + cover.height);
+	expect(heart.x + heart.width).toBeLessThan(360);
 });
 
 test("the playing song's number takes the accent colour, as its title does", async ({ page }) => {

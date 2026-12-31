@@ -27,6 +27,8 @@ const GENRE_ARTISTS = 50;
 /** A constant, so the rankings' memos keep their cache. */
 const ALL_TIME: H.Range = {};
 
+const EVERY_PLAY = { to: "/streams?range=all", hint: "every play" };
+
 function useAllTimeGenres(ds: Dataset) {
 	const artists = useMemo(() => sortEntities(entityRows(ds, "artist"), "ms").slice(0, GENRE_ARTISTS), [ds]);
 	// Your top artists from Spotify come with their genres: no look-ups for those.
@@ -47,9 +49,9 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 			<p className="mb-4 text-sm text-muted">
 				Everything from your first listen on <span className="font-semibold text-fg">{formatDate(s.firstTs, { day: "numeric", month: "long", year: "numeric" })}</span> ({formatAgo(s.firstTs, now)}) to your latest, {formatAgo(s.lastTs, now)}.
 			</p>
-			<div className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
-				<StatTile {...FIGURE.streams} value={formatNumber(s.streams)} sub={streamsNote(s.plays)} />
-				<StatTile {...FIGURE.time} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} />
+			<div className="grid grid-cols-2 gap-3 xs:gap-4 @3xl:grid-cols-4">
+				<StatTile {...FIGURE.streams} value={formatNumber(s.streams)} sub={streamsNote(s.plays)} lead={EVERY_PLAY} />
+				<StatTile {...FIGURE.time} value={formatListening(s.totalMs)} sub={formatMinutes(s.totalMs)} lead={EVERY_PLAY} />
 				<StatTile {...FIGURE.songs} value={formatCompact(s.uniqueTracks)} sub={`${pluralize(s.uniqueArtists, "artist", formatCompact)} · ${pluralize(s.uniqueAlbums, "album", formatCompact)}`} />
 				<StatTile {...FIGURE.days} value={formatNumber(s.activeDays)} sub={`${formatListening(s.avgMsPerActiveDay)} on an average day`} />
 				<StatTile {...FIGURE.first} value={formatDate(s.firstTs, { day: "numeric", month: "short", year: "numeric" })} sub={formatAgo(s.firstTs, now)} lead={dayLead(s.firstTs)} />

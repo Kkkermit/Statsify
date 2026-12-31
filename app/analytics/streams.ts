@@ -32,11 +32,6 @@ function monthsBefore(t: number, months: number): number {
 	return target.getTime();
 }
 
-export function toDateInput(t: number): string {
-	const d = new Date(t);
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /** Before any play, and after the years a date passes through as it's typed (0202). */
 const FIRST_YEAR = 2000;
 

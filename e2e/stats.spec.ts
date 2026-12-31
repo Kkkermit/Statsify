@@ -410,6 +410,46 @@ test("Import lines up the saved history's figures, row by row", async ({ page })
 		if (lefts[i] > lefts[i - 1]) expect(Math.abs(bottoms[i] - bottoms[i - 1]), `figure ${i + 1}`).toBeLessThanOrEqual(1);
 });
 
+test("a phone shows two figures to a row, whole, and the Overview's first ones without scrolling", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await enterDemo(page, "/");
+	await settled(page);
+	const keyStats = page.getByRole("region", { name: "Key stats" });
+	for (const label of ["Listening time", "Streams"])
+		await expect(keyStats.locator(".card").filter({ hasText: label })).toBeInViewport({ ratio: 1 });
+
+	await page.goto("/top/artists");
+	const artist = await page.locator('#main a[href^="/artist/"]').first().getAttribute("href");
+	for (const [path, region] of [
+		["/", "Key stats"],
+		["/insights", "Summary"],
+		["/top/genres?range=all_time", "All-time summary"],
+		["/streams?range=all", "Totals"],
+		[artist!, /^You and /],
+	] as const) {
+		await page.goto(path);
+		await settled(page);
+		const tiles = page.getByRole("region", { name: region }).locator(".card");
+		await expect(tiles.nth(3)).toBeVisible();
+		for (const width of [320, 360]) {
+			await page.setViewportSize({ width, height: 740 });
+			const figures = await tiles.evaluateAll((cards) =>
+				cards.slice(0, 4).map((card) => ({
+					y: Math.round(card.getBoundingClientRect().y),
+					cut: Array.from(card.querySelectorAll<HTMLElement>("p, p *"))
+						// Words only for screen readers are a pixel wide.
+						.filter((e) => e.clientWidth > 1 && getComputedStyle(e).overflow !== "visible" && e.scrollHeight > e.clientHeight + 2)
+						.map((e) => e.textContent),
+				})),
+			);
+			const inARow = figures.map((tile) => figures.filter((other) => other.y === tile.y).length);
+			expect(Math.max(...inARow), `${path} at ${width} px`).toBe(2);
+			expect(figures.flatMap((tile) => tile.cut), `${path} at ${width} px`).toEqual([]);
+			expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+		}
+	}
+});
+
 test("the now-playing card's controls line up with its text [all sizes]", async ({ page }) => {
 	await enterDemo(page, "/");
 	const main = page.locator("#main");
@@ -418,10 +458,12 @@ test("the now-playing card's controls line up with its text [all sizes]", async 
 	const repeat = main.getByRole("button", { name: /^Repeat/ }).first();
 	await expect(shuffle).toBeVisible();
 	const [t, s, r] = await Promise.all([box(title), box(shuffle), box(repeat)]);
-	const card = await title.evaluate((el) => getComputedStyle(el.parentElement!).justifyContent);
-	if (card === "center") {
-		// Under the cover (a phone), centred with the title.
-		expect(Math.abs((s.x + r.x + r.width) / 2 - (t.x + t.width / 2))).toBeLessThan(40);
+	const cover = await box(main.getByRole("link", { name: "Open now playing" }));
+	if (s.x < cover.x + cover.width) {
+		// On a phone, under the cover and the title, centred over the seek bar.
+		const seek = await box(main.getByRole("slider", { name: "Seek" }).first());
+		expect(s.y).toBeGreaterThanOrEqual(cover.y + cover.height);
+		expect(Math.abs((s.x + r.x + r.width) / 2 - (seek.x + seek.width / 2))).toBeLessThan(8);
 	} else {
 		// Beside the cover, starting where the text does, but for the button's own padding.
 		expect(Math.abs(s.x - t.x)).toBeLessThan(16);

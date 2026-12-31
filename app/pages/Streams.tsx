@@ -24,7 +24,6 @@ import {
 	resolveWindow,
 	STREAM_RANGES,
 	streamSeries,
-	toDateInput,
 	windowTotals,
 	type StreamBucket,
 	type StreamRangeId,
@@ -33,7 +32,7 @@ import {
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
-import { formatAverage, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, listeningFormat, pluralize } from "../lib/format";
+import { formatAverage, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, listeningFormat, pluralize, toDateInput } from "../lib/format";
 import { useArrival, useInterval } from "../lib/hooks";
 import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
@@ -240,7 +239,7 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 
 			<div aria-busy={stale || ds !== latest} className={cn("transition-opacity duration-200", stale && "opacity-60")}>
 				<h2 className="sr-only">{title}</h2>
-				<section aria-label="Totals" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
+				<section aria-label="Totals" className="grid grid-cols-2 gap-3 xs:gap-4 @3xl:grid-cols-4">
 					<StatTile
 						{...FIGURE.streams}
 						value={formatNumber(t.streams)}

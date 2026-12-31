@@ -14,6 +14,8 @@ import {
 	Tags,
 } from "lucide-react";
 import { formatNumber } from "../../lib/format";
+import { playsLink } from "../history/playsLink";
+import type { Lead } from "../ui/Lead";
 
 export const FIGURE = {
 	time: { label: "Listening time", icon: <Clock3 /> },
@@ -36,3 +38,6 @@ export const FIGURE = {
 
 /** Under the streams, where the number of plays is known too. */
 export const streamsNote = (plays: number): string => `Plays of 30 s or more, out of ${formatNumber(plays)}`;
+
+/** Where a listening time or a number of streams leads: to the plays it adds up. */
+export const playsLead = (from: number, to: number, period: string): Lead => ({ to: playsLink(from, to), hint: `every play ${period}` });

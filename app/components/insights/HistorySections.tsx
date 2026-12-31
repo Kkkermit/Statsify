@@ -10,7 +10,7 @@ import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber
 import { BUCKET_LABEL, BUCKET_TICK, inBucket, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
-import { FIGURE, streamsNote } from "../charts/figures";
+import { FIGURE, playsLead, streamsNote } from "../charts/figures";
 import { CalendarHeatmap, WeekHeatmap } from "../charts/Heatmaps";
 import { EntityArt } from "../history/EntityArt";
 import { dayLead, streakLead } from "../history/playsLink";
@@ -26,16 +26,18 @@ type OpenEntity = (ref: EntityRef) => void;
 const timeIn = (rows: { ms: number }[]) => listeningFormat(Math.max(0, ...rows.map((r) => r.ms)));
 
 export function SummarySection({ s }: { s: H.Summary }) {
+	const plays = s.firstTs && s.lastTs ? playsLead(s.firstTs, s.lastTs, "in this period") : null;
 	return (
 		<>
-			<section aria-label="Summary" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
+			<section aria-label="Summary" className="grid grid-cols-2 gap-3 xs:gap-4 @3xl:grid-cols-4">
 				<StatTile
-					className="xs:col-span-2"
+					className="col-span-2"
 					{...FIGURE.time}
 					value={formatListening(s.totalMs)}
 					sub={`${formatMinutes(s.totalMs)} · ${pluralize(s.totalMs / 3_600_000, "hour")}`}
+					lead={plays}
 				/>
-				<StatTile {...FIGURE.streams} value={formatCompact(s.streams)} sub={streamsNote(s.plays)} />
+				<StatTile {...FIGURE.streams} value={formatCompact(s.streams)} sub={streamsNote(s.plays)} lead={plays} />
 				<StatTile
 					{...FIGURE.days}
 					value={formatNumber(s.activeDays)}

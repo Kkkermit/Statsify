@@ -1,5 +1,5 @@
 import type { Summary } from "../../analytics/history";
-import { toDateInput } from "../../analytics/streams";
+import { toDateInput } from "../../lib/format";
 import type { Lead } from "../ui/Lead";
 
 /** Streams on the days from one time to another, or on the one day. */

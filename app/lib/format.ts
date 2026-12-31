@@ -153,6 +153,12 @@ export function formatTime(date: Date | number): string {
 	return formatDate(date, { hour: "numeric", minute: "2-digit" });
 }
 
+/** "2024-03-12", as date fields and addresses write a local day. */
+export function toDateInput(t: number): string {
+	const d = new Date(t);
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** A time to come: "at 3:42 PM", "tomorrow at 9:15 AM", or further off "on Saturday, 9:15 AM". */
 export function formatWhen(t: number, now = Date.now()): string {
 	const days = calendarDaysBetween(now, t);

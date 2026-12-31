@@ -8,8 +8,12 @@ import { ChartStatus, ChartTooltip } from "./ChartFrame";
 import { leaveUnlessTouch } from "./pointer";
 import { COLUMN_GAP, LABEL_CHAR_PX, labelStep, niceTicks } from "./scale";
 
+/** By its own width: two to a row on a phone, a tile has about 110 px for its words. */
+const TILE_BODY = "flex flex-col gap-1.5 p-3 @min-[14rem]:gap-2 @min-[14rem]:p-5";
+
 export function StatTile({
 	label,
+	period,
 	value,
 	sub,
 	icon,
@@ -18,6 +22,8 @@ export function StatTile({
 	className,
 }: {
 	label: string;
+	/** "30 days", after the label, or under it in a narrow tile. */
+	period?: string;
 	value: ReactNode;
 	sub?: ReactNode;
 	icon?: ReactNode;
@@ -27,27 +33,40 @@ export function StatTile({
 	className?: string;
 }) {
 	const leads = lead && typeof value === "string" ? { lead, value } : null;
+	const figure = "text-xl font-extrabold tracking-tight text-fg @min-[10.5rem]:text-2xl @min-[14rem]:text-3xl";
 	return (
-		<div className={cn("card card-interactive relative flex min-w-0 flex-col gap-2 p-5", className)}>
-			<div className="flex items-center justify-between gap-2">
-				<p className="text-sm font-medium text-muted">
-					{label}
-					{leads ? <LeadMark /> : null}
-				</p>
-				{icon ? <span aria-hidden className="text-accent-text [&_svg]:size-4">{icon}</span> : null}
+		<div className={cn("card card-interactive @container relative min-w-0", className)}>
+			<div className={TILE_BODY}>
+				<div className="flex items-start justify-between gap-2">
+					<p className="text-xs font-medium text-muted @min-[14rem]:text-sm">
+						{label}
+						{period ? (
+							<>
+								<span className="hidden @min-[14rem]:inline"> · </span>
+								<span className="block @min-[14rem]:inline">
+									{period}
+									{leads ? <LeadMark /> : null}
+								</span>
+							</>
+						) : leads ? (
+							<LeadMark />
+						) : null}
+					</p>
+					{icon ? <span aria-hidden className="hidden text-accent-text @min-[9.25rem]:block [&_svg]:size-4">{icon}</span> : null}
+				</div>
+				{leads ? (
+					<p className={figure}>
+						<LeadText lead={leads.lead} className="line-clamp-3 [overflow-wrap:anywhere] @min-[14rem]:line-clamp-2">
+							{leads.value}
+						</LeadText>
+					</p>
+				) : (
+					<p className={cn(figure, "line-clamp-3 break-words @min-[14rem]:line-clamp-2")}>{value}</p>
+				)}
+				{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
+					<p className="line-clamp-3 text-xs break-words text-muted @min-[14rem]:line-clamp-2 @min-[14rem]:text-sm">{sub}</p>
+				) : null}
 			</div>
-			{leads ? (
-				<p className="text-3xl font-extrabold tracking-tight text-fg">
-					<LeadText lead={leads.lead} className="line-clamp-2 [overflow-wrap:anywhere]">
-						{leads.value}
-					</LeadText>
-				</p>
-			) : (
-				<p className="line-clamp-2 text-3xl font-extrabold tracking-tight break-words text-fg">{value}</p>
-			)}
-			{delta ? <Delta value={delta.value} label={delta.label} /> : sub ? (
-				<p className="line-clamp-2 text-sm break-words text-muted">{sub}</p>
-			) : null}
 		</div>
 	);
 }
@@ -57,7 +76,7 @@ function Delta({ value, label }: { value: number; label: string }) {
 	// Rounded away from zero either way: Math.round alone would show +0.5 % as a rise and −0.5 % as no change.
 	const pct = Math.sign(value) * Math.round(Math.abs(value * 100));
 	return (
-		<p className="text-sm text-muted">
+		<p className="text-xs text-balance text-muted @min-[14rem]:text-sm">
 			<span className={cn("font-semibold", pct > 0 ? "text-accent-text" : "text-fg")}>
 				{pct === 0 ? null : (
 					<>
@@ -75,10 +94,12 @@ function Delta({ value, label }: { value: number; label: string }) {
 /** StatTile's card, padding and line heights, so nothing moves when it fills in. */
 export function StatTileSkeleton({ className }: { className?: string }) {
 	return (
-		<div aria-hidden className={cn("card flex min-w-0 flex-col gap-2 p-5", className)}>
-			<Skeleton className="my-0.5 h-4 w-1/2" />
-			<Skeleton className="my-1 h-7 w-2/3" />
-			<Skeleton className="my-0.5 h-4 w-3/5" />
+		<div aria-hidden className={cn("card @container min-w-0", className)}>
+			<div className={TILE_BODY}>
+				<Skeleton className="my-0.5 h-3 w-1/2 @min-[14rem]:h-4" />
+				<Skeleton className="my-1 h-5 w-2/3 @min-[10.5rem]:h-6 @min-[14rem]:h-7" />
+				<Skeleton className="my-0.5 h-3 w-3/5 @min-[14rem]:h-4" />
+			</div>
 		</div>
 	);
 }

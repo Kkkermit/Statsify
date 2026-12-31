@@ -120,7 +120,7 @@ function YourListening({
 		>
 			{/* By the section's own width: a sidebar on either side leaves it half a laptop's window. */}
 			<div className="@container/you">
-				<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
+				<div className="grid grid-cols-2 gap-3 @xs:gap-4 @4xl:grid-cols-4">
 					<StatTile {...FIGURE.time} value={formatListening(history.ms)} />
 					<StatTile {...FIGURE.streams} value={formatNumber(history.plays)} />
 					<StatTile {...FIGURE.rankByTime} value={history.rank ? `#${history.rank}` : "–"} sub="Among your artists" />
@@ -226,7 +226,7 @@ export default function Artist() {
 			content: (
 				<div role="status" aria-label="Loading your history with this artist" className="@container mt-10 first:mt-0 lg:mt-12">
 					<Skeleton className="mb-4 h-7 w-64 max-w-full" />
-					<div className="grid grid-cols-1 gap-4 @xs:grid-cols-2 @4xl:grid-cols-4">
+					<div className="grid grid-cols-2 gap-3 @xs:gap-4 @4xl:grid-cols-4">
 						{Array.from({ length: 4 }, (_, i) => (
 							<StatTileSkeleton key={i} />
 						))}
