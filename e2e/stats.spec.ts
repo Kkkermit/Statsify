@@ -224,6 +224,13 @@ test("Insights on a phone: the calendar opens on the latest weeks, hours and dat
 		.poll(() => calendar.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft))
 		.toBeLessThanOrEqual(2);
 	expect(await calendar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+	// Named or not, every day of the week is the same distance from the next.
+	const days = await calendar.evaluate((el) =>
+		[...el.querySelectorAll("[data-day]")].slice(1, 200).map((day) => day.getBoundingClientRect().top),
+	);
+	const rows = [...new Set(days.map(Math.round))].sort((a, b) => a - b);
+	const gaps = rows.slice(1).map((top, i) => top - rows[i]);
+	expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
 
 	const week = page.getByRole("region", { name: "When you listen" });
 	const ranges = await labelLayout(week, "^(\\w+s, )?\\d{1,2} (AM|PM)–\\d{1,2} (AM|PM)$");
