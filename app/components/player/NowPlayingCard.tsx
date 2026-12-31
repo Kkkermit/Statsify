@@ -67,8 +67,8 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 				<div className="min-w-0">
 					<p className="eyebrow flex items-center gap-2">
 						{playing ? <Equalizer /> : null}
-						{playing ? "Now playing" : "Paused"}
-						{device ? <span className="font-medium tracking-normal normal-case">· on {device.name}</span> : null}
+						<span className="shrink-0">{playing ? "Now playing" : "Paused"}</span>
+						{device ? <span className="truncate font-medium tracking-normal normal-case">· on {device.name}</span> : null}
 					</p>
 					<div className="flex min-w-0 items-center gap-2 @lg:mt-2">
 						<h2 className="min-w-0 text-lg leading-tight font-extrabold tracking-tight @max-lg:line-clamp-2 @lg:truncate @lg:text-2xl sm:@lg:text-3xl">{track.name}</h2>
