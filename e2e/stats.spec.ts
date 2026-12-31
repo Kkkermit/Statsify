@@ -242,6 +242,21 @@ test("the long-tail charts say what they list", async ({ page }) => {
 	await expect(page.getByRole("region", { name: "Most skipped" })).toContainText(/\d+% of \d+ plays?/);
 });
 
+test("the listening heatmap fits a tablet held upright, and a laptop with the queue beside it, totals included", async ({ page }) => {
+	await seedDemo(page, { queueOpen: true });
+	for (const [width, height] of [
+		[768, 1024],
+		[820, 1180],
+		[1280, 800],
+	]) {
+		await page.setViewportSize({ width, height });
+		await page.goto("/insights");
+		const hours = page.getByRole("region", { name: /^Listening by day of the week and hour/ });
+		await expect(hours).toBeVisible();
+		expect(await hours.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} px`).toBeLessThanOrEqual(0);
+	}
+});
+
 test("the listening heatmap keeps each day's total on one line", async ({ page }) => {
 	// 46 Mondays with an hour each and one with eleven minutes: the longest total not given in days.
 	const monday = Date.UTC(2024, 0, 1, 12);

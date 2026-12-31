@@ -149,7 +149,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 				<div
 					role="img"
 					aria-label={`${label}. Busiest: ${WEEKDAYS[stats.peak.r]} ${hourRange(stats.peak.c)}, ${formatListening(stats.max)}.`}
-					className="grid min-w-[40rem] gap-[3px]"
+					className="grid min-w-[35rem] gap-[3px]"
 					style={{ gridTemplateColumns: `2.75rem repeat(24, minmax(0, 1fr)) 4.75rem` }}
 				>
 					<div />
