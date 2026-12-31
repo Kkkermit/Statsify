@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { noSeriousA11y, openPage, playerBar, seedDemo, settled, trackErrors } from "./helpers";
+import { announced, noSeriousA11y, openPage, playerBar, recordAnnouncements, seedDemo, settled, trackErrors, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 
 /** Getting around: addresses, Back and Forward, the search, and what names, dates and figures lead to. */
@@ -13,11 +13,14 @@ test("a page's address keeps the period and the list it shows, and Back returns 
 	await period.getByRole("radio", { name: "Last 90 days" }).click();
 	await expect(page).toHaveURL(/\/insights\?period=90d$/);
 	await settled(page);
-	await page.getByRole("list", { name: "Top artists" }).getByRole("button").first().click();
+	const artist = page.getByRole("list", { name: "Top artists" }).getByRole("button").first();
+	await artist.click();
 	await page.getByRole("dialog").getByRole("link", { name: "Artist page" }).click();
 	await expect(page).toHaveURL(/\/artist\//);
 	await page.goBack();
 	await expect(period.getByRole("radio", { name: "Last 90 days" })).toBeChecked();
+	// What opened the sheet has the focus again.
+	await expect(artist).toBeFocused();
 	await page.getByRole("radio", { name: "Taste profile" }).click();
 	await expect(page).toHaveURL(/\/insights\?period=90d&tab=taste$/);
 	await page.reload();
@@ -312,6 +315,50 @@ test("going back to a long playlist finds it where it was left, still searched",
 	await expect(songs).toHaveText(matching);
 	await expect(main.getByText(song, { exact: true })).toBeInViewport();
 	await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(3000);
+});
+
+test("Back gives focus back to what the page was left by: a card, a row far down a list, a song's menu", async ({ page }) => {
+	await recordAnnouncements(page);
+	await mockSpotify(page, { playlistSizes: [400] });
+	await visit(page, "/library");
+	const main = page.getByRole("main");
+	const heading = main.getByRole("heading", { level: 1 });
+	const card = main.getByRole("link", { name: "Playlist 1", exact: true });
+	await card.focus();
+	await page.keyboard.press("Enter");
+	await expect(heading).toHaveText("Playlist 1");
+	await expect(heading).toBeFocused();
+
+	// Many rows name the same artist: the one that was pressed.
+	await main.evaluate((el) => el.scrollTo(0, 12_000));
+	const row = main.getByRole("row").nth(12);
+	await expect(row).toBeInViewport();
+	const song = (await row.getByText(/^Track \d+$/).innerText()).trim();
+	const artist = row.getByRole("link", { name: /^Artist/ });
+	await artist.click();
+	await expect(heading).toHaveText(/^Artist \d+$/);
+	const saidBefore = (await announced(page)).length;
+	await page.goBack();
+	const back = main.getByRole("row").filter({ has: page.getByText(song, { exact: true }) });
+	await expect(back.getByRole("link", { name: /^Artist/ })).toBeFocused();
+	// The list says how many songs it has as well.
+	await expect.poll(async () => (await announced(page)).slice(saidBefore)).toContain("Playlist 1");
+
+	const more = back.getByRole("button", { name: `More options for ${song}` });
+	await more.click();
+	await page.getByRole("menuitem", { name: "Go to album" }).click();
+	await expect(heading).toHaveText(/^Album/);
+	await page.goBack();
+	await expect(more).toBeFocused();
+
+	await page.goBack();
+	await expect(card).toBeFocused();
+	// The sidebar's links aren't the page's.
+	await openPage(page, "Settings");
+	await expect(heading).toHaveText("Settings");
+	await page.goBack();
+	await expect(heading).toHaveText("Library");
+	await expect(heading).toBeFocused();
 });
 
 test("Top charts keeps its time range on the way back from an artist", async ({ page }) => {

@@ -42,8 +42,9 @@ swipe it for earlier ones.
 
 - **Dates lead somewhere:** a record, your busiest day or a day in the calendar opens the plays of
   that day on **Streams**, where **Previous** and **Next** step to the period before or after.
-- **Going back** returns to a list as you left it, with your search and sorting. A page's address says
-  what it shows (the tab, the period), so in a browser you can bookmark it or send it to yourself.
+- **Going back** returns to a list as you left it, with your search and sorting, and the keyboard to the
+  link you left by. A page's address says what it shows (the tab, the period), so in a browser you can
+  bookmark it or send it to yourself.
 - **Song lists:** select a song's number (or double-click its row) to play it; its **⋯** menu has the
   rest. On a phone-wide screen the lists leave out each song's length, so its title has room.
 
