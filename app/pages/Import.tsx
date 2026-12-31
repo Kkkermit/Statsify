@@ -300,7 +300,7 @@ function ImportedFiles({ files }: { files: FileResult[] }) {
 					<caption className="sr-only">What was imported from each file</caption>
 					<thead className="text-muted">
 						<tr>
-							<th scope="col" className="w-full py-2 pr-4 font-semibold">File</th>
+							<th scope="col" className="w-full py-2 font-semibold">File</th>
 							{figures.map(({ key, title, tip }) => (
 								<th key={key} scope="col" className="py-2 pl-4 text-right font-semibold whitespace-nowrap" data-tip={tip}>
 									{title}
@@ -312,7 +312,7 @@ function ImportedFiles({ files }: { files: FileResult[] }) {
 						{files.map((file, i) => (
 							// By position: two files can share a name (a zip and a file from inside it, or two exports).
 							<tr key={i} className="border-t border-line">
-								<td className="min-w-36 py-2.5 pr-4">
+								<td className="min-w-36 py-2.5">
 									<span className="block font-medium wrap-anywhere">{file.name}</span>
 									<span className={cn("block text-xs", file.error ? "text-danger" : "text-muted")}>{file.error ?? kindLabel(file.kind)}</span>
 								</td>
