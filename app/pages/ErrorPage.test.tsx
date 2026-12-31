@@ -38,3 +38,25 @@ it("puts the error screen in place of the page that crashed, and the next page i
 	expect(await screen.findByRole("heading", { name: "Your library" })).toBeInTheDocument();
 	expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("goes to the overview inside the app while offline, when there is nothing to load it from", async () => {
+	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+	render(
+		<MemoryRouter initialEntries={["/broken"]}>
+			<Routes>
+				<Route
+					element={
+						<RouteErrorBoundary>
+							<Outlet />
+						</RouteErrorBoundary>
+					}
+				>
+					<Route index element={<h1>Your overview</h1>} />
+					<Route path="broken" element={<Broken />} />
+				</Route>
+			</Routes>
+		</MemoryRouter>,
+	);
+	await userEvent.click(screen.getByRole("link", { name: "Go to overview" }));
+	expect(await screen.findByRole("heading", { name: "Your overview" })).toBeInTheDocument();
+});
