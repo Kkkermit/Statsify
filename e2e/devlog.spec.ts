@@ -131,7 +131,8 @@ test("a server error is a retryable error state, one click from its details [all
 	await expect(failed).toHaveCount(1);
 	await expect(failed).toBeVisible();
 	await devlog(page).getByRole("radio", { name: /^Network/ }).click();
-	await expect(devlog(page).getByRole("list", { name: "Log entries" }).getByRole("button", { name: /500 spotify GET \/v1\/me\/top\/tracks\?time_range=short_term.* Something broke · Tried again [\d.]+ m?s after 2 failed tries/ })).toBeVisible();
+	// Its last two tries share an entry when nothing came between them.
+	await expect(devlog(page).getByRole("list", { name: "Log entries" }).getByRole("button", { name: /500 spotify GET \/v1\/me\/top\/tracks\?time_range=short_term.* Something broke · Tried again (?:[\d.]+ m?s )?after 2 failed tries/ })).toBeVisible();
 	expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 	expect(errors).toEqual([]);
 });
@@ -154,13 +155,14 @@ test("the developer log fits a small phone, holds still while it's read, and say
 
 	await log.getByRole("radio", { name: "All" }).click();
 	const top = list.getByRole("button").first();
-	const words = await top.innerText();
+	// Not innerText, which is empty until the browser has drawn the row.
+	const words = await top.textContent();
 	await top.click();
 	await page.evaluate(() => console.warn("Arrived while reading"));
 	const newer = log.getByRole("button", { name: /^\d+ new$/ });
 	await expect(newer).toBeVisible();
 	await expect(list.getByText("Arrived while reading")).toHaveCount(0);
-	expect(await list.getByRole("button").first().innerText()).toBe(words);
+	expect(await list.getByRole("button").first().textContent()).toBe(words);
 	await newer.click();
 	await expect(list.getByText("Arrived while reading")).toBeVisible();
 	expect(errors.filter((e) => !/429|Arrived while reading/.test(e))).toEqual([]);

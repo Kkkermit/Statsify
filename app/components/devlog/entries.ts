@@ -77,9 +77,10 @@ const failedCall = (e: LogEntry) => e.ok === false && e.status !== CANCELLED;
 const callOf = (e: LogEntry) => (e.method === undefined || e.status === CANCELLED ? undefined : `${e.method} ${e.url}`);
 
 export interface Attempt {
-	/** Tries before this one, and how long after the last of them it came. */
+	/** Tries before this one: before the latest, for tries that share an entry. */
 	failures: number;
-	after: number;
+	/** How long after the last of them it came. An entry that several share only knows when the first and the latest did. */
+	after?: number;
 }
 
 /** Of `entries`, oldest first, the calls that were tried again after failing. */
@@ -94,8 +95,9 @@ export function attemptsIn(entries: readonly LogEntry[]): Map<number, Attempt> {
 			before && e.t - before.at < RETRY_WITHIN_MS
 				? { failures: before.failures, after: Math.max(0, e.t - before.at) }
 				: undefined;
-		if (again) out.set(e.id, again);
-		if (failedCall(e)) failing.set(call, { failures: (again?.failures ?? 0) + (e.count ?? 1), at: endedAt(e) });
+		const failures = (again?.failures ?? 0) + (e.count ?? 1);
+		if (again) out.set(e.id, e.count && failedCall(e) ? { failures: failures - 1 } : again);
+		if (failedCall(e)) failing.set(call, { failures, at: endedAt(e) });
 		else if (before) failing.delete(call);
 	}
 	return out;
@@ -122,7 +124,8 @@ export function noteOf(e: LogEntry, attempt?: Attempt): string {
 	if (said) notes.push(said);
 	if (attempt) {
 		const tries = `${formatNumber(attempt.failures)} failed ${attempt.failures === 1 ? "try" : "tries"}`;
-		notes.push(e.ok ? `Worked after ${tries}` : `Tried again ${howLong(attempt.after)} after ${tries}`);
+		const wait = attempt.after === undefined ? "" : `${howLong(attempt.after)} `;
+		notes.push(e.ok ? `Worked after ${tries}` : `Tried again ${wait}after ${tries}`);
 	}
 	return notes.join(" · ");
 }
