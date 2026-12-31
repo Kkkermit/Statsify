@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
 import { useHistory } from "../../history/store";
-import { clearDevlog, devlog } from "../../lib/devlog";
+import { useSyncStatus } from "../../history/sync";
+import { clearDevlog, devlog, log, type LogEntry } from "../../lib/devlog";
 import { formatNumber, pluralize } from "../../lib/format";
 import { usePlayer } from "../../player/store";
 import { useSettings } from "../../settings/store";
@@ -16,11 +17,19 @@ const show = (key: string, value: unknown): string => {
 	}
 };
 
+/** What outlasts the session it is from: why it ended, and nothing of what the account holds. */
+const LASTING = new Set(["app", "network", "performance", "session", "spotify sign-in", "storage"]);
+const outlastsSession = (e: LogEntry) => LASTING.has(e.source);
+
+let shown = false;
+
 /** Records pages, playback, sessions, settings and history changes in the developer log. */
 export function useDevlogWatchers(): void {
 	const location = useLocation();
 	useEffect(() => {
 		devlog.nav(`${location.pathname}${location.search}`);
+		if (!shown) log({ kind: "event", source: "performance", message: "First page on screen, counted from the start", ms: Math.round(performance.now()) });
+		shown = true;
 	}, [location.pathname, location.search]);
 
 	useEffect(() => {
@@ -29,19 +38,24 @@ export function useDevlogWatchers(): void {
 				if (s.issue !== p.issue && s.issue) devlog.warn("player", `Problem: ${s.issue}`);
 				if (s.launching !== p.launching) devlog.event("player", s.launching ? "Starting Spotify in the background" : "Background start finished");
 				const now = s.state?.item;
-				if (now && now.uri !== p.state?.item?.uri) devlog.event("player", `Now playing: ${now.name} · ${now.artists[0]?.name ?? ""}`, { uri: now.uri, device: s.state?.device?.name, progressMs: s.state?.progressMs, context: s.state?.context?.uri });
+				if (now && now.uri !== p.state?.item?.uri) devlog.event("player", `Now playing: ${now.name} · ${now.artists[0]?.name ?? ""}`, { uri: now.uri, device: s.state?.device?.type, progressMs: s.state?.progressMs, context: s.state?.context?.uri });
 				if (s.state && p.state && s.state.isPlaying !== p.state.isPlaying) devlog.event("player", s.state.isPlaying ? "Playing" : "Paused");
 				const device = s.state?.device;
-				if (device && device.id !== p.state?.device?.id) devlog.event("player", `Device: ${device.name} (${device.type})`);
+				if (device && device.id !== p.state?.device?.id) devlog.event("player", `Device: ${device.type}`);
 				if (p.state && !s.state && p.loaded) devlog.event("player", "Nothing playing (no active device)");
 			}),
 			useAuth.subscribe((s, p) => {
+				if (s.error && s.error !== p.error) devlog.error("session", s.error);
 				if (s.status === p.status && s.session === p.session) return;
 				// The log holds the account's data, which whoever uses this device next mustn't be able to read.
 				if (p.status === "signed-in" && (s.status === "signed-out" || s.status === "demo" || (s.status === "signed-in" && s.session !== p.session))) {
-					clearDevlog();
+					clearDevlog(outlastsSession);
 					devlog.event("session", `${p.status} → ${s.status} (earlier entries cleared: they held that account's data)`);
 				} else devlog.event("session", `${p.status} → ${s.status}`);
+			}),
+			useSyncStatus.subscribe((s, p) => {
+				if (s.error && s.error !== p.error) devlog.warn("history", s.saveFailed ? "New plays couldn't be saved" : "New plays couldn't be fetched", s.error);
+				else if (s.lastSync && s.lastSync !== p.lastSync) devlog.event("history", "Checked for new plays");
 			}),
 			useSettings.subscribe((s, p) => {
 				const changes = (Object.keys(s) as (keyof typeof s)[]).filter((k) => typeof s[k] !== "function" && s[k] !== p[k]);

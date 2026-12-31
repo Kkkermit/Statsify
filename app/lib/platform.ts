@@ -3,7 +3,7 @@
  * Tauri modules load lazily so the web bundle never carries them.
  */
 import type { MaterialWindow } from "../visuals/windowMaterial";
-import { log } from "./devlog";
+import { logCall } from "./devlog";
 import { desktopOs, IS_DESKTOP, IS_MAC } from "./env";
 import { toast } from "./notify";
 import { asRecord } from "./validate";
@@ -78,13 +78,14 @@ function summarizeResult(cmd: string, result: unknown): unknown {
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
 	const core = await import("@tauri-apps/api/core");
-	const started = performance.now();
+	const sent = summarizeArgs(cmd, args);
+	const end = logCall({ kind: "ipc", source: "desktop", message: cmd, method: cmd, data: { args: sent } });
 	try {
 		const result = await core.invoke<T>(cmd, args);
-		log({ kind: "ipc", source: "desktop", message: `${cmd} → ok`, method: cmd, status: "ok", ok: true, ms: Math.round(performance.now() - started), data: { args: summarizeArgs(cmd, args), result: summarizeResult(cmd, result) } });
+		end({ message: `${cmd} → ok`, status: "ok", ok: true, data: { args: sent, result: summarizeResult(cmd, result) } });
 		return result;
 	} catch (err) {
-		log({ kind: "ipc", source: "desktop", message: `${cmd} → ${typeof err === "string" ? err : "error"}`, method: cmd, status: "error", ok: false, ms: Math.round(performance.now() - started), data: { args: summarizeArgs(cmd, args), error: err } });
+		end({ message: `${cmd} → ${typeof err === "string" ? err : "error"}`, status: "error", ok: false, data: { args: sent, error: err } });
 		throw err;
 	}
 }

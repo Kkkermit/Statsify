@@ -603,7 +603,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				if (!(await inTurn(pressed("device"), () => api.transferPlayback(deviceId, playNow))) || gen !== generation) return false;
 				lastLocalChange = Date.now();
 				set({ issue: null });
-				if (label) toast(playNow ? `Playing on ${label}` : `Ready to play on ${label}`, { tone: "success" });
+				if (label) toast(playNow ? `Playing on ${label}` : `Ready to play on ${label}`, { tone: "success", logAs: "Playback moved to another device" });
 				scheduleRefresh(get);
 				return true;
 			} catch (err) {
@@ -611,7 +611,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				// It has gone offline since the list was loaded.
 				if (err instanceof SpotifyError && err.code === "not_found" && gen === generation) {
 					lastLocalChange = 0;
-					toast(`${label ?? "That device"} isn't online any more`, { description: "Open Spotify on it, or choose another device.", tone: "error" });
+					toast(`${label ?? "That device"} isn't online any more`, { description: "Open Spotify on it, or choose another device.", tone: "error", logAs: "The device isn't online any more" });
 					return false;
 				}
 				return failed(err, gen);
