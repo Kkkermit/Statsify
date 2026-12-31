@@ -3,9 +3,9 @@
  * Kept outside the Import page, since an import goes on (and says how it ended) while other pages are open.
  */
 import { create } from "zustand";
-import { mergePart, partSize } from "../accountData/parts";
+import { joinOffers, partSize } from "../accountData/parts";
 import { keepParts } from "../accountData/store";
-import { PART_IDS, type FoundData, type PartId, type Parts } from "../accountData/types";
+import { PART_IDS, type FoundData, type PartId } from "../accountData/types";
 import { someParts } from "../components/accountData/partText";
 import { pluralize } from "../lib/format";
 import { toast } from "../lib/notify";
@@ -177,18 +177,11 @@ export async function deleteHistory(): Promise<void> {
 	forgetImport();
 }
 
-/** Both exports' parts, as keeping one after the other would leave them. */
-function mergedParts(earlier: Partial<Parts>, later: Partial<Parts>): Partial<Parts> {
-	const parts = { ...earlier };
-	for (const id of PART_IDS) mergePart(parts, id, later);
-	return parts;
-}
-
 /** What the files of one import held, those added while it ran included. */
 const withMore = (before: FoundData | null, more: FoundData | null): FoundData | null =>
 	before && more
 		? {
-				parts: mergedParts(before.parts, more.parts),
+				parts: joinOffers(before.parts, more.parts),
 				leftAlone: [...new Set([...before.leftAlone, ...more.leftAlone])],
 				unread: [...before.unread, ...more.unread],
 			}
@@ -255,7 +248,7 @@ export async function startImport(files: File[], owner: string, openImport: () =
 	// Parts an earlier import left waiting stay on offer, with these.
 	const before = waiting(owner).found ?? null;
 	const all: FoundData | null =
-		found && before ? { ...found, parts: mergedParts(before.parts, found.parts) } : (found ?? before);
+		found && before ? { ...found, parts: joinOffers(before.parts, found.parts) } : (found ?? before);
 	const read = plays !== null;
 	useImportJob.setState({ ...IDLE, ...waiting(owner), owner, results: read ? results : null, found: all, error });
 	if (cancelled)

@@ -93,6 +93,8 @@ What you keep stays on this device, for the account you're signed in to. It isn'
   listening history stays. To add a part you left out, import the same file again.
 - **Import a newer export:** a new library, set of playlists or ad interests replaces the one you
   kept; the rest adds to it. Statsify says so before you choose, in case the file is the older one.
+  If you add an export's files one by one, choose what to keep after the last one, so that
+  `Playlist2.json` doesn't replace the playlists of `Playlist1.json`.
 
 Spotify doesn't document these files and changes them now and then. If Statsify can't make sense of
 one, it says so and leaves it out: please

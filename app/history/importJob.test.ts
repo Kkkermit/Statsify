@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { demoAccountData } from "../accountData/demo";
+import { PartsReader } from "../accountData/reader";
 import { loadAccountData, updateAccountData } from "../accountData/storage";
 import type * as AccountStorage from "../accountData/storage";
 import type { FoundData, Parts } from "../accountData/types";
@@ -328,6 +329,41 @@ describe("what an import finds besides plays", () => {
 		expect(job().found!.parts.searches!.searches.map((s) => s.query)).toEqual(["in 2024", "in 2023"]);
 	});
 
+	it("adds to the playlists on offer those of the export's next file", async () => {
+		const file = (...lists: [name: string, first: number, last: number][]) => {
+			const reader = new PartsReader();
+			const items = (first: number, last: number) =>
+				Array.from({ length: last - first + 1 }, (_, i) => ({
+					track: { trackName: `Song ${first + i}`, artistName: "A" },
+				}));
+			const playlists = lists.map(([name, first, last]) => ({
+				name,
+				lastModifiedDate: "2026-05-01",
+				items: items(first, last),
+			}));
+			reader.read("playlists", "Playlist1.json", { playlists });
+			return reader.finish();
+		};
+		// "Long" goes on from the first file to the second.
+		const [one, two, three] = [
+			file(["Short", 1, 3], ["Long", 1, 20]),
+			file(["Long", 18, 35], ["Mid", 5, 6]),
+			file(["Last", 40, 41]),
+		];
+		for (const files of [
+			[one, two, three],
+			[three, two, one],
+			[one, three, two, one, two],
+		]) {
+			useImportJob.setState({ found: null });
+			for (const f of files) await importParts(f);
+			const { lists, songs } = job().found!.parts.playlists!;
+			expect(lists.map((p) => `${p.name} ${p.songs.length}`).sort()).toEqual(["Last 2", "Long 38", "Mid 2", "Short 3"]);
+			const long = lists.find((p) => p.name === "Long")!;
+			expect(new Set(long.songs.map((i) => songs[i].name)).size).toBe(35);
+		}
+	});
+
 	it("can be declined, and brought back while the toast shows", async () => {
 		await importParts({ library, searches });
 		tickParts(["searches"], false);
@@ -380,7 +416,11 @@ describe("what an import finds besides plays", () => {
 });
 
 describe("an export without plays", () => {
-	const found: FoundData = { parts: { interests: { interests: ["Coffee"], codes: null } }, leftAlone: ["payments"], unread: [] };
+	const found: FoundData = {
+		parts: { interests: { interests: ["Coffee"], codes: null } },
+		leftAlone: ["payments"],
+		unread: [],
+	};
 
 	it("hands over what it held and leaves the history as it was, saving nothing", async () => {
 		const first = startImport(FILES, "me", open);

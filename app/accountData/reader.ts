@@ -7,7 +7,7 @@ import { adInterest } from "./adInterests";
 import { isObj, link, num, parseTime, rows, str } from "./fields";
 import { LIBRARY_LISTS, type PartFile } from "./files";
 import { findTexts, PROMPT_KEYS, readPodcasts, TASTE_KEYS, VOICE_KEYS } from "./freeText";
-import { CAPS, sanitizeParts, text, uri } from "./parts";
+import { CAPS, sanitizeParts, songId, text, uri } from "./parts";
 import { Recaps, type Reading } from "./recaps";
 import type {
 	DatedText,
@@ -42,7 +42,6 @@ function putAt<T>(all: Map<string, T>, key: string, x: T): void {
 	if (all.size < CAPS.items || all.has(key)) all.set(key, x);
 }
 
-const songId = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}\u0001${s.album ?? ""}`;
 const itemId = (i: SavedItem) => i.uri ?? `${i.name}\u0001${i.by ?? ""}`;
 
 function readSong(x: unknown): SavedSong | null {
