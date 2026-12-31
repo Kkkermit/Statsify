@@ -3,6 +3,7 @@ import {
 	useCallback,
 	useDeferredValue,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -36,7 +37,7 @@ import { Segmented } from "../ui/Controls";
 import { Dialog } from "../ui/Dialog";
 import { FilterInput } from "../ui/FilterInput";
 import { openDevTools } from "./devtools";
-import { attemptsIn, filterFor, groupProblems, lastAt, lineOf, onTab } from "./entries";
+import { attemptsIn, filterFor, groupProblems, lineOf, onTab } from "./entries";
 import { LogRow } from "./LogRow";
 import { deviceInfo, infoText, stateInfo, type SystemInfo } from "./systemInfo";
 
@@ -110,7 +111,6 @@ async function exportLog(): Promise<void> {
 /** The log as it was when someone stopped to read it, so nothing moves under them. */
 interface Held {
 	list: readonly LogEntry[];
-	at: number;
 	epoch: number;
 	/** With Pause, which lasts until Resume, rather than by scrolling or opening an entry. */
 	paused: boolean;
@@ -126,7 +126,8 @@ function Entries({ tab, query, setQuery }: { tab: DevlogTab; query: string; setQ
 	// Once cleared, as when its account signs out, what was held must not be shown any more.
 	const held = holding?.epoch === devlogEpoch() ? holding : null;
 	const all = useMemo(() => {
-		const now = getDevlog();
+		// A copy: the log itself changes in place.
+		const now = [...getDevlog()];
 		if (!held?.list.some((e) => e.status === WAITING)) return held?.list ?? now;
 		// How a call ended shows all the same. One not found has been counted into the entry before it.
 		return held.list.flatMap((e) => (e.status === WAITING ? (now.find((x) => x.id === e.id) ?? []) : e));
@@ -139,18 +140,21 @@ function Entries({ tab, query, setQuery }: { tab: DevlogTab; query: string; setQ
 		for (let i = all.length - 1; i >= 0; i--) if (onTab(all[i], tab)) onThis.push(all[i]);
 		const rows = tab === "errors" ? groupProblems(onThis) : onThis;
 		return { shown: rows.filter(filterFor(q)), total: rows.length, attempts: attemptsIn(all) };
-		// `all` is the same array changed in place: the log's version marks changes.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [all, held ? 0 : version, tab, q]);
-	const fresh = held ? getDevlog().filter((e) => lastAt(e) > held.at && onTab(e, tab)).length : 0;
+	}, [all, tab, q]);
+	const before = useMemo(() => new Map(held?.list.map((e) => [e.id, e.count ?? 1])), [held]);
+	const fresh = held ? getDevlog().filter((e) => (e.count ?? 1) > (before.get(e.id) ?? 0) && onTab(e, tab)).length : 0;
 
+	// What is on screen, not the log as it is by now: with entries that aren't drawn yet, the row being
+	// pressed would move from under the pointer before the click.
+	const drawn = useRef(all);
+	useLayoutEffect(() => void (drawn.current = all), [all]);
 	const hold = useCallback((paused: boolean) => {
 		setHeld((h) =>
 			h?.epoch === devlogEpoch()
 				? paused && !h.paused
 					? { ...h, paused }
 					: h
-				: { list: [...getDevlog()], at: Date.now(), epoch: devlogEpoch(), paused },
+				: { list: drawn.current, epoch: devlogEpoch(), paused },
 		);
 	}, []);
 	const follow = () => {
