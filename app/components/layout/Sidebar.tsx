@@ -1,9 +1,8 @@
 import { ChevronsLeft, LogIn, LogOut } from "lucide-react";
 import { Fragment, useRef } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { cn } from "../../lib/cn";
 import { useMediaQuery, useScrollMore } from "../../lib/hooks";
-import { useShelf } from "../../library/shelf";
 import { useNavPrefs } from "../../settings/layout";
 import { useSettings } from "../../settings/store";
 import { signOut, useAuth } from "../../spotify/auth";
@@ -32,11 +31,10 @@ export function Sidebar() {
 	const shortcutWorks = (sequence?: string) => Boolean(sequence && (singleKeys || !sequence.split(" ").some(isSingleKey)));
 	// Its scrollbar is hidden: a fade at the bottom says there are pins below.
 	const scrollRef = useRef<HTMLDivElement>(null);
-	const pins = useShelf().pins.length;
 	const { order, hidden } = useNavPrefs();
 	const links = arrangeNav(order, hidden);
 	const section = useSection();
-	useScrollMore(scrollRef, `${pins}${collapsedSetting}${links.length}`, "y");
+	useScrollMore(scrollRef, useLocation().pathname, "y");
 
 	return (
 		<nav
@@ -70,46 +68,49 @@ export function Sidebar() {
 				<ChevronsLeft aria-hidden className={cn("size-4 transition-transform duration-300", collapsedSetting && "rotate-180")} />
 			</button>
 
-			<div ref={scrollRef} data-sidebar-scroll className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:none]">
-				{GROUPS.filter((g) => links.some((n) => n.group === g)).map((group) => (
-					<Fragment key={group}>
-						<div className="mt-4 first:mt-1">
-							<p className={cn("eyebrow mb-1.5 hidden px-3", !collapsedSetting && "lg:block")}>{group}</p>
-							<ul className="space-y-0.5">
-								{links.filter((n) => n.group === group).map(({ to, label, icon: Icon, keys: sequence, badge: Badge }) => (
-									<li key={to}>
-										<Link
-											to={to}
-											aria-current={section.current(to)}
-											data-tip={iconOnly || shortcutWorks(sequence) ? label : undefined}
-											data-tip-keys={sequence ?? ""}
-											data-tip-side="right"
-											className={cn(
-												"group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150",
-												"justify-center",
-												!collapsedSetting && "lg:justify-start",
-												sideLinkTone(section.to === to),
-											)}
-										>
-											<span
-												aria-hidden
+			<div ref={scrollRef} data-sidebar-scroll className="flex-1 overflow-y-auto px-3 pb-4 [--fade:1rem] [scrollbar-width:none]">
+				{/* One box, so that useScrollMore sees links and pins come and go. */}
+				<div>
+					{GROUPS.filter((g) => links.some((n) => n.group === g)).map((group) => (
+						<Fragment key={group}>
+							<div className="mt-4 first:mt-1 snug:mt-3 snug:first:mt-0">
+								<p className={cn("eyebrow mb-1.5 hidden px-3", !collapsedSetting && "lg:block")}>{group}</p>
+								<ul className="space-y-0.5">
+									{links.filter((n) => n.group === group).map(({ to, label, icon: Icon, keys: sequence, badge: Badge }) => (
+										<li key={to}>
+											<Link
+												to={to}
+												aria-current={section.current(to)}
+												data-tip={iconOnly || shortcutWorks(sequence) ? label : undefined}
+												data-tip-keys={sequence ?? ""}
+												data-tip-side="right"
 												className={cn(
-													"absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-[scale,opacity] duration-300",
-													section.to !== to && "scale-y-0 opacity-0",
+													"group relative flex h-11 snug:h-9 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150",
+													"justify-center",
+													!collapsedSetting && "lg:justify-start",
+													sideLinkTone(section.to === to),
 												)}
-											/>
-											<Icon aria-hidden className={cn("size-5 shrink-0 transition-colors", section.to === to && "text-accent-text")} />
-											<SideLabel collapsed={collapsedSetting}>{label}</SideLabel>
-											{Badge ? <Badge compact={iconOnly} /> : null}
-										</Link>
-									</li>
-								))}
-							</ul>
-						</div>
-						{/* Last, so the main links don't move as pins come and go. */}
-						{group === "App" ? <SidebarPins collapsed={iconOnly} /> : null}
-					</Fragment>
-				))}
+											>
+												<span
+													aria-hidden
+													className={cn(
+														"absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-[scale,opacity] duration-300",
+														section.to !== to && "scale-y-0 opacity-0",
+													)}
+												/>
+												<Icon aria-hidden className={cn("size-5 shrink-0 transition-colors", section.to === to && "text-accent-text")} />
+												<SideLabel collapsed={collapsedSetting}>{label}</SideLabel>
+												{Badge ? <Badge compact={iconOnly} /> : null}
+											</Link>
+										</li>
+									))}
+								</ul>
+							</div>
+							{/* Last, so the main links don't move as pins come and go. */}
+							{group === "App" ? <SidebarPins collapsed={iconOnly} /> : null}
+						</Fragment>
+					))}
+				</div>
 			</div>
 
 			<div className="border-t border-line p-3">

@@ -12,6 +12,8 @@
 
 /* A phone on its side, or a laptop at 200 % zoom. */
 @custom-variant short (@media (max-height: 30rem));
+/* `snug:` too low for every main link at full height: most laptops, and the desktop app's own size. */
+@custom-variant snug (@media (max-height: 56rem));
 /* `sideways:` a short window with room for two columns: a phone on its side. */
 @custom-variant sideways (@media (max-height: 30rem) and (min-width: 30rem));
 
@@ -856,14 +858,15 @@
 	[data-more="both"] {
 		mask-image: linear-gradient(to right, transparent 0, #000 2rem, #000 calc(100% - 2rem), transparent 100%);
 	}
+	/* --fade is less than a row where a dimmed one would look disabled (the sidebar). */
 	[data-more-y="end"] {
-		mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade, 3rem)), transparent 100%);
 	}
 	[data-more-y="start"] {
-		mask-image: linear-gradient(to top, #000 calc(100% - 3rem), transparent 100%);
+		mask-image: linear-gradient(to top, #000 calc(100% - var(--fade, 3rem)), transparent 100%);
 	}
 	[data-more-y="both"] {
-		mask-image: linear-gradient(to bottom, transparent 0, #000 3rem, #000 calc(100% - 3rem), transparent 100%);
+		mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade, 3rem), #000 calc(100% - var(--fade, 3rem)), transparent 100%);
 	}
 }
 

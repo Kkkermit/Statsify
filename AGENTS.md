@@ -1366,7 +1366,9 @@ The code works around these; don't "fix" code that looks odd without checking th
   and pushes the page sideways on phones. Short windows count too: the `short:` variant (480 px high
   or less: a phone on its side, 200 % zoom) slims the shell's bars to 48 px, and sheets and menus
   never grow past the window (they scroll inside). `sideways:` is a short window at least 480 px wide,
-  where the full-screen player puts its two columns side by side whatever the breakpoint.
+  where the full-screen player puts its two columns side by side whatever the breakpoint. `snug:` (896 px
+  high or less: most laptops, and the desktop app's own 1320 × 840) is where the sidebar's rows are 36 px
+  rather than 44, so that every main link shows without scrolling at 768 px and up.
 - A button whose label may be longer than a 320 px phone is wide takes `wrap` (`Button`, `ButtonLink`), and
   grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
@@ -1388,7 +1390,9 @@ The code works around these; don't "fix" code that looks odd without checking th
 - Filters compare with `matchesText` (`lib/search.ts`), so accents needn't be typed.
 - Rows that scroll sideways with a hidden scrollbar (segmented controls, chip rows) use
   `useScrollMore` (`lib/hooks.ts`): it fades the edge that hides more and keeps the chosen
-  option, and whatever the keyboard focuses, in view. They keep room for focus rings
+  option, and whatever the keyboard focuses, in view. Lists that scroll down do the same with `"y"`:
+  the sidebar keeps the current page's link in view, with a fade of its own (`--fade`) shorter than a
+  row, which dimmed whole would look disabled. Rows keep room for focus rings
   (`-m-1 p-1`, `scroll-px-1`), and `<main>` has `scroll-py-2`, so a ring at an edge is never cut.
 - Cards with a title use `p-5 sm:p-6`; a section's "See all" link takes `-ml-3`, so wrapped under
   its title its text starts where the title does (`e2e/layout.spec.ts` measures these rules).
