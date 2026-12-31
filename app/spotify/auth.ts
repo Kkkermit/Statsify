@@ -298,6 +298,7 @@ const OAUTH_ERRORS: Record<string, string> = {
 	access_denied: "Spotify sign-in was cancelled.",
 	invalid_scope: "Spotify rejected the requested permissions. Check your Spotify app settings.",
 	invalid_client: "Spotify didn't recognise the Client ID. Check it and try again.",
+	invalid_grant: "Spotify didn't accept this sign-in. Please try again.",
 	unauthorized_client: "This Spotify app isn't allowed to sign in this way. Check your Spotify app settings.",
 	server_error: "Spotify had a problem signing you in. Please try again.",
 	temporarily_unavailable: "Spotify is temporarily unavailable. Please try again shortly.",
@@ -363,9 +364,7 @@ export async function completeLogin(callbackUrl: string): Promise<void> {
 	}
 	if (!response.ok || typeof data.access_token !== "string" || typeof data.refresh_token !== "string") {
 		throw new AuthError(
-			typeof data.error_description === "string" && data.error_description.length < 200
-				? data.error_description
-				: "Could not complete sign-in. Check the Client ID and redirect URI in your Spotify app.",
+			OAUTH_ERRORS[String(data.error)] ?? "Couldn't finish signing you in. Check the Client ID and Redirect URI in your Spotify app.",
 			"exchange_failed",
 		);
 	}
