@@ -329,7 +329,7 @@
 	}
 
 	/* Pages outside the app shell (landing, set-up, sign-in) have only the body to be their glass. */
-	html[data-transparent="true"]:not(:has([data-shell])) body {
+	html[data-transparent="true"]:not([data-in-app]) body {
 		background: var(--canvas);
 	}
 
@@ -383,6 +383,8 @@
 	/* Each line follows its own text's direction, so an Arabic or Hebrew name is cut at its end, not its start. */
 	.truncate {
 		unicode-bidi: plaintext;
+		/* As `overflow: hidden` gives it in a flex row; `clip` (below) doesn't. */
+		min-width: 0;
 	}
 
 	* {
@@ -401,6 +403,16 @@
 	}
 	*::-webkit-scrollbar-thumb:hover {
 		background-color: var(--border-strong);
+	}
+}
+
+/*
+ * A cut-off line is clipped, not a scroller: `hidden` makes each of a page's hundreds of names a scroll container,
+ * which the browser may give a layer of its own. Browsers without `clip` keep Tailwind's `hidden`.
+ */
+@layer utilities {
+	.truncate {
+		overflow: clip;
 	}
 }
 
@@ -781,13 +793,13 @@ html[data-backdrop="album"] body {
 	background: transparent;
 }
 /* The app shell scrolls inside <main>: the page's own gutter would be a strip down its right edge. */
-html:has(#main) {
+html[data-in-app] {
 	scrollbar-gutter: auto;
 }
-/* A 30-second preview floats over the page's end: room for the dock at its tallest (Spotify's player). */
-[data-shell]:has([data-preview]) #main {
-	padding-bottom: 7.5rem;
-	scroll-padding-bottom: min(11rem, 50%);
+/* `will-change-scroll` moves the page without painting it again on ordinary screens too. There, Windows draws
+   text sharp to the subpixel only on a layer it knows is opaque: the app's own canvas, where nothing shows through. */
+html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
+	background: var(--bg);
 }
 
 /* From 50 % see-through, a soft shadow keeps text readable over busy windows. */
