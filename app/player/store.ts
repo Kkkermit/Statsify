@@ -118,11 +118,13 @@ function readyForList(): Promise<boolean> {
 	if (jump) jump.stopped = true;
 	return ready();
 }
+/** Only moves forward: the wall clock can be set back, and every poll after would look older than the last press. */
+const clock = () => performance.now();
 /** When playback was last changed here: polls started earlier are out of date. */
 let lastLocalChange = 0;
 let pollSeq = 0;
 let lastAppliedPoll = 0;
-let lastPollAt = 0;
+let lastPollAt = Number.NEGATIVE_INFINITY;
 /**
  * The last poll started before the latest change of song went out or landed. Until a later one is
  * shown, the song on show is the one skipped from.
@@ -262,7 +264,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		const gen = generation;
 		const changesSong = ["skip", "jump", "list"].includes(command.kind);
 		const changesPlayer = command.kind !== "queue";
-		if (changesPlayer) lastLocalChange = Date.now();
+		if (changesPlayer) lastLocalChange = clock();
 		// Marked as it goes out and again as it lands: a poll answered in between can show the song before.
 		if (changesSong) {
 			markSkip();
@@ -270,7 +272,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			jumpedFrom = null;
 		}
 		const done = () => {
-			if (changesPlayer) lastLocalChange = Date.now();
+			if (changesPlayer) lastLocalChange = clock();
 			if (changesSong) markSkip();
 			// Another song can start the music, and a list set shuffle, without showing it first.
 			if (changesSong) delete settledAt.isPlaying;
@@ -380,7 +382,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 	 * it takes back what neither a newer press nor Spotify has changed since.
 	 */
 	function optimistic(update: Partial<PlaybackState>): (sent: boolean | null) => void {
-		lastLocalChange = Date.now();
+		lastLocalChange = clock();
 		const before = get().state;
 		if (!before) return () => undefined;
 		const gen = generation;
@@ -403,7 +405,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const [mine, newer] = [true, false].map((shown) => keys.filter((k) => k in confirmed && onShow(k) === shown));
 			if (sent) {
 				confirmed = { ...confirmed, ...pick(update, newer) };
-				Object.assign(settledAt, Object.fromEntries(keys.map((k) => [k, Date.now()])));
+				Object.assign(settledAt, Object.fromEntries(keys.map((k) => [k, clock()])));
 			} else if (mine.length) change(now, { ...now, ...pick(confirmed, mine) });
 			mine.forEach((k) => delete confirmed[k]);
 		};
@@ -414,7 +416,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 
 	/** Looks at the player again first if the snapshot is old (or `outdated`), unless offline. */
 	function freshen(outdated = false): void {
-		if (waiting() || !get().loaded || (get().issue === "offline" && !unknown()) || (!outdated && Date.now() - lastPollAt < STALE_MS)) return;
+		if (waiting() || !get().loaded || (get().issue === "offline" && !unknown()) || (!outdated && clock() - lastPollAt < STALE_MS)) return;
 		let timer = 0;
 		const enough = new Promise<void>((resolve) => (timer = window.setTimeout(resolve, FRESHEN_WAIT_MS)));
 		look = Promise.race([get().refresh(), enough]).finally(() => {
@@ -437,7 +439,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		refresh: async () => {
 			const gen = generation;
 			const seq = ++pollSeq;
-			const startedAt = Date.now();
+			const startedAt = clock();
 			pollsOut.add(seq);
 			try {
 				const state = await api.getPlaybackState();
@@ -446,34 +448,34 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 					if (get().error) answeredAgain();
 				}
 				// Spotify measured the position partway through the round trip.
-				if (state) {
-					const finishedAt = Date.now();
-					state.fetchedAt = finishedAt - Math.min(400, Math.max(0, (finishedAt - startedAt) / 2));
-				}
+				const answeredAt = clock();
+				const measuredAt = answeredAt - Math.min(400, Math.max(0, (answeredAt - startedAt) / 2));
+				if (state) state.fetchedAt = Date.now() - (answeredAt - measuredAt);
 				// From an older session, older than what's on show, or from before the latest change here.
 				if (gen !== generation || seq < lastAppliedPoll || startedAt < lastLocalChange || commandOut() || jumpingThroughQueue()) return;
 				if (jumpedFrom && state?.item?.uri === jumpedFrom.uri && startedAt - jumpedFrom.at < JUMP_SETTLE_MS) return;
 				if (state?.item && state.item.uri !== get().state?.item?.uri) songStarted(state.item.uri);
-				if (state && pendingSeek && state.fetchedAt - pendingSeek.at < SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
-					const expected = pendingSeek.ms + (state.isPlaying ? state.fetchedAt - pendingSeek.at : 0);
+				if (state && pendingSeek && measuredAt - pendingSeek.at < SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
+					const expected = pendingSeek.ms + (state.isPlaying ? measuredAt - pendingSeek.at : 0);
 					// Past its end, the song has started again (on repeat, or queued twice).
 					const ended = expected >= (state.item?.durationMs ?? Number.POSITIVE_INFINITY);
 					if (!ended && Math.abs(state.progressMs - expected) > 2_500) state.progressMs = Math.max(0, Math.round(expected));
 					else pendingSeek = null;
 				}
 				const onShow = get().state;
-				const settling = (["isPlaying", "shuffle", "repeat", "device"] as const).filter((k) => startedAt - (settledAt[k] ?? 0) < SETTLE_MS);
+				const settling = (["isPlaying", "shuffle", "repeat", "device"] as const).filter((k) => startedAt - (settledAt[k] ?? Number.NEGATIVE_INFINITY) < SETTLE_MS);
 				if (state && onShow) Object.assign(state, pick(onShow, settling.filter((k) => k !== "device" || state.device?.id === onShow.device?.id)));
 				// Even with the same song on show: queued twice, it's the other copy.
 				const skipped = skipUnseen() && !jumpedFrom;
 				lastAppliedPoll = seq;
-				lastPollAt = Date.now();
+				lastPollAt = clock();
 				confirmed = {};
 				const shown = get().state;
 				const next = reuseUnchanged(shown, state);
 				if (shown?.isPlaying && next?.isPlaying && shown.item?.uri === next.item?.uri) {
-					const before = shownProgress(shown, lastPollAt);
-					const after = liveProgress(next, lastPollAt);
+					const now = Date.now();
+					const before = shownProgress(shown, now);
+					const after = liveProgress(next, now);
 					if (before > after && before - after < HOLD_MS) held.set(next, before);
 				}
 				if (skipped || movesQueue(shown, next)) queueChanged();
@@ -481,7 +483,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			} catch (err) {
 				if (gen !== generation || seq < lastAppliedPoll) return;
 				const code = err instanceof SpotifyError ? err.code : null;
-				if (code === "network" || code === "server") unanswered = { times: unanswered.times + 1, at: performance.now() };
+				if (code === "network" || code === "server") unanswered = { times: unanswered.times + 1, at: clock() };
 				set({ loaded: true, error: err });
 				if (code === "network") set({ issue: "offline" });
 			} finally {
@@ -490,7 +492,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		},
 
 		poll: async () => {
-			if (pollsOut.size === 0 && performance.now() >= nextLookAt()) await get().refresh();
+			if (pollsOut.size === 0 && clock() >= nextLookAt()) await get().refresh();
 		},
 
 		refreshDevices: async () => {
@@ -559,18 +561,18 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		seek: async (ms) => {
 			const s = get().state;
 			if (!canControl(s, "seek")) return announce("Spotify doesn't allow seeking right now");
-			const mine = { ms, at: Date.now(), uri: s?.item?.uri ?? null };
+			const mine = { ms, at: clock(), uri: s?.item?.uri ?? null };
 			pendingSeek = mine;
-			let settle = optimistic({ progressMs: ms, fetchedAt: mine.at });
+			let settle = optimistic({ progressMs: ms, fetchedAt: Date.now() });
 			if (jumpingThroughQueue()) {
 				if (!(await ready())) return;
 				// Spotify only moves there now, and the song the jump landed on starts from there.
-				mine.at = Date.now();
-				settle = optimistic({ progressMs: ms, fetchedAt: mine.at });
+				mine.at = clock();
+				settle = optimistic({ progressMs: ms, fetchedAt: Date.now() });
 			}
 			const ok = await withDevice(
 				async () => {
-					mine.at = Date.now();
+					mine.at = clock();
 					try {
 						await api.seek(ms);
 					} catch (err) {
@@ -625,13 +627,13 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 
 		transfer: async (deviceId, playNow = true, name) => {
 			const gen = generation;
-			lastLocalChange = Date.now();
+			lastLocalChange = clock();
 			const label = name ?? get().devices.find((d) => d.id === deviceId)?.name;
 			const undo = markPicked(deviceId);
 			try {
 				// False: another device was picked since.
 				if (!(await inTurn(pressed("device"), () => api.transferPlayback(deviceId, playNow))) || gen !== generation) return false;
-				lastLocalChange = Date.now();
+				lastLocalChange = clock();
 				settledAt = {};
 				set({ issue: null });
 				if (label) toast(playNow ? `Playing on ${label}` : `Ready to play on ${label}`, { tone: "success", logAs: "Playback moved to another device" });
@@ -783,7 +785,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			settle(ok && skips !== null);
 			if (ok && skips !== null) {
 				songsPassed(skips);
-				jumpedFrom = before?.item && before.item.uri !== track.uri ? { uri: before.item.uri, at: Date.now() } : null;
+				jumpedFrom = before?.item && before.item.uri !== track.uri ? { uri: before.item.uri, at: clock() } : null;
 				announce(`Playing ${track.name}`);
 				scheduleRefresh(get);
 			} else {
@@ -829,7 +831,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		resetAll: () => {
 			dropSession();
 			lastLocalChange = 0;
-			lastPollAt = 0;
+			lastPollAt = Number.NEGATIVE_INFINITY;
 			look = null;
 			pollsOut.clear();
 			pendingSeek = null;
