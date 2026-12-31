@@ -1,5 +1,5 @@
 import { Play } from "lucide-react";
-import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
+import { Children, createContext, startTransition, useContext, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/cn";
 import { usePressed } from "../../player/usePressed";
@@ -12,12 +12,33 @@ import { Skeleton } from "../ui/Feedback";
 /** The size of the rows in a `CardView` shown as a list; null in a grid, or outside one. */
 const ListSize = createContext<CardOptions["size"] | null>(null);
 
+/** The first screens' worth, drawn at once; then as many at a time as don't hold up a slow computer. */
+const AT_ONCE = 60;
+
+/**
+ * How many of `count` items to draw: the first ones at once, the rest a few at a time, between which the page
+ * answers. They all end up on the page, for its scrollbar, the keyboard and Find.
+ */
+function useDrawn(count: number): number {
+	const [drawn, setDrawn] = useState(AT_ONCE);
+	const most = Math.max(count, AT_ONCE);
+	// A filter cleared brings the rest back in the same way.
+	if (drawn > most) setDrawn(most);
+	useEffect(() => {
+		if (drawn < count) startTransition(() => setDrawn(drawn + 100));
+	}, [drawn, count]);
+	return Math.min(drawn, count);
+}
+
 /** A page's `CardItem`s as its View options lay them out. Not in Cards.tsx, which loads at start-up. */
 export function CardView({ options, children }: { options: CardOptions; children: ReactNode }) {
-	if (options.view === "grid") return <CardGrid small={options.size === "small"}>{children}</CardGrid>;
+	const cards = useMemo(() => Children.toArray(children), [children]);
+	const drawn = useDrawn(cards.length);
+	const shown = drawn < cards.length ? cards.slice(0, drawn) : cards;
+	if (options.view === "grid") return <CardGrid small={options.size === "small"}>{shown}</CardGrid>;
 	return (
 		<ListSize.Provider value={options.size}>
-			<div className="grid grid-cols-1 gap-1">{children}</div>
+			<div className="grid grid-cols-1 gap-1">{shown}</div>
 		</ListSize.Provider>
 	);
 }

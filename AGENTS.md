@@ -1023,7 +1023,10 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   `VirtualRows` places rows by `rowHeight(density)` and places them all again when it changes (rows
   are never measured). Card pages render `CardView` (`components/pageOptions/CardView.tsx`) with
   `CardItem`s, which are `MediaCard`s in a grid (Small is `CardGrid`'s `small`) and `MediaRow`s in a
-  list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape.
+  list (Play on the cover, the menu at the end); `CardViewSkeleton` loads in the same shape. A long
+  library's cards past the first 60 follow a hundred at a time, all of them on the page in the end
+  (Find, Tab and Back need them), and the page tells each what the shelf holds: `useShelf` in every
+  card's menu took longer than the cards.
   The small modules page options are made of (`pageOptions.ts`, `start.ts`, `ViewOptions`,
   `StartHere`, `useStartGone`, `ChoiceMenu`, `CustomisableSections`) come as one file, the
   `pageOptions` group in `vite.config.ts`: as a file each, a playlist opened as the start page took
@@ -1698,7 +1701,7 @@ modules that need context are welcome.
     writes nothing back, and what is written once there's something to save holds only what was
     checked.
   - `journeys.spec.ts`: getting around: what a page shows kept in its address and found again with
-    Back, names, dates, genres and figures leading to their own page or stats, and the search
+    Back (a playlist far down a long library too), names, dates, genres and figures leading to their own page or stats, and the search
     finding pages, settings and folders.
   - `import.spec.ts`: importing an export: what each file came to, in view and named, files added while
     others are read, a real folder dropped on the page, an import that outlives its page, cancelled,
@@ -1996,6 +1999,7 @@ Linux; check again when you touch these paths):
 | History in memory                 | at most 19 bytes per play (checked in tests)                                         |
 | Full Insights on 300k plays       | about 0.3 s, a section at a time in a deferred render so controls stay responsive    |
 | 10,000-track playlist             | about 20 rows in the DOM (virtualised); first rows in about 1.3 s, 0.65 s once kept; all of them in about 35 s (200 requests, at most 160 in 30 s) |
+| 1,000 playlists, CPU slowed four times | the Library's first cards in about 0.1 s and all in 2.5 s, nothing holding the page up for much over 0.1 s (0.8 to 1.6 s in one go before); a key in the filter redraws only the cards it brings |
 | Scrolling, CPU slowed four times  | none of Chromium's compositor frames dropped on most runs of any page, about 3 % flinging a 10,000-track playlist (13 % and 40 % on that playlist before `<main>` had its layer) |
 | Unchanged playlist, reopened      | one request (its details); no song pages                                             |
 | Network in use                    | touring every page, 2.5 s each: about 47 requests, at most 8 in a second and 23 in 30 s; opening the Overview: 6 to 8. A second start asks nothing for the top artists, an artist or an album still fresh |
