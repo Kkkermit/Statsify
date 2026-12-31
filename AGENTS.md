@@ -336,8 +336,9 @@ boundary above), and the kept playlists' cache is fetched only when there is som
     `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again (once
     the five minutes are over, one request finds out before the others go).
   - One kind of request can go on being refused while the rest are accepted: it gives up after six 429s.
-  - **What failed loads again by itself** (`spotify/again.ts`), at most once a minute: the queries on
-    screen, unless Spotify meant its refusal (400, 403, 404), and the picture look-ups. `answeredAgain()`
+  - **What failed loads again by itself** (`spotify/again.ts`), at most once a minute, and when the
+    browser is back online: the queries on screen, unless Spotify meant its refusal (400, 403, 404), the
+    picture look-ups, and pictures that failed (`Artwork`). `answeredAgain()`
     says when: a request accepted after a 429, or a look at the player answered after one that failed,
     since the browser often doesn't notice that a router, a VPN or Spotify was down.
 - `spotify/endpoints.ts` has one function per endpoint and returns **domain types** via
