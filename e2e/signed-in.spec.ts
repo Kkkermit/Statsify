@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { noSeriousA11y, overviewHeading, sidewaysScroll, trackErrors } from "./helpers";
+import { noSeriousA11y, overviewHeading, seedStorage, sidewaysScroll, trackErrors } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
 import { webApiError } from "./respond";
 
@@ -134,6 +134,34 @@ test.describe("signed in", () => {
 		expect(left).toBe(0);
 		// The covers' cache names songs from the history.
 		expect(await page.evaluate(() => localStorage.getItem("ss.art"))).toBeNull();
+	});
+
+	test("signing out and erasing leaves just what the dialog says stays", async ({ page }) => {
+		const shelf = { pins: [{ kind: "folder", id: "f1" }], folders: [{ id: "f1", name: "Road trip", playlists: [] }], labels: {} };
+		await seedStorage(page, {
+			"ss.playlist-shelf": { state: { byAccount: { "user:me": shelf } }, version: 1 },
+			"ss.lyrics-offsets": { state: { byTrack: { track1: { ms: 400, at: Date.now() } } }, version: 1 },
+			"ss.resume": { state: { songs: { "spotify:track:track1": { ms: 60_000, at: Date.now() } }, last: null }, version: 0 },
+		});
+		await mockSpotify(page);
+		await page.goto("/import");
+		await expect(page.getByText("Your saved history")).toBeVisible();
+		await page.getByRole("navigation").getByRole("link", { name: "Settings" }).first().click();
+		const stored = (key: string) => page.evaluate((k) => localStorage.getItem(k) ?? "", key);
+		const clientId = JSON.parse(await stored("ss.settings")).state.clientId;
+		expect(clientId).toBeTruthy();
+		await page.getByRole("button", { name: "Sign out and erase data" }).click();
+		const dialog = page.getByRole("dialog", { name: "Sign out and erase local data?" });
+		await expect(dialog).toContainText(
+			"Your settings, Client ID, folders, pins and lyrics timing stay here, and so does the history of any other account",
+		);
+		await dialog.getByRole("button", { name: "Erase and sign out" }).click();
+		await expect(page.getByText("You're signed out, and this account's listening history was removed from this device.")).toBeVisible();
+		expect(JSON.parse(await stored("ss.settings")).state.clientId).toBe(clientId);
+		expect(await stored("ss.playlist-shelf")).toContain("Road trip");
+		expect(await stored("ss.lyrics-offsets")).toContain('"ms":400');
+		expect(await stored("ss.resume")).not.toContain("track1");
+		expect(await stored("ss.auth")).toBe("");
 	});
 
 	test("playlists you can't access explain Spotify's restriction", async ({ page }) => {

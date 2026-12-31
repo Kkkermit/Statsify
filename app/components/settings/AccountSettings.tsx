@@ -150,7 +150,7 @@ function EraseDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 			open={open}
 			onClose={close}
 			title="Sign out and erase local data?"
-			description="Removes this account's imported and tracked listening history, and anything else kept from its export, from this device, then signs out. Your Spotify account is not affected."
+			description="Deletes this account's listening history, what was kept of its export, and the copies of its playlists, covers and lyrics from this device, then signs you out. Your settings, Client ID, folders, pins and lyrics timing stay here, and so does the history of any other account you've used. Nothing changes on Spotify."
 		>
 			{failed ? (
 				<p role="alert" className="text-sm text-danger">
