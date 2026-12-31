@@ -9,8 +9,9 @@ import { announce, toast } from "../lib/notify";
 import { IS_DESKTOP, openExternal } from "../lib/platform";
 import { sleep } from "../lib/sleep";
 import { AuthError, useAuth } from "../spotify/auth";
-import { rateLimited, SpotifyError } from "../spotify/client";
+import { SpotifyError } from "../spotify/client";
 import * as api from "../spotify/endpoints";
+import { rateLimited } from "../spotify/pace";
 import type { Device, PlaybackState, PlayerAction, RepeatState, Track } from "../spotify/types";
 import { queryClient } from "../spotify/queries";
 import { canAutostart, isComputer, startSpotifyHidden, type AutostartOutcome } from "./autostart";
@@ -36,7 +37,7 @@ interface PlayerStore {
 	/** Why the last look at the player failed, until one succeeds. */
 	error: unknown;
 	refresh: () => Promise<void>;
-	/** A routine poll: skipped while another look at the player is still out. */
+	/** A routine poll: skipped while another look at the player is still out, and less often while Spotify can't be reached. */
 	poll: () => Promise<void>;
 	refreshDevices: () => Promise<Device[]>;
 	togglePlay: () => Promise<void>;
@@ -131,6 +132,10 @@ const markSkip = () => {
 };
 const skipUnseen = () => lastAppliedPoll <= pollBeforeSkip;
 const pollsOut = new Set<number>();
+/** How many looks at the player in a row Spotify hasn't answered, and when the last of them failed. */
+let unanswered = { times: 0, at: 0 };
+/** Looked at every few seconds, a Spotify that is down would get three requests each time. */
+const nextLookAt = () => (unanswered.times < 2 ? 0 : unanswered.at + Math.min(30_000, 5_000 * 2 ** (unanswered.times - 1)));
 /** The last seek made here: for a few seconds after it, Spotify can still report the old position. */
 let pendingSeek: { ms: number; at: number; uri: string | null } | null = null;
 const SEEK_SETTLE_MS = 3_000;
@@ -154,6 +159,7 @@ export function setResumeFallback(fn: typeof resumeFallback): void {
 
 function dropSession(): void {
 	generation++;
+	unanswered = { times: 0, at: 0 };
 	confirmed = {};
 	forgetCommands();
 }
@@ -420,6 +426,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			pollsOut.add(seq);
 			try {
 				const state = await api.getPlaybackState();
+				if (gen === generation) unanswered = { times: 0, at: 0 };
 				// Spotify measured the position partway through the round trip.
 				if (state) {
 					const finishedAt = Date.now();
@@ -452,15 +459,17 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				set({ state: next, loaded: true, error: null, issue: get().issue === "offline" ? null : get().issue });
 			} catch (err) {
 				if (gen !== generation || seq < lastAppliedPoll) return;
+				const code = err instanceof SpotifyError ? err.code : null;
+				if (code === "network" || code === "server") unanswered = { times: unanswered.times + 1, at: performance.now() };
 				set({ loaded: true, error: err });
-				if (err instanceof SpotifyError && err.code === "network") set({ issue: "offline" });
+				if (code === "network") set({ issue: "offline" });
 			} finally {
 				pollsOut.delete(seq);
 			}
 		},
 
 		poll: async () => {
-			if (pollsOut.size === 0) await get().refresh();
+			if (pollsOut.size === 0 && performance.now() >= nextLookAt()) await get().refresh();
 		},
 
 		refreshDevices: async () => {
