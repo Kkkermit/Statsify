@@ -97,7 +97,7 @@ function SearchView() {
 						value={q}
 						onChange={(e) => setQ(e.target.value)}
 						placeholder="What do you want to find?"
-						className="min-w-0 flex-1 bg-transparent text-lg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-lg text-ellipsis placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden"
 					/>
 					{/* Until the first results come, the rows below say they're loading. */}
 					{remote.isFetching && !remote.isPending ? <Spinner label="Searching" /> : null}
