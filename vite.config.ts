@@ -11,9 +11,10 @@ function webCsp(): Plugin {
 		apply: "build",
 		transformIndexHtml(html) {
 			if (process.env.TAURI_ENV_PLATFORM) return html;
+			// Browsers hash a script with its lines ended by \n, however the file ends them (Git on Windows: \r\n).
 			const hashes = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
 				.filter((m) => !/\bsrc\s*=/i.test(m[1]))
-				.map((m) => `'sha256-${createHash("sha256").update(m[2]).digest("base64")}'`);
+				.map((m) => `'sha256-${createHash("sha256").update(m[2].replace(/\r\n?/g, "\n")).digest("base64")}'`);
 			const policy = [
 				"default-src 'self'",
 				`script-src 'self' ${hashes.join(" ")} https://sdk.scdn.co`,

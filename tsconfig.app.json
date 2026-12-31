@@ -20,13 +20,5 @@
 		"noUncheckedSideEffectImports": true,
 		"noImplicitOverride": true
 	},
-	"include": ["app", "scripts"],
-	"exclude": [
-		"scripts/filenames.test.ts",
-		"scripts/links.test.ts",
-		"scripts/tauri-config.test.ts",
-		"scripts/update-manifest.ts",
-		"scripts/update-manifest.test.ts",
-		"scripts/xdg-open.test.ts"
-	]
+	"include": ["app", "scripts/setupTests.ts"]
 }
