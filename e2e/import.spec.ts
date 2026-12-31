@@ -62,6 +62,17 @@ test("import results name every file, explain unreadable ones and count each sou
 	await expect(extended).toHaveText(/· 2 plays · imported /);
 });
 
+test("on a 320 px phone, each file's new plays show whole beside its name", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await mockSpotify(page, { empty: true });
+	await page.goto("/import");
+	await expect(page.getByRole("button", { name: "Choose files" })).toBeEnabled();
+	await page.locator('input[type="file"]').setInputFiles(historyFile(30));
+	const files = page.getByRole("group", { name: "Files" });
+	await expect(files.getByRole("cell", { name: "30", exact: true })).toBeVisible();
+	expect(await files.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test("how an import ended is where you can see it on a laptop screen", async ({ page }) => {
 	await mockSpotify(page, { empty: true });
 	await page.goto("/import");

@@ -312,7 +312,7 @@ function ImportedFiles({ files }: { files: FileResult[] }) {
 						{files.map((file, i) => (
 							// By position: two files can share a name (a zip and a file from inside it, or two exports).
 							<tr key={i} className="border-t border-line">
-								<td className="min-w-40 py-2.5 pr-4">
+								<td className="min-w-36 py-2.5 pr-4">
 									<span className="block font-medium wrap-anywhere">{file.name}</span>
 									<span className={cn("block text-xs", file.error ? "text-danger" : "text-muted")}>{file.error ?? kindLabel(file.kind)}</span>
 								</td>
