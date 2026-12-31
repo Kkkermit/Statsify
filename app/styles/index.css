@@ -1020,6 +1020,7 @@ html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
 	.bg-accent-text,
 	.bg-fg,
 	.bg-chart,
+	.bg-chart\/50,
 	.bg-chart-muted,
 	.bg-muted,
 	.range,

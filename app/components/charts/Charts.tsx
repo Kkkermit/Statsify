@@ -442,29 +442,22 @@ export function Meter({ value, label, valueText }: { value: number; label: strin
 	);
 }
 
-export function SplitBar({ parts, label }: { parts: { label: string; value: number; tone: "accent" | "muted" }[]; label: string }) {
+const PART_COLOR = { accent: "bg-chart", half: "bg-chart/50", muted: "bg-chart-muted" };
+
+export function SplitBar({ parts, label }: { parts: { label: string; value: number; tone: keyof typeof PART_COLOR }[]; label: string }) {
 	const total = parts.reduce((n, p) => n + p.value, 0) || 1;
 	const pct = wholePercents(parts.map((p) => p.value));
 	return (
 		<div>
-			<div role="img" aria-label={`${label}: ${parts.map((p, i) => `${p.label} ${pct[i]}%`).join(", ")}`} className="flex h-7 gap-[2px] overflow-hidden rounded-[4px]">
-				{parts.map((p, i) =>
-					p.value > 0 ? (
-						<div
-							key={p.label}
-							className={cn("flex items-center px-2 text-xs font-bold", p.tone === "accent" ? "bg-chart text-[var(--chart-ink)]" : "bg-chart-muted text-fg")}
-							style={{ width: `${(p.value / total) * 100}%` }}
-						>
-							{p.value / total >= 0.12 ? `${pct[i]}%` : ""}
-						</div>
-					) : null,
-				)}
+			<div role="img" aria-label={`${label}: ${parts.map((p, i) => `${p.label} ${pct[i]}%`).join(", ")}`} className="flex h-4 gap-[2px] overflow-hidden rounded-[4px]">
+				{parts.map((p) => (p.value > 0 ? <div key={p.label} className={PART_COLOR[p.tone]} style={{ width: `${(p.value / total) * 100}%` }} /> : null))}
 			</div>
 			<ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-				{parts.map((p) => (
+				{parts.map((p, i) => (
 					<li key={p.label} className="flex items-center gap-2">
-						<span aria-hidden className={cn("size-2.5 rounded-[3px]", p.tone === "accent" ? "bg-chart" : "bg-chart-muted")} />
-						{p.label} <span className="tabular-nums">{formatCompact(p.value)}</span>
+						<span aria-hidden className={cn("size-2.5 rounded-[3px]", PART_COLOR[p.tone])} />
+						{p.label} <span className="font-semibold text-fg tabular-nums">{pct[i]}%</span>{" "}
+						<span className="text-subtle tabular-nums">{formatCompact(p.value)}</span>
 					</li>
 				))}
 			</ul>

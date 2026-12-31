@@ -172,20 +172,20 @@ describe("<ColumnChart /> labels", () => {
 });
 
 describe("<SplitBar />", () => {
-	it("gives parts percentages that add up to 100", () => {
-		// 87.5 % and 12.5 % rounded alone are 88 and 13. The small part keeps its 13 %, which the skip rate shows too.
+	it("gives parts percentages that add up to 100, the smallest ones too", () => {
+		// 5 % is a sliver of the bar: its figure is beside its name.
 		render(
 			<SplitBar
-				label="Completed vs skipped"
+				label="How plays ended"
 				parts={[
-					{ label: "Completed", value: 7, tone: "accent" },
-					{ label: "Skipped", value: 1, tone: "muted" },
+					{ label: "Played to the end", value: 1_400, tone: "accent" },
+					{ label: "Stopped partway", value: 100, tone: "half" },
+					{ label: "Skipped", value: 500, tone: "muted" },
 				]}
 			/>,
 		);
-		expect(screen.getByRole("img", { name: "Completed vs skipped: Completed 87%, Skipped 13%" })).toBeInTheDocument();
-		expect(screen.getByText("87%")).toBeInTheDocument();
-		expect(screen.getByText("13%")).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "How plays ended: Played to the end 70%, Stopped partway 5%, Skipped 25%" })).toBeInTheDocument();
+		expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Played to the end 70% 1,400", "Stopped partway 5% 100", "Skipped 25% 500"]);
 	});
 });
 
