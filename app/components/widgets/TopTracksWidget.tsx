@@ -16,7 +16,7 @@ export function TopTracksWidget({ widget, options }: WidgetProps) {
 		<Section
 			id={widget.id}
 			title={title}
-			description={`Your most-played tracks over ${PERIOD[range].span}`}
+			description={`Ranked by Spotify over ${PERIOD[range].span}`}
 			action={{ to: `/top/tracks?range=${range}`, label: "See all" }}
 		>
 			{tracks.isPending ? (
