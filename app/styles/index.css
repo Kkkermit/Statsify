@@ -364,6 +364,9 @@
 		overscroll-behavior: none;
 		/* Not `start`: a right-to-left name stays by its cover (see `.truncate`). */
 		text-align: left;
+		/* On its side, a phone's notch covers one end of the page. */
+		padding-right: env(safe-area-inset-right);
+		padding-left: env(safe-area-inset-left);
 	}
 
 	::selection {
@@ -992,10 +995,10 @@ html[data-backdrop="plain"]:not([data-transparent="true"]) #main {
 		--accent-hover: Highlight !important;
 		--accent-ink: HighlightText !important;
 		--accent-text: Highlight !important;
+		--field-ring: 3px solid Highlight !important;
 		--chart-1: Highlight !important;
 		--chart-ink: HighlightText !important;
 		--chart-muted: color-mix(in srgb, CanvasText 40%, Canvas) !important;
-		--field-ring: 3px solid Highlight !important;
 		--chart-grid: color-mix(in srgb, CanvasText 40%, Canvas) !important;
 		--track: color-mix(in srgb, CanvasText 40%, Canvas) !important;
 		--heat-1: color-mix(in srgb, Highlight 30%, Canvas) !important;

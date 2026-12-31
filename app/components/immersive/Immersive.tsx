@@ -198,7 +198,7 @@ export default function Immersive() {
 			data-idle={idle}
 			data-view={view}
 			style={{ top: belowTitleBar ? (IS_MAC ? MAC_TITLE_BAR_HEIGHT : "2.25rem") : 0 }}
-			className={cn("immersive fixed inset-x-0 bottom-0 z-[75] flex animate-fade-in flex-col overflow-hidden text-fg outline-none", idle && "cursor-none")}
+			className={cn("immersive fixed inset-x-0 bottom-0 z-[75] flex animate-fade-in flex-col overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg outline-none", idle && "cursor-none")}
 		>
 			{seeThrough || waiting ? null : (
 				<div aria-hidden className="absolute inset-0 -z-10 animate-fade-in">
