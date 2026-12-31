@@ -51,7 +51,7 @@ describe("the saved picture cache", () => {
 				useKnownIds(`spotify:track:${TRACK}`, "Mara Vale"),
 			]);
 			expect(result.current).toEqual([undefined, undefined, { album: null, artist: null }]);
-			await waitFor(() => expect(api.getTrack).toHaveBeenCalledWith(TRACK));
+			await waitFor(() => expect(api.getTrack).toHaveBeenCalledWith(TRACK, "background"));
 			unmount();
 			vi.clearAllMocks();
 		}
@@ -136,7 +136,7 @@ describe("songs that share an album's cover", () => {
 		vi.mocked(api.getTrack).mockResolvedValue(withCover("https://i.scdn.co/image/album"));
 		const songs = [TRACK, "2222222222222222222222", OTHER].map((id) => renderHook(() => useArt({ kind: "track", uri: `spotify:track:${id}`, album })));
 		for (const s of songs) await waitFor(() => expect(s.result.current?.[0]?.url).toBe("https://i.scdn.co/image/album"));
-		expect(vi.mocked(api.getTrack).mock.calls).toEqual([[OTHER]]);
+		expect(vi.mocked(api.getTrack).mock.calls).toEqual([[OTHER, "background"]]);
 	});
 
 	it("keep a cover already known for the song itself, and ask for its own when the album's fails", async () => {
@@ -221,7 +221,7 @@ describe("lookups waiting their turn", () => {
 		resetArtSession();
 		row(ids[3]);
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
-		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3]);
+		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3], "background");
 	});
 
 	it("answered after their session ended, don't fill in the next session's pictures", async () => {
@@ -248,7 +248,7 @@ describe("lookups waiting their turn", () => {
 		row(ids[3]);
 		answer();
 		await waitFor(() => expect(api.getTrack).toHaveBeenCalledTimes(4));
-		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3]);
+		expect(api.getTrack).toHaveBeenLastCalledWith(ids[3], "background");
 	});
 });
 
