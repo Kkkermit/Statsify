@@ -10,6 +10,7 @@ import { Page } from "../components/ui/Layout";
 import { formatListening, formatReleaseDate, pluralize } from "../lib/format";
 import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
+import { SpotifyError } from "../spotify/client";
 import { useAlbum, useListedAlbum } from "../spotify/queries";
 import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
@@ -26,7 +27,8 @@ export default function Album() {
 	const listed = useListedAlbum(id);
 	const head = al ?? listed;
 	useStartGone("album", id, album.error);
-	if (album.isError) return <Page title="Album"><ErrorState pageHeading error={album.error} onRetry={() => void album.refetch()} /></Page>;
+	const gone = album.error instanceof SpotifyError && album.error.status === 404;
+	if (album.isError && (!al || gone)) return <Page title="Album"><ErrorState pageHeading error={album.error} onRetry={() => void album.refetch()} /></Page>;
 	const total = al?.tracks.reduce((n, t) => n + t.durationMs, 0) ?? 0;
 
 	return (

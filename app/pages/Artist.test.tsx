@@ -5,6 +5,7 @@ import { renderWithProviders } from "../components/testUtils";
 import { emptyDataset } from "../history/dataset";
 import { DatasetBuilder } from "../history/datasetBuilder";
 import { useHistory } from "../history/store";
+import { clearLibraryCache } from "../library/cache";
 import { setSections } from "../settings/pageOptions";
 import { currentSession, enterDemo, signOut, useAuth } from "../spotify/auth";
 import { SpotifyError } from "../spotify/client";
@@ -17,9 +18,11 @@ const open = () => renderWithProviders(<Artist />, { route: `/artist/${artist.id
 const loaded = () => screen.findByRole("heading", { level: 1, name: artist.name });
 
 beforeEach(() => enterDemo());
-afterEach(() => {
+afterEach(async () => {
 	useHistory.getState().reset();
 	signOut();
+	// As the app does when a sign-in ends.
+	await clearLibraryCache();
 	setSections("artist", null);
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();

@@ -38,9 +38,9 @@ export function TopArtistsWidget({ widget, options }: WidgetProps) {
 		<Section id={widget.id} title={title} action={{ to: `/top/artists?range=${range}`, label: "See all" }}>
 			{artists.isPending ? (
 				<ShelfSkeleton />
-			) : artists.isError ? (
+			) : !artists.data ? (
 				<ErrorState error={artists.error} onRetry={() => void artists.refetch()} />
-			) : !artists.data?.length ? (
+			) : !artists.data.length ? (
 				<EmptyState icon={<Mic2 />} title="No top artists yet" className="!py-8">
 					Keep listening and your favourite artists will show up here.
 				</EmptyState>

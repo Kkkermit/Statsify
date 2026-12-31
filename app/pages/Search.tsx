@@ -60,7 +60,7 @@ function SearchView() {
 	const recent = useRecentlyPlayed();
 	const liked = useSavedTracks(includeLiked);
 	const sources = [short, medium, long, recent, playlists, liked];
-	const unread = sources.find((query) => query.isError);
+	const unread = sources.find((query) => query.isError && !query.data);
 
 	const local = useMemo(() => {
 		if (term.length < 2) return { tracks: [] as Track[], playlists: [] as Playlist[] };
