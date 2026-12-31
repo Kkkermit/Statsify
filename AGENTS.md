@@ -718,8 +718,8 @@ again, so a change is never undone by an older download.
 **Answers kept with them**: top songs and artists (good for 3 hours), artists (a day), their albums
 (3 hours), albums (a week), and saved albums and followed artists (always asked for again).
 `kept()` in `queries.ts` answers from the copy, without a request while it's good for that long
-(`GOOD_FOR`); an older one shows while Spotify is asked, and stays with `KeptCopyNotice` when that
-fails, unless it's over two weeks old. A 404 drops it. They have a count of their own
+(`GOOD_FOR`); an older one shows while Spotify is asked, and stays when that fails, unless it's over
+two weeks old: pages say so with `KeptCopyNotice`, the Overview's widgets don't. A 404 drops it. They have a count of their own
 (`LIMITS.answers`, 60), so they never push a playlist out, and go when the playlists go.
 
 `library/shelf.ts` stores the user's own playlist folders and up to four sidebar pins per account,
