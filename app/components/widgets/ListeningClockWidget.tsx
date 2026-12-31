@@ -4,7 +4,7 @@ import { startOfLastDays } from "../../analytics/calendar";
 import { hourly } from "../../analytics/history";
 import { recentSummary } from "../../analytics/topLists";
 import { useHistory } from "../../history/store";
-import { formatListening, hourLabel } from "../../lib/format";
+import { hourLabel, listeningFormat } from "../../lib/format";
 import { useRecentlyPlayed } from "../../spotify/queries";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart } from "../charts/Charts";
@@ -52,7 +52,7 @@ export function ListeningClockWidget({ widget, day }: WidgetProps) {
 				) : (
 					<ColumnChart
 						label="Listening time by hour of day"
-						formatValue={(v) => formatListening(v)}
+						formatValue={listeningFormat(Math.max(...hours))}
 						labelEvery={3}
 						columns={hours.map((ms, h) => ({
 							key: String(h),

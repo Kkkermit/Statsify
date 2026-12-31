@@ -4,7 +4,7 @@ import { entityRows, genreShares, sortEntities } from "../../analytics/entities"
 import * as H from "../../analytics/history";
 import { hasListening, type Dataset } from "../../history/dataset";
 import { useHistory } from "../../history/store";
-import { formatAgo, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, pluralize } from "../../lib/format";
+import { formatAgo, formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, listeningFormat, pluralize } from "../../lib/format";
 import { useNow } from "../../lib/hooks";
 import { useArtistGenres } from "../../media/art";
 import { useTopArtists } from "../../spotify/queries";
@@ -67,6 +67,7 @@ function Summary({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAll
 
 function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllTimeGenres> }) {
 	const years = useMemo(() => H.years(ds), [ds]);
+	const genreTime = listeningFormat(genres.genres[0]?.ms ?? 0);
 	const covered = genres.totalMs ? genres.coveredMs / genres.totalMs : 0;
 	return (
 		<div className="grid grid-cols-1 gap-6 @4xl:grid-cols-2">
@@ -84,7 +85,7 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 								label: g.name,
 								sublabel: `${pluralize(g.artists, "artist")} · ${pluralize(g.streams, "stream")}`,
 								value: g.ms,
-								display: formatListening(g.ms),
+								display: genreTime(g.ms),
 							}))}
 						/>
 						<p className="mt-3 text-xs text-subtle">
@@ -102,7 +103,7 @@ function Genres({ ds, genres }: { ds: Dataset; genres: ReturnType<typeof useAllT
 			<ChartFrame title="Listening per year" description="Listening time each year since your first listen" table={{ columns: ["Year", "Hours", "Streams"], rows: years.map((y) => [y.year, Math.round(y.ms / 3_600_000), y.plays]) }}>
 				<ColumnChart
 					label="Listening per year"
-					formatValue={(v) => formatListening(v)}
+					formatValue={listeningFormat(Math.max(...years.map((y) => y.ms)))}
 					columns={years.map((y) => ({ key: String(y.year), label: String(y.year), value: y.ms, tooltip: `${y.year} · ${pluralize(y.plays, "stream")}` }))}
 				/>
 			</ChartFrame>

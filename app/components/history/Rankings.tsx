@@ -15,7 +15,7 @@ import type { Range } from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
-import { formatDate, formatListening, formatNumber, formatPeriod, formatRelative, pluralize } from "../../lib/format";
+import { formatDate, formatNumber, formatPeriod, formatRelative, listeningFormat, pluralize } from "../../lib/format";
 import { foldText } from "../../lib/search";
 import { anyVersion, appStorage, followOtherTabs } from "../../lib/storage";
 import { InstantPlaylist } from "../library/InstantPlaylist";
@@ -114,6 +114,7 @@ export function Rankings({
 		[all, q],
 	);
 	const visible = rows.slice(0, shown);
+	const time = useMemo(() => listeningFormat(all.reduce((max, r) => Math.max(max, r.ms), 0)), [all]);
 	const label = KIND_LABEL[kind];
 	const sortLabel = ENTITY_SORTS.find((s) => s.value === sort)?.label ?? "";
 	const byTime = sort === "ms" || sort === "ms-asc";
@@ -188,6 +189,7 @@ export function Rankings({
 									rank={i + 1}
 									now={now}
 									top={top}
+									time={time}
 									byTime={byTime}
 									byFirst={byFirst}
 									byLast={byLast}
@@ -226,6 +228,7 @@ function RankRow({
 	rank,
 	now,
 	top,
+	time,
 	byTime,
 	byFirst,
 	byLast,
@@ -235,6 +238,7 @@ function RankRow({
 	rank: number;
 	now: number;
 	top: number;
+	time: (ms: number) => string;
 	byTime: boolean;
 	byFirst: boolean;
 	byLast: boolean;
@@ -253,7 +257,7 @@ function RankRow({
 		: byLast
 			? dateCell(row.lastTs, now)
 			: byTime
-				? formatListening(row.ms)
+				? time(row.ms)
 				: pluralize(row.streams, "stream");
 	return (
 		<li>
@@ -269,7 +273,7 @@ function RankRow({
 						type="button"
 						data-row-button
 						onClick={onOpen}
-						aria-label={`${row.name}${sub ? `, ${sub}` : ""}: ${pluralize(row.streams, "stream")}, ${formatListening(row.ms)}, first listened ${dateCell(row.firstTs, now)}, last listened ${dateCell(row.lastTs, now)}. Show details`}
+						aria-label={`${row.name}${sub ? `, ${sub}` : ""}: ${pluralize(row.streams, "stream")}, ${time(row.ms)}, first listened ${dateCell(row.firstTs, now)}, last listened ${dateCell(row.lastTs, now)}. Show details`}
 						className="block w-full min-w-0 text-left after:absolute @3xl:scroll-mt-14 after:inset-0 after:rounded-lg focus-visible:outline-none"
 					>
 						{/* The space keeps the two lines apart in the button's text. */}
@@ -308,7 +312,7 @@ function RankRow({
 						byTime ? "font-semibold text-fg" : "text-muted",
 					)}
 				>
-					{formatListening(row.ms)}
+					{time(row.ms)}
 				</span>
 				<span
 					aria-hidden

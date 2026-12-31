@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { withName } from "../../accountData/insights";
 import type { RecapEntry } from "../../accountData/types";
 import type { Range } from "../../analytics/history";
-import { formatListening, pluralize } from "../../lib/format";
+import { listeningFormat, pluralize } from "../../lib/format";
 import { useLinkNames } from "../../media/art";
 import { useNearScreen } from "../../media/nearScreen";
 import { ChartFrame } from "../charts/ChartFrame";
@@ -46,6 +46,7 @@ function RecapBars({ title, kind, entries, data, range, shown }: RecapListProps 
 	const nameless = known.flatMap((e) => (e.name === null && e.uri ? e.uri : []));
 	const { ref, near } = useNearScreen(nameless.length > 0);
 	const found = useLinkNames(nameless, near);
+	const time = listeningFormat(Math.max(0, ...entries.map((e) => e.ms ?? 0)));
 	// A bar only says something beside the others'.
 	const measure = (["streams", "ms"] as const).find((by) => entries.every((e) => e[by] !== null));
 	return (
@@ -75,7 +76,7 @@ function RecapBars({ title, kind, entries, data, range, shown }: RecapListProps 
 						label: name ?? (asked === null ? `Couldn't look up this ${kind}` : "Looking up its name…"),
 						sublabel: kind === "song" || kind === "album" ? (artist ?? undefined) : undefined,
 						value: measure ? (e[measure] ?? 0) : undefined,
-						display: e.streams !== null ? pluralize(e.streams, "stream") : e.ms !== null ? formatListening(e.ms) : "",
+						display: e.streams !== null ? pluralize(e.streams, "stream") : e.ms !== null ? time(e.ms) : "",
 						leading:
 							kind === "genre" ? undefined : here ? (
 								<EntityArt row={here} />

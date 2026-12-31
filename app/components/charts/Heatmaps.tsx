@@ -6,7 +6,7 @@ import { dayExists, dayStart, localDay, weekdayOf } from "../../analytics/calend
 import type { CalendarDays, HeatmapDetail } from "../../analytics/history";
 import { useBackState } from "../../lib/backState";
 import { cn } from "../../lib/cn";
-import { formatDate, formatListening, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
+import { formatDate, formatListening, formatNumber, formatPercent, hourLabel, listeningFormat, pluralize } from "../../lib/format";
 import { Segmented, Select } from "../ui/Controls";
 import { leaveUnlessTouch } from "./pointer";
 
@@ -209,7 +209,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 									r === stats.busiestDay ? "font-bold text-fg" : "text-muted",
 								)}
 							>
-								{stats.rowTotals[r] ? formatListening(stats.rowTotals[r]) : "–"}
+								{stats.rowTotals[r] ? listeningFormat(Math.max(...stats.rowTotals))(stats.rowTotals[r]) : "–"}
 							</div>
 						</div>
 					))}

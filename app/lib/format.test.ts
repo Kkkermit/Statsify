@@ -10,6 +10,7 @@ import {
 	formatPeriod,
 	formatRelative,
 	formatTime,
+	listeningFormat,
 	pluralize,
 	wholePercents,
 } from "./format";
@@ -99,6 +100,15 @@ describe("listening time", () => {
 		expect(formatMinutes(20_000)).toBe("< 1 minute");
 		expect(formatMinutes(30_000)).toBe("1 minute");
 		expect(formatMinutes(90 * 60_000)).toBe("90 minutes");
+	});
+
+	it("keeps to hours in a list whose longest would be in days", () => {
+		const hour = 3_600_000;
+		const list = (hours: number[]) => hours.map((h) => listeningFormat(Math.max(...hours) * hour)(h * hour));
+		expect(list([1_204.4, 134, 40.1, 9.34, 0.5, 0.01])).toEqual([`${(1_204).toLocaleString()} h`, "134 h", "40 h", "9.3 h", "0.5 h", "< 0.1 h"]);
+		expect(list([47.5, 2, 0.75])).toEqual(["47 h 30 min", "2 h", "45 min"]);
+		// It would round to "2 d".
+		expect(list([48 - 1 / 240, 2])).toEqual(["48 h", "2 h"]);
 	});
 
 	it("groups the digits of a lifetime's days", () => {

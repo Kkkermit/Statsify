@@ -504,7 +504,9 @@ of 30 s or more (Spotify's threshold), and "plays" in the interface are every pl
 included. The `plays` that `history.ts` gives per period, heatmap square, device, country, year and
 session are streams, and shown as such; "Played just once" means exactly one stream. A figure has one
 name and one icon wherever it shows, from `FIGURE` (`components/charts/figures.tsx`): spread it into
-its tile. Songs are counted as "songs"; "Top tracks" stays the name of Spotify's list.
+its tile. Songs are counted as "songs"; "Top tracks" stays the name of Spotify's list. A tile alone
+says "5 d 14 h" (`formatListening`); the rows of one list or table all say hours once its longest
+would be in days (`listeningFormat`).
 Days and hours are bucketed in the user's local time zone, DST-safe, and the cached columns are
 kept per dataset **and** time zone, so a laptop that changes zone re-buckets. A "last N days"
 calendar runs to today, and Overview and Insights move their periods on when the date changes

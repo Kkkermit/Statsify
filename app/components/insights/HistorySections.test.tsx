@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { records } from "../../analytics/history";
 import { emptyDataset } from "../../history/dataset";
 import { DatasetBuilder } from "../../history/datasetBuilder";
 import { renderWithProviders } from "../testUtils";
-import { DiscoverySection, RecordsSection } from "./HistorySections";
+import { DiscoverySection, RecordsSection, YearsSection } from "./HistorySections";
 
 const month = (m: number) => new Date(2026, m, 1).getTime();
 
@@ -18,6 +18,20 @@ describe("<RecordsSection />", () => {
 		const { container } = renderWithProviders(<RecordsSection data={{ records: records(ds) }} ds={ds} open={vi.fn()} />);
 		expect(screen.getByText("Harbour · Mara Vale")).toBeInTheDocument();
 		expect(container.querySelector("img")).toHaveAttribute("src", "https://i.scdn.co/image/tides");
+	});
+});
+
+describe("<YearsSection />", () => {
+	it("gives every year's time in hours when the longest took days", () => {
+		const hour = 3_600_000;
+		const years = [
+			{ year: 2024, ms: 40 * hour + 300_000, plays: 700 },
+			{ year: 2025, ms: 134 * hour, plays: 2_400 },
+		];
+		renderWithProviders(<YearsSection data={{ years }} podcastMs={0} />);
+		const rows = within(screen.getByRole("list", { name: "Listening per year" })).getAllByRole("listitem");
+		expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("134 h"), expect.stringContaining("40 h")]);
+		expect(rows[0]).not.toHaveTextContent(/\d d/);
 	});
 });
 

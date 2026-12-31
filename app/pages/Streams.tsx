@@ -33,7 +33,7 @@ import {
 import { hasListening, type Dataset } from "../history/dataset";
 import { useHistory } from "../history/store";
 import { cn } from "../lib/cn";
-import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, pluralize } from "../lib/format";
+import { formatAverage, formatDate, formatListening, formatMinutes, formatNumber, listeningFormat, pluralize } from "../lib/format";
 import { useArrival, useInterval } from "../lib/hooks";
 import { announce } from "../lib/notify";
 import { IS_DESKTOP, IS_MAC } from "../lib/platform";
@@ -197,6 +197,7 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 		tooltip: `${bucketLabel[data.bucket](pt.t, deferred)} · ${formatListening(pt.ms)}`,
 		highlight: i === data.series.length - 1 && rangeId !== "custom",
 	}));
+	const time = listeningFormat(Math.max(0, ...data.series.map((pt) => pt.ms)));
 	const labelEvery = Math.max(1, Math.ceil(columns.length / 8));
 	const title = describeWindow(rangeId, deferred);
 
@@ -273,7 +274,7 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 								rows: data.series.map((pt) => [
 									bucketLabel[data.bucket](pt.t, deferred),
 									formatNumber(pt.streams),
-									formatListening(pt.ms),
+									time(pt.ms),
 								]),
 							}}
 						>

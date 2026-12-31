@@ -6,7 +6,7 @@ import { dayStart } from "../../analytics/calendar";
 import type * as H from "../../analytics/history";
 import type { Dataset } from "../../history/dataset";
 import { cn } from "../../lib/cn";
-import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
+import { formatCompact, formatDate, formatListening, formatMinutes, formatNumber, formatPercent, hourLabel, listeningFormat, pluralize, WEEKDAYS_SHORT } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK, monthTick } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
 import { AreaChart, BarList, ColumnChart, SplitBar, StatTile } from "../charts/Charts";
@@ -22,6 +22,8 @@ import { LeadMark, LeadText, type Lead } from "../ui/Lead";
 import type { HistoryInsightsData } from "./historyInsightsData";
 
 type OpenEntity = (ref: EntityRef) => void;
+
+const timeIn = (rows: { ms: number }[]) => listeningFormat(Math.max(0, ...rows.map((r) => r.ms)));
 
 export function SummarySection({ s }: { s: H.Summary }) {
 	return (
@@ -144,16 +146,18 @@ export function TopListsSection({
 	shownBy: H.RankBy;
 	open: OpenEntity;
 }) {
-	const rankItems = (rows: EntityRow[], sub: (r: EntityRow) => string) =>
-		rows.map((r) => ({
+	const rankItems = (rows: EntityRow[], sub: (r: EntityRow) => string) => {
+		const time = timeIn(rows);
+		return rows.map((r) => ({
 			key: r.key,
 			label: r.name,
 			sublabel: sub(r),
 			value: shownBy === "ms" ? r.ms : r.streams,
-			display: shownBy === "ms" ? formatListening(r.ms) : pluralize(r.streams, "stream"),
+			display: shownBy === "ms" ? time(r.ms) : pluralize(r.streams, "stream"),
 			leading: <EntityArt row={r} />,
 			onSelect: () => open(r.ref),
 		}));
+	};
 	return (
 		<Section
 			id="top"
@@ -296,6 +300,7 @@ function countryName(code: string): string {
 export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 	const { habits } = data;
 	const hasDetail = habits.detailed > 0;
+	const [deviceTime, countryTime] = [timeIn(data.platforms), timeIn(data.countries)];
 	return (
 		<Section id="habits" title="Listening habits">
 			<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
@@ -340,7 +345,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 				>
 					<ColumnChart
 						label="Listening by day of week"
-						formatValue={formatListening}
+						formatValue={listeningFormat(Math.max(...data.weekdays))}
 						columns={data.weekdays.map((ms, d) => ({
 							key: WEEKDAYS_SHORT[d],
 							label: WEEKDAYS_SHORT[d],
@@ -363,7 +368,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 								key: p.name,
 								label: p.name,
 								value: p.ms,
-								display: formatListening(p.ms),
+								display: deviceTime(p.ms),
 							}))}
 						/>
 					</ChartFrame>
@@ -384,7 +389,7 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 									key: c.name,
 									label: countryName(c.name),
 									value: c.ms,
-									display: formatListening(c.ms),
+									display: countryTime(c.ms),
 								}))}
 						/>
 					</ChartFrame>
@@ -550,6 +555,7 @@ export function LongTailSection({ data, ds, open, periodLabel }: { data: History
 
 export function YearsSection({ data, podcastMs }: { data: Pick<HistoryInsightsData, "years">; podcastMs: number }) {
 	const { years } = data;
+	const time = timeIn(years);
 	return (
 		<Section id="years" title="Year by year">
 			<ChartFrame
@@ -569,7 +575,7 @@ export function YearsSection({ data, podcastMs }: { data: Pick<HistoryInsightsDa
 							label: String(y.year),
 							sublabel: pluralize(y.plays, "stream", formatCompact),
 							value: y.ms,
-							display: formatListening(y.ms),
+							display: time(y.ms),
 							href: `/insights?period=y${y.year}`,
 						}))}
 				/>
@@ -584,6 +590,7 @@ export function YearsSection({ data, podcastMs }: { data: Pick<HistoryInsightsDa
 }
 
 export function PodcastsSection({ podcasts, periodLabel }: { podcasts: H.PodcastSummary; periodLabel: string }) {
+	const time = timeIn(podcasts.shows);
 	return (
 		<Section id="podcasts" title="Podcasts & audiobooks" description={`${periodLabel}. Kept apart from your music stats.`}>
 			<div className="grid grid-cols-1 gap-4 xs:grid-cols-3">
@@ -608,7 +615,7 @@ export function PodcastsSection({ podcasts, periodLabel }: { podcasts: H.Podcast
 						label: sh.name,
 						sublabel: `${sh.kind === "audiobook" ? "Audiobook" : "Podcast"} · ${pluralize(sh.plays, sh.kind === "audiobook" ? "chapter" : "episode")} · last ${formatDate(sh.lastTs)}`,
 						value: sh.ms,
-						display: formatListening(sh.ms),
+						display: time(sh.ms),
 						leading: (
 							<span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-3 text-accent-text">
 								{sh.kind === "audiobook" ? <BookOpen className="size-4" /> : <Podcast className="size-4" />}
