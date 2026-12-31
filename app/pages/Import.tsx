@@ -288,11 +288,15 @@ function ImportedFiles({ files }: { files: FileResult[] }) {
 	// A column of zeros says nothing. "New plays" stays: none is an answer too.
 	const figures = FILE_FIGURES.filter(({ key }) => key === "added" || total(key));
 	const podcasts = total("podcasts");
+	const unread = files.filter((file) => file.error).length;
+	const read = files.length - unread;
 	return (
 		<>
 			<p className="mt-4 text-sm text-muted">
 				{pluralize(total("added"), "new play")}
-				{podcasts ? ` and ${formatNumber(podcasts)} of podcasts or audiobooks` : ""} from {pluralize(files.length, "file")}
+				{podcasts ? ` and ${formatNumber(podcasts)} of podcasts or audiobooks` : ""}
+				{read ? ` from ${pluralize(read, "file")}` : ""}
+				{unread ? `. Nothing could be read from ${pluralize(unread, read ? "other file" : "file")}: the list says why.` : ""}
 			</p>
 			{/* Focusable, for the arrow keys to scroll it sideways. */}
 			<div role="group" aria-label="Files" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg">
