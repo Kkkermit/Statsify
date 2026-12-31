@@ -135,9 +135,9 @@ const markSkip = () => {
 };
 const skipUnseen = () => lastAppliedPoll <= pollBeforeSkip;
 const pollsOut = new Set<number>();
-/** How many looks at the player in a row Spotify hasn't answered, and when the last of them failed. */
+/** How many looks at the player in a row have failed, and when the last of them did. */
 let unanswered = { times: 0, at: 0 };
-/** Looked at every few seconds, a Spotify that is down would get three requests each time. */
+/** Looked at every few seconds, a Spotify that is down would get three requests each time, and one that refuses would for good. */
 const nextLookAt = () => (unanswered.times < 2 ? 0 : unanswered.at + Math.min(30_000, 5_000 * 2 ** (unanswered.times - 1)));
 /** The last seek made here: for a few seconds after it, Spotify can still report the old position. */
 let pendingSeek: { ms: number; at: number; uri: string | null } | null = null;
@@ -483,7 +483,8 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			} catch (err) {
 				if (gen !== generation || seq < lastAppliedPoll) return;
 				const code = err instanceof SpotifyError ? err.code : null;
-				if (code === "network" || code === "server") unanswered = { times: unanswered.times + 1, at: clock() };
+				// Requests already wait out a limit.
+				if (code !== "rate_limited") unanswered = { times: unanswered.times + 1, at: clock() };
 				set({ loaded: true, error: err });
 				if (code === "network") set({ issue: "offline" });
 			} finally {
