@@ -95,11 +95,12 @@ describe("requests taking turns", () => {
 		ask("album", "page");
 		await pass(0);
 		expect(names()).toContain("album");
-		await answering(80_000);
+		await answering(20_000);
+		// 10,000 songs, in under 40 seconds.
+		expect(gone).toHaveLength(201);
 		const times = gone.map((g) => g.at);
 		for (const from of times)
-			expect(times.filter((at) => at >= from && at < from + 30_000).length).toBeLessThanOrEqual(81);
-		expect(gone).toHaveLength(201);
+			expect(times.filter((at) => at >= from && at < from + 30_000).length).toBeLessThanOrEqual(161);
 	});
 
 	it("slows a very long list down rather than stopping it once the room is gone", async () => {

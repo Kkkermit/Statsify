@@ -328,8 +328,8 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   evenly. A turn waited for is given up with its `signal`.
   - **A 429** holds every request of the session, since Spotify limits the app as a whole: for its
     `Retry-After` (seconds or a date), or 1 s, 2 s, 4 s... when it can't be read (CORS). Then one
-    request finds out whether it's over before the others follow, at three quarters of the pace for ten
-    minutes. From 3 s up a toast says so (`useRateLimitNotice` in `AppShell.tsx`).
+    request finds out whether it's over before the others follow, and for ten minutes far fewer go
+    (`careful` in `ROOM`: 60 of a long list's in 30 s instead of 160). From 3 s up a toast says so (`useRateLimitNotice` in `AppShell.tsx`).
   - **Past 30 s**, or when the quota is used up, requests fail at once (`retryAfter`; from a minute up
     the message says how long) and one goes out every five minutes at most. That is kept in
     `ss.rate-limit` for the sign-in it was given to, so a reload or another tab doesn't ask again.
@@ -1266,8 +1266,8 @@ The code works around these; don't "fix" code that looks odd without checking th
   position only when polled, so the UI interpolates, and the lyrics clock smooths.
 - **Rate limits:** 429 with `Retry-After`. All Client IDs of one developer also share a quota: once
   it's used up, the 429's `reason` is `QUOTA_EXCEEDED` and the wait can be most of a day. The limit
-  counts the last 30 seconds and isn't published, so the numbers in `spotify/pace.ts` are a guess
-  on the careful side.
+  counts the last 30 seconds and isn't published, so the numbers in `spotify/pace.ts` are a guess:
+  only a 10,000-song list comes near them, and they fall as soon as Spotify refuses a request.
 - **Previews:** `preview_url` was deprecated for new apps (November 2024); the embed player is
   the fallback.
 - **No lyrics in the public API** (the private endpoint would need users' cookies): LRCLIB.
