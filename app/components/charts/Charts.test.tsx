@@ -119,6 +119,11 @@ describe("<BarList />", () => {
 		expect(screen.getByRole("list", { name: "Genres" })).toHaveTextContent("Folk");
 	});
 
+	it("gives a name the whole row when there's no figure beside it", () => {
+		render(<BarList label="Artists" items={[{ key: "a", label: "The Example Band", display: "" }]} />);
+		expect(screen.getByText("The Example Band").nextElementSibling).toBeNull();
+	});
+
 	it("leaves out the position numbers for a list that isn't a ranking", () => {
 		render(<BarList label="Per year" items={items} ranked={false} />);
 		expect(screen.getByRole("list", { name: "Per year" }).textContent).toBe("Lo-fi10%Jazz5%");
