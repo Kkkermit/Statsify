@@ -14,3 +14,10 @@ it("works nothing out for the sections you've hidden", () => {
 	expect(screen.getByRole("region", { name: "Listening habits" })).toBeVisible();
 	for (const hidden of ["records", "discovery", "years"] as const) expect(H[hidden], hidden).not.toHaveBeenCalled();
 });
+
+it("explains the calendar's colours whatever the accent", () => {
+	renderWithProviders(<HistoryInsights ds={generateDemoDataset()} />);
+	const calendar = screen.getByRole("region", { name: "Listening calendar" });
+	expect(calendar).toHaveTextContent("A stronger colour means more listening");
+	expect(calendar).not.toHaveTextContent(/green/i);
+});

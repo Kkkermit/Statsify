@@ -53,7 +53,7 @@ export function SummarySection({ s }: { s: H.Summary }) {
 					label="Skip rate"
 					icon={<SkipForward />}
 					value={s.skipRate != null ? formatPercent(s.skipRate) : "–"}
-					sub={s.skipRate != null ? "Of detailed plays" : "Needs extended history"}
+					sub={s.skipRate != null ? "Of your extended history" : "Needs extended history"}
 				/>
 			</section>
 
@@ -110,7 +110,7 @@ export function ChartsSection({ data, now }: { data: HistoryInsightsData; now: n
 			{calendar ? (
 				<ChartFrame
 					title="Listening calendar"
-					description="Every day of the period, a column per week. Stronger greens mean more listening; hollow squares are days without any. Select a day to see what you played."
+					description="Every day of the period, a column per week. A stronger colour means more listening; hollow squares are days without any. Select a day to see what you played."
 					table={{
 						columns: ["Date", "Minutes", "Plays"],
 						rows: Array.from(calendar.ms, (ms, i) => ({ ms, i }))
