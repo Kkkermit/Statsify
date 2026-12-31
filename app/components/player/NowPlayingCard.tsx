@@ -18,6 +18,7 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 	const device = usePlayer((s) => s.state?.device);
 	const loaded = usePlayer((s) => s.loaded);
 	const failure = usePlayer((s) => s.error);
+	const problem = failure ? errorMessage(failure) : null;
 	const mystery = usePlayer((s) => unnamed(s.state));
 	const refresh = usePlayer((s) => s.refresh);
 	const playTracks = usePlayer((s) => s.playTracks);
@@ -32,13 +33,13 @@ export function NowPlayingCard({ fallbackTracks }: { fallbackTracks?: Track[] })
 					<p className="eyebrow">Now playing</p>
 					{/* Spotify didn't say what's playing: "Nothing" would be a guess. */}
 					<p className="mt-1 text-lg font-bold">
-						{failure ? "Couldn't check your player" : mystery ? mystery.title : loaded ? "Nothing playing right now" : "Checking your player…"}
+						{problem ? "Couldn't check your player" : mystery ? mystery.title : loaded ? "Nothing playing right now" : "Checking your player…"}
 					</p>
 					<p className="text-sm text-muted">
-						{failure ? errorMessage(failure).detail : mystery ? mystery.detail : "Start something here, or play on any device and it shows up instantly."}
+						{problem ? `${problem.title}. ${problem.detail}` : mystery ? mystery.detail : "Start something here, or play on any device and it shows up instantly."}
 					</p>
 				</div>
-				{failure ? (
+				{problem ? (
 					<Button variant="outline" size="sm" icon={<RefreshCw aria-hidden className="size-4" />} onClick={() => void refresh()}>
 						Try again
 					</Button>
