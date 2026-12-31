@@ -276,38 +276,57 @@ function DropArea({ owner, busy, chooseRef }: { owner: string | undefined; busy:
 	);
 }
 
+const FILE_FIGURES = [
+	{ key: "added", title: "New plays", tip: undefined },
+	{ key: "podcasts", title: "Podcasts", tip: "New plays of podcasts and audiobooks" },
+	{ key: "duplicates", title: "Already had", tip: undefined },
+	{ key: "ignored", title: "Skipped", tip: "Entries with no song or episode, such as ads" },
+] as const;
+
 function ImportedFiles({ files }: { files: FileResult[] }) {
+	const total = (key: (typeof FILE_FIGURES)[number]["key"]) => files.reduce((n, file) => n + file[key], 0);
+	// A column of zeros says nothing. "New plays" stays: none is an answer too.
+	const figures = FILE_FIGURES.filter(({ key }) => key === "added" || total(key));
+	const podcasts = total("podcasts");
 	return (
-		// Focusable, for the arrow keys to scroll it sideways.
-		<div role="group" aria-label="Files" tabIndex={0} className="mt-4 overflow-x-auto rounded-lg">
-			<table className="w-full text-left text-sm">
-				<caption className="sr-only">What was imported from each file</caption>
-				<thead className="text-muted">
-					<tr>
-						<th scope="col" className="py-2 pr-4 font-semibold">File</th>
-						<th scope="col" className="py-2 pr-4 font-semibold">Type</th>
-						<th scope="col" className="py-2 pr-4 text-right font-semibold">New plays</th>
-						<th scope="col" className="py-2 pr-4 text-right font-semibold">Podcasts</th>
-						<th scope="col" className="py-2 pr-4 text-right font-semibold">Already had</th>
-						<th scope="col" className="py-2 text-right font-semibold" data-tip="Entries with no song or episode (e.g. ads or unknown items)">Skipped</th>
-					</tr>
-				</thead>
-				<tbody>
-					{files.map((r, i) => (
-						// By position: two files can share a name (a zip and a file from inside it, or two exports).
-						<tr key={i} className="border-t border-line">
-							{/* On a phone the table scrolls sideways rather than squeeze the name to two letters a line. */}
-							<td className="max-w-48 min-w-40 py-2 pr-4 font-medium break-all">{r.name}</td>
-							<td className="py-2 pr-4 text-muted">{r.error ?? kindLabel(r.kind)}</td>
-							<td className="py-2 pr-4 text-right tabular-nums">{formatNumber(r.added)}</td>
-							<td className="py-2 pr-4 text-right text-muted tabular-nums">{formatNumber(r.podcasts)}</td>
-							<td className="py-2 pr-4 text-right text-muted tabular-nums">{formatNumber(r.duplicates)}</td>
-							<td className="py-2 text-right text-muted tabular-nums">{formatNumber(r.ignored)}</td>
+		<>
+			<p className="mt-4 text-sm text-muted">
+				{pluralize(total("added"), "new play")}
+				{podcasts ? ` and ${formatNumber(podcasts)} of podcasts or audiobooks` : ""} from {pluralize(files.length, "file")}
+			</p>
+			{/* Focusable, for the arrow keys to scroll it sideways. */}
+			<div role="group" aria-label="Files" tabIndex={0} className="mt-2 overflow-x-auto rounded-lg">
+				<table className="w-full text-left text-sm">
+					<caption className="sr-only">What was imported from each file</caption>
+					<thead className="text-muted">
+						<tr>
+							<th scope="col" className="w-full py-2 pr-4 font-semibold">File</th>
+							{figures.map(({ key, title, tip }) => (
+								<th key={key} scope="col" className="py-2 pl-4 text-right font-semibold whitespace-nowrap" data-tip={tip}>
+									{title}
+								</th>
+							))}
 						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
+					</thead>
+					<tbody>
+						{files.map((file, i) => (
+							// By position: two files can share a name (a zip and a file from inside it, or two exports).
+							<tr key={i} className="border-t border-line">
+								<td className="min-w-40 py-2.5 pr-4">
+									<span className="block font-medium wrap-anywhere">{file.name}</span>
+									<span className={cn("block text-xs", file.error ? "text-danger" : "text-muted")}>{file.error ?? kindLabel(file.kind)}</span>
+								</td>
+								{figures.map(({ key }) => (
+									<td key={key} className={cn("py-2.5 pl-4 text-right tabular-nums", (key !== "added" || !file[key]) && "text-muted")}>
+										{formatNumber(file[key])}
+									</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</>
 	);
 }
 

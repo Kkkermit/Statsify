@@ -120,6 +120,8 @@ export class DatasetBuilder {
 	private trackIndex = new Map<string, number>();
 	/** Several tracks have one link when a song came under two names (see `sameSong`). */
 	private linkIndex = new Map<string, number[]>();
+	/** The songs with a play from the extended history, which says which release was played. */
+	private released = new Set<number>();
 	private artistIndex = new Map<string, number>();
 	private albumIndex = new Map<string, number>();
 	private platformIndex = new Map<string, number>();
@@ -180,6 +182,7 @@ export class DatasetBuilder {
 		for (let i = from; i < base.ts.length; i++) {
 			const index = base.flags[i] & FLAG.estimated ? this.estimated : this.exported;
 			index.add(base.track[i], minuteOf(base.ts[i]), i);
+			if (base.platform[i] !== UNKNOWN) this.released.add(base.track[i]);
 		}
 	}
 
@@ -213,7 +216,7 @@ export class DatasetBuilder {
 		else if (!songs) this.linkIndex.set(uri, [idx]);
 	}
 
-	private trackId(name: string, artist: string, album: string, uri: string | null, image: string | null, duration: number | null): number {
+	private trackId(name: string, artist: string, album: string, uri: string | null, image: string | null, duration: number | null, detailed: boolean): number {
 		const k = songKey(name, artist);
 		let idx = this.trackIndex.get(k);
 		if (idx === undefined) {
@@ -228,21 +231,25 @@ export class DatasetBuilder {
 			if (uri) this.link(uri, idx);
 		} else {
 			const known = this.ds.tracks[idx];
-			if (uri && !known.u) {
+			// Until then its link and album may be those of another release, saved in the library (`fillIn`). One
+			// with a picture was synced, and has its own.
+			const guessed = detailed && !known.i && !this.released.has(idx);
+			if (uri && uri !== known.u && (guessed || !known.u)) {
 				known.u = uri;
 				this.link(uri, idx);
 			}
-			this.nameAlbum(known, album);
+			this.nameAlbum(known, album, guessed);
 		}
+		if (detailed) this.released.add(idx);
 		const meta = this.ds.tracks[idx];
 		if (image && meta.i !== image) meta.i = image;
 		if (duration && !meta.d) meta.d = duration;
 		return idx;
 	}
 
-	/** Account data has no albums: whatever names one later fills it in. False if the song has one. */
-	private nameAlbum(known: TrackMeta, album: string): boolean {
-		if (this.ds.albums[known.al] !== UNKNOWN_ALBUM || !album || norm(album) === UNKNOWN_ALBUM_KEY) return false;
+	/** Account data has no albums: whatever names one later fills it in. False if the song keeps the one it has. */
+	private nameAlbum(known: TrackMeta, album: string, guessed = false): boolean {
+		if ((!guessed && this.ds.albums[known.al] !== UNKNOWN_ALBUM) || !album || norm(album) === UNKNOWN_ALBUM_KEY) return false;
 		known.al = this.intern(this.albumIndex, this.ds.albums, album);
 		return true;
 	}
@@ -256,10 +263,13 @@ export class DatasetBuilder {
 			const idx = this.trackIndex.get(songKey(s.name, s.artist));
 			const known = idx === undefined ? undefined : this.ds.tracks[idx];
 			if (idx === undefined || !known) continue;
-			const linked = !known.u && s.uri?.startsWith("spotify:track:");
+			const link = s.uri?.startsWith("spotify:track:") ? s.uri : null;
+			// The link and the album of one release, never of two.
+			if (link && known.u && link !== known.u) continue;
+			const linked = link !== null && !known.u;
 			if (linked) {
-				known.u = s.uri;
-				this.link(known.u!, idx);
+				known.u = link;
+				this.link(link, idx);
 			}
 			if (this.nameAlbum(known, clip(s.album ?? "")) || linked) this.filledIn++;
 		}
@@ -275,7 +285,9 @@ export class DatasetBuilder {
 		const uri = typeof p.uri === "string" && p.uri.length <= 100 ? p.uri : null;
 		const image = typeof p.image === "string" && /^https:\/\/[^\s"']{1,300}$/.test(p.image) ? p.image : null;
 		const duration = typeof p.duration === "number" && Number.isFinite(p.duration) && p.duration > 0 && p.duration < 86_400_000 ? Math.round(p.duration) : null;
-		const t = this.trackId(clip(p.track), clip(String(p.artist ?? "")), clip(String(p.album ?? "")), uri, image, duration);
+		// Only the extended history gives a device.
+		const detailed = Boolean(p.platform);
+		const t = this.trackId(clip(p.track), clip(String(p.artist ?? "")), clip(String(p.album ?? "")), uri, image, duration, detailed);
 		const songs = this.sameSong(t, uri);
 		const minute = minuteOf(p.ts);
 		const window = Math.ceil(Math.min(ms, MAX_LENGTH) / 60_000) + 2;
@@ -287,8 +299,6 @@ export class DatasetBuilder {
 				return false;
 			}
 		} else {
-			// Only the extended history gives a device.
-			const detailed = Boolean(p.platform);
 			/** The same play from Account data: one that lasted as long before others, then the closest in time. */
 			let copy: { k: number; ref: number; sameLength: boolean } | undefined;
 			let compared = 0;

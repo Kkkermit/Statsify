@@ -5,6 +5,8 @@ import {
 	artistNotes,
 	audienceGroups,
 	coverageOf,
+	madeAt,
+	nameFinder,
 	notPlayed,
 	playlistInsights,
 	recapNames,
@@ -236,6 +238,25 @@ describe("searches", () => {
 		]);
 	});
 
+	it("counts what was typed on the way to a search only if it led somewhere", () => {
+		const typed = (s: number, query: string, opened?: string[]) => search(query, NOW + s * 1_000, opened);
+		const searches = [
+			typed(300, "abba"),
+			typed(200, "ab"),
+			typed(12, "abba gold"),
+			typed(9, "abba", [link("x")]),
+			typed(5, "ab"),
+			typed(0, "a"),
+		];
+		expect(searchTerms(searches, 5)).toEqual([
+			{ text: "abba", count: 2 },
+			// A minute and a half went by: it was looked at.
+			{ text: "ab", count: 1 },
+			{ text: "abba gold", count: 1 },
+		]);
+		expect(searchInsights({ searches }, 5)!.total).toBe(4);
+	});
+
 	it("counts them all, when in the day by the local clock, and how many led to something", () => {
 		const at = (h: number) => new Date(2026, 6, 1, h, 30).getTime();
 		const out = searchInsights(
@@ -273,6 +294,8 @@ describe("Spotify's recaps next to the history", () => {
 		expect(yearInHistory(ds, 2026)).toEqual({ ms: 300_000, from: null });
 		expect(yearInHistory(ds, 2024)).toBeNull();
 		expect(yearInHistory(null, 2025)).toBeNull();
+		// Too little of the year to put beside Spotify's figure for all of it.
+		expect(yearInHistory(history([[eve, "Harbour", "Mara Vale"]]), 2025)).toBeNull();
 	});
 
 	it("names what comes as a link alone from the history, the library, or another recap", () => {
@@ -281,7 +304,9 @@ describe("Spotify's recaps next to the history", () => {
 			year: 2025,
 			topSongs: [entry({ uri: link("harbour") }), entry({ uri: link("saved") }), entry({ uri: link("unknown") })],
 			topArtists: [entry({ uri: link("mara", "artist") }), entry({ uri: link("isla", "artist") })],
-		} as Wrapped;
+			topAlbums: [entry({ uri: link("tides", "album") })],
+			more: { artists: [], race: [{ uri: link("race", "artist"), ranks: [1] }] },
+		} as unknown as Wrapped;
 		const known = recapNames(ds, {
 			recaps: {
 				wrapped: [wrapped],
@@ -295,10 +320,16 @@ describe("Spotify's recaps next to the history", () => {
 						topGenres: [],
 					},
 				],
+				weeks: [],
+				moments: [],
 			},
 			library: library({
 				songs: [song("Saved", "Someone", link("saved"))],
-				artists: [{ name: "Mara Vale", by: null, uri: link("mara", "artist") }],
+				albums: [{ name: "Tides", by: "Mara Vale", uri: link("tides", "album") }],
+				artists: [
+					{ name: "Mara Vale", by: null, uri: link("mara", "artist") },
+					{ name: "Noor Quinn", by: null, uri: link("race", "artist") },
+				],
 			}),
 		});
 		expect(wrapped.topSongs.map((e) => withName(e, known)).map((e) => [e.name, e.artist])).toEqual([
@@ -307,6 +338,46 @@ describe("Spotify's recaps next to the history", () => {
 			[null, null],
 		]);
 		expect(wrapped.topArtists.map((e) => withName(e, known).name)).toEqual(["Mara Vale", "Isla Moss"]);
+		expect(withName(wrapped.topAlbums[0], known)).toMatchObject({ name: "Tides", artist: "Mara Vale" });
+		expect(known.get(link("race", "artist"))?.name).toBe("Noor Quinn");
+	});
+});
+
+describe("what Sound Capsule gives a name alone for", () => {
+	it("is the one played in that week, or else ever, and of two with one name the one played the longest", () => {
+		const week = { from: NOW - 7 * DAY, to: NOW };
+		const ds = history([
+			[NOW - 60 * DAY, "Harbour", "Isla Moss", link("isla"), 900_000],
+			[NOW - 60 * DAY, "Tern", "Noor Quinn", link("tern")],
+			[NOW - 2 * DAY, "Harbour", "Mara Vale", link("mara"), 200_000],
+			[NOW - DAY, "Harbour", "Someone", link("some"), 100_000],
+		]);
+		const find = nameFinder(ds);
+		expect(find("HARBOUR", ["artist", "track"], week)).toMatchObject({ uri: link("mara"), artist: "Mara Vale" });
+		expect(find("Harbour", ["track"], {})).toMatchObject({ uri: link("isla") });
+		expect(find("Tern", ["track"], week)).toMatchObject({ uri: link("tern") });
+		expect(find("Harbour", ["track"], week, "someone")).toMatchObject({ uri: link("some") });
+		expect(find("Harbour", ["track"], week, "Nobody")).toBeNull();
+		expect(find("Tides", ["album"], week)?.name).toBe("Tides");
+		expect(find("Long drives", [], week)).toBeNull();
+		expect(nameFinder(null)("Tern", ["track"], week)).toBeNull();
+	});
+});
+
+describe("when an export was made", () => {
+	const monday = NOW - 10 * DAY;
+	const lastPlay = (at: number) => history([[at, "Tern", "Noor Quinn"]]);
+
+	it("is about its last play or search, however late it was imported", () => {
+		expect(madeAt(NOW, monday, lastPlay(monday + 2 * DAY))).toBe(monday + 3 * DAY);
+		const searches = { searches: [search("aa", monday + 3 * DAY)] };
+		expect(madeAt(NOW, monday, lastPlay(monday + 2 * DAY), searches)).toBe(monday + 4 * DAY);
+		expect(madeAt(monday + 2 * DAY, monday, lastPlay(monday + 2 * DAY))).toBe(monday + 2 * DAY);
+	});
+
+	it("is when it was imported if nothing else in it is as recent as its recaps", () => {
+		expect(madeAt(NOW, monday, null)).toBe(NOW);
+		expect(madeAt(NOW, monday, lastPlay(monday - DAY))).toBe(NOW);
 	});
 });
 
@@ -316,14 +387,17 @@ describe("in the listener's own time zone", () => {
 	// One instant: still 31 December in Los Angeles, already 1 January in Auckland.
 	const instant = Date.UTC(2026, 0, 1, 3, 30);
 	it.each([
-		["America/Los_Angeles", 19, 2025],
-		["Pacific/Auckland", 16, 2026],
-	])("%s: hours of the day and years are the local ones", (zone, hour, year) => {
+		["America/Los_Angeles", 19, 200_001, undefined],
+		["Pacific/Auckland", 16, 1, 200_000],
+	])("%s: hours of the day and years are the local ones", (zone, hour, ms2025, ms2026) => {
 		vi.stubEnv("TZ", zone);
 		expect(searchInsights({ searches: [search("aa", instant)] }, 5)?.hours.indexOf(1)).toBe(hour);
-		const ds = history([[instant, "Harbour", "Mara Vale"]]);
-		expect(yearInHistory(ds, year)?.ms).toBe(200_000);
-		expect(yearInHistory(ds, year === 2025 ? 2026 : 2025)).toBeNull();
+		const ds = history([
+			[Date.UTC(2025, 2, 1), "Harbour", "Mara Vale", null, 1],
+			[instant, "Harbour", "Mara Vale"],
+		]);
+		expect(yearInHistory(ds, 2025)?.ms).toBe(ms2025);
+		expect(yearInHistory(ds, 2026)?.ms).toBe(ms2026);
 	});
 });
 
@@ -340,12 +414,21 @@ describe("how Spotify sorts listeners", () => {
 	};
 
 	it("groups the artists, the closest listeners first, and keeps a group it doesn't know under Spotify's name", () => {
-		expect(audienceGroups(taste).map((g) => [g.id ?? g.name, g.artists])).toEqual([
+		expect(audienceGroups(taste, null).map((g) => [g.id ?? g.name, g.artists])).toEqual([
 			["super", ["Isla Moss"]],
 			["light", ["Bo", "Zed"]],
 			["previous", ["Mara Vale"]],
 			["Night Owls", ["Ana"]],
 		]);
+	});
+
+	it("puts the artists played the longest first in each group, then the rest by name", () => {
+		const audiences = ["Ana", "Isla Moss", "Bo", "Zed"].map((artist) => ({ artist, group: "Super Listeners" }));
+		const ds = history([
+			[NOW, "Harbour", "Zed", null, 400_000],
+			[NOW - DAY, "Tern", "Isla Moss", null, 100_000],
+		]);
+		expect(audienceGroups({ notes: [], audiences }, ds)[0].artists).toEqual(["Zed", "Isla Moss", "Ana", "Bo"]);
 	});
 
 	it("knows one artist's group, and each search that was for them once", () => {

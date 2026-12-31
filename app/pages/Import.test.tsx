@@ -84,7 +84,7 @@ it("offers each part with what it holds, keeps the ticked ones and leads to them
 		/^640 searches .* Kept on this device only\. Adds to what you kept on Mar 3, 2026\.$/,
 	);
 	expect(within(card).getByRole("checkbox", { name: "Ad interests" })).toHaveAccessibleDescription(
-		/^10 interests .* Kept on this device only\.$/,
+		/^12 interests .* Kept on this device only\.$/,
 	);
 	expect(within(card).getByRole("checkbox", { name: "Join date & followers" })).toHaveAccessibleDescription(
 		/^Joined Mar 12, 2014, 128 followers, 41 following, 1 blocked/,

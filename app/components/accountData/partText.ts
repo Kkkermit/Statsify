@@ -40,7 +40,7 @@ export const PART_TEXT: Record<PartId, PartText> = {
 	},
 	recaps: {
 		name: "Wrapped & Sound Capsule",
-		adds: "Spotify's own yearly and monthly recaps.",
+		adds: "Spotify's own look at your years, months and weeks.",
 		again: "Adds to",
 	},
 	taste: {
@@ -92,7 +92,11 @@ const FIGURES: { [K in PartId]: (part: Parts[K]) => string[] } = {
 	recaps: (p) => [
 		...(p.wrapped.length === 1 ? [`Wrapped ${p.wrapped[0].year}`] : []),
 		...(p.wrapped.length > 1 ? [`${p.wrapped.length} years of Wrapped`] : []),
-		...counts([[p.months.length, "monthly recap"]]),
+		...counts([
+			[p.months.length, "month"],
+			[p.weeks.length, "week"],
+			[p.moments.length, "highlight"],
+		]),
 	],
 	taste: (p) => [
 		...counts([[p.notes.length, "summary", "summaries"]]),
