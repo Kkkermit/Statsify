@@ -1,7 +1,7 @@
 /** What the kept parts of an export say, on their own and next to the listening history. */
 import { entityRows, type EntityKind, type EntityRow } from "../analytics/entities";
 import type { Range } from "../analytics/history";
-import { FLAG, hasImportedHistory, rangeIndices, songKey, type Dataset } from "../history/dataset";
+import { FLAG, hasImportedHistory, rangeIndices, songKey, UNKNOWN, type Dataset } from "../history/dataset";
 import { formatDate } from "../lib/format";
 import { compareNames, foldText } from "../lib/search";
 import type {
@@ -25,6 +25,8 @@ interface Coverage {
 	to: number | null;
 	/** The whole history was imported, not the year Account data holds: a song that isn't in it was never played. */
 	full: boolean;
+	/** Months are missing between that import and the year of Account data added later. */
+	gap: boolean;
 }
 
 const DAY = 86_400_000;
@@ -38,10 +40,14 @@ export function coverageOf(ds: Dataset | null, now: number): Coverage | null {
 	const first = ds.flags.findIndex(imported);
 	if (first < 0) return null;
 	const to = ds.ts[ds.flags.findLastIndex(imported)];
+	// Only an extended history knows the device.
+	const before = ds.platform.findLastIndex((p) => p !== UNKNOWN);
+	const after = ds.flags.findIndex((flags, i) => i > before && imported(flags));
 	return {
 		from: ds.ts[first],
 		to: now - to > RECENT ? to : null,
 		full: ds.sources.some((s) => s.kind === "extended" || s.kind === "demo"),
+		gap: before >= 0 && after >= 0 && ds.ts[after] - ds.ts[before] > RECENT,
 	};
 }
 
@@ -56,7 +62,7 @@ export function madeAt(importedAt: number, since: number, ds: Dataset | null, se
 	return last >= since ? Math.min(importedAt, last + DAY) : importedAt;
 }
 
-export const unplayed = ({ full }: Coverage) => (full ? "never played" : "not played lately");
+export const unplayed = ({ full, gap }: Coverage) => (full && !gap ? "never played" : "not played lately");
 
 /** "since March 2014", "from March 2014 to January 2026". */
 export function coveredPeriod({ from, to }: Coverage): string {

@@ -72,8 +72,8 @@ describe("what the history can answer for", () => {
 			[NOW - DAY, "Harbour", "Mara Vale"],
 		];
 		const from = NOW - 400 * DAY;
-		expect(coverageOf(history(play), NOW)).toEqual({ from, to: null, full: true });
-		expect(coverageOf(history(play, "account"), NOW)).toEqual({ from, to: null, full: false });
+		expect(coverageOf(history(play), NOW)).toEqual({ from, to: null, full: true, gap: false });
+		expect(coverageOf(history(play, "account"), NOW)).toEqual({ from, to: null, full: false, gap: false });
 		expect(coverageOf(history(play, "api"), NOW)).toBeNull();
 		expect(coverageOf(emptyDataset("me"), NOW)).toBeNull();
 		expect(coverageOf(null, NOW)).toBeNull();
@@ -82,9 +82,21 @@ describe("what the history can answer for", () => {
 	it("is the imported plays: before and after them there are only those Statsify saw", () => {
 		const ds = history([700, 400, 90, 1].map((days) => [NOW - days * DAY, "Harbour", "Mara Vale"]));
 		ds.flags[0] = ds.flags[3] = FLAG.estimated;
-		expect(coverageOf(ds, NOW)).toEqual({ from: NOW - 400 * DAY, to: NOW - 90 * DAY, full: true });
+		expect(coverageOf(ds, NOW)).toEqual({ from: NOW - 400 * DAY, to: NOW - 90 * DAY, full: true, gap: false });
 		ds.flags.fill(FLAG.estimated);
 		expect(coverageOf(ds, NOW)).toBeNull();
+	});
+
+	it("lacks the months between an extended history and the year of Account data that came later", () => {
+		const played = (...days: number[]) => {
+			const ds = history(days.map((d) => [NOW - d * DAY, "Harbour", "Mara Vale"]));
+			// The first two are from the extended history, which knows the device.
+			ds.platform.fill(0, 0, 2);
+			return coverageOf(ds, NOW)!.gap;
+		};
+		expect(played(1500, 700, 360, 1)).toBe(true);
+		expect(played(1500, 370, 360, 1)).toBe(false);
+		expect(played(1500, 1)).toBe(false);
 	});
 });
 
