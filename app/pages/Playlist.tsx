@@ -101,7 +101,8 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const totalMs = useMemo(() => all.reduce((n, i) => n + i.track.durationMs, 0), [all]);
 	const p = playlist.data;
 	// Spotify counts songs it no longer has, which aren't in the list: said beside its count, or the two wouldn't match.
-	const missing = complete && !items.isFetching && all.length < PLAYLIST_MAX ? Math.max(0, (p?.trackCount ?? 0) - all.length) : 0;
+	// Not while the list is a kept copy: what it lacks may only be new.
+	const missing = complete && !items.isFetching && !items.isError && all.length < PLAYLIST_MAX ? Math.max(0, (p?.trackCount ?? 0) - all.length) : 0;
 	const pinned = p ? shelf.isPinned({ kind: "playlist", id: p.id }) : false;
 
 	// A copy kept on this device still shows offline, but not once Spotify says the playlist is gone.
