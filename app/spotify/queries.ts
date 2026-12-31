@@ -88,25 +88,26 @@ export function useTopArtists(range: TimeRange) {
 export const fetchTopTracks = (range: TimeRange) => queryClient.fetchQuery(topTracks(sessionScope(), range));
 export const fetchTopArtists = (range: TimeRange) => queryClient.fetchQuery(topArtists(sessionScope(), range));
 
-/** What recently played was last asked for here. */
-let recentAsked: { session: number; at: number; plays: Promise<RecentPlay[]> } | null = null;
+type RecentAsker = "page" | "sync";
+let recentAsked: { by: RecentAsker; session: number; at: number; plays: Promise<RecentPlay[]> } | null = null;
 
-function askRecentlyPlayed(): Promise<RecentPlay[]> {
-	const asked = { session: currentSession(), at: performance.now(), plays: api.getRecentlyPlayed() };
+/** Recently played. The page and the history sync, which both ask as the app starts, share that answer. */
+export function askRecentlyPlayed(by: RecentAsker): Promise<RecentPlay[]> {
+	const last = recentAsked;
+	recentAsked = null;
+	if (last && last.by !== by && last.session === currentSession() && performance.now() - last.at < 5_000) return last.plays;
+	const asked = { by, session: currentSession(), at: performance.now(), plays: api.getRecentlyPlayed() };
 	recentAsked = asked;
+	// A failure isn't shared: the other one tries for itself.
 	asked.plays.catch(() => {
 		if (recentAsked === asked) recentAsked = null;
 	});
 	return asked.plays;
 }
 
-/** Recently played, if a page asked for it only seconds ago: the Overview does just before the start-up sync. */
-export const recentlyAsked = (): Promise<RecentPlay[]> | null =>
-	recentAsked?.session === currentSession() && performance.now() - recentAsked.at < 5_000 ? recentAsked.plays : null;
-
 export function useRecentlyPlayed() {
 	const { scope, enabled } = useSession();
-	return useQuery({ queryKey: [scope, "recent"], queryFn: askRecentlyPlayed, enabled, staleTime: 60_000 });
+	return useQuery({ queryKey: [scope, "recent"], queryFn: () => askRecentlyPlayed("page"), enabled, staleTime: 60_000 });
 }
 
 /** Shows `plays`, just fetched to be saved, wherever recently played is on screen. */
