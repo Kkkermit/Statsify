@@ -9,7 +9,7 @@ import { clearLibraryCache } from "../../library/keptLists";
 import { clearLyricsCache } from "../../lyrics/cache";
 import { clearArtCache } from "../../media/art";
 import { useColors } from "../../settings/colors";
-import { useSettings } from "../../settings/store";
+import { appearanceOf, useSettings } from "../../settings/store";
 import { clientId as activeClientId, signOut, useAuth } from "../../spotify/auth";
 import { queryClient, useMe } from "../../spotify/queries";
 import { useSignIn } from "../../spotify/useSignIn";
@@ -201,8 +201,23 @@ export function AccountSettings() {
 	);
 }
 
+function resetAppearance() {
+	const look = appearanceOf(useSettings.getState());
+	const { set: _set, reset: _reset, ...colours } = useColors.getState();
+	useSettings.getState().reset();
+	useColors.getState().reset();
+	toast("Appearance reset", {
+		action: {
+			label: "Undo",
+			run: () => {
+				useSettings.setState(look);
+				useColors.setState(colours);
+			},
+		},
+	});
+}
+
 export function AboutSettings() {
-	const reset = useSettings((s) => s.reset);
 	const set = useSettings((s) => s.set);
 	const checkForUpdates = useSettings((s) => s.checkForUpdates);
 	const [version, setVersion] = useState<string | null>(null);
@@ -233,15 +248,12 @@ export function AboutSettings() {
 					Clear cache
 				</Button>
 			</SettingRow>
-			<SettingRow label="Reset appearance" description="Back to Midnight with the green accent, and no tint.">
+			<SettingRow label="Reset appearance" description="Puts back everything under Appearance: Midnight, the green accent, no tint, not see-through, and interface size at 100%.">
 				<Button
 					variant="outline"
 					size="sm"
 					icon={<RotateCcw aria-hidden className="size-4" />}
-					onClick={() => {
-						reset();
-						useColors.getState().reset();
-					}}
+					onClick={resetAppearance}
 				>
 					Reset
 				</Button>

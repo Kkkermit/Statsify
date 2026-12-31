@@ -937,7 +937,7 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   and an older Statsify keeps these for a newer one): where the accent comes from (your choice or
   the playing song's cover), a background tint (off, your colour or the album's, three strengths)
   and a chart colour of its own (`--chart-1`, `--chart-ink`, `--heat-1..5`). The defaults change
-  nothing; Reset appearance resets them too, with what Settings › Appearance holds and nothing else
+  nothing; Reset appearance (with Undo) resets them too, with what Settings › Appearance holds and nothing else
   (`APPEARANCE` in `store.ts`: a new appearance setting goes in it).
   - **Tint** (`settings/tint.ts`, fetched only while a tint is on): each surface keeps its OKLab
     lightness and takes chroma 0.012, 0.022 or 0.032 at the tint's hue (the canvas, panels,

@@ -152,6 +152,7 @@ const APPEARANCE = [
 	"desktopEffect",
 	"uiScale",
 ] as const satisfies readonly (keyof Settings)[];
+export const appearanceOf = (s: Settings): Partial<Settings> => Object.fromEntries(APPEARANCE.map((key) => [key, s[key]]));
 
 interface SettingsStore extends Settings {
 	set: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
@@ -163,7 +164,7 @@ export const useSettings = create<SettingsStore>()(
 		(set) => ({
 			...DEFAULT_SETTINGS,
 			set: (key, value) => set({ [key]: value } as Partial<Settings>),
-			reset: () => set(Object.fromEntries(APPEARANCE.map((key) => [key, DEFAULT_SETTINGS[key]]))),
+			reset: () => set(appearanceOf(DEFAULT_SETTINGS)),
 		}),
 		{
 			name: "ss.settings",

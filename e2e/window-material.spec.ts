@@ -181,7 +181,7 @@ test.describe("window material", () => {
 		await expect
 			.poll(() => desktop.materials())
 			.toEqual(["none", "acrylic", "mica", "none", "mica", "none", "acrylic"]);
-		await page.getByRole("switch", { name: "Transparent background" }).click();
+		await page.getByRole("switch", { name: "See-through", exact: true }).click();
 		await expect.poll(async () => (await desktop.materials()).at(-1)).toBe("none");
 		await expect(page.locator("html")).toHaveAttribute("data-transparent", "false");
 	});

@@ -32,8 +32,9 @@ Your accent and chart colour still apply, as bright as High contrast needs.
 With a **Windows contrast theme** on, Statsify uses that theme's colours everywhere, charts included,
 and leaves out the album colours, whatever you chose here.
 
-**Settings → Data & about → Reset appearance** goes back to Midnight with the green accent, and turns
-album colours, the tint and the chart colour off.
+**Settings → Data & about → Reset appearance** puts everything under **Appearance** back as it started:
+Midnight, the green accent, no album accent, tint or chart colour, not see-through, and an interface size
+of 100 %. **Undo**, in the message that follows, brings your own back.
 
 ## Size
 
@@ -42,8 +43,8 @@ the desktop app (your browser's zoom does the same on the web).
 
 ## The see-through window
 
-- **Transparent background:** the window (or, on the web, the page) turns see-through, as much
-  as the **Transparency** slider says; panels stay more solid so text is easy to read. Every page is
+- **See-through:** the window (or, on the web, the page) turns see-through, as much as the
+  **How see-through** slider says; panels stay more solid so text is easy to read. Every page is
   the same glass, the Lyrics page included (its blurred artwork shows when the window is solid), and
   so are the welcome and set-up pages before you sign in.
 - **Frosted glass blur** blurs what shows behind the panels; turn it off for sharp glass.
@@ -54,11 +55,11 @@ the desktop app (your browser's zoom does the same on the web).
 
 ### Window material
 
-On Windows, with **Transparent background** on, **Window material** is what Windows draws behind the
+On Windows, with **See-through** on, **Window material** is what Windows draws behind the
 see-through window:
 
 - **Clear:** the apps and wallpaper behind the window, as they are.
-- **Acrylic:** the same, frosted. Needs Windows 11 (Windows 10 has an older Acrylic that can lag
+- **Acrylic:** the same, blurred like frosted glass. Needs Windows 11 (Windows 10 has an older Acrylic that can lag
   while you drag the window).
 - **Mica:** a soft tint from your wallpaper; the apps behind aren't visible. Windows 11 only.
 

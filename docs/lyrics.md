@@ -58,6 +58,6 @@ when see-through** is on, and neutral otherwise (or with nothing playing).
 In the desktop app a full-screen window is always solid (it turns solid just before the window grows):
 Windows can't keep a see-through window that fills the screen steady (it flickers), has no frame to
 draw Mica or Acrylic in, and there's nothing behind it to see. It then looks as it does with
-transparency off: your **Album colour background** choice (the song's colours, by default), never a
+**See-through** off: your **Album colour background** choice (the song's colours, by default), never a
 plain dark page, and the same whether Statsify is the active window or you're working in another one.
 The [window material](customising.md#window-material) comes back when you leave full screen.

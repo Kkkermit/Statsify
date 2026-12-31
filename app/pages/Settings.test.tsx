@@ -9,7 +9,9 @@ import { useHistory } from "../history/store";
 import { useToasts } from "../lib/notify";
 import type * as Platform from "../lib/platform";
 import { useShelfStore } from "../library/shelf";
+import { useColors } from "../settings/colors";
 import { HOME, setStart } from "../settings/start";
+import { useSettings } from "../settings/store";
 import { enterDemo, signOut, useAuth } from "../spotify/auth";
 import { getSavedTracks } from "../spotify/endpoints";
 import { queryClient } from "../spotify/queries";
@@ -89,7 +91,7 @@ describe("Settings", () => {
 
 	it("keeps the slider controls reachable by their names", () => {
 		renderWithProviders(<Settings />);
-		expect(screen.getByRole("slider", { name: "Transparency level" })).toBeDisabled();
+		expect(screen.getByRole("slider", { name: "How see-through" })).toBeDisabled();
 		expect(screen.getByRole("slider", { name: "Interface size" })).toBeInTheDocument();
 		expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeInTheDocument();
 	});
@@ -111,8 +113,8 @@ describe("Settings", () => {
 		act(() => setStart(HOME));
 	});
 
-	it("describes the transparent background for the build it's in: materials only on Windows", () => {
-		const toggle = () => screen.getByRole("switch", { name: "Transparent background" });
+	it("describes See-through for the build it's in: materials only on Windows", () => {
+		const toggle = () => screen.getByRole("switch", { name: "See-through" });
 		const { unmount } = renderWithProviders(<Settings />);
 		expect(toggle()).toHaveAccessibleDescription("Let a soft glow from your current track's artwork show through.");
 		unmount();
@@ -127,6 +129,41 @@ describe("Settings", () => {
 		renderWithProviders(<Settings />);
 		expect(toggle()).toHaveAccessibleDescription(/window material below\.$/);
 		expect(screen.getByRole("radiogroup", { name: "Window material" })).toBeInTheDocument();
+	});
+
+	it("says why what depends on See-through is off, until it's on", () => {
+		renderWithProviders(<Settings />);
+		const switches = ["Frosted glass blur", "Album colours when see-through"].map((name) => screen.getByRole("switch", { name }));
+		for (const control of switches) expect(control).toHaveAccessibleDescription(/^Turn on See-through first\./);
+		expect(screen.getAllByText(/^Turn on See-through first\./)).toHaveLength(3);
+		act(() => useSettings.getState().set("transparency", true));
+		expect(screen.queryByText(/Turn on See-through first/)).not.toBeInTheDocument();
+		for (const control of switches) expect(control).toBeEnabled();
+		act(() => useSettings.getState().set("transparency", false));
+	});
+
+	it("resets the appearance, interface size included, with Undo", async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<Settings />);
+		const chosen = { theme: "forest", accent: "custom", accentColor: "#ff0000", transparency: true, transparencyLevel: 80, uiScale: 1.25 } as const;
+		act(() => {
+			useSettings.setState(chosen);
+			useColors.setState({ tint: "album" });
+		});
+		const row = screen.getByText("Reset appearance").closest<HTMLElement>("div.flex")!;
+		await user.click(within(row).getByRole("button", { name: "Reset" }));
+		expect(useSettings.getState()).toMatchObject({ theme: "midnight", accent: "lime", transparency: false, uiScale: 1 });
+		expect(useColors.getState().tint).toBe("off");
+		const { title, action } = useToasts.getState().toasts.at(-1)!;
+		expect([title, action?.label]).toEqual(["Appearance reset", "Undo"]);
+		act(() => action!.run());
+		expect(useSettings.getState()).toMatchObject(chosen);
+		expect(useColors.getState().tint).toBe("album");
+		act(() => {
+			useSettings.getState().reset();
+			useColors.getState().reset();
+			useToasts.setState({ toasts: [] });
+		});
 	});
 
 	it("calls the tray the menu bar on a Mac, where the Dock brings the window back too", () => {

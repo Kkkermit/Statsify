@@ -163,7 +163,7 @@ test("a control that is off doesn't light up under the pointer", async ({ page }
 	await page.waitForTimeout(300);
 	expect(await look()).toBe(before);
 
-	const reduced = page.getByRole("switch", { name: "Transparent background" });
+	const reduced = page.getByRole("switch", { name: "See-through", exact: true });
 	const off = await reduced.evaluate((el) => getComputedStyle(el).borderColor);
 	await reduced.hover();
 	await expect.poll(() => reduced.evaluate((el) => getComputedStyle(el).borderColor)).not.toBe(off);
