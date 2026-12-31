@@ -143,8 +143,9 @@ export function useInterval(callback: () => void, ms: number | null): void {
 /**
  * For a box that scrolls with its scrollbar hidden: sets `data-more` (sideways) or `data-more-y` to
  * the sides that hide content, whose edges styles/index.css fades. Sideways, it also keeps in view
- * the chosen option, each time `key` changes, and what takes keyboard focus: Chromium leaves a
- * control mostly hidden when a sliver of it shows. `key` is anything that changes with the content.
+ * the chosen option, each time `key` or the box's width changes, and what takes keyboard focus:
+ * Chromium leaves a control mostly hidden when a sliver of it shows. `key` is anything that changes
+ * with the content.
  */
 export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, axis: "x" | "y" = "x"): void {
 	useEffect(() => {
@@ -172,11 +173,19 @@ export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, 
 		const onFocus = (e: FocusEvent) => {
 			if (e.target instanceof Element && e.target.matches(":focus-visible")) reveal(e.target);
 		};
-		if (x) reveal(box.querySelector('[aria-checked="true"], [aria-current="page"]'));
+		const revealChosen = () => {
+			if (x) reveal(box.querySelector('[aria-checked="true"], [aria-current="page"]'));
+		};
+		revealChosen();
 		update();
 		box.addEventListener("scroll", update, { passive: true });
 		if (x) box.addEventListener("focusin", onFocus);
-		const observer = new ResizeObserver(update);
+		let width = box.clientWidth;
+		const observer = new ResizeObserver(() => {
+			if (box.clientWidth !== width) revealChosen();
+			width = box.clientWidth;
+			update();
+		});
 		observer.observe(box);
 		for (const child of Array.from(box.children)) observer.observe(child);
 		return () => {
