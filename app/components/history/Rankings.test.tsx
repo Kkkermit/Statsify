@@ -26,6 +26,28 @@ describe("<Rankings />", () => {
 		expect(times).toEqual(["50 h", "41 h", "0.5 h"]);
 	});
 
+	it("starts from the most played on All time, whatever Streams is sorted by", async () => {
+		const b = new DatasetBuilder(emptyDataset("me"));
+		hoursOf(b, "Undertow", 2);
+		hoursOf(b, "Harbour", 1);
+		const ds = b.finish();
+		const user = userEvent.setup();
+		const songs = () => screen.getAllByRole("button", { name: /Show details$/ }).map((r) => r.getAttribute("aria-label")?.split(",")[0]);
+		const streams = renderWithProviders(<Rankings ds={ds} range={{}} rangeLabel="All time" now={NOW} />);
+		await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Fewest streams");
+		expect(songs()).toEqual(["Harbour", "Undertow"]);
+		streams.unmount();
+
+		const allTime = renderWithProviders(<Rankings ds={ds} range={{}} rangeLabel="All time" now={NOW} fixedKind="track" />);
+		expect(songs()).toEqual(["Undertow", "Harbour"]);
+		await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Name A–Z");
+		expect(songs()).toEqual(["Harbour", "Undertow"]);
+		allTime.unmount();
+
+		renderWithProviders(<Rankings ds={ds} range={{}} rangeLabel="All time" now={NOW} />);
+		expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveValue("streams-asc");
+	});
+
 	it("finds names with accents typed without them, and the other way round", async () => {
 		const b = new DatasetBuilder(emptyDataset("me"));
 		for (const [i, name] of ["Déjà Vu", "Smorgasbord", "Halo"].entries())
