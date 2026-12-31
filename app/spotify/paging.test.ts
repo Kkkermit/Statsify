@@ -214,6 +214,24 @@ describe("collectPages, a few pages at a time", () => {
 		expect(asked).toBeLessThan(8);
 	});
 
+	it("hands over nothing that arrives after the session it was asked for in", async () => {
+		signIn();
+		vi.stubGlobal("fetch", async () => {
+			const answer = json({ items: [1, 2], total: 2, next: null });
+			// Another account signs in while the answer is read.
+			const read = answer.text.bind(answer);
+			answer.text = async () => {
+				signOut();
+				signIn();
+				return read();
+			};
+			return answer;
+		});
+		const onPage = vi.fn();
+		await expect(collectPages("/me/tracks?limit=50", { onPage })).rejects.toMatchObject({ name: "AuthError", code: "cancelled" });
+		expect(onPage).not.toHaveBeenCalled();
+	});
+
 	it("follows on to songs added while it loads, as next links one by one would", async () => {
 		signIn();
 		let count = 100;
