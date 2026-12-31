@@ -1,5 +1,6 @@
 import { CircleCheck, CircleMinus, Download } from "lucide-react";
 import { useMemo } from "react";
+import { STREAM_MS } from "../../analytics/history";
 import { toDateInput } from "../../analytics/streams";
 import { downloadCsv, toCsv } from "../../history/csv";
 import { FLAG, UNKNOWN, UNKNOWN_ALBUM, type Dataset } from "../../history/dataset";
@@ -22,7 +23,7 @@ export function SavedHistory({ dataset, onDeleted }: { dataset: Dataset; onDelet
 			<dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
 				{[
 					["Plays", formatNumber(plays)],
-					["Listening", formatListening(total)],
+					["Listening time", formatListening(total)],
 					["From", plays ? formatDate(dataset.ts[0]) : "–"],
 					["To", plays ? formatDate(dataset.ts[plays - 1]) : "–"],
 					["Songs", formatNumber(contents.songs)],
@@ -37,6 +38,7 @@ export function SavedHistory({ dataset, onDeleted }: { dataset: Dataset; onDelet
 					</div>
 				))}
 			</dl>
+			{plays ? <p className="mt-3 text-sm text-muted">That includes {pluralize(contents.streams, "stream")}: plays of 30 seconds or more.</p> : null}
 			<ul className="mt-5 flex flex-wrap gap-2">
 				{sourceSummary(dataset.sources).map((s) => (
 					<li key={s.kind}>
@@ -74,13 +76,15 @@ export function SavedHistory({ dataset, onDeleted }: { dataset: Dataset; onDelet
 }
 
 /** What the history can answer for, and what is missing from it. */
-function historyContents(ds: Dataset): { songs: number; artists: number; albums: number; checks: { label: string; ok: boolean; note?: string }[] } {
+function historyContents(ds: Dataset): { streams: number; songs: number; artists: number; albums: number; checks: { label: string; ok: boolean; note?: string }[] } {
 	const n = ds.ts.length;
+	let streams = 0;
 	let detailed = 0;
 	let withCountry = 0;
 	let estimated = 0;
 	const usedTracks = new Uint8Array(ds.tracks.length);
 	for (let i = 0; i < n; i++) {
+		if (ds.ms[i] >= STREAM_MS) streams++;
 		if (ds.platform[i] !== UNKNOWN) detailed++;
 		if (ds.country[i] !== UNKNOWN) withCountry++;
 		if (ds.flags[i] & FLAG.estimated) estimated++;
@@ -101,6 +105,7 @@ function historyContents(ds: Dataset): { songs: number; artists: number; albums:
 	const kinds = new Set(ds.sources.map((s) => s.kind));
 	const pct = (k: number, of: number) => (of ? `${Math.round((k / of) * 100)}%` : "0%");
 	return {
+		streams,
 		songs,
 		artists: artists.size,
 		albums: albums.size,

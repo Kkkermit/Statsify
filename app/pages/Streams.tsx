@@ -1,7 +1,8 @@
-import { Activity, CalendarRange, ChevronLeft, ChevronRight, Disc3, Headphones, Mic2, Music2, Upload } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Disc3, Upload } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ColumnChart, StatTile, type Column } from "../components/charts/Charts";
+import { FIGURE } from "../components/charts/figures";
 import { ChartFrame } from "../components/charts/ChartFrame";
 import { monthTick } from "../components/charts/bucketLabels";
 import { SaveStatus } from "../components/history/SaveStatus";
@@ -236,25 +237,22 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 				<h2 className="sr-only">{title}</h2>
 				<section aria-label="Totals" className="grid grid-cols-1 gap-4 xs:grid-cols-2 @3xl:grid-cols-4">
 					<StatTile
-						label="Streams"
-						icon={<Activity />}
+						{...FIGURE.streams}
 						value={formatNumber(t.streams)}
 						delta={delta(t.streams, p.streams)}
 						sub={`${formatAverage(t.streams / days)} a day on average`}
 					/>
 					<StatTile
-						label="Time listened"
-						icon={<Headphones />}
+						{...FIGURE.time}
 						value={formatListening(t.ms)}
 						delta={delta(t.ms, p.ms)}
 						sub={formatMinutes(t.ms)}
 					/>
-					<StatTile label="Songs" icon={<Music2 />} value={formatNumber(t.songs)} sub="different songs played" />
+					<StatTile {...FIGURE.songs} value={formatNumber(t.songs)} />
 					<StatTile
-						label="Artists"
-						icon={<Mic2 />}
+						{...FIGURE.artists}
 						value={formatNumber(t.artists)}
-						sub={t.skipped ? `${pluralize(t.skipped, "skip")} in this period` : "different artists"}
+						sub={t.skipped ? `${pluralize(t.skipped, "skip")} in this period` : undefined}
 					/>
 				</section>
 
@@ -271,7 +269,7 @@ function StreamsView({ ds: latest }: { ds: Dataset }) {
 							description={`Per ${data.bucket}. A stream is a play of 30 seconds or more, as Spotify counts them.`}
 							className="mt-6"
 							table={{
-								columns: ["When", "Streams", "Time listened"],
+								columns: ["When", FIGURE.streams.label, FIGURE.time.label],
 								rows: data.series.map((pt) => [
 									bucketLabel[data.bucket](pt.t, deferred),
 									formatNumber(pt.streams),

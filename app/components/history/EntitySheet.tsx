@@ -1,17 +1,11 @@
 import {
 	ArrowLeft,
-	CalendarClock,
-	CalendarPlus,
 	Disc3,
 	ExternalLink,
-	Headphones,
-	Hash,
 	ListPlus,
 	Play,
-	Repeat,
 	Search,
 	SkipForward,
-	Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -26,6 +20,7 @@ import { usePlayer } from "../../player/store";
 import { useAuth } from "../../spotify/auth";
 import { BUCKET_LABEL, BUCKET_TICK } from "../charts/bucketLabels";
 import { BarList, ColumnChart } from "../charts/Charts";
+import { FIGURE } from "../charts/figures";
 import { Artwork } from "../media/Artwork";
 import { PlayButton } from "../player/PlayButton";
 import { Button, IconButton } from "../ui/Button";
@@ -228,46 +223,39 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 
 			<section aria-label="All-time stats" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
 				<Stat
-					icon={<Repeat />}
-					label="Streams"
+					{...FIGURE.streams}
 					value={formatNumber(all.streams)}
-					sub={all.plays > all.streams ? `${pluralize(all.plays, "play")} in all` : "All time"}
+					sub={all.plays > all.streams ? `Out of ${pluralize(all.plays, "play")}` : "All time"}
 				/>
 				<Stat
-					icon={<Headphones />}
-					label="Time listened"
+					{...FIGURE.time}
 					value={formatListening(all.ms)}
 					sub={formatMinutes(all.ms)}
 				/>
 				<Stat
-					icon={<Hash />}
-					label="Rank by streams"
+					{...FIGURE.rank}
 					value={`#${formatNumber(detail.rank.streams)}`}
 					sub={`of ${pluralize(detail.rank.of, kind)}`}
 				/>
 				<Stat
-					icon={<CalendarPlus />}
-					label="First listened"
+					{...FIGURE.first}
 					value={<DayLink t={all.firstTs} />}
 					sub={formatAgo(all.firstTs, now)}
 				/>
 				<Stat
-					icon={<CalendarClock />}
-					label="Last listened"
+					{...FIGURE.last}
 					value={<DayLink t={all.lastTs} />}
 					sub={formatAgo(all.lastTs, now)}
 				/>
 				{detail.skipRate !== null ? (
 					<Stat
-						icon={<SkipForward />}
-						label="Skipped"
+						{...FIGURE.skipRate}
 						value={formatPercent(detail.skipRate)}
-						sub={`Played on ${pluralize(detail.days, "day")}`}
+						sub={`Listened on ${pluralize(detail.days, "day")}`}
 					/>
 				) : (
 					<Stat
-						icon={<Sparkles />}
-						label="Days played"
+						{...FIGURE.days}
 						value={formatNumber(detail.days)}
 						sub={
 							detail.bestDay

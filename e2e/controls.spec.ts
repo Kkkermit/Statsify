@@ -213,7 +213,7 @@ test("a long table's header stays in view, and never over the row that has focus
 	await visit(page, "/recent?view=log");
 	await settled(page);
 	const main = page.locator("#main");
-	const header = page.getByRole("columnheader", { name: "Track" });
+	const header = page.getByRole("columnheader", { name: "Song" });
 	const top = (await box(main)).y;
 	await main.evaluate((m) => m.scrollTo(0, 1500));
 	await expect.poll(async () => Math.round((await box(header)).y - top)).toBe(0);

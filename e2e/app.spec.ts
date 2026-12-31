@@ -144,12 +144,12 @@ test.describe("library & playlists", () => {
 		await enterDemo(page, "/library");
 		await page.getByRole("link", { name: "Everything I've Ever Liked" }).click();
 		await expect(page.getByRole("heading", { level: 1, name: "Everything I've Ever Liked" })).toBeVisible();
-		await expect(page.getByText(/^\d[\d,]* tracks$/).first()).toBeVisible();
+		await expect(page.getByText(/^\d[\d,]* songs$/).first()).toBeVisible();
 		// Of about 800 songs, only the rows on screen are in the page.
 		expect(await page.getByRole("row").count()).toBeLessThan(80);
 
 		await page.getByRole("searchbox", { name: "Search this playlist" }).fill("light");
-		await expect(page.getByText(/tracks match “light”/)).toBeVisible();
+		await expect(page.getByText(/songs match “light”/)).toBeVisible();
 
 		await page.getByRole("button", { name: "Playlist stats" }).click();
 		await expect(page.getByRole("region", { name: "Most featured artists" })).toBeVisible();

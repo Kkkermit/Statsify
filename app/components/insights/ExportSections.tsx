@@ -1,10 +1,11 @@
 /** The figures at the top of Insights' Spotify data tab, the searches and what else an export holds. */
-import { CalendarHeart, Heart, ListMusic, MousePointerClick, Search, Star, Users } from "lucide-react";
+import { CalendarHeart, Heart, MousePointerClick, Search, Star, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { formatAverage, formatDate, formatNumber, formatPercent, hourLabel, pluralize } from "../../lib/format";
 import { ChartFrame } from "../charts/ChartFrame";
 import { BarList, ColumnChart, StatTile } from "../charts/Charts";
+import { FIGURE } from "../charts/figures";
 import { MoreRows } from "../history/MoreRows";
 import { Section } from "../ui/Layout";
 import { CardRow } from "./CardRow";
@@ -78,8 +79,7 @@ export function KeptSummary({ data: { parts, now } }: { data: ExportInsightsData
 		tiles.push(
 			<StatTile
 				key="playlists"
-				label="Playlists"
-				icon={<ListMusic />}
+				{...FIGURE.playlists}
 				value={formatNumber(playlists.lists.length)}
 				sub={pluralize(playlists.songs.length, "different song")}
 				lead={{ to: "/library", hint: "your library" }}

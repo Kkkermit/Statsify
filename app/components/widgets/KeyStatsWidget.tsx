@@ -1,4 +1,3 @@
-import { CalendarDays, Clock3, Flame, Mic2, Music2, Tags } from "lucide-react";
 import { useMemo } from "react";
 import { daysEarlier, startOfLastDays } from "../../analytics/calendar";
 import { summary, topArtists } from "../../analytics/history";
@@ -8,6 +7,7 @@ import { openEntity } from "../history/sheetStore";
 import { formatCompact, formatListening, formatNumber, pluralize } from "../../lib/format";
 import { useMyPlaylists, useRecentlyPlayed, useTopArtists } from "../../spotify/queries";
 import { StatTile } from "../charts/Charts";
+import { FIGURE } from "../charts/figures";
 import { genreLink } from "./period";
 import type { WidgetProps } from "./registry";
 
@@ -48,20 +48,20 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 				{history ? (
 					<>
 						<StatTile
-							label="Listening time · 30 days"
-							icon={<Clock3 />}
+							{...FIGURE.time}
+							label={`${FIGURE.time.label} · 30 days`}
 							value={formatListening(history.cur.totalMs)}
 							delta={delta(history.cur.totalMs, history.prev.totalMs)}
 						/>
 						<StatTile
-							label="Plays · 30 days"
-							icon={<Music2 />}
+							{...FIGURE.streams}
+							label={`${FIGURE.streams.label} · 30 days`}
 							value={formatCompact(history.cur.streams)}
 							delta={delta(history.cur.streams, history.prev.streams)}
 						/>
 						<StatTile
-							label="Top artist · 30 days"
-							icon={<Mic2 />}
+							{...FIGURE.topArtist}
+							label={`${FIGURE.topArtist.label} · 30 days`}
 							value={history.top?.name ?? "–"}
 							sub={history.top ? formatListening(history.top.ms) : undefined}
 							lead={
@@ -73,17 +73,15 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 							}
 						/>
 						<StatTile
-							label="Listening streak"
-							icon={<Flame />}
+							{...FIGURE.currentStreak}
 							value={pluralize(history.all.currentStreak, "day")}
-							sub={`Best: ${pluralize(history.all.longestStreak.days, "day")}`}
+							sub={`Longest: ${pluralize(history.all.longestStreak.days, "day")}`}
 						/>
 					</>
 				) : (
 					<>
 						<StatTile
-							label="Recent listening"
-							icon={<Clock3 />}
+							{...FIGURE.time}
 							value={recentStats?.plays ? formatListening(recentStats.totalMs) : "–"}
 							sub={tileStatus(
 								recent,
@@ -92,15 +90,15 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 							lead={recentStats?.plays ? { to: "/recent", hint: "the songs" } : null}
 						/>
 						<StatTile
-							label="Top artist · 4 weeks"
-							icon={<Mic2 />}
+							{...FIGURE.topArtist}
+							label={`${FIGURE.topArtist.label} · 4 weeks`}
 							value={artists.data?.[0]?.name ?? "–"}
 							sub={tileStatus(artists, artists.data?.length ? artists.data[0].genres[0] : "Not enough listening yet")}
 							lead={artists.data?.length ? { to: `/artist/${artists.data[0].id}`, hint: "the artist's page" } : null}
 						/>
 						<StatTile
-							label="Top genre · 4 weeks"
-							icon={<Tags />}
+							{...FIGURE.topGenre}
+							label={`${FIGURE.topGenre.label} · 4 weeks`}
 							value={topGenre?.name ?? "–"}
 							sub={tileStatus(
 								artists,
@@ -113,8 +111,7 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 							lead={topGenre ? { to: genreLink("short_term", topGenre.name), hint: "your top artists who play it" } : null}
 						/>
 						<StatTile
-							label="Playlists"
-							icon={<CalendarDays />}
+							{...FIGURE.playlists}
 							value={playlists.data ? formatNumber(playlists.data.length) : "–"}
 							sub={tileStatus(playlists, "In your library")}
 							lead={playlists.data ? { to: "/library", hint: "your library" } : null}

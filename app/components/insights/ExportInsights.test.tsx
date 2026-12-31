@@ -156,9 +156,9 @@ describe("the Spotify data tab", () => {
 		expect(document.body).not.toHaveTextContent(/spotify:|concept|NaN|Invalid|1970|null|undefined|never-to-be-seen/);
 	});
 
-	it("says what Wrapped's longest run counts", async () => {
+	it("says what Wrapped's longest streak counts", async () => {
 		show({ recaps: partsOf(newerAccountDataFiles()).recaps });
-		expect(await screen.findByText("Longest run: 96 days")).toBeInTheDocument();
+		expect(await screen.findByText("Longest streak: 96 days")).toBeInTheDocument();
 	});
 
 	it("says so when Spotify has no genres for them either", async () => {
@@ -204,7 +204,7 @@ describe("the Spotify data tab", () => {
 			expect.stringContaining(
 				"2 h 11 min of Quiet Streets 1Your longest played album that week, then Quiet Streets 2 (45 min)",
 			),
-			expect.stringContaining("Paper Lantern 3 on repeat19 plays that week"),
+			expect.stringContaining("Paper Lantern 3 on repeat19 streams that week"),
 			expect.stringContaining("30 h in one weekMost of it The Example Band 0, The Example Band 1 and"),
 			expect.stringContaining("Long drives42% of what you played that week"),
 			expect.stringContaining("Early to Paper Lantern 9You were listener number 3,204 (United Kingdom)"),
@@ -219,10 +219,10 @@ describe("the Spotify data tab", () => {
 		const parts = partsOf(newerAccountDataFiles());
 		const { unmount } = show(parts);
 		await user.click(await screen.findByRole("radio", { name: "Months" }));
-		expect(screen.getByText("Minutes per month")).toBeInTheDocument();
+		expect(screen.getByText("Listening time per month")).toBeInTheDocument();
 		unmount();
 		show({ recaps: { ...parts.recaps!, months: [] } });
-		expect(await screen.findByText("Minutes per week")).toBeInTheDocument();
+		expect(await screen.findByText("Listening time per week")).toBeInTheDocument();
 	});
 
 	it("says a week was still going when the export was made, though it was imported later", async () => {

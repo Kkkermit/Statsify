@@ -331,7 +331,7 @@ async function sideBySide(page: Page, os: "windows" | "linux" | null) {
 	const log = await mockSpotify(page, SIDE_BY_SIDE);
 	await seedRelease(page, "v1.3.0");
 	const layout = page.getByRole("region", { name: "Layout" });
-	const plays = page.getByText(/^\d+ plays?, newest first$/);
+	const plays = page.getByText(/^\d+ plays?, short ones included, newest first$/);
 	const single = main(page).getByRole("link", { name: "Forty Days Single" });
 	const album = main(page).getByRole("link", { name: "Two Days Album" });
 

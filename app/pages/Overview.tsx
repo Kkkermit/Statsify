@@ -72,7 +72,7 @@ export default function Overview() {
 			}}
 		>
 			<strong className="text-fg">Want lifetime minutes?</strong> Spotify's API only shares your last 50 plays. Import
-			your Spotify data export to unlock total listening time, streaks, skips, devices and year-by-year insights. The
+			your Spotify data export to unlock lifetime listening time, streaks, skips, devices and year-by-year insights. The
 			app also keeps a log of new plays from now on.
 		</ImportPrompt>
 	) : null;

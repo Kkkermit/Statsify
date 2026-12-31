@@ -139,7 +139,7 @@ export function TasteInsights() {
 						title="All-time loyal"
 						description="Top tracks in every time range"
 						tracks={shift.loyal}
-						empty="No track made all three charts."
+						empty="No song made all three charts."
 					/>
 					<ShiftCard
 						icon={<TrendingDown />}
@@ -188,7 +188,7 @@ export function TasteInsights() {
 			<Section
 				id="popularity"
 				title="Most & least popular"
-				description="Global popularity of the tracks in your charts"
+				description="Global popularity of the songs in your charts"
 			>
 				{extremes ? (
 					<div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2">
@@ -212,7 +212,7 @@ export function TasteInsights() {
 				) : (
 					<Notice>
 						Spotify stopped sending global popularity scores to development-mode apps in February 2026. Import your
-						history to see your personally most and least played tracks on the Listening history tab.
+						history to see your personally most and least played songs on the Listening history tab.
 					</Notice>
 				)}
 			</Section>

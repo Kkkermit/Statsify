@@ -20,9 +20,9 @@ it("leaves out the day Samoa's calendar skipped, rather than showing the day aft
 	);
 	const days = Array.from(container.querySelectorAll("[data-day]"), (d) => d.getAttribute("data-tip")!.split("\n"));
 	expect(days).toEqual([
-		["Wed, Dec 28, 2011", "3 min · 1 play"],
+		["Wed, Dec 28, 2011", "3 min · 1 stream"],
 		["Thu, Dec 29, 2011", "No listening"],
-		["Sat, Dec 31, 2011", "3 min · 1 play"],
+		["Sat, Dec 31, 2011", "3 min · 1 stream"],
 	]);
 	expect(screen.getByText(/with listening/)).toHaveTextContent("2 of 3 days with listening");
 });
@@ -78,9 +78,9 @@ it("doesn't round an hour with a sliver of the listening up to 1%", async () => 
 	const user = userEvent.setup();
 	const readout = () => container.querySelector("p[aria-live]")!;
 	await user.click(container.querySelector('[data-cell="0-3"]')!);
-	expect(readout()).toHaveTextContent("1 min · 1 play · < 1% of your listening");
+	expect(readout()).toHaveTextContent("1 min · 1 stream · < 1% of your listening");
 	await user.click(container.querySelector('[data-cell="0-12"]')!);
-	expect(readout()).toHaveTextContent("5 min · 1 play · 2% of your listening");
+	expect(readout()).toHaveTextContent("5 min · 1 stream · 2% of your listening");
 });
 
 it("says an hour with little listening over many weeks in words", () => {

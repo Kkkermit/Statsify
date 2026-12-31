@@ -59,7 +59,7 @@ test("records, streaks and years on Insights lead to the days, the song and the 
 	// Not on the link's own words: the whole card leads there.
 	await records.getByText("Biggest day").click({ force: true });
 	await expect(page).toHaveURL(/\/streams\?range=custom&from=(\d{4}-\d\d-\d\d)&to=\1$/);
-	await expect(page.getByRole("region", { name: "Totals" })).toContainText(`Time listened${minutes}`);
+	await expect(page.getByRole("region", { name: "Totals" })).toContainText(`Listening time${minutes}`);
 	await page.goBack();
 	await expect(day).toBeInViewport();
 
@@ -296,10 +296,10 @@ test("going back to a long playlist finds it where it was left, still searched",
 	await mockSpotify(page, { playlistSizes: [400] });
 	await page.goto("/playlist/playlist0");
 	const main = page.getByRole("main");
-	const songs = main.getByRole("status").filter({ hasText: "track" });
-	await expect(songs).toHaveText("400 tracks");
+	const songs = main.getByRole("status").filter({ hasText: "song" });
+	await expect(songs).toHaveText("400 songs");
 	await main.getByRole("searchbox", { name: "Search this playlist" }).fill("artist 1");
-	await expect(songs).toHaveText(/^\d+ of 400 tracks match/);
+	await expect(songs).toHaveText(/^\d+ of 400 songs match/);
 	const matching = await songs.innerText();
 	await page.mouse.move(700, 500);
 	await page.mouse.wheel(0, 3000);

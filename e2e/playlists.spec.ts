@@ -36,7 +36,7 @@ test.describe("instant playlists", () => {
 		await page.getByRole("button", { name: "Open", exact: true }).click();
 		await expect(page.getByRole("heading", { level: 1, name: "Forgotten favourites" })).toBeVisible();
 		await expect(page.getByText("Private playlist")).toBeVisible();
-		await expect(page.getByRole("status").filter({ hasText: /tracks$/ })).toHaveText(/^[1-9]\d* tracks$/);
+		await expect(page.getByRole("status").filter({ hasText: /songs$/ })).toHaveText(/^[1-9]\d* songs$/);
 		// Opened from the sidebar: the demo's playlist goes with a reload.
 		await page.getByRole("navigation").getByRole("link", { name: "Library" }).first().click();
 		await expect(page.getByRole("link", { name: "Forgotten favourites", exact: true })).toBeVisible();

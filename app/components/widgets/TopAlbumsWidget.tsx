@@ -1,6 +1,7 @@
 import { Disc3 } from "lucide-react";
 import { useMemo } from "react";
 import { topAlbumsFromTracks } from "../../analytics/topLists";
+import { pluralize } from "../../lib/format";
 import { useTopTracks } from "../../spotify/queries";
 import { ArtistNames } from "../media/ArtistNames";
 import { EmptyState, ErrorState, SkeletonRows } from "../ui/Feedback";
@@ -41,7 +42,7 @@ export function TopAlbumsWidget({ widget, options }: WidgetProps) {
 							facts={[
 								a.artists.length > 0 && <ArtistNames key="artists" artists={a.artists} />,
 								a.releaseYear,
-								a.tracks === 1 ? "1 top track" : `${a.tracks} top tracks`,
+								pluralize(a.tracks, "top song"),
 							]}
 						/>
 					))}

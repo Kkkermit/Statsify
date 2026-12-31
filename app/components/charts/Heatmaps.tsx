@@ -117,7 +117,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 		if (!v) return `${WEEKDAYS[r]}, ${hourRange(c)}: no listening`;
 		const each = v / weekdayCount[r];
 		const avg = weekdayCount[r] > 1 ? `, ${each < 30_000 ? "under a minute" : `about ${formatListening(each)}`} a week` : "";
-		return `${WEEKDAYS[r]}, ${hourRange(c)}: ${formatListening(v)}, ${pluralize(plays[r][c], "play")}${avg}`;
+		return `${WEEKDAYS[r]}, ${hourRange(c)}: ${formatListening(v)}, ${pluralize(plays[r][c], "stream")}${avg}`;
 	};
 	// On a phone the grid scrolls sideways.
 	const region = useRef<HTMLDivElement>(null);
@@ -240,7 +240,7 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 							<br />
 							{ms[active.r][active.c] ? (
 								<>
-									{formatListening(ms[active.r][active.c])} · {pluralize(plays[active.r][active.c], "play")}
+									{formatListening(ms[active.r][active.c])} · {pluralize(plays[active.r][active.c], "stream")}
 									{` · ${shareOf(ms[active.r][active.c], stats.total)} of your listening`}
 								</>
 							) : (
@@ -368,7 +368,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 		const k = d - days.firstDay;
 		const v = days.ms[k];
 		return v
-			? `${dayText(d)}\n${formatListening(v)} · ${pluralize(days.plays[k], "play")}`
+			? `${dayText(d)}\n${formatListening(v)} · ${pluralize(days.plays[k], "stream")}`
 			: `${dayText(d)}\nNo listening`;
 	};
 	const openDay = (d: number) => {
@@ -505,7 +505,7 @@ export function CalendarHeatmap({ days, label, now }: { days: CalendarDays; labe
 							<span className="font-semibold text-fg">{dayText(focus)}</span>
 							<br />
 							{days.ms[focus - days.firstDay]
-								? `${formatListening(days.ms[focus - days.firstDay])} · ${pluralize(days.plays[focus - days.firstDay], "play")} · Enter to see them`
+								? `${formatListening(days.ms[focus - days.firstDay])} · ${pluralize(days.plays[focus - days.firstDay], "stream")} · Enter to see them`
 								: "No listening this day"}
 						</>
 					) : (

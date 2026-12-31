@@ -139,7 +139,7 @@ function TopTracks({ range }: { range: TimeRange }) {
 				</Button>
 				{stats ? (
 					<p className="text-sm text-muted">
-						{pluralize(list.length, "track")} · {pluralize(stats.uniqueArtists, "artist")} · {formatDuration(stats.totalDurationMs)} total
+						{pluralize(list.length, "song")} · {pluralize(stats.uniqueArtists, "artist")} · {formatDuration(stats.totalDurationMs)} total
 					</p>
 				) : null}
 			</div>
@@ -222,7 +222,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 	return (
 		<>
 			{tracks.isError ? <KeptCopyNotice error={tracks.error} onRetry={() => void tracks.refetch()} /> : null}
-			<Notice className="mb-6">Spotify has no “top albums” list, so these are ranked from your top 50 tracks: albums with more, higher-ranked tracks come first.</Notice>
+			<Notice className="mb-6">Spotify has no “top albums” list, so these are ranked from your top 50 songs: albums with more, higher-ranked songs come first.</Notice>
 			<CardView options={cards}>
 				{albums.map((a, i) => (
 					<CardItem
@@ -233,7 +233,7 @@ function TopAlbums({ range }: { range: TimeRange }) {
 						subtitle={<AlbumFacts artists={a.artists} year={a.releaseYear} />}
 						rank={i + 1}
 						priority={i < 6}
-						badge={<span className="text-xs text-subtle">{pluralize(a.tracks, "top track")}</span>}
+						badge={<span className="text-xs text-subtle">{pluralize(a.tracks, "top song")}</span>}
 						onPlay={a.uri ? () => void playContext(a.uri) : undefined}
 					/>
 				))}
@@ -288,9 +288,9 @@ function TopGenres({ range }: { range: TimeRange }) {
 					)}
 				</ChartFrame>
 				<div className="grid grid-cols-1 content-start gap-6">
-					<ChartFrame title="Release decades" description="When your top tracks were released" table={eras.length ? { columns: ["Decade", "Tracks"], rows: eras.map((d) => [d.label, d.count]) } : undefined}>
+					<ChartFrame title="Release decades" description="When your top tracks were released" table={eras.length ? { columns: ["Decade", "Songs"], rows: eras.map((d) => [d.label, d.count]) } : undefined}>
 						{eras.length ? (
-							<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "track")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
+							<ColumnChart label="Top tracks by release decade" formatValue={(v) => pluralize(v, "song")} columns={eras.map((d) => ({ key: d.label, label: d.label, value: d.count, tooltip: d.label }))} />
 						) : (
 							<p className="text-sm text-muted">No release dates available.</p>
 						)}
@@ -298,11 +298,11 @@ function TopGenres({ range }: { range: TimeRange }) {
 					{stats?.count ? (
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<StatTile label="Average release year" value={stats.avgReleaseYear ?? "–"} />
-							<StatTile label="Average track length" value={formatDuration(stats.avgDurationMs)} />
+							<StatTile label="Average song length" value={formatDuration(stats.avgDurationMs)} />
 							<div className="card p-5 sm:col-span-2">
 								<div className="space-y-5">
-									<Meter label="Explicit tracks" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
-									<Meter label="Artist variety" value={stats.diversity} valueText={`${pluralize(stats.uniqueArtists, "artist")} in ${pluralize(stats.count, "track")}`} />
+									<Meter label="Explicit songs" value={stats.explicitShare} valueText={formatPercent(stats.explicitShare)} />
+									<Meter label="Artist variety" value={stats.diversity} valueText={`${pluralize(stats.uniqueArtists, "artist")} in ${pluralize(stats.count, "song")}`} />
 									{stats.avgPopularity != null ? (
 										<Meter label="Mainstream score" value={stats.avgPopularity / 100} valueText={`${Math.round(stats.avgPopularity)} / 100`} />
 									) : (

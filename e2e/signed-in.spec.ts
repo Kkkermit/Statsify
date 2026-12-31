@@ -14,7 +14,7 @@ test.describe("signed in", () => {
 
 		await page.goto("/library");
 		await page.getByRole("link", { name: "Playlist 3" }).click();
-		await expect(page.getByText("140 tracks").first()).toBeVisible();
+		await expect(page.getByText("140 songs").first()).toBeVisible();
 		await expect(page.getByRole("row").first()).toBeVisible();
 		await page.goto("/top/genres");
 		await expect(page.getByRole("region", { name: "Genres" })).toBeVisible();
@@ -34,20 +34,20 @@ test.describe("signed in", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("one song is a track, not tracks", async ({ page }) => {
+	test("one song is counted as 1 song", async ({ page }) => {
 		await mockSpotify(page, { playlistSizes: [1, 2], likedCount: 1 });
 		await page.goto("/library?tab=liked");
 		await expect(page.getByRole("status").filter({ hasText: /^1 song$/ })).toBeVisible();
 		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute("placeholder", "Search 1 liked song");
 		await page.goto("/library");
-		await expect(page.getByText("1 track · Test User", { exact: true })).toBeVisible();
+		await expect(page.getByText("1 song · Test User", { exact: true })).toBeVisible();
 		await page.getByRole("searchbox", { name: "Filter playlists" }).fill("Playlist 1");
 		await expect(page.getByRole("status").filter({ hasText: /^1 playlist shown$/ })).toBeAttached();
 		await page.getByRole("link", { name: "Playlist 1", exact: true }).click();
-		await expect(page.getByRole("status").filter({ hasText: /^1 track$/ })).toBeVisible();
-		await expect(page.getByText("1 track", { exact: true }).first()).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^1 song$/ })).toBeVisible();
+		await expect(page.getByText("1 song", { exact: true }).first()).toBeVisible();
 		await page.getByRole("button", { name: "Playlist stats" }).click();
-		await expect(page.getByRole("region", { name: "Most featured artists" })).toContainText("1 track");
+		await expect(page.getByRole("region", { name: "Most featured artists" })).toContainText("1 song");
 		await expect(page.getByText("Stats cover the one track")).toBeVisible();
 	});
 
@@ -55,7 +55,7 @@ test.describe("signed in", () => {
 		const log = await mockSpotify(page, { legacyPlaylistEndpoint: true });
 		await page.goto("/playlist/playlist1");
 		await expect(page.getByRole("row").first()).toBeVisible();
-		await expect(page.getByRole("status").filter({ hasText: /^60 tracks$/ })).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: /^60 songs$/ })).toBeVisible();
 		expect(log.requests.some((r) => r.path.includes("/playlists/playlist1/tracks"))).toBe(true);
 	});
 
@@ -89,12 +89,12 @@ test.describe("signed in", () => {
 	test("an album longer than one page lists every track, and a one-track single says so", async ({ page, context }) => {
 		const log = await mockSpotify(page, { albumSize: 80 });
 		await page.goto("/album/album0");
-		await expect(page.getByText(/^80 tracks, /)).toBeVisible();
+		await expect(page.getByText(/^80 songs, /)).toBeVisible();
 		expect(log.requests.filter((r) => r.path.startsWith("/albums/album0/tracks"))).toHaveLength(1);
 		const single = await context.newPage();
 		await mockSpotify(single, { albumSize: 1 });
 		await single.goto("/album/album0");
-		await expect(single.getByText(/^1 track, /)).toBeVisible();
+		await expect(single.getByText(/^1 song, /)).toBeVisible();
 	});
 
 	test("erasing local data erases it before signing out, and says so when it can't", async ({ page }) => {
@@ -214,14 +214,14 @@ test.describe("stress", () => {
 		const errors = trackErrors(page);
 		await mockSpotify(page, { playlistSizes: [10_000, 20] });
 		await page.goto("/playlist/playlist0");
-		await expect(page.getByRole("status").filter({ hasText: /^10,000 tracks$/ })).toBeVisible({ timeout: 60_000 });
+		await expect(page.getByRole("status").filter({ hasText: /^10,000 songs$/ })).toBeVisible({ timeout: 60_000 });
 		expect(await page.getByRole("row").count()).toBeLessThan(80);
 		const main = page.locator("#main");
 		for (let i = 0; i < 6; i++) await main.evaluate((el) => el.scrollBy(0, 4000));
 		await expect(page.getByRole("row").first()).toBeVisible();
 		const t0 = Date.now();
 		await page.getByRole("searchbox", { name: "Search this playlist" }).fill("Track 99");
-		await expect(page.getByText(/tracks match “Track 99”/)).toBeVisible();
+		await expect(page.getByText(/songs match “Track 99”/)).toBeVisible();
 		expect(Date.now() - t0).toBeLessThan(3000);
 		await page.getByLabel("Sort by").selectOption("duration");
 		await page.getByRole("button", { name: "Playlist stats" }).click();

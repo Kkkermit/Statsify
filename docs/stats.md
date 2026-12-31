@@ -1,7 +1,7 @@
 # Your stats
 
-A **stream** is a play of 30 seconds or more, as Spotify counts them. The "plays" in **Insights** (the
-heatmap, calendar, devices, countries and sessions) are streams too: skips don't count.
+A **stream** is a play of 30 seconds or more, as Spotify counts them. **Plays** are every play, short
+ones included, as in **Every play** and **Import history**. **Listening time** adds up both.
 
 **Top charts** works as soon as you've signed in. Streams, All time and most of Insights are built from
 your listening history, so they say most after an import: see [Import your history](importing.md).
@@ -10,13 +10,13 @@ your listening history, so they say most after an import: see [Import your histo
 
 Spotify's own ranking of your listening over the last **4 weeks**, **6 months** and **1 year**. Arrows
 on your top tracks compare each one's place with the next longer period. Albums are ranked from your
-top tracks, and **Genres & eras** adds release decades, how many tracks are explicit and how varied
+top tracks, and **Genres & eras** adds release decades, how many songs are explicit and how varied
 your artists are.
 
 ### All time
 
 Spotify's charts stop at a year, so **Top charts → All time** adds up your whole listening history:
-your first and latest listen, streams, listening time, days listened, longest streak and top genre,
+when you first and last listened, streams, listening time, days listened, longest streak and top genre,
 then your songs, artists or albums ranked any way you like, your genres by listening time, and your
 listening per year. To open Top charts on it, choose it in **Settings → Stats & playback → Default
 time range**.
@@ -50,7 +50,8 @@ history; **Streams** lists them all.
 ## One song, artist or album
 
 Select a song, artist or album in any ranking, or **Your listening stats** in a song's **⋯** menu, for
-its streams, time listened, rank, first and last listen, skips, streams over time and recent plays
+its streams, listening time, rank, when you first and last listened, skip rate, streams over time and
+recent plays
 (and an artist's top songs and albums).
 
 ## Instant playlists

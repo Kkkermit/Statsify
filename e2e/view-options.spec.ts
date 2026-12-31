@@ -16,7 +16,7 @@ test("a compact 10,000-song playlist keeps about 20 rows in the page, 48 px apar
 	const errors = trackErrors(page);
 	await mockSpotify(page, { playlistSizes: [10_000] });
 	await page.goto("/playlist/playlist0");
-	await expect(page.getByRole("status").filter({ hasText: /^10,000 tracks$/ })).toBeVisible({ timeout: 60_000 });
+	await expect(page.getByRole("status").filter({ hasText: /^10,000 songs$/ })).toBeVisible({ timeout: 60_000 });
 	await viewOptions(page).click();
 	const menu = page.getByRole("menu", { name: "View options" });
 	await expect(menu.getByRole("menuitemradio", { name: "Comfortable" })).toHaveAttribute("aria-checked", "true");

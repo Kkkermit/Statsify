@@ -73,7 +73,7 @@ export default function Album() {
 										))
 									: null,
 								head.releaseDate ? formatReleaseDate(head.releaseDate) : null,
-								al ? `${pluralize(al.tracks.length, "track")}, ${formatListening(total)}` : <Skeleton className="h-4 w-28" />,
+								al ? `${pluralize(al.tracks.length, "song")}, ${formatListening(total)}` : <Skeleton className="h-4 w-28" />,
 								al?.label,
 							]
 								.filter(Boolean)

@@ -82,7 +82,7 @@ test("rankings sort every way, remember the choice, and open details [all sizes]
 	await page.getByRole("list", { name: /Your artists, most streams/ }).getByRole("button").first().click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog.getByText("Artist", { exact: true })).toBeVisible();
-	for (const label of ["Streams", "Time listened", "Rank by streams", "First listened", "Last listened"]) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
+	for (const label of ["Streams", "Listening time", "Rank by streams", "First listened", "Last listened"]) await expect(dialog.getByText(label, { exact: true })).toBeVisible();
 	await expect(dialog.getByText(/^Past year:/).first()).toBeVisible();
 	// Into one of the artist's songs, and back.
 	await dialog.getByRole("list", { name: "Top songs" }).getByRole("button").first().click();
@@ -147,7 +147,7 @@ test("a 320 px phone keeps room for each play's song name, and every figure in t
 
 	await rankings.locator("[data-row-button]").first().click();
 	const stats = page.getByRole("dialog").getByRole("region", { name: "All-time stats" });
-	await expect(stats).toContainText("Skipped");
+	await expect(stats).toContainText("Skip rate");
 	expect(await cutShort(stats, "p")).toEqual([]);
 });
 
@@ -588,7 +588,7 @@ test.describe("signed in", () => {
 		await page.goto("/top/genres");
 		const main = page.locator("#main");
 		await expect(main.getByText("Not enough listening yet")).toBeVisible();
-		await expect(main.getByText("0 artists in 0 tracks")).toHaveCount(0);
+		await expect(main.getByText("0 artists in 0 songs")).toHaveCount(0);
 		await expect(main.getByText("0:00", { exact: true })).toHaveCount(0);
 	});
 
@@ -645,11 +645,11 @@ test("All time on Top charts adds up the whole history, and songs open their sta
 	const summary = page.getByRole("region", { name: "All-time summary" });
 	for (const label of [
 		"Streams",
-		"Time listened",
-		"Songs",
+		"Listening time",
+		"Different songs",
 		"Days listened",
-		"First listen",
-		"Latest listen",
+		"First listened",
+		"Last listened",
 		"Longest streak",
 		"Top genre",
 	])

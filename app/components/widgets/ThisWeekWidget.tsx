@@ -1,4 +1,3 @@
-import { Clock3, Mic2, Music2 } from "lucide-react";
 import { useMemo } from "react";
 import { thisWeek } from "../../analytics/widgets";
 import { useHistory } from "../../history/store";
@@ -6,6 +5,7 @@ import { formatCompact, formatListening, WEEKDAYS_SHORT } from "../../lib/format
 import { useNow } from "../../lib/hooks";
 import { ChartFrame } from "../charts/ChartFrame";
 import { ColumnChart, StatTile, StatTileSkeleton } from "../charts/Charts";
+import { FIGURE } from "../charts/figures";
 import { openEntity } from "../history/sheetStore";
 import { playsLink } from "../history/playsLink";
 import { Section } from "../ui/Layout";
@@ -31,21 +31,18 @@ function Week() {
 		<div className="grid grid-cols-1 gap-4">
 			<div className="grid grid-cols-1 gap-4 @lg:grid-cols-3">
 				<StatTile
-					label="Listening time"
-					icon={<Clock3 />}
+					{...FIGURE.time}
 					value={formatListening(week.ms)}
 					delta={versus(week.ms, week.previous.ms)}
 				/>
 				<StatTile
-					label="Plays"
-					icon={<Music2 />}
+					{...FIGURE.streams}
 					value={formatCompact(week.streams)}
 					delta={versus(week.streams, week.previous.streams)}
 					lead={week.streams ? { to: playsLink(week.from, clock), hint: "every play this week" } : null}
 				/>
 				<StatTile
-					label="Top artist"
-					icon={<Mic2 />}
+					{...FIGURE.topArtist}
 					value={week.topArtist?.name ?? "–"}
 					sub={week.topArtist ? formatListening(week.topArtist.ms) : "Nothing played yet"}
 					lead={

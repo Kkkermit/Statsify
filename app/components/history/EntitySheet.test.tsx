@@ -50,7 +50,7 @@ describe("<EntitySheet />", () => {
 		renderWithProviders(<EntitySheet />);
 		act(() => openEntity({ ref: skipped!.ref }));
 		const stats = await screen.findByRole("region", { name: "All-time stats" });
-		expect(stats).toHaveTextContent(/Time listened\s*< 1 min\s*< 1 minute/);
+		expect(stats).toHaveTextContent(/Listening time\s*< 1 min\s*< 1 minute/);
 		expect(stats).not.toHaveTextContent("0 minutes");
 	});
 
