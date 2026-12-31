@@ -181,9 +181,9 @@ test.describe("settings & keyboard", () => {
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 		await page.getByRole("radio", { name: "Teal" }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-accent", "emerald");
-		await page.getByRole("switch", { name: "Transparent background" }).click();
+		await page.getByRole("switch", { name: "See-through", exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-transparent", "true");
-		const slider = page.getByRole("slider", { name: "Transparency level" });
+		const slider = page.getByRole("slider", { name: "How see-through" });
 		await slider.focus();
 		await slider.press("ArrowRight");
 		expect(await cssVar(page, "--bg-alpha")).toBe("0.6");

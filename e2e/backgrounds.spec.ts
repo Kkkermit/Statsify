@@ -227,7 +227,7 @@ test.describe("see-through window", () => {
 		await expect(page.getByTestId("lyrics-backdrop")).toHaveCount(0);
 		await expect(page.getByTestId("lyrics-shade")).toHaveCount(0);
 		await page.goto("/settings");
-		await page.getByRole("switch", { name: "Transparent background" }).click();
+		await page.getByRole("switch", { name: "See-through", exact: true }).click();
 		await page.goto("/lyrics");
 		await expect(page.getByTestId("lyrics-backdrop")).toBeAttached();
 		await expect(page.getByTestId("lyrics-shade")).toBeAttached();

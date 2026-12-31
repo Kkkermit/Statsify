@@ -30,13 +30,14 @@ function lyricsTimingLabel(ms: number): string {
 export default function Settings() {
 	const s = useSettings();
 	useLinkedSetting();
+	const seeThroughOnly = (description: string) => (s.transparency ? description : `Turn on See-through first. ${description}`);
 
 	return (
 		<Page title="Settings">
 			<PageHeader title="Settings" description="Changes apply instantly and are saved on this device." />
 			<JumpLinks links={GROUPS} className="mb-6" />
 			<div className="grid grid-cols-1 gap-6 @5xl:grid-cols-2">
-				<SettingsGroup title="Appearance" description="Themes, colours and transparency, your way.">
+				<SettingsGroup title="Appearance" description="Themes, colours and how see-through Statsify is.">
 					<ThemePicker />
 					<AccentPicker />
 					<ColourSettings />
@@ -69,7 +70,7 @@ export default function Settings() {
 						/>
 					</SliderSetting>
 					<Switch
-						label="Transparent background"
+						label="See-through"
 						description={
 							windowMaterialsAvailable()
 								? "Let your desktop show through the window, frosted or tinted by the window material below."
@@ -80,9 +81,9 @@ export default function Settings() {
 						checked={s.transparency}
 						onChange={(v) => s.set("transparency", v)}
 					/>
-					<SliderSetting label="Transparency" value={s.transparency ? `${s.transparencyLevel}%` : "Off"} hint="Panels stay more solid than the background so text remains easy to read.">
+					<SliderSetting label="How see-through" value={s.transparency ? `${s.transparencyLevel}%` : "Off"} hint={seeThroughOnly("Panels stay more solid than the background so text remains easy to read.")}>
 						<Slider
-							label="Transparency level"
+							label="How see-through"
 							value={s.transparencyLevel}
 							min={0}
 							max={90}
@@ -94,10 +95,10 @@ export default function Settings() {
 							onChange={(v) => s.set("transparencyLevel", v)}
 						/>
 					</SliderSetting>
-					<Switch label="Frosted glass blur" description="Blurs what's behind panels. Uses a little more GPU." checked={s.blur} disabled={!s.transparency} onChange={(v) => s.set("blur", v)} />
+					<Switch label="Frosted glass blur" description={seeThroughOnly("Blurs what's behind panels. Uses a little more GPU.")} checked={s.blur} disabled={!s.transparency} onChange={(v) => s.set("blur", v)} />
 					<Switch
 						label="Album colours when see-through"
-						description="Tint the see-through background with the playing song's colours, drifting slowly. Your transparency level still applies."
+						description={seeThroughOnly("Tint the background with the playing song's colours, drifting slowly. It stays as see-through as you chose.")}
 						checked={s.ambient}
 						disabled={!s.transparency}
 						onChange={(v) => s.set("ambient", v)}
@@ -121,7 +122,9 @@ export default function Settings() {
 					{windowMaterialsAvailable() ? (
 						<SettingRow
 							label="Window material"
-							description="Clear shows the apps behind the window. Acrylic frosts them. Mica tints with your wallpaper instead, so apps behind aren't visible. Stays the same when you click another window; full screen is solid."
+							description={seeThroughOnly(
+								"What shows through. Clear: the apps behind the window, sharp. Acrylic: the same, blurred like frosted glass. Mica: only a soft tint of your wallpaper, not the apps. Full screen is always solid.",
+							)}
 						>
 							<Segmented
 								size="sm"
