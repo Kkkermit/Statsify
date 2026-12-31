@@ -295,8 +295,8 @@ log shows.
 ## The developer log
 
 Right-click anywhere → **Developer log**, or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd>.
-Error messages and error toasts also have a **Details** button that opens it. It shows what the app
-did, newest first:
+Error messages and error toasts also have a **Technical details** button that opens it. It
+shows what the app did, newest first:
 
 - **Errors:** crashes, failed requests and commands, warnings and error messages you were shown. Each
   problem is there once, with how often it came up.

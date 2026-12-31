@@ -219,10 +219,10 @@ describe("capturing", () => {
 		expect(getDevlog().at(-1)!.message).toBe("Playback moved to another device");
 	});
 
-	it("error toasts offer Details, which opens the log on its Errors tab", () => {
+	it("error toasts offer Technical details, which opens the log on its Errors tab", () => {
 		toast("Couldn't save", { tone: "error" });
 		const t = useToasts.getState().toasts.at(-1)!;
-		expect(t.action?.label).toBe("Details");
+		expect(t.action?.label).toBe("Technical details");
 		t.action!.run();
 		expect(useDevlogUI.getState()).toMatchObject({ open: true, tab: "errors" });
 		expect(getDevlog().at(-1)).toMatchObject({ kind: "error", source: "toast", message: "Couldn't save" });
