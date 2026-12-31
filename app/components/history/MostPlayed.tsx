@@ -16,6 +16,7 @@ import { usePressed } from "../../player/usePressed";
 import { songLinks } from "../library/songLinks";
 import type { AlbumRef } from "../../spotify/types";
 import { ChartFrame } from "../charts/ChartFrame";
+import { Bar } from "../charts/Charts";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Artwork, Equalizer } from "../media/Artwork";
 import { EntityArt } from "./EntityArt";
@@ -110,9 +111,7 @@ function Row({ item, album, releases, rank, streams, top, sub, size, current, on
 						<span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{pluralize(streams, "stream")}</span>
 					</span>
 					{sub ? <span className="block truncate text-xs text-muted">{sub}</span> : null}
-					<span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-surface-3">
-						<span className="block h-1.5 rounded-full bg-chart" style={{ width: `${Math.max(1.5, (streams / top) * 100)}%` }} />
-					</span>
+					<Bar className="mt-1.5 h-1.5" share={streams / top} />
 				</span>
 			</div>
 		</li>

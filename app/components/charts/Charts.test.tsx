@@ -107,15 +107,19 @@ describe("<BarList />", () => {
 	];
 	const widths = (container: HTMLElement) =>
 		Array.from(container.querySelectorAll<HTMLElement>("[style]")).map((el) => el.style.width);
+	const tracks = (container: HTMLElement) => container.querySelectorAll(".bg-surface-3").length;
 
 	it("measures bars against the longest, even for shares under 1", () => {
 		const { container } = render(<BarList label="Genres" items={items} />);
 		expect(widths(container)).toEqual(["100%", "50%"]);
+		// A track would say that the 10 % fills it.
+		expect(tracks(container)).toBe(0);
 	});
 
-	it("keeps an explicit maximum", () => {
+	it("measures shares of a whole against all of it, on a track that is all of it", () => {
 		const { container } = render(<BarList label="Skips" items={items} max={1} />);
 		expect(widths(container)).toEqual(["10%", "5%"]);
+		expect(tracks(container)).toBe(2);
 	});
 
 	it("draws no bar for a row without a value to measure", () => {

@@ -18,6 +18,7 @@ import { cn } from "../../lib/cn";
 import { formatDate, formatNumber, formatPeriod, formatRelative, listeningFormat, pluralize } from "../../lib/format";
 import { foldText } from "../../lib/search";
 import { anyVersion, appStorage, followOtherTabs } from "../../lib/storage";
+import { Bar } from "../charts/Charts";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Button } from "../ui/Button";
 import { Segmented, Select } from "../ui/Controls";
@@ -250,7 +251,6 @@ function RankRow({
 			: row.ref.kind === "album"
 				? `${row.artist} · ${pluralize(row.songs, "song")}`
 				: row.artist;
-	const pct = Math.max(2, ((byTime ? row.ms : row.streams) / top) * 100);
 	// Small screens show one figure: the one the list is sorted by.
 	const mobile = byFirst
 		? `First ${dateCell(row.firstTs, now)}`
@@ -280,14 +280,7 @@ function RankRow({
 						<span className="block truncate text-sm font-semibold text-fg">{row.name}</span>{" "}
 						<span className="block truncate text-xs text-muted">{sub}</span>
 					</button>
-					{!byFirst && !byLast ? (
-						<span aria-hidden className="mt-1.5 block h-1 rounded-full bg-surface-3">
-							<span
-								className="block h-1 rounded-full bg-chart transition-[width] duration-500"
-								style={{ width: `${pct}%` }}
-							/>
-						</span>
-					) : null}
+					{!byFirst && !byLast ? <Bar className="mt-1.5 h-1" share={(byTime ? row.ms : row.streams) / top} /> : null}
 					{/* On the narrowest phones the figure goes under the name, which needs the width. */}
 					<span aria-hidden className="mt-1 hidden text-xs text-muted tabular-nums @max-2xs:block">
 						{mobile}

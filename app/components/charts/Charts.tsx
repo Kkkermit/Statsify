@@ -90,13 +90,24 @@ interface BarItem {
 	leading?: ReactNode;
 }
 
-/** Bars are measured against the longest one, or `max`. `ranked={false}`: no position numbers. */
+/** A row's bar, `share` of its width. A `track` behind it stands for 100 %: none where the longest bar is full. */
+export function Bar({ share, track = false, className }: { share: number; track?: boolean; className: string }) {
+	return (
+		<span aria-hidden className={cn("block rounded-full", track && "bg-surface-3", className)}>
+			<span className="block h-full rounded-full bg-chart transition-[width] duration-500" style={{ width: `${Math.max(1.5, share * 100)}%` }} />
+		</span>
+	);
+}
+
+/**
+ * Bars are measured against the longest one, or `max`. With `max={1}` they are shares of a whole, so each has a track.
+ * `ranked={false}`: no position numbers.
+ */
 export function BarList({ items, max, label, ranked = true }: { items: BarItem[]; max?: number; label: string; ranked?: boolean }) {
 	const top = max ?? (Math.max(0, ...items.map((i) => i.value ?? 0)) || 1);
 	return (
 		<ol aria-label={label} className="@container space-y-1">
 			{items.map((item, idx) => {
-				const pct = item.value === undefined ? null : Math.max(1.5, (item.value / top) * 100);
 				const content = (
 					<>
 						{ranked ? <span className="w-5 shrink-0 text-right text-xs text-subtle tabular-nums">{idx + 1}</span> : null}
@@ -109,11 +120,7 @@ export function BarList({ items, max, label, ranked = true }: { items: BarItem[]
 								{item.display ? <span className="max-w-full shrink-0 text-sm text-muted tabular-nums">{item.display}</span> : null}
 							</span>
 							{item.sublabel ? <span className="block truncate text-xs text-muted">{item.sublabel}</span> : null}
-							{pct === null ? null : (
-								<span aria-hidden className="mt-1.5 block h-1.5 rounded-full bg-surface-3">
-									<span className="block h-1.5 rounded-full bg-chart transition-[width] duration-500" style={{ width: `${pct}%` }} />
-								</span>
-							)}
+							{item.value === undefined ? null : <Bar className="mt-1.5 h-1.5" share={item.value / top} track={max === 1} />}
 						</span>
 					</>
 				);
