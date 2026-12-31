@@ -108,6 +108,26 @@ describe("liking songs", () => {
 		expect(cached(track.uri)).toBe(true);
 	});
 
+	it("a check still on its way when the heart is pressed doesn't undo it", async () => {
+		const requests = controlledFetch();
+		const track = song("s10");
+		const { result } = renderHook(() => useLiked(track), {
+			wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
+		});
+		await flush();
+		act(() => result.current.toggle());
+		await flush();
+		expect(requests.map((r) => r.method)).toEqual(["GET", "PUT"]);
+		await act(async () => {
+			requests[0].answer(new Response("[false]", { status: 200 }));
+			await flush();
+		});
+		expect(result.current.liked).toBe(true);
+		requests[1].answer(ok());
+		await vi.waitFor(() => expect(toasts()).toEqual(["success: Saved to Liked Songs"]));
+		expect(result.current.liked).toBe(true);
+	});
+
 	it("quick clicks each count, though they come before the heart is drawn again", async () => {
 		const requests = controlledFetch();
 		const track = song("s9");

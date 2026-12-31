@@ -280,6 +280,31 @@ describe("requests out while another account signs in", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
+	it("a write waiting its turn when another account signs in is never sent, nor that account's token refreshed for it", async () => {
+		vi.useFakeTimers();
+		try {
+			signIn();
+			const sent: string[] = [];
+			const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+				if (new URL(String(url)).host === "accounts.spotify.com") {
+					sent.push("refresh");
+					return json({ access_token: "access-9", refresh_token: "refresh-9", expires_in: 3600 });
+				}
+				sent.push(`${init?.method} ${(init?.headers as Record<string, string>).Authorization}`);
+				return sent.length === 1 ? new Response("", { status: 429, headers: { "Retry-After": "1" } }) : json({ ok: true });
+			});
+			vi.stubGlobal("fetch", fetchMock);
+			const like = spotify("/me/library", { method: "PUT", query: { uris: "spotify:track:x" } }).catch((e: unknown) => e);
+			await vi.advanceTimersByTimeAsync(500);
+			switchAccounts(-1000);
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(sent).toEqual(["PUT Bearer access-1"]);
+			expect(await like).toMatchObject({ code: "cancelled" });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("a request told to wait just as another account signs in gives up at once, and the next account's requests don't wait for it", async () => {
 		signIn();
 		const fetchMock = vi

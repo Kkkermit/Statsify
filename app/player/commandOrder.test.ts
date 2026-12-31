@@ -51,3 +51,14 @@ it("a command that gets no answer holds the next one up for three seconds, not u
 	await vi.advanceTimersByTimeAsync(200);
 	expect(loud).toHaveBeenCalled();
 });
+
+it("a press waiting for the one before never reaches the next account's player", async () => {
+	void inTurn(pressed("seek"), () => request(1_000));
+	const next = vi.fn(async () => {});
+	const waiting = inTurn(pressed("skip"), next);
+	await vi.advanceTimersByTimeAsync(500);
+	forgetCommands();
+	await vi.advanceTimersByTimeAsync(1_000);
+	expect(next).not.toHaveBeenCalled();
+	expect(await waiting).toBe(false);
+});
