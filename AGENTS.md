@@ -1720,7 +1720,8 @@ modules that need context are welcome.
   - `playlist-cache.spec.ts`: playlists and Liked Songs kept on this device: opening at once after a
     restart, a playlist changed, emptied or deleted elsewhere, local and unavailable songs, offline,
     a 429 mid-download, account switches and sign-outs (mid-download too), two tabs, a damaged or
-    full store, and adds and likes reaching the kept copies.
+    full store, adds and likes reaching the kept copies, and Play in Liked Songs once 100 songs are
+    here (a request takes no more), while Shuffle and a search or sort wait for them all.
   - `account-insights.spec.ts`: what was kept of an export where it shows, in the demo: Insights'
     Spotify data tab (its address, sections, years, long lists, layout, room beside the queue), the
     searches on the Search page at every size and the line on an artist's page; an export of late 2026

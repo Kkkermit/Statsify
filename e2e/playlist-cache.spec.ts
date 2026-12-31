@@ -199,41 +199,58 @@ test.describe("kept playlists", () => {
 		}).toPass();
 	});
 
-	test("Play and Shuffle wait for the whole list, not the songs that have arrived", async ({ page }) => {
+	test("Play starts once 100 songs are here; Shuffle and what's searched or sorted wait for them all", async ({
+		page,
+	}) => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page, { playlistSizes: [300], likedCount: 300 });
-		const release = await holdAnswers(page, laterPages("/me/tracks", "/playlists/playlist0/items"));
+		const later = laterPages("/me/tracks", "/playlists/playlist0/items");
+		const second = (url: URL) => url.searchParams.get("offset") === "50";
+		const releaseSecond = await holdAnswers(page, (url) => later(url) && second(url));
+		const release = await holdAnswers(page, (url) => later(url) && !second(url));
 		await page.goto("/library?tab=liked");
 		const main = page.locator("#main");
+		const play = main.getByRole("button", { name: "Play", exact: true });
+		const shuffle = main.getByRole("button", { name: "Shuffle", exact: true });
 		await expect(main.getByRole("table", { name: "Liked songs" }).getByRole("row").first()).toBeVisible();
-		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
-		await expect(main.getByRole("button", { name: "Shuffle", exact: true })).toBeDisabled();
+		await expect(play).toBeDisabled();
+		await expect(play).toHaveAccessibleDescription("Play and Shuffle work once they're all here.");
 		// The search doesn't cover all of them yet.
-		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute(
-			"placeholder",
-			"Search liked songs",
-		);
+		const search = page.getByRole("searchbox", { name: "Filter liked songs" });
+		await expect(search).toHaveAttribute("placeholder", "Search liked songs");
+
+		// One request plays 100 songs at most: the first ones, whatever is still to come.
+		releaseSecond();
+		await expect(page.getByRole("status").filter({ hasText: /^Loading liked songs · 100 of 300$/ })).toBeVisible();
+		await expect(play).toBeEnabled();
+		await expect(shuffle).toBeDisabled();
+		await expect(shuffle).toHaveAccessibleDescription("Shuffle works once they're all here.");
+		await search.fill("track 1");
+		await expect(play).toBeDisabled();
+		await search.fill("");
+		await play.click();
+		await expect.poll(() => log.playBodies.at(-1)?.uris?.length).toBe(100);
 
 		// Spotify plays a playlist in its own order; sorted, Play sends the songs on screen.
 		await page.goto("/playlist/playlist0");
 		await expect(main.getByRole("table", { name: "Tracks in Playlist 1" }).getByRole("row").first()).toBeVisible();
-		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+		await expect(play).toBeEnabled();
 		await page.getByLabel("Sort by").selectOption("title");
-		await expect(main.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
-		await expect(main.getByRole("button", { name: "Shuffle", exact: true })).toBeEnabled();
+		await expect(play).toBeDisabled();
+		await expect(play).toHaveAccessibleDescription("Play works once they're all here.");
+		await expect(shuffle).toBeEnabled();
 		release();
 		await expect(page.getByRole("status").filter({ hasText: /^300 songs$/ })).toBeVisible();
-		await main.getByRole("button", { name: "Play", exact: true }).click();
-		await expect.poll(() => log.playBodies.at(-1)?.uris?.length).toBe(100);
+		const played = log.playBodies.length;
+		await play.click();
+		await expect.poll(() => log.playBodies.length).toBeGreaterThan(played);
+		expect(log.playBodies.at(-1)?.uris).toHaveLength(100);
 
 		await page.goto("/library?tab=liked");
 		await expect(page.getByRole("status").filter({ hasText: /^300 songs$/ })).toBeVisible();
-		await expect(page.getByRole("searchbox", { name: "Filter liked songs" })).toHaveAttribute(
-			"placeholder",
-			"Search 300 liked songs",
-		);
+		await expect(search).toHaveAttribute("placeholder", "Search 300 liked songs");
 		const before = log.playBodies.length;
-		await main.getByRole("button", { name: "Shuffle", exact: true }).click();
+		await shuffle.click();
 		await expect.poll(() => log.playBodies.length).toBeGreaterThan(before);
 		expect(log.playBodies.at(-1)?.uris).toHaveLength(100);
 		expect(errors).toEqual([]);

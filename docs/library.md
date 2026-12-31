@@ -35,9 +35,10 @@ Statsify only adds to playlists: it never removes or reorders songs in them, and
 
 Playlists open at once after the first time, even after a restart. Statsify keeps the playlists and
 Liked Songs you've opened (up to 25) on your device, shows them straight away, and asks Spotify
-whether they've changed, downloading them again only if they have (or once a week). Without a
-connection it shows the kept copy with a note that it may be out of date. They're removed when you
-sign out, and **Settings → Data & about → Clear cache** removes them too.
+whether they've changed, downloading them again only if they have (or once a week). The first time,
+**Play** in Liked Songs works as soon as the first 100 songs are here, while **Shuffle** waits for
+them all. Without a connection it shows the kept copy with a note that it may be out of date.
+They're removed when you sign out, and **Settings → Data & about → Clear cache** removes them too.
 
 To make a playlist from your stats, see [Instant playlists](stats.md#instant-playlists).
 
