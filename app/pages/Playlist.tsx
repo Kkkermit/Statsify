@@ -106,7 +106,8 @@ function PlaylistView({ id }: { id: string | undefined }) {
 	const pinned = p ? shelf.isPinned({ kind: "playlist", id: p.id }) : false;
 
 	// The sidebar shows a pinned or foldered playlist by the name kept here: this one's may have changed in Spotify.
-	const current = playlist.isSuccess && !playlist.isPlaceholderData && !playlist.isFetching ? playlist.data : undefined;
+	// Not from the copy that stands in when Spotify couldn't be asked: its name may be the older of the two.
+	const current = playlist.isSuccess && !playlist.failureReason && !playlist.isPlaceholderData && !playlist.isFetching ? playlist.data : undefined;
 	const { rememberLabels } = shelf;
 	useEffect(() => {
 		if (current) rememberLabels([current]);
