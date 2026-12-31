@@ -1,9 +1,10 @@
 /** Sound Capsule: Spotify's recaps of the last weeks or months, and what it pointed out about them. */
 import { AudioLines, ListMusic, Sparkles } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { momentKey } from "../../accountData/parts";
 import type { Capsule, Moment, MomentKind } from "../../accountData/types";
 import type { EntityKind } from "../../analytics/entities";
+import { useBackState } from "../../lib/backState";
 import { formatListening, formatNumber, formatPercent, pluralize } from "../../lib/format";
 import { BUCKET_LABEL, BUCKET_TICK } from "../charts/bucketLabels";
 import { ChartFrame } from "../charts/ChartFrame";
@@ -51,8 +52,9 @@ export function SoundCapsuleSection({ data }: { data: ExportInsightsData }) {
 		}),
 		[weeks, months],
 	);
-	const [every, setEvery] = useState<Every>(weeks.length ? "week" : "month");
-	const periods = all[every].length ? all[every] : all.month;
+	const [asked, setAsked] = useBackState<Every | null>("capsule-by", null);
+	const every = asked && all[asked].length ? asked : weeks.length ? "week" : "month";
+	const periods = all[every];
 	if (!periods.length && !moments.length) return null;
 	return (
 		<Section
@@ -65,7 +67,7 @@ export function SoundCapsuleSection({ data }: { data: ExportInsightsData }) {
 						size="sm"
 						label="Recaps by"
 						value={every}
-						onChange={setEvery}
+						onChange={setAsked}
 						options={[
 							{ value: "week", label: "Weeks" },
 							{ value: "month", label: "Months" },
@@ -84,7 +86,7 @@ export function SoundCapsuleSection({ data }: { data: ExportInsightsData }) {
 
 function Periods({ every, periods, data }: { every: Every; periods: Period[]; data: ExportInsightsData }) {
 	const { recapsAt } = data;
-	const [chosen, setChosen] = useState<string | null>(null);
+	const [chosen, setChosen] = useBackState<string | null>(`capsule-${every}`, null);
 	const tops = periods.filter((p) => has(p.recap));
 	// The one the export was made in has only just begun.
 	const latest = tops.find((p) => p.to <= recapsAt) ?? tops.at(0);
