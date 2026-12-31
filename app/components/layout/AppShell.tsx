@@ -253,7 +253,7 @@ function ShortcutsOnDemand() {
 /** --queue-w: the room toasts and the preview leave the side panel. */
 function Frame({ immersive, children }: { immersive: boolean; children: ReactNode }) {
 	const beside = useQueueBeside() && !immersive;
-	// For the page around the app (index.css): its scrollbar's room, and what a see-through window is painted with.
+	// For the page around the app (index.css): what a see-through window is painted with.
 	useLayoutEffect(() => {
 		const { dataset } = document.documentElement;
 		dataset.inApp = "true";

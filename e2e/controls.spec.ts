@@ -207,3 +207,14 @@ test("a chart's table scrolls from the keyboard", async ({ page }) => {
 	await page.keyboard.press("End");
 	await expect.poll(() => table.evaluate((t) => t.scrollTop)).toBeGreaterThan(100);
 });
+
+test("with reduced motion, nothing fades or slides: neither the dimming behind a dialog nor a segmented control's pill", async ({ page }) => {
+	await seedDemo(page, { motion: "reduced" });
+	await visit(page, "/streams");
+	const pill = await page.locator("#main [role='radiogroup']").first().evaluate((el) => getComputedStyle(el, "::before").transitionDuration);
+	expect(pill.split(", ").every((d) => d === "0s")).toBe(true);
+	await page.keyboard.press("?");
+	const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+	await expect(dialog).toBeVisible();
+	expect(await dialog.evaluate((el) => parseFloat(getComputedStyle(el, "::backdrop").animationDuration))).toBeLessThan(0.01);
+});
