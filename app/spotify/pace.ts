@@ -89,6 +89,8 @@ interface Pace {
 	/** When the last of each kind went out. */
 	last: Record<Urgency, number>;
 	resumeAt: number;
+	/** Whether people have heard of that wait. */
+	told: boolean;
 	/** How many refusals in a row. Those of requests sent together count as one. */
 	refusals: number;
 	/** Goes up with each: the answer to a request sent before one says nothing about it. */
@@ -110,6 +112,7 @@ const newPace = (session: number, refusal: Refusal | null = null): Pace => ({
 	out: new Map(),
 	last: { now: -WINDOW_MS, page: -WINDOW_MS, bulk: -WINDOW_MS, background: -WINDOW_MS },
 	resumeAt: 0,
+	told: false,
 	refusals: 0,
 	round: 0,
 	trying: refusal !== null,
@@ -135,9 +138,10 @@ export const rateLimited = () => pace.session === currentSession() && pace.resum
 /**
  * Resolves when a request may go out: at once, unless there's no room for its kind. Rejects with
  * Spotify's refusal during a long wait, and when `signal` aborts. `session` is the current one; check
- * that it still is before sending.
+ * that it still is before sending. `pressed` for what someone just pressed, not a routine look at the
+ * player: like a page's, it tells people of a wait that only pictures had met.
  */
-export function takeTurn(urgency: Urgency, session: number, signal?: AbortSignal): Promise<Turn> {
+export function takeTurn(urgency: Urgency, session: number, signal?: AbortSignal, pressed = false): Promise<Turn> {
 	return new Promise((resolve, reject) => {
 		signal?.throwIfAborted();
 		const p = paceOf(session);
@@ -158,6 +162,8 @@ export function takeTurn(urgency: Urgency, session: number, signal?: AbortSignal
 		};
 		signal?.addEventListener("abort", drop, { once: true });
 		p.waiting[urgency].push(waiting);
+		const wait = p.resumeAt - clock();
+		if (wait > 0 && !p.told && (pressed || urgency === "page")) tell(p, wait / 1000);
 		letGo(p);
 	});
 }
@@ -171,6 +177,11 @@ function paceOf(session: number): Pace {
 		for (const urgency of ORDER) for (const waiting of last.waiting[urgency].splice(0)) waiting.go();
 	}
 	return pace;
+}
+
+function tell(p: Pace, waitSeconds: number): void {
+	p.told = true;
+	listeners.forEach((listener) => listener(waitSeconds));
 }
 
 function goOut(p: Pace, urgency: Urgency): Turn {
@@ -207,9 +218,8 @@ function goOut(p: Pace, urgency: Urgency): Turn {
 				return false;
 			}
 			p.resumeAt = Math.max(p.resumeAt, clock() + seconds * 1000);
-			if (urgency !== "background" || ORDER.some((u) => u !== "background" && p.waiting[u].length)) {
-				listeners.forEach((listener) => listener(seconds));
-			}
+			p.told = false;
+			if (urgency !== "background" || ORDER.some((u) => u !== "background" && p.waiting[u].length)) tell(p, seconds);
 			return true;
 		},
 		over: () => {
