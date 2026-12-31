@@ -5,9 +5,11 @@ import {
 	type AccountData,
 	type Capsule,
 	type DatedText,
+	type ExportedPlaylist,
 	type Moment,
 	type PartId,
 	type Parts,
+	type PlaylistsPart,
 	type RecapEntry,
 	type RecapsPart,
 	type SavedItem,
@@ -408,6 +410,44 @@ function union<T>(newer: T[], older: T[], key: (x: T) => string): T[] {
 	return [...newer, ...older].filter((x) => seen.size < seen.add(key(x)).size);
 }
 
+export const songId = (s: SavedSong) => s.uri ?? `${s.name}\u0001${s.artist}\u0001${s.album ?? ""}`;
+
+/**
+ * The playlists of two imports nobody has answered yet: two exports, or one export's files added one by one,
+ * so none is left out. Of a playlist changed between them the later is kept; one with a single date may go on
+ * from one file to the next.
+ */
+function joinPlaylists(a: PlaylistsPart, b: PlaylistsPart): PlaylistsPart {
+	const songs = [...a.songs];
+	const places = new Map(songs.map((s, i) => [songId(s), i]));
+	const moved = b.songs.map((s) => {
+		const id = songId(s);
+		if (!places.has(id)) places.set(id, songs.push(s) - 1);
+		return places.get(id)!;
+	});
+	const others = b.lists.map((p) => ({ ...p, songs: p.songs.map((i) => moved[i]) }));
+	const latest = (lists: ExportedPlaylist[]) => lists.reduce((n, p) => Math.max(n, p.changedAt ?? 0), 0);
+	const [newer, older] = latest(others) >= latest(a.lists) ? [others, a.lists] : [a.lists, others];
+	const lists = [...newer];
+	const names = new Set(newer.map((p) => p.name));
+	const within = (p: ExportedPlaylist, all: ExportedPlaylist) => {
+		const has = new Set(all.songs);
+		return p.songs.every((i) => has.has(i));
+	};
+	for (const p of older) {
+		const alike = lists.filter((q) => q.name === p.name && q.changedAt === p.changedAt && p.changedAt !== null);
+		if (alike.some((q) => within(p, q))) continue;
+		const same = alike.find((q) => within(q, p)) ?? alike[0];
+		if (!same) {
+			if (!names.has(p.name)) lists.push(p);
+		} else
+			lists[lists.indexOf(same)] = within(same, p)
+				? p
+				: { ...same, songs: [...same.songs, ...p.songs], others: same.others + p.others };
+	}
+	return { songs, lists };
+}
+
 /** How much a recap says. */
 const said = (r: Capsule | Wrapped) =>
 	r.topSongs.length +
@@ -477,4 +517,12 @@ export function mergePart(kept: Partial<Parts>, id: PartId, found: Partial<Parts
 		}
 	}
 	Object.assign(kept, sanitizeParts({ [id]: merged }));
+}
+
+/** The parts of two imports waiting for an answer, as one offer. */
+export function joinOffers(earlier: Partial<Parts>, later: Partial<Parts>): Partial<Parts> {
+	const parts = { ...earlier };
+	const playlists = earlier.playlists && later.playlists && joinPlaylists(earlier.playlists, later.playlists);
+	for (const id of PART_IDS) mergePart(parts, id, playlists ? { ...later, playlists } : later);
+	return parts;
 }
