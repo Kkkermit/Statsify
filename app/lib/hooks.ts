@@ -142,48 +142,51 @@ export function useInterval(callback: () => void, ms: number | null): void {
 
 /**
  * For a box that scrolls with its scrollbar hidden: sets `data-more` (sideways) or `data-more-y` to
- * the sides that hide content, whose edges styles/index.css fades. Sideways, it also keeps in view
- * the chosen option, each time `key` or the box's width changes, and what takes keyboard focus:
- * Chromium leaves a control mostly hidden when a sliver of it shows. `key` is anything that changes
- * with the content.
+ * the sides that hide content, whose edges styles/index.css fades. It also keeps in view the chosen
+ * option or the current page's link, each time `key` or the box's size along `axis` changes, and what
+ * takes keyboard focus: Chromium leaves a control mostly hidden when a sliver of it shows. `key` is
+ * anything that changes with the content, or with what's chosen.
  */
 export function useScrollMore(ref: RefObject<HTMLElement | null>, key: unknown, axis: "x" | "y" = "x"): void {
 	useEffect(() => {
 		const box = ref.current;
 		if (!box) return;
 		const x = axis === "x";
+		const [from, to, scroll, size] = x
+			? (["left", "right", "scrollLeft", "clientWidth"] as const)
+			: (["top", "bottom", "scrollTop", "clientHeight"] as const);
 		const update = () => {
-			const pos = x ? box.scrollLeft : box.scrollTop;
-			const start = pos > 1;
-			const end = pos + (x ? box.clientWidth : box.clientHeight) < (x ? box.scrollWidth : box.scrollHeight) - 1;
+			const start = box[scroll] > 1;
+			const end = box[scroll] + box[size] < (x ? box.scrollWidth : box.scrollHeight) - 1;
 			const more = start && end ? "both" : start ? "start" : end ? "end" : "";
 			const attr = x ? "more" : "moreY";
 			if (more) box.dataset[attr] = more;
 			else delete box.dataset[attr];
 		};
 		const reveal = (el: Element | null) => {
-			if (!el || box.scrollWidth <= box.clientWidth) return;
+			if (!el) return;
 			const b = box.getBoundingClientRect();
 			const r = el.getBoundingClientRect();
 			// Room for the faded edge.
-			if (r.left < b.left) box.scrollLeft -= b.left - r.left + 24;
-			else if (r.right > b.right) box.scrollLeft += r.right - b.right + 24;
+			if (r[from] < b[from]) box[scroll] -= b[from] - r[from] + 24;
+			else if (r[to] > b[to]) box[scroll] += r[to] - b[to] + 24;
 		};
 		// Keyboard focus only: a press mustn't slide the row out from under the pointer.
 		const onFocus = (e: FocusEvent) => {
 			if (e.target instanceof Element && e.target.matches(":focus-visible")) reveal(e.target);
 		};
-		const revealChosen = () => {
-			if (x) reveal(box.querySelector('[aria-checked="true"], [aria-current="page"]'));
-		};
-		revealChosen();
+		const findChosen = () => box.querySelector('[aria-checked="true"], [aria-current="page"]') ?? box.querySelector("a[aria-current]");
+		let chosen = findChosen();
+		reveal(chosen);
 		update();
 		box.addEventListener("scroll", update, { passive: true });
-		if (x) box.addEventListener("focusin", onFocus);
-		let width = box.clientWidth;
+		box.addEventListener("focusin", onFocus);
+		let room = box[size];
 		const observer = new ResizeObserver(() => {
-			if (box.clientWidth !== width) revealChosen();
-			width = box.clientWidth;
+			const now = findChosen();
+			if (box[size] !== room || now !== chosen) reveal(now);
+			chosen = now;
+			room = box[size];
 			update();
 		});
 		observer.observe(box);

@@ -56,6 +56,21 @@ export async function colourAt(page: Page, x: number, y: number): Promise<[numbe
 	);
 }
 
+/** The brightest pixel of an element as painted (0 black, 255 white): dimmed text has none as bright as the rest. */
+export async function brightest(page: Page, locator: Locator): Promise<number> {
+	return measurePixels(
+		page,
+		await locator.screenshot(),
+		() => {
+			const { data } = (window as unknown as { __px: Pixels }).__px;
+			let peak = 0;
+			for (let i = 0; i < data.length; i += 4) peak = Math.max(peak, (data[i] + data[i + 1] + data[i + 2]) / 3);
+			return peak;
+		},
+		null,
+	);
+}
+
 /** How opaque the page paints itself where only the background is painted (0 clear, 255 solid). */
 export async function paintedAlpha(page: Page): Promise<number> {
 	const png = await page.screenshot({ omitBackground: true, animations: "disabled" });

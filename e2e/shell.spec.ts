@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { box, enterDemo, fullScreenPlayer, openFullScreenPlayer, playerBar, playlistCard, seedDemo, toastSaying, visit } from "./helpers";
+import { box, enterDemo, fullScreenPlayer, openFullScreenPlayer, openPage, playerBar, playlistCard, seedDemo, seedStorage, toastSaying, visit } from "./helpers";
 import { mockSpotify } from "./mock-spotify";
+import { brightest } from "./pixels";
 
 /** The app shell, Settings and the shared overlays (menus, dialogs, toasts, tooltips) as laid out. */
 
@@ -141,6 +142,83 @@ test.describe("sidebar", () => {
 		await expect(page.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
 		await page.locator("body").press("[");
 		await expect.poll(width).toBeGreaterThan(wide - 2);
+	});
+
+	const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+	for (const { where, size, desktop } of [
+		{ where: "in the desktop app at its own size", size: { width: 1320, height: 840 }, desktop: true },
+		{ where: "on a small laptop", size: { width: 1366, height: 768 }, desktop: false },
+	])
+		test(`every main link is whole and can be pressed ${where}`, async ({ page }) => {
+			await page.setViewportSize(size);
+			if (desktop) await fakeDesktop(page);
+			await mockSpotify(page);
+			await visit(page);
+			const nav = mainNav(page);
+			await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
+			const links = nav.getByRole("listitem").getByRole("link");
+			await expect(links).toHaveCount(11);
+			const pressable = () =>
+				links.evaluateAll((all) =>
+					all.map((a) => {
+						const { left, top, bottom } = a.getBoundingClientRect();
+						return [top + 1, bottom - 1].every((y) => a.contains(document.elementFromPoint(left + 20, y)));
+					}),
+				);
+			expect(await pressable()).toEqual(Array(11).fill(true));
+			// Nothing is faded either: there is nothing more to scroll to.
+			await expect(nav.locator("[data-more-y]")).toHaveCount(0);
+			for (const link of await links.all()) expect((await box(link)).height).toBeGreaterThanOrEqual(36);
+		});
+
+	test("in a low window the current page's link scrolls into view, a pin's too, and none looks disabled", async ({ page }) => {
+		await page.setViewportSize({ width: 1366, height: 560 });
+		await mockSpotify(page);
+		const playlists = [0, 1, 2, 3].map((n) => `playlist${n}`);
+		const shelf = {
+			pins: playlists.map((id) => ({ kind: "playlist", id })),
+			folders: [],
+			labels: Object.fromEntries(playlists.map((id) => [id, { name: `Pinned ${id}` }])),
+		};
+		await seedStorage(page, { "ss.playlist-shelf": { state: { byAccount: { "user:me": shelf } }, version: 1 } });
+		await visit(page, "/playlist/playlist3");
+		const nav = mainNav(page);
+		const link = (name: string) => nav.getByRole("link", { name, exact: true });
+		const pins = nav.getByRole("list", { name: "Pinned" }).getByRole("link");
+		await expect(pins).toHaveCount(4);
+		await expect(pins.last()).toBeInViewport({ ratio: 1 });
+		await visit(page, "/settings");
+		await expect(link("Settings")).toBeInViewport({ ratio: 1 });
+		await expect(link("Overview")).not.toBeInViewport({ ratio: 1 });
+		// By a shortcut, with the sidebar where it was.
+		await page.keyboard.press("g");
+		await page.keyboard.press("o");
+		await expect(link("Overview")).toBeInViewport({ ratio: 1 });
+		// A page without a link of its own: the section it belongs to.
+		await visit(page, "/updates");
+		await expect(link("Settings")).toBeInViewport({ ratio: 1 });
+		// The window gets lower still.
+		await page.setViewportSize({ width: 1366, height: 520 });
+		await expect(link("Settings")).toBeInViewport({ ratio: 1 });
+
+		// The fade cuts a link off, and never dims a whole one.
+		const list = nav.locator("[data-sidebar-scroll]");
+		await openPage(page, "Settings");
+		for (const top of [0, 10, 20, 30]) {
+			await list.evaluate((el, y) => el.scrollTo(0, y), top);
+			const whole = await nav.getByRole("listitem").getByRole("link").evaluateAll((all) => {
+				const room = document.querySelector("[data-sidebar-scroll]")!.getBoundingClientRect();
+				return all.flatMap((a, i) => {
+					const { top, bottom } = a.getBoundingClientRect();
+					return top >= room.top && bottom <= room.bottom ? [i] : [];
+				});
+			});
+			const links = nav.getByRole("listitem").getByRole("link");
+			const middle = await brightest(page, links.nth(whole[2]).locator("svg"));
+			for (const i of [whole[0], whole.at(-1)!])
+				expect(await brightest(page, links.nth(i).locator("svg")), `link ${i} scrolled by ${top}`).toBeGreaterThan(middle * 0.8);
+		}
 	});
 
 	test("a long pinned name is cut short on its own line, and only the current page is marked", async ({ page }) => {

@@ -14,7 +14,7 @@ import { Menu } from "../ui/Menu";
 import { ALT_KEY_NAME } from "../ui/shortcutKeys";
 import { sideLinkTone } from "./nav";
 
-const ROW = "group/pin relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150";
+const ROW = "group/pin relative flex h-11 snug:h-9 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors duration-150";
 const OPEN_KEY = "ss.sidebar-open-folders";
 
 function readOpen(): string[] {
@@ -240,7 +240,7 @@ export function SidebarPins({ collapsed }: { collapsed: boolean }) {
 	});
 
 	return (
-		<div className="mt-4">
+		<div className="mt-4 snug:mt-3">
 			<p id="pinned-heading" className={cn("eyebrow mb-1.5 hidden px-3", !collapsed && "lg:block")}>
 				Pinned
 			</p>
