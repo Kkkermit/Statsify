@@ -250,7 +250,7 @@ function ShortcutsOnDemand() {
  * scrolls. Each of these renders without its children.
  */
 
-/** --queue-w: the room toasts and the preview leave the side panel. */
+/** For what floats over the page: --queue-w is the room it leaves the side panel, --player-h the player bar. */
 function Frame({ immersive, children }: { immersive: boolean; children: ReactNode }) {
 	const beside = useQueueBeside() && !immersive;
 	// For the page around the app (index.css): what a see-through window is painted with.
@@ -260,7 +260,14 @@ function Frame({ immersive, children }: { immersive: boolean; children: ReactNod
 		return () => void delete dataset.inApp;
 	}, []);
 	return (
-		<div className={cn("relative isolate flex h-dvh flex-col overflow-hidden [--player-h:8.5rem] md:[--player-h:5.5rem]", beside ? "[--queue-w:20rem]" : "[--queue-w:0rem]")}>{children}</div>
+		<div
+			className={cn(
+				"relative isolate flex h-dvh flex-col overflow-hidden [--player-h:calc(8.5rem_+_env(safe-area-inset-bottom))] md:[--player-h:calc(5.5rem_+_env(safe-area-inset-bottom))]",
+				beside ? "[--queue-w:20rem]" : "[--queue-w:0rem]",
+			)}
+		>
+			{children}
+		</div>
 	);
 }
 
