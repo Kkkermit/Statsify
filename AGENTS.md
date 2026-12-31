@@ -515,7 +515,8 @@ so ("Couldn't save new plays: …"), not that Spotify couldn't be reached.
 
 **Names, dates and figures lead somewhere**, the same way in every list. A row from the history opens
 the details sheet (`openEntity`), and so does a song's title in a list of Spotify's (`openTrackStats`),
-where its artists and album open their pages and its number plays it. An album's card or row opens the
+where its artists and album open their pages and its number plays it (on touch, where nothing hovers, its
+cover too, with a play mark in its corner), as does Play, first in its ⋯ menu. An album's card or row opens the
 album, and its artists' names (`ArtistNames`) open theirs. A date leads to that day on
 Streams (`playsLink`), and a tile or record to what it names (`lead`, `ui/Lead.tsx`: the whole card
 presses its words, and a chevron tells it from one that only shows a figure). The sheet leads back to

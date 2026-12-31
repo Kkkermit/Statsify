@@ -83,7 +83,9 @@ export function UpNext() {
 	}, [data, place]);
 	// By object, so a song queued twice plays from the row that was chosen.
 	const play = (track: Track) => {
-		const position = upcoming.indexOf(track);
+		const row = upcoming.indexOf(track);
+		// An open menu keeps its song while a new answer moves the list on: the same song in it, another object.
+		const position = row < 0 ? upcoming.findIndex((t) => t.uri === track.uri) : row;
 		if (!jumpingThroughQueue()) {
 			// As many rows as there are skips go from the end, once the jump starts.
 			const rows = Array.from(box.current?.querySelectorAll('[role="row"]') ?? []);

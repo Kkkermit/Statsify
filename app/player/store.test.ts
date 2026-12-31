@@ -968,6 +968,10 @@ describe("playing from the queue", () => {
 		});
 
 		it("says so when the song has left the queue, and plays nothing else", async () => {
+			// From a menu that was open as it left.
+			await usePlayer.getState().playFromQueue(upcoming[2], -1);
+			expect(toasts()).toEqual(["“Queued 3” isn't in the queue any more"]);
+			useToasts.setState({ toasts: [] });
 			shownFor(10_000);
 			vi.mocked(api.getQueue).mockResolvedValueOnce({ upcoming: [song(7), song(8)], currentUri: track.uri, full: false });
 			vi.mocked(api.getPlaybackState).mockResolvedValue(snapshot(31_000));
