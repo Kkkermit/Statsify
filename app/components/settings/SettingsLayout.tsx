@@ -37,7 +37,8 @@ export function SliderSetting({ label, value, action, hint, children }: { label:
 				</span>
 			</div>
 			{hint ? <p className="mt-0.5 text-sm text-muted">{hint}</p> : null}
-			<div className="mt-3">{children}</div>
+			{/* The slider's whole height counts here, so that its row is spaced like the others. */}
+			<div className="mt-2.5 [&_input]:my-0">{children}</div>
 		</div>
 	);
 }

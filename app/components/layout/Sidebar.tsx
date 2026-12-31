@@ -94,9 +94,8 @@ export function Sidebar() {
 											<span
 												aria-hidden
 												className={cn(
-													"absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-all duration-300",
-													// Exclusive: cn() doesn't merge, and h-5 beside h-0 would win.
-													section.to === to ? "h-5 opacity-100" : "h-0 opacity-0",
+													"absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-[scale,opacity] duration-300",
+													section.to !== to && "scale-y-0 opacity-0",
 												)}
 											/>
 											<Icon aria-hidden className={cn("size-5 shrink-0 transition-colors", section.to === to && "text-accent-text")} />

@@ -167,7 +167,6 @@ export default function Releases() {
 					<>
 						<Button
 							variant="outline"
-							size="sm"
 							icon={<RefreshCw aria-hidden className="size-4" />}
 							disabled={!account}
 							// Not `disabled` while checking, which would take focus off the button.

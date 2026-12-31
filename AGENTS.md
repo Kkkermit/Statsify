@@ -1355,6 +1355,18 @@ The code works around these; don't "fix" code that looks odd without checking th
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it
   and `<main>` keep a scrollbar's room (`scrollbar-gutter: stable`), so its controls line up with
   the page's edges at every width; keep them in step.
+- **Scrolling stays off the main thread.** `<main>` has `will-change-scroll`, a layer of its own, and the
+  opaque canvas behind it where nothing shows through (Windows draws sharp text only there). Don't put
+  what makes each frame repaint or restyle on a scrolling page: `backdrop-blur` on repeated items,
+  `transition-all` or a transition of `height`, `width` or `top`, a `:has()` on `<html>` or the shell (each
+  row a list adds would restyle the page; set an attribute instead, like `data-in-app`). `truncate` clips
+  (`overflow: clip`) rather than making each name a scroll container, so `scrollWidth` leaves out what runs
+  out to the left (Arabic, Hebrew).
+- Controls that stand side by side are equally tall: `Segmented`, `Select` and `FilterInput` of one `size`
+  (`sm` or `md`), with a `Button` (`md`) or a `ROUND_OUTLINE` button (`ui/Button.tsx`) beside `md`. A filter
+  is a `FilterInput`, with its own clear button. `hover:` never lights up a disabled control
+  (`@custom-variant hover` in `index.css`). A long table's header takes `sticky-head` (it scrolls away on
+  glass and album waves), and what can be focused in its rows `scroll-mt-14`, so it never hides under it.
 - Filters compare with `matchesText` (`lib/search.ts`), so accents needn't be typed.
 - Rows that scroll sideways with a hidden scrollbar (segmented controls, chip rows) use
   `useScrollMore` (`lib/hooks.ts`): it fades the edge that hides more and keeps the chosen
@@ -1578,6 +1590,10 @@ modules that need context are welcome.
   - `lyrics.spec.ts`, `fullscreen.spec.ts`, `streams.spec.ts`, `devlog.spec.ts`: lyrics in time with the
     song and every lyrics state; the full-screen player, its views' code and the album colours behind the
     app; Streams' ranges and its database round trip; the right-click menu and the developer log.
+  - `controls.spec.ts`: controls several pages share: side by side equally tall, a segmented control's pill
+    on its option (in Windows' contrast themes too), filters cleared with the cursor kept, nothing disabled
+    lighting up, scrollbars at 3:1 in every theme, 24 px sliders, a long table's header and a dialog's
+    Close staying in view, a chart's table scrolled from the keyboard.
   - `covers.spec.ts`: covers leaning toward the pointer, still with reduced motion and in
     performance mode, links under them still working, no sideways scroll.
   - `backgrounds.spec.ts`: a see-through window is the same glass everywhere (pages outside the
