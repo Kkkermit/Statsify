@@ -72,7 +72,7 @@ export default function Insights() {
 									...(keeps || active === "export" ? [{ value: "export" as const, label: "Spotify data" }] : []),
 								]}
 							/>
-							{layout && history.phase !== "loading" ? <CustomiseButton page={layout} /> : null}
+							{layout && history.phase !== "loading" ? <CustomiseButton size="md" page={layout} /> : null}
 						</>
 					) : null
 				}

@@ -30,7 +30,8 @@ export function PageHeader({
 	return (
 		<header className="mb-8 flex flex-col gap-5 lg:mb-10">
 			<div className="flex flex-col gap-4 sm:@md:flex-row sm:@md:items-end sm:@md:justify-between">
-				<div className="min-w-0">
+				{/* The words wrap before the actions do: left to share the room, two buttons would stack beside a long line. */}
+				<div className="min-w-0 sm:@md:grow sm:@md:basis-72">
 					{eyebrow ? <p className="eyebrow mb-2">{eyebrow}</p> : null}
 					<h1 tabIndex={-1} data-page-heading className="text-3xl font-extrabold tracking-tight text-balance outline-none sm:text-4xl @3xl:text-5xl">
 						{title}
