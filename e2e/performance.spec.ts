@@ -268,7 +268,7 @@ for (const { name, seed, heading = ROUTES[0][1], later } of STARTUP) {
 		await seed?.(page, browser);
 		const scripts = await openCounting(page, page.getByRole("heading", { level: 1, name: heading }));
 		console.log(`JavaScript to open ${name}: ${totalKb(scripts).toFixed(1)} KB gzip in ${scripts.length} files`);
-		// The Overview takes about 226 KB in 25 files, the full-screen player's code included. Code that
+		// The Overview takes about 230 KB in 25 files, the full-screen player's code included. Code that
 		// only some pages or dialogs need belongs with them.
 		expect(totalKb(scripts), report(scripts)).toBeLessThan(240);
 		expect(scripts.length, report(scripts)).toBeLessThanOrEqual(30);
