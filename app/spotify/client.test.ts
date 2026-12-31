@@ -351,12 +351,13 @@ describe("requests out while another account signs in", () => {
 });
 
 describe("a token Spotify refuses (401)", () => {
-	const refreshes = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => String(url).includes("accounts.spotify.com")).length;
+	const isRefresh = (url: unknown) => new URL(String(url)).host === "accounts.spotify.com";
+	const refreshes = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url]) => isRefresh(url)).length;
 	const spotifyThat = (accepts: (token: string) => boolean) => {
 		let n = 1;
 		const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
 			await new Promise((resolve) => setTimeout(resolve, 5));
-			if (String(url).includes("accounts.spotify.com")) return json({ access_token: `renewed-${++n}`, expires_in: 3600 });
+			if (isRefresh(url)) return json({ access_token: `renewed-${++n}`, expires_in: 3600 });
 			const token = String((init?.headers as Record<string, string>).Authorization).replace("Bearer ", "");
 			return accepts(token) ? json({ ok: true }) : json({ error: { status: 401, message: "The access token expired" } }, { status: 401 });
 		});
