@@ -326,7 +326,6 @@
 		text-rendering: optimizeLegibility;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
-		scrollbar-gutter: stable;
 		/* What a finger presses, in the theme's own tone rather than the browser's grey or blue. */
 		-webkit-tap-highlight-color: color-mix(in srgb, var(--text) 9%, transparent);
 	}
@@ -868,10 +867,6 @@
 }
 html[data-backdrop="album"] body {
 	background: transparent;
-}
-/* The app shell scrolls inside <main>: the page's own gutter would be a strip down its right edge. */
-html[data-in-app] {
-	scrollbar-gutter: auto;
 }
 /* `will-change-scroll` moves the page without painting it again on ordinary screens too. There, Windows draws
    text sharp to the subpixel only on a layer it knows is opaque: the app's own canvas, where nothing shows through. */

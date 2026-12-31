@@ -306,3 +306,21 @@ test("brings the details sheet's code when one opens, not with the pages that li
 	await expect(page.getByRole("dialog").getByRole("region", { name: "All-time stats" })).toBeVisible();
 	expect(fetched).toContain("EntitySheet");
 });
+
+test("a page scrolls on a layer of its own, opaque only where nothing shows through it", async ({ page }) => {
+	// Without the layer every scrolled frame is laid out in layers and painted again (a third of the work on a long
+	// list, and dropped frames on a slow computer); without the canvas behind it, its text loses its sharpness on Windows.
+	const scroller = () =>
+		page.locator("#main").evaluate((main) => {
+			const { willChange, backgroundColor } = getComputedStyle(main);
+			return { willChange, opaque: /^rgb\(/.test(backgroundColor) };
+		});
+	await seedDemo(page);
+	await visit(page, "/streams");
+	await expect.poll(scroller).toEqual({ willChange: "scroll-position", opaque: true });
+	await page.evaluate(() =>
+		localStorage.setItem("ss.settings", JSON.stringify({ state: { transparency: true, transparencyLevel: 60 }, version: 2 })),
+	);
+	await visit(page, "/streams");
+	await expect.poll(scroller).toEqual({ willChange: "scroll-position", opaque: false });
+});
