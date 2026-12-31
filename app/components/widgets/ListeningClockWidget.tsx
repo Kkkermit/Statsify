@@ -46,7 +46,7 @@ export function ListeningClockWidget({ widget, day }: WidgetProps) {
 				) : !history && recent.isError ? (
 					<ErrorState error={recent.error} onRetry={() => void recent.refetch()} />
 				) : noHours ? (
-					<EmptyState icon={<Clock3 />} title="No listening data yet" className="!py-8">
+					<EmptyState icon={<Clock3 />} title={history ? "Nothing in the last 90 days" : "No listening data yet"} className="!py-8">
 						Once you've played some music, this shows the hours you listen most.
 					</EmptyState>
 				) : (
