@@ -83,6 +83,12 @@ function list<T>(v: unknown, make: (x: Obj) => T | null, max: number = CAPS.item
 	return out;
 }
 
+/** Without the entries whose `key` came before. */
+function firstOfEach<T>(all: T[], key: (x: T) => string): T[] {
+	const seen = new Set<string>();
+	return all.filter((x) => seen.size !== seen.add(key(x)).size);
+}
+
 function strings(v: unknown, max: number): string[] {
 	const out = new Set<string>();
 	for (const x of Array.isArray(v) ? v : []) {
@@ -157,22 +163,28 @@ function wrappedMore(r: Obj): WrappedMore {
 			party: percent(moods.party),
 		},
 		tempo: count(r.tempo),
-		race: list(
-			r.race,
-			(x) => {
-				const artist = uri(x.uri);
-				const ranks = Array.from({ length: 12 }, (_, m) => count(Array.isArray(x.ranks) ? x.ranks[m] : null) || null);
-				return artist && says(ranks) ? { uri: artist, ranks } : null;
-			},
-			CAPS.top,
+		race: firstOfEach(
+			list(
+				r.race,
+				(x) => {
+					const artist = uri(x.uri);
+					const ranks = Array.from({ length: 12 }, (_, m) => count(Array.isArray(x.ranks) ? x.ranks[m] : null) || null);
+					return artist && says(ranks) ? { uri: artist, ranks } : null;
+				},
+				CAPS.top,
+			),
+			(x) => x.uri,
 		),
-		stories: list(
-			r.stories,
-			(x) => {
-				const [on, title] = [day(x.day), text(x.title)];
-				return on && title ? { day: on, title, text: text(x.text, CAPS.long) } : null;
-			},
-			CAPS.top,
+		stories: firstOfEach(
+			list(
+				r.stories,
+				(x) => {
+					const [on, title] = [day(x.day), text(x.title)];
+					return on && title ? { day: on, title, text: text(x.text, CAPS.long) } : null;
+				},
+				CAPS.top,
+			),
+			(x) => x.day + x.title,
 		),
 	};
 }
