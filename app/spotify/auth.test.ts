@@ -22,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	useAuth.setState({ signingIn: false });
 	signOut();
 });
 
@@ -82,7 +83,7 @@ describe("sign-in and tokens", () => {
 		expect(useAuth.getState().status).toBe("demo");
 	});
 
-	it("a refresh answered while signing in again (desktop) leaves that sign-in waiting, renewed or refused", async () => {
+	it("signing in again (desktop) leaves the current sign-in in force, and goes on if that one is refused meanwhile", async () => {
 		const pending = JSON.stringify({ verifier: "v", state: "s1", redirectUri: "http://127.0.0.1:43821/callback", createdAt: Date.now() });
 		/** The token refresh, started just before "Sign in again", answered with `response`. */
 		const answeredMeanwhile = async (response: Response) => {
@@ -93,17 +94,17 @@ describe("sign-in and tokens", () => {
 			const token = getAccessToken();
 			await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
 			localStorage.setItem("ss.auth.pending", pending);
-			useAuth.setState({ status: "signing-in" });
+			useAuth.setState({ signingIn: true });
 			answer(response);
 			return token;
 		};
 		expect(await answeredMeanwhile(json({ access_token: "access-2", refresh_token: "refresh-2", expires_in: 3600 }))).toBe("access-2");
-		expect(useAuth.getState()).toMatchObject({ status: "signing-in", tokens: { refreshToken: "refresh-2" } });
+		expect(useAuth.getState()).toMatchObject({ status: "signed-in", signingIn: true, tokens: { refreshToken: "refresh-2" } });
 		expect(JSON.parse(localStorage.getItem("ss.auth") ?? "{}").refreshToken).toBe("refresh-2");
 
-		// Refused, there's no session left to go back to, but the sign-in can still be completed.
+		// Refused, that session is over, but the sign-in can still be completed.
 		await expect(answeredMeanwhile(json({ error: "invalid_grant" }, { status: 400 }))).rejects.toMatchObject({ code: "expired" });
-		expect(useAuth.getState()).toMatchObject({ status: "signing-in", tokens: null });
+		expect(useAuth.getState()).toMatchObject({ status: "signed-out", signingIn: true, tokens: null });
 		expect(localStorage.getItem("ss.auth")).toBeNull();
 		expect(localStorage.getItem("ss.auth.pending")).toBe(pending);
 	});

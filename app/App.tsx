@@ -50,7 +50,7 @@ const NotFound = lazy(pages.notFound);
 function RequireSession({ children }: { children: ReactNode }) {
 	const status = useAuth((s) => s.status);
 	const location = useLocation();
-	if (status === "signed-out" || status === "signing-in") {
+	if (status === "signed-out") {
 		if (location.pathname === "/updates") return <UpdatesPage />;
 		return location.pathname === "/" ? <Landing /> : <Navigate to="/" replace />;
 	}
@@ -144,8 +144,6 @@ function useSessionBoundary() {
 			useHistory.getState().reset();
 			resetSyncStatus();
 			usePlayer.getState().resetAll();
-			// The kept library goes when its sign-in ends, not while a new one is under way (desktop):
-			// if that is cancelled, the same sign-in carries on.
 			const now = useAuth.getState().status;
 			if (now === "signed-out" || now === "demo") void clearLibraryCache();
 			// The sheet names songs by their index in this session's history.

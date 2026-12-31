@@ -265,8 +265,7 @@ boundary above), and the kept playlists' cache is fetched only when there is som
 
 ### Sign-in (OAuth Authorization Code + PKCE)
 
-`spotify/auth.ts` owns the session in a Zustand store (`signed-out`, `signing-in`, `signed-in`,
-`demo`).
+`spotify/auth.ts` owns the session in a Zustand store (`signed-out`, `signed-in`, `demo`).
 
 - **Web:** a random `state` and PKCE verifier are saved (`ss.auth.pending`, expires after
   10 minutes), the browser goes to Spotify's authorize page, and `/callback` completes the login.
@@ -278,7 +277,12 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   callback, and times out after five minutes. It reads one request per connection, its headers
   capped at 8 KB and 10 s and never its body, so slow or oversized requests can't stall or
   crash it. A sign-in started while one is pending reuses the listener with the new `state` and
-  five minutes from then. If no browser opens, the UI shows the link to copy.
+  five minutes from then. If no browser opens, the UI shows the link to copy. The wait is
+  `signingIn` in the store, beside the status: signed in or in the demo, the app goes on as it is
+  until the new sign-in completes, with the wait (or why it failed) in a dialog
+  (`ConsentDialog.tsx`), so cancelling leaves everything where it was. Only then does a new session
+  begin. A session that expires during the wait ends as usual, and the wait goes on over the landing
+  page.
 - **A wrong Client ID** never comes back: Spotify shows *INVALID_CLIENT* on its own page. So the
   landing page shows the ID in use (masked, `maskClientId`) with **Change**, the desktop wait
   offers **Wrong Client ID?** (cancels and opens `/setup`) next to Cancel, and a failed sign-in
@@ -1551,7 +1555,8 @@ modules that need context are welcome.
   - `signed-in.spec.ts`: the pages against `mock-spotify.ts`: empty accounts, both playlist shapes, hostile
     names and links, 10,000-track playlists and long albums, erasing local data.
   - `sign-in.spec.ts`: the web callback (forged, denied, opened twice), fixing a wrong Client ID on the web
-    and desktop, the desktop wait, expired and revoked tokens.
+    and desktop, the desktop wait (over the page on screen, signed in or in the demo), expired and revoked
+    tokens.
   - `network.spec.ts`: 429 short and long, 5xx, offline and back, a Wi-Fi sign-in page answering instead of
     Spotify, and the words each is told in.
   - `requests.spec.ts`: how many requests go out and when: a 429 on everything waited out together, one of

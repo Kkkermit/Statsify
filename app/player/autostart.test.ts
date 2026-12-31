@@ -189,7 +189,7 @@ describe("canAutostart / isComputer", () => {
 		useSettings.setState({ startSpotifyHidden: false });
 		expect(canAutostart()).toBe(false);
 		useSettings.setState({ startSpotifyHidden: true });
-		for (const status of ["demo", "signed-out", "signing-in"] as const) {
+		for (const status of ["demo", "signed-out"] as const) {
 			useAuth.setState({ status });
 			expect(canAutostart()).toBe(false);
 		}
@@ -775,7 +775,6 @@ describe("when autostart is off", () => {
 		["in demo mode", () => useAuth.setState({ status: "demo" })],
 		["in the web build", () => (env.desktop = false)],
 		["signed out", () => useAuth.setState({ status: "signed-out", tokens: null })],
-		["while signing in", () => useAuth.setState({ status: "signing-in" })],
 	];
 
 	it.each(gates)("%s: never launches, says no_device", async (_label, gate) => {

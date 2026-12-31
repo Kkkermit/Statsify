@@ -68,7 +68,8 @@ Statsify only asks Spotify for the permissions its features use ([Privacy](priva
 lists them). A sign-in from an older version of Statsify may not include a permission a newer feature
 needs (saving playlists, liking songs, adding to playlists, playing in the browser). The first time
 you use it you'll be asked to **Sign in again** once and approve it. That covers every feature at
-once; nothing else changes and your stats stay as they are.
+once; nothing else changes and your stats stay as they are. The desktop app carries on as it is until
+you've approved it in your browser, and **Cancel** leaves you where you were.
 
 ## Several tabs
 

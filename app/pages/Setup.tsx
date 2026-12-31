@@ -35,7 +35,7 @@ export default function Setup() {
 	const saved = useSettings((s) => s.clientId);
 	const set = useSettings((s) => s.set);
 	const status = useAuth((s) => s.status);
-	const signingIn = status === "signing-in";
+	const signingIn = useAuth((s) => s.signingIn);
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [value, setValue] = useState(saved);

@@ -74,11 +74,13 @@ interface PendingLogin {
 	createdAt: number;
 }
 
-type AuthStatus = "signed-out" | "signing-in" | "signed-in" | "demo";
+type AuthStatus = "signed-out" | "signed-in" | "demo";
 
 interface AuthStore {
 	status: AuthStatus;
 	tokens: Tokens | null;
+	/** Desktop: a sign-in waits for the browser. `status` stays as it is, app and all, until it completes. */
+	signingIn: boolean;
 	error: string | null;
 	/** `error` is from a failed sign-in, not an ended session: a wrong Client ID or Redirect URI may be the cause. */
 	signInFailed: boolean;
@@ -133,6 +135,7 @@ export function hasStoredSignIn(): boolean {
 
 export const useAuth = create<AuthStore>()((set) => ({
 	...storedSession(),
+	signingIn: false,
 	error: null,
 	signInFailed: false,
 	manualUrl: null,
@@ -159,7 +162,7 @@ export function isDemo(): boolean {
 
 function saveTokens(tokens: Tokens) {
 	writeJSON(TOKENS_KEY, tokens);
-	useAuth.setState({ tokens, status: "signed-in", error: null, signInFailed: false, session: sessionEpoch });
+	useAuth.setState({ tokens });
 }
 
 export class AuthError extends Error {
@@ -243,8 +246,7 @@ async function startLogin(): Promise<boolean> {
 		await leaveForSpotify(await prepareAuthorizeUrl(id, webRedirectUri()));
 		return false;
 	}
-	const previous = useAuth.getState().status;
-	useAuth.setState({ status: "signing-in", manualUrl: null });
+	useAuth.setState({ signingIn: true, manualUrl: null });
 	try {
 		const state = randomString(32, ALPHANUMERIC);
 		// Cancel can be pressed while the listener still waits for its port.
@@ -273,15 +275,13 @@ async function startLogin(): Promise<boolean> {
 		return true;
 	} catch (err) {
 		const cancelled = err instanceof Error && err.message === "Sign-in cancelled";
-		// Cancelled or failed: back to the demo, or to the sign-in being replaced.
-		const restore = previous === "demo" || (previous === "signed-in" && useAuth.getState().tokens) ? previous : "signed-out";
 		// Before the pages hear that the sign-in has ended, or they'd offer it as one that never came back.
 		removeKey(PENDING_KEY);
-		// Someone who opened the demo meanwhile stays there.
-		if (useAuth.getState().status !== "signing-in") throw err;
-		useAuth.setState({ status: restore, error: cancelled ? null : err instanceof Error ? err.message : String(err), signInFailed: !cancelled && mayBeClientId(err) });
-		// The saved copy, read late, may have put back a sign-in meanwhile.
-		followStoredSession(false);
+		// Whoever opened the demo meanwhile has given up on it.
+		if (useAuth.getState().signingIn) {
+			// Cancelled, what's left to say is why the session ended meanwhile, if it did.
+			useAuth.setState(cancelled ? { signingIn: false } : { signingIn: false, error: err instanceof Error ? err.message : String(err), signInFailed: mayBeClientId(err) });
+		}
 		throw err;
 	} finally {
 		cancelCurrent = null;
@@ -369,14 +369,16 @@ export async function completeLogin(callbackUrl: string): Promise<void> {
 		);
 	}
 	newSession();
-	saveTokens({
+	const tokens: Tokens = {
 		accessToken: data.access_token,
 		refreshToken: data.refresh_token,
 		expiresAt: expiresAt(data),
 		scope: typeof data.scope === "string" ? data.scope : "",
 		login: randomString(16, ALPHANUMERIC),
 		clientId: id,
-	});
+	};
+	writeJSON(TOKENS_KEY, tokens);
+	useAuth.setState({ tokens, status: "signed-in", signingIn: false, error: null, signInFailed: false, session: sessionEpoch });
 	// After the tokens, so a tab still in the demo moves straight to this sign-in.
 	removeKey(DEMO_KEY);
 }
@@ -447,9 +449,7 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 			if (!retried) return refresh(shared, epoch, true);
 		}
 		if (refused) {
-			// Desktop, already signing in again: that sign-in goes on.
-			if (useAuth.getState().status === "signing-in") dropTokens();
-			else signOut("Your Spotify session expired. Please sign in again.");
+			signOut("Your Spotify session expired. Please sign in again.");
 			throw new AuthError("Session expired", "expired");
 		}
 		// 5xx or 429: the sign-in still stands.
@@ -472,11 +472,7 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 		...(tokens.clientId ? { clientId: tokens.clientId } : {}),
 		...(tokens.account ? { account: tokens.account } : {}),
 	};
-	// Signing in again (desktop) began after this refresh, and is still under way.
-	if (useAuth.getState().status === "signing-in") {
-		writeJSON(TOKENS_KEY, next);
-		useAuth.setState({ tokens: next });
-	} else saveTokens(next);
+	saveTokens(next);
 	return next.accessToken;
 }
 
@@ -543,17 +539,11 @@ export function rememberAccount(id: string, session: number): void {
 	saveTokens({ ...tokens, account: id });
 }
 
-/** Ends the session that a sign-in under way is about to replace. */
-function dropTokens(): void {
-	newSession();
-	removeKey(TOKENS_KEY);
-	useAuth.setState({ tokens: null, session: sessionEpoch });
-}
-
 export function signOut(message: string | null = null): void {
 	newSession();
 	removeKey(TOKENS_KEY);
-	removeKey(PENDING_KEY);
+	// The session expired while signing in again (desktop): that sign-in goes on.
+	if (!useAuth.getState().signingIn) removeKey(PENDING_KEY);
 	removeKey(DEMO_KEY);
 	useAuth.setState({ status: "signed-out", tokens: null, error: message, signInFailed: false, session: sessionEpoch });
 }
@@ -584,7 +574,7 @@ export function takeStoredSession(): void {
 export function enterDemo(): void {
 	newSession();
 	writeJSON(DEMO_KEY, true);
-	useAuth.setState({ status: "demo", error: null, signInFailed: false, session: sessionEpoch });
+	useAuth.setState({ status: "demo", signingIn: false, error: null, signInFailed: false, session: sessionEpoch });
 	// Or the demo would end by itself when that sign-in does.
 	cancelLogin();
 }
@@ -596,8 +586,6 @@ export function enterDemo(): void {
  */
 export function followStoredSession(otherTab = true): void {
 	const current = useAuth.getState();
-	// A sign-in in progress (desktop only) settles by itself.
-	if (current.status === "signing-in") return;
 	const stored = storedSession();
 	if (stored.tokens) {
 		if (current.status === "signed-in" && current.tokens && sameLogin(current.tokens, stored.tokens)) {

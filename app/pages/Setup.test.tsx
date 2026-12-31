@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	signOut();
+	useAuth.setState({ signingIn: false });
 	useSettings.setState({ clientId: "" });
 });
 
@@ -81,7 +82,7 @@ describe("<Setup />", () => {
 	it("while the browser sign-in is open, Wrong Client ID? goes back to the field", async () => {
 		const user = userEvent.setup();
 		renderSetup();
-		useAuth.setState({ status: "signing-in" });
+		useAuth.setState({ signingIn: true });
 		await user.click(await screen.findByRole("button", { name: "Wrong Client ID?" }));
 		const field = screen.getByLabelText("Client ID");
 		expect(field).toHaveFocus();

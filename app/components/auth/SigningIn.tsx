@@ -11,7 +11,7 @@ import { CopyButton } from "../ui/CopyButton";
  * The desktop app waiting for the browser. Spotify shows a wrong Client ID or Redirect URI on its own page and never
  * calls back: "Wrong Client ID?" ends what would be a five-minute wait.
  */
-export function SigningIn({ className, onChangeClientId }: { className?: string; onChangeClientId?: () => void }) {
+export function SigningIn({ className, onChangeClientId, inDialog }: { className?: string; onChangeClientId?: () => void; inDialog?: boolean }) {
 	const manualUrl = useAuth((s) => s.manualUrl);
 	const navigate = useNavigate();
 	const id = clientId();
@@ -32,7 +32,7 @@ export function SigningIn({ className, onChangeClientId }: { className?: string;
 		ref.current?.scrollIntoView({ block: "nearest" });
 	}, [manualUrl]);
 	return (
-		<div ref={ref} tabIndex={-1} role="status" className={cn("card w-full max-w-lg scroll-my-6 p-5 text-left", className)}>
+		<div ref={ref} tabIndex={-1} role="status" className={cn("w-full scroll-my-6 text-left", inDialog ? "outline-none" : "card max-w-lg p-5", className)}>
 			<p className="flex items-center gap-2 font-bold">
 				<LoaderCircle aria-hidden className="size-5 shrink-0 animate-spin text-accent-text" />
 				Finish signing in with Spotify in your browser
