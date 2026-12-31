@@ -7,9 +7,11 @@ import { PartsReader } from "../../accountData/reader";
 import type { AccountData, Parts, SavedSong } from "../../accountData/types";
 import { emptyDataset, type Dataset, type SourceKind } from "../../history/dataset";
 import { DatasetBuilder } from "../../history/datasetBuilder";
+import { clearLibraryCache } from "../../library/cache";
 import { useAuth } from "../../spotify/auth";
 import type * as Endpoints from "../../spotify/endpoints";
-import type { Artist, Track } from "../../spotify/types";
+import { queryClient } from "../../spotify/queries";
+import type { AlbumRef, Artist, Track } from "../../spotify/types";
 import { renderWithProviders } from "../testUtils";
 import { ExportInsights } from "./ExportInsights";
 
@@ -19,6 +21,8 @@ vi.mock("../../spotify/endpoints", async (original) => ({
 	getArtist: vi.fn(async () => null),
 	getMyPlaylists: vi.fn(async () => []),
 	getTopArtists: vi.fn(async () => []),
+	getTopTracks: vi.fn(async () => []),
+	getAlbumRef: vi.fn(),
 }));
 
 const NOW = new Date(2026, 5, 15, 12).getTime();
@@ -96,9 +100,12 @@ beforeEach(() => {
 		tokens: { accessToken: "a", refreshToken: "r", expiresAt: NOW + 3_600_000, scope: "" },
 	});
 });
-afterEach(() => {
+afterEach(async () => {
 	vi.useRealTimers();
 	useAuth.setState({ status: "signed-out", tokens: null });
+	// As the app does when a sign-in ends.
+	queryClient.clear();
+	await clearLibraryCache();
 });
 
 describe("the Spotify data tab", () => {
@@ -155,6 +162,22 @@ describe("the Spotify data tab", () => {
 		vi.mocked(getArtist).mockResolvedValue({ genres: [], images: [] } as unknown as Artist);
 		show({ recaps: partsOf(newerAccountDataFiles()).recaps });
 		expect(await screen.findByText("No genre data")).toBeInTheDocument();
+	});
+
+	it("names an album that came as a link alone, and shows its cover", async () => {
+		const { getAlbumRef } = await import("../../spotify/endpoints");
+		vi.mocked(getAlbumRef).mockResolvedValue({
+			name: "Low Tide",
+			artists: [{ id: "a", name: "Mara Vale", uri: "" }],
+			images: [{ url: "https://i.example/low-tide.jpg", width: 300, height: 300 }],
+		} as unknown as AlbumRef);
+		const [year] = partsOf(newerAccountDataFiles()).recaps!.wrapped;
+		const unknown = { name: null, artist: null, uri: `spotify:album:${"9".repeat(22)}`, streams: null, ms: 60_000 };
+		show({ recaps: recaps({ wrapped: [{ ...year, topAlbums: [unknown] }] }) });
+		const albums = await screen.findByRole("list", { name: "Top albums" });
+		expect(await within(albums).findByText("Low Tide")).toBeInTheDocument();
+		expect(albums).toHaveTextContent("Mara Vale");
+		expect(albums.querySelector("img")).toHaveAttribute("src", "https://i.example/low-tide.jpg");
 	});
 
 	it("shows Sound Capsule's weeks, its months and what it pointed out", async () => {
