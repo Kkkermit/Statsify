@@ -9,6 +9,8 @@ interface Toast {
 	description?: string;
 	tone: ToastTone;
 	action?: { label: string; run: () => void };
+	/** About Statsify itself: stays when a session ends, which takes the others with it. */
+	ofApp?: boolean;
 	/** Times the same words came again while it showed: they are put back each time, to be read out. */
 	said?: number;
 }
@@ -84,6 +86,7 @@ interface ToastOptions {
 	description?: string;
 	tone?: ToastTone;
 	action?: Toast["action"];
+	ofApp?: boolean;
 	/** For the developer log, where the words on screen name a device ("Sam's iPhone") or a file. */
 	logAs?: string;
 }
@@ -93,7 +96,7 @@ export function toast(title: string, options: ToastOptions = {}): number {
 	const message = options.logAs ?? (options.description ? `${title}: ${options.description}` : title);
 	log({ kind: tone === "error" ? "error" : "event", source: "toast", message });
 	const action = options.action ?? (tone === "error" ? { label: "Details", run: () => openDevlog("errors") } : undefined);
-	return useToasts.getState().push({ title, description: options.description, tone, action });
+	return useToasts.getState().push({ title, description: options.description, tone, action, ofApp: options.ofApp });
 }
 
 /** What a screen reader is told politely (route changes, player actions). */

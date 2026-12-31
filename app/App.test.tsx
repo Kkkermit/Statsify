@@ -32,8 +32,10 @@ describe("<App />", () => {
 		render(<App />);
 		await screen.findByRole("heading", { level: 1 });
 		act(() => void toast("Added to “Road trip”", { action: { label: "Open", run: () => undefined } }));
+		act(() => void toast("Statsify 9.9.9 is out", { ofApp: true }));
 		act(() => enterDemo());
-		expect(useToasts.getState().toasts).toEqual([]);
+		// News of Statsify itself comes once, and belongs to no session.
+		expect(useToasts.getState().toasts.map((t) => t.title)).toEqual(["Statsify 9.9.9 is out"]);
 	});
 
 	it("applies theme and transparency settings to the document", async () => {
