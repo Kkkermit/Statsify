@@ -6,7 +6,7 @@ import type * as AccountStorage from "../accountData/storage";
 import type { FoundData, Parts } from "../accountData/types";
 import { clearDevlog, getDevlog } from "../lib/devlog";
 import { useToasts } from "../lib/notify";
-import { enterDemo, signOut } from "../spotify/auth";
+import { enterDemo, signOut, useAuth } from "../spotify/auth";
 import type { Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
 import {
@@ -173,6 +173,22 @@ describe("an import", () => {
 		expect(useImportJob.getState()).toMatchObject({ owner: "second", phase: "idle", results: [{ added: 5 }] });
 		expect((await storage.loadDataset("first"))?.ts.length).toBe(3);
 		expect((await storage.loadDataset("second"))?.ts.length).toBe(5);
+	});
+
+	it("being saved as the same account signs in again shows once it's in, though the history had been read before", async () => {
+		const save = holdSave();
+		const importing = startImport(FILES, "again", open);
+		(await reading(1)).finish(3);
+		await vi.waitUntil(() => job().phase === "saving");
+		useHistory.getState().reset();
+		useAuth.setState({ status: "signed-in" });
+		await useHistory.getState().load("again");
+		expect(useHistory.getState().dataset).toBeNull();
+		save();
+		await importing;
+		await vi.waitFor(() => expect(useHistory.getState().dataset?.ts).toHaveLength(3));
+		expect(toasts()).toEqual([]);
+		useAuth.setState({ status: "signed-out" });
 	});
 
 	it("read again because another tab saved meanwhile can still be cancelled, and stops with its session", async () => {

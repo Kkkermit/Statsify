@@ -564,6 +564,7 @@ test.describe("waiting for Spotify", () => {
 		});
 		const failed = page.getByRole("dialog", { name: "Sign-in didn't finish" });
 		await expect(failed.getByRole("alert")).toContainText("Spotify sign-in was cancelled.");
+		await expect(failed.getByRole("alert")).toBeFocused();
 		await untouched();
 		await failed.getByRole("button", { name: "Try again" }).click();
 		await expect(wait).toBeVisible();
@@ -574,6 +575,22 @@ test.describe("waiting for Spotify", () => {
 		await expect(page).toHaveURL(`${baseURL}/playlist/playlist1?from=here`);
 		await expect(heading).toBeVisible();
 		await expect(page.getByRole("button", { name: "More options for Track 102" })).toBeVisible();
+	});
+
+	test("desktop: an import that signing in again cuts short says so", async ({ page }) => {
+		const desktop = await fakeDesktop(page);
+		await mockSpotify(page, { scope: "user-library-read user-top-read playlist-modify-private" });
+		await page.goto("/import");
+		await expect.poll(() => argsOf(desktop, "history_load")).toHaveLength(1);
+		await holdAnswers(page, "**/import.worker-*.js");
+		await page.locator('input[type="file"]').setInputFiles(historyFile(40));
+		await expect(page.getByText("Reading your export…")).toBeVisible();
+		await playerBar(page).getByRole("button", { name: "Like", exact: true }).click();
+		await page.getByRole("button", { name: "Sign in again" }).click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(1);
+		await finishSignIn(desktop);
+		await expect(toastSaying(page, "Your import was stopped")).toContainText("Add your files again.");
+		await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
 	});
 
 	test("desktop: an import goes on, and says how it ended, while signing in again waits", async ({ page }) => {

@@ -19,6 +19,7 @@ import {
 	IMPORT_CANCELLED,
 	ImportError,
 	importFiles,
+	reread,
 	StaleSessionError,
 	useHistory,
 	type ImportProgress,
@@ -257,6 +258,9 @@ export async function startImport(files: File[], owner: string, openImport: () =
 	running = null;
 	if (!live()) {
 		useImportJob.setState({ ...IDLE, ...waiting(owner) });
+		if (plays !== null) void reread(owner);
+		else if (useAuth.getState().status === "signed-in")
+			toast("Your import was stopped", { description: "You signed in before it was done. Add your files again." });
 		return;
 	}
 	// Parts an earlier import left waiting stay on offer, with these.
