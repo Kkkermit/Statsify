@@ -86,14 +86,17 @@ export function Rankings({
 	range: Range;
 	rangeLabel: string;
 	now: number;
-	/** Hides the Songs/Artists/Albums switch. */
+	/** Hides the Songs/Artists/Albums switch, and sorts apart from Streams. */
 	fixedKind?: EntityKind;
 	className?: string;
 }) {
 	const savedKind = useRankPrefs((s) => s.kind);
 	const kind = fixedKind ?? savedKind;
-	const sort = useRankPrefs((s) => s.sort);
 	const setPrefs = useRankPrefs((s) => s.set);
+	const savedSort = useRankPrefs((s) => s.sort);
+	// All time is a chart: it opens on the most played, whatever Streams was last sorted by.
+	const [chartSort, setChartSort] = useBackState<EntitySort>("rank-sort", "streams");
+	const sort = fixedKind ? chartSort : savedSort;
 	const [query, setQuery] = useBackState("rank-query", "");
 	const q = useDeferredValue(foldText(query.trim()));
 	// By the period's name: "Past week" starts a minute later every minute, and is the same list.
@@ -152,7 +155,7 @@ export function Rankings({
 					<Select
 						label="Sort by"
 						value={sort}
-						onChange={(v) => setPrefs({ sort: v })}
+						onChange={(v) => (fixedKind ? setChartSort(v) : setPrefs({ sort: v }))}
 						options={ENTITY_SORTS}
 						className="w-56 max-w-full"
 					/>
