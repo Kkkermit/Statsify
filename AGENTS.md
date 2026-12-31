@@ -329,7 +329,8 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   evenly. A turn waited for is given up with its `signal`.
   - **A 429** holds every request of the session, since Spotify limits the app as a whole: for its
     `Retry-After` (seconds or a date), or 1 s, 2 s, 4 s... when it can't be read (CORS). Then one
-    request finds out whether it's over before the others follow, and for ten minutes far fewer go
+    request finds out whether it's over before the others follow (a press doesn't wait for a page's
+    to do so), and for ten minutes far fewer go
     (`careful` in `ROOM`: 60 of a long list's in 30 s instead of 160). From 3 s up a toast says so (`useRateLimitNotice` in `AppShell.tsx`).
   - **Past 30 s**, or when the quota is used up, requests fail at once (`retryAfter`; from a minute up
     the message says how long) and one goes out every five minutes at most. That is kept in

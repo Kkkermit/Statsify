@@ -35,6 +35,7 @@ const independent = (a: CommandKind, b: CommandKind) => (a === b ? a === "skip" 
 
 /** A command unanswered for this long (a dropped connection takes 20 s to fail) stops holding up the rest. */
 const TURN_MS = 3_000;
+const LOOK_MS = 500;
 
 /** Notes a press. It counts from now, even if what it sends goes out later. */
 export function pressed(kind: CommandKind, playing?: boolean): Command {
@@ -51,14 +52,16 @@ export async function inTurn({ kind, press, playing }: Command, send: () => Prom
 	const place = { kind, done: new Promise<void>((resolve) => (done = resolve)) };
 	mine.out.push(place);
 	let timer = 0;
+	let left = TURN_MS;
 	const leave = () => {
 		mine.out = mine.out.filter((c) => c !== place);
 		if (!mine.out.length) mine.playing = undefined;
 		done();
 	};
-	const overdue = () => {
+	const countDown = () => {
 		// Waiting out a rate limit, it hasn't gone out yet: those after it would arrive along with it.
-		if (rateLimited()) timer = window.setTimeout(overdue, TURN_MS);
+		left = rateLimited() ? TURN_MS : left - LOOK_MS;
+		if (left > 0) timer = window.setTimeout(countDown, LOOK_MS);
 		else leave();
 	};
 	try {
@@ -68,7 +71,7 @@ export async function inTurn({ kind, press, playing }: Command, send: () => Prom
 		if (playing !== undefined && mine.playing === playing) return true;
 		// Forgotten first: one that fails may have been carried out all the same.
 		mine.playing = undefined;
-		timer = window.setTimeout(overdue, TURN_MS);
+		timer = window.setTimeout(countDown, LOOK_MS);
 		await send();
 		if (mine.out.includes(place)) mine.playing = playing;
 		return true;

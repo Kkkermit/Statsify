@@ -84,8 +84,8 @@ interface Pace {
 	waiting: Record<Urgency, Waiting[]>;
 	/** When each request of the last 30 seconds went out, oldest first. */
 	sent: number[];
-	/** Those unanswered, oldest first, and when they went out. */
-	out: Map<Turn, number>;
+	/** Those unanswered, oldest first. */
+	out: Map<Turn, { at: number; urgency: Urgency; round: number }>;
 	/** When the last of each kind went out. */
 	last: Record<Urgency, number>;
 	resumeAt: number;
@@ -129,8 +129,9 @@ export function onRateLimit(listener: Listener): () => void {
 	return () => listeners.delete(listener);
 }
 
-/** Whether requests are waiting out a 429. */
-export const rateLimited = () => pace.session === currentSession() && pace.resumeAt > clock();
+/** Whether requests are waiting out a 429, or for the one that finds out whether it's over. */
+export const rateLimited = () =>
+	pace.session === currentSession() && (pace.resumeAt > clock() || (pace.trying && pace.waiting.now.length > 0));
 
 /**
  * Resolves when a request may go out: at once, unless there's no room for its kind. Rejects with
@@ -216,7 +217,7 @@ function goOut(p: Pace, urgency: Urgency): Turn {
 			if (p.out.delete(turn)) letGo(p);
 		},
 	};
-	p.out.set(turn, now);
+	p.out.set(turn, { at: now, urgency, round });
 	return turn;
 }
 
@@ -241,9 +242,14 @@ function untilRoom(p: Pace, urgency: Urgency): number {
 	const now = clock();
 	while (p.sent.length && now - p.sent[0] >= WINDOW_MS) p.sent.shift();
 	if (p.resumeAt > now) return p.resumeAt - now;
-	const out = [...p.out.values()].filter((at) => now - at < SLOW_ANSWER_MS);
-	const untilFewerThan = (most: number) => (out.length < most ? 0 : out[out.length - most] + SLOW_ANSWER_MS - now);
-	if (p.trying) return untilFewerThan(1);
+	const out = [...p.out.values()].filter(({ at }) => now - at < SLOW_ANSWER_MS);
+	const untilFewerThan = (most: number, of = out) =>
+		of.length < most ? 0 : of[of.length - most].at + SLOW_ANSWER_MS - now;
+	if (p.trying) {
+		// Those from before the refusal say nothing about it, and a press doesn't wait for a page's answer.
+		const tries = out.filter((o) => o.round === p.round && (urgency !== "now" || o.urgency === "now"));
+		return untilFewerThan(1, tries);
+	}
 	if (urgency === "now") return 0;
 	const room = ROOM[urgency];
 	const most = p.carefulUntil > now ? room.careful : room.sent;
