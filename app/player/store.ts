@@ -138,13 +138,16 @@ let unanswered = { times: 0, at: 0 };
 const nextLookAt = () => (unanswered.times < 2 ? 0 : unanswered.at + Math.min(30_000, 5_000 * 2 ** (unanswered.times - 1)));
 /** The last seek made here: for a few seconds after it, Spotify can still report the old position. */
 let pendingSeek: { ms: number; at: number; uri: string | null } | null = null;
-const SEEK_SETTLE_MS = 3_000;
+const SETTLE_MS = 3_000;
 /**
  * Spotify reports the position a moment late. A poll less than this behind the time on show holds it
  * (`shownProgress`) rather than step it back.
  */
 const HOLD_MS = 1_000;
 const held = new WeakMap<PlaybackState, number>();
+
+/** When a command last changed each of these (the device's volume): for as long, Spotify can report what was before it. */
+let settledAt: Partial<Record<"isPlaying" | "shuffle" | "repeat" | "device", number>> = {};
 
 /** What Spotify is known to do, for the fields a press on its way has changed on show: a refusal goes back to it. */
 let confirmed: Partial<PlaybackState> = {};
@@ -161,6 +164,7 @@ function dropSession(): void {
 	generation++;
 	unanswered = { times: 0, at: 0 };
 	confirmed = {};
+	settledAt = {};
 	forgetCommands();
 }
 
@@ -267,6 +271,9 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		const done = () => {
 			if (changesPlayer) lastLocalChange = Date.now();
 			if (changesSong) markSkip();
+			// Another song can start the music, and a list set shuffle, without showing it first.
+			if (changesSong) delete settledAt.isPlaying;
+			if (command.kind === "shuffle") delete settledAt.shuffle;
 			set({ issue: null });
 			return true;
 		};
@@ -340,6 +347,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		if (gen !== generation || (err instanceof AuthError && err.code === "cancelled")) return false;
 		// The change didn't happen, so no poll is too old to show.
 		lastLocalChange = 0;
+		settledAt = {};
 		const code = err instanceof SpotifyError ? err.code : null;
 		if (code === "restricted") {
 			const shown = lastAppliedPoll;
@@ -388,8 +396,10 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 			const onShow = (k: keyof PlaybackState) => (POSITION.includes(k) ? POSITION : [k]).every((part) => now[part] === update[part]);
 			// Spotify has said what it does since, unless a value is still kept here.
 			const [mine, newer] = [true, false].map((shown) => keys.filter((k) => k in confirmed && onShow(k) === shown));
-			if (sent) confirmed = { ...confirmed, ...pick(update, newer) };
-			else if (mine.length) change(now, { ...now, ...pick(confirmed, mine) });
+			if (sent) {
+				confirmed = { ...confirmed, ...pick(update, newer) };
+				Object.assign(settledAt, Object.fromEntries(keys.map((k) => [k, Date.now()])));
+			} else if (mine.length) change(now, { ...now, ...pick(confirmed, mine) });
 			mine.forEach((k) => delete confirmed[k]);
 		};
 	}
@@ -436,13 +446,16 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				if (gen !== generation || seq < lastAppliedPoll || startedAt < lastLocalChange || commandOut() || jumpingThroughQueue()) return;
 				if (jumpedFrom && state?.item?.uri === jumpedFrom.uri && startedAt - jumpedFrom.at < JUMP_SETTLE_MS) return;
 				if (state?.item && state.item.uri !== get().state?.item?.uri) songStarted(state.item.uri);
-				if (state && pendingSeek && state.fetchedAt - pendingSeek.at < SEEK_SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
+				if (state && pendingSeek && state.fetchedAt - pendingSeek.at < SETTLE_MS && (state.item?.uri ?? null) === pendingSeek.uri) {
 					const expected = pendingSeek.ms + (state.isPlaying ? state.fetchedAt - pendingSeek.at : 0);
 					// Past its end, the song has started again (on repeat, or queued twice).
 					const ended = expected >= (state.item?.durationMs ?? Number.POSITIVE_INFINITY);
 					if (!ended && Math.abs(state.progressMs - expected) > 2_500) state.progressMs = Math.max(0, Math.round(expected));
 					else pendingSeek = null;
 				}
+				const onShow = get().state;
+				const settling = (["isPlaying", "shuffle", "repeat", "device"] as const).filter((k) => startedAt - (settledAt[k] ?? 0) < SETTLE_MS);
+				if (state && onShow) Object.assign(state, pick(onShow, settling.filter((k) => k !== "device" || state.device?.id === onShow.device?.id)));
 				// Even with the same song on show: queued twice, it's the other copy.
 				const skipped = skipUnseen() && !jumpedFrom;
 				lastAppliedPoll = seq;
@@ -611,6 +624,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				// False: another device was picked since.
 				if (!(await inTurn(pressed("device"), () => api.transferPlayback(deviceId, playNow))) || gen !== generation) return false;
 				lastLocalChange = Date.now();
+				settledAt = {};
 				set({ issue: null });
 				if (label) toast(playNow ? `Playing on ${label}` : `Ready to play on ${label}`, { tone: "success", logAs: "Playback moved to another device" });
 				scheduleRefresh(get);
