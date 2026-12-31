@@ -115,7 +115,8 @@ export function WeekHeatmap({ detail, label }: { detail: HeatmapDetail; label: s
 	const describe = (r: number, c: number) => {
 		const v = ms[r][c];
 		if (!v) return `${WEEKDAYS[r]}, ${hourRange(c)}: no listening`;
-		const avg = weekdayCount[r] > 1 ? `, about ${formatListening(v / weekdayCount[r])} a week` : "";
+		const each = v / weekdayCount[r];
+		const avg = weekdayCount[r] > 1 ? `, ${each < 30_000 ? "under a minute" : `about ${formatListening(each)}`} a week` : "";
 		return `${WEEKDAYS[r]}, ${hourRange(c)}: ${formatListening(v)}, ${pluralize(plays[r][c], "play")}${avg}`;
 	};
 	// On a phone the grid scrolls sideways.

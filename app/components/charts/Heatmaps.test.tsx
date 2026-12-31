@@ -82,3 +82,10 @@ it("doesn't round an hour with a sliver of the listening up to 1%", async () => 
 	await user.click(container.querySelector('[data-cell="0-12"]')!);
 	expect(readout()).toHaveTextContent("5 min · 1 play · 2% of your listening");
 });
+
+it("says an hour with little listening over many weeks in words", () => {
+	const monday = (week: number) => new Date(2026, 0, 5 + week * 7, 9, 30).getTime();
+	const ds = datasetOf([0, 1, 9].map((week) => ({ ts: monday(week), ms: 60_000, track: "Song", artist: "A" })));
+	const { container } = renderWithProviders(<WeekHeatmap detail={heatmapDetail(ds)} label="When you listen" />);
+	expect(container.querySelector('[data-cell="0-9"]')).toHaveAttribute("data-tip", expect.stringMatching(/, under a minute a week$/));
+});
