@@ -220,21 +220,3 @@ export function readPodcasts(root: unknown): PodcastsPart {
 	visit(root, { show: null, episode: null, at: null }, "record", 0);
 	return out;
 }
-
-/** Written for a machine: "1P_Custom_Coffee Drinkers_UK_21Aug2023" or "Coffee_Drinkers", not "Coffee Drinkers". */
-const CODED = /^[123]P[\s_]|_/i;
-const CODE_START = /^(?:[123]P[\s_]+(?:Custom[\s_]+)?|Custom_+)/i;
-const CODE_DATES = /(?:[\s_]+(?:\d{1,2}[A-Za-z]{3,9}\d{2,4}|Q[1-4][\s_]?\d{4}|\d{4}[_-]\d\d[_-]\d\d|20\d{6}))+[\s_]*$/;
-
-/** "Coffee Drinkers UK" for "1P_Custom_Coffee Drinkers_UK_21Aug2023", or null for an id nobody can read. */
-export function interestName(raw: unknown): string | null {
-	let s = text(raw);
-	if (!s) return null;
-	if (CODED.test(s))
-		s = s
-			.replace(CODE_START, "")
-			.replace(CODE_DATES, "")
-			.replace(/[\s_]+/g, " ")
-			.trim();
-	return /\p{L}{3}/u.test(s) && readable(s) ? s : null;
-}

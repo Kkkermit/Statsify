@@ -12,6 +12,7 @@ import {
 	type PodcastLog,
 	type ShowKind,
 	type SourceInfo,
+	type TrackMeta,
 } from "./dataset";
 
 export interface RawPlay {
@@ -143,6 +144,8 @@ export class DatasetBuilder {
 	replaced = 0;
 	rejected = 0;
 	podcastDuplicates = 0;
+	/** Songs given a link or an album by `fillIn`. */
+	filledIn = 0;
 	private readonly podcasts: PodcastLog;
 	private showIndex = new Map<string, number>();
 	private podcastSeen = new Set<string>();
@@ -229,15 +232,37 @@ export class DatasetBuilder {
 				known.u = uri;
 				this.link(uri, idx);
 			}
-			// Account data has no albums: whatever names one later fills it in.
-			if (this.ds.albums[known.al] === UNKNOWN_ALBUM && album && norm(album) !== UNKNOWN_ALBUM_KEY) {
-				known.al = this.intern(this.albumIndex, this.ds.albums, album);
-			}
+			this.nameAlbum(known, album);
 		}
 		const meta = this.ds.tracks[idx];
 		if (image && meta.i !== image) meta.i = image;
 		if (duration && !meta.d) meta.d = duration;
 		return idx;
+	}
+
+	/** Account data has no albums: whatever names one later fills it in. False if the song has one. */
+	private nameAlbum(known: TrackMeta, album: string): boolean {
+		if (this.ds.albums[known.al] !== UNKNOWN_ALBUM || !album || norm(album) === UNKNOWN_ALBUM_KEY) return false;
+		known.al = this.intern(this.albumIndex, this.ds.albums, album);
+		return true;
+	}
+
+	/**
+	 * Gives played songs the link and the album that `songs`, from the same export's library and
+	 * playlists, have for them: Account data's plays have neither, so no cover could be found.
+	 */
+	fillIn(songs: Iterable<{ name: string; artist: string; album: string | null; uri: string | null }>): void {
+		for (const s of songs) {
+			const idx = this.trackIndex.get(songKey(s.name, s.artist));
+			const known = idx === undefined ? undefined : this.ds.tracks[idx];
+			if (idx === undefined || !known) continue;
+			const linked = !known.u && s.uri?.startsWith("spotify:track:");
+			if (linked) {
+				known.u = s.uri;
+				this.link(known.u!, idx);
+			}
+			if (this.nameAlbum(known, clip(s.album ?? "")) || linked) this.filledIn++;
+		}
 	}
 
 	/** False when the play is one the history has, or is corrupt. */

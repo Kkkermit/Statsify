@@ -56,7 +56,7 @@ export interface SearchesPart {
 	searches: PastSearch[];
 }
 
-/** Counts from Follow.json, without the names, and the day the account was made from Userdata.json. */
+/** Counts from Follow.json, without the names, and the day the account was made (`UserAttributes.json`, once `Userdata.json`). */
 export interface ProfilePart {
 	joinedAt: number | null;
 	followers: number | null;
@@ -73,12 +73,38 @@ export interface RecapEntry {
 	ms: number | null;
 }
 
+/** What Wrapped has held besides the top lists since 2025. */
+export interface WrappedMore {
+	/** Links of the year's most played artists, up to 50, most first. */
+	artists: string[];
+	albumsFinished: number | null;
+	/** Where the user is among the top artist's listeners: 0.001 is in their top 0.1 %. */
+	fanShare: number | null;
+	daysListened: number | null;
+	/** Days in a row. */
+	streak: number | null;
+	artistsDiscovered: number | null;
+	/** "Listening age", and the years of music it goes by: "late 2010s". */
+	age: { age: number; era: string | null } | null;
+	club: { name: string; role: string | null } | null;
+	/** Per cent of the listening. */
+	moods: Record<"night" | "explicit" | "happy" | "chill" | "party", number | null>;
+	/** Beats per minute. */
+	tempo: number | null;
+	/** The top artists' places month by month, January first. */
+	race: { uri: string; ranks: (number | null)[] }[];
+	/** What Spotify wrote about some of the days. */
+	stories: { day: string; title: string; text: string | null }[];
+}
+
 /** Wrapped2025.json. */
 export interface Wrapped {
 	year: number;
 	ms: number | null;
 	topSongs: RecapEntry[];
 	topArtists: RecapEntry[];
+	topAlbums: RecapEntry[];
+	/** By name. Since 2025 Wrapped has only codes, which nothing outside Spotify can read: they're left out. */
 	topGenres: string[];
 	/** How many different ones were played in the year. */
 	songs: number | null;
@@ -86,23 +112,68 @@ export interface Wrapped {
 	genres: number | null;
 	/** The day with the most listening: `YYYY-MM-DD`. */
 	topDay: { day: string; ms: number | null } | null;
+	/** Null for the years without any of it. */
+	more: WrappedMore | null;
 }
 
-/** A month of YourSoundCapsule.json. */
-export interface CapsuleMonth {
-	/** `YYYY-MM`. */
-	month: string;
+/** A recap of YourSoundCapsule.json. */
+export interface Capsule {
 	streams: number | null;
 	ms: number | null;
 	topSongs: RecapEntry[];
 	topArtists: RecapEntry[];
 	topGenres: RecapEntry[];
 }
+export interface CapsuleMonth extends Capsule {
+	/** `YYYY-MM`. */
+	month: string;
+}
+/** Since 2026 an export has the last few weeks in place of the last few months. */
+export interface CapsuleWeek extends Capsule {
+	/** Its Monday: `YYYY-MM-DD`. */
+	week: string;
+}
+
+export const MOMENT_KINDS = [
+	/** A week's listening time, with the songs and artists it was spent on (or one playlist's). */
+	"milestone",
+	/** Songs, albums or moods by the time spent on them. */
+	"time",
+	"repeat",
+	/** Per cent of a week's listening. */
+	"share",
+	/** Among the first in the country to play a song. */
+	"early",
+	"streak",
+	"pair",
+	/** Far more than the country's average. */
+	"standout",
+] as const;
+export type MomentKind = (typeof MOMENT_KINDS)[number];
+
+/** Something Sound Capsule pointed out about a week. */
+export interface Moment {
+	/** The week's Sunday: `YYYY-MM-DD`. */
+	day: string;
+	kind: MomentKind;
+	/** Names alone: Spotify doesn't say which are songs, artists or playlists. */
+	about: { name: string; ms: number | null }[];
+	/** What the figure counts depends on the kind: ms, plays, days, per cent or a place. */
+	value: number | null;
+	/** ms the country's listeners average, for "standout". */
+	usual: number | null;
+	/** Two letters. */
+	country: string | null;
+	/** What "time" lists: "album", "mood". */
+	of: string | null;
+}
 
 /** Newest first. */
-interface RecapsPart {
+export interface RecapsPart {
 	wrapped: Wrapped[];
 	months: CapsuleMonth[];
+	weeks: CapsuleWeek[];
+	moments: Moment[];
 }
 
 export interface DatedText {
@@ -117,8 +188,11 @@ export interface TastePart {
 }
 
 /** Inferences.json: the interests and audience segments Spotify uses for ads. */
-interface InterestsPart {
+export interface InterestsPart {
+	/** As Spotify writes them: `adInterest` says what each means. */
 	interests: string[];
+	/** How many were only codes. Null in what an earlier version kept. */
+	codes: number | null;
 }
 
 /** What the user asked Spotify for in words: AI playlist and DJ prompts, voice commands. Newest first. */
