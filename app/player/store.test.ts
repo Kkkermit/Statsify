@@ -1211,6 +1211,18 @@ describe("polling", () => {
 		expect(usePlayer.getState().state).toMatchObject({ progressMs: 90_000, isPlaying: false });
 	});
 
+	it("looks before Play or Pause once the computer has slept, though the page's own clock stood still", async () => {
+		vi.useFakeTimers();
+		vi.mocked(api.getDevices).mockResolvedValue([{ ...PC, isActive: true }]);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_000));
+		await usePlayer.getState().refresh();
+		vi.setSystemTime(Date.now() + 8 * 3_600_000);
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(60_000, { isPlaying: false }));
+		await usePlayer.getState().togglePlay();
+		expect(api.pause).not.toHaveBeenCalled();
+		expect(api.play).toHaveBeenCalled();
+	});
+
 	it("says nothing of a look that failed after a later one was answered", async () => {
 		const first = later<PlaybackState | null>();
 		vi.mocked(api.getPlaybackState).mockReturnValueOnce(first.promise).mockResolvedValueOnce(snapshot(1_000));

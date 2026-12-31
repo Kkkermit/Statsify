@@ -541,7 +541,7 @@ in view, and the calendar opens on its latest weeks where it scrolls sideways.
   for a poll less than a second behind (`shownProgress`, `HOLD_MS`; lyrics use `liveProgress`). After a local change, older polls are ignored, so is one answered while a command is still on
   its way (`commandOut`: it may predate it), and after a seek,
   polls still reporting the old position are ignored for 3 s. Play/Pause, Next or Previous acting
-  on a snapshot over 10 s old (the tray, a window left hidden) looks again first, waiting at most
+  on a snapshot over 10 s old (the tray, a window left hidden, a computer that slept) looks again first, waiting at most
   1.5 s; presses made meanwhile wait for that look too and follow in order (`ready`). Shuffle-playing a list while what's playing refuses shuffle (a podcast) plays the list
   first and shuffles it after. Previous pressed before a poll has shown the song a skip went to
   goes back a song (the position on show is the old song's). Commands go out in the order they were
