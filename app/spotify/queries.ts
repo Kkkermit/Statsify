@@ -45,6 +45,16 @@ const scopeOf = (status: ReturnType<typeof useAuth.getState>["status"]): Scope =
 /** The cache scope right now, for code outside React. */
 export const sessionScope = (): Scope => scopeOf(useAuth.getState().status);
 
+/**
+ * Forgets every answer, as the session changes. What is still on screen (another account signed in from another
+ * tab) is asked for again: `clear()` would leave the last account's there, with nothing updating it.
+ */
+export function forgetAnswers(): void {
+	const scope = sessionScope();
+	void queryClient.resetQueries({ queryKey: [scope] });
+	queryClient.removeQueries({ predicate: (q) => !q.isActive() || q.queryKey[0] !== scope });
+}
+
 /** The cache scope, which keeps demo data and accounts apart, and whether Spotify can be asked at all. */
 export function useSession(): { scope: Scope; enabled: boolean } {
 	const scope = scopeOf(useAuth((s) => s.status));
@@ -294,10 +304,11 @@ interface LoadProgress<R> {
 
 const NOT_STARTED: LoadProgress<never> = { loaded: 0, total: null, rows: [] };
 
-/** Progress of a paged load, starting over when `key` changes. */
-function useLoadProgress<R>(key: string): [LoadProgress<R>, api.OnProgress<R>] {
+/** Progress of `list`'s paged load, starting over for another list or session. */
+function useLoadProgress<R>(list: string): [LoadProgress<R>, api.OnProgress<R>] {
+	const key = `${useAuth((s) => s.session)}:${list}`;
 	const [state, setState] = useState<LoadProgress<R> & { key: string }>({ key, ...NOT_STARTED });
-	return [state.key === key ? state : NOT_STARTED, (loaded, total, rows) => setState({ key, loaded, total, rows })];
+	return [state.key === key ? state : NOT_STARTED, (loaded, total, rows) => setState({ key: `${currentSession()}:${list}`, loaded, total, rows })];
 }
 
 export function usePlaylistItems(id: string | undefined) {
