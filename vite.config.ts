@@ -71,10 +71,12 @@ export default defineConfig({
 						// The rest of the start-up code in one file rather than a dozen small ones, each a
 						// round trip on a slow connection without HTTP/2.
 						{ name: "app", tags: ["$initial"] },
+						// Every page has the first, and the pages that show what's kept the second.
+						{ name: "Feedback", test: /app[\\/]components[\\/](ui[\\/]Feedback|library[\\/]KeptCopyNotice)\.tsx$/ },
 						// Shared by half the pages, in slivers of a kilobyte or less.
 						{
 							name: "pageOptions",
-							test: /app[\\/](settings[\\/](pageOptions|start)\.ts|components[\\/](pageOptions[\\/](ViewOptions|StartHere|useStartGone)|ui[\\/]ChoiceMenu|customise[\\/]CustomisableSections|library[\\/]KeptCopyNotice)\.tsx?)$/,
+							test: /app[\\/](settings[\\/](pageOptions|start)\.ts|components[\\/](pageOptions[\\/](ViewOptions|StartHere|useStartGone)|ui[\\/]ChoiceMenu|customise[\\/]CustomisableSections)\.tsx?)$/,
 						},
 					],
 				},
