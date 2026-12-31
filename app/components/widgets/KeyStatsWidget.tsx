@@ -63,7 +63,7 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 							{...FIGURE.topArtist}
 							label={`${FIGURE.topArtist.label} · 30 days`}
 							value={history.top?.name ?? "–"}
-							sub={history.top ? formatListening(history.top.ms) : undefined}
+							sub={history.top ? `${formatListening(history.top.ms)} in your history` : undefined}
 							lead={
 								history.top && {
 									onSelect: () =>
@@ -93,7 +93,7 @@ export function KeyStatsWidget({ day }: WidgetProps) {
 							{...FIGURE.topArtist}
 							label={`${FIGURE.topArtist.label} · 4 weeks`}
 							value={artists.data?.[0]?.name ?? "–"}
-							sub={tileStatus(artists, artists.data?.length ? artists.data[0].genres[0] : "Not enough listening yet")}
+							sub={tileStatus(artists, artists.data?.length ? "Ranked by Spotify" : "Not enough listening yet")}
 							lead={artists.data?.length ? { to: `/artist/${artists.data[0].id}`, hint: "the artist's page" } : null}
 						/>
 						<StatTile

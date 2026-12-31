@@ -319,7 +319,7 @@ test.describe("the Overview's widgets", () => {
 		await expect(tracks.getByRole("row")).toHaveCount(10);
 		await page.reload();
 		await expect(tracks.getByRole("row")).toHaveCount(10);
-		await expect(page.getByText("Your most-played tracks over the last 6 months")).toBeVisible();
+		await expect(page.getByText("Ranked by Spotify over the last 6 months")).toBeVisible();
 		await expect(page.getByRole("list", { name: "Top artists · 1 year" })).toBeVisible();
 		expect(await headings(page)).toEqual([
 			"Top tracks · 6 months",

@@ -196,7 +196,8 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	const stats = page.getByRole("region", { name: "Key stats" });
 	await expect(stats).toHaveText(/Listening time · 30 days\s*12 min\s*▲ 1083% vs previous 30 days/);
 	await expect(stats).toHaveText(/Streams · 30 days\s*5\s*▲ 400% vs previous 30 days/);
-	await expect(stats).toHaveText(/Top artist · 30 days\s*A\s*7 min/);
+	// Spotify's own ranking, further down, can name another artist: each says whose it is.
+	await expect(stats).toHaveText(/Top artist · 30 days\s*A\s*7 min in your history/);
 	await expect(stats).toHaveText(/Current streak\s*1 day\s*Longest: 2 days/);
 	expect(errors).toEqual([]);
 });

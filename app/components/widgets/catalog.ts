@@ -52,14 +52,14 @@ export const CATALOG: Record<WidgetType, CatalogEntry> = {
 		widths: ["full"],
 	},
 	"top-tracks": {
-		description: "Your most-played songs over 4 weeks, 6 months or a year.",
+		description: "The songs Spotify ranks highest for you, over 4 weeks, 6 months or a year.",
 		source: "Spotify's top tracks",
 		icon: Trophy,
 		widths: HALF_FIRST,
 	},
 	recent: { description: "Your latest plays on any device.", source: "Spotify", icon: History, widths: HALF_FIRST },
 	"top-artists": {
-		description: "Your most-played artists, in a row of pictures.",
+		description: "The artists Spotify ranks highest for you, in a row of pictures.",
 		source: "Spotify's top artists",
 		icon: Mic2,
 		widths: ANY,
