@@ -246,8 +246,9 @@ Spotify. Sign in to the Wi-Fi in your browser, then try again.
 ### "Spotify asked us to slow down"
 
 Spotify limits how many requests an app makes in a short time. Statsify waits on its own when Spotify
-asks for a short pause; when it asks for a minute or more, the message says how long. Then choose
-**Try again**.
+asks for a short pause, and pages load by themselves afterwards. When it asks for a minute or more, the
+message says how long; reloading doesn't make it shorter. Top lists, albums, artists and playlists you
+opened lately still show, with a note that they may be out of date.
 
 ### "Spotify's limit for your app is used up"
 
