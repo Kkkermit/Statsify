@@ -81,6 +81,41 @@ describe("a song that is in the list twice", () => {
 	});
 });
 
+describe("a change Spotify reports late", () => {
+	const before = { device: { ...PC, isActive: true }, isPlaying: true, shuffle: false, repeat: "off" } as const;
+	const presses: [string, () => Promise<unknown>, Partial<PlaybackState>][] = [
+		["volume", () => usePlayer.getState().setVolume(20), { device: { ...before.device, volumePercent: 20 } }],
+		["pause", () => usePlayer.getState().togglePlay(), { isPlaying: false }],
+		["shuffle", () => usePlayer.getState().toggleShuffle(), { shuffle: true }],
+		["repeat", () => usePlayer.getState().cycleRepeat(), { repeat: "context" }],
+	];
+
+	it.each(presses)("stays on show: %s", async (_name, press, after) => {
+		vi.useFakeTimers();
+		usePlayer.setState({ state: snapshot(30_000, before) });
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(31_000, before));
+		await press();
+		await vi.advanceTimersByTimeAsync(2_000);
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject(after);
+		// By now it's what Spotify does: changed back on another device, say.
+		await vi.advanceTimersByTimeAsync(1_500);
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject(before);
+	});
+
+	it("gives way to music a skip started, and to the device it moved to", async () => {
+		const on = { ...before, device: { ...PC, id: "tv", isActive: true, volumePercent: 80 } };
+		usePlayer.setState({ state: snapshot(30_000, before) });
+		await usePlayer.getState().setVolume(20);
+		await usePlayer.getState().togglePlay();
+		await usePlayer.getState().next();
+		vi.mocked(api.getPlaybackState).mockImplementation(async () => snapshot(0, on));
+		await usePlayer.getState().refresh();
+		expect(usePlayer.getState().state).toMatchObject(on);
+	});
+});
+
 describe("seeking", () => {
 	it("keeps the new position when Spotify briefly reports the old one", async () => {
 		usePlayer.setState({ state: snapshot(30_000) });
