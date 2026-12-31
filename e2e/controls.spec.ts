@@ -64,6 +64,35 @@ test("a list's filter is cleared with its own button, which leaves the cursor in
 	await expect(clear).toHaveCount(0);
 });
 
+test("a text field in use stands out: with the pointer over it, in High contrast and in Windows contrast themes", async ({ page }) => {
+	const fields = [page.getByRole("textbox", { name: "Search Spotify and your library" }), page.getByRole("searchbox", { name: "Filter playlists" })];
+	/** How the field's box, its label, shows that it is in use. */
+	const shown = (field: Locator) =>
+		field.evaluate((el) => {
+			const box = getComputedStyle(el.closest("label")!);
+			return { border: box.borderTopColor === getComputedStyle(el).color, ring: box.outlineStyle === "none" ? 0 : parseFloat(box.outlineWidth) };
+		});
+	await seedDemo(page, { motion: "reduced" });
+	await visit(page, "/library");
+	for (const field of fields) {
+		await field.click();
+		await expect.poll(() => shown(field)).toEqual({ border: true, ring: 0 });
+	}
+	await page.emulateMedia({ forcedColors: "active" });
+	for (const field of fields) {
+		await field.click();
+		await expect.poll(async () => (await shown(field)).ring).toBeGreaterThanOrEqual(2);
+	}
+	await page.emulateMedia({ forcedColors: "none" });
+	await saveSettings(page, { theme: "contrast" });
+	await visit(page, "/library");
+	for (const field of fields) {
+		await expect.poll(async () => (await shown(field)).ring).toBe(0);
+		await field.click();
+		await expect.poll(async () => (await shown(field)).ring).toBeGreaterThanOrEqual(2);
+	}
+});
+
 test("a segmented control's pill sits on the chosen option, and moves with it [all sizes]", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	await visit(page, "/streams");

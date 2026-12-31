@@ -72,7 +72,7 @@ function ClientIdForm() {
 								placeholder="32-character Client ID"
 								aria-invalid={invalid || undefined}
 								aria-describedby={invalid ? "settings-client-id-error" : undefined}
-								className="h-11 w-full rounded-full border border-line-strong bg-surface-2 pr-4 pl-10 font-mono text-sm placeholder:font-sans placeholder:text-subtle focus:border-fg focus:outline-none aria-invalid:border-danger"
+								className="h-11 w-full rounded-full border border-line-strong bg-surface-2 pr-4 pl-10 font-mono text-sm placeholder:font-sans field-focus placeholder:text-subtle aria-invalid:border-danger"
 							/>
 						</div>
 						{invalid ? (

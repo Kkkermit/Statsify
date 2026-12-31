@@ -30,7 +30,7 @@ function FolderNameForm({ initial, submitLabel, onSubmit }: { initial?: string; 
 					maxLength={60}
 					onChange={(e) => setName(e.target.value)}
 					placeholder="Folder name"
-					className="h-10 w-full rounded-xl border border-line bg-surface-2 px-3 text-sm text-fg placeholder:text-subtle focus:border-fg focus:outline-none"
+					className="h-10 w-full rounded-xl border border-line bg-surface-2 px-3 text-sm text-fg field-focus placeholder:text-subtle"
 				/>
 			</label>
 			<Button type="submit" disabled={!name.trim()}>
