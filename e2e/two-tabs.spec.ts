@@ -3,6 +3,7 @@ import {
 	fromCardMenu,
 	fullScreenPlayer,
 	historyFile,
+	holdAnswers,
 	newFolder,
 	overviewHeading,
 	seedDemo,
@@ -213,8 +214,12 @@ test("a sign-in as someone else in one replaces the lists the other shows with t
 	await expect(b.getByRole("table", { name: "Liked songs" })).toBeVisible();
 	await a.goto("/setup");
 	theirs = true;
+	const answer = await holdAnswers(b, /\/v1\/me\/tracks/);
 	log.switchAccount("someone-else");
 	await a.evaluate(signInAsSomeoneElse);
+	await expect(b.getByText("Loading liked songs…")).toBeVisible();
+	await expect(b.getByRole("table", { name: "Liked songs" })).toHaveCount(0);
+	answer();
 	await expect(b.getByRole("heading", { name: "No liked songs" })).toBeVisible();
 	await b.getByRole("radio", { name: "Albums" }).click();
 	await expect(b.getByRole("heading", { name: "No saved albums" })).toBeVisible();

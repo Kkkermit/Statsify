@@ -303,8 +303,9 @@ interface LoadProgress<R> {
 
 const NOT_STARTED: LoadProgress<never> = { loaded: 0, total: null, rows: [] };
 
-/** Progress of a paged load, starting over when `key` changes. */
-function useLoadProgress<R>(key: string): [LoadProgress<R>, api.OnProgress<R>] {
+/** Progress of a paged load, starting over when `list` or the session changes: its rows are the account's. */
+function useLoadProgress<R>(list: string): [LoadProgress<R>, api.OnProgress<R>] {
+	const key = `${useAuth((s) => s.session)}:${list}`;
 	const [state, setState] = useState<LoadProgress<R> & { key: string }>({ key, ...NOT_STARTED });
 	return [state.key === key ? state : NOT_STARTED, (loaded, total, rows) => setState({ key, loaded, total, rows })];
 }
