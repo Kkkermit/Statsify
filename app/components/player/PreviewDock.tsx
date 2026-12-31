@@ -63,14 +63,13 @@ export function PreviewDock() {
 			{(track, leaving) => (
 				// On its way out the dock lets presses through, so this box takes them: the second click of a
 				// double-click on Close would play the song behind it. Under the phone's More sheet (z-40 and up).
-				// `data-preview` gives the page room to scroll its last rows clear of it (index.css).
 				<div
 					data-preview
 					// A press the box itself takes leaves focus where closing the dock put it.
 					onMouseDown={(e) => {
 						if (e.target === e.currentTarget) e.preventDefault();
 					}}
-					className="fixed right-3 bottom-[calc(var(--player-h)+0.75rem)] z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
+					className="absolute right-3 bottom-[calc(100%+0.75rem)] z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl sm:right-[calc(var(--queue-w)+1.25rem)]"
 				>
 					<aside
 						aria-label={`Preview: ${track.name}`}
