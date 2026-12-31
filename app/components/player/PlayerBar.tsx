@@ -65,23 +65,26 @@ export function PlayerBar() {
 	return (
 		<section aria-label="Player" className="chrome relative z-30 border-t border-line md:pb-[env(safe-area-inset-bottom)]">
 			<IssueBanner onDevices={() => setDevicesOpen(true)} />
-			<div className="flex items-center gap-3 px-3 py-2 md:hidden">
-				<Link to="/now-playing" className="flex min-w-0 flex-1 items-center gap-3">
-					<Artwork images={track?.album.images} size={44} className="size-11" />
-					<div className="min-w-0">
-						<p className="truncate text-sm font-semibold">{track?.name ?? nothing}</p>
-						<p className="truncate text-xs text-muted">{track ? track.artists.map((a) => a.name).join(", ") : (hint ?? "Pick something to play")}</p>
-						<span className="sr-only">, open player</span>
-					</div>
-				</Link>
-				<IconButton label="Lyrics" size="sm" aria-pressed={lyrics.on} active={lyrics.on} onClick={lyrics.toggle} data-tip-state={lyrics.on ? "on" : "off"} aria-keyshortcuts={keys("L")}>
-					<MicVocal aria-hidden className="size-4" />
-				</IconButton>
-				<IconButton label="Devices" size="sm" onClick={() => setDevicesOpen(true)}>
-					<MonitorSpeaker aria-hidden className="size-4" />
-				</IconButton>
-				<PlayPauseButton />
-				<MiniProgress />
+			{/* With the interface at its largest a phone is this narrow: the name has the room, and Now playing leads to both. */}
+			<div className="@container md:hidden">
+				<div className="flex items-center gap-3 px-3 py-2">
+					<Link to="/now-playing" className="flex min-w-0 flex-1 items-center gap-3">
+						<Artwork images={track?.album.images} size={44} className="size-11" />
+						<div className="min-w-0">
+							<p className="truncate text-sm font-semibold">{track?.name ?? nothing}</p>
+							<p className="truncate text-xs text-muted">{track ? track.artists.map((a) => a.name).join(", ") : (hint ?? "Pick something to play")}</p>
+							<span className="sr-only">, open player</span>
+						</div>
+					</Link>
+					<IconButton label="Lyrics" size="sm" className="@max-[17.5rem]:hidden" aria-pressed={lyrics.on} active={lyrics.on} onClick={lyrics.toggle} data-tip-state={lyrics.on ? "on" : "off"} aria-keyshortcuts={keys("L")}>
+						<MicVocal aria-hidden className="size-4" />
+					</IconButton>
+					<IconButton label="Devices" size="sm" className="@max-[17.5rem]:hidden" onClick={() => setDevicesOpen(true)}>
+						<MonitorSpeaker aria-hidden className="size-4" />
+					</IconButton>
+					<PlayPauseButton />
+					<MiniProgress />
+				</div>
 			</div>
 
 			<div className="hidden h-[5.5rem] grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-4 px-4 md:grid lg:px-5">
