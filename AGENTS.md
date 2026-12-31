@@ -442,7 +442,9 @@ at start-up.
   Of `Userdata.json` and `UserAttributes.json` only the day the account was made is taken, of
   `Follow.json` only counts.
 - **Checks** (`parts.ts`): `sanitizeParts` runs on what the worker found and on what storage holds,
-  and gives back the same when run again. `mergePart` puts a later import into what is kept.
+  and gives back the same when run again. `mergePart` puts a later import into what is kept;
+  `joinOffers` puts it into an offer still waiting, whose playlists it adds to (an export's files can
+  come one by one).
 - **Where it shows**, and only where its part is kept (without any, the tab's code isn't fetched):
   Insights' **Spotify data** tab (`/insights?tab=export`, `components/insights/ExportInsights.tsx`),
   the terms searched for most under the empty Search box (`components/search/PastSearches.tsx`), a
