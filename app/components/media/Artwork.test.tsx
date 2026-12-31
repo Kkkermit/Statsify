@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Artwork } from "./Artwork";
+import { Artwork, ExplicitBadge } from "./Artwork";
 
 const image = (url: string) => [{ url, width: null, height: null }];
 
@@ -32,4 +32,10 @@ describe("<Artwork />", () => {
 		render(<Artwork images={[]} size={44} alt="Cover" />);
 		expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("DIV");
 	});
+});
+
+it("the E badge is read out as one word", () => {
+	render(<ExplicitBadge />);
+	expect(screen.getByText("Explicit")).toBeInTheDocument();
+	expect(screen.getByText("E")).toHaveAttribute("aria-hidden", "true");
 });
