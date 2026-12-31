@@ -21,6 +21,7 @@ import { usePlayer } from "./player/store";
 import { useApplySettings, useZoomShortcuts } from "./settings/apply";
 import { StartRoute } from "./settings/startRoute";
 import { closeImmersive, useWindowFullscreenSync } from "./visuals/fullscreen";
+import { useAskedPage } from "./spotify/askedPage";
 import { hasStoredSignIn, useAuth } from "./spotify/auth";
 import { forgetAnswers, queryClient } from "./spotify/queries";
 import { checkForUpdatesLater } from "./updates/later";
@@ -46,14 +47,20 @@ const SettingsPage = lazy(pages.settings);
 const UpdatesPage = lazy(pages.updates);
 const NotFound = lazy(pages.notFound);
 
-/** Signed-out visitors see the landing page at "/", can update the app, and are sent to "/" from anywhere else. */
+/**
+ * Signed-out visitors see the landing page at "/", can update the app, and are sent to "/" from anywhere else, with the
+ * page they asked for, which opens once they're signed in.
+ */
 function RequireSession({ children }: { children: ReactNode }) {
 	const status = useAuth((s) => s.status);
-	const location = useLocation();
+	const keepPage = useAuth((s) => s.keepPage);
+	const asked = useAskedPage();
+	const { pathname, search, hash } = useLocation();
 	if (status === "signed-out") {
-		if (location.pathname === "/updates") return <UpdatesPage />;
-		return location.pathname === "/" ? <Landing /> : <Navigate to="/" replace />;
+		if (pathname === "/updates") return <UpdatesPage />;
+		return pathname === "/" ? <Landing /> : <Navigate to="/" replace state={keepPage ? { from: pathname + search + hash } : null} />;
 	}
+	if (status === "signed-in" && asked && pathname === "/") return <Navigate to={asked} replace />;
 	return <>{children}</>;
 }
 

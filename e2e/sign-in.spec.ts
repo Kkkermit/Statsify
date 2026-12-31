@@ -6,10 +6,12 @@ import {
 	historyFile,
 	holdAnswers,
 	noSeriousA11y,
+	openPage,
 	overviewHeading,
 	playerBar,
 	seedLayout,
 	seedStorage,
+	signOut,
 	storedJson,
 	toastSaying,
 	trackErrors,
@@ -107,6 +109,109 @@ test.describe("callback", () => {
 		);
 		await page.getByRole("link", { name: "Open Statsify" }).click();
 		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
+	});
+});
+
+test.describe("the page asked for while signed out", () => {
+	const ASKED = "/streams?range=custom&from=2024-01-01&to=2024-02-01#top";
+	const promise = (page: Page) => page.getByText("Signing in opens the page you asked for.");
+	const connect = (page: Page) => page.getByRole("button", { name: "Connect Spotify" });
+
+	/** Spotify's page, approving at once: back to `/callback` with a code. */
+	const approveAtOnce = (page: Page) =>
+		page.route("https://accounts.spotify.com/authorize**", (route) => {
+			const asked = new URL(route.request().url()).searchParams;
+			const back = `${asked.get("redirect_uri")}?code=code&state=${asked.get("state")}`;
+			return html(route, `<script>location.replace(${JSON.stringify(back)})</script>`);
+		});
+
+	test("opens once signed in, by way of the set-up page and back too", async ({ page, baseURL }) => {
+		await answerSignIn(page);
+		await approveAtOnce(page);
+		await page.goto(ASKED);
+		await expect(page).toHaveURL(`${baseURL}/`);
+		await expect(promise(page)).toBeVisible();
+		await noSeriousA11y(page, "landing with a page asked for");
+		// There's no Client ID yet.
+		await connect(page).click();
+		await expect(page).toHaveURL(`${baseURL}/setup`);
+		await page.getByRole("link", { name: "Back" }).click();
+		await page.reload();
+		await expect(promise(page)).toBeVisible();
+		await connect(page).click();
+		await page.getByRole("textbox", { name: "Client ID", exact: true }).fill(CLIENT_ID);
+		await page.getByRole("button", { name: "Save and sign in" }).click();
+		await expect(page).toHaveURL(`${baseURL}${ASKED}`);
+		await expect(page.getByText("New User")).toBeVisible();
+	});
+
+	test("is still kept when Spotify refuses the first try", async ({ page, baseURL }) => {
+		await answerSignIn(page);
+		await seedClientId(page);
+		await page.goto(ASKED);
+		await page.route("https://accounts.spotify.com/authorize**", (route) => {
+			const state = new URL(route.request().url()).searchParams.get("state");
+			const back = `${baseURL}/callback?error=access_denied&state=${state}`;
+			return html(route, `<script>location.replace(${JSON.stringify(back)})</script>`);
+		});
+		await connect(page).click();
+		await page.getByRole("link", { name: "Back to start" }).click();
+		await expect(promise(page)).toBeVisible();
+		await approveAtOnce(page);
+		await connect(page).click();
+		await expect(page).toHaveURL(`${baseURL}${ASKED}`);
+	});
+
+	test("a session that expired goes back to its page, but not one the user signed out of", async ({ page, baseURL }) => {
+		await mockSpotify(page, { expired: true, refresh: "revoked" });
+		await approveAtOnce(page);
+		await page.goto("/insights?tab=music");
+		await expect(page.getByText(/session expired/i)).toBeVisible();
+		await expect(promise(page)).toBeVisible();
+		await connect(page).click();
+		await expect(page).toHaveURL(`${baseURL}/insights?tab=music`);
+
+		await openPage(page, "Settings");
+		await signOut(page);
+		await expect(connect(page)).toBeVisible();
+		await expect(promise(page)).toHaveCount(0);
+		await connect(page).click();
+		await expect(overviewHeading(page)).toBeVisible();
+		await expect(page).toHaveURL(`${baseURL}/`);
+	});
+
+	test("signing in again for a permission comes back to the page it was asked on", async ({ page, baseURL }) => {
+		const log = await mockSpotify(page, { scope: "user-library-read user-top-read playlist-modify-private" });
+		await approveAtOnce(page);
+		await page.goto("/playlist/playlist1");
+		await playerBar(page).getByRole("button", { name: "Like", exact: true }).click();
+		await page.getByRole("button", { name: "Sign in again" }).click();
+		await expect.poll(() => log.tokenRequests.map((r) => r.get("grant_type"))).toEqual(["authorization_code"]);
+		await expect(page).toHaveURL(`${baseURL}/playlist/playlist1`);
+	});
+
+	test("on the desktop opens too, and a tampered sign-in never leaves the app", async ({ page, context, baseURL }) => {
+		const desktop = await fakeDesktop(page);
+		await mockSpotify(page, { expired: true, refresh: "revoked" });
+		await page.goto("/library?q=mix");
+		await expect(promise(page)).toBeVisible();
+		await connect(page).click();
+		await expect.poll(async () => (await openedUrls(desktop)).length).toBe(1);
+		await expect(promise(page)).toBeVisible();
+		await finishSignIn(desktop);
+		await expect(page).toHaveURL(`${baseURL}/library?q=mix`);
+		await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+
+		const web = await context.newPage();
+		await answerSignIn(web);
+		await seedClientId(web);
+		await web.addInitScript(savePendingSignIn, "good-state");
+		await web.addInitScript(() => {
+			const pending = JSON.parse(localStorage.getItem("ss.auth.pending") ?? "null") as object | null;
+			if (pending) localStorage.setItem("ss.auth.pending", JSON.stringify({ ...pending, page: "//evil.example/" }));
+		});
+		await web.goto("/callback?code=the-code&state=good-state");
+		await expect(web).toHaveURL(`${baseURL}/`);
 	});
 });
 

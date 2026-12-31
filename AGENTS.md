@@ -292,6 +292,13 @@ boundary above), and the kept playlists' cache is fetched only when there is som
   (`components/auth/`). `/setup` is public, so it is where the ID is fixed: it opens with the
   saved ID selected (`state.editClientId`) and can clear it. A failed or cancelled desktop sign-in
   removes its pending login.
+- **The page asked for** while signed out (or on screen as the session expired) opens once signed in
+  (`spotify/askedPage.ts`). `RequireSession` sends it along to the landing page in `state.from`, which
+  links to `/setup` and back pass on; the browser's sign-in saves it as `page` in the pending login, for
+  `/callback`. `pageAddress` checks it each time it's read: a path, search and hash of this app only,
+  never `//host` or `/callback`. After the user's own sign-out, or one in another tab, nothing is kept
+  (`keepPage` in the store), nor from the demo, whose playlists an account doesn't have. A desktop
+  sign-in begun inside the app stays on the page on screen.
 - `completeLogin` trusts nothing in the callback URL until its `state` matches the pending login,
   maps OAuth error codes to fixed messages (attacker text is never shown), and exchanges the code
   with the verifier. There is no client secret anywhere.
@@ -1039,7 +1046,7 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
   in the history), and so does an error screen's "Go to overview" (`openOverview` in
   `pages/ErrorPage.tsx`), or a start page that fails would open again; deep links open what they say. The desktop
   sign-in finishes on the first address, so it opens the start page; the web callback navigates to
-  `resolveStartPath()` itself. `main.tsx` fetches `startPage.ts` at once when a start page is set and
+  `resolveStartPath()` itself, unless a page was asked for. `main.tsx` fetches `startPage.ts` at once when a start page is set and
   prefetches the start page's code instead of the Overview's. An item opens only for its account
   (`demo`, or `user:<id>` from the tokens, known once Spotify has said): another account's, or one
   not known yet (just after signing in), opens the Overview (which is what **Open on** in Settings
@@ -1554,7 +1561,8 @@ modules that need context are welcome.
     hidden, main-thread work while idle, and the details sheet's code left out of the pages that open it.
   - `signed-in.spec.ts`: the pages against `mock-spotify.ts`: empty accounts, both playlist shapes, hostile
     names and links, 10,000-track playlists and long albums, erasing local data.
-  - `sign-in.spec.ts`: the web callback (forged, denied, opened twice), fixing a wrong Client ID on the web
+  - `sign-in.spec.ts`: the web callback (forged, denied, opened twice), the page asked for while signed
+    out, fixing a wrong Client ID on the web
     and desktop, the desktop wait (over the page on screen, signed in or in the demo), expired and revoked
     tokens.
   - `network.spec.ts`: 429 short and long, 5xx, offline and back, a Wi-Fi sign-in page answering instead of

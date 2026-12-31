@@ -10,6 +10,7 @@ import { prefetchOnIntent } from "../routes";
 import { useSettings } from "../settings/store";
 import { TitleBar } from "../components/layout/TitleBar";
 import { UpdateLink } from "../components/layout/UpdateLink";
+import { useAskedPage } from "../spotify/askedPage";
 import { enterDemo, useAuth } from "../spotify/auth";
 import { ClientIdInUse, SignInProblem } from "../components/auth/ClientIdHelp";
 import { SigningIn } from "../components/auth/SigningIn";
@@ -70,6 +71,7 @@ export default function Landing() {
 	}, [signingIn]);
 
 	const connect = useSignIn();
+	const asked = useAskedPage();
 	const demo = () => {
 		enterDemo();
 		navigate("/");
@@ -127,7 +129,8 @@ export default function Landing() {
 								</>
 							)}
 						</div>
-						{!signingIn ? <ClientIdInUse className="mt-5" /> : null}
+						{asked ? <p className="mt-5 text-sm text-muted">Signing in opens the page you asked for.</p> : null}
+						{!signingIn ? <ClientIdInUse className={asked ? "mt-2" : "mt-5"} /> : null}
 						<SignInProblem onRetry={connect} className="mt-6" />
 						<p className="mt-6 text-sm text-subtle">Free and open source · Works with any Spotify account{hasClientId ? "" : ", once someone with Premium sets it up"} · Playback control needs Premium</p>
 					</section>

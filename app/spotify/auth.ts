@@ -10,6 +10,7 @@ import { desktopOAuthListen, openExternal } from "../lib/platform";
 import { sleep } from "../lib/sleep";
 import { readJSON, removeKey, writeJSON } from "../lib/storage";
 import { useSettings } from "../settings/store";
+import { pageAddress } from "./askedPage";
 import { codeChallenge, randomString } from "./pkce";
 
 /** Creating private playlists, and adding to private and collaborative ones. */
@@ -72,6 +73,8 @@ interface PendingLogin {
 	state: string;
 	redirectUri: string;
 	createdAt: number;
+	/** The page to open once signed in, rather than the start page. */
+	page?: string;
 }
 
 type AuthStatus = "signed-out" | "signed-in" | "demo";
@@ -84,6 +87,8 @@ interface AuthStore {
 	error: string | null;
 	/** `error` is from a failed sign-in, not an ended session: a wrong Client ID or Redirect URI may be the cause. */
 	signInFailed: boolean;
+	/** Whether signing in opens the page asked for while signed out: not once the user has signed out themselves. */
+	keepPage: boolean;
 	/** Desktop: the consent URL, shown for copying if the browser couldn't be opened. */
 	manualUrl: string | null;
 	/** `currentSession()`, as state: it changes with every session, even one that keeps the status. */
@@ -138,6 +143,7 @@ export const useAuth = create<AuthStore>()((set) => ({
 	signingIn: false,
 	error: null,
 	signInFailed: false,
+	keepPage: true,
 	manualUrl: null,
 	session: 0,
 	setError: (error) => set({ error, signInFailed: false }),
@@ -180,9 +186,9 @@ export function mayBeClientId(err: unknown): boolean {
 	return !(err instanceof AuthError && (err.code === "network" || err.code === "unavailable"));
 }
 
-async function prepareAuthorizeUrl(id: string, redirectUri: string, state = randomString(32, ALPHANUMERIC)): Promise<string> {
+async function prepareAuthorizeUrl(id: string, redirectUri: string, state = randomString(32, ALPHANUMERIC), page: string | null = null): Promise<string> {
 	const verifier = randomString(64);
-	const pending: PendingLogin = { verifier, state, redirectUri, createdAt: Date.now() };
+	const pending: PendingLogin = { verifier, state, redirectUri, createdAt: Date.now(), ...(page ? { page } : {}) };
 	writeJSON(PENDING_KEY, pending);
 	const params = new URLSearchParams({
 		client_id: id,
@@ -229,21 +235,22 @@ function leaveForSpotify(url: string): Promise<void> {
 
 /**
  * Resolves with true once signed in (desktop), or with false on the web, where the page leaves for
- * Spotify's. Called again while a sign-in is running, returns the same attempt.
+ * Spotify's and `/callback` opens `page` (null: the start page). Called again while a sign-in is
+ * running, returns the same attempt.
  */
-export function beginLogin(): Promise<boolean> {
-	loginInFlight ??= startLogin().finally(() => {
+export function beginLogin(page: string | null = null): Promise<boolean> {
+	loginInFlight ??= startLogin(page).finally(() => {
 		loginInFlight = null;
 	});
 	return loginInFlight;
 }
 
-async function startLogin(): Promise<boolean> {
+async function startLogin(page: string | null): Promise<boolean> {
 	useAuth.setState({ error: null, signInFailed: false });
 	const id = clientId();
 	if (!id) throw new AuthError("Add your Spotify Client ID first.", "no_client_id");
 	if (!IS_DESKTOP) {
-		await leaveForSpotify(await prepareAuthorizeUrl(id, webRedirectUri()));
+		await leaveForSpotify(await prepareAuthorizeUrl(id, webRedirectUri(), undefined, page));
 		return false;
 	}
 	useAuth.setState({ signingIn: true, manualUrl: null });
@@ -331,6 +338,12 @@ async function requestToken(params: Record<string, string>, offlineMessage: stri
 }
 
 const expiresAt = (data: Record<string, unknown>) => Date.now() + (Number(data.expires_in) || 3600) * 1000;
+
+/** The page the sign-in under way (web) is to open. Read before `completeLogin`, which uses that sign-in up. */
+export function pageAfterSignIn(): string | null {
+	const stored = readJSON<unknown>(PENDING_KEY, null);
+	return validPending(stored) ? pageAddress(stored.page) : null;
+}
 
 /** Finishes a sign-in from its redirect URL (`?code=...&state=...` or `?error=...&state=...`). */
 export async function completeLogin(callbackUrl: string): Promise<void> {
@@ -449,7 +462,7 @@ async function refresh(tokens: Tokens, epoch: number, retried = false): Promise<
 			if (!retried) return refresh(shared, epoch, true);
 		}
 		if (refused) {
-			signOut("Your Spotify session expired. Please sign in again.");
+			signOut("Your Spotify session expired. Please sign in again.", true);
 			throw new AuthError("Session expired", "expired");
 		}
 		// 5xx or 429: the sign-in still stands.
@@ -539,13 +552,14 @@ export function rememberAccount(id: string, session: number): void {
 	saveTokens({ ...tokens, account: id });
 }
 
-export function signOut(message: string | null = null): void {
+/** `keepPage` when the session ended by itself: signing in then goes back to the page it was on. */
+export function signOut(message: string | null = null, keepPage = false): void {
 	newSession();
 	removeKey(TOKENS_KEY);
 	// The session expired while signing in again (desktop): that sign-in goes on.
 	if (!useAuth.getState().signingIn) removeKey(PENDING_KEY);
 	removeKey(DEMO_KEY);
-	useAuth.setState({ status: "signed-out", tokens: null, error: message, signInFailed: false, session: sessionEpoch });
+	useAuth.setState({ status: "signed-out", tokens: null, error: message, signInFailed: false, keepPage, session: sessionEpoch });
 }
 
 /**
@@ -605,6 +619,7 @@ export function followStoredSession(otherTab = true): void {
 		tokens: null,
 		error: stored.status === "signed-out" && otherTab ? "Your session ended in another Statsify tab." : null,
 		signInFailed: false,
+		keepPage: false,
 		session: sessionEpoch,
 	});
 }

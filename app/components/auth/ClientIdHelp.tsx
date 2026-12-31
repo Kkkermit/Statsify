@@ -4,16 +4,18 @@ import { Link, useNavigate } from "react-router";
 import { cn } from "../../lib/cn";
 import { DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, maskClientId, webRedirectUri } from "../../lib/env";
 import { useSettings } from "../../settings/store";
+import { useAskedPage } from "../../spotify/askedPage";
 import { forgetAbandonedSignIn, hasAbandonedSignIn, useAuth } from "../../spotify/auth";
 import { Button, IconButton } from "../ui/Button";
 import { Notice } from "../ui/Feedback";
 
-/** The set-up screen, with the saved Client ID selected to replace. */
-const EDIT_CLIENT_ID = { pathname: "/setup", state: { editClientId: true } } as const;
+/** For the set-up screen: the saved Client ID selected to replace, and the page to open once signed in. */
+const useEditState = () => ({ editClientId: true, from: useAskedPage() });
 
 /** The Client ID sign-in will use. Signed-out people can't reach Settings, so this is their way to change a wrong one. */
 export function ClientIdInUse({ className }: { className?: string }) {
 	const saved = useSettings((s) => s.clientId.trim());
+	const editState = useEditState();
 	const id = saved || envClientId();
 	if (!id) return null;
 	return (
@@ -23,8 +25,8 @@ export function ClientIdInUse({ className }: { className?: string }) {
 				{saved ? "Client ID" : "This build's Client ID"} <code className="font-mono text-fg">{maskClientId(id)}</code>
 			</span>
 			<Link
-				to={EDIT_CLIENT_ID.pathname}
-				state={EDIT_CLIENT_ID.state}
+				to="/setup"
+				state={editState}
 				aria-label="Change Client ID"
 				className="inline-flex min-h-6 items-center font-semibold text-accent-text underline underline-offset-2 hover:no-underline"
 			>
@@ -52,6 +54,7 @@ export function SignInProblem({ onRetry, onCheckClientId, className, inDialog }:
 	const signInFailed = useAuth((s) => s.signInFailed);
 	const signingIn = useAuth((s) => s.signingIn);
 	const navigate = useNavigate();
+	const editState = useEditState();
 	const [abandoned, setAbandoned] = useState(hasAbandonedSignIn);
 	useEffect(() => {
 		// Back from Spotify's error page, the browser may restore this page as it was left.
@@ -81,7 +84,7 @@ export function SignInProblem({ onRetry, onCheckClientId, className, inDialog }:
 				size="sm"
 				variant="outline"
 				icon={<KeyRound aria-hidden className="size-4" />}
-				onClick={onCheckClientId ?? (() => navigate(EDIT_CLIENT_ID.pathname, { state: EDIT_CLIENT_ID.state }))}
+				onClick={onCheckClientId ?? (() => navigate("/setup", { state: editState }))}
 			>
 				Check your Client ID
 			</Button>
