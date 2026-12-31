@@ -66,6 +66,10 @@ export function ButtonLink({
 	);
 }
 
+/** An outlined round button beside a Segmented, Select or FilterInput of size `md`, as tall as they are. It needs a text colour. */
+export const ROUND_OUTLINE =
+	"grid size-11 shrink-0 place-items-center rounded-full border border-line-strong transition-[background-color,color,border-color,transform] duration-200 hover:border-fg hover:bg-surface-2 hover:text-fg active:scale-95";
+
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 	label: string;
 	size?: "sm" | "md" | "lg";

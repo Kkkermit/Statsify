@@ -7,7 +7,7 @@ import { AreaChart, BarList, ColumnChart, Meter, StatTile } from "../components/
 import { Artwork } from "../components/media/Artwork";
 import { TiltCover } from "../components/media/TiltCover";
 import { TrackList, TrackListSkeleton } from "../components/media/TrackList";
-import { Button } from "../components/ui/Button";
+import { Button, ROUND_OUTLINE } from "../components/ui/Button";
 import { Badge, Select } from "../components/ui/Controls";
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "../components/ui/Feedback";
 import { Page } from "../components/ui/Layout";
@@ -217,7 +217,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 			<div className="mb-4 flex flex-col gap-3 md:@md:flex-row md:@md:items-center md:@md:justify-between">
 				<FilterInput value={q} onChange={setQ} label="Search this playlist" placeholder="Search in playlist" />
 				<div className="flex flex-wrap items-center gap-2">
-					<Select label="Sort by" value={sort} onChange={setSort} options={SORTS} className="w-44" />
+					<Select size="md" label="Sort by" value={sort} onChange={setSort} options={SORTS} className="w-44" />
 					<button
 						type="button"
 						onClick={() => setDesc(!desc)}
@@ -225,7 +225,7 @@ function PlaylistView({ id }: { id: string | undefined }) {
 						aria-pressed={desc}
 						data-tip="Sort descending"
 						data-tip-state={desc ? "on" : "off"}
-						className={cn("grid size-10 place-items-center rounded-full border border-line-strong text-muted transition-colors hover:text-fg", desc && "text-fg")}
+						className={cn(ROUND_OUTLINE, desc ? "text-fg" : "text-muted")}
 					>
 						<ArrowDownUp aria-hidden className={cn("size-4 transition-transform", desc && "rotate-180")} />
 					</button>

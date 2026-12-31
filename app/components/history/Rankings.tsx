@@ -1,5 +1,5 @@
-import { ArrowDownWideNarrow, Search, X } from "lucide-react";
-import { useDeferredValue, useMemo, useRef } from "react";
+import { ArrowDownWideNarrow } from "lucide-react";
+import { useDeferredValue, useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
@@ -21,6 +21,7 @@ import { anyVersion, appStorage, followOtherTabs } from "../../lib/storage";
 import { InstantPlaylist } from "../library/InstantPlaylist";
 import { Button } from "../ui/Button";
 import { Segmented, Select } from "../ui/Controls";
+import { FilterInput } from "../ui/FilterInput";
 import { EntityArt } from "./EntityArt";
 import { openEntity } from "./sheetStore";
 
@@ -93,7 +94,6 @@ export function Rankings({
 	const sort = useRankPrefs((s) => s.sort);
 	const setPrefs = useRankPrefs((s) => s.set);
 	const [query, setQuery] = useBackState("rank-query", "");
-	const filterRef = useRef<HTMLInputElement>(null);
 	const q = useDeferredValue(foldText(query.trim()));
 	// By the period's name: "Past week" starts a minute later every minute, and is the same list.
 	const viewKey = `${kind}|${sort}|${rangeLabel}|${q}`;
@@ -137,37 +137,14 @@ export function Rankings({
 				{fixedKind ? null : <Segmented size="sm" label="Show" value={kind} onChange={(v) => setPrefs({ kind: v })} options={KINDS} />}
 			</div>
 			<div className="mb-3 flex flex-wrap items-center gap-2">
-				<label className="relative min-w-0 flex-1 basis-56">
-					<Search
-						aria-hidden
-						className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle"
-					/>
-					<input
-						ref={filterRef}
-						type="search"
-						// Without it, the name would take in "Clear filter" from the same label.
-						aria-label={`Filter ${label.toLowerCase()}`}
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-						placeholder={`Filter ${label.toLowerCase()}`}
-						className="h-10 w-full rounded-full border border-line bg-surface-2 pr-10 pl-10 text-sm text-fg placeholder:text-subtle focus:border-fg focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-					/>
-					{query ? (
-						<button
-							type="button"
-							aria-label="Clear filter"
-							data-tip="Clear filter"
-							onClick={() => {
-								setQuery("");
-								// The button goes with the text, and would take focus with it.
-								filterRef.current?.focus();
-							}}
-							className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
-						>
-							<X aria-hidden className="size-4" />
-						</button>
-					) : null}
-				</label>
+				<FilterInput
+					size="sm"
+					value={query}
+					onChange={setQuery}
+					label={`Filter ${label.toLowerCase()}`}
+					placeholder={`Filter ${label.toLowerCase()}`}
+					className="min-w-0 flex-1 basis-56 sm:!w-auto"
+				/>
 				<span className="inline-flex max-w-full min-w-0 items-center gap-2">
 					<ArrowDownWideNarrow aria-hidden className="size-4 text-subtle" />
 					<Select
