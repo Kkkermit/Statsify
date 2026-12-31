@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop } from "./fake-desktop";
-import { enterDemo, playerBar, setVisible, trackErrors } from "./helpers";
+import { enterDemo, playerBar, seedDemo, setVisible, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 import { apiPath, json, webApiError } from "./respond";
 
@@ -34,6 +34,15 @@ test.describe("the player bar", () => {
 		const volume = playerBar(page).getByRole("slider", { name: "Volume" });
 		await expect(volume).toBeVisible();
 		expect((await volume.boundingBox())!.width).toBe(96);
+	});
+
+	test("at the largest interface size, a phone's player bar still has room for the song's name", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await seedDemo(page, { uiScale: 1.5 });
+		await page.goto("/");
+		const name = playerBar(page).getByText("Cherry Cola").filter({ visible: true });
+		await expect(name).toBeVisible();
+		expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 	});
 
 	test("the player bar's song name is a 24 px target, clear of the artist under it (WCAG 2.5.8)", async ({ page }) => {
