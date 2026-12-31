@@ -53,8 +53,9 @@ export default function Lyrics() {
 
 	return (
 		// Fills the scrolling area, so that the artwork reaches the player, and the lyrics scroll inside it. In a short
-		// window it takes the space it's given, or <main> would scroll too.
-		<div className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0">
+		// window it takes the space it's given, or <main> would scroll too: at 400 % zoom it has to, as the header
+		// alone nearly fills it.
+		<div className="@container relative isolate flex h-full min-h-[24rem] flex-col overflow-hidden short:min-h-0 [@media(max-height:20rem)]:!min-h-[24rem]">
 			{art && !perf && !seeThrough ? (
 				<img src={art} alt="" aria-hidden data-testid="lyrics-backdrop" className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 forced-colors:hidden object-cover opacity-45 blur-[90px] saturate-150" />
 			) : null}
@@ -63,7 +64,7 @@ export default function Lyrics() {
 			)}
 
 			{/* One slim row in a short window, where more would leave the lyrics a line or two. */}
-			<header className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-3 sm:px-6 lg:px-10 short:flex-nowrap short:pt-2 short:pb-2">
+			<header className="mx-auto flex w-full max-w-[min(100%,calc(72rem+5rem))] flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-3 sm:px-6 lg:px-10 short:flex-nowrap short:pt-2 short:pb-2 [@media(max-height:20rem)]:!flex-wrap">
 				{track ? (
 					<Artwork images={track.album.images} size={64} className="size-12 shrink-0 rounded-lg shadow-card sm:size-14 short:!size-10" />
 				) : loaded ? null : (
