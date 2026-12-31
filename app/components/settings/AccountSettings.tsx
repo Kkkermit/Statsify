@@ -220,7 +220,7 @@ export function AboutSettings() {
 						clearArtCache();
 						void clearLibraryCache();
 						// `clear()` would leave what is on screen holding answers that nothing updates any more.
-						queryClient.removeQueries({ type: "inactive" });
+						queryClient.removeQueries({ predicate: (q) => q.getObserversCount() === 0 });
 						void queryClient.invalidateQueries();
 						toast("Cache cleared", { tone: "success" });
 					}}
