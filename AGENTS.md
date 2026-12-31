@@ -164,8 +164,9 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
   Mac window entry is the base one plus exactly the Mac keys, and its capability is macOS-only.
   `scripts/links.test.ts`: every link and anchor between the Markdown files leads somewhere, and so
   do the links to them from the app, the website, the issue templates and the workflows.
+  `scripts/csp.test.ts`: the policies the two builds write allow their inline script.
   `scripts/set-version.mjs`: sets or checks the version in `package.json`, `package-lock.json`,
-  `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm run version:set`).
+  `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm run version:set`), all of them or none.
   `scripts/update-manifest.ts`: writes a release's `latest.json` and checks its signatures (see
   [Updates](#updates)).
 - `site/`: the project's website, published by `pages.yml` at https://kkkermit.github.io/Statsify/.
@@ -1014,17 +1015,37 @@ page, the widget, or two minutes after start-up (`releases/startupCheck.ts`, the
 
 ### Developer log
 
-`lib/devlog.ts` records errors (uncaught, rejections, `console.error/warn`), console output,
-every `fetch` (method, endpoint, status, timing, bodies), desktop IPC calls (through
-`lib/platform.ts`'s `invoke`, with big payloads summarised), navigation and app events. It lives in
-memory only (capped at 1,500 entries and a size budget) and is exported only when the user
-chooses. **Secrets are masked before recording** (`lib/redact.ts`): access/refresh tokens, authorisation codes,
-`state`, PKCE verifiers, client secrets, cookies and Authorization headers, in URLs, bodies and
-nested data; the System tab masks the address the same way and shows the home folder as `~`.
-A signed-in session ending (sign-out, expiry, demo) clears the log, since it holds that
-account's API answers. Right-click (or Ctrl + Shift + L) opens it; on desktop, F12 opens the
-WebView inspector (`open_devtools`). The panel's code loads when it first opens, and it follows
-the log only while open (`DevlogLayer` keeps the shortcuts).
+`lib/devlog.ts` holds the entries: errors, console output, every `fetch` (method, endpoint, status,
+timing, bodies), desktop commands, pages and app events. They live in memory only and are exported
+only when the user chooses. `lib/devlogCapture.ts` feeds it from start-up: uncaught errors and
+rejections, the console, `fetch`, commands (through `lib/platform.ts`'s `invoke`, big payloads
+summarised) and slowness (the page not answering for 250 ms, the app's own files taking 1.5 s).
+`useDevlogWatchers` (mounted in `App.tsx`, so signed out too) adds the session, pages, playback and
+settings.
+
+- **Adding to it:** `devlog.error/warn/info/event(source, message, data?)`, or `logCall()` for what takes
+  time: it shows as waiting until the function it returns is called. The same entry again right after
+  the last one counts up (`count`, `last`) instead of taking a line. Log an app event once per thing the
+  user would recognise, with counts and sizes: never plays, what an export holds, file names, or the
+  names of people and devices (`toast`'s `logAs` gives such a toast other words).
+- **Limits:** 1,500 entries and 6 million characters. The oldest go first, but the newest 300 problems
+  outlive the calls around them.
+- **Masked before recording** (`lib/redact.ts`), in URLs, headers, bodies, messages, stack traces and
+  odd-shaped data: tokens and whatever looks like one, codes, `state`, verifiers, secrets, cookies,
+  Authorization headers, e-mail addresses, account names and ids, device names, home folders. Its
+  patterns are linear-time, as what they read can be hostile.
+- **A signed-in session ending** (sign-out, expiry, demo) clears what holds that account's answers; the
+  sign-in itself, start-up, connection and storage entries stay, so a failed sign-in can be looked into.
+  `devlogEpoch()` counts clears: whatever keeps entries (the panel while it's held) drops them when it
+  changes, and a call that ends after a clear isn't recorded.
+- **The panel** (`components/devlog/`) loads when it first opens and follows the log only while open, at
+  most five times a second (`DevlogLayer` keeps the shortcuts). `entries.ts` is its pure part: the
+  words for a status, the tries of one request, the filter, the text to copy. `LogRow.tsx` is a row and its
+  details, `systemInfo.ts` the System tab. Paused, scrolled down or with an entry open, the list holds
+  still and says how many are new. Its rows are one tab stop, with the arrow keys, Home and End.
+
+Right-click (or Ctrl + Shift + L) opens it; on desktop, F12 opens the WebView inspector
+(`open_devtools`).
 
 ### Updates
 

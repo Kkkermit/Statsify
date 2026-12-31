@@ -308,8 +308,9 @@ checks above cover it. Elsewhere, `rustup target add x86_64-pc-windows-msvc` and
 
 - **Developer log:** right-click anywhere → **Developer log** (or <kbd>Ctrl</kbd> <kbd>Shift</kbd>
   <kbd>L</kbd>). It records errors, console output, every API call with its timing and data,
-  desktop commands, navigation and system details, with tokens masked. Export it as JSON to attach
-  to an issue.
+  desktop commands, app events and system details, with secrets and names masked. Export it as JSON to
+  attach to an issue. To log something from the code, use `devlog` in `app/lib/devlog.ts`
+  ([how](../AGENTS.md#developer-log)).
 - **Browser devtools:** in the web app as usual. In the desktop app, <kbd>F12</kbd> (or **Developer
   tools** in the right-click menu) opens the WebView's inspector, in release builds too.
 - **Rust output:** `npm run desktop:dev` prints the Rust side's errors and panics in its terminal.

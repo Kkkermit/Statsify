@@ -32,6 +32,18 @@ describe("the developer log's panel", () => {
 		expect(screen.queryByRole("button", { name: /new$/ })).toBeNull();
 	});
 
+	it("holds exactly the rows on screen, so the one pressed doesn't move before the button is let go", async () => {
+		const user = userEvent.setup();
+		devlog.info("test", "first");
+		render(<DevlogPanel />);
+		// Recorded, but not drawn yet: the panel follows the log a few times a second.
+		act(() => void devlog.info("test", "second"));
+		await user.click(row(/first/));
+		expect(within(list()).queryByText("second")).toBeNull();
+		expect(row(/first/)).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByRole("button", { name: "1 new" })).toBeInTheDocument();
+	});
+
 	it("never shows what it held once the log is cleared: another account may be next", async () => {
 		const user = userEvent.setup();
 		devlog.info("test", "Secret diary playlist");
