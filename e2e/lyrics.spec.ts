@@ -19,9 +19,10 @@ async function expectFillsMain(page: Page) {
 		const main = document.getElementById("main")!;
 		const view = main.firstElementChild!.getBoundingClientRect();
 		const area = main.getBoundingClientRect();
-		return { top: view.top - area.top, bottom: area.bottom - view.bottom, overflow: main.scrollHeight - main.clientHeight };
+		return { top: view.top - area.top, side: area.right - view.right, bottom: area.bottom - view.bottom, overflow: main.scrollHeight - main.clientHeight };
 	});
 	expect(Math.abs(fit.top), "space above the page").toBeLessThanOrEqual(1);
+	expect(Math.abs(fit.side), "space beside the page").toBeLessThanOrEqual(1);
 	expect(Math.abs(fit.bottom), "space between the page and the player bar").toBeLessThanOrEqual(1);
 	expect(fit.overflow, "the page scrolls").toBeLessThanOrEqual(1);
 }
@@ -434,7 +435,7 @@ test.describe("lyrics", () => {
 		await expect(page).toHaveURL(/\/insights$/);
 	});
 
-	test("the page's background reaches the player bar, and the page itself doesn't scroll [all sizes]", async ({ page }) => {
+	test("the page's background reaches the player bar and the right edge, and the page itself doesn't scroll [all sizes]", async ({ page }) => {
 		await mockSpotify(page, { lyrics: "missing" });
 		await page.goto("/lyrics");
 		await expect(page.getByRole("heading", { name: "No lyrics for this song yet" })).toBeVisible();

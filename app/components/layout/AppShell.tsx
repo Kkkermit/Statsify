@@ -273,7 +273,7 @@ function Frame({ immersive, children }: { immersive: boolean; children: ReactNod
 
 /**
  * Where pages scroll. It keeps a scrollbar's room, as the top bar does, so pages line up with it whether they
- * scroll or not. Scroll padding: focus rings at the top and bottom edges stay whole.
+ * scroll or not, but for one with its own background that scrolls inside (`data-fills-main`). Scroll padding: focus rings at the top and bottom edges stay whole.
  */
 function PagePane({ scrollRef, children }: { scrollRef: RefObject<HTMLElement | null>; children: ReactNode }) {
 	const preview = usePreview((s) => s.track !== null);
@@ -283,7 +283,7 @@ function PagePane({ scrollRef, children }: { scrollRef: RefObject<HTMLElement | 
 			id="main"
 			tabIndex={-1}
 			className={cn(
-				"relative min-h-0 flex-1 overflow-y-auto overscroll-contain will-change-scroll [scrollbar-gutter:stable] focus:outline-none",
+				"relative min-h-0 flex-1 overflow-y-auto overscroll-contain will-change-scroll [scrollbar-gutter:stable] has-data-fills-main:[scrollbar-gutter:auto] focus:outline-none",
 				// A 30-second preview floats over the page's end: room for the dock at its tallest (Spotify's player).
 				preview ? "scroll-pt-2 scroll-pb-[min(11rem,50%)] pb-30" : "scroll-py-2",
 			)}
