@@ -5,7 +5,7 @@ import { accountDataFiles, newerAccountDataFiles } from "../../../e2e/fake-expor
 import { partFile } from "../../accountData/files";
 import { PartsReader } from "../../accountData/reader";
 import type { AccountData, Parts, SavedSong } from "../../accountData/types";
-import { emptyDataset, FLAG, type Dataset, type SourceKind } from "../../history/dataset";
+import { emptyDataset, FLAG, UNKNOWN, type Dataset, type SourceKind } from "../../history/dataset";
 import { DatasetBuilder } from "../../history/datasetBuilder";
 import { clearLibraryCache } from "../../library/cache";
 import { useAuth } from "../../spotify/auth";
@@ -321,6 +321,24 @@ describe("the Spotify data tab", () => {
 		expect(lapsed).toHaveTextContent("Song 0");
 		expect(
 			screen.getByText(/ from March 2023 to February 2025\. You may have played some of these since\.$/),
+		).toBeInTheDocument();
+	});
+
+	it("doesn't say never played when months between two imports are missing", async () => {
+		const day = (y: number, m: number) => new Date(y, m, 10).getTime();
+		const ds = history("extended", [
+			[0, day(2023, 2)],
+			[1, day(2024, 8)],
+			[2, day(2025, 6)],
+			[2, day(2026, 5)],
+		]);
+		// The later two came with Account data, which has no devices.
+		ds.platform.set([0, 0, UNKNOWN, UNKNOWN]);
+		show({ library: library(4) }, ds);
+		const missing = await screen.findByRole("region", { name: "Not in your history" });
+		expect(missing).toHaveTextContent("Song 3");
+		expect(
+			screen.getByText(/ since March 2023\. You may have played some of these in the months your imports leave out\.$/),
 		).toBeInTheDocument();
 	});
 

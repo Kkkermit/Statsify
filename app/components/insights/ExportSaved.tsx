@@ -84,7 +84,13 @@ export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { dat
 		);
 	const period = coveredPeriod(coverage);
 	const year = coverage.to === null ? "the past year" : `the year to ${monthName(coverage.to)}`;
-	const missing = [coverage.full ? null : "before", coverage.to === null ? null : "since"].filter(Boolean).join(" or ");
+	const missing = [
+		coverage.full ? null : "before",
+		coverage.gap ? "in the months your imports leave out" : null,
+		coverage.to === null ? null : "since",
+	]
+		.filter(Boolean)
+		.join(" or ");
 	return (
 		<Section
 			id="not-played"
@@ -95,7 +101,7 @@ export function NotPlayedSection({ data: { parts, coverage, notPlayed } }: { dat
 				<div className={cn("grid grid-cols-1 gap-6", never.length && lapsed.length ? "@2xl:grid-cols-2" : null)}>
 					{never.length ? (
 						<ShelfCard
-							title={coverage.full ? "Never played" : `Not played ${period}`}
+							title={coverage.gap ? "Not in your history" : coverage.full ? "Never played" : `Not played ${period}`}
 							description={`${formatNumber(never.length)} of ${pluralize(notPlayed.saved, "song")}`}
 							playlist={`Saved, ${unplayed(coverage)}`}
 							rows={never}
