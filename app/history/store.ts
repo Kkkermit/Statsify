@@ -4,6 +4,7 @@
  */
 import { create } from "zustand";
 import type { FoundData } from "../accountData/types";
+import { devlog } from "../lib/devlog";
 import { errorMessage, isChunkError } from "../lib/errors";
 import { CODE_UNAVAILABLE } from "../lib/onDemand";
 import { emptyDataset, isValidDataset, type Dataset } from "./dataset";
@@ -266,8 +267,24 @@ export async function importFiles(
 	});
 	// Cancelled while it waits its turn, it says so at once.
 	const stopped = new Promise<never>((_, reject) => job.signal.addEventListener("abort", () => reject(job.signal.reason as Error)));
-	const dataset = await Promise.race([saved, stopped]);
+	devlog.event("import", `Reading ${files.length === 1 ? "a file" : `${files.length} files`}`, { sizes: files.map((f) => f.size) });
+	const dataset = await Promise.race([saved, stopped]).catch((err: unknown) => {
+		if (job.signal.aborted) devlog.event("import", "The import was cancelled");
+		else devlog.error("import", `The import failed: ${errorMessage(err).title}`, err);
+		throw err;
+	});
+	logResults(results);
 	return { dataset: dataset ?? useHistory.getState().dataset ?? emptyDataset(owner), results, found };
+}
+
+/** Counts only: file names are the user's own, and what the files hold is private. */
+function logResults(results: FileResult[]): void {
+	const total = (field: "added" | "duplicates" | "podcasts" | "ignored") => results.reduce((sum, r) => sum + r[field], 0);
+	const failures = results.filter((r) => r.error);
+	const message = `Import done: ${total("added")} new plays, ${total("duplicates")} already saved`;
+	const data = { files: results.length, kinds: [...new Set(results.map((r) => r.kind))], podcasts: total("podcasts"), ignored: total("ignored"), errors: failures.map((r) => r.error) };
+	if (failures.length) devlog.warn("import", `${message}, ${failures.length} of ${results.length} files not read`, data);
+	else devlog.event("import", message, data);
 }
 
 export function cancelImport(): void {

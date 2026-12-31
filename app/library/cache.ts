@@ -5,6 +5,7 @@
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { database } from "../lib/database";
+import { devlog } from "../lib/devlog";
 import { isStorageFull } from "../lib/storage";
 import type { Playlist, PlaylistItem } from "../spotify/types";
 import { LIBRARY_DB } from "./keptLists";
@@ -171,10 +172,14 @@ export async function readList<L extends ListId>(
 		await claim(d, account);
 		const key: Key = [account, list];
 		const entry = await readEntry(d, key, list);
+		// Which playlist it is stays out of it: the request that follows names it.
+		const what = list.startsWith("playlist:") ? "a playlist" : list === "liked" ? "Liked Songs" : "your playlists";
 		if (entry === "malformed") {
+			devlog.warn("library", `The kept copy of ${what} was damaged: downloading it again`);
 			await serially(() => remove(d, key).catch(() => undefined));
 			return undefined;
 		}
+		devlog.event("library", entry ? `Opened ${what} from this device` : `No copy of ${what} on this device yet`, entry && { savedAt: new Date(entry.savedAt), items: entry.items.length });
 		if (entry) void serially(() => touch(d, key));
 		return entry;
 	} catch {
