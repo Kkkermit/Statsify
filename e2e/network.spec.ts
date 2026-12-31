@@ -144,3 +144,24 @@ test("a page that couldn't load while offline says so, and loads by itself when 
 	await expect(page.getByRole("alert").filter({ hasText: "You're offline" })).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
+
+test("a page that couldn't load loads by itself once Spotify can be reached again, though the browser stayed online", async ({
+	page,
+}) => {
+	await page.clock.install();
+	let reachable = false;
+	await mockSpotify(page);
+	await page.route("https://api.spotify.com/**", (route) =>
+		reachable ? route.fallback() : route.abort("namenotresolved"),
+	);
+	await page.goto("/top/artists");
+	const offline = page.getByRole("alert").filter({ hasText: "You're offline" });
+	await expect(async () => {
+		await page.clock.runFor(1_000);
+		await expect(offline).toBeVisible({ timeout: 100 });
+	}).toPass();
+	reachable = true;
+	await page.clock.runFor(30_000);
+	await expect(page.getByRole("main").getByRole("link", { name: "Artist 1", exact: true })).toBeVisible();
+	await expect(offline).toHaveCount(0);
+});

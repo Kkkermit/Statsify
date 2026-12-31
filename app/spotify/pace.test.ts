@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { answeredAgain } from "./again";
 import { currentSession, signOut, useAuth } from "./auth";
 import { onRateLimit, rateLimited, takeTurn, type Turn, type Urgency } from "./pace";
 import { SpotifyError } from "./spotifyError";
+
+vi.mock("./again", () => ({ answeredAgain: vi.fn() }));
 
 const KEY = "ss.rate-limit";
 const limited = (retryAfter: number | null = null, reason: string | null = null) =>
@@ -43,7 +46,7 @@ async function answering(ms: number) {
 		await pass(50);
 	}
 }
-const heard: (number | null)[] = [];
+const heard: number[] = [];
 let stopHearing: () => void;
 let test = 0;
 
@@ -53,6 +56,7 @@ beforeEach(() => {
 	gone = [];
 	failed = [];
 	heard.length = 0;
+	vi.mocked(answeredAgain).mockClear();
 	stopHearing = onRateLimit((wait) => heard.push(wait));
 	signOut();
 	signIn(`login${++test}`);
@@ -145,11 +149,12 @@ describe("Spotify refusing requests (429)", () => {
 		expect(gone).toHaveLength(0);
 		await pass(200);
 		expect(names()).toEqual(["play"]);
+		expect(answeredAgain).not.toHaveBeenCalled();
 		turnOf("play").accepted();
 		turnOf("play").over();
 		await pass(0);
 		expect(gone).toHaveLength(5);
-		expect(heard.at(-1)).toBeNull();
+		expect(answeredAgain).toHaveBeenCalledOnce();
 	});
 
 	it("lets a press go as soon as the wait is over, whatever a page still waits for", async () => {
