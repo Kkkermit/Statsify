@@ -3,6 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrowserRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawAtOnce } from "../components/testUtils";
 import { emptyDataset } from "../history/dataset";
 import { DatasetBuilder } from "../history/datasetBuilder";
 import { generateDemoDataset } from "../history/demo";
@@ -55,6 +56,22 @@ describe("Streams", () => {
 
 		await user.click(screen.getByRole("radio", { name: "1 year" }));
 		expect(rows()).toBe(50);
+	});
+
+	it("keeps the figures it has, marked busy, while those with a play just saved are worked out", async () => {
+		const b = new DatasetBuilder(emptyDataset("demo"));
+		const play = { ms: 200_000, track: "Halo", artist: "Mara Vale", album: "LP", uri: null, flags: 0, platform: null, country: null };
+		b.add({ ...play, ts: Date.now() - 7_200_000 });
+		const before = b.finish();
+		useHistory.setState({ owner: "demo", status: "ready", dataset: before, storageError: null });
+		const { container } = renderAt("/streams");
+		const more = new DatasetBuilder(before);
+		more.add({ ...play, ts: Date.now() - 3_600_000 });
+		drawAtOnce(() => useHistory.setState({ dataset: more.finish() }));
+		expect(container.querySelector("[aria-busy=true]")).not.toBeNull();
+		expect(screen.getByText("1 play, newest first")).toBeVisible();
+		expect(await screen.findByText("2 plays, newest first")).toBeVisible();
+		expect(container.querySelector("[aria-busy=true]")).toBeNull();
 	});
 
 	it("steps from a day to the next and the one before, no further than the first play and today", async () => {

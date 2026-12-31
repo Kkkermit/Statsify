@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RecentPlay } from "../spotify/types";
 import { emptyDataset, FLAG } from "./dataset";
 import { datasetFromExport, exportedPlay, webTrack } from "./dataset.testdata";
@@ -20,6 +20,21 @@ describe("mergeRecentPlays", () => {
 		expect(dataset.flags[1] & FLAG.estimated).toBeTruthy();
 		expect(dataset.sources.find((s) => s.kind === "api")?.plays).toBe(1);
 		expect(mergeRecentPlays(dataset, plays).added).toBe(0);
+	});
+
+	it("leaves the history alone when it has every play already, and merges when one is new", () => {
+		const plays: RecentPlay[] = [0, 1, 2].map((i) => ({
+			playedAt: new Date(Date.UTC(2024, 4, 1, 12 + i)).toISOString(),
+			track: webTrack(`Song ${i}`, "Band", 200_000),
+		}));
+		const { dataset } = mergeRecentPlays(emptyDataset("me"), plays);
+		const copying = vi.spyOn(dataset.tracks, "map");
+		expect(mergeRecentPlays(dataset, plays)).toEqual({ dataset, added: 0 });
+		expect(copying).not.toHaveBeenCalled();
+
+		// Another song that ended in the same millisecond, on another device.
+		const other = { playedAt: plays[1].playedAt, track: webTrack("Song 9", "Band", 200_000) };
+		expect(mergeRecentPlays(dataset, [...plays, other]).added).toBe(1);
 	});
 
 	it("saves every play of a short song on repeat from recently played, once", () => {

@@ -3,13 +3,27 @@ import { create } from "zustand";
 import { askRecentlyPlayed, showRecentlyPlayed } from "../spotify/queries";
 import { pickImage } from "../lib/images";
 import type { RecentPlay } from "../spotify/types";
-import { FLAG, UNKNOWN_ARTIST, type Dataset } from "./dataset";
+import { FLAG, lowerBound, songKey, UNKNOWN_ARTIST, type Dataset } from "./dataset";
 import { DatasetBuilder } from "./datasetBuilder";
 import { historyErasures, historySession, mutate, StaleSessionError, useHistory } from "./store";
 
+/** Whether `base` has each play just as an earlier sync saved it. */
+function allSaved(base: Dataset, plays: RecentPlay[]): boolean {
+	return plays.every(({ playedAt, track }) => {
+		const ts = Date.parse(playedAt);
+		const song = songKey(track.name, track.artists[0]?.name ?? "");
+		for (let i = lowerBound(base.ts, ts); base.ts[i] === ts; i++) {
+			const saved = base.tracks[base.track[i]];
+			if ((track.uri && saved.u === track.uri) || songKey(saved.n, base.artists[saved.a] ?? "") === song) return true;
+		}
+		return false;
+	});
+}
+
 export function mergeRecentPlays(base: Dataset, plays: RecentPlay[]): { dataset: Dataset; added: number } {
 	const music = plays.filter((p) => p.track.kind === "track" && Number.isFinite(Date.parse(p.playedAt)));
-	if (music.length === 0) return { dataset: base, added: 0 };
+	// Most syncs find nothing new, and a merge starts by copying the whole history.
+	if (allSaved(base, music)) return { dataset: base, added: 0 };
 	const earliest = Math.min(...music.map((p) => Date.parse(p.playedAt)));
 	const builder = new DatasetBuilder(base, earliest - 2 * 3_600_000);
 	for (const p of music) {
