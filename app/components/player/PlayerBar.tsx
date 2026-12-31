@@ -64,7 +64,7 @@ export function PlayerBar() {
 	const keys = useKeyShortcuts();
 
 	return (
-		<section aria-label="Player" className="chrome relative z-30 border-t border-line md:pb-[env(safe-area-inset-bottom)]">
+		<section id="player" aria-label="Player" className="chrome relative z-30 border-t border-line md:pb-[env(safe-area-inset-bottom)]">
 			<IssueBanner onDevices={() => setDevicesOpen(true)} />
 			{/* With the interface at its largest a phone is this narrow: the name has the room, and Now playing leads to both. */}
 			<div className="@container md:hidden">

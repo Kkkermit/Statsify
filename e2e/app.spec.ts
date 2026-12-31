@@ -202,4 +202,25 @@ test.describe("settings & keyboard", () => {
 		await page.keyboard.press("Enter");
 		await expect(page).toHaveURL(/#main$/);
 	});
+
+	test("another skips to the player, past a long page's every row", async ({ page, isMobile }) => {
+		test.skip(isMobile, "Skip links are a keyboard feature");
+		await seedDemo(page);
+		await visit(page, "/top/tracks");
+		const first = playerBar(page).getByRole("link", { name: "Open now playing" });
+		await expect(first).toBeVisible();
+		await page.keyboard.press("Tab");
+		await page.keyboard.press("Tab");
+		const skip = page.getByRole("link", { name: "Skip to player" });
+		await expect(skip).toBeFocused();
+		await expect(skip).toBeInViewport({ ratio: 1 });
+		await page.keyboard.press("Enter");
+		await expect(first).toBeFocused();
+		// It stays there, and Tab goes on through the player.
+		await page.waitForTimeout(300);
+		await expect(first).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(playerBar(page).getByRole("link").nth(1)).toBeFocused();
+		await expect(page).toHaveURL(/\/top\/tracks$/);
+	});
 });
