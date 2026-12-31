@@ -211,7 +211,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 		tooltip: `${BUCKET_LABEL[detail.bucket](p.t)} · ${formatListening(p.ms)}`,
 		highlight: i === detail.series.length - 1,
 	}));
-	const kindPlural = entry.ref.kind === "track" ? "songs" : entry.ref.kind === "artist" ? "artists" : "albums";
+	const kind = entry.ref.kind === "track" ? "song" : entry.ref.kind;
 	return (
 		<div className="space-y-6">
 			{inRange ? (
@@ -242,7 +242,7 @@ function Body({ entry, detail, ds }: { entry: SheetEntry; detail: EntityDetail |
 					icon={<Hash />}
 					label="Rank by streams"
 					value={`#${formatNumber(detail.rank.streams)}`}
-					sub={`of ${formatNumber(detail.rank.of)} ${kindPlural}`}
+					sub={`of ${pluralize(detail.rank.of, kind)}`}
 				/>
 				<Stat
 					icon={<CalendarPlus />}
