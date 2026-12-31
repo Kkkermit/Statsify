@@ -26,10 +26,12 @@ import { openExternal } from "../lib/platform";
 import { usePlayer } from "../player/store";
 import { useSections } from "../settings/pageOptions";
 import { useArtistSongs, useLikedHere } from "../spotify/artistSongs";
+import { SpotifyError } from "../spotify/client";
 import { useArtist, useArtistAlbums, useTopTracks } from "../spotify/queries";
 import { TIME_RANGES, type AlbumRef, type Artist as ArtistDetails, type Track } from "../spotify/types";
 import { CustomisableSections, type SectionDef } from "../components/customise/CustomisableSections";
 import { CustomiseButton } from "../components/customise/CustomiseButton";
+import { KeptCopyNotice } from "../components/library/KeptCopyNotice";
 import { ItemMenu } from "../components/pageOptions/StartHere";
 import { useStartGone } from "../components/pageOptions/useStartGone";
 
@@ -180,7 +182,7 @@ export default function Artist() {
 		const query = r.value === "short_term" ? short : r.value === "medium_term" ? medium : long;
 		const idx = query.data?.findIndex((t) => t.artists.some((x) => x.id === id)) ?? -1;
 		// Until the list arrives, or if it fails, there's no rank to tell.
-		const unknown = query.isPending ? "Loading…" : query.isError ? "Couldn't load right now" : null;
+		const unknown = query.isPending ? "Loading…" : query.data ? null : "Couldn't load right now";
 		return { label: r.label, rank: idx >= 0 ? idx + 1 : null, unknown };
 	});
 
@@ -202,8 +204,10 @@ export default function Artist() {
 	const retry = () => {
 		for (const query of [artist, albums, short, medium, long]) if (query.isError) void query.refetch();
 	};
-	if (artist.isError) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={retry} /></Page>;
+	const gone = artist.error instanceof SpotifyError && artist.error.status === 404;
+	if (artist.isError && (!a || gone)) return <Page title="Artist"><ErrorState pageHeading error={artist.error} onRetry={retry} /></Page>;
 
+	const outOfDate = [artist, albums, short, medium, long].find((q) => q.isError && q.data);
 	const sections: SectionDef[] = [{ id: "ranking", title: "Your ranking", content: <Ranking ranks={ranks} /> }];
 	if (a && dataset && history && played)
 		sections.push({
@@ -277,9 +281,9 @@ export default function Artist() {
 			<Section id="albums" title="Albums and singles">
 				{albums.isPending ? (
 					<CardGridSkeleton count={6} />
-				) : albums.isError ? (
+				) : !albums.data ? (
 					<ErrorState error={albums.error} onRetry={() => void albums.refetch()} />
-				) : !albums.data?.length ? (
+				) : !albums.data.length ? (
 					<EmptyState icon={<Disc3 />} title="No albums found" className="py-8">
 						Spotify didn't return any albums or singles for this artist.
 					</EmptyState>
@@ -348,6 +352,7 @@ export default function Artist() {
 			</div>
 
 			<div>
+				{outOfDate ? <KeptCopyNotice error={outOfDate.error} onRetry={retry} /> : null}
 				<CustomisableSections page="artist" defaults={SECTIONS} sections={sections} />
 			</div>
 		</Page>
