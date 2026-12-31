@@ -356,6 +356,10 @@
 		background: var(--accent-soft);
 		color: var(--text);
 	}
+	/* A chosen option's pill has the text's colour: its words would vanish. */
+	.bg-fg::selection {
+		color: var(--bg);
+	}
 
 	/* The accent's text shade: on Light the fill itself can be as pale as 1.6:1. */
 	:focus-visible {
