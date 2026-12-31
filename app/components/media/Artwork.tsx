@@ -1,5 +1,5 @@
 import { Music2, User } from "lucide-react";
-import { useState } from "react";
+import { useState, type RefCallback } from "react";
 import { cn } from "../../lib/cn";
 import { pickImage } from "../../lib/images";
 import type { SpotifyImage } from "../../spotify/types";
@@ -11,6 +11,7 @@ const OWN_ROUNDING = /(^|\s)rounded(-\S+)?(?=\s|$)/;
 const shown = new Set<string>();
 
 export function Artwork({
+	ref,
 	images,
 	size,
 	alt = "",
@@ -18,6 +19,7 @@ export function Artwork({
 	className,
 	priority,
 }: {
+	ref?: RefCallback<Element>;
 	images: SpotifyImage[] | undefined;
 	/** In CSS px: picks the 64, 300 or 640 px variant. */
 	size: number;
@@ -35,13 +37,14 @@ export function Artwork({
 	const shape = OWN_ROUNDING.test(className ?? "") ? null : round ? "rounded-full" : size >= 120 ? "rounded-xl" : "rounded-md";
 	if (!src || failedSrc === src) {
 		return (
-			<div aria-hidden={alt ? undefined : true} role={alt ? "img" : undefined} aria-label={alt || undefined} className={cn("grid shrink-0 place-items-center bg-surface-3 text-subtle", shape, className)}>
+			<div ref={ref} aria-hidden={alt ? undefined : true} role={alt ? "img" : undefined} aria-label={alt || undefined} className={cn("grid shrink-0 place-items-center bg-surface-3 text-subtle", shape, className)}>
 				{round ? <User className="size-2/5" /> : <Music2 className="size-2/5" />}
 			</div>
 		);
 	}
 	return (
 		<img
+			ref={ref}
 			src={src}
 			alt={alt}
 			loading={priority ? "eager" : "lazy"}
