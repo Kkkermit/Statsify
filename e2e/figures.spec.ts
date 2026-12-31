@@ -10,6 +10,7 @@ import { json } from "./respond";
 /** Friday 10 January 2025, noon in London (GMT, so UTC times below are London times). */
 const NOW = Date.UTC(2025, 0, 10, 12);
 const SKIPPED = 1;
+const TO_THE_END = 32;
 
 const play = (
 	when: string,
@@ -40,15 +41,16 @@ const play = (
  *   Thu 9 Jan       18:00 Morning  3:20 Android  18:05 Other    0:30 Android    18:06 Short 0:29.999 (Account data)
  *   Thu 5 Dec 2024  Old    1:00
  *   Tue 5 Sep 2023  Older  3:20
+ * Older, both Lates and Morning's two long plays ran to the end.
  */
 const HISTORY: PlayRow[] = [
-	play("2023-09-05T10:00:00Z", 200_000, "Older", "E", "W"),
+	play("2023-09-05T10:00:00Z", 200_000, "Older", "E", "W", ["iOS", "GB"], TO_THE_END),
 	play("2024-12-05T10:00:00Z", 60_000, "Old", "D", "Z"),
-	play("2025-01-06T08:15:00Z", 200_000, "Morning", "A", "X"),
+	play("2025-01-06T08:15:00Z", 200_000, "Morning", "A", "X", ["iOS", "GB"], TO_THE_END),
 	play("2025-01-06T08:20:00Z", 10_000, "Morning", "A", "X", ["iOS", "GB"], SKIPPED),
-	play("2025-01-06T23:59:00Z", 120_000, "Late", "B", "Y"),
-	play("2025-01-07T00:01:00Z", 120_000, "Late", "B", "Y"),
-	play("2025-01-09T18:00:00Z", 200_000, "Morning", "A", "X", ["Android", "ES"]),
+	play("2025-01-06T23:59:00Z", 120_000, "Late", "B", "Y", ["iOS", "GB"], TO_THE_END),
+	play("2025-01-07T00:01:00Z", 120_000, "Late", "B", "Y", ["iOS", "GB"], TO_THE_END),
+	play("2025-01-09T18:00:00Z", 200_000, "Morning", "A", "X", ["Android", "ES"], TO_THE_END),
 	play("2025-01-09T18:05:00Z", 30_000, "Other", "A", "X", ["Android", "ES"]),
 	play("2025-01-09T18:06:00Z", 29_999, "Short", "C", "Unknown album", null),
 ];
@@ -153,7 +155,8 @@ test("Insights and Overview work out the same plays", async ({ page }) => {
 	await expect(summary).toHaveText(/Longest streak\s*2 days\s*From Jan 6, 2025/);
 	// Eight plays say whether they were skipped (the Account data one doesn't); one was.
 	await expect(summary).toHaveText(/Skip rate\s*13%/);
-	await expect(page.getByRole("img", { name: "Completed vs skipped: Completed 87%, Skipped 13%" })).toBeVisible();
+	// Of those eight, five ran to the end: Old and Other were stopped partway, which isn't a skip.
+	await expect(page.getByRole("img", { name: "How plays ended: Played to the end 62%, Stopped partway 25%, Skipped 13%" })).toBeVisible();
 
 	// The unit the page has (12 min, not "0.2 h"), over even steps.
 	await expect(page.getByRole("img", { name: /^Listening time over time/ })).toHaveAccessibleName(

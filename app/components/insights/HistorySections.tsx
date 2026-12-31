@@ -306,9 +306,10 @@ export function HabitsSection({ data }: { data: HistoryInsightsData }) {
 					{hasDetail ? (
 						<div className="space-y-6">
 							<SplitBar
-								label="Completed vs skipped"
+								label="How plays ended"
 								parts={[
-									{ label: "Completed", value: habits.completed, tone: "accent" },
+									{ label: "Played to the end", value: habits.toEnd, tone: "accent" },
+									{ label: "Stopped partway", value: habits.partway, tone: "half" },
 									{ label: "Skipped", value: habits.skipped, tone: "muted" },
 								]}
 							/>

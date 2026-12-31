@@ -53,22 +53,16 @@ export function formatMinutes(ms: number): string {
 }
 
 /**
- * Whole percentages of the parts of a total that add up to exactly 100 (largest remainder):
- * rounded alone, 87.5 % and 12.5 % would be 88 % and 13 %. A tie goes to the smaller part, which
- * then keeps the figure it has when shown alone, as a skip rate is.
+ * Whole percentages of the parts of a total that add up to exactly 100: rounded alone, 87.5 % and 12.5 % would be
+ * 88 % and 13 %. The largest part makes up the difference, so the others keep the figure they have elsewhere, as a
+ * skip rate does.
  */
 export function wholePercents(values: number[]): number[] {
 	const parts = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
 	const total = parts.reduce((a, b) => a + b, 0);
 	if (!total) return parts.map(() => 0);
-	const exact = parts.map((v) => (v / total) * 100);
-	const out = exact.map(Math.floor);
-	const order = exact.map((_, i) => i).sort((a, b) => exact[b] - out[b] - (exact[a] - out[a]) || parts[a] - parts[b] || a - b);
-	let left = 100 - out.reduce((a, b) => a + b, 0);
-	for (const i of order) {
-		if (left-- <= 0) break;
-		out[i]++;
-	}
+	const out = parts.map((v) => Math.round((v / total) * 100));
+	out[parts.indexOf(Math.max(...parts))] += 100 - out.reduce((a, b) => a + b, 0);
 	return out;
 }
 

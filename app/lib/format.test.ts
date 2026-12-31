@@ -129,6 +129,8 @@ describe("counts in words", () => {
 		expect(wholePercents([199, 1])).toEqual([99, 1]);
 		expect(wholePercents([1, 1, 1])).toEqual([34, 33, 33]);
 		expect(wholePercents([1, 0])).toEqual([100, 0]);
+		// 12.4 % stays 12 %, as the skip rate shows it, though its remainder is the largest.
+		expect(wholePercents([473, 403, 124])).toEqual([48, 40, 12]);
 		expect(wholePercents([0, 0])).toEqual([0, 0]);
 		expect(wholePercents([2, 1, 1, 1, 1, 1, 1]).reduce((a, b) => a + b, 0)).toBe(100);
 	});

@@ -17,7 +17,7 @@ function lazyFields<T extends Record<string, () => unknown>>(work: T): { readonl
 }
 
 function habits(ds: Dataset, s: number, e: number) {
-	let completed = 0;
+	let toEnd = 0;
 	let skipped = 0;
 	let shuffle = 0;
 	let detailed = 0;
@@ -27,11 +27,11 @@ function habits(ds: Dataset, s: number, e: number) {
 		if (ds.flags[i] & FLAG.estimated || ds.platform[i] === UNKNOWN) continue;
 		detailed++;
 		if (ds.flags[i] & FLAG.skipped) skipped++;
-		else completed++;
+		else if (ds.flags[i] & FLAG.completed) toEnd++;
 		if (ds.flags[i] & FLAG.shuffle) shuffle++;
 		if (ds.flags[i] & FLAG.offline) offline++;
 	}
-	return { completed, skipped, shuffle, detailed, offline };
+	return { toEnd, partway: detailed - toEnd - skipped, skipped, shuffle, detailed, offline };
 }
 
 /**
