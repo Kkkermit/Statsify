@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fakeDesktop, restartAfter } from "./fake-desktop";
-import { box, holdAnswers, keptLists, openPage, signOut, songOf, storeSignIn, trackErrors } from "./helpers";
+import { box, holdAnswers, keptLists, openPage, playerBar, signOut, songOf, storeSignIn, toastSaying, trackErrors } from "./helpers";
 import { mockSpotify, type MockLog } from "./mock-spotify";
 import { apiPath, webApiError } from "./respond";
 
@@ -80,6 +80,20 @@ test.describe("kept playlists", () => {
 		await page.goto("/playlist/playlist1");
 		await expect(page.getByRole("row").first()).toBeVisible();
 		expect(songRequests(log, "playlist1", from)).toBeGreaterThan(0);
+	});
+
+	test("after Clear cache the heart in the player bar still unlikes the song it shows as liked", async ({ page }) => {
+		const log = await mockSpotify(page);
+		await page.goto("/settings");
+		const heart = playerBar(page).getByRole("button", { name: "Like", exact: true });
+		await expect(heart).toHaveAttribute("aria-pressed", "true");
+		await page.getByRole("button", { name: "Clear cache" }).click();
+		await expect(toastSaying(page, "Cache cleared")).toBeVisible();
+		await expect(heart).toHaveAttribute("aria-pressed", "true");
+		await heart.click();
+		await expect(toastSaying(page, "Removed from Liked Songs")).toBeVisible();
+		await expect(heart).toHaveAttribute("aria-pressed", "false");
+		expect(log.library.map((change) => change.method)).toEqual(["DELETE"]);
 	});
 
 	test("changed in Spotify meanwhile: the copy shows, then the new songs replace it whole", async ({ page }) => {
