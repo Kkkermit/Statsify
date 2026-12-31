@@ -87,7 +87,8 @@ export function useRouteFocus(scrollRef: RefObject<HTMLElement | null>): void {
 	const arrival = useArrival();
 	const first = useRef(true);
 	useScrollPlaces(scrollRef);
-	useEffect(() => {
+	// A layout effect: as this page shows, the one before may no longer take the focus.
+	useLayoutEffect(() => {
 		if (first.current) {
 			first.current = false;
 			return;

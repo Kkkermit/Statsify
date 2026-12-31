@@ -341,7 +341,7 @@ export function useIsLiked(uri: string | null) {
 		queryKey: likedKey(scope, uri),
 		queryFn: uri ? async () => (await api.libraryContains([uri]))[0] : skipToken,
 		enabled,
-		// A like in the Spotify app shows up within a minute.
+		// A like in the Spotify app shows the next time the song comes up, from a minute on.
 		staleTime: 60_000,
 	});
 }
