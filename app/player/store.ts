@@ -124,7 +124,10 @@ const clock = () => performance.now();
 let lastLocalChange = 0;
 let pollSeq = 0;
 let lastAppliedPoll = 0;
-let lastPollAt = Number.NEGATIVE_INFINITY;
+/** When the last look at the player was answered, by both clocks. */
+let lastPoll = { at: Number.NEGATIVE_INFINITY, date: 0 };
+/** `clock` can stand still while the computer sleeps, and the wall clock can be set back: the longer time counts. */
+const sinceLastPoll = () => Math.max(clock() - lastPoll.at, Date.now() - lastPoll.date);
 /**
  * The last poll started before the latest change of song went out or landed. Until a later one is
  * shown, the song on show is the one skipped from.
@@ -420,7 +423,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 
 	/** Looks at the player again first if the snapshot is old (or `outdated`), unless offline. */
 	function freshen(outdated = false): void {
-		if (waiting() || !get().loaded || (get().issue === "offline" && !unknown()) || (!outdated && clock() - lastPollAt < STALE_MS)) return;
+		if (waiting() || !get().loaded || (get().issue === "offline" && !unknown()) || (!outdated && sinceLastPoll() < STALE_MS)) return;
 		let timer = 0;
 		const enough = new Promise<void>((resolve) => (timer = window.setTimeout(resolve, FRESHEN_WAIT_MS)));
 		look = Promise.race([get().refresh(), enough]).finally(() => {
@@ -472,7 +475,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 				// Even with the same song on show: queued twice, it's the other copy.
 				const skipped = skipUnseen() && !jumpedFrom;
 				lastAppliedPoll = seq;
-				lastPollAt = clock();
+				lastPoll = { at: clock(), date: Date.now() };
 				confirmed = {};
 				const shown = get().state;
 				const next = reuseUnchanged(shown, state);
@@ -836,7 +839,7 @@ export const usePlayer = create<PlayerStore>()((set, get) => {
 		resetAll: () => {
 			dropSession();
 			lastLocalChange = 0;
-			lastPollAt = Number.NEGATIVE_INFINITY;
+			lastPoll = { at: Number.NEGATIVE_INFINITY, date: 0 };
 			look = null;
 			pollsOut.clear();
 			pendingSeek = null;

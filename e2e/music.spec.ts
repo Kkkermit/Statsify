@@ -49,8 +49,8 @@ test("Up next on a phone gives the titles the room of the card's sides, its song
 	await page.getByRole("main").getByRole("button", { name: "Queue" }).click();
 	const queued = page.getByRole("dialog", { name: "Queue" }).getByRole("table", { name: "Up next" }).getByRole("row").first();
 	await expect(queued).toBeVisible();
-	// Its scrollbar takes 11 px of the row here.
-	expect((await box(queued.getByRole("cell").nth(1))).width).toBeGreaterThanOrEqual(149);
+	// Its scrollbar takes 11 px of the row here, and the window is a little smaller while it opens.
+	await expect.poll(async () => (await box(queued.getByRole("cell").nth(1))).width).toBeGreaterThanOrEqual(149);
 });
 
 test("Now Playing shows the song's name and heart without scrolling on a laptop screen", async ({ page }) => {
