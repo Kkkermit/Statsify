@@ -95,11 +95,12 @@ describe("requests taking turns", () => {
 		ask("album", "page");
 		await pass(0);
 		expect(names()).toContain("album");
-		await answering(80_000);
+		await answering(20_000);
+		// 10,000 songs, in under 40 seconds.
+		expect(gone).toHaveLength(201);
 		const times = gone.map((g) => g.at);
 		for (const from of times)
-			expect(times.filter((at) => at >= from && at < from + 30_000).length).toBeLessThanOrEqual(81);
-		expect(gone).toHaveLength(201);
+			expect(times.filter((at) => at >= from && at < from + 30_000).length).toBeLessThanOrEqual(161);
 	});
 
 	it("slows a very long list down rather than stopping it once the room is gone", async () => {
@@ -189,14 +190,15 @@ describe("Spotify refusing requests (429)", () => {
 		expect(heard).toEqual([5]);
 	});
 
-	it("goes at half the pace for a while after it", async () => {
+	it("sends fewer for a while after it", async () => {
 		ask("first", "page");
 		await pass(0);
 		turnOf("first").refused(limited(1));
 		turnOf("first").over();
 		askMany(100, "bulk");
 		await answering(25_000);
-		expect(gone.length).toBeLessThanOrEqual(41);
+		expect(gone.length).toBeGreaterThan(45);
+		expect(gone.length).toBeLessThanOrEqual(61);
 	});
 
 	it("says nothing to people when only pictures wait", async () => {

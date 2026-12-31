@@ -74,7 +74,7 @@ export default defineConfig({
 						// Shared by half the pages, in slivers of a kilobyte or less.
 						{
 							name: "pageOptions",
-							test: /app[\\/](settings[\\/](pageOptions|start)\.ts|components[\\/](pageOptions[\\/](ViewOptions|StartHere|useStartGone)|ui[\\/]ChoiceMenu|customise[\\/]CustomisableSections)\.tsx?)$/,
+							test: /app[\\/](settings[\\/](pageOptions|start)\.ts|components[\\/](pageOptions[\\/](ViewOptions|StartHere|useStartGone)|ui[\\/]ChoiceMenu|customise[\\/]CustomisableSections|library[\\/]KeptCopyNotice)\.tsx?)$/,
 						},
 					],
 				},
