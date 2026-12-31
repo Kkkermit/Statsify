@@ -64,8 +64,18 @@ you searched for them and whose listener Spotify counts you as, and the Overview
   and the month your history starts. If your last import is more than a month old, it also says when
   it ends: import a newer export to bring it up to date. You can play those songs from there, or save
   them as a private playlist.
+- **Sound Capsule** shows your last weeks and months: minutes, top songs and artists, and the
+  highlights Spotify picked out, such as a song on repeat. Choose a week or a month to see what was at
+  its top.
 - **Wrapped** shows Spotify's minutes for the year next to those in your history. Yours are often
-  higher: Wrapped stops counting weeks before the year ends.
+  higher: Wrapped stops counting weeks before the year ends. Newer exports give Wrapped's genres only
+  as codes, so Statsify shows the genres of your top 20 artists of that year instead.
+- **Ad interests** are put in words and sorted into groups. The rest are codes that only Spotify can
+  read, and Statsify says how many there are.
+
+If you imported your export with a Statsify older than 2.0, import the same file again: it now reads
+Sound Capsule by the week, its highlights and more of Wrapped, and gives your songs their covers. Your
+plays aren't counted twice.
 
 ### What Statsify never opens
 

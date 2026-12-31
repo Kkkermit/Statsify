@@ -97,7 +97,7 @@ index.html           entry page; its inline script applies the saved theme befor
 | (root)        | `main.tsx` (installs the developer log, mounts the app), `App.tsx` (router, providers, session boundary), `routes.ts` (the page loaders and prefetching), `vite-env.d.ts`                                                                                                                                                                                                                                                  |
 | `spotify/`    | Sign-in (PKCE helpers, token lifecycle), the Web API client, one function per endpoint, normalisers from raw JSON to domain types, TanStack Query hooks, domain types; `demo/` holds the mock API and fictional catalogue for demo mode                                                                                                                                                                                    |
 | `history/`    | The listening-history dataset (columnar typed arrays), export parsers and the import Web Worker, "recently played" sync, storage (IndexedDB on web, SQLite via Rust on desktop), save diffs, CSV export, the generated demo history                                                                                                                                                                                        |
-| `accountData/` | What else Spotify's "Account data" export holds, kept only if the user says so: the parts (`types.ts`), their checks, limits and merging (`parts.ts`), reading them from the files (`files.ts`, `reader.ts`, in the import worker), storage and the store, the demo's fictional export |
+| `accountData/` | What else Spotify's "Account data" export holds, kept only if the user says so: the parts (`types.ts`), their checks, limits and merging (`parts.ts`), reading them from the files (`files.ts`, `reader.ts`, `recaps.ts` for Wrapped and Sound Capsule, in the import worker), what they say (`insights.ts`, `adInterests.ts`), storage and the store, the demo's fictional export |
 | `analytics/`  | Pure functions over the dataset and top lists: totals, streaks, heatmaps, rankings, streams over a period, per-song/artist/album details, This week and On this day                                                                                                                                                                                                                                                        |
 | `player/`     | The playback store (Spotify Connect via the Web API), polling boost, starting Spotify hidden (desktop), resume-where-you-stopped, 30-second previews, the optional Web Playback SDK                                                                                                                                                                                                                                        |
 | `lyrics/`     | LRCLIB lookup, IndexedDB cache, LRC and Lyricsfile parsers, the word/line timeline, the animation-frame clock, demo lyrics                                                                                                                                                                                                                                                                                                 |
@@ -155,7 +155,8 @@ Tests sit next to the code they test (`*.test.ts` / `*.test.tsx`).
     `fake-history.ts` is its history database, kept in the test (outside the page) and answered in the
     SSH1 load format, so it survives reloads. `fake-connect.ts` has Spotify Connect devices that come
     online.
-  - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too.
+  - `fake-export.ts` makes fictional Spotify data exports, private files and all, for unit tests too:
+    one in the shapes of 2024 and one as they came at the end of 2026 (`newerAccountDataFiles`).
 - `scripts/setupTests.ts`: Vitest set-up (jest-dom matchers, fake IndexedDB, jsdom polyfills for
   `matchMedia`, observers, `<dialog>`, scrolling). `scripts/filenames.test.ts`: fails if two paths
   differ only by case (they would clash on Windows and macOS). `scripts/xdg-open.test.ts` runs the
@@ -413,6 +414,9 @@ at start-up.
   interactivity, whose shapes nobody has written down, are searched for text under likely keys and
   the time beside it. What doesn't fit, a file's one list too, is reported (`FoundData.unread`),
   never guessed at.
+- **Links and albums**: the plays of Account data have neither, so the import takes them from the
+  export's own library and playlists (`fillIn` in `history/datasetBuilder.ts`), whichever parts are
+  kept, and songs get their covers without a search.
 - **Private files are never opened**, not even to look at (`privateKind`, by name, in doubt too):
   payments, addresses and family plans, identity, messages, support, location, Spotify for Artists.
   Of `Userdata.json` only the day the account was made is taken, of `Follow.json` only counts.
@@ -431,6 +435,11 @@ at start-up.
   adds to it ("feat.", "Remastered"). A top song or artist that came as a link alone is named by the
   history, else by `useLinkNames` (`media/art.ts`), for the rows on screen. Copy says what a thing
   is, not what Spotify calls its file ("Marquee", "inferences").
+- **Codes never show.** Recent Wrapped files give genres as `spotify:concept:` codes that nothing
+  public can name: `reader.ts` drops them, and the tab shows the genres of that year's top 20
+  artists, saying so (`useArtistGenres`). `adInterests.ts` puts Spotify's advertising names
+  ("Interest | Music | Rock | Rock(1P)") in words under a few headings and only counts those that
+  are codes. The widest and freshest figures come first on the tab: Sound Capsule, then Wrapped.
 - **Storage** (`accountData/storage.ts`): IndexedDB (`ss.account-data`) in the browser and for the
   demo; on the desktop a table in the history database (`src-tauri/src/account_data.rs`), made by the
   first save **without** raising `SCHEMA_VERSION`, since older versions refuse a file with a newer
@@ -1560,8 +1569,9 @@ modules that need context are welcome.
     full store, and adds and likes reaching the kept copies.
   - `account-insights.spec.ts`: what was kept of an export where it shows, in the demo: Insights'
     Spotify data tab (its address, sections, years, long lists, layout, room beside the queue), the
-    searches on the Search page at every size and the line on an artist's page; with nothing kept, no
-    tab and none of its code.
+    searches on the Search page at every size and the line on an artist's page; an export of late 2026
+    imported and shown in words, never codes, at every size; with nothing kept, no tab and none of its
+    code.
   - `customise.spec.ts`: customise mode on the Overview (Done, Esc, also in F11 on the Windows app,
     Cancel and leaving by another page; dragging in reading order, Alt + arrows and the menus;
     removing, adding and Reset with Undo), the layout kept after a reload and in a second tab,

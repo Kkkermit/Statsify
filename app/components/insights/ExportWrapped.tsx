@@ -104,7 +104,7 @@ function Tiles({ recap, data }: { recap: Wrapped; data: ExportInsightsData }) {
 			label: "Listening age",
 			icon: <Hourglass />,
 			value: formatNumber(more.age.age),
-			sub: more.age.era ? `${more.age.era} music` : undefined,
+			sub: more.age.era ? `Music of the ${more.age.era}` : undefined,
 		},
 		more?.club != null && {
 			label: "Wrapped club",
@@ -194,7 +194,7 @@ function Race({ race: artists, data }: { race: WrappedMore["race"]; data: Export
 				rows: race.map((r, i) => [names[i] ?? "Unknown artist", ...months.map((m) => r.ranks[m] ?? "–")]),
 			}}
 		>
-			<ol aria-label="Top artists by month" className="grid grid-cols-1 gap-4">
+			<ol aria-label="Top artists by month" className="@container grid grid-cols-1 gap-4">
 				{race.map(({ uri, ranks }, i) => {
 					const name = names[i];
 					return (
@@ -232,8 +232,8 @@ function Race({ race: artists, data }: { race: WrappedMore["race"]; data: Export
 											</span>
 											{i === race.length - 1 ? (
 												<span className="mt-1 block overflow-hidden text-xs text-subtle">
-													<span className="@xl:hidden">{monthShort(m).slice(0, 1)}</span>
-													<span className="hidden @xl:inline">{monthShort(m)}</span>
+													<span className="@sm:hidden">{monthShort(m).slice(0, 1)}</span>
+													<span className="hidden @sm:inline">{monthShort(m)}</span>
 												</span>
 											) : null}
 										</span>

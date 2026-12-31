@@ -18,7 +18,7 @@ const tells = (r: Wrapped | Capsule) =>
 	r.topSongs.length + r.topArtists.length + r.topGenres.length > 0 ||
 	("year" in r && (r.songs ?? r.artists ?? r.topDay ?? r.more) !== null);
 
-/** Wrapped has held more than top lists since. One kept without it was read by a Statsify that didn't know. */
+/** Wrapped has held more than top lists since. One kept without it was read by a Statsify before 2.0. */
 const MORE_SINCE = 2025;
 
 export function exportInsights({ parts, importedAt }: AccountData, ds: Dataset | null, now: number) {
@@ -36,7 +36,8 @@ export function exportInsights({ parts, importedAt }: AccountData, ds: Dataset |
 		months: (recaps?.months ?? []).filter(tells),
 		weeks: (recaps?.weeks ?? []).filter(tells),
 		moments: recaps?.moments ?? [],
-		readBefore: wrapped.some((w) => w.year >= MORE_SINCE && !w.more),
+		// Only the latest: the next export won't have the years before it.
+		readBefore: wrapped.length > 0 && wrapped[0].year >= MORE_SINCE && !wrapped[0].more,
 		names: recapNames(ds, parts),
 		find: nameFinder(ds),
 		recapsAt: importedAt.recaps ?? 0,

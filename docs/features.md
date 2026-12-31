@@ -15,8 +15,8 @@ macOS and Linux, and in a browser. [Install Statsify](install.md) says what each
 - **Insights:** streaks, the hours and days you listen, a calendar of every day, records, skips,
   devices, forgotten favourites, and totals for every year.
 - **The rest of your export, if you like:** songs you saved and never played, playlists you've left
-  alone, what you search for, past Wrapped and how Spotify describes your taste. You choose what to
-  keep.
+  alone, what you search for, Sound Capsule, past Wrapped and how Spotify describes your taste. You
+  choose what to keep.
 
 [Your stats](stats.md) explains each page and what counts as a stream.
 [Import your history](importing.md) says how to get your export.
