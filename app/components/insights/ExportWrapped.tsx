@@ -39,14 +39,13 @@ function wrappedAndHistory({ year, ms }: Wrapped, { years, coverage, now }: Expo
 	if (!history || ms === null) return null;
 	const soFar = year === new Date(now).getFullYear() ? " so far" : "";
 	const words = `Your listening history has ${pluralize(history.ms / 60_000, "minute")} for ${year}${soFar}`;
-	const monthOf = (t: number) => formatDate(t, { month: "long" });
-	const to = new Date(coverage?.to ?? now);
+	const monthOf = (t: number) =>
+		formatDate(t, { month: "long", year: new Date(t).getFullYear() === year ? undefined : "numeric" });
+	const to = coverage?.to;
 	const partly = [
 		history.from === null ? null : `starts in ${monthOf(history.from)}`,
 		// Wrapped stops counting before the year ends.
-		coverage?.to && to.getFullYear() === year && to.getMonth() < 11
-			? `was imported up to ${monthOf(coverage.to)}`
-			: null,
+		to && to < new Date(year, 11, 1).getTime() ? `was imported up to ${monthOf(to)}` : null,
 	].filter(Boolean);
 	if (partly.length) return `${words}: it ${partly.join(" and ")}.`;
 	return history.ms > ms ? `${words}. Wrapped stops counting weeks before the year ends.` : `${words}.`;

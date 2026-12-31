@@ -63,8 +63,9 @@ you searched for them and whose listener Spotify counts you as, and the Overview
 - **Never played** compares what you saved with your listening history, so it needs the **Extended
   streaming history**. With Account data alone, which covers about a year, it says "Not played since"
   and the month your history starts. If your last import is more than a month old, it also says when
-  it ends: import a newer export to bring it up to date. You can play those songs from there, or save
-  them as a private playlist.
+  it ends: import a newer export to bring it up to date. If months are missing between an older extended
+  history and newer Account data, it says "Not in your history" instead. You can play those songs from
+  there, or save them as a private playlist.
 - **Sound Capsule** shows your last weeks and months: minutes, top songs and artists, and the
   highlights Spotify picked out, such as a song on repeat. Choose a week or a month to see what was at
   its top.
