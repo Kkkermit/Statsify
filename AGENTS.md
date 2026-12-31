@@ -1370,7 +1370,10 @@ The code works around these; don't "fix" code that looks odd without checking th
   never grow past the window (they scroll inside). `sideways:` is a short window at least 480 px wide,
   where the full-screen player puts its two columns side by side whatever the breakpoint. `snug:` (896 px
   high or less: most laptops, and the desktop app's own 1320 × 840) is where the sidebar's rows are 36 px
-  rather than 44, so that every main link shows without scrolling at 768 px and up.
+  rather than 44, so that every main link shows without scrolling at 768 px and up. `low:` (under 320 px
+  high: a small screen at 400 % zoom) keeps at least half the window for the page: one 48 px bar at the
+  bottom, the player's with More at its end in place of the tabs (its sheet then lists every page), and under
+  640 px wide the top bar folds away until focus reaches it.
 - A button whose label may be longer than a 320 px phone is wide takes `wrap` (`Button`, `ButtonLink`), and
   grows a second line instead of scrolling the page sideways.
 - The top bar shares the page's gutters and maximum width (`Page` in `ui/Layout.tsx`), and both it

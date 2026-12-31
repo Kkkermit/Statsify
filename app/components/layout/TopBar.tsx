@@ -33,7 +33,8 @@ export function TopBar() {
 
 	return (
 		// The page's gutters, maximum width and scrollbar room (ui/Layout.tsx), so its controls line up with the page.
-		<div className="chrome relative z-20 h-16 shrink-0 overflow-hidden border-b border-line [scrollbar-gutter:stable] short:h-12">
+		// In a `low:` window a phone's folds away until focus reaches it: the More sheet has all it holds.
+		<div className="chrome relative z-20 h-16 shrink-0 overflow-hidden border-b border-line [scrollbar-gutter:stable] short:h-12 max-sm:low:h-0 max-sm:low:focus-within:h-12 max-sm:low:has-aria-expanded:h-12">
 			<div className="mx-auto flex h-full w-full max-w-[96rem] items-center gap-2 px-4 sm:px-6 lg:px-10">
 				<Logo className="size-8 md:hidden" title={null} />
 				<div className="hidden items-center gap-1 md:flex">
