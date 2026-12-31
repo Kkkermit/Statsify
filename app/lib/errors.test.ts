@@ -40,12 +40,13 @@ describe("errorMessage", () => {
 		expect(detail).toMatch(/about 19 hours/);
 	});
 
-	it("tells an account missing from the app's user list how to add it", () => {
+	it("tells an account missing from the app's user list that its owner has to add it", () => {
 		const { title, detail } = errorMessage(
 			new SpotifyError("User not registered in the Developer Dashboard", 403, "forbidden"),
 		);
-		expect(title).toMatch(/user list/);
-		expect(detail).toMatch(/User Management/);
+		expect(title).toBe("Your Spotify account isn't on this app's list yet");
+		expect(detail).toMatch(/^Ask whoever gave you the Client ID to add your account's email under User Management/);
+		expect(detail).toMatch(/If the app is yours, add it there yourself/);
 	});
 
 	it("recognises Spotify's other wording for an account missing from the user list", () => {
@@ -56,7 +57,7 @@ describe("errorMessage", () => {
 				"forbidden",
 			),
 		);
-		expect(title).toMatch(/user list/);
+		expect(title).toMatch(/isn't on this app's list/);
 	});
 
 	it("says code that couldn't be downloaded in plain words, with no file address", () => {

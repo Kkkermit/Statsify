@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettings } from "../settings/store";
 import { signOut, useAuth } from "../spotify/auth";
 import Setup from "./Setup";
@@ -94,5 +94,25 @@ describe("<Setup />", () => {
 		const [first] = screen.getAllByRole("listitem");
 		expect(first).toHaveTextContent("Create a free Spotify app");
 		expect(first).toHaveTextContent(/needs Spotify Premium; if yours doesn't have it, someone with Premium can create the app and add you in step 3/);
+	});
+
+	it("says to save Spotify's form, which otherwise forgets the Redirect URI", () => {
+		renderSetup();
+		expect(screen.getAllByRole("listitem")[1]).toHaveTextContent(/tick Web API and Web Playback SDK, then choose Save\./);
+	});
+
+	it("takes someone given a Client ID straight to the field, once they know its owner has to add them", async () => {
+		useSettings.setState({ clientId: "" });
+		renderSetup();
+		expect(screen.getByText(/Has someone given you a Client ID/)).toHaveTextContent("Ask them to add your Spotify account's email to their app");
+		await userEvent.click(screen.getByRole("button", { name: "go straight to the field" }));
+		expect(screen.getByLabelText("Client ID")).toHaveFocus();
+	});
+
+	it("opens the step-by-step guide on the website, outside the app", async () => {
+		const open = vi.spyOn(window, "open").mockReturnValue(null);
+		renderSetup();
+		await userEvent.click(screen.getByRole("button", { name: "Step-by-step guide" }));
+		expect(open).toHaveBeenCalledWith("https://kkkermit.github.io/Statsify/docs/spotify-setup.html", "_blank", expect.stringContaining("noopener"));
 	});
 });
