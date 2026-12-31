@@ -72,7 +72,7 @@ describe("<SaveStatus />", () => {
 		renderWithProviders(<SaveStatus />);
 		await user.click(screen.getByRole("button", { name: "Save new plays now" }));
 		const [shown] = useToasts.getState().toasts;
-		expect(shown).toMatchObject({ title: "Your account isn't on this app's user list", tone: "error" });
+		expect(shown).toMatchObject({ title: "Your Spotify account isn't on this app's list yet", tone: "error" });
 		expect(shown.description).toMatch(/User Management/);
 		expect(shown.description).not.toContain("developer.spotify.com");
 	});

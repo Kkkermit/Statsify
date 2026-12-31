@@ -24,6 +24,9 @@ through it.
    address), paste it into Statsify and choose **Save and sign in**.
 6. Your browser opens for you to approve access. Then come back to Statsify.
 
+**Has someone given you their Client ID?** Ask them to add your Spotify account's email under **User
+Management**, then start at step 5 with the ID they gave you.
+
 The Client ID isn't a password, and there's no client secret to copy. You type your password on
 Spotify's own page only.
 

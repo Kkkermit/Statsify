@@ -561,13 +561,13 @@ test.describe("signed in", () => {
 		);
 		await page.goto("/");
 		const why = page.getByRole("main").getByRole("alert").first();
-		await expect(why).toContainText("Your account isn't on this app's user list");
+		await expect(why).toContainText("Your Spotify account isn't on this app's list yet");
 		await expect(why).toBeInViewport({ ratio: 1 });
 		await expect(why.getByRole("button", { name: "Open the dashboard" })).toBeVisible();
 		listed = true;
 		await why.getByRole("button", { name: "Try again" }).click();
 		await expect(page.getByRole("heading", { level: 1, name: /Test$/ })).toBeVisible();
-		await expect(page.getByText("user list")).toHaveCount(0);
+		await expect(page.getByText("isn't on this app's list")).toHaveCount(0);
 		await expect(page.getByText("Track 1", { exact: true }).first()).toBeVisible();
 	});
 

@@ -46,9 +46,9 @@ export function errorMessage(error: unknown): { title: string; detail: string } 
 				// Development Mode refuses an account the app's owner hasn't added.
 				if (/not (be )?registered/i.test(error.message)) {
 					return {
-						title: "Your account isn't on this app's user list",
+						title: "Your Spotify account isn't on this app's list yet",
 						detail:
-							"Spotify only lets accounts added under User Management in your Spotify app's dashboard use it (up to five). Add yours there, then try again.",
+							"Ask whoever gave you the Client ID to add your account's email under User Management in their Spotify dashboard (up to five accounts), then try again. If the app is yours, add it there yourself.",
 					};
 				}
 				return {

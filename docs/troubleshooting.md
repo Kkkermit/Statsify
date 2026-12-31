@@ -122,11 +122,12 @@ the Client ID and the Redirect URI, as above.
 The sign-in took too long, or its link was already used. Start it again, or choose **Open Statsify**
 if it says you're already signed in (going Back right after signing in leads here).
 
-### "Your account isn't on this app's user list"
+### "Your Spotify account isn't on this app's list yet"
 
-Spotify only lets accounts added under **User Management** in your Spotify app (in the
-[Spotify Developer Dashboard](https://developer.spotify.com/dashboard)) use it, up to five. Add yours
-there, then try again.
+Spotify only lets in the accounts, up to five, that the owner of the Client ID has added under **User
+Management** in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). If someone gave
+you the Client ID, ask them to add your account's email there. If it's yours, add it yourself. Then try
+again.
 
 ### "Spotify didn't allow this"
 

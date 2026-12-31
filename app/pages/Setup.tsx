@@ -8,7 +8,7 @@ import { CopyButton } from "../components/ui/CopyButton";
 import { Notice } from "../components/ui/Feedback";
 import { SignInProblem } from "../components/auth/ClientIdHelp";
 import { SigningIn } from "../components/auth/SigningIn";
-import { clientIdIn, DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, isLocalhostOrigin, isValidClientId, maskClientId, SPOTIFY_DASHBOARD_URL, webRedirectUri } from "../lib/env";
+import { clientIdIn, DESKTOP_REDIRECT_URI, envClientId, IS_DESKTOP, isLocalhostOrigin, isValidClientId, maskClientId, SETUP_GUIDE_URL, SPOTIFY_DASHBOARD_URL, webRedirectUri } from "../lib/env";
 import { useArrivalFocus, useDocumentTitle } from "../lib/hooks";
 import { toast } from "../lib/notify";
 import { openExternal } from "../lib/platform";
@@ -114,8 +114,8 @@ export default function Setup() {
 			title: "Add this Redirect URI",
 			body: (
 				<>
-					Paste it exactly into <strong className="text-fg">Redirect URIs</strong>, then tick <strong className="text-fg">Web API</strong> and{" "}
-					<strong className="text-fg">Web Playback SDK</strong>.
+					On Spotify's form, paste it exactly into <strong className="text-fg">Redirect URIs</strong>, tick <strong className="text-fg">Web API</strong> and{" "}
+					<strong className="text-fg">Web Playback SDK</strong>, then choose <strong className="text-fg">Save</strong>.
 					<CopyField value={redirectUri} label="Redirect URI" />
 					{isLocalhostOrigin() ? (
 						<Notice tone="warning" className="mt-3">
@@ -157,6 +157,16 @@ export default function Setup() {
 					<p className="mt-5 leading-relaxed text-muted">
 						Spotify requires every app to have its own Client ID. Because this app runs entirely on your device with no server, you create a free one in your own Spotify account.
 					</p>
+					<p className="mt-3 leading-relaxed text-muted">
+						Has someone given you a Client ID? Ask them to add your Spotify account's email to their app, then{" "}
+						<button type="button" onClick={editField} className="min-h-6 font-semibold text-fg underline underline-offset-2 hover:text-accent-text">
+							go straight to the field
+						</button>
+						.
+					</p>
+					<Button variant="outline" size="sm" wrap className="mt-4" icon={<ExternalLink aria-hidden className="size-4" />} onClick={() => void openExternal(SETUP_GUIDE_URL)}>
+						Step-by-step guide
+					</Button>
 
 					<ol className="mt-8 space-y-4">
 						{steps.map((step, i) => (

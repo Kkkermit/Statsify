@@ -10,6 +10,8 @@ export const SPOTIFY_DASHBOARD_URL = "https://developer.spotify.com/dashboard";
 export const SPOTIFY_DATA_REQUEST_URL = "https://www.spotify.com/account/privacy/";
 export const SPOTIFY_DOWNLOAD_URL = "https://www.spotify.com/download/";
 export const REPO_URL = "https://github.com/Kkkermit/Statsify";
+/** docs/spotify-setup.md, as the website shows it. */
+export const SETUP_GUIDE_URL = "https://kkkermit.github.io/Statsify/docs/spotify-setup.html";
 
 export const IS_DESKTOP: boolean =
 	typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || Boolean(import.meta.env.TAURI_ENV_PLATFORM));
