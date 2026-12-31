@@ -36,16 +36,14 @@ function playsOf(songs: number): PlayRow[] {
 }
 
 test.describe("a rate limit", () => {
-	test("on everything at once is waited out together: one request finds out it's over, then the page fills by itself", async ({
-		page,
-	}) => {
+	test("on everything at once is waited out together, then the page fills by itself", async ({ page }) => {
 		const errors = trackErrors(page);
 		const log = await mockSpotify(page, { rateLimit: { "/": 6 }, retryAfter: 4 });
 		await visit(page);
 		await expect(notice(page)).toBeVisible();
 		await expect(topArtist(page).first()).toBeVisible({ timeout: 20_000 });
 		await expect(main(page).getByRole("alert")).toHaveCount(0);
-		// Nothing went out while Spotify had asked for a pause, and then one request on its own.
+		// Nothing went out while Spotify had asked for a pause.
 		const at = log.requests.map((r) => r.at);
 		const gaps = at.slice(1).map((t, i) => t - at[i]);
 		const resumed = gaps.findIndex((gap) => gap > 3_500) + 1;

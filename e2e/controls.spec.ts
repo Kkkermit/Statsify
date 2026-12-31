@@ -34,10 +34,16 @@ test("on a tablet, a page's actions stay side by side when its description is lo
 	await page.setViewportSize({ width: 820, height: 1180 });
 	await seedDemo(page);
 	await visit(page, "/releases");
-	const check = await box(page.getByRole("button", { name: /^Check/ }));
-	const options = await box(page.getByRole("main").getByRole("button", { name: "View options" }));
-	expect(options.y).toBeCloseTo(check.y, 0);
-	expect(options.x).toBeGreaterThan(check.x + check.width);
+	const main = page.getByRole("main");
+	const check = main.getByRole("button", { name: /^Check/ });
+	const options = await main.getByRole("button", { name: "View options" }).elementHandle();
+	// Both in one go: the page is still rising into place.
+	const apart = await check.evaluate((a, b) => {
+		const [first, second] = [a.getBoundingClientRect(), b!.getBoundingClientRect()];
+		return { down: Math.abs(second.y - first.y), gap: second.x - first.right };
+	}, options);
+	expect(apart.down).toBeLessThan(1);
+	expect(apart.gap).toBeGreaterThan(0);
 });
 
 test("stat tiles in a row keep the same room under their figure, whether or not it leads somewhere", async ({ page }) => {
@@ -70,9 +76,10 @@ test("a segmented control's pill sits on the chosen option, and moves with it [a
 	const group = page.getByRole("radiogroup", { name: "Time range" });
 	const off = () =>
 		group.evaluate((el) => {
-			const pill = getComputedStyle(el, "::before");
 			// Without anchor positioning the option draws its own.
-			if (pill.content === "none") return 0;
+			if (!CSS.supports("anchor-scope: --chosen")) return 0;
+			const pill = getComputedStyle(el, "::before");
+			if (pill.content === "none") return Infinity;
 			const option = el.querySelector<HTMLElement>("[aria-checked='true']")!;
 			return Math.max(Math.abs(parseFloat(pill.left) - option.offsetLeft), Math.abs(parseFloat(pill.width) - option.offsetWidth));
 		});
@@ -211,8 +218,11 @@ test("a chart's table scrolls from the keyboard", async ({ page }) => {
 test("with reduced motion, nothing fades or slides: neither the dimming behind a dialog nor a segmented control's pill", async ({ page }) => {
 	await seedDemo(page, { motion: "reduced" });
 	await visit(page, "/streams");
-	const pill = await page.locator("#main [role='radiogroup']").first().evaluate((el) => getComputedStyle(el, "::before").transitionDuration);
-	expect(pill.split(", ").every((d) => d === "0s")).toBe(true);
+	const pill = await page.locator("#main [role='radiogroup']").first().evaluate((el) => {
+		const { content, transitionDuration } = getComputedStyle(el, "::before");
+		return { drawn: content !== "none", slides: transitionDuration.split(", ").some((d) => d !== "0s") };
+	});
+	expect(pill).toEqual({ drawn: true, slides: false });
 	await page.keyboard.press("?");
 	const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
 	await expect(dialog).toBeVisible();
